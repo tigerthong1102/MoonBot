@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">工作區檔案</string>
+    <string name="workspace_inventory_shared">機器人分享的檔案</string>
+    <string name="workspace_inventory_team">團隊檔案</string>
+    <string name="workspace_inventory_no_bots">沒有可用的機器人</string>
+    <string name="workspace_inventory_bot">機器人</string>
+    <string name="workspace_inventory_shared_hint">僅列出機器人訊息中的附件檔案。</string>
+    <string name="workspace_inventory_team_hint">團隊檔案僅供已登入的 Team Cloud 成員使用。</string>
+    <string name="workspace_inventory_error">無法載入檔案</string>
+    <string name="workspace_inventory_back">返回檔案列表</string>
+    <string name="workspace_inventory_empty_shared">尚無分享的檔案</string>
+    <string name="workspace_inventory_file">分享的檔案</string>
+    <string name="workspace_inventory_limited">部分項目未顯示。</string>
+    <string name="workspace_inventory_computer_hint">請在電腦上開啟或修改檔案。</string>
+    <string name="workspace_inventory_empty_folder">此資料夾中沒有檔案</string>
+    <string name="workspace_inventory_refresh">重新整理</string>
+</resources>

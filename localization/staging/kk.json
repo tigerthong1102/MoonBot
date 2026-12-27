@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Жасанды интеллект командаңызды құрыңыз",
     "native.accountChat.deviceLogin": "Тіркелу немесе кіру",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Бұл құрылғыны қай сенімді компьютерге қосуды өзіңіз таңдайсыз.",
     "ios_account_intro": "Осында сөйлесу үшін электрондық пошта мекенжайыңызбен кіріңіз. Компьютерге кейін қосыла аласыз.",
     "ios_account_other": "Басқа есептік жазбаға кіру",
-    "ios_account_sign_in": "Есептік жазбаңызға кіру"
+    "ios_account_sign_in": "Есептік жазбаңызға кіру",
+    "mobile_connect_title": "Қолданбаны немесе плагинді қосу",
+    "mobile_connect_app_id": "Қолданба идентификаторы",
+    "mobile_connect_company_code": "Компания коды",
+    "mobile_connect_access_code": "Қосылу коды",
+    "mobile_connect_test": "Қосылымды тексеру",
+    "mobile_connect_disclosure": "Бұл кодтар тек қол жеткізу құқығын тексеру үшін MISA жүйесіне бір рет жіберіледі. Кодтар мен токендер сақталмайды.",
+    "mobile_connect_verified": "Қол жеткізу құқығы расталды. Ештеңе сақталмады.",
+    "mobile_connect_failed": "Қол жеткізу құқығын растау мүмкін болмады. Кодтарды тексеріп, қайталап көріңіз.",
+    "mobile_connect_productivity": "Жұмыс өнімділігі",
+    "mobile_connect_developer_tools": "Әзірлеуші құралдары",
+    "mobile_connect_communication": "Байланыс",
+    "mobile_connect_files": "Файлдар",
+    "mobile_connect_sales_and_crm": "Сату және CRM",
+    "mobile_connect_design": "Дизайн",
+    "mobile_connect_social": "Әлеуметтік желілер",
+    "mobile_connect_marketing": "Маркетинг",
+    "mobile_connect_analytics": "Талдау",
+    "mobile_connect_automation": "Автоматтандыру",
+    "mobile_connect_other_apps": "Басқа қолданбалар",
+    "mobile_connect_finance": "Қаржы",
+    "mobile_connect_computer_only": "Тек компьютерде",
+    "mobile_connect_needs_pairing": "Жұптастыру қажет",
+    "mobile_connect_not_connected": "Қосылмаған",
+    "mobile_connect_connect_to_your_computer": "Компьютеріңізге қосылу",
+    "mobile_connect_paste_hint": "Үш кодты да көрсетілген ретпен, әрқайсысын бөлек жолға бірден қойыңыз.",
+    "mobile_connect_paste_error": "Үш кодты да көшіргеніңізді және әр кодтың бөлек жолда тұрғанын тексеріңіз.",
+    "mobile_connect_help": "Кодтарды қайдан табамын?"
   }
 }

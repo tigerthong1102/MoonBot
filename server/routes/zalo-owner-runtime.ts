@@ -22,11 +22,14 @@ type Active = { accountId: string; grantId: string; controller: AbortController;
 export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnType<typeof createZaloOwnerDiscovery>,
   home = homedir, enabled = zaloOwnerRuntimeEnabled,
   run = runZaloOwnerPoll, credentials?: ZaloDesktopCredentials): RouteHandler & {
+    shutdown(): void;
+    watchGrant(accountId: string, grantId: string, controller: AbortController): () => void;
     blockGrant(accountId: string, grantId: string): () => void; isBlocked(accountId: string, grantId: string): boolean;
   } {
   let active: Active | undefined;
   let last: { accountId: string; state: string } | undefined;
   const pending = new Set<{ accountId: string; grantId: string; cancelled: boolean }>();
+  const watchers = new Map<AbortController, string>();
   const blocked = new Map<string, number>();
   const key = (accountId: string, grantId: string) => JSON.stringify([accountId, grantId]);
   const isBlocked = (accountId: string, grantId: string) => blocked.has(key(accountId, grantId));
@@ -89,8 +92,17 @@ export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnTy
       return json(res, status === 400 || status === 413 ? status : 503, { error: status === 400 || status === 413 ? "invalid-action" : "runtime-unavailable" });
     } finally { res.off("close", disconnected); }
   };
-  return Object.assign(route, { isBlocked, blockGrant(accountId: string, grantId: string) {
+  return Object.assign(route, { isBlocked, shutdown() {
+    for (const start of pending) start.cancelled = true;
+    for (const controller of watchers.keys()) controller.abort();
+    active?.controller.abort();
+  }, watchGrant(accountId: string, grantId: string, controller: AbortController) {
+    if (isBlocked(accountId, grantId)) controller.abort();
+    else watchers.set(controller, key(accountId, grantId));
+    return () => { watchers.delete(controller); };
+  }, blockGrant(accountId: string, grantId: string) {
     const id = key(accountId, grantId); blocked.set(id, (blocked.get(id) ?? 0) + 1);
+    for (const [controller, scope] of watchers) if (scope === id) controller.abort();
     for (const start of pending) if (start.accountId === accountId && start.grantId === grantId) start.cancelled = true;
     if (active?.accountId === accountId && active.grantId === grantId) { active.state = "stopping"; active.controller.abort(); }
     let released = false;

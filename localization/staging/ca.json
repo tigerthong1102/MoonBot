@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Tu tries a quin ordinador de confiança es connecta aquest dispositiu.",
     "ios_account_intro": "Inicia la sessió amb la teva adreça electrònica per xatejar aquí. Pots connectar-te a un ordinador més tard.",
     "ios_account_other": "Inicia la sessió amb un altre compte",
-    "ios_account_sign_in": "Inicia la sessió amb el teu compte"
+    "ios_account_sign_in": "Inicia la sessió amb el teu compte",
+    "mobile_connect_title": "Connecta una aplicació o un connector",
+    "mobile_connect_app_id": "ID de l’aplicació",
+    "mobile_connect_company_code": "Codi de l’empresa",
+    "mobile_connect_access_code": "Codi de connexió",
+    "mobile_connect_test": "Prova la connexió",
+    "mobile_connect_disclosure": "Aquests codis s’enviaran a MISA una sola vegada i només per verificar l’accés. No es desarà cap codi ni cap testimoni d’accés.",
+    "mobile_connect_verified": "S’ha verificat l’accés. No s’ha desat res.",
+    "mobile_connect_failed": "No s’ha pogut verificar l’accés. Revisa els codis i torna-ho a provar.",
+    "mobile_connect_productivity": "Productivitat",
+    "mobile_connect_developer_tools": "Eines de desenvolupament",
+    "mobile_connect_communication": "Comunicació",
+    "mobile_connect_files": "Fitxers",
+    "mobile_connect_sales_and_crm": "Vendes i CRM",
+    "mobile_connect_design": "Disseny",
+    "mobile_connect_social": "Xarxes socials",
+    "mobile_connect_marketing": "Màrqueting",
+    "mobile_connect_analytics": "Analítica",
+    "mobile_connect_automation": "Automatització",
+    "mobile_connect_other_apps": "Altres aplicacions",
+    "mobile_connect_finance": "Finances",
+    "mobile_connect_computer_only": "Només a l’ordinador",
+    "mobile_connect_needs_pairing": "Cal vincular el dispositiu",
+    "mobile_connect_not_connected": "Sense connexió",
+    "mobile_connect_connect_to_your_computer": "Connecta’t al teu ordinador",
+    "mobile_connect_paste_hint": "Enganxa els tres codis alhora en l’ordre indicat, un per línia.",
+    "mobile_connect_paste_error": "Comprova que hagis copiat els tres codis, un per línia.",
+    "mobile_connect_help": "On puc trobar els codis?"
   }
 }

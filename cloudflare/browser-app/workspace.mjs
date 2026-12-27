@@ -10,6 +10,7 @@ import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
 import {webTwin} from "./twin.mjs";
 import {webIntent} from "./web-search.mjs";
+import {webToday} from "./today.mjs";
 import { catalogEfforts,efforts,imageInput } from "./routes.mjs";
 import { lastExchange, cleanSuggestion, SUGGESTION_MAX_WORDS } from "../../shared/suggested-reply.ts";
 import {updateWebPreferences, dataSummary, importTranscript} from "./preferences.mjs";
@@ -548,6 +549,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     }
     if (read && path==="/api/team-computers") return json({computers:[]});
     if (path.startsWith("/api/sidebar-sections")) return departments({url,method,data,agents,view,save,sql,commit,skills,groups,saveGroup});
+    if (path === "/api/today" && read) return webToday(url,sql);
     if (path === "/api/bots" && read) return json(snapshot());
     if (path === "/api/bots" && post) {
       const importing=data.webImportProfile===true;

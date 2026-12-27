@@ -57,6 +57,7 @@ function mainRule() {
     environmentsState: { environments: [], activeId: environments.LOCAL_ID },
     cloudAccount: { homeTarget: () => ({ origin: CLOUD }), state: () => ({ status: "connected", account: { id: "a1" } }), isOwnCloud: () => false },
     rememberedHome: null, savedCloudHomeOrigin, cloudSignInRestored: true,
+    reviewAccountState: "", publicationReview: { invalidate: vi.fn() },
     openLocalCompany: { account: vi.fn() },
     // ensureCloudAccount's world: a packaged app, and a sign-in client whose state the test sets.
     app: { isPackaged: true, getPath: () => "/unused", getVersion: () => "1.0.0" }, process: { platform: "darwin", env: {} }, cloudTarget,
@@ -161,6 +162,15 @@ function bridgeFor(origin, { clicked = false, rule = null } = {}) {
   return { bridge, invoked, asked };
 }
 
+it("manual local check is a user action, not a background renderer operation", async () => {
+  const local = bridgeFor(LOCAL);
+  await expect(local.bridge.updater.check()).rejects.toThrow(/Choose Check/);
+  expect(local.invoked).toEqual([]);
+  const clicked = bridgeFor(LOCAL,{clicked:true});
+  await clicked.bridge.updater.check();
+  expect(clicked.invoked).toEqual([["update:check"]]);
+});
+
 it("My Cloud's page gets the update bridge, and it restarts the app only on the person's click", async () => {
   const local = bridgeFor(LOCAL);
   expect(Object.keys(local.bridge.updater).sort()).toEqual(["check", "install", "onState", "seen", "setAutomatic"]);
@@ -174,13 +184,14 @@ it("My Cloud's page gets the update bridge, and it restarts the app only on the 
   expect(Object.keys(cloud.bridge.updater).sort()).toEqual(["check", "install", "onState", "seen", "setAutomatic"]);
   await expect(cloud.bridge.updater.install()).rejects.toThrow(/Restart to update/);
   await expect(cloud.bridge.updater.setAutomatic(false), "a page cannot turn updates off without the person's click").rejects.toThrow(/automatic updates/);
-  await cloud.bridge.updater.check();
+  await expect(cloud.bridge.updater.check(), "remote page may not manufacture a manual check").rejects.toThrow(/Choose Check/);
   cloud.bridge.updater.onState(() => {});
-  expect(cloud.invoked).toEqual([["update:check"], ["update:get-state"]]);
+  expect(cloud.invoked).toEqual([["update:get-state"]]);
   const clicked = bridgeFor(CLOUD, { clicked: true, rule });
+  await clicked.bridge.updater.check();
   await clicked.bridge.updater.install();
   await clicked.bridge.updater.setAutomatic(false);
-  expect(clicked.invoked).toEqual([["update:install"], ["update:set-automatic", false]]);
+  expect(clicked.invoked).toEqual([["update:check"], ["update:install"], ["update:set-automatic", false]]);
 });
 
 it("another server's page never gets the update bridge; My Cloud's does, even while the sign-in restores", () => {
@@ -201,10 +212,12 @@ it("another server's page never gets the update bridge; My Cloud's does, even wh
   rule.signedIn({ status: "signed-out" });
   expect(has(CLOUD, "cloud")).toBe(false);
   expect(rule.context.openLocalCompany.account).toHaveBeenCalledWith(null);
+  expect(rule.context.publicationReview.invalidate).toHaveBeenCalledTimes(1);
   expect(rule.botLink.look, "a change of the sign-in is told to the bot link").toHaveBeenCalledTimes(1);
 
   rule.signedIn({ status: "connected", account: { id: "a1" }, machine: { origin: CLOUD, status: "ready" } });
   expect(rule.context.openLocalCompany.account).toHaveBeenLastCalledWith("a1");
+  expect(rule.context.publicationReview.invalidate).toHaveBeenCalledTimes(2);
   expect(has(CLOUD, "cloud")).toBe(true);
   rule.context.desktopRemoteAccess = { endpoint: "https://companion.example.test" };
   expect(has(CLOUD, "cloud")).toBe(false);
@@ -214,7 +227,7 @@ it("another server's page never gets the update bridge; My Cloud's does, even wh
   expect("updater" in bridgeFor(CLOUD).bridge).toBe(false);
 });
 
-it("another Cloud of the person's own gets the update bridge as My Cloud's page does; a server only signed in with their account does not", () => {
+it("another Cloud of the person's own gets the update bridge as My Cloud's page does; a server only signed in with their account does not", async () => {
   const rule = mainRule();
   const has = (origin, activeId) => {
     rule.show(page(origin), activeId);
@@ -225,6 +238,12 @@ it("another Cloud of the person's own gets the update bridge as My Cloud's page 
   const cloud = (over) => ({ id: "c-a", name: "Client A", color: null, role: "owner", tier: "pro", runsOn: "cloud", status: "ready", origin: OWN, teamId: null, primary: false, managed: true, ...over });
   rule.signedIn({ status: "connected", account: { id: "a1" }, machine: { origin: CLOUD, status: "ready" }, clouds: [cloud({ id: "c-home", origin: CLOUD, primary: true }), cloud()] });
   expect(has(OWN, "own")).toBe(true);
+  const background = bridgeFor(OWN,{rule});
+  await expect(background.bridge.updater.check()).rejects.toThrow(/Choose Check/);
+  expect(background.invoked).toEqual([]);
+  const clicked = bridgeFor(OWN,{clicked:true,rule});
+  await clicked.bridge.updater.check();
+  expect(clicked.invoked).toEqual([["update:check"]]);
   expect(has(OTHER, "vps")).toBe(false);
   rule.signedIn({ status: "connected", account: { id: "a1" }, machine: { origin: CLOUD, status: "ready" }, clouds: [cloud({ id: "c-home", origin: CLOUD, primary: true }), cloud({ runsOn: "server", managed: false })] });
   expect(has(OWN, "own")).toBe(false);

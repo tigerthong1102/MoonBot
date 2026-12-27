@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit, paused: Boolean = false) {
+internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, paused: Boolean = false) {
     val resolver = LocalContext.current.contentResolver
     var expanded by remember { mutableStateOf(false) }
     var transcript by remember { mutableStateOf("") }
@@ -32,11 +32,13 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     var failed by remember { mutableStateOf(false) }
     val pasted = stringResource(R.string.twin_import_pasted)
     fun persist() {
+        if (!canAccess()) return
         try { store.saveImportDraft(PhoneTwinChat.ImportDraft(transcript, filename, question, answer, selected)) }
         catch (_: PhoneTwinSensitiveContent) { blocked = true }
         catch (_: Exception) { failed = true }
     }
     fun replace(raw: String, name: String) {
+        if (!canAccess()) return
         if (raw.length > 65536 || raw.toByteArray().size > 65536) { failed = true; return }
         if (PhoneTwinSensitive.blocks(raw) || PhoneTwinSensitive.blocks(name)) {
             blocked = true
@@ -52,8 +54,9 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         transcript = value
         persist()
     }
-    fun reload() { try { sources = store.importedSources() } catch (_: Exception) { failed = true } }
+    fun reload() { if (!canAccess()) return; try { sources = store.importedSources() } catch (_: Exception) { failed = true } }
     LaunchedEffect(store) {
+        if (!canAccess()) return@LaunchedEffect
         try {
             val state = store.importDraft()
             transcript = state.transcript
@@ -66,6 +69,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         reload()
     }
     LaunchedEffect(file) {
+        if (!canAccess()) return@LaunchedEffect
         val uri = file ?: return@LaunchedEffect
         expanded = true
         try {
@@ -87,16 +91,17 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
                 val filename = requireNotNull(name)
                 PhoneTwinDocument.read(bytes, filename.substringAfterLast('.').lowercase()) to filename.take(100)
             }
+            if (!canAccess()) return@LaunchedEffect
             replace(raw, name)
         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
         catch (_: Exception) { failed = true }
-        consumed()
+        if (canAccess()) consumed()
     }
     if (file != null) { CircularProgressIndicator(); return }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.twin_import_title)) }
     if (expanded) Column {
         Text(stringResource(R.string.twin_import_help))
-        Button(onClick = choose) { Text(stringResource(R.string.twin_import_choose)) }
+        Button(onClick = { if (canAccess()) choose() }) { Text(stringResource(R.string.twin_import_choose)) }
         OutlinedTextField(transcript, { replace(it, "") }, maxLines = 5, visualTransformation = if (blocked) PasswordVisualTransformation() else VisualTransformation.None, label = { Text(stringResource(R.string.twin_import_transcript)) })
         val lines = remember(transcript) { transcript.lines().map { it.trim() }.filter { it.isNotEmpty() } }
         if (!blocked && lines.isNotEmpty()) {
@@ -108,18 +113,21 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         if (transcript.isNotEmpty()) TextButton(onClick = { replace("", "") }) { Text(stringResource(R.string.twin_import_discard)) }
         selected.forEach { Text(it.first + "\n" + it.second) }
         if (selected.isNotEmpty()) Button(enabled = !paused, onClick = {
+            if (!canAccess()) return@Button
             try { store.importLessons(filename.ifBlank { pasted }, selected); replace("", ""); reload(); changed() }
             catch (_: PhoneTwinSensitiveContent) { blocked = true }
             catch (_: Exception) { failed = true }
         }) { Text(stringResource(R.string.twin_import_approve)) }
         sources.forEach { (id, name) ->
             TextButton(onClick = {
+                if (!canAccess()) return@TextButton
                 if (inspected == id) { inspected = null; excerpts = emptyList() }
                 else try { excerpts = store.importedExcerpts(id); inspected = id } catch (_: Exception) { failed = true }
             }) { Text(name) }
             if (inspected == id) {
                 excerpts.forEach { Text(it.first + "\n" + it.second) }
                 TextButton(onClick = {
+                    if (!canAccess()) return@TextButton
                     try { store.withdrawImport(id); inspected = null; excerpts = emptyList(); reload(); changed() }
                     catch (_: Exception) { failed = true }
                 }) { Text(stringResource(R.string.twin_import_withdraw)) }

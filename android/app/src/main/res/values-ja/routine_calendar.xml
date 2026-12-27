@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">スケジュールカレンダー</string>
+    <string name="routine_calendar_timezone">開いた時点の端末のタイムゾーン</string>
+    <string name="routine_calendar_explanation">実際の実行記録とホストが報告した次回の実行のみを表示します。それ以降の繰り返し実行は予測しません。</string>
+    <string name="routine_calendar_refresh">カレンダーを更新</string>
+    <string name="routine_calendar_unavailable">カレンダーを利用できません。ペアリング済みのワークスペースに接続して更新してください。</string>
+    <string name="routine_calendar_snapshot">スナップショットの読み込み日時</string>
+    <string name="routine_calendar_truncated">一部のカレンダー記録は表示されていません。</string>
+    <string name="routine_calendar_empty">報告された項目はありません</string>
+    <string name="routine_calendar_reported_next">報告された次回の実行</string>
+    <string name="routine_calendar_manual">手動実行の記録</string>
+    <string name="routine_calendar_receipt">実行記録</string>
+    <string name="routine_calendar_view">スケジュール表示</string>
+    <string name="routine_calendar_week">週</string>
+    <string name="routine_calendar_day">日</string>
+    <string name="routine_calendar_previous">前の日付</string>
+    <string name="routine_calendar_next">次の日付</string>
+    <string name="routine_calendar_today">今日</string>
+    <string name="routine_calendar_queued">実行待ち</string>
+    <string name="routine_calendar_unknown">不明</string>
+</resources>

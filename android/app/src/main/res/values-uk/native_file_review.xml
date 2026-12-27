@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Прокоментувати файл</string>
+    <string name="native_file_review_select">Виберіть текст в оригінальному файлі й напишіть коментар.</string>
+    <string name="native_file_review_note">Ваш коментар</string>
+    <string name="native_file_review_send">Надіслати коментар ШІ</string>
+    <string name="native_file_review_retry">Повторити той самий коментар</string>
+    <string name="native_file_review_unknown">Надсилання коментаря не підтверджено. Перевірте розмову перед повтором.</string>
+    <string name="native_file_review_unavailable">Цей файл не можна коментувати. Відкрийте пов’язаний Markdown або текстовий файл з оновленого комп’ютера.</string>
+    <string name="native_file_review_scope_changed">Підключення змінилося. Перевірте початкову розмову перед повтором.</string>
+    <string name="native_file_review_queued">Елемент у черзі</string>
+    <string name="native_file_review_privacy">Спочатку дозвольте передавання даних ШІ в налаштуваннях приватності.</string>
+</resources>

@@ -65,7 +65,10 @@ describe("serverFetch", () => {
     vi.stubGlobal("location", { origin: "https://app.example" });
     const { link, sent } = fakeLink(() => Response.json({ ok: true }));
     setRelayLink(link);
-    for (const path of ["/api/zalo-oa/connection", "/api/zalo-personal/login", "/api/zalo-personal/runtime"])
+    for (const path of ["/api/zalo-oa/connection", "/api/zalo-personal/login", "/api/zalo-personal/runtime",
+      "/api/zalo-official/probe", "/api/zalo-official/owner-discovery", "/api/zalo-official/owner-chat",
+      "/api/zalo-official/owner-pairing", "/api/zalo-official/reply", new URL("https://app.example/api/zalo-official/owner-runtime"),
+      new Request("https://app.example/api/zalo-official/owner-chat")])
       await expect(serverFetch(path, { method: "POST" })).rejects.toThrow("local desktop");
     expect(sent).toEqual([]);
     await serverFetch(new URL("https://app.example/api/bots"));

@@ -1,6 +1,6 @@
 // Modified for StartupBot.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Globe, Hand, Loader2, LockKeyhole, Moon, X } from "lucide-react";
+import { Crosshair, Globe, Hand, Loader2, LockKeyhole, Moon, X } from "lucide-react";
 import { browserUnavailableReason } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
@@ -9,11 +9,15 @@ import { sameFields, useStoreSelector } from "@/state/store-select";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ChromeRow, type BrowserNav, type BrowserTab } from "./browser/ChromeRow";
 import { ExtensionsMenu, extensionsOf, type BrowserExtension } from "./browser/ExtensionsMenu";
+import { useEvidenceBook } from "./browser/evidence-book";
+import { useStoreRef } from "@/state/store-ref";
+import { useOneListHere, isPlacedBot } from "@/lib/place-rows";
+import { useViewerEmail } from "@/lib/default-bot";
 import { ElementEvidencePicker, type PickerHandle } from "./browser/ElementEvidencePicker";
 import { MoreMenu } from "./browser/MoreMenu";
 import { PasskeyNotice } from "./browser/PasskeyNotice";
 import { useBrowserPageSize } from "./browser/page-size";
-import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "./browser/StreamSurface";
+import { letterbox, StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "./browser/StreamSurface";
 import { BrowserViewerPill, usePaneHold } from "./viewer-pill-host";
 import { createBrowserControl, startsInteraction, streamTransport, type BrowserControl, type BrowserTakeStatus } from "@/lib/browser-control";
 import { resolveAddressBarInput } from "@/lib/browser-address";
@@ -63,6 +67,7 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
     config: state.config,
     signInOpen: state.computerControl?.[bot.id]?.help?.place === "browser",
   }), sameFields);
+  const outline = useRef<{ id: string; answer(value?: { rect: NonNullable<PagePick["element"]>["rect"]; viewport: PagePick["viewport"] }): void } | null>(null);
   const picker = useRef<PickerHandle>(null);
   const [pickScope, setPickScope] = useState("");
   const [fallback, setFallback] = useState(false);
@@ -156,6 +161,7 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   // Another profile may run on the other engine: it gets the stream again if it has one.
   useEffect(() => { setFallback(false); setNoDesktop(false); }, [bot.id, bot.browserProfile, scopedThread]);
   useEffect(() => {
+    closingTabs.current.clear();
     setTabs([]);
     setExtensions(null);
     setNav(stream ? NO_NAV : { ...NO_NAV, canGoBack: true, canGoForward: true });
@@ -219,10 +225,22 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
     browserControl.current?.observe();
   }, []);
 
+  const closingTabs = useRef(new Map<string, () => void>());
   const onMessage = useCallback((message: Readonly<Record<string, unknown>>) => {
+    if (message.type === "elementOutline") {
+      const pending = outline.current;
+      if (pending && pending.id === message.requestId) pending.answer(message.outline as Parameters<typeof pending.answer>[0]);
+      return;
+    }
     if (message.type === "elementEvidence") { picker.current?.receive(message); return; }
     if (message.type === "tabs") {
       const next = tabsOf(message.tabs);
+      if (Array.isArray(message.tabs)) {
+        for (const [id, forget] of closingTabs.current) {
+          if (!next.some(tab => tab.tabId === id)) forget();
+        }
+        closingTabs.current.clear();
+      }
       setTabs(next);
       if (pageNotFromFrames.current) setStarting(false);
       const active = next.find((tab) => tab.active);
@@ -372,8 +390,18 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   const activeTab = tabs.find(tab => tab.active)?.tabId;
   const group = useStoreSelector(s => s.groups?.find(g => g.id === s.selectedId));
   const draftId = group ? `group:${group.id}:${group.threadId}` : `bot:${bot.id}:${bot.threadId ?? ""}`;
-  const pickerScope = stream && connected && you && activeTab && !nav.loading
-    ? JSON.stringify([attempt, bot.id, bot.browserProfile, draftId, activeTab, nav.url, control.generation]) : "";
+  const viewer = useViewerEmail();
+  const here = useOneListHere();
+  const store = useStoreRef();
+  const targets = useStoreSelector(s => s.bots);
+  const local = !!globalThis.location?.origin && !!config && !config.team && !group && !signInOpen && !window.ogb?.remoteClient?.active && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1";
+  const bookScope = JSON.stringify([globalThis.location?.origin, here, viewer ?? (viewer === null ? null : false), bot.id, bot.browserProfile, draftId]);
+  const owner = JSON.stringify([bookScope, attempt, activeTab, nav.url]);
+  const book = useEvidenceBook(bookScope, activeTab ?? "", nav.url, !!bot.busy, local && viewer !== undefined, tabs.length === 1);
+  const tray = book.page;
+  const [tool, setTool] = useState<"element" | "pen">("element");
+  const pickerScope = stream && !desktopView && !paneMode && connected && you && activeTab && !nav.loading && !signInOpen
+    ? JSON.stringify([owner, control.generation]) : "";
   const picking = Boolean(pickerScope && pickScope === pickerScope);
   useEffect(() => { setPickScope(""); }, [pickerScope]);
   useEffect(() => {
@@ -393,6 +421,16 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   const obscured = useNativeViewObscured(showProfiles || showTyping || showImport, paneMode);
   const profile = config?.browserProfiles?.find((candidate) => candidate.id === bot.browserProfile);
   const annotatable = shown && connected && !pageNotFromFrames.current && !asleep && !gone && !starting && !heldElsewhere;
+  const startTool = (next: "element" | "pen") => {
+    setPickScope("");
+    setTool(next);
+    annotation.open();
+  };
+  useEffect(() => {
+    if (!bot.busy && pickerScope && tray.review && !annotation.target && !picking && !showTyping && !showProfiles && !showImport) setPickScope(pickerScope);
+  }, [bot.busy, pickerScope, tray.review, annotation.target, picking, showTyping, showProfiles, showImport]);
+  const canTarget = (other: Bot): other is Bot & { threadId: string } => other.id !== bot.id && !!other.threadId && !other.hidden && !other.awaitingThreadSnapshot &&
+    !isPlacedBot(other) && !other.sidebarHidden;
   const importable = cookieImportAvailable(config) && bot.browserProfile !== "guest"
     && !(profile?.browser === "chrome" && config?.browserEngine?.myChrome === true);
   // A page's alert, confirm or prompt is answered in the panel's own card, under where the native pane would be.
@@ -467,11 +505,42 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
           onLeave={() => address.current?.focus()}
         />
       ) : null}
-      {pickerScope && pickScope === pickerScope && activeTab && <ElementEvidencePicker key={pickerScope} ref={picker} draftId={draftId}
-        portable={Boolean(!group && bot.defaultBot && !config?.team)} close={() => setPickScope("")}
-        pick={(x, y, requestId) => {
+      {pickerScope && pickScope === pickerScope && activeTab && <ElementEvidencePicker key={pickerScope} ref={picker} draftId={draftId} tray={tray}
+        threadId={group ? undefined : bot.threadId} recipient={group?.name ?? bot.name}
+        destinations={local ? (targets ?? []).filter(canTarget).map(other => ({
+          draftId: "bot:" + other.id + ":" + other.threadId, threadId: other.threadId, name: other.name,
+          portable: !!other.defaultBot,
+          eligible: () => !!store.state().config && !store.state().config?.team && store.state().bots.some(b => b.id === other.id &&
+            b.threadId === other.threadId && b.name === other.name && canTarget(b)),
+          open: () => store.dispatch({ type: "select", id: other.id }),
+        })) : undefined}
+        newBot={local ? () => store.dispatch({ type: "newBot", preserveSelection: true }) : undefined}
+        switchTool={annotatable ? startTool : undefined}
+        hover={async (x, y) => {
           const point = surface.current?.pagePoint(x, y);
-          return Boolean(point && clientRef.current?.send({ type: "elementEvidence", requestId, tabId: activeTab, x: point.x, y: point.y }));
+          if (!point) return;
+          const requestId = randomUuid();
+          outline.current?.answer();
+          const result = await new Promise<{ rect: NonNullable<PagePick["element"]>["rect"]; viewport: PagePick["viewport"] } | undefined>(resolve => {
+            const answer = (value?: Parameters<typeof resolve>[0]) => {
+              clearTimeout(timer);
+              if (outline.current?.id === requestId) outline.current = null;
+              resolve(value);
+            };
+            const timer = setTimeout(() => answer(), PICK_ANSWER_MS);
+            outline.current = { id: requestId, answer };
+            if (!clientRef.current?.send({ type: "elementOutline", requestId, x: point.x, y: point.y, tabId: activeTab })) answer();
+          });
+          const canvas = surface.current?.canvas(), rect = result?.rect;
+          if (!canvas || !canvas.width || !canvas.height || !rect || !result?.viewport.width || !result.viewport.height) return;
+          const box = letterbox(canvas.getBoundingClientRect(), canvas);
+          const sx = box.width / result.viewport.width, sy = box.height / result.viewport.height;
+          return { left: box.left + rect.x * sx, top: box.top + rect.y * sy, width: rect.width * sx, height: rect.height * sy };
+        }}
+        portable={Boolean(!group && bot.defaultBot && !config?.team)} close={() => { tray.review = false; setPickScope(""); }}
+        pick={(x, y, requestId, anchor) => {
+          const point = anchor ? { x: 0, y: 0 } : surface.current?.pagePoint(x, y);
+          return Boolean(point && clientRef.current?.send({ type: "elementEvidence", requestId, anchor, tabId: activeTab, x: point.x, y: point.y }));
         }} />}
 
       {shown && desktopView && connected && !starting && !asleep && !gone && !heldElsewhere ? (
@@ -486,7 +555,9 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
           />
         </Suspense>
       ) : null}
-      {annotatable && annotation.target ? <AnnotateLayer key={JSON.stringify([bot.browserProfile, tabs.find((tab) => tab.active)?.tabId, nav.url])}
+      {annotatable && annotation.target ? <AnnotateLayer initialTool={tool}
+        onAnnotate={pickerScope ? () => { annotation.close(); setPickScope(pickerScope); } : undefined}
+        key={JSON.stringify([bot.browserProfile, tabs.find((tab) => tab.active)?.tabId, nav.url])}
         frame={() => surface.current?.canvas() ?? null} viewport={() => surface.current?.viewport() ?? null}
         ask={stream ? askPage : null} page={{ url: nav.url, title: tabs.find((tab) => tab.active)?.title ?? "" }} onClose={annotation.close}
         onPick={(pick, picture) => givePick(annotation.target!, pick, picture)} /> : null}
@@ -516,7 +587,13 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
       fullscreen={fullscreen}
       maximized={maximized}
       pillBelow={maximized}
-      onCommand={interact}
+      onCommand={command => {
+        if (command.type === "tabClose") {
+          if (!book.closeTab(command.tabId)) return;
+          closingTabs.current.set(command.tabId, () => book.forgetTab(command.tabId));
+        }
+        interact(command);
+      }}
       onAddress={(text) => {
         const url = resolveAddressBarInput(text);
         if (commandsReady && url) interact({ type: "navigate", url });
@@ -527,7 +604,15 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
       onFullscreen={toggleFullscreen}
       onMaximize={toggleMaximize}
       onProfiles={() => { browserControl.current?.handBack(); setShowProfiles(true); }}
-      menu={<>{stream ? <ExtensionsMenu
+      menu={<>{pickerScope && !picking && !annotation.target && <button type="button"
+        className={button} aria-label={t("browser.evidence.pick")} aria-keyshortcuts="A" title={t("browser.evidence.pick") + " · A"}
+        onKeyDown={event => {
+          if (event.key.toLowerCase() === "a" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault(); setPickScope(pickerScope);
+          }
+        }} onClick={() => setPickScope(pickerScope)}>
+        <Crosshair size={16} />{tray.notes.filter(n => !n.accepted).length + (tray.recovered?.length ?? 0) || null}
+      </button>}{stream ? <ExtensionsMenu
         ready={connected && you}
         extensions={extensions}
         onList={() => clientRef.current?.send({ type: "extensions" })}
@@ -542,11 +627,11 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
         onViewport={(next) => clientRef.current?.send({ type: "viewport", setting: next })}
         onZoom={(factor) => clientRef.current?.send({ type: "zoom", factor })}
         onPip={togglePip}
-        onInspect={pickerScope ? () => setPickScope(pickerScope) : undefined}
+        onInspect={pickerScope && !annotation.target && !picking ? () => setPickScope(pickerScope) : undefined}
         onType={() => { setMasked(false); setShowTyping(true); }}
         onSecret={() => { setMasked(true); setShowTyping(true); }}
         {...(importable ? { onImport: () => setShowImport(true) } : {})}
-        {...(annotatable ? { onAnnotate: annotation.open } : {})}
+        {...(annotatable && !picking ? { onAnnotate: () => startTool("element") } : {})}
         onReconnect={reconnect}
         onRestart={restart}
       /></>}

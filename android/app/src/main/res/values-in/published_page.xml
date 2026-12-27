@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">Halaman yang diterbitkan</string>
+    <string name="published_page_private">Hanya Anda</string>
+    <string name="published_page_public">Siapa saja yang memiliki tautan</string>
+    <string name="published_page_pending">Penerbitan belum dikonfirmasi</string>
+    <string name="published_page_removed">Tidak lagi diterbitkan</string>
+    <string name="published_page_limit">Batas halaman tercapai</string>
+    <string name="published_page_unavailable">Tautan tidak tersedia</string>
+    <string name="published_page_copy">Salin tautan</string>
+    <string name="published_page_open">Buka</string>
+    <string name="published_page_copied">Disalin</string>
+</resources>

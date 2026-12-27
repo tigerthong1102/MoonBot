@@ -124,10 +124,11 @@ export function ZaloOaPilot() {
     } catch { setFailed(true); }
   }
   if (!available) return null;
-  const field = "w-full min-w-0 rounded-md border border-hairline bg-card px-2 py-1 text-ink";
-  return <section className="rounded-xl bg-card p-4 grid gap-2">
-    <h3 className="text-sm font-medium text-ink">{t("zaloOaPilot.title")}</h3>
-    <p className="text-xs text-ink-secondary">{t("zaloOaPilot.intro")}</p>
+  const field = "w-full min-w-0 min-h-12 rounded-lg border border-hairline bg-card px-3 py-2 text-[16px] text-ink";
+  return <details className="my-3 border-t border-hairline" open={saved ? true : undefined}>
+    <summary className="min-h-12 cursor-pointer py-3 text-[14px] font-medium text-ink">{t("zaloOaPilot.title")}</summary>
+    <section className="grid min-w-0 gap-3 pb-3">
+    <p className="text-[13px] leading-[19px] text-ink-secondary">{t("zaloOaPilot.intro")}</p>
     {!link && !review && (!saved || adding) && <form onSubmit={start} autoComplete="off" className="grid gap-2">
       <label>{t("zaloOaPilot.appId")}<input ref={appId} required className={field} defaultValue={reauthorizing?.appId} readOnly={!!reauthorizing} /></label>
       <label>{t("zaloOaPilot.appSecret")}<input ref={appSecret} type="password" autoComplete="off" required className={field} /></label>
@@ -165,5 +166,6 @@ export function ZaloOaPilot() {
     {failed && <p role="alert">{t("zaloOaPilot.failed")}</p>}
     {adding && !link && !review && <button type="button" className="ui-button" disabled={busy} onClick={() => { setAdding(false); setReauthorizing(undefined); }}>{t("zaloOaPilot.cancel")}</button>}
     {(link || review) && <button type="button" className="ui-button" disabled={busy} onClick={() => void cancel()}>{t("zaloOaPilot.cancel")}</button>}
-  </section>;
+    </section>
+  </details>;
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">پیش‌نویس</string>
+    <string name="draft_block_edited">ویرایش شده</string>
+    <string name="draft_block_use">استفاده در پیام</string>
+    <string name="draft_block_save_failed">ذخیرهٔ پیش‌نویس ممکن نشد.</string>
+</resources>

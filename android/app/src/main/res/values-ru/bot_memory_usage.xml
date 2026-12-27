@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Использование памяти</string>
+    <string name="bot_memory_usage_show">Показать использование памяти</string>
+    <string name="bot_memory_usage_refresh">Обновить</string>
+    <string name="bot_memory_usage_error">Не удалось загрузить данные об использовании памяти.</string>
+    <string name="bot_memory_usage_read_only">Только показатели использования. Читайте или изменяйте память на компьютере.</string>
+    <string name="bot_memory_usage_stored_lines">Сохранено строк</string>
+    <string name="bot_memory_usage_loaded_lines">Загружено строк</string>
+    <string name="bot_memory_usage_line_limit">Лимит строк</string>
+    <string name="bot_memory_usage_stored_size">Сохранённый объём</string>
+    <string name="bot_memory_usage_loaded_size">Загруженный объём</string>
+    <string name="bot_memory_usage_size_limit">Лимит объёма</string>
+    <string name="bot_memory_usage_truncated">Часть памяти не загружается при каждом ходе.</string>
+</resources>

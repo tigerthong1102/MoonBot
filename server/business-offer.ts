@@ -20,7 +20,7 @@ export async function reportSuggestions(botId: string, owner: string, host?: Bus
   if (!host || !botId || !host.bot(botId)) return [];
   const inventory = await host.inventory();
   const bot = host.bot(botId);
-  if (!inventory.complete || !bot || bot.composio === false || !supportsReadOnlyRoutine(bot.driverKind)) return [];
+  if (!inventory.complete || inventory.accountProof !== true || !bot || bot.composio === false || !supportsReadOnlyRoutine(bot.driverKind)) return [];
   return sources.flatMap(([app, source, templates]) => {
     const account = eligibleBusinessAccount(inventory.services[app], app, bot.connectorScopes);
     if (!account) return [];

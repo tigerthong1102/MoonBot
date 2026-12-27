@@ -1,0 +1,72 @@
+import { digest } from "./ledger-digest.mjs";
+
+const lifetime=7*86400000;
+const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin nhắn và thông tin giao nhận dùng để xử lý đơn, có thể chuyển cho bếp hoặc nơi giao hàng đã ghép. Liên hệ và chat được dọn sau 7 ngày. Sổ hàng và tiền lưu lâu dài. Không gửi mật khẩu, OTP hoặc nội dung trái phép. Nhắn “Đồng ý” nếu bạn cho phép xử lý, sau đó gửi yêu cầu. Nhắn “Dừng bot” để rút lại.";
+export function englishRequest(text){
+  return /^(?:hi|hello|hey|i|we|what|please|can|how|do|could|price|thank|thanks|appointment|booking|is|are|when|where|refund|my|payment|help|need|would)\b/i.test(text.trim());
+}
+export function withdrawsPermission(text){
+  return ["stop bot","withdraw consent","i do not agree","dung bot","rut lai dong y","khong dong y"].includes(text.replace(/^dong y cho bot xu ly don\s*:\s*/u,"").replace(/[.!]+$/u,""));
+}
+export const automaticLabel="[Bot tự động] ";
+export function contactDeadline(row,customer) {
+  if(!customer)return 0;
+  const grant=row.data.grants?.[digest(JSON.stringify([row.endpoint,customer]))];
+  return grant?.state==="allowed"?grant.expires:0;
+}
+export function pruneGrants(row,now) {
+  let changed=false;
+  for(const [key,value] of Object.entries(row.data.grants ?? {})) {
+    if(value.expires<=now){delete row.data.grants[key];changed=true;}
+  }
+  return changed;
+}
+// Only private conversations pass the adapter. A prefilled order may include a
+// clear affirmative instruction. Ordinary order text by itself never counts.
+export function admitCustomer(store,row,e,customer,normalized,now) {
+  const key=digest(JSON.stringify([row.endpoint,customer]));
+  const grants=row.data.grants ??= {};
+  const grant=grants[key]?.expires>now?grants[key]:undefined;
+  const decision=normalized.replace(/[.!]+$/u,"");
+  const prefilled=/^Đồng ý cho bot xử lý đơn[ \t]*:[ \t]*(.+)$/iu.exec(e.text.trim());
+  const accept=!!prefilled || (grant?.state==="asked" && ["dong y","toi dong y","i agree"].includes(decision));
+  const refuse=withdrawsPermission(normalized);
+  if(grant && e.timestamp<grant.eventTime)return false;
+  if(!grant && Object.keys(grants).length>=5000)return false;
+  if(refuse) {
+    grants[key]={state:"stopped",at:now,eventTime:e.timestamp,expires:now+lifetime};
+    store.cancelCustomer(row,e.conversationId);
+    store.inbox.forget(row,customer);
+    const orders=row.data.book.orders.filter(o=>o.sender===customer);
+    const ids=new Set(orders.map(o=>o.id));
+    row.data.book.notes=row.data.book.notes.filter(n=>!ids.has(n.order));
+    for(const o of orders) {
+      store.cancelPending(row,o.id);
+      o.contactExpired=true;o.sender="";o.address="";o.instruction="";o.question="";delete o.proposedAddress;
+      if(!["done","cancelled"].includes(o.phase)){
+        o.hold="Khách đã dừng bot. Kiểm tra thủ công trước khi xử lý.";
+        store.publish(row,o.id,o.hold);
+        store.record(row,o);
+      }
+      o.revision++;
+    }
+    store.save(row);return false;
+  }
+  if(grant?.state==="stopped" && (!accept || e.timestamp<=grant.eventTime))return false;
+  if(accept){
+    if(grant?.state!=="allowed")grants[key]={state:"allowed",at:now,eventTime:e.timestamp,expires:now+lifetime};
+    store.cancelPending(row,"privacy-"+key.slice(0,16));
+    if(prefilled)return prefilled[1];
+    store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,decision==="i agree"?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,decision==="i agree",grants[key].expires);
+    store.save(row);return false;
+  }
+  if(grant?.state==="allowed")return e.text;
+  if(grant?.state==="asked" && now-grant.at<60000)return false;
+  grants[key]={state:"asked",at:now,eventTime:e.timestamp,expires:now+lifetime};
+  const english=englishRequest(e.text);
+  const intro=row.data.book.shop.automatic?notice:english
+    ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."
+    :"Chào bạn, mình là Ken, trợ lý tự động. Mình có thể chuyển yêu cầu cho chủ tài khoản và lưu trao đổi tối đa 7 ngày. Nếu đồng ý, bạn nhắn “Đồng ý”, rồi gửi câu hỏi. Nhắn “Dừng bot” để rút lại. Đừng gửi mật khẩu hoặc mã xác minh.";
+  store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,intro,undefined,english&&!row.data.book.shop.automatic,grants[key].expires);
+  store.save(row);return false;
+}

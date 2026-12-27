@@ -140,7 +140,8 @@ export type PreviewStreamInput =
   | { readonly type: "history"; readonly delta: -1 | 1 }
   | { readonly type: "reload"; readonly ignoreCache?: boolean }
   /** Asks whether the page point takes text. Touch viewers send it on touch start. */
-  | { readonly type: "elementEvidence"; readonly requestId: string; readonly tabId: string; readonly x: number; readonly y: number }
+  | { readonly type: "elementOutline"; readonly requestId: string; readonly tabId: string; readonly x: number; readonly y: number }
+  | { readonly type: "elementEvidence"; readonly anchor?: string; readonly requestId: string; readonly tabId: string; readonly x: number; readonly y: number }
   | { readonly type: "probe"; readonly x: number; readonly y: number }
   /** Asks what the page shows at a point (`picked` answers with `id`); reading only, so it needs no control. */
   | { readonly type: "pick"; readonly id: string; readonly x: number; readonly y: number; readonly element: boolean }

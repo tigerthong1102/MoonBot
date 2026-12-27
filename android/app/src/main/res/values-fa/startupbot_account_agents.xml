@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">AI Agent جدید</string>
+    <string name="account_agent_name">نام AI Agent</string>
+    <string name="account_group_name">نام گروه</string>
+    <string name="account_group_member_help">از حساب خود ۲ تا ۱۲ AI Agents انتخاب کنید.</string>
+    <string name="account_group_default_responder">پاسخ‌دهندهٔ پیش‌فرض</string>
+    <string name="account_group_managed">گروه مدیریت‌شده · در هر نوبت یک AI Agent انتخاب‌شده پاسخ می‌دهد</string>
+    <string name="account_group_unavailable">این گفت‌وگو در دسترس نیست. به فهرست گروه‌ها برگردید و دوباره تلاش کنید.</string>
+    <string name="account_group_earlier">پیام‌های پیشین</string>
+    <string name="account_group_you">شما</string>
+    <string name="account_group_unknown_sender">AI Agent ناشناس</string>
+    <string name="account_group_working">%1$s در حال پاسخ‌دادن است…</string>
+    <string name="account_group_busy">پاسخ گروه در حال آماده‌شدن است…</string>
+    <string name="account_group_stop">توقف پاسخ به پیام من</string>
+    <string name="account_group_responder">پاسخ‌دهنده</string>
+    <string name="account_group_message">پیام</string>
+    <string name="account_operation_retry">تأیید درخواست ممکن نبود. تلاش دوباره با همان شناسهٔ درخواست انجام می‌شود.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">اگر اشتراک‌گذاری را خاموش کنید، درخواست‌های بعدی هوش مصنوعی برای این گروه در نشست فعلی مسدود می‌شوند. اطلاعاتی که قبلاً به ارائه‌دهندهٔ هوش مصنوعی فرستاده‌اید قابل بازپس‌گیری نیستند.</string>
+    <string name="account_group_consent_allow">اجازه دادن</string>
+    <string name="account_group_consent_revoke">خاموش کردن برای این گروه</string>
+    <string name="account_group_consent_changed">مجوز تغییر کرده است. پیش از ارسال دوباره آن را بررسی کنید.</string>
+    <string name="account_group_consent_disclosure">گفت‌وگوی گروهی برای دریافت پاسخ، پیام شما و سابقه اخیر گروه را به OpenRouter و ارائه‌دهنده مدل آن ارسال می‌کند. استفاده ممکن است اعتبار مصرف کند. می‌توانید اشتراک‌گذاری گروه را در اینجا لغو کنید.</string>
+    <string name="account_group_consent_state_on">اشتراک‌گذاری گروه فعال است.</string>
+    <string name="account_group_consent_state_off">اشتراک‌گذاری گروه غیرفعال است.</string>
+</resources>

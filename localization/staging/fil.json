@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Ikaw ang pipili ng computer na pinagkakatiwalaan mo para ikonekta ang device na ito.",
     "ios_account_intro": "Mag-sign in gamit ang email mo para makipag-chat dito. Puwede kang kumonekta sa computer sa ibang oras.",
     "ios_account_other": "Mag-sign in sa ibang account",
-    "ios_account_sign_in": "Mag-sign in sa account mo"
+    "ios_account_sign_in": "Mag-sign in sa account mo",
+    "mobile_connect_title": "Magkonekta ng app o plugin",
+    "mobile_connect_app_id": "ID ng app",
+    "mobile_connect_company_code": "Code ng kumpanya",
+    "mobile_connect_access_code": "Code ng koneksyon",
+    "mobile_connect_test": "Subukan ang koneksyon",
+    "mobile_connect_disclosure": "Ipapadala nang isang beses sa MISA ang mga code na ito para lang ma-verify ang access mo. Walang ise-save na code o token.",
+    "mobile_connect_verified": "Na-verify ang access mo. Walang na-save.",
+    "mobile_connect_failed": "Hindi ma-verify ang access mo. Tingnan kung tama ang mga code at subukan ulit.",
+    "mobile_connect_productivity": "Produktibidad",
+    "mobile_connect_developer_tools": "Mga tool para sa developer",
+    "mobile_connect_communication": "Komunikasyon",
+    "mobile_connect_files": "Mga file",
+    "mobile_connect_sales_and_crm": "Pagbebenta at CRM",
+    "mobile_connect_design": "Disenyo",
+    "mobile_connect_social": "Social media",
+    "mobile_connect_marketing": "Marketing",
+    "mobile_connect_analytics": "Pagsusuri ng data",
+    "mobile_connect_automation": "Awtomasyon",
+    "mobile_connect_other_apps": "Iba pang app",
+    "mobile_connect_finance": "Pananalapi",
+    "mobile_connect_computer_only": "Sa computer lang",
+    "mobile_connect_needs_pairing": "Kailangang ipares",
+    "mobile_connect_not_connected": "Hindi nakakonekta",
+    "mobile_connect_connect_to_your_computer": "Kumonekta sa computer mo",
+    "mobile_connect_paste_hint": "Sabay-sabay na i-paste ang tatlong code sa pagkakasunod-sunod na ipinapakita, tig-isa sa bawat linya.",
+    "mobile_connect_paste_error": "Tiyaking nakopya mo ang lahat ng tatlong code, tig-isa sa bawat linya.",
+    "mobile_connect_help": "Saan ko makikita ang mga code?"
   }
 }

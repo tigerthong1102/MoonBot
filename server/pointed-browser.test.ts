@@ -15,6 +15,12 @@ const area: BrowserPick = { kind: "browser", what: "area", pageUrl: "https://exa
 const drawing: BrowserPick = { kind: "browser", what: "drawing", pageUrl: "https://example.com/login", title: "Sign in", viewport: { width: 1280, height: 800 }, picture: "example.com-drawing-3.png" };
 
 describe("browser picks with a message", () => {
+  it("keeps bounded computed CSS inside untrusted page records", () => {
+    const styled = (style: string) => ({ ...element, element: { ...element.element!, html: "", style } });
+    const data = preparePointed(store, "t1", [styled("color: red")]);
+    expect(data?.ok && data.block.split("The person's notes")[0]).toContain("CSS: color: red");
+    expect(preparePointed(store, "t1", [styled("x".repeat(401))])?.ok).toBe(false);
+  });
   it("hands the bot each pick as records, numbered as the chips are, with the person's notes outside them", () => {
     const pointed = preparePointed(store, "t1", [element, area, drawing]);
     expect(pointed?.ok).toBe(true);

@@ -1,9 +1,12 @@
 import { accountSignIn } from "./sign-in.js";
 import { showAccountUsage } from "../../apps/ai-pilot/usage-view.js";
 import { installAccountTools } from "./tools.js";
+const { zaloIcon } = await import(import.meta.url.includes("/app.asar/")
+  ? "../../../ui/zalo/zalo-mark.mjs" : "../../shared/zalo-mark.mjs");
 let closeTools, tools;
 const $ = (id) => document.getElementById(id);
 const main = document.querySelector("main");
+$("zaloShop").append(zaloIcon(document, 28));
 let labels = {},
   view,
   maxMessageBytes,
@@ -63,11 +66,14 @@ function controls() {
   if (!signed) direct?.controls(busy);
   $("toolsTitle").disabled = $("create").disabled = busy || !view;
   const active = view?.threads.find(row => row.id === view.id);
+  $("zaloShop").hidden = !view?.zaloShop || Boolean(flight);
+  $("zaloShop").disabled = busy;
+  const shopThread = view?.zaloThreads?.includes(view.id)===true;
   $("stopTurn").hidden = flight ? !flight.turnId : !active?.busy || !active.turnId;
   $("stopTurn").disabled = flight ? flight.stopping : busy;
   $("allowAndSend").disabled = busy || active?.busy === true || !view || view.phoneOnly;
-  $("send").disabled = busy || active?.busy === true || !view || view.phoneOnly || !$("prompt").value.trim() || (!direct && !$("consent").checked);
-  $("prompt").disabled = !view || view.phoneOnly;
+  $("send").disabled = busy || shopThread || active?.busy === true || !view || view.phoneOnly || !$("prompt").value.trim() || (!direct && !$("consent").checked);
+  $("prompt").disabled = !view || view.phoneOnly || shopThread;
   $("consent").disabled = !view || view.phoneOnly;
   $("preferences").disabled = !view || view.phoneOnly;
   $("sharing").hidden = !view || view.phoneOnly || !preferencesOpen;
@@ -229,6 +235,9 @@ async function loadUsage() {
 $("reportTitle").onclick = $("refreshReport").onclick = () => run(loadUsage, true);
 $("closeReport").onclick = closeUsage;
 $("report").oncancel = closeUsage;
+$("zaloShop").onclick = () => run(async () => {
+  if (view?.zaloShop) await call("zaloShop",{viewId:view.viewId,threadId:view.id});
+});
 $("accountSecurity").onclick = () => run(async () => { await call("security"); status(); });
 $("login").onsubmit = (event) => {
   event.preventDefault();

@@ -117,7 +117,7 @@ fun rosterPreview(messages: List<Message>, detail: ActivityDetail): String {
     }
 }
 
-internal fun previewText(message: Message): String = when (message.kind) {
+internal fun previewText(message: Message): String = message.publishedPage?.title ?: when (message.kind) {
     Message.Kind.TEXT -> message.webhookContent?.task ?: message.text.orEmpty()
     Message.Kind.OPTIONS -> {
         val card = message.card
@@ -131,7 +131,7 @@ internal fun previewText(message: Message): String = when (message.kind) {
     Message.Kind.SCREEN -> "Screenshot"
     Message.Kind.DIGEST -> ""
     Message.Kind.COMPACTION -> message.compaction?.chipText ?: message.text.orEmpty()
-    Message.Kind.UNKNOWN -> message.text.orEmpty()
+    Message.Kind.APP, Message.Kind.UNKNOWN -> message.text.orEmpty()
 }
 
 fun isActivityReceipt(message: Message): Boolean = when (message.kind) {
@@ -149,6 +149,7 @@ fun transcriptRows(messages: List<Message>, detail: ActivityDetail): List<Transc
         if (message.role == Message.Role.USER) lastUserAt = message.at
         val turnId = message.turnId?.takeIf { it.isNotEmpty() } ?: continue
         if (message.role != Message.Role.BOT || message.kind != Message.Kind.TEXT) continue
+        if (message.publishedPage != null && message.turnTerminal != true) continue
         if (message.turnTerminal == true) {
             val items = narration.remove(turnId)?.takeIf { it.isNotEmpty() } ?: continue
             folds[items.first().id] = TranscriptRow.AssistantTurn(

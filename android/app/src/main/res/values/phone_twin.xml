@@ -45,4 +45,7 @@
     <string name="twin_profile_revised">Revised answer</string>
     <string name="twin_profile_review">Save for review</string>
     <string name="phone_twin_sensitive">Remove credentials or payment details before saving. The blocked content was not saved.</string>
+    <string name="phone_twin_account_required">Sign in to your StartupBot account to access AI Twin.</string>
+    <string name="phone_twin_account_storage">Lessons are stored on this phone for the signed-in account. They are not synced to other devices.</string>
+    <string name="phone_twin_unassigned_legacy">Older lessons on this phone were not assigned to an account and have not been imported.</string>
 </resources>

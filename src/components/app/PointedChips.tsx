@@ -68,6 +68,7 @@ export function PointedChips({ threadId, onPictureRemoved }: {
           const remove = () => {
             const removed = removeBrowserPick(threadId, pick.id);
             if (removed?.picture) onPictureRemoved?.(removed.picture);
+            for (const name of removed?.references ?? []) onPictureRemoved?.(name);
           };
           return (
             <span key={pick.id} data-browser-pick-chip={pick.what} title={`${pick.title || pick.pageUrl}${pick.element ? ` · <${pick.element.tag}> ${pick.element.selector}` : ""}${pick.note ? `\n${pick.note}` : ""}`} className={CHIP}>

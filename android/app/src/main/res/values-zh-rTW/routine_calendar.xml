@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">排程日曆</string>
+    <string name="routine_calendar_timezone">開啟時裝置的時區</string>
+    <string name="routine_calendar_explanation">僅顯示實際執行記錄及主機回報的下次執行。不預測之後的週期性執行。</string>
+    <string name="routine_calendar_refresh">重新整理日曆</string>
+    <string name="routine_calendar_unavailable">日曆無法使用。請連線至已配對的工作區並重新整理。</string>
+    <string name="routine_calendar_snapshot">快照讀取時間</string>
+    <string name="routine_calendar_truncated">部分日曆記錄未顯示。</string>
+    <string name="routine_calendar_empty">沒有已回報項目</string>
+    <string name="routine_calendar_reported_next">回報的下次執行</string>
+    <string name="routine_calendar_manual">手動執行記錄</string>
+    <string name="routine_calendar_receipt">執行記錄</string>
+    <string name="routine_calendar_view">排程檢視</string>
+    <string name="routine_calendar_week">週</string>
+    <string name="routine_calendar_day">日</string>
+    <string name="routine_calendar_previous">較早的日期</string>
+    <string name="routine_calendar_next">較晚的日期</string>
+    <string name="routine_calendar_today">今天</string>
+    <string name="routine_calendar_queued">已排入佇列</string>
+    <string name="routine_calendar_unknown">未知</string>
+</resources>

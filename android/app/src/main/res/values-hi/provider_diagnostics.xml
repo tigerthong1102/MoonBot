@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">प्रदाता निदान</string>
+    <string name="provider_diagnostics_explanation">केवल कैश में मौजूद रीडिंग। प्रदाता की कोई जाँच, शुल्क या रीसेट शुरू नहीं किया जाता।</string>
+    <string name="provider_diagnostics_read">कैश डेटा पढ़ें</string>
+    <string name="provider_diagnostics_failed">कैश में मौजूद निदान नहीं पढ़ सके। अद्यतन होस्ट से व्यवस्थापक के रूप में कनेक्ट करें।</string>
+    <string name="provider_diagnostics_snapshot">स्नैपशॉट पढ़ने का समय</string>
+    <string name="provider_diagnostics_empty">कैश में प्रदाता का कोई डेटा नहीं है</string>
+    <string name="provider_diagnostics_truncated">कुछ प्रदाता नहीं दिखाए गए हैं।</string>
+    <string name="provider_diagnostics_available">स्थिति: उपलब्ध</string>
+    <string name="provider_diagnostics_unavailable">स्थिति: अनुपलब्ध</string>
+    <string name="provider_diagnostics_health_stale">स्थिति की रीडिंग पुरानी है</string>
+    <string name="provider_diagnostics_health_unknown">स्थिति रिपोर्ट नहीं की गई</string>
+    <string name="provider_diagnostics_usage_stale">उपयोग की रीडिंग पुरानी है</string>
+    <string name="provider_diagnostics_five_hour">5 घंटे की अवधि</string>
+    <string name="provider_diagnostics_weekly">साप्ताहिक अवधि</string>
+    <string name="provider_diagnostics_other_window">अन्य अवधि</string>
+    <string name="provider_diagnostics_used">इस्तेमाल किया गया</string>
+    <string name="provider_diagnostics_reset">रिपोर्ट किया गया रीसेट</string>
+    <string name="provider_diagnostics_reset_unknown">रीसेट का समय रिपोर्ट नहीं किया गया</string>
+    <string name="provider_diagnostics_usage_unknown">उपयोग रिपोर्ट नहीं किया गया</string>
+    <string name="provider_diagnostics_recorded">रिकॉर्ड करने का समय</string>
+    <string name="provider_diagnostics_other_provider">अन्य प्रदाता</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Anuluj uruchomienie</string>
+    <string name="routine_receipt_seen">Oznacz jako wyświetlone</string>
+    <string name="routine_receipt_cancel_title">Anulować to uruchomienie?</string>
+    <string name="routine_receipt_cancel_message">Zleca anulowanie tylko wybranego uruchomienia. Przyszłe zaplanowane uruchomienia pozostają bez zmian; wykonana praca nie zostanie cofnięta.</string>
+    <string name="routine_receipt_uncertain">Nie udało się potwierdzić tej czynności. Odśwież dane i sprawdź źródło przed ponowną próbą.</string>
+</resources>

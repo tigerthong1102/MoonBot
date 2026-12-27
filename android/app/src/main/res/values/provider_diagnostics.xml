@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Provider diagnostics</string>
+    <string name="provider_diagnostics_explanation">Cached readings only. No provider check, charge, or reset is triggered.</string>
+    <string name="provider_diagnostics_read">Read cached data</string>
+    <string name="provider_diagnostics_failed">Could not read cached diagnostics. Connect as an administrator to an updated host.</string>
+    <string name="provider_diagnostics_snapshot">Snapshot read at</string>
+    <string name="provider_diagnostics_empty">No cached provider data</string>
+    <string name="provider_diagnostics_truncated">Some providers are not shown.</string>
+    <string name="provider_diagnostics_available">Status: available</string>
+    <string name="provider_diagnostics_unavailable">Status: unavailable</string>
+    <string name="provider_diagnostics_health_stale">Status reading is stale</string>
+    <string name="provider_diagnostics_health_unknown">Status not reported</string>
+    <string name="provider_diagnostics_usage_stale">Usage reading is stale</string>
+    <string name="provider_diagnostics_five_hour">5-hour window</string>
+    <string name="provider_diagnostics_weekly">Weekly window</string>
+    <string name="provider_diagnostics_other_window">Other window</string>
+    <string name="provider_diagnostics_used">Used</string>
+    <string name="provider_diagnostics_reset">Reported reset</string>
+    <string name="provider_diagnostics_reset_unknown">Reset time not reported</string>
+    <string name="provider_diagnostics_usage_unknown">Usage not reported</string>
+    <string name="provider_diagnostics_recorded">Recorded at</string>
+    <string name="provider_diagnostics_other_provider">Other provider</string>
+</resources>

@@ -10,6 +10,7 @@
   "keep_vars": true,
   "triggers": { "crons": ["17 0 * * *"] },
   "services": [
+    { "binding": "ZALO", "service": "startupbot-zalo-shops", "entrypoint": "ZaloAccounts" },
     { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },
     { "binding": "BLOG_PUBLIC", "service": "startupbot-site-blog" }
   ],

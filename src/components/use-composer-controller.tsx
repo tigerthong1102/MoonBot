@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { useZaloConnect } from "./use-zalo-connect";
 import { whenQuestionAccepted } from "@/lib/update-events";
 import { captureWebFrame } from "@/lib/browser-picture";
 import type { VoiceMode } from "@/lib/browser-voice";
@@ -40,7 +41,8 @@ import { useMayAct } from "./SharedQueueLine";
 import { useSuggestedReply } from "./use-suggested-reply";
 import { localPathForFile, pathForFile } from "./ComposerAttachments";
 import { takePointedChips, useFileComments } from "@/lib/pointed-chips";
-import { picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
+import { useBrowserBatchSend } from "@/lib/browser-batch-send";
+import { acceptBrowserPicks, picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
 import { openPageFor } from "@/lib/open-page";
 import { splitTranscriptCitations } from "@/lib/citations";
 import { useOnCall } from "@/lib/call";
@@ -139,6 +141,8 @@ export function useComposerController({
   }, [guest, group, bot, draftText, setText]);
   const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+  const zalo = useZaloConnect(draftId, !!bot && !locked && !guest && !group && !remoteClient && !state.config?.team && !isPlaceId(bot.id),
+    state.config?.cloudHome === true, web);
   const [picture,showPicture]=useState<{draft:string;images:string[];sizes:number[];owners:string[]}>();
   const current=web && picture?.draft===draftId?picture:undefined;
   const keepPhoto=(_:unknown,i:number)=>!current?.owners[i] || attachments.some(a=>a.id===current.owners[i]);
@@ -622,7 +626,7 @@ export function useComposerController({
     if (group) {
       (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
     } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
+      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => { acceptBrowserPicks(failed.pointed); recordSlashSkillUse(failed.text, failed.sendId); } });
     }
   };
   const canWait = web && !!threadId && !locked && !guest && !recording && !pendingImage && !attachments.length &&
@@ -641,6 +645,11 @@ export function useComposerController({
   const send = async (followUp: FollowUp | undefined = followUpFor(false), fromCiteCard = false) => {
     if (guest) { guest.requireAccount(); return; }
     if (locked || isDraftAttachmentPending(draftId) || activation.pending || sources.busy.current) return;
+    if (zalo.open && !fromCiteCard && !attachments.length && !commentsQueued && !replyTo && !placed &&
+        channelMode === "chat" && zalo.command(text)) {
+      stopDictation(); editText(""); picks.clear(); setCaret(0);
+      return;
+    }
     if(web && searchCommand && (!canSearch || !text.trimStart().slice(7).trim())){
       setAttachmentNotice(!canSearch ? (viFollow?"Hãy chọn OpenAI và gửi tin nhắn văn bản.":"Choose OpenAI and send text only.") :
         (viFollow?"Nhập nội dung cần tìm sau /search":"Enter your query after /search"));
@@ -765,7 +774,7 @@ export function useComposerController({
         ...webPhotos, ...webDocuments,
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appRoute,
-        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
+        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => { acceptBrowserPicks(pointed); recordSlashSkillUse(effectiveText, sentDraft.sendId); }),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });
       directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && followUp !== "steer");
@@ -776,6 +785,10 @@ export function useComposerController({
     setChannelMode("chat");
   };
 
+  useBrowserBatchSend(draftId, threadId, draftText, attachments,
+    !web && !group && !guest && !locked && !attachmentPending && !busy && !calling && !placed &&
+    !recording && !replyTo && !commentsQueued && !freshPrompt && !pendingImage && effectiveChannelMode === "chat",
+    () => void send());
   useSendOnRequest(draftId, () => send(followUpFor(false), true), !locked && !attachmentPending);
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pastedFiles = clipboardFilesToAttach(e.clipboardData); if (placed && (pastedFiles.length || clipboardHasImages(e.clipboardData))) { e.preventDefault(); filesThere(); return; }
@@ -902,6 +915,6 @@ export function useComposerController({
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
-    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
+    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog, zalo
   };
 }

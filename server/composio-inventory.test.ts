@@ -84,6 +84,41 @@ describe("broker inventory completeness", () => {
   });
 });
 
+it("keeps a selected toolkit visible but only confirms a matching self-hosted account read", async () => {
+  const cfg: AppConfig = { composio: { apiKey: "ak_inventory_proof", userId: "fixture", sessionId: "trs_inventory" } };
+  vi.stubEnv("OMB_COMPOSIO_API", "http://127.0.0.1:9876/api/v3.1");
+  let found = false;
+  let owner = "fixture";
+  let deletes = 0;
+  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    if (init?.method === "DELETE") {
+      deletes++;
+      return Response.json({ success: true });
+    }
+    if (path.endsWith("/auth_configs")) return Response.json({ items: [] });
+    if (path.endsWith("/tool_router/session/trs_inventory")) return Response.json({
+      session_id: "trs_inventory", mcp: { type: "http", url: "http://127.0.0.1:9876/mcp" },
+      config: { user_id: "fixture", multi_account: { enable: true } },
+    });
+    const account = { id: "ca_test", status: "ACTIVE" };
+    if (path.endsWith("/connected_accounts")) return Response.json({
+      items: found ? [{ ...account, user_id: owner, alias: "private-label", toolkit: { slug: "gmail" } }] : [],
+    });
+    if (path.endsWith("/toolkits")) return Response.json({ items: [{ slug: "gmail", connected_account: account }] });
+    throw new Error("Unexpected inventory request");
+  });
+  expect(await composio.sharedConnectedInventory(cfg, { fresh: true })).toMatchObject({
+    accountProof: false, services: { gmail: { connected: true } },
+  });
+  found = true;
+  expect(await composio.sharedConnectedInventory(cfg, { fresh: true })).toMatchObject({ complete: true, accountProof: true });
+  owner = "other";
+  await expect(composio.sharedConnectedInventory(cfg, { fresh: true })).rejects.toThrow(/changed/i);
+  await expect(composio.removeAccount(cfg, "gmail", "ca_test")).resolves.toEqual({ removed: 0 });
+  expect(deletes).toBe(0);
+});
+
 describe.each(["connected_accounts", "toolkits"])("self-hosted %s inventory", (walker) => {
   it.each(["repeated cursor", "cursor cycle", "page cap", "missing items", "invalid items", "missing item identity",
     "missing account id", "invalid account id", "missing slug", "empty slug", "invalid slug",

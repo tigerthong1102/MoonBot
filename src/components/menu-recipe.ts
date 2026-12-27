@@ -30,3 +30,16 @@ export const MENU_NOTE = "px-2 py-1 text-[12px] leading-4 text-ink-tertiary";
 export const MENU_ICON = "shrink-0 text-ink-secondary";
 
 export const MENU_TRAILING = "shrink-0 text-ink-tertiary rtl:-scale-x-100";
+
+// Translate percentages use the menu's own rendered size, including new pin actions.
+// Recompute in CSS when the viewport, language or available actions change.
+export function viewportMenuStyle({ x, y }: { x: number; y: number }) {
+  return {
+    left: 0,
+    top: 0,
+    maxWidth: "calc(100dvw - 16px)",
+    maxHeight: "calc(100dvh - 16px)",
+    overflowY: "auto" as const,
+    translate: `clamp(8px, ${x}px, 100dvw - 100% - 8px) clamp(8px, ${y}px, 100dvh - 100% - 8px)`,
+  };
+}

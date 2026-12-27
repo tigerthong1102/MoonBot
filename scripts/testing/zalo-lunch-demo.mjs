@@ -1,0 +1,11 @@
+// Run at the repository root and redirect stdout to a private test file.
+import { buildSync } from "esbuild";
+
+const bundle=buildSync({stdin:{contents:'import {createRoot} from "react-dom/client"; import {ZaloOrderDesk} from "./src/components/ZaloOrderDesk"; createRoot(document.querySelector("#mount")).render(<ZaloOrderDesk/>);',resolveDir:process.cwd(),loader:"tsx"},bundle:true,platform:"browser",format:"iife",jsx:"automatic",outfile:"desk.js",write:false,minify:true,define:{"process.env.NODE_ENV":'"production"'}});
+const css=bundle.outputFiles.find(f=>f.path.endsWith('css')).text, js=bundle.outputFiles.find(f=>f.path.endsWith('js')).text.replace(/<\/script/gi,"<\\/script");
+const head='<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; form-action \'none\'; base-uri \'none\'"><title>StartupBot · Quầy đơn Zalo</title>';
+process.stdout.write(head+'<style>'+`
+:root{color-scheme:light dark;--bg:#f4f6f7;--color-card:#fff;--color-ink:#202428;--color-ink-secondary:#505c66;--color-hairline:#d6dfe2;--color-control:#e6f3ee;--color-accent-text:#10654d;--color-focus:#116ec6;--color-danger-text:#a4301b}
+@media(prefers-color-scheme:dark){:root{--bg:#141618;--color-card:#202326;--color-ink:#f3f5f6;--color-ink-secondary:#c1c8cd;--color-hairline:#40484f;--color-control:#153d32;--color-accent-text:#86e0be;--color-focus:#7dbeff;--color-danger-text:#ffb4a8}}
+body{margin:0;background:var(--bg);color:var(--color-ink);font:15px/22px system-ui}main{max-width:1200px;margin:auto;padding:20px}header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--color-hairline)}header strong{font-size:18px;letter-spacing:-.02em}header span{font-size:13px;font-weight:500;color:var(--color-accent-text);background:var(--color-control);padding:4px 12px;border-radius:99px}@media(max-width:740px){main{padding:12px}header{margin-bottom:12px;padding-bottom:12px}}
+`+css+'</style><main><header><strong>StartupBot</strong> <span>Ca bán hàng mẫu</span></header><div id="mount"></div></main><script>'+js+'</script></html>');

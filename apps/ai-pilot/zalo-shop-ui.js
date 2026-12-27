@@ -1,0 +1,628 @@
+import {inboxDesk} from "./zalo-tickets-ui.js";
+import {editTicket} from "./zalo-edit-ui.js";
+import { unitLabel,catalogUnit,customerLabel,shopText as tr } from "./zalo-language.js";
+import { extraFilters,shiftTasks,pickSheet,paymentDraft,remaining } from "./zalo-priorities.js";
+import { zaloIcon } from "./zalo-mark.mjs";
+import {termsPanel,termsVersion,officialHint} from "./zalo-authorization.js";
+import {sellerPanel} from "./zalo-voucher-ui.js";
+import {paymentPanel,transferImage,eligibleQr} from "./zalo-payment-ui.js";
+import { actionIcon,shareText,shareOrder } from "./zalo-share-ui.js";
+import { drawStatement } from "./zalo-statement-ui.js";
+import { fileTools } from "./zalo-files-ui.js";
+import { drawOverview,drawAudit,assignment,deskNav,shiftSummary,botApiField,sendLimit } from "./zalo-hub-ui.js";
+import { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand } from "./zalo-command.mjs";
+
+const labels={missing:tr("Chờ bổ sung","Missing details"),quote:tr("Chờ chốt","Awaiting confirmation"),review:tr("Cần duyệt","Needs review"),kitchen:tr("Chuẩn bị","Preparing"),shipping:tr("Chờ giao hoặc lấy","Ready for delivery or pickup"),done:tr("Hoàn tất","Completed"),cancelled:tr("Đã hủy","Cancelled")};
+const people={driver:tr("Bên giao hàng","Courier"),kitchen:tr("Bếp hoặc kho","Kitchen or warehouse"),customer:tr("Khách","Customer"),owner:tr("Chủ cửa hàng","Owner"),inbound:tr("Khách nhắn","Customer message")};
+const warnings={
+  shop_inactive:tr("Gói hiện tại chưa bật tự động hóa Zalo. Bạn vẫn có thể xem và xuất sổ cũ.","Your plan does not currently include Zalo automation. You can still view and export your existing records."),
+  invalid_seller:tr("Kiểm tra thông tin bên bán và mã số thuế.","Check the seller details and tax ID."),
+  invalid_payment_qr:tr("Kiểm tra ảnh VietQR và ghi chú thanh toán. Không chèn liên kết hay xuống dòng.","Check the VietQR image and payment note. Remove links and line breaks."),
+  invalid_period:tr("Chọn ngày hợp lệ không ở tương lai, ví dụ 25/12/2025.","Select a valid date up to today, such as 25/12/2025."),
+  "webhook-managed":tr("Bot đang kết nối với dịch vụ khác. Hãy chọn bot riêng cho cửa hàng.","This bot is connected to another service. Choose a dedicated shop bot."),
+  "webhook-unknown":tr("Zalo chưa xác nhận bot có đang dùng ở nơi khác. Chưa thay đổi gì.","Zalo could not verify the existing connection. Nothing has changed."),
+  "invalid-token":tr("Mã bot chưa đúng hoặc đã hết hiệu lực. Kiểm tra trong Zalo Bot Manager.","Incorrect or expired token. Check Zalo Bot Manager."),
+  invalid_shop:tr("Kiểm tra lại tên hàng, giá nguyên dương, số lượng và phí giao. Tên hàng không được trùng nhau.","Check item names, whole VND prices, stock and delivery fees. Item names must be unique."),
+  shop_changed:tr("Đơn hoặc hàng đợi vừa thay đổi. Tải lại để kiểm tra trước khi thao tác.","The order or queue has changed. Refresh before continuing."),
+  shop_prices_locked:tr("Xử lý hết báo giá còn mở, giữ mặt hàng và đơn vị đã bán. Tồn đầu ca phải đủ cho các đơn đã chốt. Đơn đã chốt giữ nguyên giá.","Finish open quotes and keep sold items and their units. Opening stock must cover confirmed orders. Confirmed prices stay unchanged."),
+  shop_unfinished:tr("Hãy xử lý hết đơn, đối soát tiền và kiểm tra các tin còn chờ trước khi mở ca mới.","Finish outstanding orders, reconcile payments and check queued messages before opening a shift."),
+  shop_already_bound:tr("Bot đã có kết nối. Hãy kiểm tra tài khoản và chọn bot khác.","This bot is already connected. Check your account or choose another bot."),
+  shop_mismatch:tr("Bot này không thuộc cấu hình cửa hàng. Hãy chọn đúng bot.","Choose the bot assigned to this shop."),
+  shop_expired:tr("Phiên kết nối đã hết hạn. Mở lại để đăng nhập.","Your connection session expired. Sign in again."),
+  shop_managed:tr("Đường nhận tin đã thay đổi. Không ghi đè kết nối đang có.","The webhook has changed. The existing connection was left intact."),
+  shop_busy:tr("Một thiết bị khác đang thao tác. Đợi một chút rồi tải lại.","Another device is updating this shop. Wait a moment and refresh."),
+  history_full:tr("Hãy dọn bớt một cuộc trò chuyện để tạo sổ đơn Zalo.","Remove an old conversation to make room for your Zalo order book."),
+};
+const simple=value=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim();
+const money=n=>n.toLocaleString(tr("vi-VN","en-US"))+" ₫";
+function node(parent,tag,text,cls) {
+  const e=document.createElement(tag);
+  if (text!==undefined) e.textContent=text;
+  if (cls) e.className=cls;
+  parent.append(e);
+  return e;
+}
+function button(parent,title,fn,style="") {
+  const b=node(parent,"button",title,("ui-button "+style).trim());
+  b.type="button";
+  b.onclick=fn;
+  return b;
+}
+function field(parent,title,initial="",type="text") {
+  const input=node(node(parent,"label",title),"input");
+  input.type=type;
+  input.autocomplete="off";
+  input.value=initial;
+  if (type==="number") {input.min="0";input.step="1";input.inputMode="numeric";}
+  return input;
+}
+function group(parent,title) {
+  const section=node(parent,"details");
+  node(section,"summary",title);
+  return section;
+}
+function catalogFields(parent,shop,files) {
+  node(parent,"p",tr("Mỗi dòng gồm tên hàng, giá bằng đồng, số lượng và đơn vị nếu có. Ví dụ “Xoài cát, 48000, 50, kg”.","Enter the product, VND price, stock and optional unit per line. Example “Mango, 48000, 50, kg”."));
+  const text=node(node(parent,"label",tr("Bảng hàng","Price list")),"textarea");
+  text.rows=4;
+  text.value=shop?.products.map(p=>[p.name,p.price,p.limit,...(p.unit?[unitLabel(p.unit)]:[])].join(", ")).join("\n") || "";
+  text.placeholder=tr("Cơm gà, 45000, 80\nCơm chay, 35000, 30","Chicken rice, 45000, 80\nVegetarian rice, 35000, 30");
+  if (files) files(parent,null,products=>{text.value=products.map(p=>[p.name,p.price,p.limit,...(p.unit?[unitLabel(p.unit)]:[])].join(", ")).join("\n");});
+  const fee=field(parent,tr("Phí giao mỗi đơn (₫)","Delivery per order (₫)"),shop?.fee ?? 0,"number");
+  return ()=>({fee:fee.valueAsNumber,products:text.value.trim().split("\n").map(line=>{
+    const parts=line.split(",").map(v=>v.trim());
+    return {name:parts[0],price:Number(parts[1]),...(parts.length===4?{unit:catalogUnit(parts[3])}:{}),limit:[3,4].includes(parts.length) && /^\d+$/.test(parts[2])?Number(parts[2]):-1};
+  })});
+}
+function holdMessage(o){
+  if(o.contactExpired)return "Contact is no longer available. Review this order manually.";
+  if(o.proposedAddress)return "Waiting for the customer to confirm the new address.";
+  if(o.paymentReview)return "Verify the transaction before recording payment.";
+  if(/hết hàng|Không đủ số lượng/.test(o.hold))return "Insufficient stock. Check with the customer before substituting.";
+  if(/chưa đặt giá|Thành tiền/.test(o.hold))return "Check unit prices and quantities before sending a quote.";
+  if(/Tin đến muộn/.test(o.hold))return "Messages may be out of order. Check the latest request with your team.";
+  return "Review the latest messages before continuing.";
+}
+function missingDetails(o){
+  if(o.proposedAddress)return o.proposedAddress;
+  const fields=[];
+  if(!o.items.length)fields.push("item");
+  if((!o.items.length && !o.loose) || o.items.some(i=>!i.count))fields.push("quantity");
+  if(!o.pickup && !o.address)fields.push("delivery address or pickup");
+  return fields.length?"Waiting for "+fields.join(", ")+".":"Check the latest message.";
+}
+function ticket(list,o,data,request,files,requestedRole) {
+  const card=node(list,"article",undefined,"zalo-ticket");
+  card.dataset.order=o.id;
+  const act=(action,extra)=>request(action,{id:o.id,orderRevision:o.revision,orderAt:o.at,authority:data.authority,...extra});
+  const head=node(card,"div",undefined,"zalo-ticket-title");
+  node(head,"strong",o.id+" · "+customerLabel(o.customer));
+  if(o.total && !["missing","review"].includes(o.phase))node(head,"strong",money(o.total));
+  node(card,"small",o.hold?tr("Cần duyệt","Needs review"):o.dispatched && o.phase==="shipping"?tr("Đang giao","Out for delivery"):labels[o.phase],o.hold?"danger":"quiet");
+  const items=o.items.map(i=>(i.count?i.count.toLocaleString(tr("vi-VN","en-US")):"?")+(i.unit?" "+unitLabel(i.unit,i.count):"")+" × "+i.name).join(", ");
+  const quote=o.phase==="quote" && !o.hold;
+  node(card,"p",(items || tr("Chưa rõ mặt hàng","Item not specified"))+(o.pickup && !o.question && !quote?tr(" · Khách tự lấy"," · Pickup"):""));
+  if (o.hold) node(card,"p",tr(o.hold,holdMessage(o)),"danger");
+  const role=o.phase==="kitchen"?"kitchen":o.phase==="shipping" && !o.pickup?"driver":undefined;
+  if (role) {
+    const status=o.delivery?.[role];
+    const detail=({pending:tr("Chờ gửi phiếu","Slip queued"),deferred:tr("Phiếu tạm giữ","Slip on hold"),sending:tr("Đang gửi","Sending"),sent:tr("Zalo đã nhận phiếu","Slip accepted by Zalo"),
+      resolved:tr("Đã đối chiếu","Reconciled"),unknown:tr("Phải đối chiếu trước khi gửi tiếp","Check receipt before resuming")})[status] || tr("Cần chuyển thủ công","Manual handoff needed");
+    node(card,"small",people[role]+" · "+detail,["sent","resolved"].includes(status)?"quiet":"");
+  }
+  if (quote) {
+    node(card,"p",o.pickup?tr("Khách tự lấy","Customer pickup"):o.address+tr(" · Phí giao "," · Delivery ")+money(o.fee),"quiet");
+    if(o.paid)node(card,"p",tr("Đã nhận ","Received ")+money(o.paid)+tr(" · Còn "," · Due ")+money(remaining(o)));
+  } else if (o.question) node(card,"small",tr(o.question,missingDetails(o)));
+  if (o.instruction) node(card,"p",o.instruction);
+  if (o.address && !o.pickup && !o.question && !quote) node(card,"p",o.address);
+  const balance=remaining(o);
+  if(o.phase==="shipping" && !o.hold) node(card,"p",balance>0?(o.pickup?tr("Thu khi lấy ","Pay on pickup "):tr("Thu hộ ","Collect "))+money(balance):tr("Đã nhận đủ tiền","Paid in full"));
+  if (o.phase==="done") node(card,"p",balance?tr("Chờ đối soát ","Awaiting reconciliation ")+money(balance):tr("Đã thu đủ","Paid in full"));
+  const controls=node(card,"div","","controls");
+  const options=node(card,"div",undefined,"zalo-ticket-options");
+  if(data.phase==="active")editTicket(head,options,o,data,act,{group,node,field,button});
+  if (!o.hold && !o.contactExpired && !o.paymentReview && ["quote","kitchen","shipping","done"].includes(o.phase)) {
+    const share=group(options,tr("Chia sẻ phiếu","Share slip"));actionIcon(share.firstChild,"share",o.id);
+    let mounted=false;
+    const mount=()=>{if(!mounted && share.open){mounted=true;shareOrder(share,o,requestedRole);}};
+    share.ontoggle=mount;
+    if(requestedRole){share.open=true;mount();}
+    if(o.phase==="done"){
+      if(eligibleQr(data,o)) {
+        share.append(transferImage(data.payment.bits));
+        node(share,"p",tr("PDF kèm QR · ","PDF with QR · ")+money(balance)+" · "+o.id+" "+data.payment.note);
+      }
+      files(share,data,null,o);
+    }
+  }
+  if (o.phase==="cancelled" && o.paymentReview && data.phase==="active") {
+    const check=group(card,tr("Kiểm tra tiền của đơn đã hủy","Check payment on the cancelled order"));
+    const amount=field(check,tr("Số tiền thực nhận (₫), nhập 0 nếu chưa nhận","Verified amount (₫), enter 0 if unpaid"),"","number");
+    button(check,tr("Xác nhận đã đối soát","Confirm verified amount"),()=>act("payment",{amount:amount.valueAsNumber,consent:true}));
+  } else if (o.phase==="cancelled" && o.paid && !o.paymentReview) {
+    node(card,"p",(o.refunded?tr("Đã xác minh hoàn ","Refund verified "):tr("Cần hoàn ","Refund due "))+money(o.paid));
+    if (!o.refunded && data.phase==="active") {
+      const check=group(card,tr("Đối chiếu tiền hoàn","Check refund"));
+      node(check,"p",tr("Chỉ ghi nhận sau khi bạn đã hoàn tiền và kiểm tra giao dịch. StartupBot không chuyển tiền.","Only record a refund after verifying the transaction. StartupBot does not transfer money."));
+      button(check,tr("Đã kiểm tra hoàn đủ ","Verified full refund of ")+money(o.paid),()=>act("refund",{amount:o.paid,consent:true}));
+    }
+  }
+  if (data.phase!=="active" || o.phase==="cancelled") return;
+  if (o.phase==="done" && balance>0) {
+    const check=group(options,tr("Ghi nhận tiền đã thu","Record payment"));
+    node(check,"p",tr("Chỉ ghi nhận sau khi kiểm tra tiền về cho ","Check that funds arrived for ")+o.id+".");
+    button(check,tr("Xác nhận đã thu ","Confirm receipt of ")+money(balance),()=>act("payment",{amount:balance,consent:true}));
+  }
+  if (!o.hold && o.phase==="kitchen") button(controls,tr("Đã chuẩn bị xong","Mark as ready"),()=>act("step",{step:"ready"}),"primary");
+  if (!o.hold && o.phase==="shipping" && !o.pickup && !o.dispatched) button(controls,tr("Bắt đầu giao","Start delivery"),()=>act("step",{step:"dispatch"}),"primary");
+  if (!o.hold && o.phase==="shipping") {
+    const title=o.pickup?tr("Khách đã lấy","Picked up"):tr("Đã giao","Delivered");
+    const qr=eligibleQr(data,o);
+    button(controls,title+(qr?tr(" · Gửi QR "," · Send QR ")+money(balance):""),()=>act("step",{step:"delivered"}));
+    if(qr)button(controls,title+tr(" · Không gửi QR"," · Without QR"),()=>act("step",{step:"delivered",skipQr:true}));
+  }
+  if (o.phase==="done") {
+    const draft=paymentDraft(o);
+    if(draft) {
+      const section=group(options,tr("Soạn tin đối soát","Draft payment check"));
+      node(section,"small",tr("Kiểm tra tiền về và người nhận trước khi chia sẻ. Ken chưa gửi tin.","Check the payment and recipient before sharing. Ken has not sent this message."));
+      shareText(section,draft,tr("Xem và sửa lời nhắn","Review and edit"));
+    }
+    return;
+  }
+  const section=group(options,tr("Xem tin và xử lý","Messages and actions"));actionIcon(section.firstChild,"messages",o.id);
+  for (const n of data.messages.filter(n=>n.order===o.id)) node(section,"p",people[n.to]+" · "+n.text);
+  if (o.phase==="kitchen" || o.phase==="shipping") {
+  if (o.paymentReview) {
+    const verified=field(section,tr("Đã kiểm tra tiền về (₫)","Verified payment (₫)"),"","number");
+    button(section,tr("Ghi nhận số tiền","Record amount"),()=>act("payment",{amount:verified.valueAsNumber,consent:true}));
+  } else if (o.hold && !o.proposedAddress) {
+    if (o.phase==="kitchen" && !o.pickup) {
+      const next=field(section,tr("Địa chỉ mới","New address"),o.address);
+      button(section,tr("Hỏi khách xác nhận","Ask customer to confirm"),()=>act("destination",{address:next.value}));
+    }
+    button(section,tr("Đã kiểm tra, tiếp tục","Checked, resume"),()=>act("step",{step:"resume",consent:true}));
+  }
+  }
+  if (o.phase!=="shipping" || (o.pickup && !o.dispatched)) {
+    const cancel=group(section,tr("Hủy đơn","Cancel order"));
+    button(cancel,tr("Hủy ","Cancel ")+o.id+tr(" và báo khách"," and notify the customer"),()=>act("step",{step:"cancel",consent:true}),"danger");
+  }
+}
+function team(parent,data,request,code) {
+  for (const role of ["kitchen","driver"]) {
+    const active=data.roles.includes(role), binding=data.binding?.role===role && data.binding;
+    const panel=group(parent,people[role]+" · "+(active?tr("Đã nối","Connected"):binding?tr("Chờ xác nhận","Pending confirmation"):tr("Chưa nối","Disconnected")));
+    if (active) {
+      node(panel,"p",role==="kitchen"?tr("Báo xong bằng “Xong DH001”.","Reply “Ready DH001” when ready."):tr("Bắt đầu bằng “Đang giao DH001”, hoàn tất bằng “Đã giao DH001”. Thay DH001 bằng mã đơn.","Reply “Dispatch DH001” when leaving and “Delivered DH001” on arrival."));
+      button(panel,tr("Dừng gửi cho ","Stop sending to ")+people[role].toLowerCase(),()=>request("removeRole",{role,consent:true}));
+      continue;
+    }
+    panel.dataset.sync='';
+    if (binding) panel.open=true;
+    if (binding?.candidate) {
+      node(panel,"p",tr("Tài khoản kết thúc bằng ","The account ending in ")+binding.candidate+tr(" vừa gửi mã. Đối chiếu với người nhận trước khi chia sẻ "," sent the code. Verify the recipient before sharing ")+(role==="driver"?tr("địa chỉ và tiền thu hộ.","the address and amount to collect."):tr("danh sách hàng và lời dặn.","the items and notes.")));
+      button(panel,tr("Đúng người, cho phép nhận đơn","Verified recipient. Allow orders"),()=>request("approveRole",{role,consent:true}));
+    } else if (binding && code) {
+      node(panel,"p",tr("Gửi riêng dòng này cho đúng người. Họ nhắn lại nguyên dòng cho bot trong 5 phút.","Send this line privately to the recipient. Ask them to send it back to the bot exactly as shown."));
+      node(panel,"code",code);
+    } else node(panel,"p",tr("Bạn chuyển việc thủ công cho đến khi ghép xong. Người nhận cần nhắn riêng cho bot.","Hand off manually until pairing is complete. The recipient must message the bot first."));
+    button(panel,binding?tr("Đổi mã","Replace code"):tr("Tạo mã ghép","Create pairing code"),()=>request("invite",{role}));
+  }
+}
+
+export function invalidateSlips(content,previous,next){
+  if(!next.orders || !previous.orders)return false;
+  const fresh=new Map(next.orders.map(o=>[o.id,o]));
+  const old=new Map(previous.orders.map(o=>[o.id,o]));
+  let stale=false;
+  for(const card of content.querySelectorAll(".zalo-ticket[data-order]")){
+    const id=card.dataset.order,o=fresh.get(id),before=old.get(id);
+    if(o && before && o.at===before.at && o.revision===before.revision && o.contactExpired===before.contactExpired &&
+      o.paid===before.paid && o.settled===before.settled && o.phase===before.phase && o.hold===before.hold)continue;
+    if(card.dataset.stale){stale=true;continue;}
+    card.dataset.stale="true";
+    for(const button of card.querySelectorAll("button:not(.zalo-pencil)"))button.disabled=true;
+    const warning=node(card,"p",tr("Đơn đã thay đổi. Tải lại trước khi xử lý hoặc chia sẻ.","Order changed. Refresh before acting or sharing."),"danger");
+    warning.setAttribute("role","alert");card.prepend(warning);
+    stale=true;
+  }
+  return stale;
+}
+export function installZaloShop({el,api,owner}) {
+  const panel=el("zaloPanel"),content=el("zaloContent"),notice=el("zaloNotice"),launch=el("zaloShop");
+  let showWork=false,slip,focusItem,conversations=false;
+  let enabled=false,version=0,state,task,polling=false,timer,roleCode,deferred,search="",filter="work",limit=20;
+  const announce=(s="")=>{notice.textContent=s;};
+  const language=tr("vi","en");
+  panel.lang=launch.lang=language;
+  launch.title=tr("Kết nối Zalo","Connect Zalo");
+  launch.setAttribute("aria-label","＋ "+launch.title);
+  el("zaloClose").textContent=tr("Đóng","Close");
+  launch.append(zaloIcon(document,28));
+  el("zaloTitle").before(zaloIcon(document,32));
+  const nav=deskNav(panel,content,request);
+  const files=fileTools({api,owner,request,announce,active:()=>panel.open?version:null});
+  const reset=()=>{
+    version++;task?.abort();task=undefined;state=roleCode=deferred=undefined;search="";filter="work";limit=20;
+    showWork=false;slip=focusItem=undefined;conversations=false;clearTimeout(timer);nav.reset();content.replaceChildren();content.classList.remove("board");announce();
+    el("zaloTitle").textContent=tr("StartupBot · Kết nối Zalo","StartupBot · Connect Zalo");
+  };
+  const close=()=>{reset();if (panel.open) panel.close();};
+  el("zaloClose").onclick=close;
+  panel.oncancel=reset;
+  function schedule() {
+    clearTimeout(timer);
+    if (!state || !panel.open || state.phase==="audit" || (state.phase==="statement" && !state.current)) return;
+    const waiting=state.state==="pending";
+    if (!waiting && state.phase==="off") return;
+    timer=setTimeout(()=>{
+      if (document.hidden) return schedule();
+      if (state.phase==="statement") {
+        if (editing() || content.querySelector("input:focus,select:focus")) return schedule();
+        if (deferred) {apply(deferred);return schedule();}
+        const {book,period,watermark}=state;
+        void request("statement",{book,period,watermark},true);
+        return;
+      }
+      if (deferred && !editing()) {apply(deferred);return schedule();}
+      void request(waiting?"check":state.phase==="overview"?"overview":"sync",waiting?{id:state.id}:{},true);
+    },waiting?2500:4000);
+  }
+  // Never replace an active text field, selection or IME session during a background sync.
+  const editing=()=>document.hidden || content.querySelector(".zalo-edit:not([hidden]),details[open]:not([data-sync]),input:focus,textarea:focus,select:focus,[contenteditable]:focus");
+  function apply(next) {
+    const previousQuery=next.phase==="statement" && state?.phase==="statement" && next.period===state.period && next.book===state.book
+      ?content.querySelector(".zalo-debt-find")?.value:"";
+    if (next.binding?.id!==state?.binding?.id) roleCode=undefined;
+    if (next.code) roleCode=next.code;
+    if (!next.binding || next.binding.candidate) roleCode=undefined;
+    deferred=undefined;
+    state=next;content.inert=false;announce();draw(previousQuery);
+  }
+  async function request(action,extra={},background=false) {
+    if (!enabled || !panel.open) return;
+    if (task && polling && !background) {version++;task.abort();task=undefined;}
+    if (task) return;
+    polling=background;
+    const epoch=version,who=owner(),current=()=>epoch===version && who===owner() && panel.open;
+    clearTimeout(timer);
+    task=new AbortController();
+    if (!background) {announce(tr("Đang kiểm tra…","Checking…"));content.inert=true;}
+    try {
+      const send=async body=>(await api("zalo-shop",body,task.signal)).json();
+      const cursor=background && deferred?deferred:state;
+      let next=await send({action,slot:cursor?.slot,thread:cursor?.thread,revision:cursor?.revision,ticketPage:cursor?.ticketPage,...extra});
+      if (!current()) return;
+      if (action==="sync" && (!state || state.phase==="overview") && next.phase==="off" && next.method==="managed")
+        next=await send({action:"begin",slot:next.slot});
+      if (action==="overview" && extra.proof && current()) {
+        const target=next.accounts.find(a=>a.thread===extra.proof);
+        if (target) next=await send({action:"audit",slot:target.slot,thread:target.thread});
+      }
+      if (!current()) return;
+      if (background && next.phase==="statement" && (editing() || content.querySelector("input:focus,select:focus"))) {
+        deferred=next;
+        announce(tr("Sổ vừa thay đổi trên thiết bị khác. Đóng mục đang xem để cập nhật.","Records changed on another device. Close the current section to refresh."));
+        return;
+      }
+      if (!background && ["statement","overview"].includes(next.phase)) panel.scrollTop=0;
+      if (next.unchanged) { if (!background) announce(tr("Đã cập nhật.","Up to date."));return; }
+      if (action==="check" && ["busy","pending"].includes(next.state)) return;
+      if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && next.revision===state.revision && next.used===state.used && !deferred && JSON.stringify(next.binding)===JSON.stringify(state.binding)) return;
+      if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && editing()) {
+        deferred=next;
+        if(invalidateSlips(content,state,next)){
+          announce(tr("Có đơn vừa thay đổi. Tải lại sẽ bỏ bản nháp đang sửa.","An order changed. Refreshing will discard unsaved edits."));
+          button(notice,tr("Tải lại","Reload"),()=>{if(deferred){apply(deferred);schedule();}});
+          return;
+        }
+        if(content.querySelector("input:focus,textarea:focus,select:focus"))return;
+        const open=next.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length;
+        announce(tr("Có cập nhật · ","Updated · ")+open+tr(" đơn đang xử lý · "," open orders · ")+next.orders.filter(o=>o.hold).length+tr(" cần duyệt. Đóng mục đang xem để cập nhật."," need review. Close this section to refresh."));
+        return;
+      }
+      if (next.slot!==state?.slot || next.phase==="overview") {search="";filter="work";limit=20;}
+      if (background && next.phase==="overview" && (editing() || JSON.stringify(next)===JSON.stringify(state))) return;
+      apply(next);
+    } catch (error) {
+      if (!current()) return;
+      // Starting a new check invalidates the previous approval, even if this request failed.
+      if (action==="begin" && state?.state==="candidate") {
+        const {slot,method,phase,limit,shop}=state;
+        apply({slot,method,phase,limit,shop});
+      }
+      announce(warnings[error.code] || tr("Chưa xác nhận được kết quả. Tải lại để kiểm tra trước khi tiếp tục.","The result is unconfirmed. Refresh before continuing."));
+      button(notice,tr("Tải lại","Reload"),()=>{
+        const old=state;
+        reset();
+        if (old?.phase==="statement") void request("statement",{book:old.book,period:old.period});
+        else void request("sync");
+      });
+    } finally {
+      if (current()) {task=undefined;content.inert=false;schedule();}
+    }
+  }
+  function setup() {
+    const s=state;
+    node(content,"small",tr(officialHint,"Use the official Zalo API for a bot you own or are authorized to manage."),"quiet");
+    if (s.state==="candidate") {
+      node(content,"h3",s.accountName || "Zalo Bot");
+      node(content,"p",tr("Mã bot ","Bot ID ")+s.accountId+tr(" · Tài khoản "," · Account ")+owner(),"quiet");
+      if (s.shop) {
+        const menu=group(content,tr("Bảng giá · ","Prices · ")+s.shop.products.length+tr(" mặt hàng · Giao "," items · Delivery ")+money(s.shop.fee));
+        for (const p of s.shop.products) node(menu,"p",p.name+" · "+money(p.price)+(p.unit?"/"+unitLabel(p.unit):"")+tr(" · Còn "," · Available ")+p.limit);
+        node(menu,"p",tr("Mỗi đơn tính phí giao một lần. Tự lấy miễn phí.","Delivery is charged once per order. Pickup is free."));
+      }
+      node(content,"p",s.shop?tr("Ken đọc tin riêng khi khách đồng ý, báo giá, nhận đơn khi khách chốt và chuyển cho người bạn ghép.","With customer consent, Ken reads private bot messages, quotes prices, accepts confirmed orders and forwards them to your paired team."):tr("Ken xin phép khách trước khi nhận tin. Chưa có bảng giá nên Ken chưa báo giá hay nhận đơn. Bạn có thể thêm bảng giá sau.","Ken asks for consent before processing messages. Add a price list now or later to enable quotes and orders."));
+      node(content,"small",tr("Chạy nền trên máy chủ, không điều khiển điện thoại hoặc máy tính.","Runs on the server without taking control of your phone or computer."));
+      node(content,"p",s.maxLimit?tr("Giữ sổ lâu dài. Dọn tin và địa chỉ sau 7 ngày. Mặc định ","Business records are retained. Messages and addresses expire after 7 days. Default limit of ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."):tr("Dọn tin và địa chỉ sau 7 ngày. Giữ sổ lâu dài kể cả khi ngắt. Tối đa ","Messages and addresses expire after 7 days. Business records remain after disconnection. Up to ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."));
+      node(content,"small",tr("Khách có thể nhắn “Dừng bot” để rút lại quyền.","Customers can send “Stop bot” to withdraw consent."));
+      termsPanel(content);
+      node(content,"small",tr("Khi đồng ý, bạn xác nhận quyền quản lý bot và chấp thuận điều khoản.","By approving, you confirm you manage this bot and accept the terms."));
+      const accept={termsVersion,id:s.id,accountId:s.accountId,consent:true};sendLimit(content,s,accept,{group,field,node});
+      if(s.shop)button(content,tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"),()=>request("activate",{...accept,shop:s.shop,automation:true}),"primary");
+      else {
+        button(content,tr("Đồng ý kết nối và nhận tin","Connect and receive messages"),()=>request("activate",{...accept,automation:false,inboxOnly:true}),"primary");
+        const now=group(content,tr("Thêm bảng giá và nhận đơn ngay","Add a price list and take orders now"));
+        const prices=catalogFields(now,null,files);
+        button(now,tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"),()=>request("activate",{...accept,shop:prices(),automation:true}),"primary");
+      }
+      if(s.method==="managed")botApiField(group(content,tr("Nhập mã Zalo Bot API mới cho bot này","Enter a new Zalo Bot API token")),request,announce);
+      button(content,tr("Hủy kết nối","Cancel connection"),()=>request("cancelLogin"));
+    } else if (s.state==="pending") {
+      node(content,"p",tr("Mở trang Zalo để đăng nhập rồi quay lại đây. Liên kết có hiệu lực tối đa 5 phút.","Sign in on Zalo and return here within five minutes."));
+      const a=node(content,"a",tr("Đăng nhập bằng Zalo","Sign in with Zalo"),"ui-button");
+      a.target="_blank";a.rel="noopener noreferrer";a.href=s.loginUrl;
+      button(content,tr("Hủy đăng nhập","Cancel sign-in"),()=>request("cancelLogin"));
+    } else if (s.method==="token" || s.method==="qr") {
+      node(content,"h3","Zalo Bot API");
+      botApiField(content,request,announce);
+      if(s.method==="qr")button(content,tr("Đăng nhập Zalo bằng QR","Sign in with a QR code"),()=>request("begin",{useQr:true}));
+      node(content,"small",tr("Đã có Zalo OA OpenAPI? Mở Zalo Official Account trên ứng dụng máy tính để cấp quyền OA. Không dán mã OA vào ô mã bot.","Using Zalo OA OpenAPI? Authorize Zalo Official Account in the desktop app. Keep OA keys out of this field."));
+      termsPanel(content);
+    } else {
+      button(content,tr("Kết nối Zalo","Connect Zalo"),()=>request("begin"),"primary");
+      botApiField(group(content,tr("Nhập mã Zalo Bot API mới cho bot này","Enter a new Zalo Bot API token")),request,announce);
+    }
+    if (s.state && !["pending","candidate"].includes(s.state)) announce(warnings[s.state] || tr("Chưa đăng nhập được. Thử lại sau.","Sign-in is unavailable. Try again later."));
+  }
+  function draw(previousQuery) {
+    const s=state,previous=nav.draw(s);
+    content.replaceChildren();content.classList.toggle("board",s.phase!=="off");
+    if (s.phase==="statement") {el("zaloTitle").textContent=tr("Doanh thu và công nợ","Sales and receivables");drawStatement(content,s,request,files,previousQuery);return;}
+    if (s.phase==="overview") {
+      el("zaloTitle").textContent=tr("Điều hành · StartupBot","Operations · StartupBot");
+      drawOverview(content,s,request);files(content.lastElementChild);return;
+    }
+    if (s.phase==="audit") {
+      el("zaloTitle").textContent=tr("Nhật ký · ","Activity · ")+s.name;
+      content.classList.remove("board");
+      drawAudit(content,s,request);panel.scrollTop=0;return;
+    }
+    if (s.phase==="off") {
+      el("zaloTitle").textContent=tr("StartupBot · Kết nối Zalo","StartupBot · Connect Zalo");
+      setup();
+      if(s.localOnly)node(content,"p",tr("Đã xóa kết nối và mã bot tại đây. Hãy kiểm tra đường nhận tin trong Zalo Bot Manager.","Local bot access and credentials were removed. Check the webhook in Zalo Bot Manager."),"danger");
+      if(!["candidate","pending"].includes(s.state)){
+        button(content,tr("Doanh thu và công nợ","Sales and receivables"),()=>request("statement",{period:"month"}));
+        button(content,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
+      }
+      return;
+    }
+    const inbox=s.shop?.automatic===false;
+    el("zaloTitle").textContent=(s.canManage!==undefined&&/^bot\.[a-z0-9_-]+$/i.test(s.name)?"StartupBot":s.name)+" · "+(s.phase==="active"?(inbox?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):s.phase==="paused"?tr("Đã tạm dừng","Paused"):tr("Cần kiểm tra kết nối","Check connection"));
+    const main=node(content,"div"),right=node(content,"div");
+    if (s.held) {
+      node(right,"p",s.held.orderId+tr(" · Chưa rõ "," · Delivery to ")+people[s.held.role].toLowerCase()+tr(" đã nhận tin chưa. Đã dừng gửi. Hãy đối chiếu trước."," is unconfirmed. Sending paused for review."),"danger");
+      for (const [verdict,title] of [["received",tr("Đã kiểm tra, bên nhận có tin","I verified the message arrived")],["cancel",tr("Hủy các tin chờ của đơn này","Cancel pending messages for this order")]])
+        button(right,title,()=>request("resolve",{id:s.held.id,consent:true,verdict}));
+    }
+    const target=focusItem && focusItem.thread===s.thread?focusItem.id:undefined;
+    focusItem=undefined;
+    if(target?.startsWith("YC-"))conversations=true;
+    if(!inbox && conversations){
+      button(main,tr("Quay lại đơn hàng","Back to orders"),()=>{conversations=false;draw();});
+      inboxDesk(main,right,s,request,{group,node,button},target);
+      return;
+    }
+    if(!inbox && s.ticketTotal)button(main,tr("Tin cần xử lý","Open conversations")+" · "+s.ticketOpen,()=>{conversations=true;draw();});
+    if(inbox){
+      inboxDesk(main,right,s,request,{group,node,button},target);
+      if(s.canManage===false)return;
+      if(s.phase==="active"){
+        const setup=group(main,tr("Bật tự nhận đơn","Enable automatic orders"));
+        const prices=catalogFields(setup,null,files);
+        node(setup,"p",tr("Khi bạn đồng ý, Ken dùng bảng này để báo giá, hỏi phần thiếu và tự nhận đơn mới khi khách chốt.","With approval, Ken uses this list to quote prices, request missing details and accept orders after confirmation."));
+        termsPanel(setup);
+        button(setup,tr("Duyệt bảng giá và tự nhận đơn","Approve prices and enable orders"),()=>request("startSales",{shop:prices(),authority:s.authority,consent:true,automation:true,termsVersion}),"primary");
+        button(right,tr("Tạm dừng nhận tin","Pause messages"),()=>request("pause"));
+      }else if(s.phase!=="disconnecting")button(right,tr("Kiểm tra và bật lại","Verify and resume"),()=>request("reconnect",{consent:true}));
+      button(right,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
+      termsPanel(right,s.authorization);
+      const remove=group(right,tr("Ngắt kết nối","Disconnect"));
+      button(remove,tr("Ngắt kết nối và giữ sổ","Disconnect and keep records"),()=>request("disconnect",{consent:true}),"danger");
+      if(s.phase==="disconnecting")button(remove,tr("Chỉ gỡ tại đây và xóa mã bot","Remove local access and erase token"),()=>request("disconnect",{consent:true,localOnly:true}),"danger");
+      return;
+    }
+    if(s.orders.length>=1000){
+      node(main,"p",tr("Ca đã đủ 1.000 đơn. Ken vẫn xử lý đơn hiện tại. Kiểm tra yêu cầu mới trong nhật ký trước khi mở ca tiếp theo.","This shift has reached 1,000 orders. Ken is still processing existing orders. Check new requests in Activity before opening the next shift."),"danger");
+      button(main,tr("Xem yêu cầu ngoài ca","Review additional requests"),()=>request("audit"));
+    }
+    if(s.held || s.used>=s.limit)button(main,s.held?tr("Đối chiếu tin chưa rõ kết quả","Review uncertain receipts"):tr("Xem hạn mức đã hết","View sending limit"),()=>nav.go("shift"),"zalo-alert");
+    const tasks=shiftTasks(s.orders);
+    if(tasks.length) {
+      const focus=group(main,tr("Ken · Việc cần làm","Ken · To do"));
+      focus.className="zalo-tasks";
+      focus.open=showWork;showWork=false;
+      const actions=node(focus,"div","","controls");
+      for(const {filter:key,label,count} of tasks) {
+        button(actions,label+(key==="ready"?"":" · "+count+tr(" đơn"," orders")),()=>{
+          search="";filter=key;limit=20;draw();panel.scrollTop=0;
+        });
+      }
+      const sheet=pickSheet(s.orders);
+      if(sheet) {
+        node(focus,"small",tr("Phiếu cho bếp hoặc kho chỉ gồm đơn đã chốt đang chuẩn bị. Kiểm tra ghi chú riêng trước khi chuyển.","Only confirmed orders in preparation are listed. Check individual notes before sharing."));
+        shareText(focus,sheet,tr("Xem phiếu chuẩn bị chung","Review combined picking list"));
+      }
+    }
+    if(target && s.orders.some(o=>o.id===target))search=target;
+    const draft=slip;
+    slip=undefined;
+    if(draft){
+      const order=s.orders.find(o=>o.id===draft.order);
+      if(order && !order.hold && !order.contactExpired && !order.paymentReview && ["quote","kitchen","shipping","done"].includes(order.phase)){
+        search=order.id;
+        announce(tr("Đã soạn trên máy. Xem phiếu và chọn người nhận. Ken chưa gửi tin.","Drafted locally. Review the slip and choose a recipient. Nothing sent."));
+      }else announce(tr("Không tìm thấy phiếu có thể chia sẻ cho đơn này. Chưa gửi tin.","No shareable slip found for this order. Nothing sent."));
+    }
+    const tools=node(main,"div",undefined,"zalo-tools");
+    const find=field(tools,"",search,"search");
+    find.id="zaloSearch";find.setAttribute("aria-label",tr("Tìm đơn","Search orders"));
+    find.placeholder=tr("Tìm đơn, khách, hàng","Search orders, buyers, items");
+    button(tools,tr("Doanh thu và công nợ","Sales and receivables"),()=>nav.go("report"),"zalo-finance-link");
+    const groups={
+      work:o=>o.paymentReview || !["done","cancelled"].includes(o.phase) || (o.phase==="cancelled" && o.paid && !o.refunded),review:o=>o.paymentReview || o.hold || (o.phase==="cancelled" && o.paid && !o.refunded),
+      kitchen:o=>o.phase==="kitchen" && !o.hold,shipping:o=>o.phase==="shipping" && !o.hold,
+      missing:o=>o.phase==="missing",quote:o=>o.phase==="quote",
+      ...extraFilters,done:o=>o.phase==="done",all:()=>true,
+    };
+    const tabs=node(main,"div","","controls zalo-tabs");
+    const compact=node(main,"select","","zalo-filter");
+    compact.setAttribute("aria-label",tr("Lọc đơn hàng","Filter orders"));
+    compact.onchange=()=>{filter=compact.value;limit=20;draw();panel.scrollTop=0;};
+    for (const [key,match] of Object.entries(groups)) {
+      const n=s.orders.filter(match).length;
+      if(!n && key!==filter && Object.hasOwn(extraFilters,key))continue;
+      const title=({ready:tr("Chờ giao / lấy","Ready for handoff"),debt:tr("Còn phải thu","Payment due"),refund:tr("Cần hoàn","Refund due"),work:tr("Đang xử lý","In progress"),all:tr("Tất cả","All"),shipping:tr("Giao / lấy","Delivery or pickup")})[key] || labels[key];
+      const option=node(compact,"option",title+" · "+n);
+      option.value=key;
+      option.selected=key===filter;
+      const b=button(tabs,title+" "+n,()=>{filter=key;limit=20;draw();panel.scrollTop=0;});
+      b.setAttribute("aria-pressed",String(key===filter));
+    }
+    if (s.phase==="active" && s.roles.length<2 && !s.orders.length) {
+      const missing=["kitchen","driver"].filter(key=>!s.roles.includes(key));
+      node(main,"small",tr("Chuyển thủ công cho ","Hand off manually to ")+missing.map(k=>people[k].toLowerCase()).join(tr(" và "," and "))+tr(". Ghép người nhận trong Sổ ca để gửi tự động.",". Pair recipients under Shift for automatic handoffs."),"quiet");
+    }
+    const list=node(main,"div");
+    function results() {
+      list.replaceChildren();
+      const q=simple(search);
+      const rows=s.orders.filter(o=>q ? /^dh\d{3,9}$/.test(q)?simple(o.id)===q:simple([o.id,o.customer,customerLabel(o.customer),o.address,...o.items.map(i=>i.name)].join(" ")).includes(q) : groups[filter](o))
+        .sort((a,b)=>Number(Boolean(b.hold))-Number(Boolean(a.hold)) || (["kitchen","shipping","ready","debt","refund"].includes(filter)?a.at-b.at:b.at-a.at));
+      if (q) node(list,"small",rows.length+tr(" kết quả trong tất cả đơn"," matches across all orders"));
+      if (!rows.length && !q) node(list,"h3",s.orders.length?tr("Chưa có đơn trong mục này.","No orders in this view."):tr("Khi khách nhắn bot, đơn sẽ xuất hiện ở đây.","Orders appear here when customers message your bot."),"zalo-empty");
+      for (const o of rows.slice(0,limit)) ticket(list,o,s,request,files,draft?.order===o.id?draft.role:undefined);
+      if (rows.length>limit) button(list,tr("Xem thêm đơn","Show more orders"),()=>{limit+=20;results();});
+      tabs.hidden=compact.hidden=!!q;
+    }
+    find.oninput=()=>{search=find.value;limit=20;results();};
+    results();
+    if(target && search===target){
+      const section=list.querySelector('[data-icon="messages"]')?.closest("details");
+      if(section)section.open=true;
+      requestAnimationFrame(()=>list.querySelector("article")?.scrollIntoView?.({block:"nearest"}));
+    }
+    node(right,"h3",tr("Sổ ca","Shift"));
+    const debt=shiftSummary(right,s);
+    const links=node(right,"div","","controls");
+    button(links,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
+    button(links,tr("Kiểm tra nhật ký","View activity"),()=>request("audit"));
+    assignment(right,s,request);
+    sellerPanel(right,s,request);
+    paymentPanel(right,s,request,api);
+    files(right,s);
+    const controls=node(right,"div","","controls");
+    if (s.phase==="active") {
+      const pause=group(right,tr("Quản lý nhận đơn","Order settings"));
+      node(pause,"p",tr("Tin đến khi tạm dừng sẽ không được xử lý. Tin đang gửi có thể đã tới người nhận.","New messages will not be processed while paused. Messages already in flight may arrive."));
+      button(pause,tr("Tạm dừng và hủy ","Pause and cancel ")+((s.queue.pending||0)+(s.queue.deferred||0))+tr(" tin chờ"," pending messages"),()=>request("pause"),"danger");
+    }
+    else if (s.phase!=="disconnecting") button(controls,tr("Kiểm tra và bật lại","Verify and resume"),()=>request("reconnect",{consent:true}));
+    actionIcon(button(controls,tr("Làm mới","Refresh"),()=>request("sync")),"refresh");
+    if (s.phase==="active") {
+      team(right,s,request,roleCode);
+      const inventory=group(right,tr("Tồn kho và phiếu bếp","Stock and preparation"));
+      for (const p of s.shop.products) {
+        const qty=phases=>s.orders.filter(o=>phases.includes(o.phase)).reduce((n,o)=>n+(o.items.find(i=>i.name===p.name)?.count || 0),0);
+        const display=n=>n.toLocaleString(tr("vi-VN","en-US"))+(p.unit?" "+unitLabel(p.unit,n):"");
+        node(inventory,"p",p.name+tr(" · Cần làm "," · To prepare ")+display(qty(["kitchen"]))+tr(" · Còn bán "," · Available ")+display(Math.round((p.limit-qty(["kitchen","shipping","done"]))*1000)/1000));
+      }
+      const extra=group(right,tr("Thêm mặt hàng trong ca","Add item during shift"));
+      const name=field(extra,tr("Tên mặt hàng","Item name")),price=field(extra,tr("Đơn giá (₫)","Unit price (₫)"),"","number"),stock=field(extra,tr("Số lượng bán","Stock for sale"),"","number");
+      const unit=field(extra,tr("Đơn vị nếu có, ví dụ kg, lít, tờ hoặc hộp","Optional unit, such as kg, liter, sheet or box"));
+      button(extra,tr("Thêm vào bảng hàng","Add item"),()=>request("addProduct",{consent:true,product:{
+        name:name.value,price:price.valueAsNumber,limit:stock.valueAsNumber,unit:catalogUnit(unit.value.trim()) || undefined}}));
+      const next=group(right,tr("Mở ca mới","Open a new shift"));
+      node(next,"p",tr("Sau khi giao và đối soát xong, lưu tổng ca vào lịch sử, dọn danh sách đơn và đặt số lượng mới.","After delivery and reconciliation, save the shift totals and clear the active list. Check prices and opening stock."));
+      const read=catalogFields(next,s.shop);
+      if (debt) node(next,"p",tr("Còn phải thu ","Payment due ")+money(debt)+tr(". Khoản này vẫn nằm trong sổ công nợ sau khi chốt.",". This balance will remain in receivables after closing."));
+      button(next,debt?tr("Chốt ca và giữ công nợ","Close shift and keep receivables"):tr("Chốt ca và mở ca mới","Close and open a new shift"),()=>request("newShift",{consent:true,carryDebt:debt>0,shop:read()}));
+    }
+    termsPanel(right,s.authorization);
+    const remove=group(right,tr("Ngắt kết nối","Disconnect"));
+    node(remove,"p",tr("Ngừng nhận tin và xóa lịch sử trò chuyện cùng dữ liệu liên hệ. Sổ kinh doanh và công nợ vẫn được giữ. Đối soát các đơn còn mở trong mục Doanh thu và công nợ.","Stop receiving messages and remove chat history and contacts. Business records and debts remain. Review open orders in Sales and receivables."));
+    button(remove,tr("Ngắt kết nối và giữ sổ","Disconnect and keep records"),()=>request("disconnect",{consent:true}),"danger");
+    if(s.phase==="disconnecting")button(remove,tr("Chỉ gỡ tại đây và xóa mã bot","Remove local access and erase token"),()=>request("disconnect",{consent:true,localOnly:true}),"danger");
+    panel.scrollTop=previous;
+  }
+  function open(proof,format,explicit=false,period) {
+    if (!enabled || !owner() || panel.open) return;
+    reset();panel.showModal();
+    if (period==="invalid") {announce(warnings.invalid_period);return;}
+    if (period || format) {
+      const epoch=version,who=owner();
+      void request(period?"statement":"overview",period?{period}:{}).then(()=>{
+        if (version!==epoch || !panel.open || who!==owner() || !format || state?.phase!==(period?"statement":"overview")) return;
+        const target=content.querySelector('[data-report="'+format+'"]');
+        if (!target) return;
+        target.closest("details").open=true;
+        target.focus();
+        if (explicit) target.click();
+      });
+    } else if (typeof proof==="string") void request("overview",{proof});
+    else void request("sync");
+  }
+  launch.onclick=open;
+  return {
+    available(value,authenticated=false) {
+      launch.hidden=!value;
+      enabled=value;
+      if (!enabled) {
+        close();
+        if(authenticated && location.hash==="#zalo"){
+          history.replaceState(null,"",location.pathname+location.search);
+          node(content,"p",tr("Tài khoản này chưa được bật kết nối Zalo. Kiểm tra tài khoản StartupBot đang đăng nhập. Không gửi mã bot vào tin nhắn.","Zalo is unavailable on this account. Check your StartupBot account. Never send a bot token in chat."));
+          panel.showModal();
+        }
+      }
+      else if (/^#zalo-slip-DH\d{3,9}-(?:customer|kitchen|driver)$/.test(location.hash)) {
+        const [,,order,role]=location.hash.split("-");
+        history.replaceState(null,"",location.pathname+location.search);
+        if(!panel.open){open();slip={order,role};}
+      }
+      else if (/^#zalo(?:-check-[a-f0-9-]{36}|(?:-books-(?:[0-9-]{4,10}|all|invalid))?(?:-export-(?:xlsx|docx|txt|xml|pdf))?)$/.test(location.hash)) {
+        const proof=location.hash.split("-check-")[1],format=location.hash.split("-export-")[1];
+        const period=location.hash.split("-books-")[1]?.split("-export-")[0];
+        history.replaceState(null,"",location.pathname+location.search);open(proof,format,false,period);
+      }
+    },
+    review(item){
+      if(!enabled || panel.open)return;
+      open();
+      focusItem=item;
+    },
+    command(text) {
+      const intent=slipRequest(text);
+      const query=zaloFinanceCommand(text),format=query?.format || zaloReportCommand(text);
+      if (!enabled || !(intent || query || format || zaloSetupCommand(text) || zaloOrdersCommand(text))) return false;
+      open(undefined,format,true,query?.period);
+      slip=intent;
+      showWork=zaloOrdersCommand(text) && /(?:can lam|lam gi|xu ly|tasks)/.test(simple(text));
+      return true;
+    }
+  };
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">درخواست بررسی در Mac</string>
+    <string name="page_review_note">نسخه و مخاطب صفحه را بررسی کنید. اشتراک‌گذاری اقدام جداگانه‌ای در Mac است.</string>
+    <string name="page_review_owner">فقط من</string>
+    <string name="page_review_public">پیوند عمومی</string>
+    <string name="page_review_version">نسخه %1$d</string>
+    <string name="page_review_check">بررسی وضعیت</string>
+    <string name="page_review_pending">برای بررسی فرستاده شد. منتشر نشده است.</string>
+    <string name="page_review_reviewed">در Mac بررسی شد. منتشر نشده است.</string>
+    <string name="page_review_closed">بررسی بسته شد. منتشر نشده است.</string>
+    <string name="page_review_unavailable">در دسترس نیست. اتصال و مجوزهای Mac را بررسی کنید.</string>
+    <string name="private_publish_request">درخواست انتشار خصوصی</string>
+    <string name="private_publish_published">خصوصی در Mac منتشر شد.</string>
+    <string name="private_publish_uncertain">نتیجهٔ انتشار نامشخص است. پیش از تلاش دوباره Mac را بررسی کنید.</string>
+    <string name="private_publish_check">بررسی انتشار خصوصی</string>
+    <string name="private_publish_pending">در انتظار تأیید یا نتیجه از Mac.</string>
+    <string name="private_publish_closed">درخواست خصوصی بسته شد. Mac را بررسی کنید.</string>
+    <string name="private_publish_note">فقط این نسخه پس از تأیید در Mac می‌تواند خصوصی منتشر شود.</string>
+</resources>

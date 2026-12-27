@@ -8,6 +8,9 @@ import { PASS, type RouteContext } from "./table.ts";
 
 function fakePublisher() {
   return {
+    publishPrivateNew: vi.fn<PagePublisher["publishPrivateNew"]>(async () => {
+      throw new Error("Private publication requires separate desktop consent");
+    }),
     publish: vi.fn(async () => ({ status: 200, text: "Published “Bake sale” at https://abcdefghijklmnopqrstuvwxyz.mausbot.page/" })),
     unpublish: vi.fn(async () => ({ status: 200, text: "Unpublished.", card: { state: "unpublished" as const, title: "Bake sale" } })),
     publishFiles: vi.fn(async () => ({ status: 200, text: "Published." })),

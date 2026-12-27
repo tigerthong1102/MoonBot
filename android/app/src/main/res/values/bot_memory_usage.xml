@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Memory usage</string>
+    <string name="bot_memory_usage_show">Show memory usage</string>
+    <string name="bot_memory_usage_refresh">Refresh</string>
+    <string name="bot_memory_usage_error">Memory usage could not be loaded.</string>
+    <string name="bot_memory_usage_read_only">Only usage counters. Use your computer to read or change memory.</string>
+    <string name="bot_memory_usage_stored_lines">Stored lines</string>
+    <string name="bot_memory_usage_loaded_lines">Loaded lines</string>
+    <string name="bot_memory_usage_line_limit">Line limit</string>
+    <string name="bot_memory_usage_stored_size">Stored size</string>
+    <string name="bot_memory_usage_loaded_size">Loaded size</string>
+    <string name="bot_memory_usage_size_limit">Size limit</string>
+    <string name="bot_memory_usage_truncated">Some memory is not loaded each turn.</string>
+</resources>

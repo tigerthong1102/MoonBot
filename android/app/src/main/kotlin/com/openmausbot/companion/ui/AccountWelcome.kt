@@ -177,7 +177,7 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (provider == "OpenRouter") {
-                        Text(stringResource(R.string.ui_settings) + " → OpenRouter")
+                        Text(stringResource(R.string.mobile_connect_computer_only))
                         TextButton(onClick = { selected = null; signIn() }) { Text(stringResource(R.string.mobile_device_login)) }
                     }
                     ComputerHelp("onboarding")

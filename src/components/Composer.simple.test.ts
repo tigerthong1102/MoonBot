@@ -402,3 +402,44 @@ it("a file picked for a My Cloud bot open in place says where files go and is ne
   await vi.waitFor(() => expect(container.textContent).toContain("To send files to a My Cloud bot, open it on My Cloud's page"));
   expect(uploads).not.toHaveBeenCalled();
 });
+
+it("opens a simulated lunch shift directly from a Vietnamese command",async ()=>{
+  vi.stubGlobal("ogb", { remoteClient: { active: false } });
+  vi.stubGlobal("fetch", () => Response.json({}));
+  restoreComposerDraft('bot:'+bot.id+':'+bot.threadId, { text:"Quản lý đơn hàng Zalo",attachments:[] });
+  render({bot});click(sendButton());
+  await vi.waitFor(()=>expect(document.querySelectorAll(".zo-row")).toHaveLength(100),{timeout:5000});
+  expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
+  click(document.querySelector('[aria-labelledby="zalo-connect-title"] button'));
+});
+
+it.each(["plus", "Vietnamese command"])("opens the local Zalo dialog via %s without sending a model request", async entry => {
+  vi.stubGlobal("ogb", { remoteClient: { active: false } });
+  const requests: string[] = [];
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    if (!String(path).startsWith("/api/zalo-official/")) return Response.json({});
+    if (path === "/api/zalo-official/probe") return Response.json({ enabled: true, ownerDiscoveryPilot: true });
+    const body = JSON.parse(String(init?.body || "{}"));
+    requests.push(body.action);
+    if (body.action === "list") return Response.json({ state: "list", items: [] });
+    if (body.action === "begin") return Response.json({ state: "pending", id: "71ab96cd-b118-4055-9f3f-d8d1b66ee900",
+      loginUrl: "https://zalo.me/s/fixture", expires: Date.now() + 90_000 });
+    return Response.json({ state: "cancelled" });
+  });
+  if (entry !== "plus") restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "Hãy cài đặt StartupBot vào Zalo", attachments: [] });
+  render({ bot });
+  if (entry === "plus") { openPlus(); click(item("zalo")); }
+  else click(sendButton());
+  await vi.waitFor(() => expect(document.querySelector("#zalo-connect-title")?.textContent).toBe("Connect Zalo"), { timeout: 5000 });
+  expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
+  expect(container.querySelector("textarea")?.value).toBe("");
+  const dialog = document.querySelector('[aria-labelledby="zalo-connect-title"]')!;
+  expect(dialog.querySelector("[data-zalo-logo]")).not.toBeNull();
+  await vi.waitFor(() => expect(dialog.querySelector<HTMLInputElement>("input[type=password]")?.disabled).toBe(false));
+  expect(requests).toEqual(["list"]);
+  click([...dialog.querySelectorAll("button")].find(b => b.textContent === "Show QR code")!);
+  await vi.waitFor(() => expect(dialog.querySelector('svg:not([data-zalo-logo])')).not.toBeNull());
+  expect(requests).toEqual(["list", "begin"]);
+  click(document.querySelector('[aria-labelledby="zalo-connect-title"] button'));
+  expect(document.querySelector("#zalo-connect-title")).toBeNull();
+});

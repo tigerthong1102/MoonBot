@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Mein Unternehmen</string>
+    <string name="company_index_note">Schreibgeschützte Liste deiner Unternehmen. Hier wird keine Unternehmensarbeit gestartet.</string>
+    <string name="company_index_unavailable">Unternehmensliste konnte nicht geladen werden. Prüfe dein Konto oder aktualisiere.</string>
+    <string name="company_index_review_only">Nur Prüfzugriff.</string>
+    <string name="company_index_empty">Du hast keine Unternehmen.</string>
+    <string name="company_index_refresh">Liste aktualisieren</string>
+    <string name="company_index_close">Schließen</string>
+</resources>

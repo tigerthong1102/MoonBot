@@ -53,6 +53,13 @@ describe("Share a department in the real renderer", () => {
     })()`);
 
     await click("Actions for Sales desk department");
+    await expect.poll(() => evaluate(`(() => {
+      const item = document.querySelector("[data-team-save-template]");
+      const menu = item?.closest('[role="menu"]')?.getBoundingClientRect();
+      if (!menu || menu.top < 0 || menu.bottom > innerHeight || menu.left < 0 || menu.right > innerWidth) return false;
+      const box = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    })()`)).toBe(true);
     await click("Save as template…");
     await expect.poll(snapshot, { timeout: 20_000 }).toContain("Chats, memory and keys are never shared");
     const dialog = await snapshot();

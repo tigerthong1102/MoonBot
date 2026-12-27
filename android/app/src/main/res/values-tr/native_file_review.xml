@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Dosyayı incele</string>
+    <string name="native_file_review_select">Özgün dosyadan metin seç, ardından yorum yaz.</string>
+    <string name="native_file_review_note">Yorumun</string>
+    <string name="native_file_review_send">Yorumu yapay zekâya gönder</string>
+    <string name="native_file_review_retry">Aynı yorumu yeniden dene</string>
+    <string name="native_file_review_unknown">Yorum onaylanmadı. Yeniden denemeden önce sohbeti kontrol et.</string>
+    <string name="native_file_review_unavailable">Bu dosya incelenemiyor. Güncellenmiş bir bilgisayardan bağlantılı Markdown veya metin dosyası aç.</string>
+    <string name="native_file_review_scope_changed">Bağlantı değişti. Yeniden denemeden önce özgün sohbeti kontrol et.</string>
+    <string name="native_file_review_queued">Sıradaki öğe</string>
+    <string name="native_file_review_privacy">Önce Gizlilik bölümünde yapay zekâ ile paylaşmaya izin ver.</string>
+</resources>

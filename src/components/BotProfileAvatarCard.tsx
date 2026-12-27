@@ -39,7 +39,7 @@ export function BotProfileAvatarCard({
   onPatch: (patch: AvatarPatch) => void;
 }) {
   const sync = useAccountIcons();
-  const syncedChief = accountChief(bot) && !!sync?.icons;
+  const syncedChief = accountChief(bot) && (sync?.icons || sync?.resolving || sync?.failed);
   const [media,showMedia]=useState(false);
   const { fileRef, crop, uploading, generating, busy, error, upload, removeImage, generate } = useAvatarImage(bot, onPatch);
 

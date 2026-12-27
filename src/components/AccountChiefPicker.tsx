@@ -11,10 +11,13 @@ export function AccountChiefPicker({ bot }: { bot: Bot }) {
       <BotAvatar bot={bot} size={88} animated={false} />
       <button type="button" className="ui-button" disabled={sync.busy}
         onClick={() => void sync.choose("mascot", "")}>{t("botIdentity.resetMascot")}</button>
-      <AnimalGallery selected={sync.icons.mascot || bot.mascotBody} disabled={sync.busy}
+      <AnimalGallery selected={sync.icons.mascot || (sync.icons.mascotRevision ? "animal-cat" : bot.mascotBody)} disabled={sync.busy}
         onSelect={id => void sync.choose("mascot", id)} />
       {sync.failed && <p role="alert">{t("settings.account.connectionFailed")}</p>}
     </div>;
   }
-  return null;
+  if (sync?.failed) return <div role="alert" className="p-3">{t("settings.account.connectionFailed")}
+    <button type="button" className="ui-button" onClick={sync.refresh}>{t("common.tryAgain")}</button>
+  </div>;
+  return <div className="p-3" role="status">{t("native.accountChat.waiting")}</div>;
 }

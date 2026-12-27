@@ -85,16 +85,22 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
     val connection by session.connection.collectAsState()
     val planConnection = connection?.takeIf { it.isMobileAccount && state.planOnly }
     var search by remember { mutableStateOf(false) }
-    val active = if (tab == HubTab.HOME && owner == null) HubTab.AGENTS else tab
-    BackHandler(enabled = active != HubTab.HOME && (owner != null || active == HubTab.CONNECT)) {
-        select(if (owner == null) HubTab.AGENTS else HubTab.HOME)
+    val hasHome = owner != null || planConnection != null
+    val active = if (tab == HubTab.HOME && !hasHome) HubTab.AGENTS else tab
+    BackHandler(enabled = active != HubTab.HOME && (hasHome || active == HubTab.CONNECT)) {
+        select(if (!hasHome) HubTab.AGENTS else HubTab.HOME)
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 active == HubTab.CONNECT -> MobileConnectScreen(navigator)
-                planConnection != null -> Box(Modifier.align(Alignment.Center)) {
+                planConnection != null -> Column(Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (active == HubTab.HOME) {
+                        MausAvatar(color = "chrome", bodyId = LocalAccountIcons.current?.mascot, size = 76.dp, animated = false)
+                    }
                     AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat))
+                    TextButton(onClick = { navigator.push(Destination.Settings) }) { Text(stringResource(R.string.ui_settings)) }
                 }
                 active == HubTab.HOME && owner != null && chief != null -> key(owner) {
                     val chat = Chat.BotChat(chief)
@@ -121,14 +127,18 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
         }
         Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            if (owner != null) {
+            if (hasHome) {
                 HubButton(active == HubTab.HOME, stringResource(R.string.hub_home_title), { select(HubTab.HOME) }) {
                     val icon = LocalAppearance.current?.home?.selected()
                     if (icon == null) CircularProgressIndicator(Modifier.size(18.dp)) else HouseIcon(icon)
                 }
             }
             HubButton(active == HubTab.AGENTS, null, { select(HubTab.AGENTS) }) {
-                if (chief != null) {
+                val preset = LocalAccountIcons.current?.mascot
+                if (chief == null && preset != null) {
+                    MausAvatar(color = "chrome", bodyId = preset, size = 28.dp, animated = false)
+                    Spacer(Modifier.width(6.dp))
+                } else if (chief != null) {
                     BotAvatar(chief.copy(avatarUrl = null, avatarCrop = com.openmausbot.companion.core.AvatarCrop.MASCOT),
                         28.dp, animated = false)
                     Spacer(Modifier.width(6.dp))

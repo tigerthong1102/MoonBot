@@ -191,6 +191,7 @@ struct RegionalHomeIconPicker: View {
                 withAnimation { proxy.scrollTo("regional-home-styles", anchor: .top) }
             }
         }
+        .disabled(session.isMobileAccount && session.iconSync.saving)
         .navigationTitle(Text("Home icon", tableName: "RegionalHome"))
         .navigationBarTitleDisplayMode(.inline)
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in

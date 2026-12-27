@@ -682,10 +682,11 @@ function Application() {
   return (
     <DesktopCapabilitiesProvider>
       <StoreProvider>
+        <AccountIconsProvider>
         <AppLoadSignal />
         <ServerPrivacy />
         <ThreadRefsProvider>
-          <AccountIconsProvider><Shell viewer={viewer} /></AccountIconsProvider>
+          <Shell viewer={viewer} />
         </ThreadRefsProvider>
         <LazyWelcomeGate viewer={viewer} />
         <LazyMausBotWelcome viewer={viewer} />
@@ -694,6 +695,7 @@ function Application() {
         <LazyGuidedTour />
         <LiveCallHost />
         <LazyFirstConversationTour quiet={spotlightsQuiet(viewer)} />
+        </AccountIconsProvider>
       </StoreProvider>
     </DesktopCapabilitiesProvider>
   );

@@ -1,4 +1,3 @@
-import { AccountIconsProvider } from "@/lib/account-icons";
 import { AccountAppearance } from "./AccountAppearance";
 import { scopePictures } from "@/lib/browser-sent-pictures";
 import { DesktopInstallers } from "./BrowserDownloads";
@@ -87,7 +86,7 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
     <BrowserEmail onSignedIn={onSignedIn} />
       <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
     </div> : <>
-      {account.email && <AccountIconsProvider key={account.id}><AccountAppearance /></AccountIconsProvider>}
+      {account.email && <AccountAppearance />}
       {account.email && <p className="break-all text-sm text-ink-secondary">{account.email}</p>}
       <h2 className="mt-2 text-base font-medium">{t("cloudSetup.engine.title")}</h2>
     </>}

@@ -59,7 +59,7 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
   const body = bot.mascotBody ?? "cursor";
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields), bots = useBotsApartFromTurns(), dispatch = useStoreDispatch();
   const team = useTeamPeople();
-  const othersToMatch = bots.filter((other) => other.id !== bot.id && (other.mascotBody ?? "cursor") !== body
+  const othersToMatch = bots.filter((other) => other.id !== bot.id && !accountChief(other) && (other.mascotBody ?? "cursor") !== body
     && (team ? mayRename(other, team) : !state.config?.team));
   const festival = useFestivalDress();
   const costume = wornBody(bot.mascotBody, bot.color, festival);
@@ -90,7 +90,7 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
     onClose();
   };
 
-  if (accountChief(bot) && sync?.icons) return (
+  if (accountChief(bot) && (sync?.icons || sync?.resolving || sync?.failed)) return (
     <div ref={tabsRef} role="dialog" aria-label={t("botPanel.avatar.edit")} data-panel-avatar-editor data-look="popover"
       onKeyDown={onKeyDown}
       className="popover-surface absolute inset-x-[-5px] top-[80px] z-30 max-h-[65vh] overflow-y-auto rounded-2xl bg-menu text-left shadow-2xl">

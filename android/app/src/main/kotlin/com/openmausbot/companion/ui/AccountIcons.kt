@@ -31,7 +31,8 @@ internal class AccountIcons(
     var failed by mutableStateOf(false)
         private set
     val home get() = snapshot?.home.orEmpty()
-    val mascot get() = snapshot?.mascot?.takeIf { it.isNotEmpty() }
+    val mascot get() = snapshot?.let { it.mascot.takeIf(String::isNotEmpty)
+        ?: "animal-cat".takeIf { _ -> it.mascotRevision.isNotEmpty() } }
 
     suspend fun refresh(keepFailure: Boolean = false) = lock.withLock {
         try {
@@ -90,7 +91,7 @@ internal fun AccountIconSettings(icons: AccountIcons) = key(icons) {
     }
     val selected = icons.mascot
     AnimalSelector(selected, !icons.saving && icons.snapshot != null) { icons.choose("mascot", it) }
-    if (selected != null) {
+    if (!icons.snapshot?.mascot.isNullOrEmpty()) {
         TextButton(enabled = !icons.saving, onClick = { icons.choose("mascot", "") }) { Text(stringResource(R.string.reading_default)) }
     }
 }

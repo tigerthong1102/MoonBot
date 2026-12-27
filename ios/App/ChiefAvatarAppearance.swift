@@ -197,7 +197,7 @@ struct MobileChiefAvatarSection: View {
                     }
                 }
 
-                if preferences.choice(for: identity) != nil {
+                if preferences.choice(for: identity) != nil && session.iconSync.snapshot?.mascot != "" {
                     Button("Default") {
                         guard session.status == .live, session.chiefAvatarIdentity(for: bot) == identity else { return }
                         session.saveIcon(home: false, value: "")
@@ -222,6 +222,13 @@ struct AccountIconSync {
 }
 
 extension Session {
+    var accountMascot: String? {
+        guard isMobileAccount, status != .unauthorized, let snapshot = iconSync.snapshot,
+              !snapshot.mascotRevision.isEmpty else { return nil }
+        if snapshot.mascot.isEmpty { return "animal-cat" }
+        return AnimalCatalog.ids.contains(snapshot.mascot) ? snapshot.mascot : nil
+    }
+
     var accountHome: String {
         guard isMobileAccount, status != .unauthorized, let connection else { return "" }
         return iconSync.home ?? ChiefAvatarPreferences.shared.home(for: connection)
@@ -244,7 +251,7 @@ extension Session {
         guard !snapshot.mascotRevision.isEmpty, iconSync.pending["mascot"] == nil,
               let bot = homeChief, let identity = chiefAvatarIdentity(for: bot) else { return }
         let preferences = ChiefAvatarPreferences.shared
-        let body: String? = snapshot.mascot.isEmpty ? nil : snapshot.mascot
+        let body = snapshot.mascot.isEmpty ? "animal-cat" : snapshot.mascot
         if preferences.choice(for: identity) != body { preferences.choose(body, for: identity) }
     }
 

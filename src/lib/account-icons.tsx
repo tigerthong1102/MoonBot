@@ -12,6 +12,7 @@ type Choice = "home" | "mascot";
 type Appearance = {
   icons: Icons | null;
   busy: boolean;
+  resolving: boolean;
   failed: boolean;
   refresh(): void;
   choose(field: Choice, value: string): Promise<boolean>;
@@ -30,7 +31,10 @@ export function parseIcons(value: unknown): Icons | null {
 const Context = createContext<Appearance | null>(null);
 export const useAccountIcons = () => useContext(Context);
 
-export function AccountIconsProvider({ children }: { children: ReactNode }) {
+export function AccountIconsProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
+  const available = enabled && typeof window !== "undefined" && !window.ogb?.remoteClient?.active &&
+    (!!window.ogb?.personalAccount?.discovery || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1");
+  const [resolving, setResolving] = useState(available);
   const [icons, setIcons] = useState<Icons | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -43,12 +47,13 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
     request.current?.abort();
     request.current = null;
     saving.current = false;
+    setResolving(available);
     setIcons(null);
     setBusy(false);
     setFailed(false);
   }
   async function refresh(keepFailure?: unknown) {
-    if (request.current || document.hidden || window.ogb?.remoteClient?.active) return;
+    if (!available || request.current || document.hidden) return;
     const read = new AbortController();
     request.current = read;
     try {
@@ -62,12 +67,11 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
     } catch {
       if (!read.signal.aborted) setFailed(true);
     } finally {
-      if (request.current === read) request.current = null;
+      if (request.current === read) { request.current = null; setResolving(false); }
     }
   }
   useEffect(() => {
-    if (window.ogb?.remoteClient?.active ||
-      (!window.ogb?.personalAccount?.discovery && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1")) return;
+    if (!available) return;
     function restart() { reset(); void refresh(); }
     const off = window.ogb?.personalAccount?.onChange?.(restart);
     const timer = window.setInterval(refresh, 60000);
@@ -81,7 +85,7 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", refresh);
       reset();
     };
-  }, []);
+  }, [available]);
   async function choose(field: Choice, value: string) {
     if (!icons || saving.current || current !== generation.current) return false;
     request.current?.abort();
@@ -114,5 +118,5 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
       }
     }
   }
-  return <Context.Provider value={{ icons, busy, failed, refresh, choose }}>{children}</Context.Provider>;
+  return <Context.Provider value={available ? { icons, busy, resolving, failed, refresh, choose } : null}>{children}</Context.Provider>;
 }

@@ -19,6 +19,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
 import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
 import { BotAvatar } from "./Avatar";
 import { useAvatarImage } from "./avatar-editing";
+import { accountChief, useAccountIcons } from "@/lib/account-icons";
 import { MausBotCustomize } from "./MausBotCustomize";
 import { usePrefersReducedMotion } from "./mascot-clock";
 
@@ -124,6 +125,7 @@ export function MausBotWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
   const preview: Bot = { ...bot, ...draft, name };
   const edit = (patch: Partial<WelcomeDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const image = useAvatarImage(preview, edit);
+  const sync = useAccountIcons();
   useEffect(() => { dialogRef.current?.focus(); }, []);
   useEffect(() => { if (editing) nameRef.current?.focus(); }, [editing]);
 
@@ -157,6 +159,7 @@ export function MausBotWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
     const file = event.dataTransfer.files?.[0];
     if (!file) return;
     event.preventDefault();
+    if (accountChief(bot) && (sync?.icons || sync?.resolving || sync?.failed)) return;
     setEditing(true);
     void image.upload(file);
   };

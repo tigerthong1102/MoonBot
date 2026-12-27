@@ -269,6 +269,9 @@ struct ChatListView: View {
     }
 
     private var chiefTabImage: UIImage? {
+        if session.homeChief == nil, let body = session.accountMascot {
+            return ChiefTabAvatarRenderer.mascot(.init(crop: .mascot, url: nil, body: body, color: "chrome"))
+        }
         if let scope = chiefTabScope, chiefTabAvatar?.scope == scope { return chiefTabAvatar?.image }
         return ChiefTabAvatarRenderer.brand
     }

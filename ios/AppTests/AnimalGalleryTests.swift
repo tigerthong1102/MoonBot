@@ -32,7 +32,12 @@ final class AnimalGalleryTests: XCTestCase {
         store.choose("../other", for: first)
         XCTAssertEqual(store.choice(for: first), "animal-cat-2")
         store.choose("animal-dog", for: other)
+        store.chooseHome("JP:gassho", for: a)
+        store.chooseHome("bad:upload", for: a)
+        XCTAssertEqual(ChiefAvatarPreferences(defaults: defaults).home(for: a), "JP:gassho")
+        XCTAssertEqual(store.home(for: b), "")
         store.forget(a)
+        XCTAssertEqual(store.home(for: a), "")
         XCTAssertNil(store.choice(for: first))
         XCTAssertEqual(store.choice(for: other), "animal-dog")
     }

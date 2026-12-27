@@ -63,7 +63,20 @@ final class ChiefAvatarPreferences: ObservableObject {
         revision += 1
     }
 
+    func home(for connection: Connection) -> String {
+        let key = ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey + ".home"
+        return defaults.string(forKey: key) ?? ""
+    }
+
+    func chooseHome(_ id: String, for connection: Connection) {
+        guard id.isEmpty || RegionalHomeCatalog.bundled.designs.contains(where: { $0.id == id }) else { return }
+        let key = ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey + ".home"
+        if id.isEmpty { defaults.removeObject(forKey: key) }
+        else { defaults.set(id, forKey: key) }
+    }
+
     func forget(_ connection: Connection) {
+        chooseHome("", for: connection)
         defaults.removeObject(forKey: ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey)
         revision += 1
     }
@@ -203,7 +216,7 @@ struct MobileChiefAvatarSection: View {
 
 struct AccountIconSync {
     var snapshot: CompanionClient.AccountAppearance?
-    var home = ""
+    var home: String?
     var failed = false
     var saving = false
     var pending: [String: String] = [:]
@@ -211,13 +224,24 @@ struct AccountIconSync {
 }
 
 extension Session {
+    var accountHome: String {
+        guard isMobileAccount, status != .unauthorized, let connection else { return "" }
+        return iconSync.home ?? ChiefAvatarPreferences.shared.home(for: connection)
+    }
+
+    private func cacheHome(_ id: String) {
+        guard let connection else { return }
+        ChiefAvatarPreferences.shared.chooseHome(id, for: connection)
+        iconSync.home = id
+    }
+
     // Never export existing device preferences, device region or installation seed.
     // Only a deliberate edit on the signed-in account can write to its record.
     private func applyIcons(_ snapshot: CompanionClient.AccountAppearance) {
         if iconSync.snapshot != snapshot { iconSync.snapshot = snapshot }
-        if iconSync.pending["home"] == nil, iconSync.home != snapshot.home,
+        if !snapshot.homeRevision.isEmpty, iconSync.pending["home"] == nil, accountHome != snapshot.home,
            snapshot.home.isEmpty || RegionalHomeCatalog.bundled.designs.contains(where: { $0.id == snapshot.home }) {
-            iconSync.home = snapshot.home
+            cacheHome(snapshot.home)
         }
         guard !snapshot.mascotRevision.isEmpty, iconSync.pending["mascot"] == nil,
               let bot = homeChief, let identity = chiefAvatarIdentity(for: bot) else { return }
@@ -237,7 +261,7 @@ extension Session {
 
     func saveIcon(home: Bool, value: String) {
         guard isMobileAccount else { return }
-        if home { iconSync.home = value }
+        if home { cacheHome(value) }
         iconSync.pending[home ? "home" : "mascot"] = value
         guard !iconSync.saving else { return }
         iconSync.read = UUID()

@@ -314,11 +314,14 @@ it("compares consent with local arrival and receipt times and re-prompts once on
   const send=(text,timestamp,receivedAt)=>events.inbound(row,{senderId:"1",messageId:String(timestamp),conversationId:"qa",
     timestamp,text},receivedAt);
   send("Xin chào",120,140);
-  send("Đồng ý",130,150);
-  send("Đồng ý",131,151);
+  send("Đồng ý",130,170);
+  send("Đồng ý",131,172);
   expect(store.enqueue).toHaveBeenCalledTimes(2);
   expect(store.enqueue.mock.calls[1][4]).toContain("Sổ hàng");
   expect(Object.values(row.data.grants)[0]).toMatchObject({state:"asked"});
+  const code=/“Đồng ý ([a-f0-9]{6})”/.exec(store.enqueue.mock.calls[1][4])[1];
   send("Đồng ý",145,175);
+  expect(Object.values(row.data.grants)[0]).toMatchObject({state:"asked"});
+  send("Đồng ý "+code,149,180);
   expect(Object.values(row.data.grants)[0]).toMatchObject({state:"allowed",scope:"sales"});
 });

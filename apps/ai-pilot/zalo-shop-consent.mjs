@@ -1,3 +1,4 @@
+import {randomBytes} from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 
 const lifetime=7*86400000;
@@ -37,11 +38,15 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   const privacy="privacy-"+key.slice(0,16);
   const pending=(grant?.state==="asked" && grant.scope===(sales?"sales":"inbox")) ||
     (needsUpgrade && grant?.state==="allowed" && grant.salesAskedAt!==undefined);
-  const agreeing=pending && ["dong y","toi dong y","i agree"].includes(decision);
-  const accept=!!prefilled || (agreeing &&
-    store.acknowledged(row,privacy,"customer",e.conversationId,receivedAt));
+  const code=grant?.challenge;
+  const tied=pending && !!code && ["dong y "+code,"i agree "+code].includes(decision);
+  const agreeing=pending && (tied || ["dong y","toi dong y","i agree"].includes(decision));
+  // A delayed reply may predate the notice. Only its fresh challenge can disambiguate clock skew.
+  const cutoff=tied?receivedAt:Math.min(e.timestamp,receivedAt);
+  const accept=!!prefilled || (agreeing && (!code || tied) &&
+    store.acknowledged(row,privacy,"customer",e.conversationId,cutoff));
   const refuse=withdrawsPermission(normalized);
-  if(grant && e.timestamp<grant.eventTime)return false;
+  if(grant && e.timestamp<grant.eventTime && !tied)return false;
   if(!grant && Object.keys(grants).length>=5000)return false;
   if(refuse) {
     grants[key]={state:"stopped",at:now,eventTime:e.timestamp,expires:now+lifetime};
@@ -69,19 +74,20 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
       grants[key]={state:"allowed",scope,at:now,eventTime:e.timestamp,expires:now+lifetime};
     store.cancelPending(row,privacy);
     if(prefilled)return prefilled[1];
-    store.enqueue(row,privacy,"customer",e.conversationId,decision==="i agree"?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,grants[key].expires);
+    store.enqueue(row,privacy,"customer",e.conversationId,decision.startsWith("i agree")?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,grants[key].expires);
     store.save(row);return false;
   }
   if(grant?.state==="allowed" && !needsUpgrade)return e.text;
   // If the reply raced the delivery receipt, ask again once without increasing access.
   const recent=pending && now-(grant.salesAskedAt??grant.at)<60000;
-  if(recent && (!agreeing || grant.reprompted))return false;
+  if(recent && (!agreeing || grant.challenge))return false;
   if(grant?.state==="allowed"){
     // Keep the original ticket and its expiry while waiting for the customer.
     grant.salesAskedAt=now;
     grant.eventTime=e.timestamp;
   }else grants[key]={state:"asked",scope:sales?"sales":"inbox",at:now,eventTime:e.timestamp,expires:now+lifetime};
-  grants[key].reprompted=!!recent;
+  const challenge=agreeing?randomBytes(3).toString("hex"):undefined;
+  grants[key].challenge=challenge;
   if(grant)store.cancelPending(row,privacy);
   const english=englishRequest(e.text);
   const shopNotice=english
@@ -90,6 +96,7 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   const intro=sales?shopNotice:english
     ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."
     :"Chào bạn, mình là Ken, trợ lý tự động. Mình có thể chuyển yêu cầu cho chủ tài khoản và lưu trao đổi tối đa 7 ngày. Nếu đồng ý, bạn nhắn “Đồng ý”, rồi gửi câu hỏi. Nhắn “Dừng bot” để rút lại. Đừng gửi mật khẩu hoặc mã xác minh.";
-  store.enqueue(row,privacy,"customer",e.conversationId,intro,undefined,grants[key].expires);
+  const disclosure=challenge?intro.replace("“Đồng ý”","“Đồng ý "+challenge+"”").replace("“I agree”","“I agree "+challenge+"”"):intro;
+  store.enqueue(row,privacy,"customer",e.conversationId,disclosure,undefined,grants[key].expires);
   store.save(row);return false;
 }

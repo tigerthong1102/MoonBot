@@ -41,6 +41,35 @@ async function exchange(request,env,jar,ip,workspace,explicit=false,staff=false)
     {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null,...(staff && {staff:true})},seconds);
 }
 
+async function signIn(request,env,jar,ip,workspace) {
+  if (!(await env.LOGIN.limit({key:"ref-login:"+ip})).success) return fail(429,"rate_limited");
+  if (workspace && !await inactiveWorkspace(env,workspace)) return fail(409,"account_changed");
+  const linked=await jar.get(linkedCookie);
+  if (linked?.sessionId && (linked.workspaceId ?? null)===(workspace?.id ?? null)) {
+    const check=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/personal",{
+      method:"POST",redirect:"manual",headers:{"content-type":"application/json",
+        "x-linked-session":linked.sessionId,"x-browser-session":linked.id,"x-browser-user":linked.userId},
+      body:JSON.stringify({action:"check",account:linked.userId}),
+    }));
+    if (check.status!==401) return fail(check.ok ? 409 : 503,"account_changed");
+  }
+  const data=await readBody(request,2048);
+  if (!data || !["send","password","email","factor"].includes(data.action)) return missing();
+  const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/sign-in",{
+    method:"POST",redirect:"manual",headers:{"content-type":"application/json","cf-connecting-ip":ip},
+    body:JSON.stringify(data),
+  }));
+  if (!result.ok) return fail(result.status===429 ? 429 : result.status===503 ? 503 : 401,"sign_in_failed");
+  const value=await result.json();
+  if (typeof value.challengeId==="string" && value.challengeId.length===40)
+    return json({challengeId:value.challengeId,factor:value.factor===true});
+  const {userId,sessionId,expires,staff}=value;
+  const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000));
+  if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
+  return jar.set(json({ok:true,staff:staff===true}),linkedCookie,
+    {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null,staff:staff===true},seconds);
+}
+
 export async function referralGateway(request,env) {
   const url=new URL(request.url);
   const admin=url.pathname.startsWith("/admin/");
@@ -72,6 +101,8 @@ export async function referralGateway(request,env) {
     return new Response(null,{headers:{"x-startupbot-referrals":"signed-out","cache-control":"private, no-store"}});
   if (request.headers.has("x-startupbot-connect")) {
     const mode=request.headers.get("x-startupbot-connect");
+    if (mode==="sign-in" && post && !admin && !request.headers.has("x-startupbot-session"))
+      return signIn(request,env,jar,ip,workspace);
     const explicit=mode==="account";
     if (!post || (!explicit && (admin || disconnected || mode!=="exchange")) ||
         request.headers.has("x-startupbot-session")) return missing();

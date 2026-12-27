@@ -35,10 +35,10 @@ async function fixture(email="staff@startupbot.ai") {
   }} as unknown as Env["EMAIL"],STARTUPBOT_REFERRAL_ADMIN_ID:user.id,STARTUPBOT_REFERRAL_AGENT_GATE:"g".repeat(40)};
   const browser=crypto.randomUUID();
   await waitOnExecutionContext(ctx);
-  async function call(route:string,body?:object,proof="",extra:Record<string,string>={}) {
+  async function call(route:string,body?:object,proof="",extra:Record<string,string>={},linkedOnly=false) {
     const context=createExecutionContext();
     const req=new Request("https://referrals.internal/"+route,{method:body?"POST":"GET",headers:{
-      "content-type":"application/json",authorization,"x-browser-session":browser,"x-browser-user":user.id,
+      "content-type":"application/json",...(linkedOnly ? {} : {authorization}),"x-browser-session":browser,"x-browser-user":user.id,
       "x-staff-session":proof,...extra,
     },body:body && JSON.stringify({account:user.id,...body})});
     try { return await portal(req,gateway,context); }
@@ -54,7 +54,15 @@ async function fixture(email="staff@startupbot.ai") {
     expect(data.expiresIn).toBeLessThanOrEqual(120000);
     return {challengeId:data.challengeId,otp:sent};
   }
-  return {gateway,user,call,otp:createOTP(secret),cookie,codes,sent:()=>sent};
+  async function signIn(data:object) {
+    const context=createExecutionContext();
+    try {
+      return await portal(new Request("https://referrals.internal/sign-in",{method:"POST",
+        headers:{"content-type":"application/json"},body:JSON.stringify({email:user.email,...data})}),gateway,context);
+    } catch(e) { if(e instanceof HTTPError) return errorResponse(e.status,e.code);throw e; }
+    finally {await waitOnExecutionContext(context);}
+  }
+  return {gateway,user,call,otp:createOTP(secret),cookie,codes,sent:()=>sent,signIn};
 }
 
 it("opens a personal report without staff data and requires a new authenticator code even for the Owner",async()=>{
@@ -233,4 +241,72 @@ it("exchanges an issuer login once, checks its browser proof and ends the report
   expect((await access("personal")).status).toBe(401);
   expect((await access("staff")).status).toBe(404);
   await waitOnExecutionContext(ctx);
+});
+
+it("accepts a staff password instead of an email code with fresh 2FA",async()=>{
+  const {user,call,otp,sent}=await fixture("password@startupbot.ai");
+  const password="fixture-credential";
+  await env.DB.prepare("UPDATE sb_security SET password=? WHERE userId=?").bind(await hashPassword(password),user.id).run();
+  const body={action:"unlock",password,code:await otp.totp()};
+  expect((await call("staff",{...body,code:undefined})).status).toBe(401);
+  expect((await call("staff",{...body,otp:"00000000"})).status).toBe(401);
+  expect((await call("staff",{...body,password:"wrong"})).status).toBe(401);
+  const proof=(await (await call("staff",body)).json<{proof:string}>()).proof;
+  expect(proof).toHaveLength(48);
+  expect(await (await call("staff",{action:"check"},proof)).json()).toEqual({ok:true});
+  expect((await call("staff",body)).status).toBe(401);
+  expect(sent()).toBe("");
+});
+
+for (const method of ["password","email"]) for (const enrolled of [true,false]) {
+  it("opens the referral portal via "+method+" with authenticator enrollment "+enrolled,async()=>{
+    const {signIn,otp,user,sent,call}=await fixture(enrolled?"enrolled@startupbot.ai":"personal@example.test");
+    const password="fixture-credential";
+    if (!enrolled) {
+      await env.DB.prepare("DELETE FROM sb_require_mfa WHERE userId=?").bind(user.id).run();
+      await env.DB.prepare("UPDATE sb_security SET totp=NULL,backups=NULL WHERE userId=?").bind(user.id).run();
+    }
+    await env.DB.prepare("UPDATE sb_security SET password=? WHERE userId=?").bind(await hashPassword(password),user.id).run();
+    let credential:object={action:"password",password};
+    if (method==="email") {
+      const mail=await (await signIn({action:"send",lang:"en"})).json<{challengeId:string}>();
+      expect(Object.keys(mail)).toEqual(["challengeId"]);
+      expect(sent()).toMatch(/^\d{8}$/);
+      credential={action:"email",challengeId:mail.challengeId,otp:sent()};
+    } else {
+      expect((await signIn({action:"password",password:"incorrect"})).status).toBe(401);
+      expect(sent()).toBe("");
+    }
+    let result=await signIn(credential);
+    expect(result.status).toBe(200);
+    if (method==="email") expect((await signIn(credential)).status).toBe(401);
+    if (enrolled) {
+      const step=await result.json<{challengeId:string;factor:boolean}>();
+      expect(step).toEqual({challengeId:expect.any(String),factor:true});
+      const factor={action:"factor",challengeId:step.challengeId,code:await otp.totp()};
+      result=await signIn(factor);
+      expect((await signIn(factor)).status).toBe(401);
+    }
+    expect(result.headers.has("set-cookie")).toBe(false);
+    const ref=await result.json<{sessionId:string}>();
+    expect(ref).toEqual({userId:user.id,sessionId:expect.any(String),expires:expect.any(Number),staff:enrolled});
+    const linked={"x-linked-session":ref.sessionId};
+    const perform=(route:string,action:string)=>call(route,{action},"",linked,true);
+    expect((await perform("personal","check")).status).toBe(200);
+    if (enrolled) {
+      expect(await (await perform("staff","enter")).json()).toMatchObject({proof:expect.any(String)});
+      expect(await (await perform("staff","enter")).json()).toEqual({ready:false});
+    } else expect((await perform("staff","enter")).status).toBe(404);
+  });
+}
+
+it("returns the same generic response for undelivered and unknown email",async()=>{
+  const {gateway,signIn}=await fixture("delivery@startupbot.ai");
+  gateway.EMAIL.send=async()=>{throw Error("test delivery failure");};
+  for(const data of [{},{email:"missing@example.test"}]){
+    const result=await signIn({action:"send",lang:"en",...data});
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({challengeId:expect.any(String)});
+  }
+  expect(await env.DB.prepare("SELECT 1 FROM sb_challenge WHERE purpose='ref-mail' AND expires>?").bind(Date.now()).first()).toBeNull();
 });

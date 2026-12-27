@@ -1,7 +1,8 @@
 import { loadLocale } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { inviteEdition } from "../../shared/friend-invite";
-import { BrowserEmailSignIn } from "./BrowserEmailSignIn";
+import { ReferralCredentials } from "./ReferralCredentials";
+import entry from "../../cloudflare/browser-app/referral-entry.json";
 
 const key = "startupbot.referrals.verifier";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/referrals";
@@ -73,7 +74,11 @@ export async function referralSignIn() {
         <p className="text-sm font-semibold text-ink-secondary">{productName()}</p>
         <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight">{edition.strings.dashboard}</h1>
       </header>
-      <BrowserEmailSignIn onSignedIn={async () => { location.replace(route); }} />
+      <ReferralCredentials lang={edition.id} route={route} />
+      <a href={issuer.replace("/account/referrals", "/account#referrals=") + encodeURIComponent(edition.id)}
+        className="mt-3 flex min-h-11 items-center justify-center text-center text-sm text-accent-text" rel="noreferrer">
+        {entry[edition.id as keyof typeof entry][0]}
+      </a>
     </section>
   </main>;
 }

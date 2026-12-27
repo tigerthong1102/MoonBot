@@ -1,5 +1,6 @@
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
 import logout from "./referral-logout.json" with {type:"json"};
+import methods from "./referral-login.json" with {type:"json"};
 import factors from "./referral-factor.json" with {type:"json"};
 import teams from "./referral-team.json" with {type:"json"};
 import {accountPage} from "./web.ts";
@@ -15,7 +16,7 @@ export function portalPage(view:Portal) {
   const language=edition.id as keyof typeof factors;
   const prompt=view.admin ? {text:factors[language].slice(0,4),title:teams[language].all,
     close:edition.strings.close,tag:edition.tag,dir:edition.dir,
-    email:factors[language][4],factor:factors[language][5],send:edition.strings.send} : undefined;
+    email:factors[language][4],factor:factors[language][5],method:methods[language]} : undefined;
   const staffLink=view.showStaff && !view.admin ? {path:"/admin/ref"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
   const signOut=view.linked ? logout[language] : undefined;
   const config=JSON.stringify({...view,lang:edition.id,prompt,staffLink,signOut}).replaceAll("<","\\u003c");
@@ -131,21 +132,91 @@ function renderStaffPrompt(panel) {
   subtitle.dir="ltr";
   subtitle.textContent=user.email;
   panel.dir=dir;
-  note(panel,text[0]);
-  let challengeId="",until=0;
+  const {email:emailLabel,factor:factorLabel,method}=portal.prompt;
+  const [passwordLabel,,sendLabel,,invalid,expired]=method;
+  let mailMode=null,challengeId="",until=0,busy=false;
   const [f,end]=form(text[1],async d=>{
-    if (!challengeId || Date.now()>=until) return;
-    acceptStaff(await api("/v1/referrals",{action:"unlock",challengeId,otp:d.otp,code:d.code}));
+    if (busy) return;
+    if (mailMode && (!challengeId || Date.now()>=until)) {
+      notice.textContent=challengeId ? expired : text[0];
+      send.focus();
+      return;
+    }
+    const credentials=mailMode ? {challengeId,otp:d.otp} : {password:d.password};
+    pending(true);
+    try {
+      acceptStaff(await api("/v1/referrals",{action:"unlock",...credentials,code:d.code}));
+    } finally { pending(false); }
   });
-  const send=actionButton(portal.prompt.send,async()=>{
-    const reply=await api("/v1/referrals",{action:"sendCode",lang:portal.lang});
-    challengeId=reply.challengeId;
-    until=Date.now()+reply.expiresIn;
-    reset();
+  const methods=el("div",undefined,"ref-methods");
+  const byPassword=button(passwordLabel,()=>choose(false));
+  const byEmail=button(emailLabel,()=>choose(true));
+  f.append(add(methods,byPassword,byEmail));
+  const notice=el("p","","ref-hint");
+  notice.setAttribute("role","status");
+  f.append(notice);
+  const username=el("input");
+  username.type="email";username.name="username";username.value=user.email;
+  username.autocomplete="username";username.readOnly=true;username.hidden=true;
+  f.append(username);
+  const password=field(f,passwordLabel,"password","password",{autocomplete:"current-password",maxlength:"128"});
+  const digits={inputmode:"numeric",dir:"ltr"};
+  const mail=field(f,emailLabel,"otp","text",{...digits,autocomplete:"one-time-code",pattern:"[0-9]{8}",maxlength:"8",placeholder:"00000000"});
+  const timer=el("span","","staff-time");
+  timer.dir="ltr";
+  timer.setAttribute("role","timer");
+  mail.parentElement.querySelector("span").append(timer);
+  const send=button(sendLabel,async()=>{
+    if (busy || !mailMode) return;
+    status.textContent="";
+    pending(true);
+    try {
+      const reply=await api("/v1/referrals",{action:"sendCode",lang:portal.lang});
+      if (!reply.challengeId || !(reply.expiresIn>0)) throw Error(invalid);
+      challengeId=reply.challengeId;
+      until=Date.now()+reply.expiresIn;
+      mail.value="";
+      mail.focus();
+    } catch(e) { showError(e); }
+    finally { pending(false); }
   },"secondary staff-send");
-  const reset=staffFields(f,portal.prompt.email,portal.prompt.factor,()=>until,send);
+  const mailRow=el("div",undefined,"ref-email-row");
+  f.append(add(mailRow,mail.parentElement,send));
+  const factor=portal.protectedAccount ? field(f,factorLabel,"code","text",{...digits,autocomplete:"off",
+    pattern:"[0-9]{6}",maxlength:"6",placeholder:"000000"}) : null;
   finish(panel,f,end);
-  reset();
+  const verify=f.querySelector("button[type=submit]");
+  function tick() {
+    const seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+    timer.hidden=!seconds;
+    timer.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    send.hidden=seconds>0;
+    notice.hidden=!mailMode || seconds>0;
+    notice.textContent=challengeId ? expired : text[0];
+    if (!busy) verify.disabled=mailMode && !seconds;
+  }
+  function pending(value) {
+    busy=value;
+    byEmail.disabled=byPassword.disabled=send.disabled=verify.disabled=value;
+    password.readOnly=mail.readOnly=value;
+    if (factor) factor.readOnly=value;
+    tick();
+  }
+  function choose(emailMode) {
+    if (busy || mailMode===emailMode) return;
+    status.textContent="";
+    mailMode=emailMode;
+    byPassword.setAttribute("aria-pressed",String(!emailMode));
+    byEmail.setAttribute("aria-pressed",String(emailMode));
+    password.disabled=password.parentElement.hidden=emailMode;
+    mail.disabled=mailRow.hidden=!emailMode;
+    password.value=mail.value="";
+    if (factor) factor.value="";
+    tick();
+    (emailMode ? mail : password).focus();
+  }
+  choose(false);
+  const timerId=setInterval(()=>{if (!panel.isConnected) clearInterval(timerId);else tick();},500);
   links(panel,[[close,()=>exitPortal()],...(portal.signOut ? [[portal.signOut,signOutLinked]] : [])]);
 }
 async function signOutLinked() {

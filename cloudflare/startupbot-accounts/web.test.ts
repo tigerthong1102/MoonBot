@@ -1,5 +1,6 @@
 import { existsSync,readFileSync } from "node:fs";
 import titles from "./referral-titles.json" with {type:"json"};
+import methods from "./referral-login.json" with {type:"json"};
 import factors from "./referral-factor.json" with {type:"json"};
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
 import { portalPage } from "./referral-page.ts";
@@ -744,17 +745,26 @@ test("all invitation cards use the existing app slogan verbatim in the same edit
   }
 });
 
-test("staff verification shows both code fields in every invitation locale",async()=>{
+test("staff can enter a password immediately or choose an email code in every invitation locale",async()=>{
+  assert.deepEqual(Object.keys(methods).sort(),editions.map(x=>x.id).sort());
   assert.deepEqual(Object.keys(factors).sort(),editions.map(x=>x.id).sort());
   for (const edition of editions) {
     const id=edition.id as keyof typeof factors;
-    const [instruction,verify,retry,blocked,mail,factor,subject,message]=factors[id];
+    const [instruction,verify,,blocked,mail,factor,subject,message]=factors[id];
+    const [password,,send,,retry]=methods[id];
     assert.match(subject,/StartupBot/);
     assert.doesNotMatch(subject+message,/[<>&\r\n]/);
     const f=await fixture((_,body)=>{
       if (body.action==="sendCode") {
         assert.equal(body.lang,id);
         return {data:{challengeId:"synthetic",expiresIn:120000}};
+      }
+      if (body.password) {
+        assert.equal(body.action,"unlock");
+        assert.equal(body.password,"test-only");
+        assert.equal(body.code,"123456");
+        assert.equal(body.otp,undefined);
+        return {status:401,data:{}};
       }
       assert.equal(body.challengeId,"synthetic");
       assert.equal(body.otp,"12345678");
@@ -773,7 +783,15 @@ test("staff verification shows both code fields in every invitation locale",asyn
       assert.equal(doc.querySelector("input[name=code]")?.getAttribute("pattern"),"[0-9]{6}");
       assert.equal(f.calls.length,0);
       assert.equal(doc.querySelector<HTMLInputElement>("input[name=otp]")?.disabled,true);
-      await f.click(edition.strings.send);
+      assert.equal(doc.querySelector<HTMLInputElement>("input[name=password]")?.disabled,false);
+      assert.equal(doc.querySelector<HTMLInputElement>("input[name=code]")?.disabled,false);
+      assert.equal(doc.querySelector("button[aria-pressed=true]")?.textContent,password);
+      await f.submit({password:"test-only",code:"123456"});
+      assert.ok(doc.body.textContent.includes(retry));
+      await f.click(mail);
+      assert.equal(doc.querySelector<HTMLInputElement>("input[name=password]")?.disabled,true);
+      assert.equal(doc.querySelector<HTMLInputElement>("input[name=otp]")?.disabled,false);
+      await f.click(send);
       assert.equal(doc.querySelector("input[name=otp]")?.getAttribute("pattern"),"[0-9]{8}");
       await f.submit({code:"123456",otp:"12345678"});
       assert.ok(doc.body.textContent.includes(retry));

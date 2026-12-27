@@ -27,8 +27,8 @@ a{display:block;text-decoration:none;font-weight:600;padding:12px;border:1px sol
 a:first-of-type{color:white;border-color:transparent;background:linear-gradient(110deg,#305ee3,#6749eb);margin-bottom:12px}
 a:focus-visible{outline:3px solid #354eb4;outline-offset:3px}
 </style><main><img src="/startupbot-icon-192.png" width="62" height="62" alt="StartupBot">
-<h1>${title}</h1><a href="https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account">${account}</a>
-<a href="${href}">${personal}</a></main>
+<h1>${title}</h1><a href="${connect ? "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account" : href}">${account}</a>
+${connect ? `<a href="${href}">${personal}</a>` : ""}</main>
 <script nonce="${nonce}">
 ${connect ? `(async()=>{
   const route=${JSON.stringify(destination)};

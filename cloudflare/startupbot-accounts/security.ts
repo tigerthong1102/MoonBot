@@ -67,7 +67,7 @@ function badRequest(): never {
   throw new HTTPError(400, "invalid_request");
 }
 
-async function security(env: Env, email: string) {
+export async function security(env: Env, email: string) {
   return env.DB.prepare(`SELECT s.*, u.email,
       EXISTS (SELECT 1 FROM sb_require_mfa WHERE userId=s.userId) AS required
     FROM sb_security s JOIN "user" u ON s.userId=u.id
@@ -102,7 +102,7 @@ async function login(req: Request, env: Env, auth: ControlPlaneAuth, userId: str
   return rememberDevice && revision ? remember(req, response, env, userId, revision) : response;
 }
 
-async function passwordMatches(env: Env, email: string, account: Security | null, password?: string) {
+export async function passwordMatches(env: Env, email: string, account: Security | null, password?: string) {
   if (!password) badRequest();
   await limit(env, "password", email, 10, 15 * 60_000);
   if (!account) {
@@ -123,7 +123,7 @@ async function passwordMatches(env: Env, email: string, account: Security | null
   return account;
 }
 
-async function prepareFactor(env: Env, account: Security, code?: string) {
+export async function prepareFactor(env: Env, account: Security, code?: string) {
   const { userId, revision, totp, backups } = account;
   if (!totp || !code) invalid();
   await limit(env, "factor", userId, 10, 5 * 60_000);
@@ -144,10 +144,11 @@ async function prepareFactor(env: Env, account: Security, code?: string) {
 
 // A browser login is insufficient for staff access. Consume a new authenticator
 // counter atomically with the console grant. Recovery codes never qualify.
-export async function staffFactor(env:Env,user:{id:string;email:string},code:unknown) {
+export async function staffFactor(env:Env,user:{id:string;email:string},code:unknown,password?:string) {
   if (typeof code!=="string" || !/^\d{6}$/.test(code)) invalid();
   const account=await security(env,user.email);
   if (!account?.required || !account.totp || account.userId!==user.id) invalid();
+  if (password!==undefined) await passwordMatches(env,user.email,account,password);
   return {consume:await prepareFactor(env,account,code),revision:account.revision};
 }
 
@@ -436,7 +437,7 @@ export async function handleSecurity(req: Request, env: InviteEnv, auth: Control
     case "two-factor/verify": {
       if (!challengeId || !code) badRequest();
       if (otp && browser) {
-        const row=await attempt(env,{challengeId,staff:true},otp);
+        const row=await attempt(env,{challengeId,scope:"staff"},otp);
         const account=await security(env,row.email);
         if (!account?.required || !account.totp) invalid();
         const user={id:account.userId,email:row.email};

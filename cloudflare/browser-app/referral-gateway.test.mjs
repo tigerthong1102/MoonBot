@@ -152,7 +152,9 @@ test("human navigation to a private address offers only fixed public links in al
     assert.match(page.headers.get("content-security-policy"),/frame-ancestors 'none'/);
     const html=await page.text();
     assert.doesNotMatch(html,/external.invalid|admin\/referrals|teamControls|staffProof|owner@/);
-    for (const word of words) {
+    assert.equal((html.match(/<a href=/g)||[]).length,1);
+    assert.ok(html.includes('<a href="/referrals'+(locale==="en" ? "" : "?lang="+encodeURIComponent(locale))+'">'));
+    for (const word of words.slice(0,2)) {
       assert.doesNotMatch(word,/[<>&]/);
       assert.ok(html.includes(word));
     }
@@ -243,4 +245,39 @@ test("the account shortcut checks the current app identity before linking either
     const both=cookie+"; "+matched.headers.get("set-cookie").split(";")[0];
     assert.deepEqual(await (await request(path,{cookie:both})).json(),{linked:path!==personal});
   }
+});
+
+test("guest sign-in stays on the app origin, seals the linked identity and respects another tab",async()=>{
+  const {env,request,cookie,calls}=await fixture();
+  const headers={origin,"x-startupbot-web":"1","x-startupbot-connect":"sign-in"};
+  const data={action:"password",email:"fixture@example.test",password:"test-only"};
+  for(const path of [staff,"/admin/ref"]) assert.equal((await request(path,headers,data)).status,404);
+  assert.equal((await request(personal,{...headers,origin:"https://outside.example"},data)).status,404);
+  assert.equal((await request(personal,{...headers,cookie},data)).status,409);
+  const count=calls.length;
+  env.REFERRAL_PORTAL.fetch=async req=>{
+    calls.push(req);
+    if(req.url.endsWith("/personal")) {
+      assert.equal(req.headers.get("x-linked-session"),"test-session");
+      assert.deepEqual(await req.json(),{action:"check",account:"test-user"});
+      return Response.json({ok:true});
+    }
+    assert.equal(req.url,"https://referrals.internal/sign-in");
+    assert.equal(req.headers.get("cookie"),null);
+    assert.equal(req.headers.get("authorization"),null);
+    if((await req.json()).action==="password") return Response.json({challengeId:"t".repeat(40),factor:true});
+    return Response.json({userId:"test-user",sessionId:"test-session",expires:Date.now()+3600000,staff:true});
+  };
+  const first=await request(personal,headers,data);
+  assert.equal(first.headers.has("set-cookie"),false);
+  assert.deepEqual(await first.json(),{challengeId:"t".repeat(40),factor:true});
+  const result=await request(personal,headers,{action:"factor",email:data.email,challengeId:"t".repeat(40),code:"000000"});
+  assert.deepEqual(await result.json(),{ok:true,staff:true});
+  const linked=result.headers.get("set-cookie");
+  assert.match(linked,/HttpOnly/i);
+  assert.doesNotMatch(linked,/test-session|test-user/);
+  const stale=await request(personal,{...headers,cookie:linked.split(";")[0]},data);
+  assert.equal(stale.status,409);
+  assert.equal(stale.headers.has("set-cookie"),false);
+  assert.equal(calls.length,count+3);
 });

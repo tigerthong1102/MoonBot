@@ -334,7 +334,17 @@ body:is([data-view="factor"],[data-view="codes"]) main { margin-block:10px 16px 
 .staff-time.expired { color:var(--danger) }
 .staff-pair input { letter-spacing:.18em; font-variant-numeric:tabular-nums }
 .staff-pair .field>span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px }
-.staff-send { font-size:14px; min-height:44px; width:auto; padding:8px 16px }
+.staff-send { font-size:14px; min-height:48px; width:auto; padding:8px 14px; line-height:1.25 }
+.ref-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:var(--soft); padding:4px; border-radius:15px }
+.ref-methods button { padding:9px; min-height:44px; font-size:var(--detail); background:none; border:none; border-radius:12px; color:var(--muted); line-height:1.3 }
+.ref-methods button[aria-pressed=true] { background:var(--panel); color:var(--accent); box-shadow:0 1px 5px #07113c19 }
+.ref-hint { color:var(--muted); font-size:var(--detail); line-height:1.45; margin:0 }
+.ref-email-row { display:flex; align-items:end; gap:10px; flex-wrap:wrap }
+.ref-email-row .field { flex:1 1 145px; min-width:0 }
+.ref-email-row .staff-send { flex:1 0 min-content; max-width:100% }
+.ref-email-row .staff-send:not(:disabled) { background:var(--accent); color:var(--panel); border-color:transparent }
+body[data-view="challengeTotp"] input[inputmode="numeric"] { font-variant-numeric:tabular-nums; letter-spacing:.13em }
+.ref-email-row[hidden],.ref-hint[hidden],.ref-methods ~ [hidden],.ref-email-row .staff-send[hidden] { display:none }
 @media (max-width:540px) {
   body[data-view="staffLogin"] .panel, body[data-view="challengeTotp"] .panel:has(.staff-pair) { padding:16px; gap:12px }
   .staff-pair { gap:12px }
@@ -738,7 +748,7 @@ async function api(path, body, guard = true) {
     });
   } catch {
     if (guard) current(epoch);
-    if (staffConsole && body?.action!=="unlock") exitPortal();
+    if (staffConsole && body?.action!=="unlock" && body?.action!=="sendCode") exitPortal();
     throw Error(
       t(
         "Could not connect. Check your connection and try again.",
@@ -759,7 +769,7 @@ async function api(path, body, guard = true) {
     if (data.error==="mail_unavailable")
       throw Error(t("We couldn't send the email. Try again in a minute.","Chưa gửi được email. Vui lòng thử lại sau một phút."));
     if (staffConsole && (body?.action==="unlock" || body?.action==="sendCode"))
-      throw Error(portal.prompt.text[r.status===429 ? 3 : 2]);
+      throw Error(r.status===429 ? portal.prompt.text[3] : portal.prompt.method[4]);
     if (r.status === 410 && path === "/v1/device/approve") {
       const error = Error(t("This device request expired. Start a new request in StartupBot.", "Yêu cầu thiết bị này đã hết hạn. Hãy tạo yêu cầu mới trong StartupBot."));
       error.deviceExpired = true;

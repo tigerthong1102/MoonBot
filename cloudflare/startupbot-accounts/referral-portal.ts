@@ -10,6 +10,7 @@ import { portalPage } from "./referral-page";
 import { serviceKey, type InviteEnv } from "./referrals";
 import { sendVerifiedInvite } from "./friend-invites";
 import { exchangeHandoff, linkedIdentity } from "./referral-handoff";
+import { referralSignIn } from "./referral-signin";
 import { staffFactor } from "./security";
 
 const missing=()=>errorResponse(404,"not_found");
@@ -28,6 +29,7 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
     await limit(env,"referral-machine",source,24);
     return referralSummary(req,env);
   }
+  if (url.pathname==="/sign-in" && req.method==="POST") return referralSignIn(req,env,ctx);
   if (url.pathname==="/exchange" && req.method==="POST") return exchangeHandoff(req,env);
   const admin=url.pathname==="/staff";
   if ((!admin && url.pathname!=="/personal") || !["GET","POST"].includes(req.method)) return missing();
@@ -76,15 +78,22 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   if (body.action==="unlock") {
     await limit(env,"staff-unlock",user.id,6,300000);
     await limit(env,"staff-source",source,20,300000);
-    if (typeof body.otp!=="string" || !/^\d{8}$/.test(body.otp) ||
-        typeof body.challengeId!=="string" || body.challengeId.length!==40) invalid();
-    const row=await attempt(env,{challengeId:body.challengeId,staff:true},body.otp);
-    if (row.email!==user.email) invalid();
-    const factor=await staffFactor(env,user,body.code);
-    if (row.revision!==await staffContext(env,user.id,access,factor.revision,browser)) invalid();
+    const byPassword=body.password!==undefined;
+    const writes:D1PreparedStatement[]=[];
+    if (byPassword && (typeof body.password!=="string" || !body.password || body.password.length>128 ||
+        body.otp!==undefined || body.challengeId!==undefined)) invalid();
+    if (!byPassword && (typeof body.otp!=="string" || !/^\d{8}$/.test(body.otp) ||
+        typeof body.challengeId!=="string" || body.challengeId.length!==40)) invalid();
+    const row=byPassword ? null : await attempt(env,{challengeId:body.challengeId as string,scope:"staff"},body.otp as string);
+    if (row && row.email!==user.email) invalid();
+    const factor=await staffFactor(env,user,body.code,byPassword ? body.password as string : undefined);
+    if (row) {
+      if (row.revision!==await staffContext(env,user.id,access,factor.revision,browser)) invalid();
+      writes.push(consume(env,row));
+    }
     const proof=generateRandomString(48,"a-z","A-Z","0-9");
     const fingerprint=await digest(env,"referral-tab",id,proof);
-    await commit(env,[consume(env,row),factor.consume,env.DB.prepare(`INSERT INTO sb_referral_sessions
+    await commit(env,[...writes,factor.consume,env.DB.prepare(`INSERT INTO sb_referral_sessions
       (sessionId,principal,member,delegated,revision,proof,issued,active) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(sessionId) DO UPDATE SET principal=excluded.principal,member=excluded.member,
       delegated=excluded.delegated,revision=excluded.revision,proof=excluded.proof,issued=excluded.issued,active=excluded.active`)

@@ -1133,7 +1133,6 @@ class Session(
         }
     }
 
-    // Consent for group sharing is bound to the displayed revision.
     fun changeGeneralSharingForGroup(workspace: AccountAgentWorkspace, group: AccountGroup,
                                      captured: AccountGroupConsentCapture,
                                      enabled: Boolean): AccountGroupConsentCapture? {
@@ -1146,7 +1145,6 @@ class Session(
         }
     }
 
-    // A conflict invalidates the previous consent decision.
     suspend fun decideAccountGroupConsent(workspace: AccountAgentWorkspace, group: AccountGroup,
                                      captured: AccountGroupConsentCapture,
                                           accepted: Boolean): AccountGroupConsentDecision {
@@ -1909,7 +1907,6 @@ class Session(
 
     class HomeDispatch internal constructor(internal val current: () -> Boolean)
 
-    // Sharing permission is scoped to the selected destination and live connection.
     fun captureHomeDispatch(presented: () -> Boolean): HomeDispatch? {
         val attempt = synchronized(pairedReadLock) { activeStreamAttempt } ?: return null
         val greeting = _workspaceLiveEpoch.value

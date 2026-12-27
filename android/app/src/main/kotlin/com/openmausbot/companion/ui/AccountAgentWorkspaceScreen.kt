@@ -252,7 +252,6 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         val text = attempt?.text ?: draft.trim()
         val selected = attempt?.responderId ?: responder
         if (!AccountAgentRules.text(text) || selected !in loadedPage.group.memberIds) return
-        // Consent covers only the displayed draft and request ID.
         val input = session.beginAccountGroupSend(workspace,loadedPage.group,text,selected) ?: return
         sending = true
         failed = false

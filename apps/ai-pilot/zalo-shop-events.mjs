@@ -139,7 +139,7 @@ export function shopEvents(store,clock,desk=false) {
     book.seen.length=0;
     if (!o) return false;
     if(desk===true && o.hold && !alreadyHeld && !o.contactExpired && !book.notes.slice(n).some(note=>note.to==="customer")){
-      const english=englishRequest(admitted);
+      const english=o.replyLanguage==="en" || englishRequest(admitted);
       const message=o.paymentReview
         ? (english?"I’ve asked the shop to verify the payment. It has not been confirmed.":"Mình đã chuyển chủ cửa hàng đối soát. Khoản thanh toán chưa được xác nhận.")
         : (english?"I’ve asked the shop to check your request.":"Mình đã chuyển yêu cầu cho chủ cửa hàng kiểm tra.");

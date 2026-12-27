@@ -148,6 +148,57 @@ it("reuses quantities but still needs a fresh confirmation before preparing a re
   expect(test.f.generations).toHaveLength(0);
 });
 
+it.each(["Pickup","Pick up","PICK-UP, please!"])("quotes an English repeat on %s and requires a new confirmation",async reply=>{
+  await complete("2 cơm gà giao 12 Lê Lợi, Quận 1");
+  await shift({price:50000});
+  const [draft]=(await say("The usual")).orders;
+  expect(draft).toMatchObject({phase:"missing",address:"",pickup:false});
+  expect(draft.question).toMatch(/pickup/i);
+  await test.f.reopen();
+  const row=await say(reply);
+  expect(row.orders).toHaveLength(1);
+  const [quote]=row.orders;
+  expect(quote).toMatchObject({id:draft.id,phase:"quote",pickup:true,address:"",fee:0,total:100000,paid:0,hold:""});
+  expect(quote.revision).toBeGreaterThan(draft.revision);
+  const code="Confirm "+quote.id+"-"+quote.revision;
+  expect(quote.question).toContain(code);
+  expect(quote.question).toContain("100,000 VND");
+  expect(quote.question).not.toMatch(/Lê Lợi|Chốt|Tự lấy|Phí giao/);
+  await vi.waitFor(()=>expect(latest()).toContain(code));
+  expect((await say("Confirm "+draft.id+"-"+draft.revision)).orders[0].phase).toBe("quote");
+  let current=await say(code);
+  expect(current.orders[0].phase).toBe("kitchen");
+  await vi.waitFor(()=>expect(latest()).toContain("Order "+quote.id+" confirmed · 100,000 VND"));
+  for(const [step,message] of [["ready","is ready for pickup"],["delivered","is complete"]]){
+    const o=current.orders[0];
+    current=await test.command("step",{id:o.id,authority:current.authority,orderAt:o.at,orderRevision:o.revision,step},current);
+    await vi.waitFor(()=>expect(latest()).toContain(message));
+  }
+  expect(current.orders[0].phase).toBe("done");
+  expect(test.f.generations).toHaveLength(0);
+});
+
+it.each(["No pickup","Pick up?","Pickup or delivery","Pickup, I already paid"])("never infers pickup from %s",async reply=>{
+  await complete();
+  await shift();
+  await say("The usual");
+  const [draft]=(await say(reply)).orders;
+  expect(draft.pickup).toBe(false);
+  expect(draft.phase).not.toBe("quote");
+  expect(test.f.generations).toHaveLength(0);
+});
+
+it("keeps delivery on an English repeat and charges the fee only once",async()=>{
+  await complete();
+  await shift();
+  await say("The usual");
+  const [o]=(await say("12 Lê Lợi, Quận 1")).orders;
+  expect(o).toMatchObject({phase:"quote",pickup:false,fee:15000,total:105000});
+  expect(o.question).toContain("Delivery 15,000 VND · Total 105,000 VND");
+  expect(o.question).toContain("Confirm "+o.id+"-"+o.revision);
+  expect(test.f.generations).toHaveLength(0);
+});
+
 it("honors an authenticated deletion from before a shift boundary without replaying old sales",async()=>{
   await complete();
   await say("Nhớ món 90 ngày");

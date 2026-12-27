@@ -6,6 +6,28 @@ import {
 } from "./zalo-orders.ts";
 import { lunchShift, sampleMessage, supplement } from "./zalo-order-samples.ts";
 
+it("checks availability again when pickup is selected and keeps the original reply in the journal",()=>{
+  const book=newOrderBook();
+  book.shop.products[0].limit=2;
+  const draft=sampleMessage(book,"2 cơm gà")!;
+  const other=sampleMessage(book,"1 cơm gà tự lấy")!;
+  sampleMessage(book,confirmation(other),other);
+  sampleMessage(book,"Pick up",draft);
+  expect(draft.phase).toBe("review");
+  expect(draft.hold).toContain("Không đủ");
+  expect(used(book,"Cơm gà")).toBe(1);
+  expect(book.notes.filter(n=>n.order===draft.id && n.to==="inbound").at(-1)?.text).toBe("Pick up");
+});
+
+it("holds a prepaid order for reconciliation if waiving delivery would overpay it",()=>{
+  const book=newOrderBook();
+  const order=sampleMessage(book,"1 cơm gà")!;
+  expect(editOrder(book,order.id,order.revision,order.items,"",false,"",60000)).toBe(true);
+  sampleMessage(book,"Pickup",order);
+  expect(order).toMatchObject({phase:"review",paymentReview:true,pickup:false,total:60000,paid:60000});
+  expect(book.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
 it("routes 100 distinct customers through the lunch queue with traceable handoffs and no duplicate work",()=>{
   const book=lunchShift();
   const count=(phase:string)=>book.orders.filter(o=>o.phase===phase).length;

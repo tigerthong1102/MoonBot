@@ -4,7 +4,7 @@ function label(text){
   if(typeof text!=="string" || !text.trim() || text.length>128 || /[\p{Cc}\p{Cf}]/u.test(text))throw Error("invalid_label");
   return escape(text);
 }
-export function receipt({order,items,fee,total,pickup,paid=0,test=false,copy=false},width,lang){
+export function receipt({order,shop,instruction,items,fee,total,pickup,paid=0,test=false,copy=false},width,lang){
   if(![58,80].includes(width)||!Array.isArray(items)||!items.length||items.length>50||
     !/^DH[0-9]{3,12}$/.test(order)||!amount(fee)||!amount(total)||total===0||typeof pickup!=="boolean"||(pickup && fee))throw Error("invalid_bill");
   const en=lang==="en",n=v=>v.toLocaleString(en?"en-US":"vi-VN",{maximumFractionDigits:3});
@@ -20,16 +20,20 @@ export function receipt({order,items,fee,total,pickup,paid=0,test=false,copy=fal
   return `<!doctype html><html lang="${en?"en":"vi"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>@page{margin:0}body{font:10pt/1.4 sans-serif;margin:2mm auto;width:${width===58?48:70}mm;color:black;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-h1{font-size:12pt;text-align:center}.row{display:flex;justify-content:space-between;gap:2mm;border-bottom:1px dashed;margin-bottom:2mm;padding-bottom:1mm}
+h1{font-size:12pt;text-align:center}.header,.note,.row{break-inside:avoid}.note{border-block:1px solid;padding:1mm 0;font-weight:bold}.row{display:flex;justify-content:space-between;gap:2mm;border-bottom:1px dashed;margin-bottom:2mm;padding-bottom:1mm}
 b{flex-shrink:0;max-width:60%}</style>
+<div class="header">
 <h1>${test?(en?"PRINT TEST":"IN THỬ"):(en?"Order":"Phiếu đặt hàng")+" "+order}</h1>
+${test?"<p class='note'>"+(en?"SAMPLE ONLY · DO NOT COLLECT":"PHIẾU MẪU · KHÔNG THU TIỀN")+"</p>":"<h1>"+label(shop)+"</h1>"}
 ${copy&&!test?"<h1>"+(en?"REPRINT · DO NOT DUPLICATE ORDER":"BẢN IN LẠI · KHÔNG LÀM THÊM")+"</h1>":""}
-<p>${pickup?(en?"Pickup":"Tự lấy"):(en?"Delivery":"Giao hàng")}</p>${test?(en?"No order or payment":"Không có đơn hoặc thanh toán"):rows.join("")}
+<p>${pickup?(en?"Pickup":"Tự lấy"):(en?"Delivery":"Giao hàng")}</p>
+${!test && instruction!==undefined?"<p class='note'>"+(en?"Preparation instructions":"Lưu ý chuẩn bị đơn")+"<br>"+label(instruction)+"</p>":""}
+</div>${rows.join("")}
 ${fee?"<div class='row'>"+(en?"Delivery fee":"Phí giao")+"<b>"+n(fee)+"</b></div>":""}
-<div style="display:${test?"none":"block"}"><div class="row">${en?"Total":"Tổng cộng"}<b>${n(total)} ₫</b></div>
+<div class="row">${en?"Total":"Tổng cộng"}<b>${n(total)} ₫</b></div>
 <div class="row">${en?"Received":"Đã nhận"}<b>${n(paid)} ₫</b></div>
 <div class="row">${en?"Due at print time":"Còn thu khi in"}<b>${n(total-paid)} ₫</b></div>
-<p>${en?"Check the ledger before collecting":"Đối chiếu sổ trước khi thu tiền"}</p></div></html>`;
+<p>${test?(en?"No order or payment":"Không có đơn hoặc thanh toán"):(en?"Check the ledger before collecting":"Đối chiếu sổ trước khi thu tiền")}</p></html>`;
 }
 
 export async function spool(BrowserWindow,job,deviceName,width,lang,current){

@@ -3,9 +3,12 @@ import {act,createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {afterEach,expect,it,vi} from "vitest";
 import {shopSearchFromLink} from "@/lib/business-link";
-import {setLocale} from "@/lib/i18n";
+import {intlLocale,setLocale} from "@/lib/i18n";
+import {copyText} from "@/lib/copy-text";
+import {pickOption} from "@/testing/select";
 import {BusinessDialog,useBusinessApps} from "./BusinessApps";
 
+vi.mock("@/lib/copy-text",()=>({copyText:vi.fn()}));
 const {send}=vi.hoisted(()=>({send:vi.fn()}));
 vi.mock("@/lib/relay-server",()=>({relayLink:()=>null,serverFetch:send}));
 const store={slot:"main",thread:"t",name:"Bếp Mây",automatic:true,revision:1,authority:2,orders:[]};
@@ -126,5 +129,112 @@ it.each([true,false])("rechecks an early pageshow safely, same account = %s",asy
     expect(reads).toBe(2);
     expect(close).toHaveBeenCalledTimes(same?0:1);
     expect(dialog()?.style.visibility).toBe(same?"":"hidden");
+  }finally{await act(async()=>root.unmount());}
+});
+
+
+it("keeps a cashier command only for the current invitation and reopens pairing on expiry", async () => {
+  vi.useFakeTimers({toFake:["Date","setTimeout","clearTimeout"]});
+  vi.setSystemTime(new Date("2026-12-27T12:00:00Z"));
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  let serial=0;
+  let cashier:{paired:boolean;challenge:boolean;invitation?:string;until?:number}={paired:false,challenge:false};
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    let data;
+    if(body.action==="identity")data={binding:"account-A"};
+    else {
+      expect(body.binding).toBe("account-A");
+      if(body.action==="list")data={links:[],sources:[store]};
+      else if(body.action==="details")data={...store,cashier};
+      else if(body.action==="cashierInvite") {
+        const invitation="invite-"+ ++serial;
+        cashier={paired:false,challenge:false,invitation,until:Date.now()+300000};
+        data={...store,cashier,code:"/ken-in "+invitation};
+      } else throw Error(body.action);
+    }
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  const click=async(text:string)=>{
+    const b=[...dialog()!.querySelectorAll("button")].find(b=>(b.getAttribute("aria-label")??b.textContent)===text);
+    expect(b).toBeDefined();
+    await act(async()=>b!.click());
+  };
+  const code=()=>dialog()?.querySelector("code")?.textContent;
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"printer",close:()=>{}})));
+    dialog()!.querySelector("details")!.open=true;
+    await click("Pair my account");expect(code()).toBe("/ken-in invite-1");
+    await click("Refresh");expect(code()).toBe("/ken-in invite-1");
+    vi.mocked(copyText).mockResolvedValueOnce("failed").mockResolvedValueOnce("copied");
+    await click("Copy pairing command");
+    expect(dialog()?.querySelector('[role="status"]')?.textContent).toBe("Select the command to copy it.");
+    await click("Copy pairing command");
+    expect(copyText).toHaveBeenLastCalledWith("/ken-in invite-1");
+    expect(dialog()?.querySelector('[role="status"]')?.textContent).toContain("Copied.");
+    cashier={paired:false,challenge:false,invitation:"other-device",until:Date.now()+300000};
+    await click("Refresh");expect(code()).toBeUndefined();
+    await click("Pair my account");expect(code()).toBe("/ken-in invite-2");
+    await act(async()=>{await vi.advanceTimersByTimeAsync(300000);});
+    expect(code()).toBeUndefined();
+    await click("Pair my account");expect(code()).toBe("/ken-in invite-3");
+  }finally{await act(async()=>root.unmount());vi.useRealTimers();}
+});
+
+it("uses the app menu for the destination and the selected language for shared labels and prices", async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const source={...store,orders:[{id:"DH001",total:125000,phase:"kitchen",fee:0,pickup:true}]};
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const {action}=JSON.parse(String(init.body));
+    const data=action==="identity"?{binding:"owner"}:action==="list"?{links:[{provider:"kiotviet",id:"a",store:"QA"},{provider:"sapo",id:"b",store:"QA"}],sources:[source]}:
+      action==="catalog"?{branches:[],products:[]}:source;
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    setLocale("de");
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"pos",close:()=>{}})));
+    expect(dialog()?.querySelector('button[aria-label="Aktualisieren"]')).toBeTruthy();
+    await pickOption('button[aria-label="Destination"]',"sapo",dialog()!);
+    await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="Load branches and prices")!.click());
+    expect(dialog()?.textContent).toContain("Orders go to the Sapo Web store");
+    const amount=new Intl.NumberFormat(intlLocale(),{style:"currency",currency:"VND"}).format(125000);
+    expect(dialog()?.querySelector('option[value="DH001"]')?.textContent).toContain(amount);
+    await act(async()=>{setLocale("vi");});
+    expect(dialog()?.textContent).toContain("gian hàng Sapo Web");
+  }finally{await act(async()=>root.unmount());}
+});
+
+it.each(["vi","en","pt-br"])("keeps the provider consent and its submit action together in the scrollable form in %s",async lang=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale(lang);
+  const requests:Record<string,unknown>[]=[];
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const b=JSON.parse(String(init.body));requests.push(b);
+    const data=b.action==="identity"?{binding:"owner"}:b.action==="list"?{links:[],sources:[]}:{ok:true};
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"kiotviet",close:()=>{}})));
+    const form=dialog()!.querySelector("form")!;
+    const scroll=form.closest("fieldset")!.parentElement!;
+    const submit=form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    expect(scroll.classList.contains("overflow-y-auto")).toBe(true);
+    expect(scroll.contains(submit)).toBe(true);
+    expect(scroll.contains(dialog()!.querySelector("h2"))).toBe(false);
+    const consent={vi:"Đồng ý lưu khóa đã mã hóa",en:"Store encrypted credentials","pt-br":"Salve as credenciais criptografadas"};
+    const button={vi:"Đồng ý kết nối",en:"Agree and connect","pt-br":"Concordar e conectar"};
+    expect(form.textContent).toContain(consent[lang as keyof typeof consent]);
+    expect(submit.textContent).toBe(button[lang as keyof typeof button]);
+    for(const name of ["store","key","secret"])
+      form.querySelector<HTMLInputElement>('[name="'+name+'"]')!.value="qa-"+name;
+    expect(requests.some(b=>b.action==="connect")).toBe(false);
+    scroll.scrollTo({top:scroll.scrollHeight});
+    await act(async()=>submit.click());
+    expect(requests.filter(b=>b.action==="connect")).toEqual([{
+      action:"connect",version:1,binding:"owner",provider:"kiotviet",store:"qa-store",key:"qa-key",secret:"qa-secret",consent:true,
+    }]);
   }finally{await act(async()=>root.unmount());}
 });

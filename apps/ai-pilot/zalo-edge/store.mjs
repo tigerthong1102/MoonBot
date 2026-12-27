@@ -178,7 +178,8 @@ export function storeFor(ctx,env,provider,tenant){
     }
     if(b.action==="status")return reply(200,{phase:current()?.phase??"off",mode:publicInbox?"direct":"private",paired:!!peer()?.peer});
     if(!allowedAction(role,b.action))deny();
-    if(!readers.has(b.action))await schedule();
+    // Printer heartbeats require admin access but never enqueue Zalo delivery.
+    if(!readers.has(b.action) && b.action!=="posClaim")await schedule();
     if(tenant && ["disconnect","activate","begin","reconnect"].includes(b.action))await releaseRoutes();
     const result=await channel.execute(owner,session??role,b,check);
     if(tenant && b.action==="disconnect" && result.phase==="off"){

@@ -91,7 +91,7 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
         o.hold="Khách đã dừng bot. Kiểm tra thủ công trước khi xử lý.";
         store.publish(row,o.id,o.hold);
         store.record(row,o);
-      }
+      }else if(o.pos || o.sale)store.handoff(row,o);
       o.revision++;
     }
     store.save(row);return false;

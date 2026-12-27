@@ -198,7 +198,7 @@ export function drawStatement(root,r,request,files,query="") {
         (h.transfer.remote?" #"+h.transfer.remote:""));
       if(h.transfer?.destination)parts.push(h.transfer.destination.store+(h.transfer.provider==="kiotviet"?" / "+h.transfer.destination.name+" #"+h.transfer.destination.branch:""));
       add(audit,"p",parts.join(" · "));
-      if(a.offlineHandoffs){
+      if((a.offlineHandoffs || h.closed) && !h.historical){
         const check=(state,resolution,label)=>{
           if(!["claimed","changed","unknown","missed"].includes(state))return;
           button(audit,label+" · "+h.id,()=>request("reconcileOffline",{book:a.book,filter:r.book,period:r.period,

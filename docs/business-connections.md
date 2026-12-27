@@ -10,9 +10,13 @@ Trong **Kết nối ứng dụng**, chọn **Máy in**, **POS**, **KiotViet Reta
 
 Giữ máy tính tại quầy chạy StartupBot và có mạng. Có thể thu nhỏ ứng dụng. Không cần mở Zalo trên máy tính hoặc giữ điện thoại sáng. Quầy kiểm tra hàng đợi khoảng 7 giây một lần khi rảnh. Chỉ đơn mới được chốt sau khi bật mới tự in. Báo giá, tin trùng và đơn cần duyệt không tự in. Chủ có thể tắt tự in hoặc ngắt máy từ web hoặc điện thoại. Phiếu đã gửi cho hệ điều hành có thể vẫn in sau khi ngắt.
 
+Khi nhiều cửa hàng dùng chung máy in, đối chiếu tên và mã cửa hàng ngay dưới mã đơn. Hai cửa hàng có thể cùng có đơn DH001. Kiểm tra dòng lưu ý chế biến và số tiền còn thu tại thời điểm in. Nếu sau đó khách chuyển thêm tiền, hãy mở sổ để xem số dư mới nhất.
+
+Nếu máy in lỗi, ứng dụng dừng lấy phiếu mới ở quầy đó. Hãy kiểm tra giấy, đối chiếu các phiếu chưa rõ kết quả và ghép lại khi máy đã sẵn sàng. Đơn đã hoàn tất nhưng chưa từng in có thể được chọn thủ công khi còn trong ca.
+
 ## In bằng tin nhắn Zalo
 
-Trong **Máy in → Ra lệnh in từ Zalo**, chọn **Ghép tài khoản của tôi**. Sao chép lệnh và nhắn riêng cho đúng bot cửa hàng. Nhập sáu số bot gửi về trong vòng năm phút. Đừng gửi mã cho người khác.
+Trong **Máy in → Ra lệnh in từ Zalo**, chọn **Ghép tài khoản của tôi**. Sao chép lệnh và nhắn riêng cho đúng bot cửa hàng. Nhập sáu số bot gửi về trước khi lệnh ghép hết hạn. Khi quá năm phút, tạo lệnh mới. Đừng gửi mã cho người khác.
 
 Nhắn **In DH001** từ tài khoản đã ghép, thay DH001 bằng mã đơn cần in. Bạn cũng có thể nhấn biểu tượng máy in trên đơn. Lệnh dùng mã đơn, không gọi mô hình AI. Tin Zalo vẫn tính theo hạn mức của nhà cung cấp.
 
@@ -28,6 +32,10 @@ Chỉ nhập khóa vào biểu mẫu kết nối. Cấp quyền đọc danh mụ
 Trong **POS**, chọn nguồn đơn, nơi nhận và đơn khách tự lấy mới chốt, chưa thu tiền, không phí giao và có số lượng nguyên. Đối chiếu từng dòng, mã hàng, giá và tổng tiền rồi đồng ý chuyển. Thao tác có thể thay đổi tồn kho bên nhận. Không chuyển thông tin liên hệ khách. Không tự tạo hóa đơn, thu tiền hay điều khiển máy quẹt thẻ. Chuyển được đơn qua API không bảo đảm máy POS tự in. Để ra giấy, hãy ghép máy in tại quầy.
 
 Nếu mất phản hồi, kiểm tra bên nhận trước khi đánh dấu đã đối chiếu. Khi sửa hoặc hủy đơn đã chuyển, chủ cần chỉnh bên nhận. Mở **Doanh thu và công nợ → Bàn giao tại quầy** để xem lại theo sổ, kể cả khi đã ngắt bot. Không có lệnh tự gửi lại đơn chưa rõ kết quả.
+
+## Đối chiếu khi đổi ngày
+
+Ngày in và ngày chuyển sang phần mềm bán hàng được ghi riêng. Nếu in trước nửa đêm rồi chuyển đơn sáng hôm sau, hãy tra cứu từng ngày để đối chiếu hai thao tác. Chỉ xác nhận trên trạng thái mới nhất. Khi khách hủy đơn đã chuyển, cần kiểm tra cả phần mềm bán hàng trước khi chốt ca.
 
 ## Phạm vi kiểm thử
 

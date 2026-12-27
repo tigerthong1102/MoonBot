@@ -19,7 +19,7 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
     memory?.clear();
     if(stops.length)await Promise.race([Promise.allSettled(stops),new Promise(done=>setTimeout(done,1800).unref())]);
   }
-    function transport({binding,slot,thread},started){
+  function transport({binding,slot,thread},started){
     return async(action,fields={})=>{
       if(started!==epoch)throw Error("stopped");
       const response=await api({version:1,binding,slot,thread,action,...fields});
@@ -43,22 +43,32 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
     const local={stop:()=>rpc("posStop",{proof,consent:true}),until:remember?Infinity:Date.now()+43200000,failures:0};
     stations.set(key,local);
     const current=()=>stations.get(key)===local;
+    async function stopFailedPrinter(){
+      await local.stop();
+      if(current())forget(key);
+    }
     async function next(){
       if(!current())return;
       if(Date.now()>=local.until){forget(key);return;}
       try{
+        if(local.stopping){await stopFailedPrinter();return;}
         const {job}=await rpc("posClaim",{proof});
         if(!current())return;
         local.failures=0;
         if(job){
           let ok=false;
           try{ok=await print(BrowserWindow,job,device,width,language,current);}catch{ok=false;}
-          await rpc("posReceipt",{proof,job:job.id,result:ok?"submitted":"unknown"});
-          if(!ok && current()){
-            await rpc("posStop",{proof,consent:true});
-            if(current())forget(key);
+          if(!current())return;
+          if(!ok){
+            // Never resume a failed station after a network error or app restart.
+            local.stopping=true;
+            memory?.remove(key);
+            try{await rpc("posReceipt",{proof,job:job.id,result:"unknown"});}
+            catch{ /* An unconfirmed claim still requires a counter check. */ }
+            if(current())await stopFailedPrinter();
             return;
           }
+          await rpc("posReceipt",{proof,job:job.id,result:"submitted"});
         }
         if(current())local.timer=setTimeout(next,job?650:7000).unref();
       }catch(error){
@@ -107,8 +117,8 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
       if(prompt.response!==1 || !current())return {status:200,data:{cancelled:true}};
       if(test){
         if((await rpc("identity")).binding!==binding)return failure;
-        const submitted=await print(BrowserWindow,{order:"DH000",pickup:true,fee:0,total:10000,test:true,
-          items:[{name:tr("In thử · Không thu tiền","Print test · Do not collect"),count:1,price:10000}]},device,width,language,current);
+        const submitted=await print(BrowserWindow,{order:"DH000",pickup:false,fee:15000,total:105000,paid:40000,test:true,
+          items:[{name:tr("Cơm gà mẫu","Sample chicken rice"),count:2,price:45000}]},device,width,language,current);
         return {status:200,data:{submitted}};
       }
       const proof=randomBytes(32).toString("hex");

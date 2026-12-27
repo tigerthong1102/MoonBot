@@ -14,8 +14,10 @@ export function destination({provider,store,key,secret}){
   if(provider==="sapo")return "https://"+store+".mysapo.net";
   fail();
 }
-async function json(fetcher,url,headers,body){
-  const r=await fetcher(url,{headers,body,method:body?"POST":"GET",redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(12000)});
+async function json(fetcher,deadline,url,headers,body){
+  const remaining=deadline-Date.now();
+  if(remaining<=0)fail();
+  const r=await fetcher(url,{headers,body,method:body?"POST":"GET",redirect:"error",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(Math.min(12000,remaining))});
   if(!r.ok || !r.body || r.redirected)fail();
   const parts=[];
   let length=0;
@@ -26,18 +28,21 @@ async function json(fetcher,url,headers,body){
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 async function connect(input,fetcher){
+  // Share one budget across authentication, pagination and submission.
+  // The browser and desktop allow another 15 s to persist and deliver the receipt.
+  const deadline=Date.now()+45000;
   const base=destination(input);
   const {provider,store,key,secret}=input;
   const retail=provider==="kiotviet";
   const headers={Accept:"application/json","Content-Type":"application/json"};
   if(retail){
-    const auth=await json(fetcher,"https://id.kiotviet.vn/connect/token",{"Content-Type":"application/x-www-form-urlencoded"},
+    const auth=await json(fetcher,deadline,"https://id.kiotviet.vn/connect/token",{"Content-Type":"application/x-www-form-urlencoded"},
       new URLSearchParams({grant_type:"client_credentials",scopes:"PublicApi.Access",client_id:key,client_secret:secret}));
     if(!safeText(auth.access_token,16384))fail();
     headers.Retailer=store;
     headers.Authorization="Bearer "+auth.access_token;
   }else headers.Authorization="Basic "+Buffer.from(key+":"+secret,"utf8").toString("base64");
-  const get=path=>json(fetcher,base+path,headers);
+  const get=path=>json(fetcher,deadline,base+path,headers);
   const list=async path=>{
     const all=[];
     for(let page=1;page<=20;page++){
@@ -76,7 +81,7 @@ async function connect(input,fetcher){
   return {catalog,async submit(plan){
     try{
       const url=base+(retail?"/orders":"/admin/orders.json");
-      const result=await json(fetcher,url,headers,JSON.stringify(plan.body));
+      const result=await json(fetcher,deadline,url,headers,JSON.stringify(plan.body));
       const order=retail?result:result.order;
       if(!id(order?.id)||amount(retail?order.total:order.total_price)!==plan.total ||
         (retail?(order.branchId!==plan.branchId || amount(order.totalPayment)!==0):(order.financial_status!=="pending")))fail();

@@ -11,7 +11,7 @@ export type Sale = {
 };
 export type Counter = Source & {
   automatic:boolean; orders: Sale[]; revision:number; authority:number;
-  cashier?:{paired:boolean;challenge:boolean};code?:string;
+  cashier?:{paired:boolean;challenge:boolean;invitation?:string;until?:number};code?:string;
   printer?:{enabled:boolean;online?:boolean;remembered?:boolean;automatic:boolean;waiting:number;uncertain:string[];until:number;last?:{state:string;order:string}};
 };
 export type Catalog = {branches:Branch[];products:{name:string;price:number;code:string;unit:string}[]};

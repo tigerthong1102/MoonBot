@@ -13,7 +13,7 @@ const cleanSale=o=>({id:o.id,at:o.at,revision:o.revision,phase:o.phase,pickup:o.
 function shopView(s){
   return {slot:s.slot,thread:s.thread,revision:s.revision,authority:s.authority,name:s.name,printer:s.printer,
     automatic:!!s.shop?.automatic,cashier:s.cashier,orders:s.orders.filter(o=>o.transfer || o.printState ||
-      ["kitchen","shipping"].includes(o.phase)).map(cleanSale)};
+      ["kitchen","shipping","done"].includes(o.phase)).map(cleanSale)};
 }
 export function matchedPrices(shop,products){
   const changes=[];

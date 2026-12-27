@@ -5,14 +5,14 @@ import {createHash,randomUUID} from "node:crypto";
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const valid=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
 const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !o.hold && !o.paymentReview;
-const snapshot=o=>hash(JSON.stringify([sale(o),o.phase==="cancelled"]));
+const snapshot=(o,print=false)=>hash(JSON.stringify([sale(o),o.phase==="cancelled",...(print && o.instruction?[o.instruction]:[])]));
 // Moving a ticket from the kitchen to pickup does not alter a printed slip.
-const paperVersion=o=>hash(JSON.stringify([snapshot(o),o.paid??0,o.settled??0]));
+const paperVersion=o=>hash(JSON.stringify([snapshot(o,true),o.paid??0,o.settled??0]));
 function status(o,job){
   if(!job)return;
-  if(job.state==="queued" && o.phase==="cancelled")return "skipped";
+  if(job.state==="queued" && o.phase==="cancelled")return job.copy?"changed":"skipped";
   if(o.pos===job && job.state==="checked" && job.reviewed!==paperVersion(o))return "changed";
-  if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
+  if(["submitted","checked"].includes(job.state) && snapshot(o,o.pos===job)!==job.snapshot)return "changed";
   return job.state;
 }
 const expired=(o,p,now)=>o.pos?.state==="queued" && o.phase!=="cancelled" &&
@@ -45,7 +45,7 @@ export function manualPrint(data,id,now,copy=false){
   o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",...(copy?{copy:true,reviewed:previous.reviewed}:{})};
   return true;
 }
-export function station(data,cmd,now){
+export function station(data,cmd,now,thread){
   const p=data.printer;
   if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now,cmd.copy===true)};
   if(cmd.action==="posMode"){
@@ -83,16 +83,24 @@ export function station(data,cmd,now){
   const renewed=p.remembered && p.until-now<23*86400000;
   if(renewed)p.until=now+30*86400000;
   const queued=orders.filter(o=>o.pos?.station===p.id && o.pos.state==="queued" && ready(o));
-  const o=queued.sort((a,b)=>a.pos.queued-b.pos.queued)[0];
-  if(!o)return {changed:!!renewed};
-  if(now-o.pos.queued>900000 || (o.pos.copy && o.pos.reviewed!==paperVersion(o))){
-    o.pos.state=o.pos.copy?"changed":"missed";
-    p.last={state:o.pos.state,order:o.id,at:now};
-    return {changed:true};
+  // Retire the stale backlog in one transaction. Never make a live slip wait
+  // for a separate desktop polling interval per expired order.
+  const skipped=[];
+  let o;
+  for(const item of queued){
+    if(now-item.pos.queued>900000 || (item.pos.copy && item.pos.reviewed!==paperVersion(item))){
+      item.pos.state=item.pos.copy?"changed":"missed";
+      p.last={state:item.pos.state,order:item.id,at:now};
+      skipped.push(item);
+    }else if(!o || item.pos.queued<o.pos.queued)o=item;
   }
-  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);
+  if(!o)return {changed:!!renewed || skipped.length>0,skipped};
+  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o,true);
   p.last={state:"claimed",order:o.id,at:now};
-  return {changed:true,job:{...sale(o),id:o.pos.id,...(o.pos.copy?{copy:true}:{}),paid:(o.paid??0)+(o.settled??0)}};
+  const label=String(data.name??"").replace(/[\p{Cc}\p{Cf}]/gu," ").trim().slice(0,48);
+  const shop=thread?[label,hash(thread).slice(0,10).toUpperCase()].filter(Boolean).join(" · "):label;
+  return {changed:true,skipped,job:{...sale(o),id:o.pos.id,...(shop?{shop}:{}),...(o.instruction?{instruction:o.instruction}:{}),
+    ...(o.pos.copy?{copy:true}:{}),paid:(o.paid??0)+(o.settled??0)}};
 }
 
 function sale(o){
@@ -141,6 +149,6 @@ export function reconcileHandoff(data,cmd,now){
       (pending.state==="claimed" && now-pending.at>=120000)))return;
   if(cmd.kind==="print")pending.reviewed=paperVersion(order);
   pending.state="checked";
-  pending.at=now;pending.snapshot=snapshot(order);
+  pending.at=now;pending.snapshot=snapshot(order,cmd.kind==="print");
   return true;
 }

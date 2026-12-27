@@ -94,6 +94,9 @@ export class Shop extends DurableObject{
     this.validate(tenant);
     const kv=this.ctx.storage.kv;
     if(kv.get("retired"))return reply(403);
+    // The Apps directory can enumerate existing links without provisioning a shop.
+    if(business && body.action==="list" && body.version===1 && !kv.get("issuer"))
+      return reply(200,{links:[],sources:[]});
     // Even a first report or template can create durable data before bot enrollment.
     const valid=kv.get("issuer")?await this.active(tenant):await this.env.OWNER_STATUS.enroll(account);
     if(valid!==true || kv.get("retired"))return reply(403);

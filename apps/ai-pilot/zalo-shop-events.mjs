@@ -64,7 +64,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     const counter=operatorEvent(row.data,e,receivedAt,clock(),text=>{
       store.enqueue(row,"-","customer",e.conversationId,text,undefined,clock()+300000);
-    },order=>store.handoff(row,order));
+    },order=>store.handoff(row,order),row.endpoint);
     if(counter!==undefined){
       if(counter)store.save(row);
       return counter;

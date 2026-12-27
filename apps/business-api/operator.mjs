@@ -3,7 +3,9 @@ import {manualPrint} from "./print-jobs.mjs";
 const hash=s=>createHash("sha256").update(s).digest("hex");
 const paired=(p,e)=>p && p.sender===e.senderId && p.chat===e.conversationId;
 export function cashierView(data,now){
-  return {paired:!!data.operator,challenge:data.counterLink?.until>now && !!data.counterLink.candidate};
+  const link=data.counterLink;
+  return {paired:!!data.operator,challenge:link?.until>now && !!link.candidate,
+    ...(link?.until>now?{invitation:link.digest.slice(0,16),until:link.until}:{})};
 }
 export function cashier(data,b,now){
   if(b.consent!==true)return;
@@ -27,13 +29,19 @@ export function cashier(data,b,now){
   delete data.counterLink;
   return {changed:true};
 }
-export function operatorEvent(data,e,received,now,answer,record){
+export function operatorEvent(data,e,received,now,answer,record,endpoint){
   const {counterLink:link,operator}=data;
   const text=e.text.trim();
   const after=t=>[received,e.timestamp].every(v=>Number.isSafeInteger(v)&&v>t&&v>=now-300000&&v<=now+60000);
   if(text.startsWith("/ken-in ")){
     if(!link || link.candidate || operator || link.until<=now || !after(link.at) || hash(text)!==link.digest ||
       Object.values(data.roles||{}).some(r=>r.sender===e.senderId || r.chat===e.conversationId))return false;
+    // An older webhook can arrive after a newer withdrawal even if no
+    // candidate existed when the withdrawal was handled.
+    const key=hash(JSON.stringify([endpoint,JSON.stringify([e.senderId,e.conversationId])]));
+    const grant=data.grants?.[key];
+    const since=Math.max(grant?.eventTime??0,data.overflowStops?.[key]??0,data.overflowStopBefore??0);
+    if(since && !after(since))return false;
     const pin=String(randomInt(100000,1000000));
     link.candidate={sender:e.senderId,chat:e.conversationId};
     link.pin=hash(pin);link.attempts=0;

@@ -34,9 +34,17 @@ export function stationMemory(file, storage) {
       for (const [hash, token] of Object.entries(map)) {
         if (!current()) return;
         try {
-          const {kind, record} = JSON.parse(await storage.decryptStringAsync(Buffer.from(token, "base64")));
+          const {result, shouldReEncrypt} = await storage.decryptStringAsync(Buffer.from(token, "base64"));
+          const {kind, record} = JSON.parse(result);
           const key = JSON.stringify([record.binding, record.slot, record.thread]);
-          if (kind === "receipt-station-v1" && id(key) === hash && current() && read()[hash] === token) start(key, record);
+          if (kind !== "receipt-station-v1" || id(key) !== hash || !current() || read()[hash] !== token) continue;
+          if (shouldReEncrypt) {
+            const rotated = await storage.encryptStringAsync(result);
+            const latest = read();
+            if (!current() || latest[hash] !== token) continue;
+            file.write({ ...latest, [hash]: rotated.toString("base64") });
+          }
+          start(key, record);
         } catch { /* Never guess a destination or fall back to the default device. */ }
       }
     },

@@ -2,7 +2,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { imeComposing } from "@/lib/send-key";
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]';
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), details > summary:first-of-type, [tabindex]';
 
 /** Whether a menu or list that this control opened is showing: then Escape is the control's, to close it. */
 function opensPopupNow(target: EventTarget | null): boolean {
@@ -27,7 +27,7 @@ export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.contains(document.activeElement)) dialog.focus();
     const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
-      .filter((element) => element.getAttribute("tabindex") !== "-1" && !element.closest("[hidden], [inert]"));
+      .filter((element) => element.getAttribute("tabindex") !== "-1" && !element.closest("[hidden], [inert], details:not([open]) > :not(summary:first-of-type)"));
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === "Escape") {

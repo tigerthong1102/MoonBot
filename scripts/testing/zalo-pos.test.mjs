@@ -17,7 +17,7 @@ afterEach(async()=>{counter?.close();counter=undefined;vi.useRealTimers();await 
 const proof="a".repeat(64),credentials={provider:"kiotviet",store:"cua-hang",key:"synthetic",secret:"secret-for-fixture"};
 const line={name:"Cơm gà",count:2,price:45000};
 const order={id:"DH001",phase:"kitchen",pickup:true,items:[line],fee:0,total:90000};
-const bill={order:order.id,pickup:true,items:[line],fee:0,total:90000};
+const bill={order:order.id,shop:"Quầy thử",pickup:true,items:[line],fee:0,total:90000};
 const sender={isDestroyed:()=>false,getPrintersAsync:async()=>[{name:"POS1"}]};
 async function setup(){
   fixture=await shopFixture();
@@ -62,7 +62,7 @@ it("queues only a confirmed sale, survives duplicate delivery and only hands out
   const jobs=results.filter(r=>r.job);
   expect(jobs).toHaveLength(1);
   const {job}=jobs[0];
-  expect(job).toEqual({...bill,paid:0,id:expect.any(String)});
+  expect(job).toEqual({...bill,shop:expect.any(String),paid:0,id:expect.any(String)});
   expect(JSON.stringify(await sync())).not.toContain(job.id);
   await send("posReceipt",{proof,job:job.id,result:"unknown"});
   expect((await sync()).printer.uncertain).toEqual(["DH001"]);
@@ -280,7 +280,7 @@ it("remembers only a locally approved printer, reconnects after launch and revok
   const vault=stationMemory({read:()=>structuredClone(map),write:x=>{map=x;}},{
     isAsyncEncryptionAvailable:async()=>true,getSelectedStorageBackend:()=>"secure",
     encryptStringAsync:async value=>{const id="opaque"+tokens.size;tokens.set(id,value);return Buffer.from(id);},
-    decryptStringAsync:async bytes=>tokens.get(bytes.toString())
+    decryptStringAsync:async bytes=>({result:tokens.get(bytes.toString()),shouldReEncrypt:false})
   });
   const print=vi.fn(async()=>true);
   let claims=0;
@@ -346,7 +346,7 @@ it("keeps never-dispatched jobs distinct from uncertain prints and requires owne
   expect(ask(false).changed).toBe(false);
   expect(ask(true).changed).toBe(true);
   expect(ask(true).changed).toBe(false);
-  const replacement=station(data,{action:"posClaim",proof},now+5).job;
+  const replacement=station(data,{action:"posClaim",proof},now+5,"test-counter").job;
   expect(replacement).toMatchObject({total:45000,copy:true});
   expect(receipt(replacement,58,"vi")).toContain("BẢN IN LẠI");
   expect(station(data,{action:"posClaim",proof},now+6).job).toBeUndefined();

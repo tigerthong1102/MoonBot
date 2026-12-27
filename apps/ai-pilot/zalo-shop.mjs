@@ -62,7 +62,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     !shops.some(c=>(c.owner!==owner || (c.slot ?? "main")!==slot) && c.botId===bot);
   const store=shopStore(ledger,key,clock,slot,books,settings.zaloShop.accountPicker===true), events=shopEvents(store,clock);
   function stopPrinter(row){
-    const stopped=station(row.data,{action:"posStop",consent:true},clock());
+    const stopped=station(row.data,{action:"posStop",consent:true},clock(),row.thread);
     for(const order of stopped?.skipped??[])books.handoff(row,order);
   }
   function admitted(owner) {
@@ -238,15 +238,13 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         const transfer=b.action==="saleClaim" || b.action==="saleReceipt";
         if((setup || b.action==="saleClaim") && (b.revision!==fresh.revision || b.authority!==fresh.data.authority))fail("shop_changed");
         const result=b.action.startsWith("cashier")?cashier(fresh.data,b,clock()):b.action==="checkHandoff"?{changed:reconcileHandoff(fresh.data,b,clock())}:
-          transfer?orderTransfer(fresh.data,b,clock()):station(fresh.data,b,clock());
+          transfer?orderTransfer(fresh.data,b,clock()):station(fresh.data,b,clock(),fresh.thread);
         if(!result || (setup && !result.changed))fail("shop_changed");
         if(transfer || result.changed){
           if(setup)fresh.data.authority++;
-          const touched=b.order??result.job?.order??fresh.data.printer?.last?.order;
-          if(result.skipped){
-            for(const order of result.skipped)books.handoff(fresh,order);
-          }else if(b.order || result.job || b.action==="posReceipt" || b.action==="posClaim")
-            books.handoff(fresh,fresh.data.book.orders.find(o=>o.id===touched));
+          for(const order of result.skipped??[])books.handoff(fresh,order);
+          const touched=b.action==="posClaim"?result.job?.order:b.action==="posReceipt"?fresh.data.printer?.last?.order:b.order;
+          if(touched)books.handoff(fresh,fresh.data.book.orders.find(o=>o.id===touched));
           store.save(fresh);
         }
         return {updated:transfer || result.changed,data:setup?{...view(fresh),...(result.code?{code:result.code}:{})}:transfer?result:{job:result.job}};

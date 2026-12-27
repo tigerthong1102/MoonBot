@@ -93,7 +93,7 @@ export async function authorize(request, env, dispatch) {
   const vaultForRequest = vault(env, request);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const account = (route, body, bearer, extra = {}) => env.ACCOUNTS.fetch(new Request(issuer + route, {
-    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(10000),
+    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(route==="/v1/connections/business"?60000:10000),
     headers: { "content-type":"application/json", origin:issuer, "cf-connecting-ip":ip,
       "user-agent":"StartupBot Web", ...(bearer && {authorization:"Bearer " + bearer}), ...extra },
     ...(body && {body:JSON.stringify(body)})

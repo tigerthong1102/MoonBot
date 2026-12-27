@@ -17,7 +17,7 @@ export function sharedAccount(issuer, partition) {
   let busy = false, pending;
   async function request(path, body, idempotencyKey) {
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
-      credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000),
+      credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(path==="/v1/connections/business"?60000:20000),
       ...(body && {
         method: "POST",
         headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },

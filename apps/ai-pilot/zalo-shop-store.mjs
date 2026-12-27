@@ -1,4 +1,4 @@
-import {handoffView} from "../business-api/print-jobs.mjs";
+import {handoffView,needsReview} from "../business-api/print-jobs.mjs";
 import {inventoryStore} from "./zalo-inventory.mjs";
 import {favoriteStore} from "./zalo-favorites.mjs";
 import {ticketStore} from "./zalo-ticket-store.mjs";
@@ -212,7 +212,8 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       for(const o of expired)cancelPending(row,o.id);
       const ids=new Set(expired.map(o=>o.id));
       book.notes=book.notes.filter(n=>!ids.has(n.order));
-      book.orders=book.orders.filter(o=>!ids.has(o.id) || o.paid || o.paymentReview || ["kitchen","shipping","done"].includes(o.phase));
+      book.orders=book.orders.filter(o=>!ids.has(o.id) || o.paid || o.paymentReview ||
+        ["kitchen","shipping","done"].includes(o.phase) || needsReview(row.data,o,now));
       for(const o of book.orders) {
         if(!ids.has(o.id)) continue;
         o.contactExpired=true;o.sender="";o.address="";o.instruction="";o.question="";o.proposedAddress=undefined;
@@ -220,7 +221,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
         if(!["done","cancelled"].includes(o.phase)) {
           o.hold="Đã hết hạn liên hệ. Kiểm tra thủ công trước khi xử lý.";
           books.record(row,o);
-        }
+        }else if(o.pos || o.sale)books.handoff(row,o);
       }
       return true;
   }

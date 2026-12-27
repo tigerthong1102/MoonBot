@@ -7,7 +7,7 @@ import {accountAppearance} from "./account-appearance.mjs";
 test("three devices share preset IDs, preserve concurrent independent choices and reject stale edits", async () => {
   const sql = new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON;CREATE TABLE user(id TEXT PRIMARY KEY);INSERT INTO user VALUES('A'),('B');");
-  sql.exec(readFileSync(new URL("./migrations/0032_account_appearance.sql",import.meta.url),"utf8"));
+  sql.exec(readFileSync(new URL("./migrations/0034_account_appearance.sql",import.meta.url),"utf8"));
   const db = {prepare(text) {
     const stmt=sql.prepare(text);
     return {bind:(...args)=>({first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})})};
@@ -43,7 +43,7 @@ test("desktop partition, mobile account gateway and web proxy share the signed-i
   const sql = new DatabaseSync(":memory:");
   try {
     sql.exec("PRAGMA foreign_keys=ON; CREATE TABLE user(id TEXT PRIMARY KEY); INSERT INTO user VALUES('demo');");
-    sql.exec(readFileSync(new URL("./migrations/0032_account_appearance.sql",import.meta.url),"utf8"));
+    sql.exec(readFileSync(new URL("./migrations/0034_account_appearance.sql",import.meta.url),"utf8"));
     const DB = {prepare(text) {
       const statement = sql.prepare(text);
       return {bind:(...args)=>({first:()=>statement.get(...args),run:()=>({meta:statement.run(...args)})})};

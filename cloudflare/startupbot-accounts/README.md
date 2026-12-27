@@ -14,6 +14,14 @@ When a desktop package specifies the pinned StartupBot mobile gateway but omits 
 
 Shared sign-in uses a separate cookie partition per issuer. Desktop sign-out ends that session only. It does not transfer chat history, connect a computer, grant an AI plan or opt in to marketing. A legacy Inbox build uses `STARTUPBOT_INBOX_ORIGIN` separately. Setting both package origins fails the build to avoid ambiguous account ownership. No existing Inbox identity is migrated by email.
 
+## Account appearance rollout
+
+Apply `0034_account_appearance.sql` once on the standalone issuer database
+before enabling synced Home and Ken presets. Check the live migration history
+first. Numbers 0032 and 0033 belong to the referral rollout. Preserve both
+referral tables and existing session data. An application rollback can leave
+the new, additive table in place.
+
 ## Account security rollout
 
 Use one stable HTTPS issuer for desktop, gateway and phone. The exact hostname is the WebAuthn relying party ID. Changing hostnames after enrollment requires users to register new passkeys. Native iOS and Android clients pin the exact production Worker origin. For a staging build, update the pinned issuer in both CompanionCore clients and their local tests. Electron uses the packaged issuer or the production default. Never accept a replacement login hostname from a gateway response. The hosted page at `/account` is the security center. It works in a system browser, including on a standalone phone.

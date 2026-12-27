@@ -125,7 +125,8 @@ export async function authorize(request, env, dispatch) {
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
-    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true}),login),provider)),session,{token,id:crypto.randomUUID(),userId:user.id},browserSeconds);
+    const id = crypto.randomUUID();
+    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true,sessionId:id}),login),provider)),session,{token,id,userId:user.id},browserSeconds);
   }
   const auth = await vaultForRequest.get(session);
   const startRouter = post && path === "/api/web/openrouter/start";

@@ -3,7 +3,7 @@ import { chmod, lstat, readFile, readdir } from "node:fs/promises";
 import { stageWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { extractFile, listPackage } from "@electron/asar";
-import { packageInboxOrigin } from "./package-inbox-origin.mjs";
+import { desktopAccountMetadata, verifyDesktopAccountMetadata } from "./desktop-account-metadata.mjs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { LICENSE_FILES } from "./cua-linux-release.mjs";
@@ -140,7 +140,7 @@ export default async function afterPack(context) {
     }
     verifyDesktopRuntime(archive, root);
     const metadata = JSON.parse(extractFile(archive, "package.json"));
-    if ((metadata.startupbotInboxOrigin ?? "") !== packageInboxOrigin()) throw new Error("Packaged Inbox origin differs from configuration");
+    verifyDesktopAccountMetadata(metadata, desktopAccountMetadata(process.env, context.packager.config.extraMetadata));
   }
   await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
   if (await lstat(path.join(resources, "browser-engine")).catch(error => { if (error.code !== "ENOENT") throw error; })) {

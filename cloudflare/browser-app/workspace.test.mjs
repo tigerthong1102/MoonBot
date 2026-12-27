@@ -97,12 +97,13 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   email="person@example.test";
   const response=await poll();
   assert.equal(response.status,200);
-  assert.equal((await response.text()).includes("fixture-credential"),false);
+  const approval = await response.json();
   const header=response.headers.getSetCookie().find(c=>c.startsWith("__Host-sb-web="));
   assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
   assert.equal(header.includes("fixture-credential"),false);
   const cookie=header.split(";")[0];
   const {id,webConnected}=await (await run("/api/auth/session",cookie)).json();
+  assert.deepEqual(approval,{ok:true,sessionId:id});
   assert.equal(webConnected,false);
   const invite={sender:email,email:"friend@example.test",lang:"en"};
   assert.equal((await run("/api/web/friend-invites",cookie,invite,"old")).status,401);

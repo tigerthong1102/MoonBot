@@ -1,0 +1,126 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { setLocale, t } from "@/lib/i18n";
+import { bindBrowserSession, enterGuestMode } from "@/lib/relay-server";
+import { GuestChat } from "./GuestChat";
+
+vi.mock("@/lib/relay-server", async load => ({ ...await load<object>(), bindBrowserSession: vi.fn() }));
+vi.mock("./BrowserProfileMenu", () => ({ default: () => null }));
+vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null }));
+vi.mock("./BrowserLanguage", () => ({ BrowserLanguage: () => null }));
+
+const session = {
+  kind: "session", id: "session-1", via: "cookie", label: "StartupBot",
+  expiresAt: Date.now() + 60000, environmentId: "fixture", scopes: ["client"],
+};
+const address = "person@example.test";
+const start = "/api/web/start", poll = "/api/web/poll", probe = "/api/auth/session";
+let root: ReturnType<typeof createRoot>;
+
+afterEach(() => {
+  act(() => root.unmount());
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+  document.body.replaceChildren();
+  localStorage.clear();
+  history.replaceState(null, "", "/");
+});
+
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const paths: string[] = [];
+  vi.stubGlobal("fetch", async (path: string) => {
+    if (path === "/api/web/featured-model") return Response.json({});
+    paths.push(path);
+    if (path === start) return Response.json({code: "ABCDE00000"});
+    if (path === poll) {
+      if (firstPending) {
+        firstPending = false;
+        return Response.json({pending:true}, {status:202});
+      }
+      return Response.json(receipt);
+    }
+    if (path === probe) return read();
+    throw Error("Unexpected request");
+  });
+  setLocale("en");
+  enterGuestMode();
+  history.replaceState(null, "", "/sign-in");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat)));
+  const input = host.querySelector<HTMLInputElement>('input[type="email"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, address.toUpperCase());
+    input.dispatchEvent(new Event("input", { bubbles:true }));
+  });
+  await act(async () => host.querySelector("form")!.requestSubmit());
+  const signIn = () => act(async () => {
+    const button = Array.from(host.querySelectorAll("dialog button"))
+      .find(b => b.textContent === t("personalInbox.signIn"));
+    expect(button).toBeDefined();
+    (button as HTMLButtonElement).click();
+  });
+  return { host, signIn, paths };
+}
+
+it("retries the session read after approval without using the device code twice", async () => {
+  const read = vi.fn().mockReturnValueOnce(Response.json({}, {status:503}))
+    .mockReturnValueOnce(Response.json({...session, email:address}));
+  const { host, signIn, paths } = await startSignIn(read, true);
+  await signIn();
+  expect(paths).toEqual([start, poll]);
+  expect(bindBrowserSession).not.toHaveBeenCalled();
+  await signIn();
+  expect(host.querySelector('[role="alert"]')).toBeTruthy();
+  expect(bindBrowserSession).not.toHaveBeenCalled();
+  await signIn();
+  expect(paths).toEqual([start, poll, poll, probe, probe]);
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  expect(host.querySelector("dialog")?.textContent).toContain(address);
+});
+
+it.each([{email:"other@example.test"}, {personalBotControls:true}, {id:"other-session",email:address}])(
+  "does not switch to a competing session %j after device approval", async other => {
+    const {host, signIn} = await startSignIn(() => Response.json({...session, ...other}));
+    await signIn();
+    expect(bindBrowserSession).not.toHaveBeenCalled();
+    expect(host.querySelector('input[type="email"]')).toBeTruthy();
+    expect(host.textContent).not.toContain("other@example.test");
+  },
+);
+
+it.each([undefined, address])("requires a verified matching email with an older worker, received %j", async email => {
+  const {signIn} = await startSignIn(() => Response.json({...session, email}), false, {ok:true});
+  await signIn();
+  expect(bindBrowserSession).toHaveBeenCalledTimes(email ? 1 : 0);
+});
+
+it.each([undefined, ""])("allows the exact approved session with email %j without inventing its address", async email => {
+  const {host, signIn} = await startSignIn(() => Response.json({...session, email}));
+  await signIn();
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  expect(host.querySelector("dialog")?.textContent?.toLowerCase()).not.toContain(address);
+});
+
+it("ignores a session read completed after the sign-in dialog was dismissed", async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  const {host, signIn, paths} = await startSignIn(() => pending);
+  await signIn();
+  expect(paths).toEqual([start, poll, probe]);
+  act(() => host.querySelector<HTMLButtonElement>('dialog button[aria-label]')!.click());
+  expect(host.querySelector("dialog")).toBeNull();
+  await act(async () => finish(Response.json({...session, email:address})));
+  expect(bindBrowserSession).not.toHaveBeenCalled();
+  expect(localStorage.getItem("startupbot.web.session")).toBeNull();
+});
+
+it("returns to email entry when the approved cookie has expired", async () => {
+  const {host, signIn} = await startSignIn(() => Response.json({}, {status:401}));
+  await signIn();
+  expect(host.querySelector('input[type="email"]')).toBeTruthy();
+  expect(bindBrowserSession).not.toHaveBeenCalled();
+});

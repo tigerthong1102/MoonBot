@@ -10,6 +10,8 @@ Apply migration 0022 before upgrading an existing issuer. Proofs only authorize 
 
 Set `STARTUPBOT_PACKAGE_ACCOUNT_ORIGIN` for desktop builds to the exact HTTPS issuer configured as `STARTUPBOT_PILOT_ACCOUNT_ORIGIN` on the standalone gateway. For local desktop development use `STARTUPBOT_PILOT_ACCOUNT_ORIGIN`. The mobile client connects to its gateway, which uses that issuer. Keep the public build variable unset until the issuer accepts customers. Do not use the mobile chat URL or the Inbox URL as an issuer.
 
+When a desktop package specifies the pinned StartupBot mobile gateway but omits the account issuer, packaging uses the same pinned issuer as native sign-in. The gateway cannot supply a replacement login hostname. Custom gateways still require explicit issuer configuration for shared sign-in. The packaging check verifies the account, chat and legacy Inbox origins in the finished application.
+
 Shared sign-in uses a separate cookie partition per issuer. Desktop sign-out ends that session only. It does not transfer chat history, connect a computer, grant an AI plan or opt in to marketing. A legacy Inbox build uses `STARTUPBOT_INBOX_ORIGIN` separately. Setting both package origins fails the build to avoid ambiguous account ownership. No existing Inbox identity is migrated by email.
 
 ## Account security rollout

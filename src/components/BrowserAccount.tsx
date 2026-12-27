@@ -7,7 +7,8 @@ import { desktopPlans, desktopPlanNotice } from "@/lib/browser-plans";
 import { ProviderMark } from "./ProviderIcons";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { serverFetch } from "@/lib/relay-server";
+import { fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
+import { readSessionState } from "@/lib/session";
 import { EmailCodeForm } from "./EmailCodeForm";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
@@ -64,9 +65,51 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
   </div>;
 }
 
+type WebAccount = {id: string; email?: string};
+
+function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): void }) {
+  const approval = useRef<{code: string; sessionId?: string} | undefined>(undefined);
+  const verified = useRef<WebAccount | null>(null);
+  return <EmailCodeForm inlineSignup browserOnly
+    browser={{
+      open: async code => {
+        if (code && /^[0-9A-F]{10}$/.test(code)) window.open(issuer + "/account#code=" + code, "_blank", "noopener,noreferrer");
+      },
+      device: async (email, code) => {
+        // A successful poll consumes the grant. Retry only the cookie read if it failed.
+        if (!code || approval.current?.code !== code) {
+          approval.current = undefined;
+          const response = await post(code ? "/api/web/poll" : "/api/web/start", code ? { code } : { email });
+          if (response.status === 202) return "pending";
+          if (response.status === 429) return "limited";
+          if (response.status === 410 || response.status === 400) return "invalid";
+          if (response.status !== 200 || response.redirected) return "unavailable";
+          if (!code) return { code: (await response.json()).code };
+          const result = await response.json();
+          if (result?.ok !== true || (result.sessionId !== undefined && (typeof result.sessionId !== "string" || !result.sessionId))) return "invalid";
+          approval.current = { code, sessionId: result.sessionId };
+        }
+        const session = await readSessionState(fetchApprovedBrowserSession, true);
+        if (session.kind === "unreachable") return "unavailable";
+        // Another tab can replace the cookie. Older workers only return the verified email.
+        const expected = approval.current?.sessionId;
+        if (session.kind !== "session" || session.personalBotControls ||
+            (expected && session.id !== expected) ||
+            ((!expected || session.email?.trim()) && session.email?.trim().toLowerCase() !== email.trim().toLowerCase())) {
+          approval.current = undefined;
+          return "invalid";
+        }
+        verified.current = { id: session.id, email: session.email?.trim() || undefined };
+        return "ok";
+      },
+    }}
+    sendCode={async () => "unavailable"} verifyCode={async () => "unavailable"}
+    complete={() => { if (verified.current) onSignedIn(verified.current); }} />;
+}
+
 export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
-  offline: boolean; account?: {id: string; email?: string};
-  onSignedIn(): Promise<void>; beforeOpen(id: string): void;
+  offline: boolean; account?: WebAccount;
+  onSignedIn(account: WebAccount): void; beforeOpen(id: string): void;
 }) {
   const [choice,setChoice] = useState<Provider>();
 
@@ -80,22 +123,7 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
       beforeOpen={beforeOpen} cancel={()=>setChoice(undefined)} /> : <>
     {!account ? <div className="w-full min-w-0 text-start">
     {offline && <p role="alert" className="mb-4 text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
-    <EmailCodeForm inlineSignup browserOnly
-      browser={{
-        open: async code => {
-          if (code && /^[0-9A-F]{10}$/.test(code)) window.open(issuer + "/account#code=" + code, "_blank", "noopener,noreferrer");
-        },
-        device: async (email, code) => {
-          const response = await post(code ? "/api/web/poll" : "/api/web/start", code ? { code } : { email });
-          if (response.status === 202) return "pending";
-          if (response.status === 429) return "limited";
-          if (response.status === 410 || response.status === 400) return "invalid";
-          if (!response.ok) return "unavailable";
-          if (code) { await onSignedIn(); return "ok"; }
-          return { code: (await response.json()).code };
-        },
-      }}
-      sendCode={async () => "unavailable"} verifyCode={async () => "unavailable"} complete={() => {}} />
+    <BrowserEmail onSignedIn={onSignedIn} />
       <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
     </div> : <>
       {account.email && <p className="break-all text-sm text-ink-secondary">{account.email}</p>}

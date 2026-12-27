@@ -8,8 +8,7 @@ import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
 import { keepGuestDraft } from "@/lib/browser-guest";
-import { bindBrowserSession, fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
-import { readSessionState } from "@/lib/session";
+import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
 
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
@@ -71,9 +70,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     if (location.pathname==="/connect" && user) { location.replace("/"); return; }
     setDialog(false);
   };
-  const complete = async () => {
-    const session = await readSessionState(fetchApprovedBrowserSession, true);
-    if (session.kind !== "session") throw Error("Sign-in expired");
+  const complete = (session: {id: string; email?: string}) => {
     bindBrowserSession(session.id);
     watchSession(session.id);
     setUser(session);

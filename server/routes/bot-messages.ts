@@ -59,9 +59,7 @@ type SkillResolution =
   | { claimed: false }
   | { claimed: true; status: number; error: string }
   | { claimed: true; outcome: "allowed-once" | "rejected"; alreadySettled?: true; settlementPending?: true; message?: string };
-
 type CardAnswer = { botId: string; botName?: string; threadId: string; requestId: string; behavior: string };
-
 type Behavior = "allow" | "deny" | "answer";
 
 export interface BotMessageRouteDeps {
@@ -85,7 +83,8 @@ export interface BotMessageRouteDeps {
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasThread">;
   directTurnDispatchClaims: { get(threadId: string): { threadId: string } | undefined };
   groupSpeakers: ReadonlyMap<string, { botId: string }>;
-  desktopManaged: boolean; textingAllowed?: () => boolean;
+  desktopManaged: boolean;
+  textingAllowed?: () => boolean;
   cloudHome: boolean;
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
   acceptDirectSend(input: DirectSendInput, guardedStart?: (currentAtStart: BotRecord) => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;

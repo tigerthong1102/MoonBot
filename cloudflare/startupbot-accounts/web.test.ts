@@ -658,6 +658,23 @@ test("public account pages do not ship console controls or bootstrap code",async
   assert.doesNotMatch(await portalFixture(false).text(),/function teamControls|function keyControls|admin\/referrals\/summary/);
 });
 
+test("a member sees 2FA setup only with commission and no authenticator",async()=>{
+  for (const [earnedCents,protectedAccount] of [[0,false],[190,false],[190,true]] as const) {
+    const f=await fixture((_,body)=>{
+      assert.equal(body.action,"report");
+      assert.equal(body.account,"self");
+      return {data:{labels:labels.en,dir:"ltr",tag:"en",totals:{joins:1,visits:2,paid:1},
+        rows:[],rewards:{earnedCents,balanceCents:earnedCents,minimumCents:20000}}};
+    },"",{portal:false,protectedAccount});
+    try {
+      const doc=f.window.document;
+      assert.ok(doc.querySelector(".ref-balance"));
+      assert.equal([...doc.querySelectorAll("button")].some(b=>b.textContent==="2FA"),!!earnedCents && !protectedAccount);
+      assert.equal(doc.querySelector(".ref-controls,.ref-find"),null);
+    } finally { await f.close(); }
+  }
+});
+
 test("staff verification uses every invitation locale and only accepts a six-digit authenticator code",async()=>{
   assert.deepEqual(Object.keys(factors).sort(),editions.map(x=>x.id).sort());
   for (const edition of editions) {

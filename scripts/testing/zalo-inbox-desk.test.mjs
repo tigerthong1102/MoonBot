@@ -89,7 +89,7 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000},{name:"Gia vị",price:3000},{name:"Giá",price:1000},{name:"Giá đỗ",price:2000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
   let ticket;
   const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),
-    inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
+    favorites:{request:vi.fn()},inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
   const events=shopEvents(store,()=>100,mode);
   for(let i=0;i<2;i++)events.inbound(row,{senderId:"a",conversationId:"private",timestamp:100+i,
     text:"Đồng ý cho bot xử lý đơn: Please deliver 1 bowl to 12 River Road"});
@@ -324,4 +324,19 @@ it("compares consent with local arrival and receipt times and re-prompts once on
   expect(Object.values(row.data.grants)[0]).toMatchObject({state:"asked"});
   send("Đồng ý "+code,149,180);
   expect(Object.values(row.data.grants)[0]).toMatchObject({state:"allowed",scope:"sales"});
+});
+
+it.each([
+  ["Xin báo giá áo đồng phục","50 cái","price","chưa phải là xác nhận"],
+  ["Bên mình đặt lịch tư vấn ngày mai","9h30","booking","chưa được xác nhận"],
+  ["Please book a table at 18:45","Friday","booking","not confirmed"],
+  ["Can I get a price for notebooks?","24 pieces","price","not an order"],
+])("uses details already supplied in the same private conversation for %s",async (question,answer,category,result)=>{
+  const {hook,event,bot,command,f}=await open();
+  for(const input of [question,answer])await hook(event("same",input));
+  await vi.waitFor(()=>expect(bot.sent.at(-1)?.text).toContain(result));
+  const row=await command("sync");
+  expect(row.tickets[0].topic).toBe(category);
+  expect(row.orders).toHaveLength(0);
+  expect(f.generations).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import {repeatQuote} from "./zalo-favorites.mjs";
 import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
 import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -16,6 +17,7 @@ export function shopEvents(store,clock,desk=false) {
     const {book,roles}=row.data;
     if(o.phase==="done" && !o.completedAt) {
       o.completedAt=clock();
+      store.favorites.completed(row,o);
       if(row.data.seller)o.seller={...row.data.seller};
     }
     store.record(row,o);
@@ -92,6 +94,14 @@ export function shopEvents(store,clock,desk=false) {
     }
     const profile=row.data.assistant;
     const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
+    const active=latest && !["done","cancelled"].includes(latest.phase);
+    const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
+    if(favorite?.reply){
+      const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
+      store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,contactDeadline(row,customer));
+      store.publish(row,"Khách quay lại","Đã xếp gửi phản hồi.");
+      store.save(row);return true;
+    }
     const welcome=profile==="marketing"?"Chào bạn! Đây là bảng hàng hiện có. ":
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
     const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
@@ -100,11 +110,15 @@ export function shopEvents(store,clock,desk=false) {
       store.publish(row,"Khách hỏi thông tin",info.length+automaticLabel.length<=2000 ? "Đã xếp gửi phản hồi." : "Cần rút gọn bảng hàng");
       store.save(row);return true;
     }
-    const active=latest && !["done","cancelled"].includes(latest.phase);
     if(!active && book.orders.length>=1000){
       if(isAcknowledgement(text)){store.save(row);return true;}
       const overflow=fullShiftOrder(store,row,customer,admitted);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
+      return true;
+    }
+    if(favorite?.items){
+      const o=repeatQuote(book,e,customer,latest?.customer,favorite);
+      emit(row,o,n,"Khách · "+o.id);
       return true;
     }
     if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {

@@ -6,6 +6,7 @@ import { paymentSettings,previewTransfer } from "./zalo-payment.mjs";
 export { shopSettings } from "./commercial/zalo-shop-settings.mjs";
 import { createZaloOwnerDiscovery } from "../../server/zalo-owner-discovery.ts";
 import { createZaloOfficialWebhookClient, normalizedOfficialText, sendZaloPrivateText, zaloPairingEnabled } from "../../server/zalo-official.ts";
+import {forgetItems} from "./zalo-favorites.mjs";
 import { withdrawsPermission } from "./zalo-shop-consent.mjs";
 import { newOrderBook, normalizeOrderText, used } from "../../shared/zalo-orders.ts";
 import { Fault } from "./fault.mjs";
@@ -319,7 +320,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       const active=permitted && meta.phase==="active" && phase==="active";
       if(permitted && !active && meta.phase!=="paused" && phase!=="paused")return false;
       if(e.timestamp<meta.since || e.timestamp<clock()-900000 || e.timestamp>clock()+60000)return false;
-      if(!active && !withdrawsPermission(normalizeOrderText(e.text)))return false;
+      if(!active && !withdrawsPermission(normalizeOrderText(e.text)) && !forgetItems(normalizeOrderText(e.text)))return false;
       if(store.replay(meta,e))return false;
       row??=current(owner);
       return batch.inbound(row,e,receivedAt);

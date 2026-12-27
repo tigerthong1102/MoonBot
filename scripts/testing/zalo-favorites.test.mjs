@@ -1,0 +1,149 @@
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {shopFixture} from "./zalo-shop-fixture.mjs";
+
+let test,now;
+const day=86400000;
+beforeEach(async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  now=Date.now();
+  test=await shopFixture();
+  test.f.settings.zaloShop.clock=()=>now;
+  test.f.settings.zaloInboxDesk=true;
+  await test.f.reopen();
+  await test.activate();
+});
+afterEach(async()=>{try{await test?.f.close();}finally{test=undefined;vi.unstubAllEnvs();}});
+
+async function say(text,buyer="buyer"){
+  const {event,hook,command}=test;
+  expect((await hook(event(buyer,text,{date:++now}))).status).toBe(200);
+  return command("sync");
+}
+async function complete(text="2 cơm gà tự lấy"){
+  const draft=await say(text);
+  const {id,revision}=draft.orders[0];
+  let row=await say("Chốt "+id+"-"+revision);
+  for(const step of ["ready","delivered"]){
+    const o=row.orders[0];
+    row=await test.command("step",{id,authority:row.authority,orderAt:o.at,orderRevision:o.revision,step},row);
+  }
+  expect(row.orders[0].phase).toBe("done");
+}
+const latest=(buyer="buyer")=>test.bot.sent.filter(t=>t.chat_id==="room-"+buyer).at(-1)?.text;
+async function shift(patch={}){
+  let row;
+  await vi.waitFor(async()=>{
+    row=await test.command("sync");
+    expect((row.queue.pending??0)+(row.queue.sending??0)).toBe(0);
+  });
+  const products=test.shop.products.map((p,i)=>i?p:{...p,...patch});
+  return test.command("newShift",{shop:{...test.shop,products},carryDebt:true,consent:true},row);
+}
+
+it("suggests frequent completed baskets across shifts without committing or copying the previous address or funds",async()=>{
+  await complete("2 cơm gà giao 12 Lê Lợi, Quận 1");
+  await complete();
+  await complete("1 cơm chay tự lấy");
+  await shift({price:50000});
+  await test.f.reopen();
+  const row=await say("Chào shop");
+  expect(row.orders).toHaveLength(0);
+  await vi.waitFor(()=>expect(latest()).toContain("100.000 ₫"));
+  expect(latest()).toContain("Bạn hay mua 2 × Cơm gà");
+  expect(latest()).not.toMatch(/Lê Lợi|Quận 1/);
+  await say("What did I order last time?");
+  await vi.waitFor(()=>expect(latest()).toContain("1 × Cơm chay"));
+  expect(latest()).toContain("35,000 VND");
+  const other=await say("Như cũ","different");
+  expect(other.orders).toHaveLength(0);
+  await vi.waitFor(()=>expect(latest("different")).toContain("chưa có đơn"));
+  const next=await say("Cho mình như cũ tự lấy");
+  expect(next.orders).toMatchObject([{id:"DH004",phase:"quote",total:100000,paid:0,address:"",pickup:true}]);
+  expect((await say("Như cũ")).orders).toHaveLength(1);
+  const totals=(await test.command("report",{period:"all"})).totals;
+  expect(totals.received).toBe(0);
+  expect(test.f.generations).toHaveLength(0);
+},30000);
+
+it.each([{limit:1},{name:"Cơm sườn"},{unit:"kg"}])("does not recreate an unavailable or changed product %o",async patch=>{
+  await complete();
+  await shift(patch);
+  const r=await say("Như cũ");
+  expect(r.orders).toEqual([]);
+  await vi.waitFor(()=>expect(latest()).toContain("không còn bán đủ"));
+});
+
+it("forgets default preferences on expiry and never learns from a cancelled quote",async()=>{
+  await say("1 cơm gà tự lấy");
+  await say("Hủy đơn");
+  expect((await say("Như cũ")).orders).toHaveLength(1);
+  await complete();
+  await shift();
+  now+=8*day;
+  expect((await say("Như cũ")).orders).toHaveLength(0);
+  await vi.waitFor(()=>expect(latest()).toContain("chưa có đơn"));
+});
+
+it.each(["Quên món","Dừng bot"])("supports an explicit 90 day preference and clears it with %s",async stop=>{
+  await complete();
+  await say("Nhớ món 90 ngày");
+  await shift();
+  now+=14*day;
+  await say("Gợi ý");
+  await vi.waitFor(()=>expect(latest()).toContain("90.000 ₫"));
+  await say(stop);
+  await test.f.reopen();
+  const row=await say("Như cũ");
+  expect(row.orders).toHaveLength(0);
+  await vi.waitFor(()=>expect(latest()).toContain("chưa có đơn"));
+  expect(test.f.generations).toHaveLength(0);
+});
+
+it("does not extend opt-in on each visit or reuse a previous address for delivery",async()=>{
+  await complete("2 cơm gà giao 12 Lê Lợi, Quận 1");
+  await say("Remember my orders for 90 days");
+  await shift();
+  now+=80*day;
+  const repeat=await say("Như lần trước");
+  expect(repeat.orders[0]).toMatchObject({phase:"missing",address:"",fee:15000,paid:0});
+  expect(repeat.orders[0].question).not.toContain("Lê Lợi");
+  await say("Hủy đơn");
+  now+=11*day;
+  await say("The usual");
+  await vi.waitFor(()=>expect(latest()).toContain("don’t have a completed order"));
+});
+
+it("rejects an invalid replacement catalog and does not treat a question or negation as a reorder",async()=>{
+  await complete();
+  await expect(shift({price:0})).rejects.toThrow("invalid_shop");
+  await shift();
+  const row=await say("Không lấy như cũ, đã chuyển khoản rồi?");
+  expect(row.orders).toHaveLength(0);
+  expect(row.tickets[0].topic).toBe("payment");
+  expect(test.f.generations).toHaveLength(0);
+});
+
+it("does not mistake an opt-out for an instruction or rebuild deleted suggestions in the same shift",async()=>{
+  await complete();
+  await say("Nhớ món 90 ngày");
+  await say("Quên món");
+  const row=await say("Như cũ");
+  expect(row.orders).toHaveLength(1);
+  expect(row.orders[0].phase).toBe("done");
+  await vi.waitFor(()=>expect(latest()).toContain("chưa có đơn"));
+});
+
+it("reuses quantities but still needs a fresh confirmation before preparing a repeat order",async()=>{
+  await complete();
+  await shift();
+  const r=await say("Cho mình đặt như cũ nhé");
+  expect(r.orders[0]).toMatchObject({phase:"missing",address:"",items:[{count:2,price:45000}]});
+  const p=await say("Tự lấy");
+  expect(p.orders[0]).toMatchObject({phase:"quote",pickup:true,total:90000});
+  const o=p.orders[0];
+  const next=await say("Chốt "+o.id+"-"+o.revision);
+  expect(next.orders[0].phase).toBe("kitchen");
+  expect(next.orders).toHaveLength(1);
+  expect(test.f.generations).toHaveLength(0);
+});

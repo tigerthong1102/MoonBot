@@ -9,6 +9,27 @@ automatic sales on the first approved catalog. Until then only the inbox
 is active. Explicit inbox-only connections retain their original permissions. A bot token
 and an OA grant have separate authorization flows.
 
+## Returning buyers
+
+Use only private events supplied by the official bot and still retained by
+the shop. The [Bot API](https://bot.zapps.me/docs/apis/getUpdates/) describes
+new updates. This integration does not import personal chats or fetch
+pre-connection history. A short reply can complete an open price or booking
+question without creating an order or confirming availability.
+
+A greeting can suggest a basket delivered at least twice. “Như cũ” chooses
+the most frequent recent basket. “Như lần trước” chooses the latest one.
+Check every unit, price and remaining quantity in the current catalog. A
+repeat creates at most a draft, without copying addresses, payment or notes.
+It still needs the customer's new confirmation before dispatch.
+
+Keep at most 12 completed baskets of up to 12 lines in a separate encrypted
+record per shop and customer. The default deadline is the existing seven-day
+permission. “Nhớ món 90 ngày” or “Remember my orders for 90 days” opts in to
+a fixed 90-day preference window without extending chat access. “Quên món”,
+“Forget my orders” or withdrawal deletes the preference. Disconnection
+removes private records with the endpoint. The financial journal stays separate.
+
 ## Shared service
 
 - Deploy tenants.mjs with wrangler.shops.json and a private 32-byte base64

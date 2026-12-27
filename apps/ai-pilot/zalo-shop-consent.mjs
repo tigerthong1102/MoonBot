@@ -1,8 +1,9 @@
+import {forgetItems} from "./zalo-favorites.mjs";
 import {randomBytes} from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 
 const lifetime=7*86400000;
-const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin nhắn và thông tin giao nhận dùng để xử lý đơn, có thể chuyển cho bếp hoặc nơi giao hàng đã ghép. Liên hệ và chat được dọn sau 7 ngày. Sổ hàng và tiền lưu lâu dài. Không gửi mật khẩu, OTP hoặc nội dung trái phép. Nhắn “Đồng ý” nếu bạn cho phép xử lý, sau đó gửi yêu cầu. Nhắn “Dừng bot” để rút lại.";
+const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin nhắn và thông tin giao nhận dùng để xử lý đơn, có thể chuyển cho bếp hoặc nơi giao hàng đã ghép. Liên hệ và chat được dọn sau 7 ngày. Sổ hàng và tiền lưu lâu dài. Trong 7 ngày, mình có thể gợi ý từ đơn đã giao. Muốn nhớ mặt hàng và số lượng lâu hơn, nhắn “Nhớ món 90 ngày”. Xóa gợi ý bằng “Quên món”. Không gửi mật khẩu, OTP hoặc nội dung trái phép. Nhắn “Đồng ý” nếu bạn cho phép xử lý, sau đó gửi yêu cầu. Nhắn “Dừng bot” để rút lại.";
 export function englishRequest(text){
   return /^(?:hi|hello|hey|i|we|what|please|can|how|do|could|price|thank|thanks|appointment|booking|is|are|when|where|refund|my|payment|help|need|would)\b/i.test(text.trim());
 }
@@ -46,10 +47,22 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   const accept=!!prefilled || (agreeing && (!code || tied) &&
     store.acknowledged(row,privacy,"customer",e.conversationId,cutoff));
   const refuse=withdrawsPermission(normalized);
-  if(grant && e.timestamp<grant.eventTime && !tied)return false;
+  const forget=forgetItems(normalized.replace(/^dong y cho bot xu ly don\s*:\s*/u,""));
+  if(forget || refuse){
+    store.favorites.forget(row,customer);
+    store.cancelPending(row,"favorites-"+key.slice(0,16));
+    if(forget){
+      if(grant)grant.eventTime=Math.max(grant.eventTime,e.timestamp);
+      if(grant?.state==="allowed" && row.phase==="active")store.enqueue(row,privacy,"customer",e.conversationId,
+        normalized.includes("forget")?"Your saved suggestions have been cleared.":"Đã xóa gợi ý của bạn.",undefined,grant.expires);
+      store.save(row);
+      return false;
+    }
+  }
+  if(grant && e.timestamp<grant.eventTime && !tied && !refuse)return false;
   if(!grant && Object.keys(grants).length>=5000)return false;
   if(refuse) {
-    grants[key]={state:"stopped",at:now,eventTime:e.timestamp,expires:now+lifetime};
+    grants[key]={state:"stopped",at:now,eventTime:Math.max(e.timestamp,grant?.eventTime??0),expires:now+lifetime};
     store.cancelCustomer(row,e.conversationId);
     store.inbox.forget(row,customer);
     const orders=row.data.book.orders.filter(o=>o.sender===customer);
@@ -91,7 +104,7 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   if(grant)store.cancelPending(row,privacy);
   const english=englishRequest(e.text);
   const shopNotice=english
-    ?"The shop uses StartupBot for automated orders. Order and delivery details may be shared with its linked kitchen or courier. Chats and contacts expire after 7 days. Sales and payment records are kept long term. Never send passwords, codes or illegal content. Reply “I agree”, then send your request. Send “Stop bot” to withdraw."
+    ?"The shop uses StartupBot for automated orders. Order and delivery details may be shared with its linked kitchen or courier. Chats and contacts expire after 7 days. Sales and payment records are kept long term. I can suggest past purchases during the 7-day chat window. Send “Remember my orders for 90 days” to keep items and quantities for longer or “Forget my orders” to erase suggestions. Never send passwords, codes or illegal content. Reply “I agree”, then send your request. Send “Stop bot” to withdraw."
     :notice;
   const intro=sales?shopNotice:english
     ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."

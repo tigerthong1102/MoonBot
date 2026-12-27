@@ -122,7 +122,7 @@ fun NativeDraftBlockCard(
                 style = MaterialTheme.typography.labelSmall)
             if (writable) {
                 OutlinedTextField(
-                    value = text, onValueChange = { edit = edit.copy(text = it, awaitingConfirmation = false); copied = false },
+                    value = text, onValueChange = { edit = edit.copy(text = it, awaitingConfirmation = false, hasConflict = edit.hasConflict && it != edit.saved); copied = false },
                     label = { Text(stringResource(R.string.draft_block_title)) },
                     enabled = !saving, minLines = 4, maxLines = 8,
                     modifier = Modifier.fillMaxWidth().testTag("native-draft-block-text"),
@@ -132,7 +132,7 @@ fun NativeDraftBlockCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (writable && text != edit.saved) {
-                    Button(enabled = valid && !saving && !edit.awaitingConfirmation, onClick = {
+                    Button(enabled = valid && !saving && !edit.awaitingConfirmation && !edit.hasConflict && block.editedAt == edit.editedAt, onClick = {
                         val submitted = text
                         val baseline = edit
                         edit = edit.beginSave()
@@ -173,7 +173,10 @@ fun NativeDraftBlockCard(
                     }
                 }
             }
-            if (edit.awaitingConfirmation) Text(stringResource(R.string.ui_pending), style = MaterialTheme.typography.bodySmall)
+            if (writable && edit.hasConflict) {
+                Text(stringResource(R.string.draft_block_edited), style = MaterialTheme.typography.labelSmall)
+                SelectionContainer { Text(edit.saved) }
+            } else if (edit.awaitingConfirmation) Text(stringResource(R.string.ui_pending), style = MaterialTheme.typography.bodySmall)
             else if (failed) Text(stringResource(R.string.draft_block_save_failed),
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

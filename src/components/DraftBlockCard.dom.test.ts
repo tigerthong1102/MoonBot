@@ -6,10 +6,11 @@ import { setLocale } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 
 const posted = vi.hoisted(() => [] as Array<{ path: string; body: unknown }>);
+const tags = vi.hoisted(() => [] as Array<string | null>);
 const composed = vi.hoisted(() => [] as Array<{ id: string; text: string }>);
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
-  api: async (path: string, init?: { body?: string }) => { posted.push({ path, body: JSON.parse(init?.body ?? "null") }); return { ok: true }; },
+  api: async (path: string, init?: { body?: string; headers?: HeadersInit }) => { tags.push(new Headers(init?.headers).get("If-Match")); posted.push({ path, body: JSON.parse(init?.body ?? "null") }); return { ok: true }; },
 }));
 vi.mock("@/lib/drafts", async (original) => ({
   ...await original<typeof import("@/lib/drafts")>(),
@@ -25,7 +26,7 @@ let container: HTMLDivElement, root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
-  posted.length = 0;
+  posted.length = tags.length = 0;
   composed.length = 0;
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });
@@ -57,7 +58,24 @@ describe("the draft block", () => {
     await act(async () => { type(container.querySelector("textarea")!, "We shipped it today."); });
     expect(buttons()).toEqual(["Save", "Cancel", "Copy", "Use in message"]);
     await click("Save");
+    expect(tags).toEqual(['"draft-0"']);
     expect(posted).toEqual([{ path: "/api/draft-block", body: { threadId: "t1", messageId: "m1", text: "We shipped it today." } }]);
+  });
+
+  it("preserves both versions and requires cancel or reconciliation after a remote save", async () => {
+    await shown();
+    const field = container.querySelector("textarea")!;
+    await act(async () => { type(field, "Local"); });
+    await shown({ ...block, draftBlock: { ...block.draftBlock!, text: "Phone", editedAt: 17 } });
+    await click("Save");
+    expect(posted).toEqual([]);
+    expect(field.value).toBe("Local");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Phone");
+    await click("Cancel");
+    expect(field.value).toBe("Phone");
+    await act(async () => { type(field, "Reconciled"); });
+    await click("Save");
+    expect(tags).toEqual(['"draft-17"']);
   });
 
   it("puts the edited text in the message box", async () => {

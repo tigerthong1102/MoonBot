@@ -1813,48 +1813,37 @@ class Session(
         return if (winner == null) routes else listOf(winner) + routes.filterNot { it.url == winner.url }
     }
 
-    fun updateAddress(text: String): Boolean {
-        val parsed = Connection.parse(text) ?: return false
-        val current = _connection.value ?: return false
+    private fun addressChange(text: String): Pair<Connection, CompanionEndpoint>? {
+        val current = _connection.value ?: return null
+        val parsed = Connection.parse(text) ?: return null
         val endpoint = parsed.activeEndpoint
             ?: CompanionEndpoint.direct(parsed.host, parsed.port, priority = 0)
-            ?: return false
-        val updated = current.resettingRoutePolicy(endpoint)
-        scope.launch {
-            gate.withLock {
-                synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
-                persistActiveConnectionLocked(updated)
-                rotation = CandidateRotation(liveRoutes(updated, endpoint))
-                val activeToken = token
-                if (activeToken != null) {
-                    client = clientFactory(updated, activeToken)
-                }
-                restartStreamLocked()
-            }
-        }
+            ?: return null
+        if (current.isMobileAccount && (current.baseUrl == null || current.baseUrl != endpoint.baseUrl)) return null
+        return current to endpoint
+    }
+
+    private suspend fun applyAddressChange(change: Pair<Connection, CompanionEndpoint>): Boolean = gate.withLock {
+        val (current, endpoint) = change
+        if (_connection.value !== current) return@withLock false
+        val updated = if (current.isMobileAccount) current else current.resettingRoutePolicy(endpoint)
+        synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
+        persistActiveConnectionLocked(updated)
+        rotation = CandidateRotation(liveRoutes(updated, if (current.isMobileAccount) current.activeEndpoint else endpoint))
+        token?.let { client = clientFactory(updated, it) }
+        restartStreamLocked()
+        true
+    }
+
+    fun updateAddress(text: String): Boolean {
+        val change = addressChange(text) ?: return false
+        scope.launch { applyAddressChange(change) }
         return true
     }
 
     suspend fun updateAddressAndAwait(text: String): Boolean {
-        val parsed = Connection.parse(text) ?: return false
-        val current = _connection.value ?: return false
-        val endpoint = parsed.activeEndpoint
-            ?: CompanionEndpoint.direct(parsed.host, parsed.port, priority = 0)
-            ?: return false
-        val updated = current.resettingRoutePolicy(endpoint)
-        gate.withLock {
-            synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
-            persistActiveConnectionLocked(updated)
-            rotation = CandidateRotation(liveRoutes(updated, endpoint))
-            val activeToken = token
-            if (activeToken != null) {
-                client = clientFactory(updated, activeToken)
-            }
-            restartStreamLocked()
-        }
-        return true
+        return applyAddressChange(addressChange(text) ?: return false)
     }
-
 
     suspend fun send(text: String, to: Chat): Boolean = send(text, emptyList(), to)
 
@@ -2371,8 +2360,15 @@ class Session(
         _state.update { state -> bots.fold(state) { current, bot -> current.apply(Frame.Bot(bot)) } }
     }) { it.assignSection(name, botIds) }
 
-    suspend fun interrupt(bot: Bot) {
-        val turn = bot.tasks?.firstOrNull { it.threadId == bot.threadId }?.mobileTurnId
+    suspend fun steerQueued(queueId: String, bot: Bot, epoch: Long) {
+        if (epoch != clientEpoch.value || connection.value?.isMobileAccount != false ||
+            state.value.pendingQueued[bot.threadId].orEmpty().none { it.queueId == queueId }) return
+        perform { it.steerQueued(queueId, bot.id, bot.threadId) }
+    }
+
+    suspend fun interrupt(bot: Bot, observedTurn: String? = null) {
+        val turn = bot.tasks?.firstOrNull { it.threadId == bot.threadId }?.mobileTurnId ?: observedTurn
+        if (turn == null && (state.value.liveTurns.containsKey(bot.threadId) || !state.value.pendingQueued[bot.threadId].isNullOrEmpty())) return
         perform { it.interrupt(bot.id, bot.threadId, turn) }
     }
 
@@ -3239,7 +3235,7 @@ class Session(
             card.botId == botId && (!startingWrite || card.canAdvanceRevision)
     }
 
-    suspend fun saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope): DraftBlockSaveReceipt? {
+    suspend fun saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope, baseEditedAt: Double? = null): DraftBlockSaveReceipt? {
         val id = scope.connectionId ?: return null
         val stream = scope.streamEpoch ?: return null
         if (!DraftBlockCardData.accepts(text) || !permitsDraftEdit(threadId, messageId, botId)) return null
@@ -3247,7 +3243,7 @@ class Session(
         val receipt = pairedInventoryRead(id, scope.epoch, stream, {
             it?.isMobileAccount == false && permitsDraftEdit(threadId, messageId, botId, startingWrite = false)
         }) { origin, confirm ->
-            origin.saveDraftBlock(threadId, messageId, text) {
+            origin.saveDraftBlock(threadId, messageId, text, baseEditedAt) {
                 confirm()
                 if (!permitsDraftEdit(threadId, messageId, botId)) throw CancellationException("Draft changed")
             }

@@ -30,6 +30,8 @@ data class CompanionState(
     val cursor: String? = null,
     val notifications: List<NotificationFrame> = emptyList(),
     val streaming: Map<String, String> = emptyMap(),
+    val liveTurns: Map<String, String> = emptyMap(),
+    val planOnly: Boolean = false,
     val reasoning: Map<String, String> = emptyMap(),
     val clearRevisions: Map<String, Long> = emptyMap(),
     val activeLeafIds: Map<String, String?> = emptyMap(),
@@ -187,6 +189,7 @@ data class CompanionState(
         }
         return copy(
             bots = fleet.bots,
+            planOnly = fleet.planOnly,
             rooms = fleet.groups,
             messages = hydratedMessages,
             hasMore = hydratedHasMore,
@@ -412,7 +415,7 @@ data class CompanionState(
         pendingQueued.keys.toList().fold(this) { state, threadId -> state.reconcileQueued(threadId) }
 
     fun resetCursor(cursor: String, replayMobileText: Boolean = false): CompanionState =
-        copy(cursor = cursor, streaming = if (replayMobileText) emptyMap() else streaming)
+        copy(cursor = cursor, liveTurns = emptyMap(), streaming = if (replayMobileText) emptyMap() else streaming)
 
     fun advance(seq: Int?): CompanionState {
         val current = cursor ?: return this
@@ -557,7 +560,11 @@ data class CompanionState(
         if (event.mobileTurnId != null && botForThread(event.threadId)?.tasks.orEmpty().none {
                 it.threadId == event.threadId && it.mobileTurnId == event.mobileTurnId
             }) return this
+        val live = liveTurns[event.threadId]
+        if (event.type != "turn.started" && live != null && event.turnId != null && live != event.turnId) return this
         return when (event.type) {
+            "turn.started" -> copy(liveTurns = if (event.turnId == null) liveTurns - event.threadId
+                else liveTurns + (event.threadId to event.turnId))
             "content.delta" -> {
                 val delta = event.delta
                 if (delta.isNullOrEmpty()) {
@@ -574,7 +581,7 @@ data class CompanionState(
                     }
                 }
             }
-            "turn.completed", "turn.failed", "turn.aborted" -> clearStream(event.threadId)
+            "turn.completed", "turn.failed", "turn.aborted" -> clearStream(event.threadId).copy(liveTurns = liveTurns - event.threadId)
             else -> this
         }
     }

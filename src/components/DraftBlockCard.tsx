@@ -13,22 +13,26 @@ export function DraftBlockCard({ botId, threadId, message, viewOnly }: { botId: 
   const block = message.draftBlock!;
   const [text, setText] = useState(block.text);
   // A save from another client (or this one) moves the saved text: an edit not started yet follows it.
-  const [saved, setSaved] = useState(block.text);
-  if (saved !== block.text) {
-    setSaved(block.text);
-    if (text === saved) setText(block.text);
+  const [base, setBase] = useState(block);
+  const changed = text !== block.text;
+  const advanced = base.editedAt !== block.editedAt || base.text !== block.text;
+  if (advanced && (!changed || text === base.text)) {
+    setBase(block);
+    setText(block.text);
   }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { state: copied, copy } = useCopyFeedback(text);
   const live = !viewOnly && Boolean(threadId);
-  const changed = text !== block.text;
-
   const save = async () => {
+    if (saving || advanced) return;
     setSaving(true);
     setError(null);
     try {
-      await api(DRAFT_BLOCK_PATH, { method: "POST", body: JSON.stringify({ threadId, messageId: message.id, text }) });
+      await api(DRAFT_BLOCK_PATH, {
+        method: "POST", headers: { "content-type": "application/json", "If-Match": `"draft-${base.editedAt ?? 0}"` },
+        body: JSON.stringify({ threadId, messageId: message.id, text }),
+      });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -52,8 +56,8 @@ export function DraftBlockCard({ botId, threadId, message, viewOnly }: { botId: 
       <div className="flex flex-wrap gap-2">
         {live && changed && (
           <>
-            <button type="button" disabled={saving || !text.trim()} onClick={() => void save()} className={`${button} ui-button-primary`}>{t(saving ? "common.saving" : "common.save")}</button>
-            <button type="button" disabled={saving} onClick={() => { setText(block.text); setError(null); }} className={button}>{t("common.cancel")}</button>
+            <button type="button" disabled={saving || advanced || !text.trim()} onClick={() => void save()} className={`${button} ui-button-primary`}>{t(saving ? "common.saving" : "common.save")}</button>
+            <button type="button" disabled={saving} onClick={() => { setBase(block); setText(block.text); setError(null); }} className={button}>{t("common.cancel")}</button>
           </>
         )}
         <button type="button" onClick={copy} className={button}>
@@ -66,6 +70,12 @@ export function DraftBlockCard({ botId, threadId, message, viewOnly }: { botId: 
           }}>{t("chat.draftBlock.useInMessage")}</button>
         )}
       </div>
+      {live && advanced && (
+        <div role="alert" className="text-[13px] text-ink-secondary">
+          {t("chat.draftBlock.edited")}
+          <p dir="auto" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{block.text}</p>
+        </div>
+      )}
       {error && <p role="alert" dir="auto" className="text-[13px] text-danger">{error}</p>}
     </div>
   );

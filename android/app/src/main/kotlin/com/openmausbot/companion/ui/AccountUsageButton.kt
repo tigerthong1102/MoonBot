@@ -45,12 +45,12 @@ internal fun usageAmount(micros: Long, locale: Locale): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AccountUsageButton(session: Session, connectionId: String) {
+internal fun AccountUsageButton(session: Session, connectionId: String, label: String = stringResource(R.string.usage_title)) {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var open by remember(connectionId, epoch) { mutableStateOf(false) }
-    SettingsButton(stringResource(R.string.usage_title)) { open = true }
+    SettingsButton(label) { open = true }
     if (!open) return
     DisposableEffect(lifecycle, epoch, connectionId) {
         val observer = LifecycleEventObserver { _, event ->

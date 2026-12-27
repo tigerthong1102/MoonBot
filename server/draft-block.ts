@@ -59,6 +59,10 @@ export function createDraftBlockRoutes(deps: DraftBlockRouteDeps): RouteHandler 
       ? deps.store.messagesFor(threadId).find((message) => message.id === messageId)?.draftBlock
       : undefined;
     if (!block || !deps.mayChat(auth, block.botId)) return json(res, 404, userError("serverError.draftBlock.notHere"));
+    const expected = req.headers["if-match"];
+    if (expected !== undefined && expected !== `"draft-${block.editedAt ?? 0}"`) {
+      return json(res, 412, { error: "Draft changed. Copy your edits before reloading." });
+    }
     const editedAt = Math.max((deps.now ?? Date.now)(), (block.editedAt ?? -Infinity) + 1);
     if (!Number.isSafeInteger(editedAt) || editedAt <= 0) return json(res, 409, userError("serverError.draftBlock.notHere"));
     const next: DraftBlockCardData = { ...block, text: redactSecretsInText(text), editedAt };

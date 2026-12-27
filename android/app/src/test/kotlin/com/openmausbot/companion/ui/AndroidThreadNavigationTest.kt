@@ -266,7 +266,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Balance and usage").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Next credit expires").assertExists()
-        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(requireNotNull(scene.session.connection.value?.baseUrl).toString())) }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
         assertEquals("thread-fixture", scene.session.connection.value?.id)
@@ -540,7 +540,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Scheduled AI").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instruction for the AI").performTextInput("alice private instruction")
-        compose.runOnIdle {assertTrue(scene.session.updateAddress(server.url("/").toString()))}
+        compose.runOnIdle {assertTrue(scene.session.updateAddress(requireNotNull(scene.session.connection.value?.baseUrl).toString()))}
         compose.waitUntil(10000) {replacing.isCompleted}
         compose.runOnIdle {resume.complete(Unit)}
         compose.waitUntil(10000) { compose.onAllNodesWithText("alice private instruction").fetchSemanticsNodes().isEmpty() }
@@ -778,7 +778,7 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
         removeMorning()
         assertFalse(replacing.isCompleted)
-        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(requireNotNull(scene.session.connection.value?.baseUrl).toString())) }
         compose.waitUntil(5_000) { replacing.isCompleted }
         compose.mainClock.advanceTimeBy(10_100)
         compose.runOnIdle { resume.complete(Unit) }

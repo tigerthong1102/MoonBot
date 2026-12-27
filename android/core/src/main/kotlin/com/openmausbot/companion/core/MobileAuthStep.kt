@@ -16,12 +16,12 @@ enum class MobileAuthFailure(val fallbackMessage: String) {
 class MobileAuthError(status: Int, val reason: MobileAuthFailure) : APIError.Status(status, reason.fallbackMessage)
 
 internal enum class MobileAuthStep {
-    REQUEST_CODE, VERIFY_CODE;
+    START_DEVICE, REQUEST_CODE, VERIFY_CODE;
 
     fun error(status: Int, body: ByteArray = byteArrayOf()): MobileAuthError {
         val reason = when {
             status == 429 -> MobileAuthFailure.RATE_LIMITED
-            status in 500..599 -> MobileAuthFailure.UNAVAILABLE
+            this == START_DEVICE || status in 500..599 -> MobileAuthFailure.UNAVAILABLE
             this == VERIFY_CODE && status == 401 -> MobileAuthFailure.UNVERIFIED_CODE
             this == REQUEST_CODE && status == 403 -> {
                 val detail = try {

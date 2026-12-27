@@ -887,6 +887,11 @@ class CompanionClient(
             makeRequest("POST", "/api/groups/${segment(groupId)}/messages", body = jsonBody("text" to text, "threadId" to threadId)),
         )
 
+    suspend fun steerQueued(queueId: String, botId: String, threadId: String) {
+        if (!isSafeRouteId(queueId) || threadId.isBlank()) throw APIError.BadUrl
+        sendUnit(makeRequest("POST", "/api/bots/${safeRouteId(botId)}/queue/$queueId/steer", body = jsonBody("threadId" to threadId)))
+    }
+
     suspend fun cancelQueued(queueId: String, to: MessageDestination): Boolean {
         if (!isSafeRouteId(queueId)) throw APIError.BadUrl
         val route = when (to) {
@@ -991,11 +996,11 @@ class CompanionClient(
             body = jsonBody("emoji" to emoji),
         )).message
 
-    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String, beforeDispatch: suspend () -> Unit = {}): DraftBlockSaveReceipt =
+    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String, baseEditedAt: Double? = null, beforeDispatch: suspend () -> Unit = {}): DraftBlockSaveReceipt =
         DraftBlockSaveReceipt.decode(send(makeRequest(
             "POST", "/api/draft-block",
             body = jsonBody("threadId" to threadId, "messageId" to messageId, "text" to text),
-        ), beforeDispatch = beforeDispatch))
+        ).newBuilder().header("If-Match", "\"draft-${baseEditedAt?.toLong() ?: 0L}\"").build(), beforeDispatch = beforeDispatch))
 
     suspend fun edit(
         botId: String,
@@ -1523,11 +1528,11 @@ class CompanionClient(
     }
 
     suspend fun mobileSecurityURL(): String = send<MobileIssuer>(
-        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.START_DEVICE,
     ).accountURL()
 
     suspend fun startMobileDevice(email: String): MobileDevice = send<MobileDevice>(
-        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.START_DEVICE,
     ).also { it.browserURL() }
 
     suspend fun pollMobileDevice(device: MobileDevice, email: String, allowDrafts: Boolean): MobileLogin? {

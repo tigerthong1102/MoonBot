@@ -24,7 +24,7 @@ function memoryStore(): AgentCardStore & { rows: Message[] } {
 function request(body: unknown) {
   const sent: { status?: number; body?: unknown } = {};
   const res = Object.assign(new EventEmitter(), { writableFinished: false, writableEnded: false, destroyed: false });
-  const context = { req: {} as RouteContext["req"], res: res as unknown as RouteContext["res"], url: new URL("http://x/api/draft-block"), path: "/api/draft-block", method: "POST", auth,
+  const context = { req: { headers: {} } as RouteContext["req"], res: res as unknown as RouteContext["res"], url: new URL("http://x/api/draft-block"), path: "/api/draft-block", method: "POST", auth,
     json: ((_res: unknown, status: number, value: unknown) => { sent.status = status; sent.body = value; }) as unknown as RouteContext["json"],
     readBody: (async () => body) as unknown as RouteContext["readBody"] } as RouteContext;
   return { context, sent };
@@ -58,6 +58,25 @@ describe("saving a draft block", () => {
     const route = createDraftBlockRoutes({ store, sees: () => true, inRoom: () => false, mayChat: () => true, now: () => 42, ...over });
     return { store, route };
   };
+
+  it("rejects an iPhone save based on an obsolete revision without overwriting the desktop", async () => {
+    const { store, route } = setup();
+    const save = async (text: string, etag: string) => {
+      const { context, sent } = request({ threadId: "t1", messageId: "m1", text });
+      context.req.headers = { "if-match": etag };
+      await route(context);
+      return sent;
+    };
+    expect((await save("Desktop", '"draft-0"')).status).toBe(200);
+    for (const tag of ['"draft-0"', '"draft-41"', '*', '']) {
+      const stale = await save("Phone", tag);
+      expect(stale.status).toBe(412);
+      expect(JSON.stringify(stale.body)).not.toContain("Desktop");
+      expect(store.rows[0]!.draftBlock).toMatchObject({ text: "Desktop", editedAt: 42 });
+    }
+    expect((await save("Merged", '"draft-42"')).status).toBe(200);
+    expect(store.rows[0]!.draftBlock).toMatchObject({ text: "Merged", editedAt: 43 });
+  });
 
   it("accepts the last safe revision once and refuses overflow before writing", async () => {
     const { store, route } = setup();

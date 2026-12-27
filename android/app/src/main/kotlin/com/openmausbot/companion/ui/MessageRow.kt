@@ -185,7 +185,7 @@ fun MessageRow(
                             { text -> if (scope.connectionId?.let { id -> scope.streamEpoch?.let { session.isCurrentPairedReadScope(id, scope.epoch, it) } } == true &&
                                 session.permitsDraftEdit(chat.threadId, message.id, draft.botId)) insert(text) }
                         },
-                        save = { session.saveDraftBlock(chat.threadId, message.id, draft.botId, it, scope) },
+                        save = { session.saveDraftBlock(chat.threadId, message.id, draft.botId, it, scope, draft.editedAt) },
                     )
                 }
             } else {

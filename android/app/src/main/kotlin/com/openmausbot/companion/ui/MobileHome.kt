@@ -82,6 +82,8 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                        homeSelected: () -> Boolean) {
     val session = LocalCompanion.current.session
     val chief = state.bots.homeChief()
+    val connection by session.connection.collectAsState()
+    val planConnection = connection?.takeIf { it.isMobileAccount && state.planOnly }
     var search by remember { mutableStateOf(false) }
     val active = if (tab == HubTab.HOME && owner == null) HubTab.AGENTS else tab
     BackHandler(enabled = active != HubTab.HOME && (owner != null || active == HubTab.CONNECT)) {
@@ -91,6 +93,9 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 active == HubTab.CONNECT -> MobileConnectScreen(navigator)
+                planConnection != null -> Box(Modifier.align(Alignment.Center)) {
+                    AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat))
+                }
                 active == HubTab.HOME && owner != null && chief != null -> key(owner) {
                     val chat = Chat.BotChat(chief)
                     val holder = drafts.forOwner(generation, owner, state.clearRevisions)

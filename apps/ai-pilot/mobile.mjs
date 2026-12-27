@@ -557,7 +557,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.
-        if (path === "/api/bots") return json(200, { bots: [], groups: [], ...shop?.capability(owner) });
+        if (path === "/api/bots") return json(200, { bots: [], groups: [], planOnly: true, ...shop?.capability(owner) });
         if (path === "/api/instances") return json(200, { instances: [] });
         if (path === "/api/account-usage") return json(200, {
           account: owner, unit: "microUSD", ...planUsage(owner,req.headers["x-startupbot-usage"] === "models-v1"),

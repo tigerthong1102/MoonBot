@@ -181,6 +181,7 @@ struct MobileChiefAvatarSection: View {
                         guard session.status == .live, session.clientRevision == opened.revision,
                               session.chiefAvatarIdentity(for: bot) == opened.identity else { return }
                         preferences.choose(id, for: opened.identity)
+                        session.saveIcon(home: false, value: id)
                     }
                 }
 
@@ -188,12 +189,82 @@ struct MobileChiefAvatarSection: View {
                     Button("Default") {
                         guard session.status == .live, session.chiefAvatarIdentity(for: bot) == identity else { return }
                         preferences.choose(nil, for: identity)
+                        session.saveIcon(home: false, value: "")
                     }
                 }
             } header: {
-                Text("Avatar on this device", tableName: "ChiefAvatar")
+                Text(verbatim: AnimalCatalog.title(AppLanguage.currentLocale))
+                if session.iconSync.failed { Label("Offline", systemImage: "icloud.slash") }
             }
             .onChange(of: session.clientRevision) { _, _ in target = nil }
+        }
+    }
+}
+
+struct AccountIconSync {
+    var snapshot: CompanionClient.AccountAppearance?
+    var home = ""
+    var failed = false
+    var saving = false
+    var pending: [String: String] = [:]
+    var read = UUID()
+}
+
+extension Session {
+    // Never export existing device preferences, device region or installation seed.
+    // Only a deliberate edit on the signed-in account can write to its record.
+    private func applyIcons(_ snapshot: CompanionClient.AccountAppearance) {
+        if iconSync.snapshot != snapshot { iconSync.snapshot = snapshot }
+        if iconSync.pending["home"] == nil, iconSync.home != snapshot.home,
+           snapshot.home.isEmpty || RegionalHomeCatalog.bundled.designs.contains(where: { $0.id == snapshot.home }) {
+            iconSync.home = snapshot.home
+        }
+        guard !snapshot.mascotRevision.isEmpty, iconSync.pending["mascot"] == nil,
+              let bot = homeChief, let identity = chiefAvatarIdentity(for: bot) else { return }
+        let preferences = ChiefAvatarPreferences.shared
+        let body: String? = snapshot.mascot.isEmpty ? nil : snapshot.mascot
+        if preferences.choice(for: identity) != body { preferences.choose(body, for: identity) }
+    }
+
+    func refreshIcons() async {
+        let revision = clientRevision
+        guard status == .live, !iconSync.saving, let client = try? reviewClient(revision) else { return }
+        let read = iconSync.read
+        guard let result = try? await client.readAppearance(), !Task.isCancelled,
+              clientRevision == revision, status == .live, read == iconSync.read, !iconSync.saving else { return }
+        applyIcons(result)
+    }
+
+    func saveIcon(home: Bool, value: String) {
+        guard isMobileAccount else { return }
+        if home { iconSync.home = value }
+        iconSync.pending[home ? "home" : "mascot"] = value
+        guard !iconSync.saving else { return }
+        iconSync.read = UUID()
+        iconSync.saving = true
+        let revision = clientRevision
+        Task {
+            defer { if revision == clientRevision { iconSync.saving = false } }
+            while revision == clientRevision, let (field, selected) = iconSync.pending.first {
+                iconSync.pending[field] = nil
+                do {
+                    let client = try reviewClient(revision)
+                    guard status == .live else { throw CancellationError() }
+                    let snapshot: CompanionClient.AccountAppearance
+                    if let cached = iconSync.snapshot { snapshot = cached }
+                    else { snapshot = try await client.readAppearance() }
+                    guard revision == clientRevision, status == .live else { throw CancellationError() }
+                    let saved = try await client.saveAppearance(snapshot, home: field == "home", value: selected)
+                    guard revision == clientRevision, saved.owner == snapshot.owner else { return }
+                    iconSync.failed = false
+                    applyIcons(saved)
+                } catch {
+                    guard revision == clientRevision else { return }
+                    iconSync.failed = true
+                    if let client = try? reviewClient(revision), let fresh = try? await client.readAppearance(),
+                       revision == clientRevision { applyIcons(fresh) }
+                }
+            }
         }
     }
 }

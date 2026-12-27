@@ -1114,6 +1114,22 @@ public struct CompanionClient: Sendable {
         }
     }
 
+    public struct AccountAppearance: Decodable, Sendable, Equatable {
+        public let owner, home, mascot, homeRevision, mascotRevision: String
+    }
+
+    public func readAppearance() async throws -> AccountAppearance {
+        try await send(makeRequest("POST", "/api/discovery", body: ["action": "appearance.read"]),
+                       as: AccountAppearance.self)
+    }
+
+    public func saveAppearance(_ snapshot: AccountAppearance, home: Bool, value: String) async throws -> AccountAppearance {
+        let body = ["action": "appearance.save", "owner": snapshot.owner,
+                    "field": home ? "home" : "mascot", "value": value,
+                    "revision": home ? snapshot.homeRevision : snapshot.mascotRevision]
+        return try await send(makeRequest("POST", "/api/discovery", body: body), as: AccountAppearance.self)
+    }
+
     public func updates(language: String) async throws -> Updates {
         let body = ["action": "read", "lang": language, "region": "auto"]
         return try await send(makeRequest("POST", "/api/discovery", body: body), as: Updates.self)

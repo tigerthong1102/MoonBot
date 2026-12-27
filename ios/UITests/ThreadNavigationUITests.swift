@@ -520,45 +520,27 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTAssertTrue(avatar.waitForExistence(timeout: 6))
             XCTAssertTrue(tab.isHittable)
         }
-        func signature() throws -> [UInt8] {
-            let raw = try XCTUnwrap(tab.screenshot().image.cgImage)
-            let w = CGFloat(raw.width), h = CGFloat(raw.height), size = min(w * 0.55, h * 0.5)
-            let box = CGRect(x: (w - size) / 2, y: h * 0.08, width: size, height: size).integral
-            let image = try XCTUnwrap(raw.cropping(to: box))
-            var bytes = [UInt8](repeating: 0, count: 24 * 24 * 4)
-            try bytes.withUnsafeMutableBytes { storage in
-                let ctx = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 24, height: 24,
-                    bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                ctx.interpolationQuality = .high
-                ctx.draw(image, in: CGRect(x: 0, y: 0, width: 24, height: 24))
-            }
-            return bytes.enumerated().compactMap { i, component in i % 4 == 3 ? nil : component }
-        }
-        func distance(_ a: [UInt8], _ b: [UInt8]) -> Double {
-            return Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
-        }
         select("cat")
         let catImage = tab.screenshot().pngRepresentation
-        let cat = try signature()
+        let cat = try tabSignature(tab)
         select("dog")
         let dogImage = tab.screenshot().pngRepresentation
         XCTAssertNotEqual(catImage, dogImage, "The actual native AI Agents tab image must update")
-        let dog = try signature()
-        let different = distance(cat, dog)
+        let dog = try tabSignature(tab)
+        let different = iconDistance(cat, dog)
         XCTAssertGreaterThan(different, 4, "Two chosen mascots should be visibly distinct on the actual AI Agents tab: " + String(different))
         app.terminate(); app.launch()
         XCTAssertTrue(avatar.waitForExistence(timeout: 8))
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        var repeated = try signature()
-        if distance(repeated, dog) >= different * 0.5 {
+        var repeated = try tabSignature(tab)
+        if iconDistance(repeated, dog) >= different * 0.5 {
             let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                if let next = try? signature() { repeated = next }
-                return distance(repeated, dog) < different * 0.5
+                if let next = try? tabSignature(tab) { repeated = next }
+                return iconDistance(repeated, dog) < different * 0.5
             }, object: nil)
             _ = XCTWaiter.wait(for: [loaded], timeout: 5)
         }
-        let toDog = distance(dog, repeated), toCat = distance(cat, repeated)
+        let toDog = iconDistance(dog, repeated), toCat = iconDistance(cat, repeated)
         print("DECODED_TAB_MASCOT cat_dog=\(different), relaunch_dog=\(toDog), relaunch_cat=\(toCat)")
         XCTAssertLessThan(toDog, toCat * 0.5)
         XCTAssertLessThan(toDog, min(15, different * 0.5))
@@ -787,4 +769,24 @@ final class ThreadNavigationUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+@MainActor
+func tabSignature(_ tab: XCUIElement) throws -> [UInt8] {
+    let raw = try XCTUnwrap(tab.screenshot().image.cgImage)
+    let w = CGFloat(raw.width), h = CGFloat(raw.height), size = min(w * 0.55, h * 0.5)
+    let box = CGRect(x: (w - size) / 2, y: h * 0.08, width: size, height: size).integral
+    let image = try XCTUnwrap(raw.cropping(to: box))
+    var bytes = [UInt8](repeating: 0, count: 24 * 24 * 4)
+    try bytes.withUnsafeMutableBytes { storage in
+        let ctx = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 24, height: 24,
+            bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: 24, height: 24))
+    }
+    return bytes.enumerated().compactMap { i, component in i % 4 == 3 ? nil : component }
+}
+func iconDistance(_ a: [UInt8], _ b: [UInt8]) -> Double {
+    return Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
 }

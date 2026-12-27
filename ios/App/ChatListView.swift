@@ -21,6 +21,7 @@ struct ChatListView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(RegionalHomeCatalog.regionKey) private var homeIconRegion = RegionalHomeCatalog.automatic
     @AppStorage(RegionalHomeCatalog.variantKey) private var homeIconVariant = RegionalHomeCatalog.automatic
+    @Environment(\.scenePhase) private var iconPhase
     @State private var deviceRegion = Locale.current.region?.identifier
     @ObservedObject private var chiefAvatarPreferences = ChiefAvatarPreferences.shared
     @State private var chiefTabAvatar: ChiefTabAvatarSnapshot?
@@ -124,6 +125,13 @@ struct ChatListView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                 deviceRegion = Locale.current.region?.identifier
+            }
+            .task(id: iconPhase == .active && session.status == .live ? session.accountWorkspaceScope : nil) {
+                guard iconPhase == .active, session.status == .live, session.isMobileAccount else { return }
+                while !Task.isCancelled {
+                    await session.refreshIcons()
+                    do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                }
             }
             .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
             .task(id: session.accountWorkspaceScope) { [scope = session.accountWorkspaceScope] in
@@ -246,8 +254,10 @@ struct ChatListView: View {
 
     private var regionalHomeTabImage: UIImage {
         let catalog = RegionalHomeCatalog.bundled
-        return RegionalHomeIconRenderer.home(catalog.design(override: homeIconRegion, deviceRegion: deviceRegion,
-                                                              variant: homeIconVariant),
+        let variant = session.isMobileAccount ? session.iconSync.home : homeIconVariant
+        let region = session.isMobileAccount ? String(variant.prefix { $0 != ":" }) : homeIconRegion
+        return RegionalHomeIconRenderer.home(catalog.design(override: region, deviceRegion: deviceRegion,
+                                                              variant: variant),
                                              dark: colorScheme == .dark)
     }
 
@@ -265,15 +275,10 @@ struct ChatListView: View {
 
     private func loadChiefTabAvatar(_ scope: AvatarImageScope?) async {
         chiefTabAvatar = nil
-        guard let scope, scope == chiefTabScope, let chief = session.homeChief else { return }
+        guard let scope, scope == chiefTabScope else { return }
         if let fallback = ChiefTabAvatarRenderer.mascot(scope.style) {
             chiefTabAvatar = ChiefTabAvatarSnapshot(scope: scope, image: fallback)
         }
-        guard scope.style.crop != .mascot, scope.style.url != nil else { return }
-        let data = await session.avatarData(for: chief)
-        guard !Task.isCancelled, scope == chiefTabScope, let data,
-              let image = ChiefTabAvatarRenderer.attachment(data, crop: scope.style.crop) else { return }
-        chiefTabAvatar = ChiefTabAvatarSnapshot(scope: scope, image: image)
     }
 
     private func roster(_ page: RosterPage) -> some View {

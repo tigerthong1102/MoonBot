@@ -160,6 +160,7 @@ final class Session: ObservableObject {
     private func restoreAccountSharing() {
         if savedSharing?.allowed == true { aiPermission = clientRevision }
     }
+    @Published var iconSync = AccountIconSync()
     var questionSelections = QuestionSelections()
     private var client: CompanionClient? {
         didSet {
@@ -174,6 +175,7 @@ final class Session: ObservableObject {
             mobileSendIDs = .init()
             nativeReviewAttempts.removeAll()
             routineRunStreamEpoch = nil
+            iconSync = AccountIconSync()
             clientRevision = UUID()
             questionSelections = QuestionSelections()
             aiPermission = nil
@@ -459,7 +461,7 @@ final class Session: ObservableObject {
 #if MOBILE_CHAT_FIXTURE
         // A fresh onboarding fixture must not restore a prior test's pairing.
         // Leave the saved registry and Keychain intact for the next normal launch.
-        if arguments.contains("--startupbot-test-fresh-welcome") { return }
+        if arguments.contains("--startupbot-test-fresh-welcome") || arguments.contains("--startupbot-test-unpaired") { return }
 #endif
         let previewResource = arguments.contains("-structured-question-preview") ? "QuestionPreview"
             : arguments.contains("-computer-help-preview") ? "ComputerPreview"

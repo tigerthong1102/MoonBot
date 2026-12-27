@@ -65,6 +65,22 @@ it("expires unopened and idle launch credentials without a browser timer",async(
   } finally {clock.mockRestore();}
 });
 
+it("does not allow a browser activity pulse to extend the pre-login deadline",async()=>{
+  const clock=vi.spyOn(Date,"now");
+  const now=Date.now();
+  try {
+    const {dispatch,app,bootstrap}=fixture("owner");
+    const tab={...browser,origin,[proof]:(await bootstrap()).headers.get(proof)!};
+    clock.mockReturnValue(now+155000);
+    expect((await dispatch("/activity",tab,{})).status).toBe(200);
+    clock.mockReturnValue(now+170000);
+    expect(app.expired()).toBe(false);
+    expect((await dispatch("/v1/referrals/summary",{})).status).toBe(404);
+    clock.mockReturnValue(now+181000);
+    expect(app.expired()).toBe(true);
+  } finally {clock.mockRestore();}
+});
+
 for (const owner of [true,false]) it("verifies a real issuer password and authenticator before granting console access, owner="+owner,async()=>{
   const ctx=createExecutionContext();
   const auth=createAuth(issuer,ctx,{authBaseURL:productionIssuer,allowedOrigins:new Set([productionIssuer]),emailFrom:env.EMAIL_FROM},"local","StartupBot");
@@ -112,6 +128,17 @@ for (const owner of [true,false]) it("verifies a real issuer password and authen
     expect(key.key).toBeTruthy();
     const summary=()=>dispatch("/v1/referrals/summary",{authorization:"Bearer "+key.key});
     expect((await summary()).status).toBe(200);
+    const clock=vi.spyOn(Date,"now");
+    const now=Date.now();
+    try {
+      clock.mockReturnValue(now+155000);
+      expect((await dispatch("/activity",tab,{})).status).toBe(200);
+      clock.mockReturnValue(now+277000);
+      expect(app.expired()).toBe(false);
+      expect((await post("directory")).status).toBe(200);
+      clock.mockReturnValue(now+336000);
+      expect(app.expired()).toBe(true);
+    } finally { clock.mockRestore(); }
     await env.DB.prepare("DELETE FROM session WHERE userId=?").bind(user.id).run();
     expect((await summary()).status).toBe(404);
     expect((await post("directory")).status).toBe(404);

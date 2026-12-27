@@ -92,6 +92,7 @@ export function createConsole(env:InviteEnv,origin:string,audit:Audit) {
       try {
         const staff=cookie && await authorized(cookie);
         if (!staff) return errorResponse(410,"unauthorized");
+        lastActivity=Date.now();
         grant=staff.current;
         active=true;
         until=staff.session.session.createdAt.getTime()+600000;
@@ -127,11 +128,10 @@ export function createConsole(env:InviteEnv,origin:string,audit:Audit) {
     const value=req.headers.get(proof) ?? "";
     if (!/^[0-9a-f]{64}$/.test(value) || !timingSafeEqual(Buffer.from(value),Buffer.from(launch || token)))
       return deny();
-    if (path!==api+"security") lastActivity=Date.now();
     if (launch) {
       if (req.method!=="GET" || path!==api+"get-session") return deny();
       record("open");
-      launch="";token=secret();until=Date.now()+180000;
+      launch="";token=secret();lastActivity=Date.now();until=lastActivity+180000;
       const r=json(null);
       r.headers.set(proof,token);
       return r;
@@ -140,6 +140,12 @@ export function createConsole(env:InviteEnv,origin:string,audit:Audit) {
       record("close");await close();return json({ok:true});
     }
     if (!reports()) return errorResponse(429,"rate_limited");
+    // Background reads, including the leaderboard, cannot extend an idle session.
+    if (req.method==="POST" && path==="/activity") {
+      record("activity");
+      lastActivity=Date.now();
+      return json({ok:true});
+    }
     if (req.method==="GET" && (path===api+"get-session" || path===api+"security")) {
       record("session");
       const staff=active && cookie && await authorized(cookie);

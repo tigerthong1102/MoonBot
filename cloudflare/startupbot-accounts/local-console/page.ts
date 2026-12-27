@@ -37,9 +37,20 @@ const localConsole = (() => {
     finally { refreshing=false; }
   }
   if (proof) {
-    for (const event of ["pointerdown","keydown","wheel"]) {
-      window.addEventListener(event,()=>{check(); last=Date.now();},{passive:true});
+    let pending=false;
+    function interaction(event) {
+      check();
+      if (stopped || !user || !event.isTrusted) return;
+      last=Date.now();
+      if (pending) return;
+      pending=true;
+      setTimeout(()=>{
+        pending=false;
+        if (!stopped && user) void api("/activity",{},false).catch(exit);
+      },2000);
     }
+    for (const event of ["pointerdown","keydown","wheel"])
+      window.addEventListener(event,interaction,{passive:true});
     window.addEventListener("pagehide",exit);
     window.addEventListener("focus",revalidate);
     document.addEventListener("visibilitychange",revalidate);
@@ -52,6 +63,7 @@ const localConsole = (() => {
     received(response) {
       const next=response.headers.get("X-Console-Session");
       if (next && !stopped) proof=next;
+      if (!user && response.ok) last=Date.now();
       if (response.status===404 || response.status===410) exit();
     }
   };

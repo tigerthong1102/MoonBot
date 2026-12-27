@@ -155,6 +155,29 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
                     CredentialStoreWarning(hasLastKnownInventory = inventory.statuses != null)
                 }
 
+                val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
+                val businessApps = listOf(
+                    "printer" to if (vi) "Máy in (Thử nghiệm)" else "Printer (Beta)",
+                    "pos" to if (vi) "POS (Thử nghiệm)" else "POS (Beta)",
+                    "kiotviet" to if (vi) "KiotViet Retail (Thử nghiệm)" else "KiotViet Retail (Beta)",
+                    "sapo" to if (vi) "Sapo Web (Thử nghiệm)" else "Sapo Web (Beta)",
+                )
+                businessApps.filter { it.second.contains(query.trim(), ignoreCase = true) }.forEach { (id, label) ->
+                    TextButton(
+                        onClick = {
+                            val address = Uri.parse("https://app.startupbot.ai/#counter-" + id)
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, address))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context, "app.startupbot.ai", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(label, modifier = Modifier.weight(1f))
+                        Text("↗")
+                    }
+                }
                 if (ConnectedAppsPolicy.showSetupNotice(catalog, inventory.credentialStoreUnreadable)) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(

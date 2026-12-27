@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
+import { businessRequest } from "@/lib/business-client";
 import { serverFetch } from "@/lib/relay-server";
 import { request, type Input, type ZaloAttention } from "@/lib/zalo-shop-client";
 
@@ -79,7 +80,15 @@ export default function ZaloShopPanel({web, intent, review, close}: {web:boolean
       dialog.addEventListener("close",()=>end.current(),{signal});
       store=ui.installZaloShop({el,owner:()=>account,api:async(path,body,task)=>{
         if(path!=="zalo-shop")throw Error("invalid");
-        const response=await request(web,{...body,binding},task?AbortSignal.any([task,signal]):signal);
+        const active=task?AbortSignal.any([task,signal]):signal;
+        if(body.action==="posPrint"){
+          const business=await businessRequest<Session>(web,"identity",{},active);
+          if(!business.binding || business.account!==account){closeChanged();throw Error("account_changed");}
+          await businessRequest(web,"posPrint",{binding:business.binding,slot:body.slot,thread:body.thread,
+            order:body.order,authority:body.authority,revision:body.revision,consent:true},active);
+          body={action:"sync",slot:body.slot,thread:body.thread,changePage:true,ticketPage:body.ticketPage};
+        }
+        const response=await request(web,{...body,binding},active);
         if(!response.ok){
           const code=(await response.json().catch(()=>null))?.error?.code;
           if(response.status===401 || code==="account_changed")closeChanged();

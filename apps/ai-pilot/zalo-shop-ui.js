@@ -128,6 +128,15 @@ function ticket(list,o,data,request,files,requestedRole) {
   if (o.phase==="done") node(card,"p",balance?tr("Chờ đối soát ","Awaiting reconciliation ")+money(balance):tr("Đã thu đủ","Paid in full"));
   const controls=node(card,"div","","controls");
   const options=node(card,"div",undefined,"zalo-ticket-options");
+  if(o.printState){
+    const sent=o.printState==="submitted",queued=o.printState==="queued",checked=o.printState==="checked";
+    node(card,"small",sent?tr("Đã gửi tới máy in","Sent to printer"):queued?tr("Đang chờ in","Queued for printing"):
+      checked?tr("Đã kiểm tra phiếu","Slip checked"):o.printState==="skipped"?tr("Đã bỏ in","Printing skipped"):
+      tr("Kiểm tra phiếu tại quầy","Check slip at counter"),sent||queued||checked?"quiet":"danger");
+  }else if(data.printer?.enabled && data.phase==="active" && data.canManage!==false &&
+    !o.hold && !o.paymentReview && !o.sample && ["kitchen","shipping","done"].includes(o.phase)){
+    actionIcon(button(options,tr("In phiếu","Print slip"),()=>act("posPrint",{order:o.id,consent:true})),"print",o.id);
+  }
   if(data.phase==="active")editTicket(head,options,o,data,act,{group,node,field,button});
   if (!o.hold && !o.contactExpired && !o.paymentReview && ["quote","kitchen","shipping","done"].includes(o.phase)) {
     const share=group(options,tr("Chia sẻ phiếu","Share slip"));actionIcon(share.firstChild,"share",o.id);
@@ -227,7 +236,7 @@ export function invalidateSlips(content,previous,next){
   for(const card of content.querySelectorAll(".zalo-ticket[data-order]")){
     const id=card.dataset.order,o=fresh.get(id),before=old.get(id);
     if(o && before && o.at===before.at && o.revision===before.revision && o.contactExpired===before.contactExpired &&
-      o.paid===before.paid && o.settled===before.settled && o.phase===before.phase && o.hold===before.hold)continue;
+      o.paid===before.paid && o.settled===before.settled && o.phase===before.phase && o.printState===before.printState && o.hold===before.hold)continue;
     if(card.dataset.stale){stale=true;continue;}
     card.dataset.stale="true";
     for(const button of card.querySelectorAll("button:not(.zalo-pencil)"))button.disabled=true;

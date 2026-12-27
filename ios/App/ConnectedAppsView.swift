@@ -6,6 +6,7 @@ import UIKit
 /// A paired phone may list connectors and start authorization; connector revocation remains desktop-only.
 struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
+    @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @State private var catalog: ConnectorCatalog?
     @State private var statuses: [String: ConnectorStatus]?
@@ -27,6 +28,26 @@ struct ConnectedAppsView: View {
 
     var body: some View {
         List {
+            let vi = locale.language.languageCode?.identifier == "vi"
+            let services = [
+                ("printer", vi ? "Máy in (Thử nghiệm)" : "Printer (Beta)"),
+                ("pos", vi ? "POS (Thử nghiệm)" : "POS (Beta)"),
+                ("kiotviet", vi ? "KiotViet Retail (Thử nghiệm)" : "KiotViet Retail (Beta)"),
+                ("sapo", vi ? "Sapo Web (Thử nghiệm)" : "Sapo Web (Beta)")
+            ]
+            ForEach(services, id: \.0) { service in
+                if (query.isEmpty || service.1.localizedCaseInsensitiveContains(query)),
+                   let url = URL(string: "https://app.startupbot.ai/#counter-" + service.0) {
+                    Link(destination: url) {
+                        HStack {
+                            Label(service.1, systemImage: service.0 == "printer" ? "printer" : "storefront")
+                            Spacer()
+                            Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                }
+            }
             if credentialStoreUnreadable {
                 Section {
                     Label("Accounts could not be re-checked", systemImage: "exclamationmark.triangle")

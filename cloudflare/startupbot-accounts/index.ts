@@ -15,13 +15,13 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"],
+  ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"], ["/v1/connections/business","POST"],
   ["/v1/friend-referral","POST"], ["/v1/friend-invites","POST"], ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
 
 export default {
   async scheduled(_event: ScheduledController, env: Env & {ZALO?:{retire(account:string):Promise<boolean>}}) { await Promise.all([retireShops(env),drainNotices(env)]); await expireReferrals(env.DB); await expireDiscovery(env.DB); await refreshBrief(env.DB); },
-  async fetch(input: Request, env: InviteEnv & { ZALO?: {command(account:string, session:string, body:unknown, email:string):Promise<Response>}; NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
+  async fetch(input: Request, env: InviteEnv & { ZALO?: {command(account:string, session:string, body:unknown, email:string):Promise<Response>; business?(account:string, session:string, body:unknown, email:string):Promise<Response>}; NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
     try {
       if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) return errorResponse(503,"account_unavailable");
       const url = new URL(input.url);
@@ -50,7 +50,8 @@ export default {
       if (methods.get(url.pathname) !== input.method) return errorResponse(404,"not_found");
       if (url.pathname === "/v1/mobile-schedule-proof") return await issueScheduleProof(req,env,auth);
       if (url.pathname === "/v1/mobile-schedule-proof/check") return await checkScheduleProof(req,env);
-      if (url.pathname === "/v1/discovery" || url.pathname === "/v1/connections/zalo") {
+      const business=url.pathname === "/v1/connections/business";
+      if (url.pathname === "/v1/discovery" || url.pathname === "/v1/connections/zalo" || business) {
         if (req.headers.get("origin") !== url.origin && !req.headers.get("authorization")?.startsWith("Bearer "))
           return errorResponse(403,"origin_denied");
         // Never fall back to a cookie when a supplied bearer failed verification.
@@ -58,10 +59,11 @@ export default {
           ? await accountSession(req, auth)
           : await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true, disableRefresh: true } });
         if (!session?.user.emailVerified || session.session.expiresAt.getTime() <= Date.now()) return errorResponse(401,"unauthorized");
-        if (url.pathname === "/v1/connections/zalo") {
+        if (url.pathname === "/v1/connections/zalo" || business) {
           if (url.search || !session.session.id || !env.ZALO) return errorResponse(503,"unavailable");
           const body = await readBoundedJSON(req,65536);
-          const result = await env.ZALO.command(session.user.id,session.session.id,body,session.user.email);
+          if(business && !env.ZALO.business)return errorResponse(503,"unavailable");
+          const result = business ? await env.ZALO.business!(session.user.id,session.session.id,body,session.user.email) : await env.ZALO.command(session.user.id,session.session.id,body,session.user.email);
           return new Response(result.body, { status: result.status, headers: {
             "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
           } });

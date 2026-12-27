@@ -1,3 +1,4 @@
+import {handoffView} from "../business-api/print-jobs.mjs";
 import {inventoryStore} from "./zalo-inventory.mjs";
 import {favoriteStore} from "./zalo-favorites.mjs";
 import {ticketStore} from "./zalo-ticket-store.mjs";
@@ -139,7 +140,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       payment:row.data.payment?{bits:row.data.payment.bits,note:row.data.payment.note}:undefined,
       roles:Object.keys(roles),binding:invitation && invitation.expires>clock()?{
         id:invitation.id,role:invitation.role,expires:invitation.expires,candidate:invitation.candidate?.sender.slice(-6)}:undefined,
-      shop:book.shop,orders:book.orders.map(({sender:_sender,...o})=>({...o,delivery:delivery.get(o.id)})),messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
+      shop:book.shop,orders:book.orders.map(o=>({...handoffView(o),delivery:delivery.get(o.id)})),messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
   }
   function holdPending(row,id) {
     db.prepare("UPDATE zalo_shop_outbox SET status='deferred' WHERE endpoint=? AND orderId=? AND status='pending'").run(row.endpoint,id);

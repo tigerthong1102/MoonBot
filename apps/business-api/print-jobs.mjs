@@ -1,0 +1,135 @@
+import {createHash,randomUUID} from "node:crypto";
+
+// Channel-neutral handoff. Persist the claim in the same transaction as the shop.
+// An unacknowledged claim must be reconciled at the counter, never sent twice.
+const hash=value=>createHash("sha256").update(value).digest("hex");
+const valid=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
+const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !o.hold && !o.paymentReview;
+const snapshot=o=>hash(JSON.stringify([sale(o),o.phase==="cancelled"]));
+function status(o,job){
+  if(!job)return;
+  if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
+  return job.state;
+}
+const expired=(o,p,now)=>o.pos?.state==="queued" && o.phase!=="cancelled" &&
+  (o.pos.station!==p?.id || p.until<=now);
+export function needsReview(data,o,now){
+  return expired(o,data.printer,now)||[o.pos,o.sale].some(job=>["unknown","claimed","changed"].includes(status(o,job)));
+}
+export function printerStatus(data,now){
+  const p=data.printer;
+  if(!p)return;
+  const {at,last,until}=p;
+  const queue=data.book.orders.filter(o=>o.pos?.station===p.id);
+  return {enabled:until>now,remembered:p.remembered===true,automatic:p.automatic!==false,at,last,until,waiting:until>now?queue.filter(o=>o.pos.state==="queued" && ready(o)).length:0,
+    uncertain:data.book.orders.filter(o=>expired(o,p,now)||["claimed","unknown","changed"].includes(status(o,o.pos))).map(o=>o.id)};
+}
+export function prepareReceipt(data,o,now,timestamp,receivedAt){
+  const p=data.printer;
+  if(!p || p.automatic===false || p.until<=now || !ready(o) || o.pos ||
+    ![timestamp,receivedAt].every(t=>Number.isSafeInteger(t)&&t>=(p.autoSince??p.at)+1&&t<p.until))return;
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued"};
+}
+export function manualPrint(data,id,now){
+  const p=data.printer,o=data.book.orders.find(o=>o.id===id);
+  if(!p || p.until<=now || !o || !ready(o) || o.pos)return false;
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued"};
+  return true;
+}
+export function station(data,cmd,now){
+  const p=data.printer;
+  if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now)};
+  if(cmd.action==="posMode"){
+    if(!p || p.until<=now || cmd.consent!==true || typeof cmd.automatic!=="boolean")return;
+    p.automatic=cmd.automatic;p.autoSince=now;
+    return {changed:true};
+  }
+  if(cmd.action==="posStop"){
+    if(!p || cmd.consent!==true || (cmd.proof!==undefined && (!valid(cmd.proof)||hash(cmd.proof)!==p.proof)))return;
+    for(const o of data.book.orders){
+      if(o.pos?.station===p.id && o.pos.state==="queued")o.pos.state="skipped";
+    }
+    p.until=0;delete p.proof;
+    return {changed:true};
+  }
+  if(!valid(cmd.proof))return;
+  if(cmd.action==="posStart"){
+    if(cmd.consent!==true || (p && p.until>now))return;
+    const remembered=cmd.remember===true;
+    data.printer={id:randomUUID(),at:now,remembered,until:now+(remembered?30*86400000:12*3600000),automatic:cmd.automatic!==false,proof:hash(cmd.proof)};
+    return {changed:true};
+  }
+  if(!p || p.proof!==hash(cmd.proof) || p.until<=now)return;
+  const orders=data.book.orders;
+  if(cmd.action==="posReceipt"){
+    const job=orders.find(o=>o.pos?.station===p.id && o.pos.id===cmd.job && o.pos.state==="claimed");
+    if(!job || !["submitted","unknown"].includes(cmd.result))return;
+    job.pos.state=cmd.result;
+    p.last={state:job.pos.state,order:job.id,at:now};
+    return {changed:true};
+  }
+  if(cmd.action!=="posClaim")return;
+  // Refresh only while the original authenticated station still polls.
+  const renewed=p.remembered && p.until-now<23*86400000;
+  if(renewed)p.until=now+30*86400000;
+  const queued=orders.filter(o=>o.pos?.station===p.id && o.pos.state==="queued" && ready(o));
+  const o=queued.sort((a,b)=>a.pos.queued-b.pos.queued)[0];
+  if(!o)return {changed:!!renewed};
+  if(now-o.pos.queued>900000){
+    o.pos.state="unknown";
+    p.last={state:"unknown",order:o.id,at:now};
+    return {changed:true};
+  }
+  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);
+  p.last={state:"claimed",order:o.id,at:now};
+  return {changed:true,job:{...sale(o),id:o.pos.id,paid:(o.paid??0)+(o.settled??0)}};
+}
+
+function sale(o){
+  return {order:o.id,pickup:o.pickup,fee:o.fee,total:o.total,
+    items:o.items.map(({name,unit,count,price})=>({name,unit,count,price}))};
+}
+
+
+const retailers=new Set(["kiotviet","sapo"]);
+export function orderTransfer(data,cmd,now){
+  const o=data.book.orders.find(order=>order.id===cmd.order);
+  if(!o || !retailers.has(cmd.provider))return;
+  if(cmd.action==="saleClaim"){
+    if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid ||
+      o.revision!==cmd.orderRevision || o.at!==cmd.orderAt || cmd.total!==o.total)return;
+    const dst=cmd.destination;
+    if(!dst || !Number.isSafeInteger(dst.branch) || dst.branch<=0 || typeof dst.store!=="string" || !/^[a-z0-9-]{1,63}$/.test(dst.store) ||
+      typeof dst.name!=="string" || !dst.name.trim() || dst.name.length>100)return;
+    const id=randomUUID();
+    o.sale={id,destination:{store:dst.store,branch:dst.branch,name:dst.name},provider:cmd.provider,state:"claimed",at:now,snapshot:snapshot(o)};
+    return {id,...sale(o)};
+  }
+  if(cmd.action!=="saleReceipt" || o.sale?.state!=="claimed" || o.sale.id!==cmd.id ||
+    o.sale.provider!==cmd.provider || !["submitted","unknown"].includes(cmd.result))return;
+  if(cmd.result==="submitted"){
+    if(typeof cmd.remote!=="string" || !/^[1-9]\d{0,18}$/.test(cmd.remote))return;
+    o.sale.remote=cmd.remote;
+  }
+  o.sale.state=cmd.result;
+  return {recorded:true};
+}
+
+export function handoffView(order){
+  const {pos,sale,sender:_sender,...rest}=order;
+  if(pos)rest.printState=status(order,pos);
+  if(sale)rest.transfer={destination:sale.destination,provider:sale.provider,state:status(order,sale),remote:sale.remote};
+  return rest;
+}
+
+
+export function reconcileHandoff(data,cmd,now){
+  const order=data.book.orders.find(o=>o.id===cmd.order);
+  const pending=cmd.kind==="print"?order?.pos:cmd.kind==="transfer"?order?.sale:null;
+  if(!pending || cmd.consent!==true || !((cmd.kind==="print" && expired(order,data.printer,now)) ||
+      status(order,pending)==="changed" || pending.state==="unknown" ||
+      (pending.state==="claimed" && now-pending.at>=120000)))return;
+  pending.state="checked";
+  pending.at=now;pending.snapshot=snapshot(order);
+  return true;
+}

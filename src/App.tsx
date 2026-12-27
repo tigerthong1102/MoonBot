@@ -203,6 +203,18 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   }, [dispatch]);
   useConnectLink(dispatch, Boolean(config?.team));
   const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
+  useEffect(() => {
+    if (!linksReady || remoteClient || import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return;
+    const enter = () => {
+      const matched = /^#counter-(printer|pos|kiotviet|sapo)$/.exec(window.location.hash);
+      if (!matched) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      dispatch({type: "togglePlugins", open: true, surface: "apps", search: "@counter-" + matched[1]});
+    };
+    enter();
+    window.addEventListener("hashchange", enter);
+    return () => window.removeEventListener("hashchange", enter);
+  }, [dispatch, linksReady, remoteClient]);
   useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch);
   useDesktopNotificationOpens({ hydrated, read: store.state }, dispatch);
   useNewBotFromOtherPlace(hydrated === true, useCallback(() => dispatch({ type: "newBot" }), [dispatch]));

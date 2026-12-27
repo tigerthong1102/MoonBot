@@ -1,3 +1,5 @@
+import {cashier,cashierView} from "../business-api/operator.mjs";
+import {needsReview,orderTransfer,printerStatus,reconcileHandoff,station} from "../business-api/print-jobs.mjs";
 import {stockRows} from "./zalo-inventory.mjs";
 import {updateTicket} from "./zalo-tickets.mjs";
 import { shopIngress } from "./zalo-shop-ingress.mjs";
@@ -52,6 +54,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if(!settings.zaloLive || settings.shopActive(owner)) return true;
     const row=store.load(owner);
     if(row?.phase==="active") {
+      station(row.data,{action:"posStop",consent:true},clock());
       row.phase="paused";
       row.data.authority++;
       store.cancelPending(row);
@@ -76,6 +79,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0,before) {
     const data=store.view(row,page);
+    if(row.data.operator || row.data.counterLink)data.cashier=cashierView(row.data,clock());
+    if(row.data.printer)data.printer=printerStatus(row.data,clock());
     if(row.data.inventory){
       data.inventory=store.inventory.view(row,before);
       const physical=data.inventory.enabled?data.inventory.rows:stockRows(row.data);
@@ -209,6 +214,28 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage,b.inventoryBefore);
     }
     if (busy.has(owner)) fail("shop_busy");
+    if(["cashierInvite","cashierPair","cashierForget","posMode","posPrint","posStart","posStop","posClaim","posReceipt","saleClaim","saleReceipt","checkHandoff"].includes(b.action)){
+      const update=ledger.tx(()=>{
+        check();
+        const fresh=current(owner);
+        if(!fresh || b.thread!==fresh.thread || fresh.phase!=="active" || !fresh.data.book.shop.automatic)fail("shop_changed");
+        const setup=b.action.startsWith("cashier") || ["posMode","posPrint"].includes(b.action) || b.action==="posStart" || b.action==="checkHandoff" || (b.action==="posStop" && b.proof===undefined);
+        const transfer=b.action==="saleClaim" || b.action==="saleReceipt";
+        if((setup || b.action==="saleClaim") && (b.revision!==fresh.revision || b.authority!==fresh.data.authority))fail("shop_changed");
+        const result=b.action.startsWith("cashier")?cashier(fresh.data,b,clock()):b.action==="checkHandoff"?{changed:reconcileHandoff(fresh.data,b,clock())}:
+          transfer?orderTransfer(fresh.data,b,clock()):station(fresh.data,b,clock());
+        if(!result || (setup && !result.changed))fail("shop_changed");
+        if(transfer || result.changed){
+          if(setup)fresh.data.authority++;
+          const touched=b.order??result.job?.order??fresh.data.printer?.last?.order;
+          books.handoff(fresh,fresh.data.book.orders.find(o=>o.id===touched));
+          store.save(fresh);
+        }
+        return {updated:transfer || result.changed,data:setup?{...view(fresh),...(result.code?{code:result.code}:{})}:transfer?result:{job:result.job}};
+      });
+      if(update.updated)changed(owner);
+      return update.data;
+    }
     busy.add(owner);
     try {
       if (!row) return await enroll(owner,session,b,check);
@@ -242,6 +269,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="pause" && fresh.phase==="active") {
           delivery.abort(owner);
           fresh.data.authority++;
+          station(fresh.data,{action:"posStop",consent:true},clock());
           fresh.phase="paused";
           store.cancelPending(fresh);
           store.save(fresh);
@@ -278,6 +306,14 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           const {book}=fresh.data;
           if (book.orders.some(o=>["missing","review","quote"].includes(o.phase))) fail("shop_prices_locked");
           const next=catalog({...book.shop,products:b.products});
+          if(b.pricesOnly===true){
+            if(next.products.length!==book.shop.products.length)fail("shop_prices_locked");
+            for(const p of next.products){
+              const old=book.shop.products.find(item=>item.name===p.name && item.unit===p.unit);
+              if(!old)fail("shop_prices_locked");
+              p.limit=old.limit;
+            }
+          }
           store.inventory.catalog(fresh,next.products);
           const changed=book.orders.some(o=>o.phase!=="cancelled" && o.items.some(i=>!next.products.some(p=>p.name===i.name && p.unit===i.unit)));
           if (changed || next.products.some(p=>p.limit<used(book,p.name))) fail("shop_prices_locked");
@@ -300,6 +336,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="newShift") {
           if (fresh.phase!=="active" || b.consent!==true) fail("shop_consent");
           const {book}=fresh.data,queue=store.queue(fresh);
+          if (printerStatus(fresh.data,clock())?.waiting || book.orders.some(o=>needsReview(fresh.data,o,clock())))fail("handoff_unfinished");
           if (queue.pending || queue.deferred || queue.sending || queue.unknown || book.orders.some(o=>o.phase==="cancelled" ? o.paymentReview || (o.paid && !o.refunded) :
             (o.phase!=="done" || (b.carryDebt!==true && (o.paid ?? 0)+(o.settled ?? 0)!==o.total)))) fail("shop_unfinished");
           const completed=book.orders.filter(o=>o.phase==="done");

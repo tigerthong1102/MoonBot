@@ -88,7 +88,7 @@ export function createShop(options) {
       const queue=Object.fromEntries(q.map(x=>[x.status,x.n]));
       const last=db.prepare("SELECT id,created,answer FROM mobile_turns WHERE owner=? AND thread=? AND state='zalo_shop' ORDER BY created DESC LIMIT 1").get(owner,row.thread);
       const messages=picker?channel.unanswered(row):0;
-      return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
+      return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,...(row.data.printer?.until>now()?{printing:true}:{}),thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
     if(picker)lastOverview={snapshot,expires};

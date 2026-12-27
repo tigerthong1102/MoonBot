@@ -115,6 +115,7 @@ export function botsUsingService(bots: Bot[], instances: InstanceInfo[], slug: s
 }
 
 import { preferZalo } from "@/lib/zalo-market";
+import { useBusinessApps } from "./BusinessApps";
 import { ZaloAppCard, matchesZalo } from "./ZaloAppCard";
 import { BrowserConnections } from "./BrowserConnections";
 const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
@@ -443,7 +444,11 @@ export function PluginsPanel() {
   const connectedHosted = HOSTED_MCP_APPS.filter((app) => hostedConnected?.[app.id]);
   const ownServers = mcpServers.filter((server) => ownMcpServer(server));
   const ownServerShown = (server: McpServerListing) => matchesCatalogSearch(`${server.name} ${isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ")}`, search);
-  const connectedCount = Object.values(status).filter(hasActiveConnection).length + connectedHosted.length + ownServers.filter(mcpServerConnected).length + Number(emailConnected === true) + Number(githubSignedIn === true) + Number(xConnected === true) + Number(postizConnected === true);
+  const business = useBusinessApps({
+    web, search, category: searching ? null : category, connected: listing === "connected", initial: pluginsSearch,
+    enabled: allowZalo && !remoteClient && filter !== "mcp" && !(typeof error === "object" && error?.key === "connectors.adminOnly"),
+  });
+  const connectedCount = business.count + Object.values(status).filter(hasActiveConnection).length + connectedHosted.length + ownServers.filter(mcpServerConnected).length + Number(emailConnected === true) + Number(githubSignedIn === true) + Number(xConnected === true) + Number(postizConnected === true);
   const connectedEmptyCopy = connectedInventoryCopy(inventoryPhase);
   const close = () => dispatch({ type: "togglePlugins", open: false });
   const appName = (slug: string) => cards?.find((card) => card.slug === slug)?.label ?? composioAppName(slug);
@@ -654,8 +659,9 @@ export function PluginsPanel() {
 
         <div ref={tileWindow.scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
           {directZalo && filter !== "mcp" && <div className="mb-3"><ZaloAppCard web={web} /></div>}
+          {business.cards}
           {web && <BrowserConnections accountButton={accountButton} configured={configured} name={appName} status={status}
-            initial={pluginsSearch?.startsWith("@") ? pluginsSearch.slice(1) : ""}
+            initial={pluginsSearch?.startsWith("@") && !pluginsSearch.startsWith("@counter-") ? pluginsSearch.slice(1) : ""}
             refresh={(signedIn) => {
               for(const stop of polls.current.values()) stop();
               polls.current.clear();
@@ -762,7 +768,7 @@ export function PluginsPanel() {
                         </button>
                       </div>
                     )}
-                    {cards !== null && allShown.length === 0 && !showZalo && !nativeCardsShown && sections.length <= 1 && (
+                    {cards !== null && allShown.length === 0 && !showZalo && !business.visible && !nativeCardsShown && sections.length <= 1 && (
                       <div className="flex min-h-40 flex-col items-center justify-center text-center">
                         <div className="text-[14px] font-medium text-ink">
                           {listing === "connected" ? connectedEmptyCopy.title : t("connectors.noAppsFound")}

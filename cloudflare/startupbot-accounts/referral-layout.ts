@@ -21,11 +21,11 @@ function refIcon(name) {
   svg.append(path);
   return add(el("span",undefined,"ref-icon ref-icon-"+name),svg);
 }
-function directoryHeader(l,query,submit) {
+function directoryHeader(l,{query,draft},submit) {
   const header=el("div",undefined,"ref-find");
   const search=el("input");
   search.type="search";
-  search.value=query;
+  search.value=draft ?? query;
   search.maxLength=254;
   search.autocomplete="off";
   search.spellcheck=false;

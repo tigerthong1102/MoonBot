@@ -418,7 +418,10 @@ it("allows Admin operations except removing Admins and limits moderators to tota
   expect(key.keyId).toBeTruthy();
   expect(await (await post(owner,"key",{scope})).json()).toMatchObject({keyId:key.keyId});
   expect((await post(admin,"revokeKey",{scope,keyId:key.keyId})).status).toBe(200);
+  const delegated=await (await post(admin,"issueKey",{scope,permanent:true})).json<{key:string}>();
+  expect((await management(owner).read(delegated.key)).status).toBe(200);
   await post(owner,"remove",{grantId:staff[0].grantId});
+  expect((await management(owner).read(delegated.key)).status).toBe(401);
   expect((await post(admin,"directory")).status).toBe(403);
   const employee=await login("new@startupbot.ai","Employee","enabled");
   expect((await post(owner,"grant",{email:"new@startupbot.ai",role:"admin"})).status).toBe(200);
@@ -466,6 +469,10 @@ it("only authorized staff can issue a revocable, expiring or permanent aggregate
   expect((await post(owner,"revokeKey",{...aggregate,keyId:permanent.keyId})).status).toBe(200);
   expect((await read(permanent.key)).status).toBe(401);
   const reset=await issue(true);
+  await login("agent@startupbot.ai","Assistant","required");
+  const grant=await (await post(owner,"grant",{email:"agent@startupbot.ai",role:"admin"})).json<{staff:{grantId:string}[]}>();
+  expect((await post(owner,"remove",{grantId:grant.staff[0].grantId})).status).toBe(200);
+  expect((await read(reset.key)).status).toBe(200);
   await env.DB.prepare("DELETE FROM sb_require_mfa WHERE userId=?").bind(owner.id).run();
   expect((await read(reset.key)).status).toBe(401);
   expect((await post(owner,"directory")).status).toBe(403);

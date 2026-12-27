@@ -677,11 +677,12 @@ test("only owners and admins see search, countries and organization controls",as
   }
 });
 
-test("an account switch clears the previous owner's report and controls",async()=>{
+for (const [status,error] of [[409,"account_changed"],[403,"forbidden"]] as const)
+test(`a ${error} response clears the previous staff report and controls`,async()=>{
   const f=await fixture((path,body)=>{
     if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"owner@startupbot.ai"}}};
     if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
-    if (body.action==="team") return {status:409,data:{error:"account_changed"}};
+    if (body.action==="team") return {status,data:{error}};
     return {data:{role:"owner",labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
       totals:{visits:1,joins:0,mail:0},rows:[]}};
   },"#referrals=en");

@@ -141,6 +141,9 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
   try {
     const data = await request({action:mode,code,offset,...(directory && directoryState.query && {search:directoryState.query})});
     current(epoch);
+    if ((directory || code) && Number.isFinite(data.privilegedMs)) {
+      setTimeout(()=>{ if (viewEpoch===epoch && panel.isConnected) home(); },data.privilegedMs);
+    }
     const labels = data.labels;
     const l = { ...labels, mail:labels.staff?.mail };
     const metrics = el("div",undefined,"ref-metrics");
@@ -165,7 +168,8 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       referralLocale=picker.value;
       if (["en","vi"].includes(referralLocale)) lang=referralLocale;
       viewEpoch++;
-      referrals(panel,mode,code,offset,panel.querySelector("#friend-email")?.value,directoryState);
+      referrals(panel,mode,code,offset,panel.querySelector("#friend-email")?.value,
+        {...directoryState,draft:panel.querySelector(".ref-find input")?.value});
     };
     langButton.after(locale);
     if (data.tag) {
@@ -249,7 +253,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     const staffReport=directory && (data.role==="owner" || data.role==="admin");
     if (staffReport) {
       list.classList.add("ref-top");
-      list.append(directoryHeader(l,directoryState.query,value=>navigate("directory",undefined,0,value)));
+      list.append(directoryHeader(l,directoryState,value=>navigate("directory",undefined,0,value)));
     }
     const side=el("div",undefined,"ref-side");
     if (staffReport && data.countries) {

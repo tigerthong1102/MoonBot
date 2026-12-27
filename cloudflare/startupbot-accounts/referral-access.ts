@@ -60,7 +60,7 @@ export async function manageStaff(db:D1Database, principal:string, body:Body, is
   return json({staff:staff.results});
 }
 
-export async function manageKey(env:InviteEnv, principal:string, body:Body) {
+export async function manageKey(env:InviteEnv, principal:string, actor:string, body:Body) {
   if (body.action==="revokeKey") {
     if (typeof body.keyId!=="string") return errorResponse(400,"invalid_request");
     const removed=await env.DB.prepare("DELETE FROM sb_referral_keys WHERE principal=? AND keyId=?")
@@ -70,13 +70,18 @@ export async function manageKey(env:InviteEnv, principal:string, body:Body) {
   }
   const now=Date.now();
   if (body.action==="issueKey") {
+    // Permanent means no time limit. A delegated key still ends with the grant.
+    const grant=actor===principal ? null : await env.DB.prepare(`SELECT grantId FROM sb_referral_staff
+      WHERE principal=? AND member=? AND role='admin'`).bind(principal,actor).first<{grantId:string}>();
+    if (actor!==principal && !grant) return errorResponse(403,"forbidden");
     const keyId=crypto.randomUUID();
     const key="sbr_"+generateRandomString(48,"a-z","A-Z","0-9");
     const expires=body.permanent===true ? null : now+month;
-    const saved=await env.DB.prepare(`INSERT INTO sb_referral_keys(principal,keyId,fingerprint,created,expires)
-      VALUES(?,?,?,?,?) ON CONFLICT(principal) DO UPDATE SET keyId=excluded.keyId,fingerprint=excluded.fingerprint,
+    const saved=await env.DB.prepare(`INSERT INTO sb_referral_keys(principal,keyId,fingerprint,created,expires,issuedByGrant)
+      VALUES(?,?,?,?,?,?) ON CONFLICT(principal) DO UPDATE SET keyId=excluded.keyId,
+        issuedByGrant=excluded.issuedByGrant,fingerprint=excluded.fingerprint,
         created=excluded.created, expires=excluded.expires WHERE sb_referral_keys.expires<=?`)
-      .bind(principal,keyId,await digest(env,"referral-api",key),now,expires,now).run();
+      .bind(principal,keyId,await digest(env,"referral-api",key),now,expires,grant?.grantId ?? null,now).run();
     if (!saved.meta.changes) return errorResponse(409,"key_exists");
     return json({active:true,keyId,key,expires});
   }

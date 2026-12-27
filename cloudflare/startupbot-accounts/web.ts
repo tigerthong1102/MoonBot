@@ -595,7 +595,7 @@ async function api(path, body, guard = true) {
       throw Error(t("Use a unique password of at least 15 characters. Common or exposed passwords are rejected.", "Hãy chọn mật khẩu riêng dài ít nhất 15 ký tự. Không dùng mật khẩu phổ biến hoặc đã bị lộ."));
     if (data.error === "password_check_unavailable")
       throw Error(t("Security checks are temporarily unavailable. Try again later.", "Chưa thể kiểm tra bảo mật. Vui lòng thử lại sau."));
-    if (user && (data.error === "unauthorized" || (path === "/v1/referrals" && data.error === "account_changed"))) {
+    if (user && (data.error === "unauthorized" || (path === "/v1/referrals" && (data.error === "account_changed" || r.status === 403)))) {
       user = null;
       security = {};
       setup = null;

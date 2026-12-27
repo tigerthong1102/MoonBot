@@ -14,6 +14,7 @@ CREATE TABLE sb_referral_staff (
 CREATE TABLE sb_referral_keys (
   principal TEXT PRIMARY KEY NOT NULL REFERENCES sb_require_mfa(userId) ON DELETE CASCADE,
   keyId TEXT NOT NULL UNIQUE,
+  issuedByGrant TEXT REFERENCES sb_referral_staff(grantId) ON DELETE CASCADE,
   fingerprint TEXT NOT NULL UNIQUE,
   created INTEGER NOT NULL,
   expires INTEGER CHECK(expires IS NULL OR expires > created)

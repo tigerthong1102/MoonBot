@@ -237,7 +237,10 @@ secret manager and send it only as a Bearer credential over HTTPS to
 the configured account issuer. Keep it out of prompts, URLs and logs.
 It expires after 30 days unless the creator selects **No expiration**.
 Revoke it before issuing a replacement. Revocation takes effect on the
-next request. Removing the MFA policy invalidates the key.
+next request. An Admin-issued key is also revoked when that Admin loses
+access, including a key without an expiration date. Owner-issued keys
+survive changes in team membership. Removing the Owner's mandatory MFA
+policy invalidates all grants and the key.
 
 ```http
 GET /v1/referrals/summary HTTP/1.1

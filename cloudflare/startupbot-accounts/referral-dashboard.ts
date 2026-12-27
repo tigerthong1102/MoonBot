@@ -110,7 +110,7 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   }
   if (body.action==="key" || body.action==="issueKey" || body.action==="revokeKey") {
     if (!admin || !principal || body.scope!=="aggregate") return denied();
-    return manageKey(env,principal,body);
+    return manageKey(env,principal,owner,body);
   }
   if (body.search!==undefined) {
     if (!admin || body.action!=="directory") return denied();
@@ -120,7 +120,8 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   const offset = body.offset ?? 0;
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset<0) return errorResponse(400,"invalid_request");
   const {id,dir,strings,tag} = inviteEdition(body.lang);
-  const edition = {dir,tag,labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed,
+  const privilegedMs=Math.max(0,session.session.createdAt.getTime()+600000-Date.now());
+  const edition = {dir,tag,...(role!=="member" && {privilegedMs}),labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed,
     ...(role!=="member" && {staff:teamText[id as keyof typeof teamText] ?? teamText.en})}};
   if (body.action==="directory") {
     if (role==="mod") return json({...edition,totals:await referralTotals(env.DB),rows:[],role});

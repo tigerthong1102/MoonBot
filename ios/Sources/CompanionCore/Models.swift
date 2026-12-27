@@ -309,9 +309,8 @@ public struct DraftBlockEditState: Equatable, Sendable {
         guard receipt.validReceipt else { return }
         awaitingConfirmation = false
         let unchanged = text.utf8.elementsEqual(submitted.utf8)
-        if let revision = receipt.editedAt,
-           editedAt == revision, !saved.utf8.elementsEqual(receipt.text.utf8) {
-        } else {
+        let conflictsWithPatch = editedAt == receipt.editedAt && !saved.utf8.elementsEqual(receipt.text.utf8)
+        if !conflictsWithPatch {
             observe(receipt.text, editedAt: receipt.editedAt)
         }
         if unchanged { text = saved }

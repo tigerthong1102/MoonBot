@@ -312,6 +312,21 @@ final class ProfileClientTests: XCTestCase {
         XCTAssertEqual(edit.text, "Different unsaved edit")
     }
 
+    func testDraftReceiptCannotReplaceDifferentBytesAtSameRevision() throws {
+        let data = try JSONSerialization.data(withJSONObject: ["botId": "b1", "text": "Cafe\u{301}", "editedAt": 31])
+        let receipt = try JSONDecoder().decode(DraftBlockCardData.self, from: data)
+        var edit = DraftBlockEditState("Original", editedAt: 30)
+        edit.text = "Submitted"
+        edit.observe("Café", editedAt: 31)
+        edit.confirm(submitted: "Submitted", receipt: receipt)
+        XCTAssertTrue(edit.saved.utf8.elementsEqual("Café".utf8))
+        XCTAssertTrue(edit.text.utf8.elementsEqual(edit.saved.utf8))
+        edit.text = "Unsaved"
+        edit.confirm(submitted: "Submitted", receipt: receipt)
+        XCTAssertEqual(edit.text, "Unsaved")
+        XCTAssertTrue(edit.isDirty)
+    }
+
     func testDraftBlockLegacyAcknowledgementWaitsForPatchAndDoesNotClearNewEdits() {
         var edit = DraftBlockEditState("Old", editedAt: 10)
         edit.text = "Submitted"

@@ -1,3 +1,4 @@
+import {inventoryStore} from "./zalo-inventory.mjs";
 import { createHmac,randomUUID } from "node:crypto";
 import { businessPeriod } from "../../shared/zalo-command.mjs";
 import { open,seal } from "./ledger-seal.mjs";
@@ -49,6 +50,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     'CREATE INDEX IF NOT EXISTS zalo_closing ON zalo_closed(book,at);'+
     'CREATE TRIGGER IF NOT EXISTS retire_zalo_ledgers AFTER INSERT ON account_deletions BEGIN DELETE FROM zalo_ledgers WHERE owner=NEW.owner; END;');
   const token=(a,type)=>JSON.stringify(["zalo-business-v1",a.owner,a.slot,a.book,type]);
+  const inventory=inventoryStore(db,key,clock);
   const pack=(a,t,x)=>seal(key,token(a,t),JSON.stringify(x));
   const unpack=(a,t,b)=>JSON.parse(open(key,token(a,t),b));
   const account=row=>({owner:row.owner,slot:row.slot,book:row.data.ledgerId});
@@ -176,6 +178,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     else if(b.resolution==="delivered" && ["shipping","kitchen"].includes(o.phase) && o.total>0 && o.total>=paid(o)) o.phase="done";
     else changed();
     o.manual=true;o.hold=false;
+    if(o.phase==="done")inventory.offlineSale(a,o);
     apply(a,o,prev,now);
   }
   function collect(owner,b,active) {
@@ -196,7 +199,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     }
     apply(a,{...o,settled:o.settled+b.amount},prev,clock(),prev.closed);
   }
-  return {create,record,close,report,collect,watermark,reconcileOffline};
+  return {create,record,close,report,collect,watermark,reconcileOffline,inventory};
 }
 
 export function financeText(r,english=false) {

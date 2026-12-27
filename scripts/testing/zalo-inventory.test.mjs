@@ -73,6 +73,8 @@ it("rejects stale duplicate submissions, invalid counts, mismatched units and no
   await expect(stock("in",{amount:10},a)).rejects.toThrow("shop_changed");
   for(const bad of [{amount:-1},{amount:0},{amount:1.5},{amount:1e6},{amount:1,cost:-1},{amount:1,consent:false},{amount:1,name:"Missing"}])
     await expect(stock("in",bad)).rejects.toThrow("invalid_inventory");
+  for(const bad of [{amount:1,cost:null},{amount:0,minimum:"5"},{amount:1,cost:1}])
+    await expect(stock("count",bad)).rejects.toThrow("invalid_inventory");
   const products=structuredClone(fixture.shop.products);
   products[0].unit="kg";
   await expect(fixture.command("importCatalog",{products,consent:true},await sync())).rejects.toThrow("invalid_inventory");
@@ -92,4 +94,42 @@ it("supports fractional weighed stock, histories beyond one page and turning tra
   expect(disabled.inventory.enabled).toBe(false);
   await expect(stock("out",{amount:1})).rejects.toThrow("invalid_inventory");
   expect((await fixture.command("newShift",{shop:fixture.shop,consent:true},disabled)).shop.products).toHaveLength(2);
+});
+
+it("applies the stock ceiling to current physical units after a restock",async()=>{
+  await stock("enable");
+  await stock("count",{amount:100000});
+  await send("2 cơm gà tự lấy");
+  await send("Chốt DH001-1");
+  await step("ready");
+  await step("delivered");
+  expect(first(await stock("in",{amount:2})).onHand).toBe(100000);
+  await expect(stock("in",{amount:1})).rejects.toThrow("invalid_inventory");
+  const added=await fixture.command("addProduct",{product:{name:"Trà",price:20000,limit:10},consent:true},await sync());
+  expect(first(added).available).toBe(100000);
+});
+
+it("retains the disconnected book and journals a verified offline delivery exactly once",async()=>{
+  await stock("enable");
+  await send("2 cơm gà tự lấy");
+  await send("Chốt DH001-1");
+  const {accounts:[{book,orders:[o]}]}=await fixture.command("report");
+  const accept={book,version:o.version,id:"DH001",amount:0,consent:true,resolution:"delivered"};
+  await fixture.command("disconnect",{consent:true},await sync());
+  await fixture.f.reopen();
+  const result=await fixture.command("reconcileOffline",accept);
+  expect(result.totals.gross).toBe(90000);
+  expect(result.stockHistory.entries[0]).toMatchObject({type:"sale",order:"DH001",lines:[{count:-2}]});
+  await expect(fixture.command("reconcileOffline",accept)).rejects.toThrow("shop_changed");
+  await fixture.activate();
+  const history=await fixture.command("statement",{book});
+  expect(history.stockHistory.entries.filter(e=>e.type==="sale")).toHaveLength(1);
+  expect((await sync()).inventory).toBeUndefined();
+});
+
+it("keeps fractional measured quantities stable through a spreadsheet round trip",async()=>{
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const products=[{name:"Cà phê",unit:"kg",limit:2.5,price:210000}];
+  expect(readPriceList(X,exportPrices(X,{products}))).toEqual(products);
 });

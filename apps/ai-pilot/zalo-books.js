@@ -56,10 +56,11 @@ export function readPriceList(X,bytes) {
     const englishPrice=["unit price","price","price vnd"].includes(key(cell(0,columns[1])));
     const valid=englishPrice?/^(?:\d{1,3}(?:,\d{3})+|\d+)$/:/^(?:\d{1,3}(?:\.\d{3})+|\d+)$/;
     const price=valid.test(raw)?Number(raw.replaceAll(englishPrice?",":".","")):NaN;
-    const stock=String(cell(r,columns[2])).trim();
+    const quantity=cell(r,columns[2]);
+    const stock=String(quantity).trim();
     const unit=columns[3]===undefined?"":catalogUnit(String(cell(r,columns[3])).trim().toLowerCase());
     if (!/^[\p{L}0-9][\p{L}0-9 .'-]{0,47}$/u.test(name) || names.has(key(name)) || !Number.isSafeInteger(price) ||
-        price<1 || price>1e9 || !/^\d{1,6}$/.test(stock) || Number(stock)>100000 || unit.length>16) invalid();
+        price<1 || price>1e9 || (!/^\d{1,6}$/.test(stock) && !(typeof quantity==="number" && ["kg","lít","m"].includes(unit) && /^\d{1,6}\.\d{1,3}$/.test(stock))) || Number(stock)>100000 || unit.length>16) invalid();
     names.add(key(name));products.push({name,price,limit:Number(stock),...(unit?{unit}:{})});
   }
   return products;

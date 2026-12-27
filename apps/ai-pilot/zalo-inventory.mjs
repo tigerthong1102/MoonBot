@@ -12,7 +12,7 @@ const context=(row,id)=>JSON.stringify(["zalo-stock-v1",row.owner,row.slot,row.d
 export function stockRows(data){
   const {book,inventory}=data;
   const rows=book.shop.products.map(({name,unit,limit})=>{
-    const policy=inventory?.settings.find(p=>p.name===name);
+    const policy=inventory?.settings.find(p=>p.name===name && p.unit===unit);
     return {name,unit,limit,minimum:policy?.minimum??0,cost:policy?.cost,preparing:0,held:0,sold:0};
   });
   const index=new Map(rows.map(r=>[r.name,r]));
@@ -61,7 +61,7 @@ export function inventoryStore(db,key,clock){
        b.authority!==row.data.authority || b.revision!==row.revision)invalid();
     if(b.operation==="enable"){
       if(inventory?.enabled)invalid();
-      row.data.inventory={enabled:true,settings:[]};
+      row.data.inventory={enabled:true,settings:(inventory?.settings??[]).filter(p=>book.shop.products.some(x=>same(p,x)))};
       log(row,"opening",stockRows(row.data).map(({name,unit,onHand})=>({name,unit,count:onHand})));
       return;
     }
@@ -76,20 +76,22 @@ export function inventoryStore(db,key,clock){
     const {name,unit}=product;
     const {onHand,held,sold}=stockRows(row.data).find(p=>p.name===name);
     const {operation,amount,minimum,cost}=b;
-    if(!["in","out","count","settings"].includes(operation))invalid();
+    if(!["in","out","count","settings"].includes(operation) ||
+        (operation!=="settings" && minimum!==undefined) || (operation==="settings" && amount!==undefined) ||
+        (!["settings","in"].includes(operation) && cost!==undefined))invalid();
     let delta=0;
     if(operation!=="settings"){
       if(!validStock(amount,unit) || (operation!=="count" && amount===0))invalid();
       delta=operation==="count"?scaled(amount)-scaled(onHand):scaled(amount)*(operation==="in"?1:-1);
       const limit=(scaled(product.limit)+delta)/1000;
-      if(!validStock(limit,unit)||scaled(limit)<scaled(held)+scaled(sold))invalid();
+      if(!validStock((scaled(limit)-scaled(sold))/1000,unit)||scaled(limit)<scaled(held)+scaled(sold))invalid();
       product.limit=limit;
     }
     if(operation==="settings" || (operation==="in" && cost!==undefined)){
       if(operation==="settings" && !validStock(minimum,unit))invalid();
       if(cost!==undefined && (!Number.isSafeInteger(cost)||cost<0||cost>1e9))invalid();
       let policy=inventory.settings.find(p=>p.name===name);
-      if(!policy){policy={name,minimum:0};inventory.settings.push(policy);}
+      if(!policy){policy={name,unit,minimum:0};inventory.settings.push(policy);}
       if(operation==="settings")policy.minimum=minimum;
       policy.cost=cost;
     }
@@ -118,5 +120,14 @@ export function inventoryStore(db,key,clock){
     for(const p of shop.products)p.limit=rows.find(r=>r.name===p.name).available;
     return shop;
   }
-  return {view,change,catalog,delivered,carry};
+  const archived=a=>({owner:a.owner,slot:a.slot,data:{ledgerId:a.book,inventory:{enabled:false}}});
+  function offlineSale(a,o){
+    const row=archived(a);
+    const last=view(row).entries[0];
+    if(last && last.type!=="closing"){
+      row.data.inventory.enabled=true;
+      delivered(row,o);
+    }
+  }
+  return {view,change,catalog,delivered,carry,offlineSale,history:(a,before)=>view(archived(a),before)};
 }

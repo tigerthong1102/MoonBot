@@ -283,7 +283,10 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="addProduct") {
           if (fresh.phase!=="active" || b.consent!==true) fail("shop_consent");
           const {book}=fresh.data;
-          const next=catalog({...book.shop,products:[...book.shop.products,b.product]});
+          // Existing capacity can include delivered units plus restocking. Only validate the new opening quantity.
+          const products=book.shop.products.map(p=>({...p,limit:Math.min(100000,p.limit)}));
+          const next=catalog({...book.shop,products:[...products,b.product]});
+          for(const [index,p] of book.shop.products.entries())next.products[index].limit=p.limit;
           store.inventory.catalog(fresh,next.products);
           book.shop=next;
           const item=book.shop.products.at(-1);

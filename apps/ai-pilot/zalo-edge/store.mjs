@@ -132,7 +132,8 @@ export function storeFor(ctx,env,provider,tenant){
     const who=tag("sender",e.senderId,e.conversationId);
     if(publicInbox){
       if(!e.text.trim()||e.text.length>2000||!["active","paused"].includes(row.phase)||e.timestamp<Date.now()-900000||e.timestamp>Date.now()+60000)return reply(200);
-      if(e.timestamp<row.since && !privacyRequest(normalizeOrderText(e.text)))return reply(200);
+      const erase=privacyRequest(normalizeOrderText(e.text));
+      if(e.timestamp<row.since && !erase)return reply(200);
       // Only a committed event with the same content may bypass the transactional check.
       const {hash,fingerprint}=eventReceipt(e);
       const old=accepted.get(endpoint,hash);
@@ -140,8 +141,8 @@ export function storeFor(ctx,env,provider,tenant){
       const chat=tag("chat",e.conversationId);
       const known=db.prepare("SELECT peer FROM visitors WHERE endpoint=? AND chat=?").get(endpoint,chat);
       if(known&&known.peer!==who)return reply(200);
-      if(!known&&db.prepare("SELECT count(*) n FROM visitors WHERE endpoint=?").get(endpoint).n>=5000)return reply(503);
-      db.prepare("INSERT INTO visitors VALUES(?,?,?,?) ON CONFLICT(endpoint,chat) DO UPDATE SET seen=excluded.seen")
+      if(!erase&&!known&&db.prepare("SELECT count(*) n FROM visitors WHERE endpoint=?").get(endpoint).n>=5000)return reply(503);
+      if(!erase)db.prepare("INSERT INTO visitors VALUES(?,?,?,?) ON CONFLICT(endpoint,chat) DO UPDATE SET seen=excluded.seen")
         .run(endpoint,chat,who,Date.now());
     }else{
       const p=peer();

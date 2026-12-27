@@ -106,7 +106,7 @@ export function createShop(options) {
     }
     return r;
   }
-  function statement(owner,period,book,known) {
+  function statement(owner,period,book,known,before) {
     const watermark=books.watermark(owner);
     if (known===watermark) return {unchanged:true};
     const result=books.report(owner,period,"debts",book);
@@ -114,6 +114,11 @@ export function createShop(options) {
       const pending=a.orders.filter(o=>!o.due);
       if(pending.length && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book) a.offline=pending;
       a.orders=a.orders.filter(o=>o.due);
+    }
+    if(result.accounts.length===1){
+      const a=result.accounts[0];
+      const history=books.inventory.history({owner,slot:a.slot,book:a.book},before);
+      if(history.entries.length)result.stockHistory=history;
     }
     return {...result,watermark};
   }
@@ -154,7 +159,7 @@ export function createShop(options) {
         return layout(owner,b);
       }
       if (b.action==="report") return report(owner,b);
-      if (b.action==="statement") return statement(owner,b.period,b.book,b.watermark);
+      if (b.action==="statement") return statement(owner,b.period,b.book,b.watermark,b.inventoryBefore);
       if (b.action==="collect" || b.action==="reconcileOffline") {
         if(picker && typeof b.book==="string"){
           const entry=db.prepare("SELECT slot FROM zalo_ledgers WHERE book=? AND owner=?").get(b.book,owner);

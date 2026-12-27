@@ -47,7 +47,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   const scrubExpired=db.prepare(clearPayload+"expires<=?");
   const scrubContact=db.prepare(clearPayload+"contact=?");
   const contactKey=(row,chat)=>digest(JSON.stringify([row.endpoint,chat]));
-  const inventory=inventoryStore(db,key,clock);
+  const inventory=books.inventory??inventoryStore(db,key,clock);
   const inbox=ticketStore(db,key,clock),favorites=favoriteStore(db,key,clock);
   const encode=(row,data)=>seal(key,scope(row,"data"),JSON.stringify(data));
   const meta=db.prepare("SELECT owner,slot,bot,thread,endpoint,phase,revision,since,token FROM zalo_shops WHERE owner=? AND slot=?");

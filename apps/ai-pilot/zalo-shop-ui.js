@@ -74,7 +74,11 @@ function catalogFields(parent,shop,files) {
   const fee=field(parent,tr("Phí giao mỗi đơn (₫)","Delivery per order (₫)"),shop?.fee ?? 0,"number");
   return ()=>({fee:fee.valueAsNumber,products:text.value.trim().split("\n").map(line=>{
     const parts=line.split(",").map(v=>v.trim());
-    return {name:parts[0],price:Number(parts[1]),...(parts.length===4?{unit:catalogUnit(parts[3])}:{}),limit:[3,4].includes(parts.length) && /^\d+$/.test(parts[2])?Number(parts[2]):-1};
+    if(parts.length===5 && /^\d{1,3}$/.test(parts[3]) && ["kg","lít","m"].includes(catalogUnit(parts[4])))
+      parts.splice(2,2,parts[2]+"."+parts[3]);
+    const unit=parts.length===4?catalogUnit(parts[3]):undefined;
+    const valid=["kg","lít","m"].includes(unit)?/^\d+(?:\.\d{1,3})?$/:/^\d+$/;
+    return {name:parts[0],price:Number(parts[1]),...(unit?{unit}:{}),limit:[3,4].includes(parts.length) && valid.test(parts[2])?Number(parts[2]):-1};
   })});
 }
 function holdMessage(o){
@@ -578,6 +582,7 @@ export function installZaloShop({el,api,owner}) {
       inventoryPanel(right,s,request,{node,group,field,button});
       const extra=group(right,tr("Thêm mặt hàng trong ca","Add item during shift"));
       const name=field(extra,tr("Tên mặt hàng","Item name")),price=field(extra,tr("Đơn giá (₫)","Unit price (₫)"),"","number"),stock=field(extra,tr("Số lượng bán","Stock for sale"),"","number");
+      stock.step="any";stock.inputMode="decimal";
       const unit=field(extra,tr("Đơn vị nếu có, ví dụ kg, lít, tờ hoặc hộp","Optional unit, such as kg, liter, sheet or box"));
       button(extra,tr("Thêm vào bảng hàng","Add item"),()=>request("addProduct",{consent:true,product:{
         name:name.value,price:price.valueAsNumber,limit:stock.valueAsNumber,unit:catalogUnit(unit.value.trim()) || undefined}}));

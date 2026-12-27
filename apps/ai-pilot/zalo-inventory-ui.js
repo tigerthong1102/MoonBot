@@ -23,7 +23,7 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
   if(!enabled){
     node(panel,"p",tr("Dùng số lượng trong bảng giá làm tồn đầu. Đơn đã chốt được giữ hàng, giao xong mới xuất kho. Hàng còn lại chuyển sang ca sau.",
       "Start with quantities from your price list. Confirmed orders reserve stock. Delivery deducts it. Remaining stock carries to the next shift."));
-    button(panel,tr("Bật theo dõi kho","Track inventory"),()=>send("enable"),"primary");
+    if(s.canManage!==false)button(panel,tr("Bật theo dõi kho","Track inventory"),()=>send("enable"),"primary");
     for(const p of s.shop.products){
       const sum=phases=>s.orders.filter(o=>phases.includes(o.phase)).reduce((n,o)=>n+(o.items.find(i=>i.name===p.name)?.count||0),0);
       node(panel,"p",p.name+tr(" · Cần làm "," · To prepare ")+qty(sum(["kitchen"]),p.unit)+tr(" · Còn bán "," · Available ")+qty(p.limit-sum(["kitchen","shipping","done"]),p.unit));
@@ -49,6 +49,7 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
         node(stats,"dt",label);node(stats,"dd",qty(value,r.unit));
       }
       if(r.cost!==undefined){node(stats,"dt",tr("Giá nhập","Unit cost"));node(stats,"dd",cash(r.cost));}
+      if(s.canManage===false)continue;
       const choice=node(node(item,"label",tr("Thao tác","Action")),"select");
       for(const k of ["in","out","count","settings"])node(choice,"option",labels()[k]).value=k;
       const fields=node(item,"div");
@@ -89,11 +90,20 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
       empty.hidden=items.some(([item])=>!item.hidden);
     };
   }
+  historyPanel(panel,state,inventoryBefore=>request("sync",{changePage:true,inventoryBefore}),{node,group,button});
+  if(enabled && s.canManage!==false){
+    const settings=group(panel,tr("Quản lý theo dõi kho","Manage tracking"));
+    node(settings,"p",tr("Khi tắt, bạn tự nhập số lượng cho ca mới. Sổ đã ghi vẫn được giữ.",
+      "If you turn tracking off, enter quantities for each new shift. Your history is retained."));
+    button(settings,tr("Tắt theo dõi kho","Stop tracking"),()=>send("disable"));
+  }
+}
+
+export function historyPanel(panel,state,page,{node,group,button}){
   if(state?.entries.length){
-    const history=group(panel,tr("Sổ nhập xuất","Stock history"));
+    const history=group(panel,tr("Sổ nhập xuất · Tất cả các ca","Stock history · All shifts"));
     history.className="zalo-stock-log";
     history.open=!!state.before;
-    const page=inventoryBefore=>request("sync",{changePage:true,inventoryBefore});
     if(state.before)button(history,tr("Mới nhất","Latest"),()=>page());
     for(const entry of state.entries){
       const date=new Date(entry.at).toLocaleString(locale(),{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
@@ -103,17 +113,11 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
         const facts=[line.name];
         if(entry.type!=="settings")facts.push((entry.type==="in"?"+":"")+qty(line.count,line.unit));
         if(line.onHand!==undefined)facts.push(tr("Tồn ","Balance ")+qty(line.onHand,line.unit));
-        if(line.minimum!==undefined)facts.push(tr("Ngưỡng ","Alert at ")+qty(line.minimum,line.unit));
-        if(line.cost!==undefined)facts.push(cash(line.cost));
+        if(Number.isFinite(line.minimum))facts.push(tr("Ngưỡng ","Alert at ")+qty(line.minimum,line.unit));
+        if(Number.isSafeInteger(line.cost))facts.push(cash(line.cost));
         node(history,"p",facts.join(" · "));
       }
     }
     if(state.next)button(history,tr("Xem trước đó","Older movements"),()=>page(state.next));
-  }
-  if(enabled){
-    const settings=group(panel,tr("Quản lý theo dõi kho","Manage tracking"));
-    node(settings,"p",tr("Khi tắt, bạn tự nhập số lượng cho ca mới. Sổ đã ghi vẫn được giữ.",
-      "If you turn tracking off, enter quantities for each new shift. Your history is retained."));
-    button(settings,tr("Tắt theo dõi kho","Stop tracking"),()=>send("disable"));
   }
 }

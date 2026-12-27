@@ -1,3 +1,4 @@
+import {historyPanel} from "./zalo-inventory-ui.js";
 import {shopLabel,periodLabel,shopText as tr} from "./zalo-language.js";
 import { actionIcon,shareText,reportText } from "./zalo-share-ui.js";
 const money=x=>x.toLocaleString(tr("vi-VN","en-US"))+" ₫";
@@ -185,6 +186,9 @@ export function drawStatement(root,r,request,files,query="") {
     add(side,"h3",tr("Đơn cần xử lý sau khi ngắt Zalo","Outstanding orders after disconnecting Zalo"));
     for(const a of r.accounts) for(const o of a.offline || []) offlineCard(side,r,a,o,request);
   }
+  if(r.stockHistory)historyPanel(side,r.stockHistory,inventoryBefore=>request("statement",{period:r.period,book:r.book,inventoryBefore}),{
+    node:add,button,group(parent,title){const box=add(parent,"details");add(box,"summary",title);return box;}
+  });
   add(side,"h3",tr("Đơn còn phải thu","Unpaid orders"));
   const bills=r.accounts.flatMap(a=>a.orders.map(o=>({a,o}))).sort((x,y)=>y.o.age-x.o.age);
   if (!bills.length) add(side,"p",tr("Không có đơn nợ cuối kỳ.","No outstanding balance at period end."));

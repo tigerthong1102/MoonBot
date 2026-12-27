@@ -1,3 +1,4 @@
+import { existsSync,readFileSync } from "node:fs";
 import titles from "./referral-titles.json" with {type:"json"};
 import factors from "./referral-factor.json" with {type:"json"};
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
@@ -731,15 +732,23 @@ test("a personal tab clears the former account after session change on "+mode,as
   } finally { await f.close(); }
 });
 
-test("staff verification uses every invitation locale and only accepts a six-digit authenticator code",async()=>{
-  assert.deepEqual(Object.keys(factors).sort(),editions.map(x=>x.id).sort());
+test("all invitation cards use the existing app slogan verbatim in the same edition",()=>{
+  // The Worker ships only the slogan, not the full application catalogs.
   assert.deepEqual(Object.keys(titles),editions.map(x=>x.id));
-  assert.equal(titles.vi,"Xây dựng đội ngũ AI cùng StartupBot");
-  assert.equal(titles.en,"Build Your AI Team With StartupBot");
+  for (const {id} of editions) {
+    const local=new URL("../../src/locales/"+id+".json",import.meta.url);
+    const browser=new URL("../../src/locales/browser/"+id+".json",import.meta.url);
+    const slogan=JSON.parse(readFileSync(existsSync(local) ? local : browser,"utf8"))["brand.slogan"];
+    assert.ok(slogan,id);
+    assert.equal(titles[id as keyof typeof titles],slogan,id);
+  }
+});
+
+test("staff verification shows both code fields in every invitation locale",async()=>{
+  assert.deepEqual(Object.keys(factors).sort(),editions.map(x=>x.id).sort());
   for (const edition of editions) {
     const id=edition.id as keyof typeof factors;
     const [instruction,verify,retry,blocked,mail,factor,subject,message]=factors[id];
-    assert.match(titles[id],/StartupBot/);
     assert.match(subject,/StartupBot/);
     assert.doesNotMatch(subject+message,/[<>&\r\n]/);
     const f=await fixture((_,body)=>{

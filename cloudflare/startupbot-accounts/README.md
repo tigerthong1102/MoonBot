@@ -245,6 +245,8 @@ Reloading or navigating in the same tab rotates the proof using the tab handle
 and a sealed HttpOnly cookie, bound to the same browser and member. An explicit
 exit closes the grant. The invitation card and the results card both encode
 the signed-in member’s own invitation link. Only the results card includes earnings.
+The headline in `referral-titles.json` is an exact projection of `brand.slogan` from
+`src/locales` and `src/locales/browser`. The account suite compares all 69 entries.
 
 Open **All referrals → Team access**. The Owner and Admins with team access
 can add Admins and Moderators. Only the Owner can remove an Admin.

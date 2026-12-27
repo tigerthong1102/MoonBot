@@ -1,14 +1,12 @@
 import CompanionCore
 import SwiftUI
 
-/// UI content and transient indicators belong to the exact visible period and greeted scope.
 struct RoutineCalendarReadKey: Hashable {
     let scope: Session.RoutineRunScope?
     let range: RoutineCalendarRange?
     func matches(_ other: Self?) -> Bool { scope != nil && range != nil && other == self }
 }
 
-/// A read-only calendar of a selected host snapshot. It never expands a recurrence or edits a schedule.
 struct RoutineCalendarView: View {
     let connectionID: String?
     @EnvironmentObject private var session: Session

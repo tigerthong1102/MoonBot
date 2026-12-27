@@ -52,7 +52,6 @@ public struct ThreadFolderMoveScope: Equatable, Sendable {
 }
 
 public enum ThreadFolderMovePolicy {
-    /// The host omits projectId for an unfiled task. Only a fresh, scoped roster confirms that state.
     public static func confirms(bot: Bot, threadId: String, projectId: String?) -> Bool {
         let matches = (bot.tasks ?? []).filter { $0.threadId == threadId }
         guard matches.count == 1, let task = matches.first,

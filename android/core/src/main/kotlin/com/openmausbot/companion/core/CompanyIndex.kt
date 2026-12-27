@@ -36,7 +36,6 @@ private fun companyName(value: String): Boolean {
     }
 }
 
-/** Strictly project the real gateway list schema, and reject details or malformed/oversized indexes. */
 internal fun decodeCompanyIndex(bytes: ByteArray): CompanyIndex {
     require(bytes.size in 1..16_384)
     val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)

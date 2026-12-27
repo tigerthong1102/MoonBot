@@ -173,8 +173,6 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       const id = saved && !shops.has(saved) ? saved : (knownBots.has(thread.id) ? thread.id : home);
       attach(thread,id);
     }
-    // Explicit profiles survive a user's erase-conversation-history action.
-    // Reopen a real empty thread for them, never promote another agent to Chief.
     for (const p of profiles(owner)) {
       if (!groups.has(p.id)) {
         const tasks = [];
@@ -182,7 +180,6 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         groups.set(p.id,tasks);
       }
     }
-    // Keep a shop visible to explicit readers without ever electing it as the chat root.
     if (readers.length && !groups.size) {
       const tasks = [];
       const root = addTask(owner,null,tasks);

@@ -1616,8 +1616,6 @@ class SessionTest {
                 }
             } },
         )
-        // Unconfined deliberately observes StateFlow publication inside its setter, not only after
-        // the runStream coroutine yields. The old Live-before-epoch ordering fails this test.
         val liveObservations = mutableListOf<Pair<Long, Boolean>>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             session.status.collect { status ->

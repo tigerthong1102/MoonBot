@@ -60,7 +60,6 @@ public struct PublishedPagePreview: Codable, Equatable, Hashable, Sendable {
 }
 
 extension SearchHit {
-    /// Older harnesses may return a raw fallback instead of a projected receipt snippet.
     public func displayedPublishedPageSnippet(knownMessage: Message?) -> String {
         if knownMessage?.id == messageId, let receipt = knownMessage?.publishedPage { return receipt.title }
         return PublishedPagePreview.containsOwnerAddress(snippet) ? "" : snippet

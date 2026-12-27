@@ -29,7 +29,6 @@ val PageReviewCandidate.hasPrivateManifest:Boolean get()=manifest?.matches(Regex
 val MobilePageReviewReceipt.isValid:Boolean get()=valid(false)
 fun MobilePageReviewReceipt.valid(publishing:Boolean):Boolean=rev>=0&&Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}").matches(id)&&(if(publishing)visibility=="owner"&&state in setOf("pending","reviewing","executing","published","uncertain","failed","declined","expired","revoked","stale") else visibility in setOf("owner","public")&&state in setOf("pending","reviewing","reviewed","declined","expired","revoked","stale"))&&expiresAt>0&&expiresAt<=System.currentTimeMillis()+86_400_000L
 
-// The same computer and transcript can be reused across authenticated greetings.
 data class PageReviewSource(
     val connectionId: String,
     val epoch: Long,
@@ -87,7 +86,6 @@ internal class PageReviewRequests {
                 if (action.replacingExpired != null) {
                     if (!canRenew(source, action.replacingExpired)) return null
                 } else if (previous != null) {
-                    // A lost response may mean the host already accepted this exact request.
                     if (previous.receipt != null || previous.visibility != action.visibility ||
                         previous.manifest != page.manifest) return null
                 }

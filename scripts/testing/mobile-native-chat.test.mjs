@@ -2132,8 +2132,6 @@ it("projects only exact owner group ledger state and never mistakes restart-idle
   } finally {provider.finish();expect((await pending).status).toBe(200)}
   expect(await state(stopped.sendId)).toBe("stopped");
   fixture.behavior.delay=5;fixture.behavior.onProviderStream=undefined;fixture.behavior.ignoreProviderAbort=false;
-  // A crash may leave a fresh durable running row while the next process has no
-  // in-memory controller. Seed that disk state, then actually restart the gateway.
   const crashId=randomUUID(),mismatchedId=randomUUID(),unknownId=randomUUID(),db=fixture.ledger.db;
   const insert=db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES(?,?,?,?,?,?)");
   const bind=db.prepare("INSERT INTO mobile_account_group_turns VALUES(?,?,?,?,?)");

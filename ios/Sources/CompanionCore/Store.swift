@@ -323,8 +323,6 @@ public struct CompanionState: Sendable {
         return merged
     }
 
-    /// Keep confirmed text through a view remount even if the stream arrives after HTTP.
-    /// Never create a missing row, overwrite an equal/newer edit, or replace unrelated fields.
     public mutating func acceptDraftReceipt(_ receipt: DraftBlockSaveReceipt, threadId: String, messageId: String) {
         guard let block = receipt.draftBlock, var rows = messages[threadId],
               let index = rows.firstIndex(where: { $0.id == messageId }),

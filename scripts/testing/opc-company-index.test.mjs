@@ -19,7 +19,6 @@ it("real standalone gateway advertises matched owner and lists only owner metada
   const report=await (await phone("/api/today?since=0")).json(),reminders=await (await phone("/api/reminders")).json();
   expect(report.opcAccount).toBe("alice");expect(reminders.account).toBe(report.opcAccount);
   const db=f.ledger.db;
-  // A due schedule in this synthetic company must not move merely because its names were listed.
   db.prepare("UPDATE opc_companies SET state=json_set(state,'$.schedule',json(?)) WHERE owner=?").run(JSON.stringify({nextAt:1,hosted:false}),"alice");
   const before=db.prepare("SELECT owner,id,revision,state FROM opc_companies ORDER BY owner,id").all();
   const versions=db.prepare("SELECT * FROM opc_versions ORDER BY owner").all();

@@ -197,8 +197,6 @@ private fun ScopedConnectDirectory(
         failed = false
         val pending = RemovalReadback(intent.card.slug, intent.account)
         pendingRemoval = pending
-        // A pause invalidates further dispatch, not a request already on the wire.
-        // The account-keyed composition still cancels this work on scope change.
         scope.launch {
             val accepted = try {
                 session.disconnectConnectorAccount(intent.card, intent.account, bound) { eligible(intent) }

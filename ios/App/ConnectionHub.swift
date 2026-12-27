@@ -1,7 +1,6 @@
 import SwiftUI
 import CompanionCore
 
-/// Only show destinations supported by the selected account. No provider or computer is connected on tap.
 struct ConnectionHub: View {
     let showUpdates: () -> Void
     var body: some View {

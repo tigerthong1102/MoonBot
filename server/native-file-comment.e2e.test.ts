@@ -84,7 +84,6 @@ it("accepts a verified paired exact review once, rejects altered IDs and unrelat
     expect((await api("POST", `/api/bots/${other.id}/messages/file-comment`, withId(cross, other.id), phone)).status).toBe(409);
     const forged = structuredClone(data); forged.pointed[0].quote = "not the selected text";
     expect((await api("POST", route, withId(forged), phone)).status).toBe(409);
-    // The proxy fixture still recognizes the bearer after the host withdraws the pairing.
     pair(false);
     const withdrawn = withId(data);
     expect((await api("POST", route, withdrawn, phone)).status).toBe(403);

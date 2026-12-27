@@ -1,6 +1,5 @@
 import Foundation
 
-/// Absolute, bounded half-open window for the existing GET /api/routines range contract.
 public struct RoutineCalendarRange: Hashable, Sendable {
     public let from: Int64
     public let endExclusive: Int64
@@ -14,7 +13,6 @@ public struct RoutineCalendarRange: Hashable, Sendable {
     public func contains(_ millis: Int64) -> Bool { from <= millis && millis < endExclusive }
 }
 
-/// Civil calendar days in the selected device time zone; not fixed elapsed 24-hour slots.
 public struct RoutineCalendarPeriod: Hashable, Sendable {
     public let range: RoutineCalendarRange
     public let days: [RoutineCalendarRange]
@@ -29,7 +27,6 @@ public struct RoutineCalendarPeriod: Hashable, Sendable {
         guard let interval = calendar.dateInterval(of: week ? .weekOfYear : .day, for: anchor),
               let start = millis(interval.start), let end = millis(interval.end),
               let range = RoutineCalendarRange(from: start, endExclusive: end) else { return nil }
-        // Advance by real civil day intervals, including 23/25-hour days. The seven-day cap also bounds malformed input.
         var days: [RoutineCalendarRange] = []
         var cursor = interval.start
         while cursor < interval.end && days.count < 7 {
@@ -90,14 +87,13 @@ struct RoutineCalendarWire: Decodable, Sendable {
         }
         for run in runs {
             guard let at = stamp(run.scheduledFor) else { omitted = true; continue }
-            guard range.contains(at) else { continue } // old hosts or inclusive boundaries cannot widen the selected display.
+            guard range.contains(at) else { continue }
             guard !run.id.isEmpty, run.id.count <= 128, ids.insert("receipt-" + run.id).inserted else { omitted = true; continue }
             if !run.manual { actual.insert(ScheduledKey(routine: run.routineId, at: at)) }
             entries.append(.init(id: "receipt-" + run.id, at: at, title: String(run.routineName.prefix(160)), kind: .receipt,
                                  status: .init(rawValue: run.status) ?? .unknown, manual: run.manual))
         }
         for routine in routines {
-            // Never infer a recurrence from its rule, a once-at field, or the phone timezone. Only the host's explicit nextRunAt.
             guard routine.enabled, let raw = routine.nextRunAt else { continue }
             guard let at = stamp(raw) else { omitted = true; continue }
             guard range.contains(at), !actual.contains(ScheduledKey(routine: routine.id, at: at)) else { continue }

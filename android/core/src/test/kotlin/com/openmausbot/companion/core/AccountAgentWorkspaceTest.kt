@@ -102,9 +102,6 @@ class AccountAgentWorkspaceTest {
         assertEquals("Hello",confirmed.draft)
         assertTrue(confirmed.admitted)
         assertTrue(requireNotNull(confirmed.attempt).canStop(admitted))
-        // A duplicate POST can return 200 while running; the provider may then
-        // return a retryable 503 and remove the transient row. Neither admission
-        // nor acknowledgement settles the original intent.
         val disappeared = requireNotNull(store.observe(reopened,AccountGroupPage(idle,emptyList())))
         assertEquals("Hello",disappeared.draft)
         assertEquals(send,disappeared.attempt)
@@ -113,8 +110,6 @@ class AccountAgentWorkspaceTest {
         assertEquals(send,store.beginSend(reopened,idle,"Hello",a))
         val runningAgain = requireNotNull(store.observe(reopened,admitted))
         assertEquals(send,runningAgain.attempt)
-        // Process-local busy is not ledger state: after a restart an idle
-        // descriptor may still contain running/stopping, missing, or unknown data.
         for (ledger in listOf("running","stopping",null,"future_state")) {
             val staleIdle = AccountGroupPage(idle,listOf(user(send.sendId,state=ledger)))
             assertTrue(send.awaitingLedger(staleIdle), "Retry stays hidden while the exact nonterminal/unknown ledger row exists")
@@ -377,7 +372,6 @@ class AccountAgentWorkspaceTest {
                 assertEquals("/api/account-groups/$groupId/messages?limit=50",server.takeRequest().path)
                 return requireNotNull(store.observe(workspace,remote))
             }
-            // Duplicate 200 while running does not prove durable settlement.
             server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
             assertTrue(client.sendAccountGroup(input,consentGrant))
             assertSendId()

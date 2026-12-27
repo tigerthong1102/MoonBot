@@ -20,7 +20,6 @@ import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Only an explicitly opened, ephemeral list of names. Never navigate to visit/detail. */
 @Composable
 internal fun CompanySummaryPanel(summary: Session.CompanySummary, lifecycle: Lifecycle, enabled: Boolean) {
     var open by remember { mutableStateOf(false) }

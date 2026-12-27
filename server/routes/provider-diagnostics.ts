@@ -47,7 +47,6 @@ export function createProviderDiagnosticsRoutes(deps: DiagnosticDeps): RouteHand
         : now - healthAt > STALE_MS ? "stale" : health.state;
       const usage = deps.usage(instance.instanceId);
       const usageAt = timestamp(usage?.checkedAt, now);
-      // Windows crossing a reset or retained through a failed read are stale, not a current allowance or reset promise.
       const stale = usageAt !== null && (usage?.stale !== false || now - usageAt > STALE_MS || (usage?.windows ?? []).some((line) =>
         typeof line.resetsAt === "number" && (!Number.isSafeInteger(line.resetsAt) || line.resetsAt <= now)));
       const windows = usageAt === null || stale ? [] : (usage?.windows ?? []).filter((line) =>

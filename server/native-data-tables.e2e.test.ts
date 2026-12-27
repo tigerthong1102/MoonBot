@@ -55,7 +55,6 @@ it("reads only persisted selected tables via authenticated companion proxy; leav
     expect([fingerprint(folder(one.id)),fingerprint(folder(two.id)),fingerprint(folder(empty.id))]).toEqual(before);
     expect((await api("PATCH",`/api/bots/${two.id}`,{hidden:true})).status).toBe(200);
     expect((await api("GET",summary(two.id),undefined,phone,true)).status).toBe(404);
-    // Actual desktop route deliberately opens its writer; the native API must refuse rather than close or share it.
     expect((await api("GET",`/api/bots/${one.id}/data`)).status).toBe(200);
     expect((await api("GET",summary(one.id),undefined,phone,true)).status).toBe(503);
   } finally { proxy.closeAllConnections();await new Promise<void>(done=>proxy.close(()=>done()));await fixture.close(); }

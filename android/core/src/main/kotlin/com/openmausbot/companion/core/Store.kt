@@ -44,7 +44,6 @@ data class CompanionState(
 
     fun transcript(threadId: String): List<Message> = messages[threadId].orEmpty()
 
-    /** An HTTP receipt may reach a view before SSE. Never reinsert a revoked or superseded row. */
     fun acceptDraftReceipt(receipt: DraftBlockSaveReceipt, threadId: String, messageId: String): CompanionState {
         val block = receipt.draftBlock ?: return this
         val rows = transcript(threadId)

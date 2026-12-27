@@ -165,7 +165,6 @@ export class ProviderRegistry {
   private readsBegun = 0;
   /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
   private readsOf = new WeakMap<ProviderInstance, { snapshot: ProviderSnapshot; at: number; generation: number }>();
-  /** A conclusive observation in this process; never date a held/seeded status as freshly observed. */
   private readonly diagnosticsReads = new WeakMap<ProviderInstance, { state: ProviderSnapshot["state"]; at: number; generation: number }>();
   /** Any usage from before this instance/config/auth identity took effect is not a reading of the current provider. */
   private readonly diagnosticUsageSince = new WeakMap<ProviderInstance, number>();

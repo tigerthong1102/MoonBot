@@ -312,7 +312,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const answered = press ? serverPress(bot, threadId, press.messageId, press.action, auth) : null;
       if (answered === "handled") return json(res, 202, { ok: true, threadId, handled: true });
       if (answered === "refused") return json(res, 403, userError("serverError.chat.ownerOrAdmin"));
-      // acceptDirectSend rechecks admission after the asynchronous file review check.
       const refused = directSendRefusal(bot.id, threadId);
       if (refused) return json(res, refused.status, refused.body);
       // Check the original linked message and complete byte snapshot for every attempt, including exact retries.

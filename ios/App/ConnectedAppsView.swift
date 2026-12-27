@@ -290,7 +290,6 @@ private struct ConnectorListStyle: ViewModifier {
 }
 
 enum ConnectorAuthorizationPolicy {
-    // Only the operation that owns the inventory can start its confirmation read.
     static func canRefresh(active: UUID?, confirming: UUID? = nil, refreshing: Bool) -> Bool {
         !refreshing && active == confirming
     }
@@ -306,8 +305,6 @@ enum ConnectorAuthorizationPolicy {
     }
 }
 
-// The presentation expires on pause, but a dispatched DELETE may still finish.
-// Retain only its target and receipt in the view keyed by the live account scope.
 struct ConnectorRemovalReadback {
     let nonce = UUID()
     let slug: String
@@ -653,7 +650,6 @@ private struct ScopedConnectedAppsView: View {
             }
             guard session.connectorScope == scope, readback?.nonce == pending.nonce else { return }
             readback?.acknowledged = acknowledged == true
-            // If inactive, the next onAppear or resume will perform this read. Never resend.
             await load(statusOnly: catalog != nil)
         }
     }
@@ -663,7 +659,6 @@ private struct ScopedConnectedAppsView: View {
         guard isCurrent(presentation),
               ConnectorAuthorizationPolicy.canRefresh(active: mutation, confirming: pending?.confirming, refreshing: refreshing)
         else { return }
-        // A refreshed status can change which operation is allowed even when the slug is identical.
         retireInventory()
         let token = presentation
         refreshing = true
@@ -720,7 +715,6 @@ private struct ScopedConnectedAppsView: View {
             await session.openConnectorAuthorization(card.slug, alias: alias, in: scope, whilePresented: {
                 isCurrent(token) && authorization == nonce && permits(card, additional: alias != nil)
             }, open: { url in
-                // Start synchronously on the main actor after the final scope/presentation check.
                 UIApplication.shared.open(url, options: [:]) { opened in
                     guard !opened else { return }
                     Task { @MainActor in

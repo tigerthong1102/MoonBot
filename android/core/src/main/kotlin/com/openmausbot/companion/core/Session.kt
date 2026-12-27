@@ -148,7 +148,6 @@ class Session(
         // undone by a duplicate/buffered hello from its still-open transport.
         var revoked = false
         var workspaceGreeted = false
-        // Ordinary account chat also supports an authenticated snapshot on a held SSE greeting.
         var chatReady = false
         var latestSteeringRead: Any? = null
     }
@@ -298,10 +297,8 @@ class Session(
                 invalidateCompanyAttempt()
                 if (client !== origin || streamJob !== job || streamGeneration != generation) return
                 invalidatePairedReadLocked()
-                // Do not publish an old status after a synchronous replacement during invalidation.
                 if (client === origin && streamJob === job && streamGeneration == generation) {
                     _status.value = Status.Unauthorized
-                    // End only the revoked account job, including any pre-Hello snapshot timer.
                     if (origin?.connection?.isMobileAccount == true &&
                         client === origin && streamJob === job && streamGeneration == generation) {
                         // A cancelled finally block cannot reliably reacquire gate.
@@ -1181,7 +1178,6 @@ class Session(
                 else null
             } catch (error: APIError.Status) {
                 if (error.code != 409) throw error
-                // GET only, after the conflict. Its fresh revision is never used to replay this decision.
                 val fresh = client.accountGroupConsent(group.id, confirm).takeIf { it.matches(workspace.account, group.id) }
                 AccountGroupConsentDecision.Changed(fresh)
             }
@@ -1212,7 +1208,6 @@ class Session(
             if (input.responderId !in current.group.memberIds ||
                 !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection) ||
                 !consent.matches(workspace,group,mobileSharing.choice.value)) return@accountWorkspaceRequest null
-            // A retry already present in authenticated history is admitted; do not send a duplicate.
             if (input.admitted(current)) return@accountWorkspaceRequest accountIntents.markDispatch(workspace,group,input)
             if (current.group.busy || !workspace.matches(client.mobileHistoryScope(confirm)) ||
                 !permitsAccountWorkspace(workspace) || !mobileSharing.permits(client.connection) ||
@@ -1500,8 +1495,6 @@ class Session(
         var fresh = forceSnapshot
         var firstAttempt = true
         while (isActive) {
-            // The launcher owns gate until streamJob is installed. Each attempt starts with no
-            // paired proof, including clean retries on exactly the same CompanionClient.
             val attempt = gate.withLock {
                 currentCoroutineContext().ensureActive()
                 synchronized(pairedReadLock) {
@@ -1552,7 +1545,6 @@ class Session(
                             if (pairedReadProof !== proof) throw CancellationException("The paired read scope was revoked")
                             _pairedReadStreamLive.value = true
                             requireCurrent()
-                            // A synchronous observer can revoke the scope during a flow publication.
                             if (pairedReadProof !== proof) throw CancellationException("The paired read scope was revoked")
                         } else {
                             // Account snapshot recovery is not proof of a current paired event-stream hello.
@@ -1850,7 +1842,6 @@ class Session(
         val updated = current.resettingRoutePolicy(endpoint)
         scope.launch {
             gate.withLock {
-                // The persisted connection can change (same ID) before its replacement client is built.
                 synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
                 persistActiveConnectionLocked(updated)
                 rotation = CandidateRotation(liveRoutes(updated, endpoint))
@@ -2105,7 +2096,6 @@ class Session(
 
     fun nativeFileReviewIsCurrent(scope: NativeFileReviewScope): Boolean = nativeFileReviewScope(scope.target) == scope
 
-    // A branch change hides the file but does not invalidate the authenticated request or its retry ID.
     private fun fileReviewSessionMatchesLocked(origin: CompanionClient, scope: NativeFileReviewScope): Boolean =
         client === origin && pairedScopeMatchesLocked(scope.connectionId, scope.clientEpoch, scope.streamEpoch)
 
@@ -2169,7 +2159,6 @@ class Session(
             }
             false
         } finally {
-            // A cancelled sheet still leaves the opaque ID available; an epoch change removes it.
             withContext(kotlinx.coroutines.NonCancellable) {
                 gate.withLock {
                     synchronized(pairedReadLock) {

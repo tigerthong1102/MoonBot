@@ -97,7 +97,6 @@ private fun MisaSetupHelp(empty: Boolean, current: () -> Boolean, onPaste: (List
             try {
                 uriHandler.openUri("https://helpact.misa.vn/kb/lap-chung-tu-hach-toan-tu-du-lieu-ket-noi-voi-cac-ung-dung-khac-qua-api/")
             } catch (_: IllegalArgumentException) {
-                // No browser is installed. The manual fields remain available.
             }
         }) { Text(stringResource(R.string.mobile_connect_help)) }
     }

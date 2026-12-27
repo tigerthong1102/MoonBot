@@ -7,13 +7,11 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import kotlinx.serialization.Serializable
 
-/** Bounded half-open epoch window; the existing endpoint's upper bound is inclusive. */
 data class RoutineCalendarRange(val from: Long, val endExclusive: Long) {
     init { require(from >= 0 && endExclusive > from && endExclusive <= 7_258_118_400_000L && endExclusive - from <= 8L * 86_400_000L) }
     val toInclusive: Long get() = endExclusive - 1
     fun contains(at: Long) = at >= from && at < endExclusive
 }
-/** Start-of-day via the chosen device civil calendar, not elapsed 24-hour arithmetic. */
 data class RoutineCalendarPeriod(val range: RoutineCalendarRange, val days: List<RoutineCalendarRange>, val zone: ZoneId, val week: Boolean) {
     companion object {
         fun covering(anchor: LocalDate, week: Boolean, zone: ZoneId): RoutineCalendarPeriod? = runCatching {
@@ -24,7 +22,7 @@ data class RoutineCalendarPeriod(val range: RoutineCalendarRange, val days: List
             val days = (0 until count).mapNotNull { i ->
                 val day = first.plusDays(i.toLong())
                 val a = start(day); val b = start(day.plusDays(1))
-                if (a == b) null else RoutineCalendarRange(a, b) // a skipped civil date has no real instants.
+                if (a == b) null else RoutineCalendarRange(a, b)
             }
             require(days.isNotEmpty() && days.first().from == range.from && days.last().endExclusive == range.endExclusive)
             RoutineCalendarPeriod(range, days, zone, week)
@@ -64,7 +62,6 @@ internal data class RoutineCalendarWire(val routines: List<Schedule>, val runs: 
             entries.add(RoutineCalendarEntry("receipt-${run.id}", at, run.routineName.take(160), RoutineCalendarEntry.Kind.RECEIPT, status, run.manual))
         }
         for (routine in routines) {
-            // Never expand a schedule locally; the host's explicit nextRunAt is authoritative at snapshot time.
             if (!routine.enabled || routine.nextRunAt == null) continue
             val at = stamp(routine.nextRunAt)
             if (at == null) { omitted = true; continue }

@@ -1,5 +1,3 @@
-// Regression gate for route drift, using actual companion deny-by-default policy.
-// Run under Node >=24. It proves route policy, not production readiness.
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { denyReason } from "../companion/src/routes.ts";

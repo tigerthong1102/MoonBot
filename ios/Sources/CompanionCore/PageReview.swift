@@ -94,7 +94,6 @@ public struct PageReviewRequests: Sendable {
                 guard canRenew(source, expired: id) else { return nil }
                 request = PageReviewRequest(requestID: UUID(), visibility: visibility, manifest: page.manifest)
             } else if let previous {
-                // The first response may have been lost after the Mac enqueued the request.
                 guard previous.receipt == nil, previous.visibility == visibility,
                       previous.manifest == page.manifest else { return nil }
                 request = previous

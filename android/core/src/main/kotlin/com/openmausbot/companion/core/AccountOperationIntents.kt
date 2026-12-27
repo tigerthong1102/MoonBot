@@ -69,10 +69,6 @@ internal class AccountOperationIntents {
         val pending = state.attempt
         if (pending != null) {
             val rowPresent = pending.admitted(page)
-            // A running native turn can disappear after a retryable, no-charge
-            // provider failure. A 200 or a transient user row is not settlement.
-            // Only a fresh idle page containing our exact, terminal ledger row retires
-            // the intent; a restarted gateway may say idle while the DB says running.
             state = if (rowPresent && pending.terminal(page) && !room.busy) {
                 state.copy(draft = "", attempt = null, admitted = false)
             } else {
@@ -106,7 +102,6 @@ internal class AccountOperationIntents {
         return input
     }
 
-    /** Promote only immediately before a network dispatch or verified admission. */
     fun markDispatch(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean {
         val current = chat(workspace,group) ?: return false
         if (current.sendCandidate != input) return false

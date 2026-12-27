@@ -31,7 +31,6 @@ public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable 
     public let groupConsentScope: String?
     public let busy: Bool
     public let busyBotId: String?
-    /// New gateway field: only an authoritative active turn may be stopped.
     public let mobileTurnId: String?
 
     public var supported: Bool {
@@ -64,9 +63,6 @@ public struct AccountGroupPage: Decodable, Sendable {
     public let messages: [Message]
     public let activeLeafId: String?
     public let hasMore: Bool
-    /// Optional authenticated ledger state on group user rows. An absent or
-    /// unknown value is deliberately not a durable receipt, even when the live
-    /// in-memory gateway no longer reports a busy turn.
     public let userTurnStates: [String: String]
 
     private enum CodingKeys: String, CodingKey { case group, messages, activeLeafId, hasMore }

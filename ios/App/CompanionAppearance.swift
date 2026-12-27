@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A device-only preference, deliberately independent of account credentials.
 enum CompanionAppearance: String, CaseIterable, Identifiable {
     case system, light, dark
     var id: String { rawValue }

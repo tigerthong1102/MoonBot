@@ -22,7 +22,6 @@ export function uniqueAccountForUser(accounts: Account[], user: string, id: stri
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** Both paged reads must have ended normally before checking their contents. */
 export function accountRowsAgree(accounts: Account[], toolkits: Toolkit[], user: string): boolean {
   const byId = new Map<string, { slug: string; status: string }>();
   for (const account of accounts) {
@@ -46,7 +45,6 @@ export function accountRowsAgree(accounts: Account[], toolkits: Toolkit[], user:
   return true;
 }
 
-/** Check before normalizing aliases or replacing omitted arrays with empty ones. */
 export function completeBrokerRows(services: Record<string, {
   pending?: boolean; status?: string; accounts?: { id: string; status: string }[];
 }>, canonical: (slug: string) => string): boolean {

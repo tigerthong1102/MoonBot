@@ -128,9 +128,6 @@ final class AccountAgentDirectory: ObservableObject {
     private var creatingAgent = false
     private var creatingGroup = false
 
-    /// Clear only when v1 explicitly rejected before creating anything. Other
-    /// failures (including lost response, conflict and server outage) retain
-    /// the immutable request UUID for retry rather than duplicate creation.
     private func definitelyRejected(_ error: Error, codes: Set<String>) -> Bool {
         guard let failure = error as? APIError, case let .status(code, message) = failure, [400, 404, 409].contains(code),
               let message else { return false }
@@ -258,8 +255,6 @@ final class AccountGroupConversation: ObservableObject {
     private var activeSend: UUID?
     private var preparedConsentIntent: AccountGroupTurnIntent?
 
-    /// A present but nonterminal/unknown ledger row is not an invitation to
-    /// retry. Only a fresh latest page without the exact own row permits it.
     var pendingAwaitingLedger: Bool {
         guard let pending else { return false }
         guard let evidence = ownRowEvidence, evidence.intent == pending else { return true }
@@ -301,7 +296,6 @@ final class AccountGroupConversation: ObservableObject {
         do {
             let page = try await session.accountWorkspaceRequest(scope) { try await $0.accountGroupMessages(groupID: groupID, before: before, beforeDispatch: session.workspaceDispatch(scope)) }
             guard !Task.isCancelled, nonce == readNonce, scope == session.accountWorkspaceScope else { return }
-            // An exact receipt can fall outside the latest 50 messages. Keep its proof out of the visible page.
             var ledger = page
             if !earlier, let intent = pending, intent.threadID == page.group.threadId {
                 let id = intent.sendID.uuidString.lowercased()
@@ -318,7 +312,6 @@ final class AccountGroupConversation: ObservableObject {
                         else { throw APIError.badURL }
                         ledger = older
                     } catch APIError.status(404, "message_not_found") {
-                        // A failed, uncharged attempt can disappear. An explicit missing receipt permits same-ID retry.
                     }
                     guard !Task.isCancelled, nonce == readNonce, scope == session.accountWorkspaceScope, pending == intent else { return }
                 }
@@ -357,9 +350,6 @@ final class AccountGroupConversation: ObservableObject {
                     ownRowEvidence = .init(intent: own, present: present,
                         state: present ? ledger.userTurnStates[own.sendID.uuidString.lowercased()] : nil)
                 } else { ownRowEvidence = nil }
-                // Admission while running is enough to identify our own Stop
-                // target, NOT a durable send receipt: the gateway can remove
-                // a no-charge failed running row. Preserve exact text and ID.
                 if let intent = pending, intent.threadID == page.group.threadId {
                     if ownRowEvidence?.present == true {
                         confirmedOwnTurn = intent; failedSend = false
@@ -375,10 +365,6 @@ final class AccountGroupConversation: ObservableObject {
                         let ownsDurableRow = ledger.isTerminalUserTurn(own.sendID.uuidString.lowercased()) &&
                             ledger.messages.contains(where: { exactUserRow($0, for: own) })
                         if pending == own || ownsDurableRow {
-                            // A failed running row (including a duplicate 200
-                            // receipt) can disappear without a durable reply.
-                            // Keep that exact immutable request and text for an
-                            // explicit retry; only a durable idle row settles it.
                             if pending == own && !ownsDurableRow && ownRowEvidence?.present != true { failedSend = true }
                             confirmedOwnTurn = nil
                         }
@@ -405,8 +391,6 @@ final class AccountGroupConversation: ObservableObject {
     func prepare(_ session: Session, scope: AccountWorkspaceScope) -> AccountGroupTurnIntent? {
         guard canPrepare(session, scope: scope), let group else { return nil }
         if let pending { return pending }
-        // Failed consent verification or a CAS conflict has not sent the
-        // message. Preserve the candidate ID for this same text and responder.
         if let preparedConsentIntent, matches(preparedConsentIntent, session, scope: scope) { return preparedConsentIntent }
         let intent = AccountGroupTurnIntent(groupID: group.id, threadID: group.threadId, text: draft, responder: responder, sendID: UUID())
         preparedConsentIntent = intent
@@ -421,7 +405,6 @@ final class AccountGroupConversation: ObservableObject {
         return responder == intent.responder && draft.utf8.elementsEqual(intent.text.utf8)
     }
 
-    /// Only a request that made it past the issuer check needs immutable ledger reconciliation.
     private func admitSend(_ intent: AccountGroupTurnIntent, _ session: Session, scope: AccountWorkspaceScope,
                            group expected: AccountGroupDescriptor, consent: ScopedAccountGroupConsent) throws {
         guard !Task.isCancelled, verified(session, scope), !failedRead, session.allowsAI,
@@ -453,11 +436,6 @@ final class AccountGroupConversation: ObservableObject {
             }
             guard scope == session.accountWorkspaceScope, activeSend == intent.sendID,
                   self.group?.threadId == intent.threadID else { return }
-            // An idempotent duplicate can answer HTTP 200 while the supplier
-            // is still running and later remove its failed, no-charge row.
-            // Keep the immutable pending request and draft until a fresh,
-            // non-busy exact own history row with explicit terminal ledger
-            // state proves durable admission.
             confirmedOwnTurn = intent; failedSend = false
             invalidatePendingRead()
             await refresh(session, scope: scope)

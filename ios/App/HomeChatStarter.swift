@@ -106,8 +106,6 @@ struct HomeChatLaunch: Hashable {
 }
 
 extension Session {
-    /// The server's visible, unsectioned chief role identifies Ken rather than
-    /// display names, which an owner may customize. Do not guess on ambiguity.
     var homeChief: Bot? { state.homeChatChief }
 
     var homeLaunchContext: HomeChatLaunch.Context? {

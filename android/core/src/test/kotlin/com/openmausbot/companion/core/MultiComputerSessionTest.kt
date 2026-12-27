@@ -1506,7 +1506,6 @@ class MultiComputerSessionTest {
         session.disconnect()
     }
 
-    // Let OkHttp finish on real time without advancing the virtual reconnect/backoff clock.
     private fun TestScope.awaitHttpAtCurrentTime(done: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (!done() && System.nanoTime() < deadline) {

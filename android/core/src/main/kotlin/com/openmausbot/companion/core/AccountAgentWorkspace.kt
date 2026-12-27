@@ -17,7 +17,6 @@ data class AccountAgentCapabilities(
     val groupConsentVersion: String? = null,
     val groupConsentScope: String? = null,
 ) {
-    // Agent creation and dedicated group conversation are independent capabilities.
     val supported: Boolean get() = contractVersion == 1 &&
         bots.all { AccountAgentRules.id(it.id) } && bots.map { it.id }.distinct().size == bots.size
     val agentCreationSupported: Boolean get() = supported && separateAgentCreation
@@ -181,7 +180,6 @@ data class AccountGroupPage(
         }
         if (group.busy || !hasMore) return this
         val older = try { probe(pending.sendId) } catch (error: APIError.Status) {
-            // An explicit lookup miss can result from a no-charge failure. Other failures are ambiguous.
             if (error.code == 404 && error.serverMessage == "message_not_found") return this
             throw error
         }
@@ -253,7 +251,6 @@ data class AccountGroupSend(
 
     fun admitted(page: AccountGroupPage): Boolean = ownRow(page) != null
 
-    /** Gateway process-local busy state cannot prove durable ledger settlement. */
     fun terminal(page: AccountGroupPage): Boolean =
         ownRow(page)?.mobileTurnState in setOf("complete","limited","stopped","interrupted")
 
@@ -283,7 +280,6 @@ object AccountAgentRules {
     fun senderName(message: AccountGroupMessage, group: AccountGroup): String? =
         message.from?.takeIf { it.botId in group.memberIds && it.name.isNotBlank() }?.name
 
-    /** Optional independent group discovery must not hide agents; revoked auth still fails the entire scope. */
     suspend fun optionalGroups(fetch: suspend () -> AccountGroups): AccountGroups? =
         try { fetch() }
         catch (cancel: CancellationException) { throw cancel }

@@ -103,7 +103,6 @@ internal fun HouseIcon(house: House) {
     val dark = appearanceDarkTheme()
     val (stroke, paths) = remember(house, dark) {
         val palette = house.vector.getJSONObject("colors").getJSONObject(if (dark) "dark" else "light")
-        // Three RGB bytes in the shared artwork are encoded as sRGB hex pairs.
         fun color(role: String) = Color(0xff000000.toInt() or palette.getString(role).toInt(16))
         val layers = house.vector.getJSONArray("paths")
         color("stroke") to List(layers.length()) {

@@ -218,7 +218,7 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(paired.buttons["New bot"].waitForExistence(timeout: 5))
         XCTAssertTrue(paired.buttons["New group"].exists)
         XCTAssertTrue(paired.buttons["New thread"].exists)
-        paired.buttons["New thread"].tap() // opens agent picker; never selects a create action
+        paired.buttons["New thread"].tap()
         XCTAssertTrue(paired.buttons["Pepper"].waitForExistence(timeout: 5))
     }
 
@@ -295,7 +295,7 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertLessThan(try relaunchAndMeasureHome(), 0.35)
         choose("Light")
         XCTAssertGreaterThan(try relaunchAndMeasureHome(), 0.65)
-        choose("System") // restore the OS preference, whether this simulator is light or dark
+        choose("System")
     }
     #endif
 

@@ -113,7 +113,6 @@ export class LimitResetClock {
   private usage = new Map<string, EngineLimit>();
   /** When each engine's usage was last read successfully. */
   private readonly readAt = new Map<string, number>();
-  /** The report's own fetchedAt, not the time a cached report was consumed. */
   private readonly diagnosticFetchedAt = new Map<string, number>();
   private readonly refusals = new Map<string, number>();
   /** Engines held by a refusal that named no reset time: the hold is a guess, never shown as a reset. */

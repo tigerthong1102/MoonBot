@@ -40,5 +40,4 @@ data class PhoneTwinOwner private constructor(val directoryKey: String) {
     }
 }
 
-/** The epoch changes when even the same account receives a replacement client/credential. */
 data class PhoneTwinScope(val owner: PhoneTwinOwner, val clientEpoch: Long)

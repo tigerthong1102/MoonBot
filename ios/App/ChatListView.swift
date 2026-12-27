@@ -768,7 +768,6 @@ struct ChatListView: View {
         if session.isMobileAccount || session.canAdminister {
             Menu {
                 if session.isMobileAccount {
-                    // Phone-only POST /api/bots opens a new Ken conversation, not a new agent.
                     Button("New thread", systemImage: "square.and.pencil", action: createBot)
                         .disabled(creatingBot)
                     if let certified = accountDirectory.current(session) {

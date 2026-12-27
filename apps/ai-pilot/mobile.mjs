@@ -604,7 +604,6 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             typeof scope.threadInstance !== "string" || !uuid.test(scope.threadInstance)) throw new Fault(400,"invalid_request");
         requireThreadScope();
         if (scopedSend && isShopThread(owner,scope.threadId)) {
-          // A prior turn with the same ID cannot certify that this draft was never sent.
           if (typeof body.sendId === "string" && uuid.test(body.sendId) &&
               !db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=? COLLATE NOCASE").get(owner,body.sendId))
             throw unadmitted("shop_read_only",409,body.sendId);

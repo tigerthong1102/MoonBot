@@ -304,7 +304,6 @@ final class Session: ObservableObject {
             let result = try await operation(client)
             return !Task.isCancelled && pageReviewIsCurrent(source) ? result : nil
         } catch let error as APIError where error.isUnauthorized {
-            // A page revision change does not make an authentication failure obsolete.
             if !Task.isCancelled && isCurrentPairedReadScope(connectionID: source.connectionID,
                                                             revision: source.revision, streamEpoch: source.stream) {
                 rejectCurrentSession(source.revision)
@@ -414,7 +413,7 @@ final class Session: ObservableObject {
         connection = fixtureClient.connection
         routineRunStreamEpoch = UUID()
         status = .live
-        workspaceAccessSuspended = false // The simulator fixture supplies an already greeted client.
+        workspaceAccessSuspended = false
         restoreAccountSharing()
         if let fleet { state.hydrate(fleet) }
     }
@@ -426,7 +425,7 @@ final class Session: ObservableObject {
         connection = replacement.connection
         routineRunStreamEpoch = UUID()
         status = .live
-        workspaceAccessSuspended = false // The simulator fixture supplies an already greeted client.
+        workspaceAccessSuspended = false
     }
 
     // Revocation can clear task handles before XCTest teardown. Cancellation
@@ -1907,7 +1906,6 @@ final class Session: ObservableObject {
         nativeFileReviewScope(target: scope.target) == scope
     }
 
-    // A branch change hides the file but does not invalidate the authenticated request or its retry ID.
     private func fileReviewSessionIsCurrent(_ scope: NativeFileReviewScope) -> Bool {
         isCurrentPairedReadScope(connectionID: scope.connectionId, revision: scope.revision, streamEpoch: scope.streamEpoch)
     }
@@ -2549,8 +2547,6 @@ final class Session: ObservableObject {
             }
             try requireCurrent(client, generation: generation)
             guard committed, isCurrentPairedReadScope(connectionID: id, revision: scope.revision, streamEpoch: scope.streamEpoch) else { return false }
-            // A matching receipt proves the write. SSE may arrive before or after HTTP.
-            // Never replay the mutation or replace the live roster with a response snapshot.
             guard !Task.isCancelled, let latest = state.bot(botId) else { return false }
             return ThreadFolderMovePolicy.confirms(bot: latest, threadId: task.threadId, projectId: projectId)
                 || ThreadFolderMovePolicy.accepts(bot: latest, task: task, projectId: projectId)

@@ -92,7 +92,6 @@ fun Session.livePublishedPageUrl(receipt: PublishedPagePreview, threadId: String
     return receipt.publicUrl.takeIf { current.validPublicationSource && current.publishedPage == receipt }
 }
 
-/** Older harnesses have only a raw snippet. Preserve ordinary search on those versions. */
 fun SearchHit.displayedPublishedPageSnippet(knownMessage: Message?): String {
     if (knownMessage != null && knownMessage.id == messageId) knownMessage.publishedPage?.let { return it.title }
     return if (containsOwnerPageAddress(snippet)) "" else snippet

@@ -57,7 +57,6 @@ data class ThreadFolderMoveScope(val connectionId: String?, val epoch: Long, val
 }
 
 object ThreadFolderMovePolicy {
-    /** A missing projectId in a PATCH response alone cannot prove an unfile. */
     fun confirms(bot: Bot, threadId: String, projectId: String?): Boolean {
         val task = bot.tasks.orEmpty().singleOrNull { it.threadId == threadId } ?: return false
         return !bot.mainThreadId.isNullOrEmpty() && threadId != bot.mainThreadId && task.routineRunId == null &&

@@ -1,7 +1,6 @@
 import CompanionCore
 import SwiftUI
 
-/// Explicit tap only: read an already-cached projection from the selected paired host.
 struct ProviderDiagnosticsView: View {
     let connectionID: String?
     @EnvironmentObject private var session: Session

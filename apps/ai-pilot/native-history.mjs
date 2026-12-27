@@ -14,7 +14,6 @@ export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
   const groupTurns = db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('mobile_account_group_turns','mobile_account_group_threads')").get()?.n===2;
-  // Only the durable ledger state can settle a group's pending send.
   const groupTurnStates = new Set(["running","stopping","complete","limited","stopped","interrupted"]);
   const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,t.state AS turn_state,u.model,
     ${groupTurns ? "gt.group_id,gt.responder_id,gt.responder_name," : "NULL AS group_id,NULL AS responder_id,NULL AS responder_name,"}
@@ -25,7 +24,6 @@ export function nativeHistory(db) {
     ${groupTurns ? "LEFT JOIN mobile_account_group_turns gt ON gt.owner=t.owner AND gt.id=t.id AND EXISTS (SELECT 1 FROM mobile_account_group_threads gh WHERE gh.owner=t.owner AND gh.group_id=gt.group_id AND gh.thread=t.thread)" : ""}
     WHERE t.owner=? AND t.thread=? AND (t.created,t.id)<=(?,?)
     ORDER BY t.created DESC,t.id DESC LIMIT ?`);
-  // Account transcript readers may open a pre-migration snapshot.
   const profileSender = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_account_agents'").get()
     ? db.prepare(`SELECT a.id AS botId,a.name FROM mobile_native_task_groups g
       JOIN mobile_account_agents a ON a.owner=g.owner AND a.id=g.bot WHERE g.owner=? AND g.thread=?`) : null;
@@ -75,7 +73,6 @@ export function nativeHistory(db) {
     return { messages:messages.slice(start,end), activeLeafId, hasMore:start > 0 };
   }
   db.exec("CREATE INDEX IF NOT EXISTS mobile_native_search_order ON mobile_turns(owner,created,id)");
-  // Native chat hits switch writable tasks. Shop records have their own read-only history.
   const searchRows = db.prepare(`SELECT id,thread,prompt,answer,created FROM mobile_turns
     WHERE owner=? AND state<>'zalo_shop' AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 16`);
   function search(owner, query, limit, groups) {

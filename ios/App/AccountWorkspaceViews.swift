@@ -223,7 +223,7 @@ struct AccountGroupChatView: View {
     let route: AccountGroupRoute
     @FocusState private var focused: Bool
     private struct ConsentPrompt {
-        let intent: AccountGroupTurnIntent?  // nil = revoke for this session
+        let intent: AccountGroupTurnIntent?
         let snapshot: ScopedAccountGroupConsent
         let enableGeneralSharing: Bool
     }

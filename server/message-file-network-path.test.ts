@@ -33,7 +33,6 @@ const regular = { isDirectory: () => false, isFile: () => true, isSymbolicLink: 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // No actual filesystem operations. Every path reaching fs is only recorded.
   fs.realpath.mockImplementation(async (path) => String(path));
   fs.stat.mockImplementation(async (path) => String(path) === file ? regular : directory);
   fs.open.mockImplementation(async () => ({ stat: async () => regular, close, readFile: async () => Buffer.from("abc") }));

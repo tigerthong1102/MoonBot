@@ -28,7 +28,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Both data and transient indicators are specific to the displayed period and greeted scope. */
 internal data class RoutineCalendarReadKey(val scope: Session.RoutineRunScope?, val range: RoutineCalendarRange?) {
     fun matches(other: RoutineCalendarReadKey?): Boolean = scope != null && range != null && this == other
 }

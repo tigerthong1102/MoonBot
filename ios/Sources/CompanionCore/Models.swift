@@ -1289,7 +1289,6 @@ public extension Routine {
         RoutineRunLocation(rawValue: runOn) ?? .maus
     }
 
-    /// Cron schedules can be paused even though editing them requires the desktop.
     func showsPausedBadge(at date: Date = Date()) -> Bool {
         !enabled && (canToggle(at: date) || (schedule.type == .unknown &&
             schedule.expression?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false))

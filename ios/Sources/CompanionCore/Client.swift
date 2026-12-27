@@ -475,7 +475,6 @@ public struct CompanionClient: Sendable {
     private let requestTimeout: TimeInterval
     private var preserveNetworkErrors = false
 
-    /// Keep transport failures distinct from invalid snapshots and response size limits.
     public var navigationReader: Self {
         var reader = self
         reader.preserveNetworkErrors = true
@@ -2000,7 +1999,6 @@ public struct CompanionClient: Sendable {
         return value
     }
 
-    /// Read just the selected window from the existing scoped route. Do not fall back to unbounded history.
     public func routineCalendar(range: RoutineCalendarRange, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> RoutineCalendarSnapshot {
         guard let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !token.hasPrefix("sb_mobile_"),
               connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true else { throw APIError.badURL }
@@ -2383,7 +2381,6 @@ public struct CompanionClient: Sendable {
         return receipt.removed == 1
     }
 
-    /// Starts one more account authorization for a toolkit.
     public func authorizeConnector(slug: String, alias: String?, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> URL {
         guard Self.validConnectorSlug(slug) else { throw APIError.badURL }
         let trimmed = alias?.trimmingCharacters(in: .whitespacesAndNewlines)

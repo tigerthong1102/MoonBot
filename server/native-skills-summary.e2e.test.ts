@@ -81,9 +81,6 @@ it("reads only selected bot safe managed names/status through real paired proxy;
     expect((await api("GET", route(two.id), undefined, phone, true)).body).toEqual({
       botId: two.id, skills: [{ name: "other-skill", enabled: false }], truncated: false,
     });
-    // Create a real shared skill in the isolated harness, then simulate a stale installed
-    // copy by changing its shared mark only. Ordinary desktop listing must repair it;
-    // the new phone GET must leave all installed bytes/metadata/mtime unchanged.
     const shared = await api("POST", `/api/bots/${one.id}/skills/enabled-report/all-bots`, {});
     expect(shared.status).toBe(200);
     const skillState = (id: string) => join(fixture.info.dataDir, "skill-state", id);
@@ -108,7 +105,7 @@ it("reads only selected bot safe managed names/status through real paired proxy;
     mkdirSync(skillFiles(three.id), { recursive: true });
     const old = JSON.parse(readFileSync(join(skillState(one.id), "skills.json"), "utf8"));
     writeFileSync(legacy, JSON.stringify({ "enabled-report": old["enabled-report"] }));
-    rmSync(thirdSecure, { force: true }); // fixture only
+    rmSync(thirdSecure, { force: true });
     const legacyBefore = [fingerprint(skillState(three.id)), fingerprint(skillFiles(three.id))];
     const safeLegacy = await api("GET", route(three.id), undefined, phone, true);
     expect(safeLegacy.status).toBe(200);

@@ -139,7 +139,6 @@ private data class GroupPrivacyPrompt(
     val presentation: Long,
 )
 
-/** Standalone managed member-only groups are not legacy Rooms; never use a legacy send/header or council route. */
 @Composable
 internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: AccountGroup, onBack: () -> Unit) {
     val session = LocalCompanion.current.session
@@ -169,8 +168,6 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         presentationGate.permits(captured) && session.permitsAccountWorkspace(workspace)
 
     LifecycleResumeEffect(presentationGate) {
-        // Start with a blank history even for the same account and thread; it may
-        // have been erased or replaced on another device while we were away.
         page = null
         earlier = emptyList()
         hasEarlier = false

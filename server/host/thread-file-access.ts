@@ -16,7 +16,6 @@ interface ThreadFileDeps {
 export function createThreadFileAccess(deps: ThreadFileDeps) {
   const { store, workspaceDir, attachments: ATTACHMENTS_DIR } = deps;
 
-  /** The name the person gave an attachment, from the newest of this thread's messages that carries its exact tag. */
   function attachmentNameInThread(threadId: string, path: string): string | null {
     const messages = store.messagesFor(threadId);
     for (let i = messages.length - 1; i >= 0; i--) {

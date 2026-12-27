@@ -822,7 +822,6 @@ class CompanionClient(
         return value
     }
 
-    /** Read just the selected civil-day window from the existing scoped route, never unbounded history. */
     suspend fun routineCalendar(range: RoutineCalendarRange, beforeDispatch: suspend () -> Unit = {}): RoutineCalendarSnapshot {
         if (token.isNullOrBlank() || token.startsWith("sb_mobile_") || connection.isMobileAccount) throw APIError.BadUrl
         val request = makeRequest("GET", "/api/routines", listOf("from" to range.from.toString(), "to" to range.toInclusive.toString()))

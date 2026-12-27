@@ -140,6 +140,40 @@ internal fun ZaloDashboard(
         }
         when (section) {
             0 -> {
+                if (view.active) item(key = "printer-settings") {
+                    var expanded by remember { mutableStateOf(false) }
+                    var guide by remember { mutableStateOf(false) }
+                    val modes = listOf("off" to tr("Tắt in trên đơn", "Off"), "manual" to tr("In thủ công", "Manual printing"),
+                        "auto" to tr("Tự in khi chốt đơn", "Auto-print confirmed orders"))
+                    val active = modes.find { it.first == view.printing }?.second ?: tr("Chưa kết nối", "Not connected")
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Icon(painterResource(R.drawable.zalo_printer), null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("In phiếu", "Print slips") + " · " + active)
+                    }
+                    if (expanded) {
+                        if (view.printing == null) {
+                            Text(tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."))
+                        } else modes.forEach { (mode, title) ->
+                            TextButton(onClick = {
+                                confirm = (title + " · " + (shop.name ?: "Zalo") + "?") to ZaloRequest.PrintMode(mode)
+                            }, enabled = write && mode != view.printing) {
+                                Text(if (view.printing == mode) "✓ " + title else title)
+                            }
+                        }
+                        TextButton(onClick = { guide = !guide }) { Text(tr("Hướng dẫn kết nối máy in", "How to connect a printer")) }
+                        if (guide) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(tr("1. Cắm cáp USB hoặc nối máy in và máy tính cùng mạng Wi-Fi. Thêm máy in trong cài đặt máy tính. Cài trình điều khiển của hãng nếu cần và in thử một trang.", "1. Connect by USB or put the printer and computer on the same Wi-Fi network. Add the printer in system settings. Install the manufacturer’s driver if needed and print a test page."))
+                            Text(tr("2. Trên máy tính tại quầy, mở StartupBot → Kết nối ứng dụng → Máy in. Đăng nhập cùng tài khoản và chọn đúng cửa hàng Zalo.", "2. On the counter computer, sign in to the same StartupBot account. Open Connect Apps → Printer and choose the correct Zalo shop."))
+                            Text(tr("3. Chọn máy và khổ giấy trùng với cài đặt máy tính. Chọn A4 cho máy in văn phòng, 58 hoặc 80 mm cho máy in nhiệt. Bấm In thử.", "3. Choose the printer and match the paper size in system settings. Use A4 for office printers or 58 or 80 mm for receipt printers. Select Test print."))
+                            androidx.compose.foundation.Image(
+                                painterResource(if (vi) R.drawable.printer_setup_vi else R.drawable.printer_setup_en),
+                                tr("Ví dụ chọn máy in Canon, khổ A4 và nút In thử", "Example showing a Canon printer, A4 paper and the Test print button"), Modifier.widthIn(max = 252.dp).fillMaxWidth())
+                            Text(tr("4. Khi phiếu in đúng, bấm ghép và chọn chỉ in thủ công hoặc tự in khi khách chốt. Giữ StartupBot mở trên máy tính để nhận lệnh từ điện thoại.", "4. Once the test slip looks right, pair the printer and choose manual printing or automatic printing on confirmation. Keep StartupBot open on the computer to print from your phone."))
+                            Text(tr("5. Mở lại đơn đã chốt và bấm biểu tượng máy in. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. Open a confirmed order and tap the printer icon. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."))
+                        }
+                    }
+                }
                 val rows = view.orders.filter { o ->
                     (o.id + " " + customer(o.customer) + " " + o.items.joinToString { it.name }).contains(query, true)
                 }
@@ -176,6 +210,22 @@ internal fun ZaloDashboard(
                         HorizontalDivider()
                         Text(customer(order.customer), style = MaterialTheme.typography.titleMedium)
                         Text(receipt)
+                        if (order.canPrint) {
+                            IconButton(onClick = {
+                                val question = tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") +
+                                    order.id + " · " + money(order.total) + "?"
+                                confirm = question to ZaloRequest.PrintSlip(order)
+                            }, enabled = write) {
+                                Icon(painterResource(R.drawable.zalo_printer), tr("In phiếu ", "Print slip ") + order.id)
+                            }
+                        } else if (order.printState != null && order.printState !in listOf("skipped", "missed")) {
+                            Text(when (order.printState) {
+                                "queued" -> tr("Đang chờ in", "Queued for printing")
+                                "submitted" -> tr("Đã gửi tới máy in", "Sent to printer")
+                                "checked" -> tr("Đã kiểm tra phiếu", "Slip checked")
+                                else -> tr("Kiểm tra phiếu tại quầy", "Check slip at the counter")
+                            })
+                        }
                         if (order.pickup) Text(tr("Khách tự lấy", "Pickup")) else order.address?.let { Text(it) }
                         order.instruction?.let { Text(it) }
                         order.proposedAddress?.let { Text(tr("Địa chỉ đề xuất · ", "Proposed address · ") + it) }

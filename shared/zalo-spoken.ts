@@ -62,3 +62,84 @@ export function askMeasure(main:string,products:Product[]) {
   if(/^\d{1,4}(?:[.,]\d{1,2})?\s*(kg|ky|lit|met|m|ml|gam|gram|g|cm)$/.test(text) &&
     products.some(p=>p.unit && quantity(text,p.unit)>0))return text;
 }
+
+// Expand known food shorthand only at quantity boundaries. Do not rewrite
+// addresses, weights, decimals, model numbers or catalogue codes.
+export function compactCounts(text:string){
+  return text.replace(/(^| )([1-9]\d?)(?=(?:com|tra|pho|banh|bun|ca phe|cf|bac xiu|ga|suon|ly|phan|suat)\b)/g,"$1$2 ");
+}
+
+// Suggest a single spelling edit in one word of a catalogue name. Never
+// infer a product code, variant, measure, quantity or an omitted word.
+function closeSpelling(typed:string,key:string){
+  if(!/^[a-z ]{4,48}$/.test(key) || /\b(?:size|mau|co|ma|loai|ml|kg|gam|cm|mini|nho|lon|vua|s|m|l|xl|xxl)\b/.test(key))return false;
+  const a=typed.split(" "),b=key.split(" ");
+  if(a.length!==b.length)return false;
+  const index=a.findIndex((word,i)=>word!==b[i]);
+  if(index<0 || a.some((word,i)=>i!==index && word!==b[i]))return false;
+  const x=a[index],y=b[index];
+  if(Math.min(x.length,y.length)<2 || Math.abs(x.length-y.length)>1)return false;
+  let i=0;
+  while(i<Math.min(x.length,y.length) && x[i]===y[i])i++;
+  if(x.length===y.length && x[i]===y[i+1] && x[i+1]===y[i] && x.slice(i+2)===y.slice(i+2))return true;
+  if(Math.max(x.length,y.length)<4)return false;
+  return x.slice(i+Number(x.length>=y.length))===y.slice(i+Number(y.length>=x.length));
+}
+
+export function choiceQuestion(choices:string[],count?:number,spelling?:string){
+  if(choices.length===1 && spelling)
+    return "Bạn muốn đặt "+(count?count+" × ":"")+choices[0]+" phải không? (Mình hiểu “"+spelling+"” là “"+choices[0]+"”.) Nếu đúng, trả lời “Đúng rồi” để xem giá.";
+  return "Bạn chọn "+choices.slice(0,-1).join(", ")+" hay "+choices.at(-1)+"? "+
+    (count?"Mình đã ghi số lượng "+count+".":"Bạn cho mình xin số lượng nữa nhé.");
+}
+
+// Match whole words only. A shorthand must retain the actual quantity,
+// unit and every modifier, and can never select a missing size or SKU.
+export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:boolean,allowNote:boolean){
+  const line=input.trim().replace(/[!.]+$/,"")
+    .replace(/^(?:(?:cho|lay|dat|mua)(?: giup| dum)?(?: minh| mik| em| e| toi| t| a| anh| chi)?|(?:minh|mik|e|em|toi) (?:lay|dat|mua)) /,"")
+    .replace(/(?: nha| nhe| a)? (?:tu lay|den lay|toi lay|mang ve|lay tai (?:quan|tiem))(?: nha| nhe| a)?$/,"")
+    .replace(/ (?:nha|nhe|a)$/,"")
+    .replace(/^([a-z ]+) ([1-9]\d?) (suat|phan|ly|hop|cai)$/,"$2 $3 $1");
+  const request=/^([1-9]\d?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (.+)$/.exec(line);
+  if(!request && !allowBare && !/^(?:cho|dat|lay|mua) /.test(input.trim()) &&
+    !/^(?:cf|ca phe|bac xiu|com|ga|suon|pho|banh|bun|chay)\b/.test(line))return;
+  if(!request && !line)return;
+  const amount=request?.[1]??"";
+  let words=request?.[2]??line;
+  if(words.length<2 || words.length>68 || !/^[a-z0-9 ]+$/.test(words))return;
+  const instruction=allowNote && !menu.some(m=>m.key===words) &&
+    / it (da|duong)$/.exec(words)?.[1];
+  if(instruction)words=words.slice(0,-(" it "+instruction).length);
+  const unit=amount && !menu.some(m=>m.key===words) && /^(suat|phan|hop|ly|cai|chai|goi|cuon|quyen|bo|tui|o) (.+)$/.exec(words);
+  const short=unit?unit[2]:words;
+  const term=menu.some(m=>m.key===short)?short:short.replace(/^cf(?= |$)/,"ca phe");
+  if(term.length<2 || /^(?:khong|ko|huy|doi|giam|gia|tien|tra|them|bot|it|nhieu|size|loai|lay|gui|giao|ship|co|con|nho|lon|vua|dung|ban|xin|mua|dat|nay|roi|da|giup|nong|lanh|duong|coc|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|\d+)$/.test(term))return;
+  const exact=menu.find(m=>m.key===term);
+  const matches=exact?[exact]:menu.filter(m=>(" "+m.key+" ").includes(" "+term+" "));
+  if(!exact && /\b(?:ko|k|doi|huy|giam|ship|tra tien|ck|them|bo|bot|di ung|dung|khong)\b/.test(term))return;
+  const measure=amount+(unit?" "+unit[1]:"");
+  if(!matches.length){
+    if(!allowNote || instruction || !amount || term!==short || !/^[a-z ]{4,48}$/.test(term) ||
+        /\b(?:gia|tien|coc|it|bot|chua|da|sai|hay|hoac|size|loai|mau|huy|het|giao|doi|lay|tra truoc|thanh toan)\b/.test(term))return;
+    const near=menu.filter(m=>closeSpelling(term,m.key));
+    if(near.length!==1)return;
+    const p=near[0].p;
+    if(p.unit && ["kg","lít","m"].includes(p.unit))return;
+    const count=quantity(measure,p.unit);
+    if(!validQuantity(count,p.unit))return;
+    return {choices:[p.name],count,spelling:term};
+  }
+  const counts=matches.map(({p})=>quantity(measure,p.unit));
+  if(counts.some(n=>!Number.isFinite(n) || n!==counts[0]))return;
+  if(matches.length>1){
+    if(instruction || matches.length>5 || matches.some(({p})=>p.unit!==matches[0].p.unit))return;
+    return {choices:matches.map(m=>m.p.name),count:counts[0]};
+  }
+  const hit=matches[0];
+  if(!exact && (/\d|\b(?:size|mau|co|ma|loai|ml|kg|gam|cm|mini|nho|lon|vua|s|m|l|xl|xxl)\b/.test(hit.key) ||
+    hit.p.unit && ["kg","lít","m"].includes(hit.p.unit)))return;
+  if(instruction && (!/^(?:bac xiu|ca phe|tra |sinh to |nuoc ep )/.test(hit.key) ||
+    hit.p.unit && !["ly","cốc"].includes(hit.p.unit)))return;
+  return {hit,count:counts[0],instruction:instruction==="da"?"Ít đá":instruction==="duong"?"Ít đường":undefined};
+}

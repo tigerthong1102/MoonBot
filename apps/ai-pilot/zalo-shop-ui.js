@@ -11,7 +11,7 @@ import { actionIcon,shareText,shareOrder } from "./zalo-share-ui.js";
 import { drawStatement } from "./zalo-statement-ui.js";
 import { fileTools } from "./zalo-files-ui.js";
 import { drawOverview,drawAudit,assignment,deskNav,shiftSummary,botApiField,sendLimit } from "./zalo-hub-ui.js";
-import { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand } from "./zalo-command.mjs";
+import { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget, zaloExportQuestion } from "./zalo-command.mjs";
 
 const labels={missing:tr("Chờ bổ sung","Missing details"),quote:tr("Chờ chốt","Awaiting confirmation"),review:tr("Cần duyệt","Needs review"),kitchen:tr("Chuẩn bị","Preparing"),shipping:tr("Chờ giao hoặc lấy","Ready for delivery or pickup"),done:tr("Hoàn tất","Completed"),cancelled:tr("Đã hủy","Cancelled")};
 const people={driver:tr("Bên giao hàng","Courier"),kitchen:tr("Bếp hoặc kho","Kitchen or warehouse"),customer:tr("Khách","Customer"),owner:tr("Chủ cửa hàng","Owner"),inbound:tr("Khách nhắn","Customer message")};
@@ -134,7 +134,7 @@ function ticket(list,o,data,request,files,requestedRole) {
     node(card,"small",sent?tr("Đã gửi tới máy in","Sent to printer"):queued?tr("Đang chờ in","Queued for printing"):
       checked?tr("Đã kiểm tra phiếu","Slip checked"):
       tr("Kiểm tra phiếu tại quầy","Check slip at counter"),sent||queued||checked?"quiet":"danger");
-  }else if(data.printer?.enabled && data.phase==="active" && data.canManage!==false &&
+  }else if(data.printer?.enabled && data.printer.showInZalo!==false && data.phase==="active" && data.canManage!==false &&
     !o.hold && !o.paymentReview && !o.sample && ["kitchen","shipping","done"].includes(o.phase)){
     if(o.printState==="missed")node(card,"small",tr("Phiếu chờ quá lâu, chưa in.","Queue expired. Not printed."),"danger");
     actionIcon(button(options,tr("In phiếu","Print slip"),()=>act("posPrint",{order:o.id,consent:true})),"print",o.id);
@@ -338,7 +338,36 @@ function oaControls(parent,api,openOa){
   void send("oaList");
 }
 
-export function installZaloShop({el,api,owner,openOa}) {
+function printingPanel(parent,s,request,pictures) {
+  if(s.canManage===false || s.phase!=="active")return;
+  const paired=s.printer?.enabled;
+  const labels=[tr("Tắt in trên đơn", "Off"),tr("In thủ công", "Manual printing"),tr("Tự in khi chốt đơn", "Auto-print confirmed orders")];
+  const mode=!paired || s.printer.showInZalo===false?0:s.printer.automatic?2:1;
+  const section=group(parent,tr("In phiếu","Print slips")+" · "+(paired?labels[mode]:tr("Chưa kết nối","Not connected")));
+  section.className="zalo-print-settings";
+  if(!paired)node(section,"p",tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."));
+  else {
+    const choice=node(node(section,"label",tr("Cách in","Printing mode")),"select");
+    labels.forEach((label,i)=>{const option=node(choice,"option",label);option.value=String(i);option.selected=i===mode;});
+    const save=button(section,tr("Lưu","Save"),()=>request("posMode",{authority:s.authority,
+      automatic:choice.value==="2",showInZalo:choice.value!=="0",consent:true}));
+    save.disabled=true;
+    choice.onchange=()=>{save.disabled=choice.value===String(mode);};
+  }
+  const guide=group(section,tr("Hướng dẫn kết nối máy in", "How to connect a printer"));
+  node(guide,"p",tr("1. Cắm cáp USB hoặc nối máy in và máy tính cùng mạng Wi-Fi. Thêm máy in trong cài đặt máy tính. Cài trình điều khiển của hãng nếu cần và in thử một trang.", "1. Connect by USB or put the printer and computer on the same Wi-Fi network. Add the printer in system settings. Install the manufacturer’s driver if needed and print a test page."));
+  node(guide,"p",tr("2. Trên máy tính tại quầy, mở StartupBot → Kết nối ứng dụng → Máy in. Đăng nhập cùng tài khoản và chọn đúng cửa hàng Zalo.", "2. On the counter computer, sign in to the same StartupBot account. Open Connect Apps → Printer and choose the correct Zalo shop."));
+  node(guide,"p",tr("3. Chọn máy và khổ giấy trùng với cài đặt máy tính. Chọn A4 cho máy in văn phòng, 58 hoặc 80 mm cho máy in nhiệt. Bấm In thử.", "3. Choose the printer and match the paper size in system settings. Use A4 for office printers or 58 or 80 mm for receipt printers. Select Test print."));
+  if(pictures){
+    const image=node(guide,"img");
+    image.loading="lazy";image.alt=tr("Ví dụ chọn máy in Canon, khổ A4 và nút In thử", "Example showing a Canon printer, A4 paper and the Test print button");
+    image.src=tr(pictures.vi,pictures.en);image.width=252;image.style.maxWidth="100%";
+  }
+  node(guide,"p",tr("4. Khi phiếu in đúng, bấm ghép và chọn chỉ in thủ công hoặc tự in khi khách chốt. Giữ StartupBot mở trên máy tính để nhận lệnh từ điện thoại.", "4. Once the test slip looks right, pair the printer and choose manual printing or automatic printing on confirmation. Keep StartupBot open on the computer to print from your phone."));
+  node(guide,"p",tr("5. Mở lại đơn đã chốt và bấm biểu tượng máy in. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. Open a confirmed order and tap the printer icon. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."));
+}
+
+export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent}) {
   const panel=el("zaloPanel"),content=el("zaloContent"),notice=el("zaloNotice"),launch=el("zaloShop");
   let showWork=false,slip,focusItem,conversations=false;
   let enabled=false,version=0,state,task,polling=false,timer,roleCode,deferred,search="",filter="work",limit=20;
@@ -701,6 +730,7 @@ export function installZaloShop({el,api,owner,openOa}) {
       const missing=["kitchen","driver"].filter(key=>!s.roles.includes(key));
       node(main,"small",tr("Chuyển thủ công cho ","Hand off manually to ")+missing.map(k=>people[k].toLowerCase()).join(tr(" và "," and "))+tr(". Ghép người nhận trong Sổ ca để gửi tự động.",". Pair recipients under Shift for automatic handoffs."),"quiet");
     }
+    printingPanel(main,s,request,printerGuide);
     const list=node(main,"div");
     function results() {
       list.replaceChildren();
@@ -769,6 +799,10 @@ export function installZaloShop({el,api,owner,openOa}) {
   }
   function open(proof,format,explicit=false,period,review) {
     if (!enabled || !owner() || panel.open) return;
+    if(format==="xlm") {
+      if(!window.confirm(zaloExportQuestion(language==="en"))){cancelIntent?.();return;}
+      format="xml";
+    }
     reset();focusItem=review;panel.showModal();
     if (period==="invalid") {announce(warnings.invalid_period);return;}
     if (period || format) {
@@ -802,7 +836,7 @@ export function installZaloShop({el,api,owner,openOa}) {
         history.replaceState(null,"",location.pathname+location.search);
         if(!panel.open){open();slip={order,role};}
       }
-      else if (/^#zalo(?:-check-[a-f0-9-]{36}|(?:-books-(?:[0-9-]{4,10}|all|invalid))?(?:-export-(?:xlsx|docx|txt|xml|pdf))?)$/.test(location.hash)) {
+      else if (/^#zalo(?:-check-[a-f0-9-]{36}|(?:-books-(?:[0-9-]{4,10}|all|invalid))?(?:-export-(?:xlsx|docx|txt|xml|xlm|pdf))?)$/.test(location.hash)) {
         const proof=location.hash.split("-check-")[1],format=location.hash.split("-export-")[1];
         const period=location.hash.split("-books-")[1]?.split("-export-")[0];
         history.replaceState(null,"",location.pathname+location.search);open(proof,format,false,period);
@@ -816,7 +850,7 @@ export function installZaloShop({el,api,owner,openOa}) {
       const intent=slipRequest(text);
       const query=zaloFinanceCommand(text),format=query?.format || zaloReportCommand(text);
       if (!enabled || !(intent || query || format || zaloSetupCommand(text) || zaloOrdersCommand(text))) return false;
-      open(undefined,format,true,query?.period);
+      open(undefined,zaloExportTarget(text,format),true,query?.period);
       slip=intent;
       showWork=zaloOrdersCommand(text) && /(?:can lam|lam gi|xu ly|tasks)/.test(simple(text));
       return true;

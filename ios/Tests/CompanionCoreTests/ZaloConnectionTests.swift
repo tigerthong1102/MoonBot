@@ -23,4 +23,27 @@ final class ZaloConnectionTests: XCTestCase {
         XCTAssertThrowsError(try ZaloConnection.Request.approve(owner: owner, candidate: owner).body())
         XCTAssertThrowsError(try ZaloConnection.Request.verify(owner: owner, token: "bad token", language: "en").body())
     }
+
+    func testPrinterRequiresPairedShopAndUsesOneOrderReference() throws {
+        let owner = try decode(#"{"phase":"overview","binding":"b","accounts":[{"slot":"main","thread":"store","phase":"active"}]}"#)
+        let json = #"""
+        {"phase":"desk","desk":{"slot":"main","thread":"store","active":true,"automatic":true,"printing":"manual",
+          "ticketPage":0,"ticketPages":1,"revision":20,"authority":9,"totals":{"finished":0,"gross":0,"received":0,"unsettled":0},
+          "tickets":[],"messages":[],"stock":[],"orders":[{"id":"DH021","customer":"Private","phase":"kitchen","at":30,
+          "revision":2,"total":81000,"paid":21000,"fee":0,"hold":false,"canPrint":true,"pickup":true,"dispatched":false,
+          "offerQr":false,"items":[]}]}}
+        """#
+        let desk = try XCTUnwrap(decode(json).desk)
+        let order = try XCTUnwrap(desk.orders.first)
+        let body = try ZaloConnection.Request.change(owner: owner, desk: desk, change: .printSlip(order)).body()
+        XCTAssertEqual(body["action"] as? String, "printSlip")
+        XCTAssertEqual(body["id"] as? String, "DH021")
+        XCTAssertEqual(body["orderAt"] as? Int, 30)
+        XCTAssertEqual(body["revision"] as? Int, 20)
+        XCTAssertEqual(body["consent"] as? Bool, true)
+        XCTAssertNil(body["customer"])
+        let off = try XCTUnwrap(decode(json.replacingOccurrences(of: "manual", with: "off")).desk)
+        XCTAssertThrowsError(try ZaloConnection.Request.change(owner: owner, desk: off, change: .printSlip(order)).body())
+        XCTAssertThrowsError(try ZaloConnection.Request.change(owner: owner, desk: desk, change: .printMode("invalid")).body())
+    }
 }

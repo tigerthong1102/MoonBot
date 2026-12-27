@@ -282,3 +282,32 @@ it.each(["vi","en"])("collapses the linked OA form in %s and forgets the previou
     expect(api.mock.calls.filter(([,b])=>b.action==="oaConnect")).toHaveLength(1);
   }finally{shop.available(false);}
 });
+
+it.each(["vi","en"])("asks before using the XLM correction in the owner panel · %s",async language=>{
+  document.documentElement.lang=language;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(language)).split("<body>")[1].split('<script type="module"')[0];
+  const panel=el("zaloPanel"),cancelIntent=vi.fn();
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const api=vi.fn(async()=>Response.json({slot:"self",phase:"off",method:"token"}));
+  const confirm=vi.fn(()=>false);
+  vi.stubGlobal("confirm",confirm);
+  const shop=installZaloShop({el,api,owner:()=>"alice",cancelIntent});
+  shop.available(true);
+  const request=language==="vi"?"Xuất sổ Zalo ra XLM":"Export Zalo orders as XLM";
+  expect(shop.command(request)).toBe(true);
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining(language==="vi"?"Mình hiểu “XLM” là “XML”":"I read “XLM” as “XML”"));
+  expect(api).not.toHaveBeenCalled();
+  expect(cancelIntent).toHaveBeenCalledOnce();
+  expect(panel.open).toBe(false);
+  history.replaceState(null,"","#zalo-books-2025-12-export-xlm");
+  shop.available(true);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(api).not.toHaveBeenCalled();
+  expect(location.hash).toBe("");
+  confirm.mockReturnValue(true);
+  expect(shop.command(request)).toBe(true);
+  await vi.waitFor(()=>expect(api).toHaveBeenCalledTimes(1));
+  expect(panel.open).toBe(true);
+  shop.available(false);
+});

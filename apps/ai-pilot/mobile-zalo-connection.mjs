@@ -7,7 +7,7 @@ import { terms, english, termsVersion } from "./zalo-authorization.js";
 const valid = (value, pattern) => typeof value === "string" && pattern.test(value);
 const bad = () => { throw new Fault(400,"invalid_request"); };
 
-export async function mobileZaloConnection(input, call) {
+export async function mobileZaloConnection(input, call, counter) {
   const {action, binding, slot} = input;
   if (action === "attention") {
     const current=binding===undefined?(await call({action:"identity"})).binding:binding;
@@ -38,7 +38,7 @@ export async function mobileZaloConnection(input, call) {
     return {phase:"oa",profiles:result.profiles.map(({oaId,name,checked,version})=>({oaId,name,checked,version}))};
   }
   if (!valid(slot,/^[a-z][a-z0-9_-]{0,39}$/)) bad();
-  if (["desk","step","recordReceipt","ticketReply","addProduct"].includes(action)) return desk(input,call);
+  if (["desk","step","recordReceipt","ticketReply","addProduct","printSlip","printMode"].includes(action)) return desk(input,call,counter);
   if (action === "begin") {
     if (!valid(input.token,/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/)) bad();
     const c = await call({action,binding,slot,token:input.token});
@@ -65,7 +65,31 @@ function summary(book) {
 
 const natural=n=>Number.isSafeInteger(n) && n>=0;
 
-async function desk(input,call) {
+const printable=o=>o && !o.sample && !o.hold && !o.paymentReview &&
+  ["kitchen","shipping","done"].includes(o.phase) && (!o.printState || ["skipped","missed"].includes(o.printState));
+
+async function printChange(input,call,counter,target) {
+  const {action,id,orderAt,orderRevision,authority,revision,mode}=input;
+  if(!counter || (action==="printSlip" ? !valid(id,/^DH[0-9]{3,12}$/)||!natural(orderAt)||!natural(orderRevision)
+    : !["off","manual","auto"].includes(mode)))bad();
+  const current=await call({action:"sync",...target,changePage:true});
+  const stale=()=>{throw new Fault(409,"shop_changed");};
+  if(current.thread!==target.thread || current.slot!==target.slot || current.phase!=="active" ||
+     current.canManage===false || !current.shop?.automatic || !current.printer?.enabled ||
+     current.authority!==authority || current.revision!==revision)stale();
+  if(action==="printSlip"){
+    const order=current.orders?.find(o=>o.id===id);
+    if(current.printer.showInZalo===false || !printable(order) || order.at!==orderAt || order.revision!==orderRevision)stale();
+  }
+  const identity=await call({action:"identity"});
+  if(!identity.account || identity.binding!==target.binding)stale();
+  const business=await counter({version:1,action:"identity"});
+  if(!valid(business.binding,/^[a-f0-9]{64}$/) || identity.account!==business.account)stale();
+  const change=action==="printSlip"?{action:"posPrint",order:id}:{action:"posMode",automatic:mode==="auto",showInZalo:mode!=="off"};
+  await counter({version:1,binding:business.binding,slot:target.slot,thread:target.thread,authority,revision,consent:true,...change});
+}
+
+async function desk(input,call,counter) {
   const {binding,slot,thread,revision,authority,action,id,ticketPage=0}=input;
   if(!valid(thread,/^[a-zA-Z0-9_-]{1,128}$/) || !natural(ticketPage) || ticketPage>100000 ||
     (revision!==undefined && !natural(revision)))bad();
@@ -74,7 +98,10 @@ async function desk(input,call) {
   if(action==="desk")command={...target,action:"sync",revision,changePage:input.changePage===true};
   else {
     if(!natural(revision)||!natural(authority)||input.consent!==true)bad();
-    if(action==="addProduct"){
+    if(action==="printSlip" || action==="printMode"){
+      await printChange(input,call,counter,target);
+      command={...target,action:"sync",changePage:true};
+    }else if(action==="addProduct"){
       const {name,price,limit,unit}=input.product??{};
       if(typeof name!=="string"||!name.trim()||!natural(price)||!price||!Number.isFinite(limit)||limit<=0||
          (unit!==undefined&&typeof unit!=="string")||typeof input.firstCatalog!=="boolean")bad();
@@ -107,7 +134,11 @@ async function desk(input,call) {
     const due=o.total-(o.paid??0)-(o.settled??0);
     return !!r.payment&&!o.skipQr&&!o.hold&&!o.contactExpired&&due>0&&due<500000000;
   };
+  const printing=r.printer?.enabled && r.canManage!==false && r.shop.automatic && r.phase==="active"
+    ? r.printer.showInZalo===false?"off":r.printer.automatic?"auto":"manual" : undefined;
   const orders=r.orders.map(o=>({
+    ...(printing && printing!=="off" && printable(o)?{canPrint:true}:{}),
+    ...(o.printState?{printState:o.printState}:{}),
     offerQr:showQr(o),refunded:!!o.refunded,paymentReview:!!o.paymentReview,
     holdReason:o.hold||undefined,proposedAddress:o.proposedAddress,
     id:o.id,phase:o.phase,customer:o.customer,at:o.at,revision:o.revision,hold:!!o.hold,
@@ -125,7 +156,7 @@ async function desk(input,call) {
   const unitNames=Object.fromEntries([...units].filter(u=>u && typeof u==="string" && unitLabel(u,1,en)!==u)
     .map(u=>[u,[unitLabel(u,1,en),unitLabel(u,2,en)]]));
   const {completed,gross,received,due,cod,advances,refund}=shiftBalances(r.orders);
-  return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,revision:r.revision,authority:r.authority,
+  return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,printing,revision:r.revision,authority:r.authority,
     active:r.phase==="active",automatic:!!r.shop.automatic,pricing:!!r.shop.automatic||r.authorization?.mode==="ready",orders,tickets,messages,stock,ticketPage:r.ticketPage??0,ticketPages:r.ticketPages??1,
     totals:{finished:completed,gross,received,unsettled:due,cod,advances,refund}}};
 }

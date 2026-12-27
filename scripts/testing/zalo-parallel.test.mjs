@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { shopDelivery } from "../../apps/ai-pilot/zalo-shop-delivery.mjs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { shopSettings } from "../../apps/ai-pilot/zalo-shop.mjs";
 import { shopFixture } from "./zalo-shop-fixture.mjs";
@@ -95,3 +97,34 @@ test("the sender wakes after its rolling second and never exceeds the ceiling",a
   await vi.waitFor(()=>expect(times.length).toBe(3),{timeout:5000});
   expect(times[2]-times[0]).toBeGreaterThanOrEqual(990);
 },15000);
+
+test("a slow outbox commit cannot shorten the rolling second between provider calls",async()=>{
+  vi.useFakeTimers();
+  const db=new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE zalo_shops(endpoint,slot);"+
+    "CREATE TABLE zalo_shop_outbox(id,endpoint,status,attempted,role,orderId,sentAt,expires,receipt,created INTEGER DEFAULT 0);"+
+    "INSERT INTO zalo_shop_outbox (id,endpoint,status,role,orderId) VALUES (1,'a','pending','customer','DH001'),(2,'a','pending','customer','DH002')");
+  const starts=[],row={phase:"active",endpoint:"a"};
+  let offset=0;
+  vi.setSystemTime(10000);
+  const clock=()=>Date.now()+offset;
+  const delivery=shopDelivery({
+    ledger:{db,requireOpen(){},tx(fn){
+      const result=fn();
+      if(result?.batch && !offset)offset=250;
+      return result;
+    }},
+    slot:"main",clock,parallel:2,perSecond:1,limit:()=>10,enabled:()=>true,allowed:()=>true,changed(){},
+    store:{header:()=>row,unpack:()=>({recipient:"buyer",text:"ok",sendLimit:10,expires:clock()+60000}),
+      token:()=>"fixture",daily:()=>0,touch(){}},
+    provider:{async send(){starts.push(clock());return "ok";}}
+  });
+  try{
+    delivery.start("owner");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(starts).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(starts).toHaveLength(2);
+    expect(starts[1]-starts[0]).toBeGreaterThanOrEqual(1000);
+  }finally{delivery.shutdown();db.close();vi.useRealTimers();}
+});

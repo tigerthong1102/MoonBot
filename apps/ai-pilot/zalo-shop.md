@@ -127,10 +127,16 @@ Một chủ có thể có nhiều vị trí `slot`. Không trùng cặp chủ v�
 - Khi còn nợ, chọn chuyển công nợ lúc mở ca mới. Mở đúng đơn trong kỳ hiện tại, kiểm tra tiền về và nhập số thu từng lần. Số dư cuối kỳ trước được giữ nguyên. Không ghi thu hồi tố. Tệp tải về nằm trên thiết bị người tải.
 - Chủ có thể chuyển giữa Ken, Bán hàng và Marketing. Đây là các quy tắc khác nhau trên cùng kênh. Chưa ghép phiên AI Twin hay kênh khác. Tài khoản web và ứng dụng khách dùng chung lịch sử. Chat desktop mở quầy trong trình duyệt. Chưa kiểm thử máy thật.
 
+## Khi khách gõ tắt hoặc sai tên hàng
+
+- Ken đối chiếu từng từ với bảng giá của cửa hàng. Ví dụ, nếu quán chỉ có một món gà, “cho e 2 ga tu lay” có thể đủ để báo giá. Nếu quán có nhiều món gà, Ken hỏi khách chọn món, giữ số lượng và cách nhận.
+- Khi có một tên gần khớp, Ken hỏi lại, chẳng hạn “Bạn muốn đặt 2 × Cơm gà phải không? (Mình hiểu ‘cmo ga’ là ‘Cơm gà’.)” Trả lời **Đúng rồi** hoặc **dung roi** chỉ xác nhận tên món để xem giá. Không dùng cách sửa chữ này cho số lượng, giá, địa chỉ, thông tin thanh toán hoặc mã hàng.
+- Khi khách vẫn trả lời không rõ hoặc đổi sang một yêu cầu mâu thuẫn, xem đơn **Cần duyệt** trong StartupBot. Kiểm tra tin gốc, chỉnh đơn rồi để khách xác nhận báo giá mới. Ken chỉ chuyển bếp và xếp phiếu tự in sau khi khách chốt đúng mã hiện tại.
+
 ## Chia sẻ và lưu kết quả
 
 - Mở **Doanh thu và công nợ** hoặc **Chia sẻ phiếu** trên đơn. Dùng **Sao chép**, **Soạn để chuyển tiếp** để sửa nội dung hoặc dán thêm, rồi **Chia sẻ**. Thao tác này không chỉnh số liệu gốc. Thiết bị không hỗ trợ bảng chia sẻ sẽ chuyển sang sao chép. Người dùng chọn ứng dụng và người nhận.
-- Chọn **Xuất báo cáo kỳ này** hoặc **Lưu phiếu** trên đơn đã hoàn tất. Các định dạng gồm Excel, PDF, XML, Word và TXT. Có thể ra lệnh “Ken, xuất sổ Zalo tháng 12/2025 ra PDF” hoặc “Xuất sổ Zalo ra XML”. Cách gõ “XLM” được hiểu là XML dữ liệu. Đây không phải tệp macro.
+- Chọn **Xuất báo cáo kỳ này** hoặc **Lưu phiếu** trên đơn đã hoàn tất. Các định dạng gồm Excel, PDF, XML, Word và TXT. Có thể ra lệnh “Ken, xuất sổ Zalo tháng 12/2025 ra PDF” hoặc “Xuất sổ Zalo ra XML”. Nếu gõ “XLM”, Ken hỏi lại trước khi dùng định dạng XML. Trong cửa sổ xác nhận, chọn đồng ý nếu đúng. Trong cuộc trò chuyện, gửi lại câu lệnh đã sửa mà Ken gợi ý. Hủy nếu bạn muốn một định dạng khác.
 - Kiểm tra đúng tài khoản, kỳ, số còn phải thu và nội dung trước khi chuyển tiếp. Người nhận có thể lưu bản sao. Thay đổi sổ hoặc tắt QR không thu hồi bản đã tải hay tin đã gửi. Chỉ chia sẻ số liệu kinh doanh và phiếu cho người có quyền xem.
 - Tệp xuất và nội dung chia sẻ không tự chèn tên, logo hay chữ ký của ứng dụng. Nếu chưa thiết lập mẫu phiếu, thông tin bên bán để trống. Mẫu đã lưu vẫn giữ tên và logo bạn chọn. Tệp XML dùng thẻ gốc `<ledger>`.
 - PDF dùng phông Inter đóng gói cục bộ. Giấy phép đi kèm tại `/mobile/report-font-license.txt`. Nếu kỳ quá dài, chia nhỏ hoặc dùng Excel.

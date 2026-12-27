@@ -100,6 +100,7 @@ struct ZaloDashboard: View {
 
                     }
                 }
+                if section == 0 && desk.active { printSettings(desk) }
                 switch section {
                 case 1: inbox(desk)
                 case 2: stock(desk)
@@ -144,8 +145,81 @@ struct ZaloDashboard: View {
         }
     }
 
+    private func printModeLabel(_ mode: String) -> String {
+        switch mode {
+        case "auto": tr("Tự in khi chốt đơn", "Auto-print confirmed orders")
+        case "manual": tr("In thủ công", "Manual printing")
+        default: tr("Tắt in trên đơn", "Off")
+        }
+    }
+
+    private func printSettings(_ data: ZaloConnection.Desk) -> some View {
+        DisclosureGroup {
+            if let mode = data.printing {
+                ForEach(["off", "manual", "auto"], id: \.self) { option in
+                    Button {
+                        change = .printMode(option)
+                        asked = true
+                    } label: {
+                        HStack {
+                            Text(verbatim: printModeLabel(option))
+                            Spacer()
+                            if mode == option { Image(systemName: "checkmark") }
+                        }.frame(minHeight: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(mode == option || busy || warning != nil || shop.phase != "active")
+                }
+            } else {
+                Text(verbatim: tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."))
+            }
+            DisclosureGroup(tr("Hướng dẫn kết nối máy in", "How to connect a printer")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(verbatim: tr("1. Cắm cáp USB hoặc nối máy in và máy tính cùng mạng Wi-Fi. Thêm máy in trong cài đặt máy tính. Cài trình điều khiển của hãng nếu cần và in thử một trang.", "1. Connect by USB or put the printer and computer on the same Wi-Fi network. Add the printer in system settings. Install the manufacturer’s driver if needed and print a test page."))
+                    Text(verbatim: tr("2. Trên máy tính tại quầy, mở StartupBot → Kết nối ứng dụng → Máy in. Đăng nhập cùng tài khoản và chọn đúng cửa hàng Zalo.", "2. On the counter computer, sign in to the same StartupBot account. Open Connect Apps → Printer and choose the correct Zalo shop."))
+                    Text(verbatim: tr("3. Chọn máy và khổ giấy trùng với cài đặt máy tính. Chọn A4 cho máy in văn phòng, 58 hoặc 80 mm cho máy in nhiệt. Bấm In thử.", "3. Choose the printer and match the paper size in system settings. Use A4 for office printers or 58 or 80 mm for receipt printers. Select Test print."))
+                    Image(vi ? "printer-setup-vi" : "printer-setup-en")
+                        .resizable().scaledToFit().frame(maxWidth: 252)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityLabel(tr("Ví dụ chọn máy in Canon, khổ A4 và nút In thử", "Example showing a Canon printer, A4 paper and the Test print button"))
+                    Text(verbatim: tr("4. Khi phiếu in đúng, bấm ghép và chọn chỉ in thủ công hoặc tự in khi khách chốt. Giữ StartupBot mở trên máy tính để nhận lệnh từ điện thoại.", "4. Once the test slip looks right, pair the printer and choose manual printing or automatic printing on confirmation. Keep StartupBot open on the computer to print from your phone."))
+                    Text(verbatim: tr("5. Mở lại đơn đã chốt và bấm biểu tượng máy in. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. Open a confirmed order and tap the printer icon. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."))
+                }.padding(.vertical, 8)
+            }
+        } label: {
+            Label(tr("In phiếu", "Print slips"), systemImage: "printer")
+            Spacer()
+            Text(verbatim: data.printing.map(printModeLabel) ?? tr("Chưa kết nối", "Not connected"))
+                .foregroundStyle(.secondary)
+        }.accessibilityIdentifier("zalo-print-settings")
+    }
+
+    @ViewBuilder private func printAction(_ o: ZaloConnection.Order) -> some View {
+        if o.canPrint == true {
+            Button {
+                change = .printSlip(o)
+                asked = true
+            } label: {
+                Image(systemName: "printer").frame(width: 44, height: 44)
+            }
+            .buttonStyle(.borderless)
+            .disabled(busy || warning != nil || shop.phase != "active")
+            .accessibilityLabel(tr("In phiếu ", "Print slip ") + o.id)
+            .accessibilityIdentifier("zalo-print-" + o.id)
+        } else if let state = o.printState, !["skipped", "missed"].contains(state) {
+            let label = switch state {
+            case "submitted": tr("Đã gửi tới máy in", "Sent to printer")
+            case "queued": tr("Đang chờ in", "Queued for printing")
+            case "checked": tr("Đã kiểm tra phiếu", "Slip checked")
+            default: tr("Kiểm tra phiếu tại quầy", "Check slip at the counter")
+            }
+            Text(verbatim: label).foregroundStyle(.secondary)
+        }
+    }
+
     private var confirmationTitle: String {
         switch change {
+        case .printSlip, .printMode: tr("In phiếu", "Print slips")
         case .receipt: tr("Ghi nhận tiền đã thu", "Record payment")
         case .step: tr("Cập nhật đơn hàng", "Update order")
         case .product: tr("Thêm mặt hàng", "Add item")
@@ -175,6 +249,10 @@ struct ZaloDashboard: View {
 
     private var prompt: String {
         switch change {
+        case let .printSlip(order):
+            return tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") + order.id + " · " + money(order.total) + "?"
+        case let .printMode(mode):
+            return printModeLabel(mode) + " · " + (shop.name ?? "Zalo") + "?"
         case let .receipt(o):
             return o.id + " · " + tr("Bạn đã kiểm tra và nhận đủ ", "Have you verified receipt of ") +
                 money(o.total - o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the payment only.")
@@ -240,6 +318,7 @@ struct ZaloDashboard: View {
                     if o.fee > 0 { Text(verbatim: tr("Phí giao ", "Delivery ") + money(o.fee)) }
                     if let note = o.instruction, !note.isEmpty { Text(verbatim: note) }
                 }.textSelection(.enabled)
+                printAction(o)
                 let receipt = [o.id + " · " + status(o)] + o.items.map(itemLine) +
                     (o.fee > 0 ? [tr("Phí giao ", "Delivery ") + money(o.fee)] : []) +
                     [tr("Tổng ", "Total ") + money(o.total)]

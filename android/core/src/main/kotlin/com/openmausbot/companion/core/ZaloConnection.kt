@@ -28,6 +28,7 @@ class ZaloDesk(
     val slot: String, val thread: String, val revision: Long, val authority: Long, val active: Boolean,
     val automatic: Boolean, val ticketPage: Int, val ticketPages: Int, val totals: Totals,
     val pricing: Boolean = false,
+    val printing: String? = null,
     val unitNames: Map<String, List<String>> = emptyMap(),
     val orders: List<Order>, val stock: List<Stock>, val tickets: List<Ticket>, val messages: List<Message>,
 ) {
@@ -42,6 +43,7 @@ class ZaloDesk(
         val id: String, val at: Long, val revision: Long, val customer: String, val phase: String,
         val items: List<Item>, val total: Long, val paid: Long, val fee: Long, val dispatched: Boolean, val pickup: Boolean,
         val hold: Boolean, val offerQr: Boolean, val refunded: Boolean = false, val paymentReview: Boolean = false,
+        val canPrint: Boolean = false, val printState: String? = null,
         val address: String? = null, val instruction: String? = null, val proposedAddress: String? = null,
     )
     @Serializable
@@ -59,6 +61,8 @@ sealed interface ZaloRequest {
     sealed interface Edit
     class Step(val order: ZaloDesk.Order, val step: String, val skipQr: Boolean) : Edit
     class Receipt(val order: ZaloDesk.Order) : Edit
+    class PrintSlip(val order: ZaloDesk.Order) : Edit
+    class PrintMode(val mode: String) : Edit
     class Reply(val ticket: ZaloDesk.Ticket, val text: String) : Edit
     data object ListBots : ZaloRequest
     class Verify(val owner: ZaloConnection, val token: String, val vi: Boolean) : ZaloRequest
@@ -119,6 +123,19 @@ internal fun ZaloRequest.payload() = buildJsonObject {
                         put("limit", change.limit)
                         put("unit", change.unit)
                     })
+                }
+                is ZaloRequest.PrintMode -> {
+                    require(desk.printing != null && change.mode in listOf("off", "manual", "auto"))
+                    put("action", "printMode")
+                    put("mode", change.mode)
+                }
+                is ZaloRequest.PrintSlip -> {
+                    val order = change.order
+                    require(desk.printing in listOf("manual", "auto") && order.canPrint && order in desk.orders)
+                    put("action", "printSlip")
+                    put("id", order.id)
+                    put("orderAt", order.at)
+                    put("orderRevision", order.revision)
                 }
                 is ZaloRequest.Receipt -> {
                     val order = change.order

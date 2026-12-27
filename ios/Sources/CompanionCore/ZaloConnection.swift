@@ -45,6 +45,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let revision, authority, ticketPage, ticketPages: Int
         public let active, automatic: Bool
         public let pricing: Bool?
+        public let printing: String?
         public let totals: Totals
         public let unitNames: [String: [String]]?
         public let stock: [Stock]
@@ -64,7 +65,8 @@ public struct ZaloConnection: Decodable, Sendable {
         public let at, revision, total, paid, fee: Int
         public let hold, pickup, dispatched, offerQr: Bool
         public let address, instruction, proposedAddress, holdReason: String?
-        public let refunded, paymentReview: Bool?
+        public let refunded, paymentReview, canPrint: Bool?
+        public let printState: String?
         public let items: [Item]
     }
     public struct Item: Decodable, Sendable {
@@ -86,6 +88,8 @@ public struct ZaloConnection: Decodable, Sendable {
     public enum Change: Sendable {
         case step(Order, String, skipQr: Bool = false)
         case receipt(Order)
+        case printSlip(Order)
+        case printMode(String)
         case reply(Ticket, String)
         case product(name: String, price: Int, limit: Double, unit: String)
     }
@@ -141,6 +145,19 @@ public struct ZaloConnection: Decodable, Sendable {
                 var b: [String: Any] = ["binding": binding, "thread": desk.thread, "slot": desk.slot,
                     "ticketPage": desk.ticketPage, "authority": desk.authority, "revision": desk.revision, "consent": true]
                 switch change {
+                case let .printMode(mode):
+                    guard desk.printing != nil, ["off", "manual", "auto"].contains(mode) else { throw APIError.badURL }
+                    b["action"] = "printMode"
+                    b["mode"] = mode
+                case let .printSlip(order):
+                    guard let printing = desk.printing, ["manual", "auto"].contains(printing),
+                          desk.orders.contains(where: { $0.id == order.id && $0.at == order.at &&
+                              $0.revision == order.revision && $0.canPrint == true })
+                    else { throw APIError.badURL }
+                    b["action"] = "printSlip"
+                    b["id"] = order.id
+                    b["orderRevision"] = order.revision
+                    b["orderAt"] = order.at
                 case let .receipt(order):
                     guard order.phase == "done", !order.hold, order.paymentReview != true,
                           order.total > order.paid, order.paid >= 0,

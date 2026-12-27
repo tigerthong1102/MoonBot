@@ -23,7 +23,7 @@ export function printerStatus(data,now){
   if(!p)return;
   const {at,last,until}=p;
   const queue=data.book.orders.filter(o=>o.pos?.station===p.id);
-  return {enabled:until>now,remembered:p.remembered===true,automatic:p.automatic!==false,at,last,until,waiting:until>now?queue.filter(o=>o.pos.state==="queued" && ready(o)).length:0,
+  return {enabled:until>now,remembered:p.remembered===true,automatic:p.automatic!==false,showInZalo:p.showInZalo!==false,at,last,until,waiting:until>now?queue.filter(o=>o.pos.state==="queued" && ready(o)).length:0,
     uncertain:data.book.orders.filter(o=>expired(o,p,now)||["claimed","unknown","changed"].includes(status(o,o.pos))).map(o=>o.id)};
 }
 export function prepareReceipt(data,o,now,timestamp,receivedAt){
@@ -48,6 +48,9 @@ export function station(data,cmd,now,thread){
   if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now,cmd.copy===true)};
   if(cmd.action==="posMode"){
     if(!p || p.until<=now || cmd.consent!==true || typeof cmd.automatic!=="boolean")return;
+    if(cmd.showInZalo!==undefined && (typeof cmd.showInZalo!=="boolean" || (!cmd.showInZalo && cmd.automatic)))return;
+    if(cmd.showInZalo!==undefined)p.showInZalo=cmd.showInZalo;
+    if(cmd.automatic)p.showInZalo=true;
     p.automatic=cmd.automatic;p.autoSince=now;
     return {changed:true};
   }

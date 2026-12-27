@@ -27,8 +27,13 @@ final class RegionalHomeIconUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         if !search.isHittable { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
         search.tap()
-        search.typeText("Japan")
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
+            return XCTFail("Region search did not open the keyboard")
+        }
+        app.typeText("Japan")
+        XCTAssertEqual(search.value as? String, "Japan")
         let japan = app.buttons["home-region-JP"]
         XCTAssertTrue(japan.waitForExistence(timeout: 5))
         japan.tap()

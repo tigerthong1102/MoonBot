@@ -1,5 +1,6 @@
 import {admitCustomer} from "../../apps/ai-pilot/zalo-shop-consent.mjs";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {mobileZaloConnection} from "../../apps/ai-pilot/mobile-zalo-connection.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 import {allowedAction} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {printerStatus,reconcileHandoff,station,prepareReceipt} from "../../apps/business-api/print-jobs.mjs";
@@ -73,6 +74,76 @@ it("queues only a confirmed sale, survives duplicate delivery and only hands out
   await expect(send("posClaim",{proof})).rejects.toThrow("shop_changed");
   expect(fixture.f.generations).toHaveLength(0);
 });
+it("asks the buyer first, alerts the owner if still ambiguous and never prints an unresolved order",async()=>{
+  fixture=await shopFixture();
+  fixture.f.settings.zaloInboxDesk=true;
+  await fixture.f.reopen();
+  await fixture.activate();
+  await send("posStart",{proof,automatic:true});
+  await message("cho e 2 com tu lay");
+  const pending=(await sync()).orders[0];
+  expect(pending).toMatchObject({phase:"missing",total:0});
+  expect(pending.question).toContain("Cơm chay");
+  expect((await fixture.command("attention")).count).toBe(0);
+  await fixture.f.reopen();
+  const ambiguous=await message("com");
+  await fixture.hook(ambiguous);
+  const notice=await fixture.command("attention");
+  expect(notice).toMatchObject({count:1,id:pending.id});
+  const held=(await sync()).orders[0];
+  expect(held).toMatchObject({phase:"review",total:0});
+  expect(held.hold).toContain("Cơm chay");
+  await message("chot DH001-1");
+  expect((await sync()).printer.waiting).toBe(0);
+  expect((await send("posClaim",{proof})).job).toBeUndefined();
+  expect(fixture.f.generations).toHaveLength(0);
+});
+it("prints confirmed Zalo orders on the paired POS after the setup window closes, with no more clicks",async()=>{
+  const shop=await setup();
+  const kv=new Map();kv.put=kv.set;
+  const events=[],printed=[];
+  const api=async b=>{
+    events.push(b.action);
+    if(b.action==="identity")return {status:200,data:{binding:"session"}};
+    const response=await businessRequest({kv,command:c=>fixture.call(c)},b);
+    return {status:response.status,data:await response.json()};
+  };
+  const dialog={showMessageBox:vi.fn(async()=>({response:1}))};
+  let closed=false;
+  let wake;
+  const finished=new Promise(resolve=>{wake=resolve;});
+  const print=async(_win,job,device,width,_lang,current)=>{
+    printed.push({order:job.order,total:job.total,device,width,closed,current:current()});
+    return true;
+  };
+  const request=async b=>{
+    const r=await api(b);
+    if(b.action==="posReceipt" && printed.length===2)wake();
+    return r;
+  };
+  counter=businessCounter({api:request,dialog,print});
+  const paired=await counter.request({...sender,isDestroyed:()=>closed},{version:1,action:"pairPrinter",
+    slot:shop.slot,thread:shop.thread,binding:"session",device:"POS1",width:80,language:"vi"});
+  expect(paired.data.printer.automatic).toBe(true);
+  closed=true;
+  await new Promise(r=>setTimeout(r,5));
+  await message("cho e 2 ga tu lay");
+  await fixture.hook(fixture.event("another","ga 3 phan tu lay"));
+  expect((await sync()).printer.waiting).toBe(0);
+  const first=await message("Chốt DH001-1");
+  await fixture.hook(first);
+  await fixture.hook(fixture.event("another","Chốt DH002-1"));
+  await finished;
+  expect(printed).toEqual([
+    {order:"DH001",total:90000,device:"POS1",width:80,closed:true,current:true},
+    {order:"DH002",total:135000,device:"POS1",width:80,closed:true,current:true}
+  ]);
+  expect(events).not.toContain("posPrint");
+  expect(events.filter(e=>e==="posReceipt")).toHaveLength(2);
+  expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+  expect((await sync()).printer.waiting).toBe(0);
+  expect(fixture.f.generations).toHaveLength(0);
+},20000);
 it("keeps operator actions out of device sharing roles",()=>{
   for(const action of ["posClaim","posReceipt","posStart","posStop","saleClaim","saleReceipt","checkHandoff"]){
     for(const role of ["web","iphone","desktop",undefined])expect(allowedAction(role,action)).toBe(false);
@@ -100,6 +171,8 @@ it("sends a Vietnamese or English slip to the chosen installed printer only",asy
   expect(html).toContain("48mm");expect(html).toContain("&lt;tag&gt;");
   expect(html).not.toMatch(/StartupBot|<tag>/);
   expect(receipt(bill,80,"en")).toContain("Check the ledger before collecting");
+  expect(receipt(bill,210,"vi")).toContain("size:A4");
+  expect(()=>receipt(bill,290,"en")).toThrow("invalid_bill");
   expect(receipt({...bill,paid:40000},58,"vi")).toContain("50.000 ₫");
   expect(()=>receipt({...bill,paid:90001},80,"en")).toThrow("total_mismatch");
   expect(()=>receipt({...bill,total:1},80,"en")).toThrow("total_mismatch");
@@ -134,6 +207,7 @@ function providerMock(provider,posts,timeout=false){
     if(url.includes("/products?"))return Response.json({total:1,data:[{...product,basePrice:product.price}]});
     if(url.includes("/products.json?"))return Response.json({products:[{title:product.name,variants:[{id:12,sku:"CG",price:"45000.00"}]}]});
     expect(init.method).toBe("POST");
+    expect(new URL(url).pathname).toBe(kiot?"/orders":"/admin/orders.json");
     posts.push(JSON.parse(init.body));
     if(timeout)throw Error("uncertain");
     return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5}:{order:{id:19,total_price:"90000.00",financial_status:"pending"}});
@@ -159,14 +233,18 @@ it("blocks alternate hosts and redacts vendor failures",async()=>{
   for(const store of ["127.0.0.1","test.host","a@b","a/b","-invalid"])expect(()=>destination({...credentials,store})).toThrow();
   await expect(retailApi(credentials,()=>{throw Error(credentials.secret);})).rejects.toThrow(/^provider_unavailable$/);
 });
-it.each([["kiotviet",false],["kiotviet",true],["sapo",false],["sapo",true]])(
-  "transfers to %s with confirmed destination and durable receipt, timeout=%s",async(provider,timeout)=>{
+it.each(["kiotviet","sapo"].flatMap(provider=>[[provider,false,false],[provider,true,false],[provider,false,true],[provider,true,true]]))(
+  "transfers to %s without implying payment or printing, timeout=%s, auto-print=%s",async(provider,timeout,automatic)=>{
   const auth={...credentials,provider};
   const route=provider==="kiotviet"?{branch:5}:{};
   const target={store:auth.store,...route};
   await setup();
+  await send("posStart",{proof,automatic});
+  await new Promise(r=>setTimeout(r,5));
   await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
   const s=await sync(),o=s.orders[0],posts=[];
+  expect(s.printer.waiting).toBe(automatic?1:0);
+  expect(o.printState).toBe(automatic?"queued":undefined);
   const kv=new Map();
   kv.put=kv.set;
   const context={kv,key:Buffer.alloc(32,7),authorize:()=>true,command:b=>{
@@ -203,18 +281,32 @@ it.each([["kiotviet",false],["kiotviet",true],["sapo",false],["sapo",true]])(
   const current=await sync();
   expect(current.orders[0].transfer).toMatchObject({provider,destination:target});
   expect(current.orders[0].paid??0).toBe(0);
+  expect(current.orders[0].printState).toBe(automatic?"queued":undefined);
+  expect(current.printer.waiting).toBe(automatic?1:0);
+  if(provider==="kiotviet")expect(posts[0]).toMatchObject({branchId:5,makeInvoice:false,totalPayment:0});
+  else expect(posts[0].order).toMatchObject({financial_status:"pending",send_receipt:false,send_fulfillment_receipt:false});
+  const job=(await send("posClaim",{proof})).job;
+  if(automatic){
+    expect(job).toMatchObject({order:o.id,total:90000,paid:0});
+    await send("posReceipt",{proof,job:job.id,result:"submitted"});
+    expect((await sync()).orders[0].printState).toBe("submitted");
+  }else expect(job).toBeUndefined();
+  expect((await send("posClaim",{proof})).job).toBeUndefined();
+  expect(fixture.f.generations).toHaveLength(0);
   await ask("disconnect",{...ref,consent:true});
   expect(kv.has("retail/v1/"+provider)).toBe(false);
   await send("disconnect",{});
   const {accounts}=await fixture.command("report");
   const a=(await fixture.command("statement")).accounts[0];
   const cancelled=await fixture.command("reconcileOffline",{book:a.book,version:a.offline[0].version,id:"DH001",amount:0,consent:true,resolution:"cancel"});
-  const h=cancelled.accounts[0].handoffs[0];
+  const transfer=account=>account.handoffs.find(row=>row.id===o.id && row.transfer && !row.historical);
+  const h=transfer(cancelled.accounts[0]);
+  if(automatic)expect(cancelled.accounts[0].handoffs.some(row=>row.id===o.id && row.printState==="changed" && !row.historical)).toBe(true);
   expect(h.transfer.state).toBe("changed");
   const review={book:a.book,id:h.id,version:h.version,consent:true,resolution:"checkTransfer"};
-  expect((await fixture.command("reconcileOffline",review)).accounts[0].handoffs[0].transfer.state).toBe("checked");
+  expect(transfer((await fixture.command("reconcileOffline",review)).accounts[0]).transfer.state).toBe("checked");
   await expect(fixture.command("reconcileOffline",review)).rejects.toThrow("shop_changed");
-  expect(accounts[0].handoffs[0].transfer).toMatchObject({provider,state:timeout?"unknown":"submitted",destination:target});
+  expect(transfer(accounts[0]).transfer).toMatchObject({provider,state:timeout?"unknown":"submitted",destination:target});
 });
 it("requires the paired operator and queues a Zalo print instruction only once",async()=>{
   await setup();
@@ -285,7 +377,7 @@ it("never substitutes a default printer and recovers polling without resending a
   await vi.advanceTimersByTimeAsync(20000);expect(attempts).toBe(before);
 });
 
-it("remembers only a locally approved printer, reconnects after launch and revokes on sign-out",async()=>{
+it.each([[58,1,true],[210,2,false]])("restores an approved %s mm printer without changing the print mode",async(width,response,automatic)=>{
   const {stationMemory}=await import("../../electron/business-api/station-memory.mjs");
   let map={};
   const tokens=new Map();
@@ -304,12 +396,13 @@ it("remembers only a locally approved printer, reconnects after launch and revok
     if(["posReceipt","posStop"].includes(b.action))return {status:200,data:{}};
     throw Error("unexpected");
   });
-  const opts={api,memory:vault,print,dialog:{showMessageBox:async()=>({response:1})}};
+  const opts={api,memory:vault,print,dialog:{showMessageBox:async()=>({response})}};
   const original=businessCounter(opts);
   vi.useFakeTimers();
   try{
-    const started=await original.request(sender,{action:"pairPrinter",version:1,binding:"active",slot:"main",thread:"t",width:58,device:"POS1",remember:true});
+    const started=await original.request(sender,{action:"pairPrinter",version:1,binding:"active",slot:"main",thread:"t",width,device:"POS1",remember:true});
     expect(started.status).toBe(200);
+    expect(api.mock.calls.find(([b])=>b.action==="posStart")[0]).toMatchObject({automatic,remember:true});
     expect(JSON.stringify(map)).not.toMatch(/POS1|active/);
     expect(Object.keys(map)).toHaveLength(1);
     vi.clearAllTimers();
@@ -317,7 +410,8 @@ it("remembers only a locally approved printer, reconnects after launch and revok
     await counter.resume();
     await vi.advanceTimersByTimeAsync(1);
     expect(print).toHaveBeenCalledTimes(1);
-    expect(print.mock.calls[0].slice(2,4)).toEqual(["POS1",58]);
+    expect(print.mock.calls[0].slice(2,4)).toEqual(["POS1",width]);
+    expect(api.mock.calls.filter(([b])=>["posStart","posMode"].includes(b.action))).toHaveLength(1);
     await counter.close();
     expect(api.mock.calls.at(-1)[0].action).toBe("posStop");
     expect(map).toEqual({});
@@ -485,4 +579,58 @@ it.each([false,true])("retains the actual handoff day and cursor when only fulfi
   books.handoff(row,{...o,phase:"shipping",revision:2});
   expect(books.report(owner,"2026-12-26").accounts[0].handoffs).toEqual(prior);
   expect(books.report(owner,"2026-12-27").accounts[0].handoffs).toBeUndefined();
+});
+
+it("lets the signed-in mobile owner opt into a printer, print once and hide it again",async()=>{
+  await setup();
+  const binding="b".repeat(64),business="f".repeat(64),account="owner@example.test";
+  const kv=new Map();
+  const call=async b=>{
+    if(b.action==="identity")return {binding,account};
+    const {binding:session,...fields}=b;
+    expect(session).toBe(binding);
+    return (await fixture.call(fields)).json();
+  };
+  const counter=async b=>{
+    if(b.action==="identity")return {binding:business,account};
+    expect(b.binding).toBe(business);
+    const r=await businessRequest({command:c=>fixture.call(c),kv},b);
+    expect(r.status).toBe(200);
+    return r.json();
+  };
+  const current=await sync();
+  const input={binding,slot:current.slot,thread:current.thread};
+  const mobile=(action,extra={})=>mobileZaloConnection({...input,action,...extra},call,counter);
+  const change=({revision,authority})=>({revision,authority,consent:true});
+  const absent=(await mobile("desk")).desk;
+  expect(absent.printing).toBeUndefined();
+  await expect(mobile("printMode",{...change(absent),mode:"auto"})).rejects.toMatchObject({message:"shop_changed",status:409});
+  await send("posStart",{proof,automatic:false});
+  await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
+  const first=(await mobile("desk")).desk,o=first.orders[0];
+  expect(first.printing).toBe("manual");
+  expect(o.canPrint).toBe(true);
+  const intent={...change(first),id:o.id,orderRevision:o.revision,orderAt:o.at};
+  await expect(mobile("printSlip",{...intent,consent:false})).rejects.toMatchObject({message:"invalid_request",status:400});
+  await expect(mobile("printSlip",{...intent,orderAt:o.at+1})).rejects.toMatchObject({message:"shop_changed",status:409});
+  await expect(mobileZaloConnection({...input,...intent,action:"printSlip"},call,async()=>({binding:business,account:"other@example.test"}))).rejects.toMatchObject({message:"shop_changed",status:409});
+  expect((await sync()).printer.waiting).toBe(0);
+  const paused=(await mobile("printMode",{...change(first),mode:"off"})).desk;
+  expect(paused.printing).toBe("off");
+  expect(paused.orders[0].canPrint).toBeUndefined();
+  await expect(mobile("printSlip",{...intent,...change(paused)})).rejects.toMatchObject({message:"shop_changed",status:409});
+  const enabled=(await mobile("printMode",{...change(paused),mode:"auto"})).desk;
+  expect(enabled.printing).toBe("auto");
+  expect((await sync()).printer.waiting).toBe(0);
+  const request={...intent,...change(enabled)};
+  const queued=(await mobile("printSlip",request)).desk;
+  expect(queued.orders[0].printState).toBe("queued");
+  expect(queued.orders[0].canPrint).toBeUndefined();
+  await expect(mobile("printSlip",request)).rejects.toMatchObject({message:"shop_changed",status:409});
+  const {job}=await send("posClaim",{proof});
+  expect(job).toMatchObject({order:o.id,total:90000});
+  await send("posReceipt",{proof,job:job.id,result:"submitted"});
+  expect((await mobile("desk")).desk.orders[0].printState).toBe("submitted");
+  expect((await send("posClaim",{proof})).job).toBeUndefined();
+  expect(fixture.f.generations).toHaveLength(0);
 });

@@ -4,7 +4,7 @@ import kiotvietMark from "@/assets/retail/kiotviet.png";
 import sapoMark from "@/assets/retail/sapo.png";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Plus, RefreshCw, X } from "lucide-react";
+import { Copy, Plus, Printer, RefreshCw, X } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import type { LocaleKey } from "@/locales";
@@ -80,7 +80,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const [issued,setIssued]=useState<{id:string;text:string}>();
   const [entry,setEntry]=useState<{id:string;pin:string}>();
   const [expiredThrough,setExpiredThrough]=useState(0);
-  const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>}>();
+  const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>;queuedOrder?:string}>();
   const showNotice=(key:LocaleKey,values?:Record<string,string|number>)=>setNotice({key,values});
   const until=s?.cashier?.until;
   const invitation=until && until>Math.max(Date.now(),expiredThrough) ? s?.cashier?.invitation : undefined;
@@ -129,11 +129,19 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
         setShop(undefined);clear();throw error;
       }
     }
-    if(!web && panel==="printer"){
-      const {devices,canRemember}=await api<{devices:string[];canRemember:boolean}>("devices");
-      setCanRemember(canRemember);
-      setDevices(devices);setDevice(old=>devices.includes(old)?old:devices.length===1?devices[0]!:"");
-    }
+    if(!web && panel==="printer")await loadDevices();
+  }
+  async function loadDevices(){
+    const {devices,canRemember}=await api<{devices:string[];canRemember:boolean}>("devices");
+    setCanRemember(canRemember);
+    setDevices(devices);setDevice(old=>devices.includes(old)?old:devices.length===1?devices[0]!:"");
+  }
+  function openPrinter(){
+    void run(async()=>{
+      if(!web)await loadDevices();
+      clear();
+      setPanel("printer");
+    });
   }
   async function initialize(){
     const identity=await api<{binding:string}>("identity");
@@ -194,7 +202,10 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       setShop(next);
       if(next.code && next.cashier?.invitation)setIssued({id:next.cashier.invitation,text:next.code});
       setEntry(undefined);
-      showNotice(action==="posPrint"?"business.status.printQueued":action==="cashierPair" && !next.cashier?.paired?"business.status.invalidCode":"business.status.updated");
+      if(action==="posPrint" && typeof extra.order==="string"){
+        setOrder("");
+        setNotice({key:"business.status.printQueued",queuedOrder:extra.order});
+      }else showNotice(action==="cashierPair" && !next.cashier?.paired?"business.status.invalidCode":"business.status.updated");
     });
   }
   const openCatalog=async()=>{
@@ -214,6 +225,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     });
   }
   const printer=s?.printer;
+  const noticeVisible=!notice?.queuedOrder || s?.orders.some(o=>o.id===notice.queuedOrder && o.printState==="queued");
   const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
   const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
   const previous=s?.orders.filter(o=>o.printState==="submitted" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
@@ -231,7 +243,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
         <button type="button" className={button} aria-label={t("organization.refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
         <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
       </div>
-      <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && t(notice.key,notice.values)}</div>
+      <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && noticeVisible && t(notice.key,notice.values)}</div>
       {ready && <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1 pb-3">
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
@@ -269,7 +281,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             devices.length?<><label>{t("business.printer.device")}<Select size="lg" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
               <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select></label>
               <label>{t("business.printer.paperWidth")}<Select size="lg" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
-                {[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
+                <option value={210}>A4</option>{[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
               <button className={button} disabled={!device} onClick={()=>void run(async()=>{
                 const r=await api<{cancelled?:boolean;submitted:boolean}>("printTest",{device,width,language:locale==="vi"?"vi":"en"});
                 if(!r.cancelled)showNotice(r.submitted?"business.printer.testSubmitted":"business.printer.testUnconfirmed");
@@ -296,6 +308,9 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
           </details>}
         </>:null}
         {panel==="pos" && <>
+          {s?.automatic && <button type="button" className={button} onClick={openPrinter}>
+            <Printer size={18} aria-hidden="true"/>{t("business.printer.pos")}
+          </button>}
           <p>{t("business.transfer.intro")}</p>
           <label>{t("business.transfer.destination")}<Select size="lg" className={picker} aria-label={t("business.transfer.destination")} value={provider} onChange={e=>{
             setProvider(e.target.value as Provider);setCatalog(undefined);setBranch(0);clear();

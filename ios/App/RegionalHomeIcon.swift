@@ -103,6 +103,7 @@ struct RegionalHomeIconPicker: View {
     private var automaticStyle: RegionalHomeDesign {
         catalog.design(override: overrideRegion, deviceRegion: deviceRegion)
     }
+    private var suggestsPreset: Bool { session.isMobileAccount && !overrideRegion.isEmpty }
     private func name(_ region: String) -> String {
         locale.localizedString(forRegionCode: region) ?? region
     }
@@ -125,14 +126,17 @@ struct RegionalHomeIconPicker: View {
                             .font(.headline)
                         if choices.count > 1 {
                             Button {
-                                select(overrideRegion)
+                                select(overrideRegion, suggestsPreset ? automaticStyle.id : "")
                             } label: {
                                 HStack {
                                     Image(uiImage: RegionalHomeIconRenderer.home(automaticStyle, dark: scheme == .dark))
                                         .accessibilityHidden(true)
                                     Text("Automatic style", tableName: "RegionalHome")
+                                    if suggestsPreset {
+                                        Text(verbatim: automaticStyle.name).foregroundStyle(.secondary)
+                                    }
                                     Spacer()
-                                    if variantID != current.id {
+                                    if !suggestsPreset && variantID != current.id {
                                         Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
                                             .accessibilityHidden(true)
                                     }
@@ -141,7 +145,7 @@ struct RegionalHomeIconPicker: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(variantID != current.id ? .isSelected : [])
+                            .accessibilityAddTraits(!suggestsPreset && variantID != current.id ? .isSelected : [])
                             .accessibilityIdentifier("home-style-auto")
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: CompanionSpacing.small)],

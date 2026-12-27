@@ -197,11 +197,24 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
                     if (icons == null) Text(stringResource(R.string.hub_home_local))
                     if (selected.region != "001") {
                         Text(stringResource(R.string.hub_home_style), style = MaterialTheme.typography.titleSmall)
+                        val automatic = catalog.select(selected.region, "", prefs.seed)
+                        val suggestsPreset = icons != null && region.isNotEmpty()
+                        if (suggestsPreset) {
+                            TextButton(onClick = { choose(region, automatic.id) }, enabled = icons?.saving != true) {
+                                HouseIcon(automatic)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.hub_home_auto_style) + " · " + automatic.name)
+                            }
+                        }
                         Column(Modifier.selectableGroup()) {
-                            HouseOption(stringResource(R.string.hub_home_auto_style),
-                                catalog.select(selected.region, "", prefs.seed), style != selected.id) { choose(region) }
+                            if (!suggestsPreset) {
+                                HouseOption(stringResource(R.string.hub_home_auto_style),
+                                    automatic, style != selected.id) { choose(region) }
+                            }
                             catalog.regions.getValue(selected.region).forEach { house ->
-                                HouseOption(house.name, house, style == house.id) { choose(region, house.id) }
+                                HouseOption(house.name, house, (suggestsPreset && selected.id == house.id) || style == house.id) {
+                                    choose(region, house.id)
+                                }
                             }
                         }
                     }

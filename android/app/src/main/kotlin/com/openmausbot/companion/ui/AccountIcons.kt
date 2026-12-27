@@ -42,7 +42,7 @@ internal class AccountIcons(
             snapshot = session.accountAppearance(id, epoch)
             if (!keepFailure) failed = false
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { /* Keep the last confirmed selection during an outage. */ }
+        catch (_: Exception) { Unit }
     }
 
     fun choose(field: String, value: String) {

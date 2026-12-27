@@ -1,3 +1,5 @@
+import {handoffView} from "../business-api/print-jobs.mjs";
+import {handoffLedger} from "./zalo-handoff-ledger.mjs";
 import {inventoryStore} from "./zalo-inventory.mjs";
 import { createHmac,randomUUID } from "node:crypto";
 import { businessPeriod } from "../../shared/zalo-command.mjs";
@@ -53,6 +55,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   const inventory=inventoryStore(db,key,clock);
   const pack=(a,t,x)=>seal(key,token(a,t),JSON.stringify(x));
   const unpack=(a,t,b)=>JSON.parse(open(key,token(a,t),b));
+  const handoffs=handoffLedger(ledger,pack,unpack);
   const account=row=>({owner:row.owner,slot:row.slot,book:row.data.ledgerId});
   const latest=db.prepare("SELECT * FROM zalo_entries WHERE book=? AND bill=? AND until IS NULL");
   const read=(a,r)=>unpack(a,["bill",r.bill,r.at,r.seq],r.content);
@@ -77,7 +80,15 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     const delta=combine(saved?unpack(a,day,saved.payload):emptyTotals(),change);
     db.prepare("INSERT OR REPLACE INTO zalo_daily VALUES(?,?,?)").run(a.book,day,pack(a,day,delta));
   }
+  function handoff(row,o,at=clock()){
+    if(!o || (!o.pos && !o.sale))return;
+    const a=account(row);
+    const {printState,transfer}=handoffView(o);
+    handoffs.save(a,o.id,"printState",printState,at);
+    handoffs.save(a,o.id,"transfer",transfer,at);
+  }
   function record(row,o,at=clock(),legacy=false,closed=null) {
+    handoff(row,o,at);
     const a=account(row);
     const previous=latest.get(a.book,o.id);
     if(!previous && !o.paid && !o.paymentReview && !["kitchen","shipping","done","cancelled"].includes(o.phase)) return;
@@ -135,7 +146,8 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     }
     return orders;
   }
-  function report(owner,value,mode="full",book) {
+  function report(owner,value,mode="full",book,handoffBefore) {
+    if(handoffBefore!==undefined && (!book || !Number.isSafeInteger(handoffBefore) || handoffBefore<1))changed();
     const p=windowOf(value),totals=emptyTotals(),list=accounts(owner);
     if(book!==undefined && !list.some(a=>a.book===book)) throw new Fault(404,"not_found");
     const included=list.filter(a=>book===undefined || book===a.book);
@@ -145,7 +157,8 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const records=mode==="summary"?[]:rows(a,p,mode==="debts");
       const closed=mode==="full"?db.prepare("SELECT * FROM zalo_closed WHERE book=? AND at>=? AND at<? ORDER BY at DESC")
         .all(a.book,p.start,p.end).map(c=>({...unpack(a,["shift",c.at],c.payload),time:time(c.at)})):[];
-      return {book:a.book,name:a.name,slot:a.slot,legacy:a.legacy,summary,orders:records,closed};
+      const latest=mode==="summary"?[]:handoffs.rows(a,p,handoffBefore).map(({at,...entry})=>({...entry,time:time(at)}));
+      return {book:a.book,name:a.name,slot:a.slot,legacy:a.legacy,summary,orders:records,closed,...(latest.length?{handoffs:latest.slice(0,50)}:{}),...(latest.length>50?{olderHandoffs:latest[49].version}:{}),...(handoffBefore?{handoffBefore}:{})};
     });
     return {phase:"statement",period:p.key,label:p.label,today:p.today,current:date(p.end-1)===p.today,totals,accounts:result,
       sources:list.map(({book,name,slot})=>({book,name,slot})),book,asOf:time(clock())};
@@ -153,15 +166,30 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   function watermark(owner) {
     const latest=db.prepare("SELECT max(seq) stamp FROM zalo_entries WHERE book=?");
     const moves=db.prepare("SELECT max(seq) stamp FROM zalo_stock_moves WHERE book=?");
+    const closing=db.prepare("SELECT rowid FROM zalo_closed WHERE book=? ORDER BY at DESC,rowid DESC LIMIT 1");
     const sources=db.prepare("SELECT book FROM zalo_ledgers WHERE owner=? ORDER BY rowid").all(owner);
     const active=db.prepare("SELECT endpoint FROM zalo_shops WHERE owner=? ORDER BY slot").all(owner);
-    return createHmac("sha256",key).update(JSON.stringify([owner,date(clock()),active,sources.map(({book})=>[book,latest.get(book).stamp,moves.get(book).stamp])])).digest("hex");
+    return createHmac("sha256",key).update(JSON.stringify([owner,date(clock()),active,sources.map(({book})=>[
+      book,latest.get(book).stamp,moves.get(book).stamp,handoffs.stamp(book),closing.get(book)?.rowid])])).digest("hex");
   }
   function reconcileOffline(owner,b,current) {
     const a=accounts(owner).find(x=>x.book===b.book);
-    if(!a || b.consent!==true || typeof b.id!=="string" || current(a.slot)?.data.ledgerId===a.book) changed();
+    if(!a || b.consent!==true || typeof b.id!=="string")changed();
+    const connected=current(a.slot)?.data.ledgerId===a.book;
     const now=clock(),prev=latest.get(a.book,b.id);
-    if(!prev || prev.seq!==b.version || prev.closed || !prev.carried || windowOf(b.period).end<=now) changed();
+    const isPrint=b.resolution==="checkPrint";
+    const isHandoff=isPrint || b.resolution==="checkTransfer";
+    if(!prev || (connected && (!isHandoff || prev.closed===null)))changed();
+    if(isHandoff){
+      const kind=isPrint?"printState":"transfer";
+      const stored=handoffs.get(a,b.id,kind);
+      if(!stored || stored.version!==b.version)changed();
+      const state=isPrint?stored.value:stored.value.state;
+      if(!["changed","unknown","missed"].includes(state) && !(state==="claimed" && now-stored.at>=120000))changed();
+      handoffs.save(a,b.id,kind,isPrint?"checked":{...stored.value,state:"checked"},now);
+      return;
+    }
+    if(prev.seq!==b.version || prev.closed || !prev.carried || windowOf(b.period).end<=now) changed();
     const o=read(a,prev);
     if(o.phase==="done" || o.refunded || b.amount!==paid(o)) changed();
     if(o.paymentReview){
@@ -179,6 +207,13 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     else if(b.resolution==="delivered" && ["shipping","kitchen"].includes(o.phase) && o.total>0 && o.total>=paid(o)) o.phase="done";
     else changed();
     o.manual=true;o.hold=false;
+    if(o.phase==="cancelled"){
+      const transfer=handoffs.get(a,o.id,"transfer")?.value;
+      if(transfer)handoffs.save(a,o.id,"transfer",{...transfer,state:"changed"},now);
+      const print=handoffs.get(a,o.id,"printState")?.value;
+      if(print && !["missed","skipped"].includes(print))
+        handoffs.save(a,o.id,"printState",print==="queued"?"skipped":"changed",now);
+    }
     if(o.phase==="done")inventory.offlineSale(a,o);
     apply(a,o,prev,now);
   }
@@ -196,11 +231,14 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const live=row.data.book.orders.find(v=>v.id===o.id);
       if(!live || debt(live)!==debt(o)) changed();
       live.settled=(live.settled||0)+b.amount;live.revision++;
+      handoff(row,live,now);
       active(a.slot,row,live);
+    }else if(handoffs.get(a,o.id,"printState")?.value==="checked"){
+      handoffs.save(a,o.id,"printState","changed",now);
     }
-    apply(a,{...o,settled:o.settled+b.amount},prev,clock(),prev.closed);
+    apply(a,{...o,settled:o.settled+b.amount},prev,now,prev.closed);
   }
-  return {create,record,close,report,collect,watermark,reconcileOffline,inventory};
+  return {create,record,handoff,close,report,collect,watermark,reconcileOffline,inventory};
 }
 
 export function financeText(r,english=false) {

@@ -88,7 +88,7 @@ export function createShop(options) {
       const queue=Object.fromEntries(q.map(x=>[x.status,x.n]));
       const last=db.prepare("SELECT id,created,answer FROM mobile_turns WHERE owner=? AND thread=? AND state='zalo_shop' ORDER BY created DESC LIMIT 1").get(owner,row.thread);
       const messages=picker?channel.unanswered(row):0;
-      return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
+      return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,...(row.data.printer?.until>now()?{printing:true}:{}),thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
     if(picker)lastOverview={snapshot,expires};
@@ -106,13 +106,16 @@ export function createShop(options) {
     }
     return r;
   }
-  function statement(owner,period,book,known,before) {
+  function statement(owner,period,book,known,before,handoffBefore) {
     const watermark=books.watermark(owner);
     if (known===watermark) return {unchanged:true};
-    const result=books.report(owner,period,"debts",book);
+    const result=books.report(owner,period,"debts",book,handoffBefore);
     for (const a of result.accounts) {
       const pending=a.orders.filter(o=>!o.due);
-      if(pending.length && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book) a.offline=pending;
+      if((pending.length || a.handoffs?.length) && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book){
+        if(pending.length)a.offline=pending;
+        if(a.handoffs?.length)a.offlineHandoffs=true;
+      }
       a.orders=a.orders.filter(o=>o.due);
     }
     if(result.accounts.length===1){
@@ -120,7 +123,7 @@ export function createShop(options) {
       const history=books.inventory.history({owner,slot:a.slot,book:a.book},before);
       if(history.entries.length)result.stockHistory=history;
     }
-    return {...result,watermark};
+    return {...result,watermark,...(handoffBefore?{handoffBefore}:{})};
   }
   function audit(owner,row,b) {
     if (!row || b.thread!==row.thread) deny();
@@ -159,7 +162,7 @@ export function createShop(options) {
         return layout(owner,b);
       }
       if (b.action==="report") return report(owner,b);
-      if (b.action==="statement") return statement(owner,b.period,b.book,b.watermark,b.inventoryBefore);
+      if (b.action==="statement") return statement(owner,b.period,b.book,b.watermark,b.inventoryBefore,b.handoffBefore);
       if (b.action==="collect" || b.action==="reconcileOffline") {
         if(picker && typeof b.book==="string"){
           const entry=db.prepare("SELECT slot FROM zalo_ledgers WHERE book=? AND owner=?").get(b.book,owner);

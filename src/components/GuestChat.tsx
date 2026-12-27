@@ -7,6 +7,7 @@ import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Plus, Search,
 import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
+import { shopLinkTarget } from "@/lib/business-link";
 import { keepGuestDraft } from "@/lib/browser-guest";
 import { bindBrowserSession, fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
 import { readSessionState } from "@/lib/session";
@@ -35,8 +36,10 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   const language = useLanguageChoice();
   usePageLanguage(language ?? "");
   const avatar = "/api/web/guest-mascot?lang=" + encodeURIComponent(language || navigator.language);
+  const [shop, setShop] = useState(() => !account && location.pathname === "/" && shopLinkTarget(location.hash));
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
+    if (shop) return;
     const wide = window.matchMedia("(min-width: 1024px)");
     const controller = new AbortController();
     const loadPreview = () => {
@@ -56,9 +59,19 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
       wide.removeEventListener("change", loadPreview);
       controller.abort();
     };
-  }, []);
+  }, [shop]);
   const [user,setUser] = useState(account);
-  const [dialog,setDialog] = useState(location.pathname === "/connect" || location.pathname === "/sign-in");
+  const [dialog,setDialog] = useState(Boolean(shop) || location.pathname === "/connect" || location.pathname === "/sign-in");
+  useEffect(() => {
+    const navigate = () => {
+      const target = location.pathname === "/" && shopLinkTarget(location.hash);
+      if (target && user) { location.reload(); return; }
+      setShop(target);
+      if (target) setDialog(true);
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [user]);
   const [drawer,setDrawer] = useState(false);
   const [text,setText] = useState("");
   const prompted = useRef(false);
@@ -69,6 +82,10 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   },[requireAccount]);
   const dismiss = () => {
     if (location.pathname==="/connect" && user) { location.replace("/"); return; }
+    if (shop) {
+      setShop(false);
+      if (shopLinkTarget(location.hash) === shop) history.replaceState(null, "", "/");
+    }
     setDialog(false);
   };
   const complete = async () => {
@@ -76,6 +93,10 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     if (session.kind !== "session") throw Error("Sign-in expired");
     bindBrowserSession(session.id);
     watchSession(session.id);
+    if (location.pathname === "/" && shopLinkTarget(location.hash)) {
+      location.reload();
+      return;
+    }
     setUser(session);
   };
   const toggle = useRef<HTMLButtonElement>(null);
@@ -180,7 +201,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
       </main>
     </div>
     {dialog && <AccountDialog dismiss={dismiss}>
-      <BrowserAccount account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
+      <BrowserAccount emailOnly={Boolean(shop)} account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
     </AccountDialog>}
   </>;
 }

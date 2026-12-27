@@ -1,3 +1,4 @@
+import { mobileZaloConnection } from "./mobile-zalo-connection.mjs";
 import { createShop } from "./zalo-hub.mjs";
 import { slipRequest, zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } from "../../shared/zalo-command.mjs";
 import { saveTrialTurn, trialAnswer } from "./zalo-trial.mjs";
@@ -368,7 +369,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/zalo-shop" || path === "/api/discovery" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || path === "/api/account-agents" || path === "/api/account-groups" || /^\/api\/account-groups\/[\da-fA-F-]{36}\/consent$/.test(path) || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/zalo-shop" || path === "/api/discovery" || path === "/api/connections/zalo" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || path === "/api/account-agents" || path === "/api/account-groups" || /^\/api\/account-groups\/[\da-fA-F-]{36}\/consent$/.test(path) || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -544,6 +545,23 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           if (error instanceof ControlPlaneError && error.status === 400) throw new Fault(400, "invalid_request");
           throw error;
         }
+      }
+      if (companion && method === "POST" && path === "/api/connections/zalo") {
+        res.setHeader("Cache-Control","private, no-store");
+        const result = await mobileZaloConnection(body, command => {
+          requireCurrentSession();
+          return accounts.zaloConnection(session.token,command).catch(error => {
+            if (!(error instanceof ControlPlaneError)) throw error;
+            if (command.action === "activate" && error.status === 409 && error.code === "shop_managed")
+              return {slot:command.slot,phase:"managed"};
+            if (error.status === 401) throw new Fault(401,"signed_out");
+            if (error.status === 429) throw new Fault(429,"rate_limited");
+            if (error.status === 409) throw new Fault(409,"shop_changed");
+            throw new Fault(503,"unavailable");
+          });
+        });
+        requireCurrentSession();
+        return json(200,result);
       }
       if (companion && method === "POST" && path === "/api/discovery") {
         try {

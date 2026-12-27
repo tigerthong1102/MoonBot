@@ -10,7 +10,7 @@ export const terms=[
   "Trong Sổ ca, bạn có thể tạm dừng hoặc ngắt kết nối. Ngắt sẽ dừng nhận tin và xóa liên kết khi hoàn tất. Có thể thu hồi mã tại Zalo. Tin đã gửi hoặc đang chuyển và tệp đã chia sẻ có thể không thu hồi được.",
   "StartupBot là dịch vụ độc lập. Trong phạm vi pháp luật cho phép, StartupBot không chịu trách nhiệm cho thiệt hại do bạn sử dụng trái quyền, nhập sai dữ liệu hoặc thay đổi dịch vụ ngoài kiểm soát của StartupBot. Điều này không loại trừ nghĩa vụ bảo vệ dữ liệu hay trách nhiệm bắt buộc của StartupBot."
 ];
-const english=[
+export const english=[
   "Connect only a bot you are authorized to manage. Never use another person's token or use this service for spam, impersonation or unauthorized collection.",
   "StartupBot uses the token to verify the bot and its connection. After approval it stores the token encrypted, receives new private bot events, replies, processes orders and keeps business records. It does not import personal Zalo history or contacts.",
   "You are responsible for rights to the data, notices and consent, prices, recipients, payment accounts, taxes and Zalo plan charges. Only pair people who need order data.",

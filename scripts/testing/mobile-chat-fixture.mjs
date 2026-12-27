@@ -41,6 +41,8 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       if (url.pathname.startsWith("/v1/device/") && behavior.device) return behavior.device(url.pathname,body,init);
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
+      if (url.pathname === "/v1/connections/zalo" && tokens.has(token) && behavior.shopConnection)
+        return behavior.shopConnection(body,tokens.get(token),token);
       if (url.pathname === "/api/auth/account-deletion/request-code" && tokens.has(token)) {
         deletionCodes.set(token,body.proof);
         return Response.json({sent:true});

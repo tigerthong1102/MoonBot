@@ -64,8 +64,8 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
   </div>;
 }
 
-export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
-  offline: boolean; account?: {id: string; email?: string};
+export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false }: {
+  offline: boolean; emailOnly?: boolean; account?: {id: string; email?: string};
   onSignedIn(): Promise<void>; beforeOpen(id: string): void;
 }) {
   const [choice,setChoice] = useState<Provider>();
@@ -96,12 +96,12 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
         },
       }}
       sendCode={async () => "unavailable"} verifyCode={async () => "unavailable"} complete={() => {}} />
-      <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
+      {!emailOnly && <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>}
     </div> : <>
       {account.email && <p className="break-all text-sm text-ink-secondary">{account.email}</p>}
       <h2 className="mt-2 text-base font-medium">{t("cloudSetup.engine.title")}</h2>
     </>}
-    <ProviderOptions select={setChoice}/>
+    {!emailOnly && <ProviderOptions select={setChoice}/>}
     {account && <AccountActions/>}
     </>}
   </section>;

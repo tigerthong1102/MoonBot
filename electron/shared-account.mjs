@@ -17,7 +17,7 @@ export function sharedAccount(issuer, partition) {
   let busy = false, pending;
   async function request(path, body, idempotencyKey) {
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
-      credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000),
+      credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(path==="/v1/connections/business"?60000:20000),
       ...(body && {
         method: "POST",
         headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },
@@ -164,6 +164,11 @@ export function sharedAccount(issuer, partition) {
       busy = false;
     }
   }
+  async function business(body){
+    if(busy || !body || typeof body.action!=="string" || Buffer.byteLength(JSON.stringify(body))>65536)return {status:400};
+    const response=await request("/v1/connections/business",body);
+    return {status:response.status,data:await response.json()};
+  }
   async function zaloShop(body) {
     if (busy || !body || typeof body.action !== "string" || Buffer.byteLength(JSON.stringify(body))>65536)
       return { status:400 };
@@ -171,5 +176,5 @@ export function sharedAccount(issuer, partition) {
     return { status:response.status, data:await response.json() };
   }
 
-  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode, zaloShop };
+  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode, zaloShop, business };
 }

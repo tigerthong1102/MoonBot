@@ -224,6 +224,16 @@ export function botApiField(parent,request,announce){
   const form=add(parent,"form","");
   form.autocomplete="off";form.className="zalo-api";
   add(form,"small",tr("Tin gửi đi dùng hạn mức của bot bạn kết nối. StartupBot không tự mua thêm lượt gửi.","Outgoing messages count against the connected bot’s allowance. StartupBot does not buy extra messages automatically."));
+  const guide=add(form,"details","");
+  add(guide,"summary",tr("Cách lấy mã bot","How to get your bot token"));
+  add(guide,"p",tr("1. Trong Zalo, tìm và mở “Zalo Bot Manager”.",
+      "1. In Zalo, search for “Zalo Bot Manager” and open the chat."));
+  add(guide,"p",tr("2. Chưa có bot? Chọn “Tạo bot” trong menu. Đặt tên bắt đầu bằng “Bot”, ví dụ “Bot Bếp Mai”, rồi bấm “Tạo Bot”.",
+      "2. Need a bot? Choose “Create bot” in the menu. Start the name with “Bot”, for example “Bot Mai Kitchen”, then select “Create Bot”."));
+  add(guide,"p",tr("3. Tìm tin nhắn Zalo gửi khi tạo bot. Sao chép riêng mã “Bot Token”, gồm cả dấu “:” trong mã.",
+      "3. Find the message Zalo sent when you created your bot. Copy just the “Bot Token” value, including the colon in the code."));
+  add(guide,"p",tr("4. Dán vào ô “Mã bot” bên dưới và bấm “Kiểm tra bot”. Kiểm tra đúng tên bot rồi đồng ý.",
+      "4. Paste it into “Bot token” below and select “Verify bot”. Check the bot name before you agree."));
   const label=add(form,"label",tr("Mã bot của cửa hàng","Shop bot token"));
   const input=add(label,"input","");
   input.type="password";input.maxLength=289;input.required=true;
@@ -255,8 +265,6 @@ export function botApiField(parent,request,announce){
     }
     verify(text);
   };
-  const link=add(parent,"a",tr("Cách lấy mã trong Zalo Bot Manager","Get a token in Zalo Bot Manager"));
-  link.href="https://bot.zapps.me/docs/create-bot/";link.target="_blank";link.rel="noopener noreferrer";
 }
 
 export function sendLimit(parent,s,accept,{group,field,node},refresh){

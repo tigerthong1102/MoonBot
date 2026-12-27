@@ -93,7 +93,7 @@ export async function authorize(request, env, dispatch) {
   const vaultForRequest = vault(env, request);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const account = (route, body, bearer, extra = {}) => env.ACCOUNTS.fetch(new Request(issuer + route, {
-    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(10000),
+    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(route==="/v1/connections/business"?60000:10000),
     headers: { "content-type":"application/json", origin:issuer, "cf-connecting-ip":ip,
       "user-agent":"StartupBot Web", ...(bearer && {authorization:"Bearer " + bearer}), ...extra },
     ...(body && {body:JSON.stringify(body)})
@@ -177,11 +177,11 @@ export async function authorize(request, env, dispatch) {
       return result.status === 200 ? json(result.review) : fail(result.status,result.error);
     } catch { return fail(503,"review_unavailable"); }
   }
-  if (path==="/api/connections/zalo") {
+  if (path==="/api/connections/zalo" || path==="/api/connections/business") {
     if (!post || auth.temporary || !sid || url.search) return fail(403,"Sign in with your account");
     const command = await readBody(request,65536);
     if (typeof command?.action!=="string") return fail(400,"Invalid request");
-    const result = await account("/v1/connections/zalo",command,auth.token);
+    const result = await account(path==="/api/connections/business"?"/v1/connections/business":"/v1/connections/zalo",command,auth.token);
     return new Response(result.body,{status:result.status,headers:{
       "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
     }});

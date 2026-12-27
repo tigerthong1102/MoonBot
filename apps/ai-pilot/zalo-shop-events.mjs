@@ -1,6 +1,8 @@
+import {operatorEvent} from "../business-api/operator.mjs";
+import {prepareReceipt} from "../business-api/print-jobs.mjs";
 import {repeatQuote} from "./zalo-favorites.mjs";
 import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
-import {admitCustomer,privacyRequest,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -10,7 +12,7 @@ const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chu
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
 const route=(sender,chat)=>JSON.stringify([sender,chat]);
 const bad=()=>{throw new Fault(409,"shop_changed");};
-const matches=(person,event)=>person.sender===event.senderId && person.chat===event.conversationId;
+const matches=(person,event)=>!!person && person.sender===event.senderId && person.chat===event.conversationId;
 
 export function shopEvents(store,clock,desk=false) {
   function emit(row,o,start,prompt) {
@@ -53,8 +55,19 @@ export function shopEvents(store,clock,desk=false) {
     const customer=route(e.senderId,e.conversationId);
     let text=normalizeOrderText(e.text);
     if(privacyRequest(text)){
+      if(withdrawsPermission(text)){
+        if(matches(row.data.operator,e))delete row.data.operator;
+        if(matches(row.data.counterLink?.candidate,e))delete row.data.counterLink;
+      }
       admitCustomer(store,row,e,customer,text,clock(),false,receivedAt);
       return true;
+    }
+    const counter=operatorEvent(row.data,e,receivedAt,clock(),text=>{
+      store.enqueue(row,"-","customer",e.conversationId,text,undefined,clock()+300000);
+    },order=>store.handoff(row,order),row.endpoint);
+    if(counter!==undefined){
+      if(counter)store.save(row);
+      return counter;
     }
     if (e.text.startsWith("/")) {
       if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
@@ -132,12 +145,13 @@ export function shopEvents(store,clock,desk=false) {
       return true;
     }
     const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));
-    const alreadyHeld=latest?.hold;
+    const alreadyHeld=latest?.hold,quoted=latest?.phase==="quote";
     const o=receiveOrder(intake?{...book,shop:{...book.shop,automatic:false}}:book,{id:e.messageId,customer:latest?.customer || "Khách "+((book.sequence ?? 0)+1),
       sender:customer,text:e.text,at:e.timestamp});
     if (intake && o) book.sequence=Number(o.id.slice(2));
     book.seen.length=0;
     if (!o) return false;
+    if(quoted && o.phase==="kitchen")prepareReceipt(row.data,o,clock(),e.timestamp,receivedAt);
     if(desk===true && o.hold && !alreadyHeld && !o.contactExpired && !book.notes.slice(n).some(note=>note.to==="customer")){
       const english=o.replyLanguage==="en" || englishRequest(admitted);
       const message=o.paymentReview

@@ -29,14 +29,17 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}) {
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const paths: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
     if (path === "/api/web/featured-model") return Response.json({});
     paths.push(path);
     if (path === start) return Response.json({code: "ABCDE00000"});
-    if (path === approve) return Response.json({ approved:true });
+    if (path === approve) {
+      if (lost) throw Error("lost response");
+      return Response.json({ approved:true });
+    }
     if (path === poll) {
       if (firstPending) {
         firstPending = false;
@@ -125,4 +128,15 @@ it("returns to email entry when the approved cookie has expired", async () => {
   await signIn();
   expect(host.querySelector('input[type="email"]')).toBeTruthy();
   expect(bindBrowserSession).not.toHaveBeenCalled();
+});
+
+it("rechecks a delayed approval exactly once after a lost web response",async () => {
+  const {signIn, paths} = await startSignIn(() => Response.json({...session,email:address}), true,
+    {ok:true, sessionId:session.id}, true);
+  await signIn();
+  await act(async () => {
+    await vi.waitFor(() => expect(bindBrowserSession).toHaveBeenCalledTimes(1), {timeout:3000});
+  });
+  expect(paths).toEqual([start,approve,poll,poll,probe]);
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
 });

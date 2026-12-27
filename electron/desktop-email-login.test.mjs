@@ -94,7 +94,8 @@ it("lets the user re-enter a lost approval after an unapproved poll", async () =
   const {login,reply,http,storage,approve} = fixture();
   await login("password",{email});
   http.mockRejectedValueOnce(Error("offline"));
-  storage.fetch.mockResolvedValueOnce(new Response(null,{status:202}));
+  storage.fetch.mockResolvedValueOnce(new Response(null,{status:202}))
+    .mockResolvedValueOnce(new Response(null,{status:202}));
   expect(await login("confirm",{value:"test"})).toBe("reenter");
   expect(http).toHaveBeenCalledOnce();
   reply({ok:true});
@@ -116,4 +117,31 @@ it("propagates a dismissal into an in-flight poll",async () => {
   await login("cancel");
   expect(signal.aborted).toBe(true);
   expect(await result).toBe("cancelled");
+});
+
+it("rechecks a late approval without requesting the password twice", async () => {
+  const {login,http,storage,approve} = fixture();
+  await login("password",{email});
+  http.mockRejectedValueOnce(Error("lost"));
+  storage.fetch.mockResolvedValueOnce(new Response(null,{status:202}));
+  approve();
+  expect(await login("confirm",{value:"test"})).toBe("ok");
+  expect(http).toHaveBeenCalledOnce();
+});
+
+it("reconciles the committed partition when dismissed during a failed session read",async () => {
+  const {login,reply,storage} = fixture();
+  await login("password",{email});
+  reply({ok:true});
+  let fail;
+  storage.fetch.mockImplementationOnce(async () => {
+    storage.cookies.get.mockResolvedValue([{}]);
+    return Response.json({});
+  }).mockImplementationOnce(()=>new Promise((_,reject)=>{fail=reject;}))
+    .mockResolvedValueOnce(Response.json({user:{id:"one",email,emailVerified:true},session:{userId:"one"}}));
+  const result=login("confirm",{value:"test"});
+  await vi.waitFor(()=>expect(fail).toBeDefined());
+  await login("cancel");
+  fail(Error("unavailable"));
+  expect(await result).toBe("ok");
 });

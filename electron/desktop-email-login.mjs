@@ -44,7 +44,14 @@ export function desktopEmailLogin(origin, { begin, exchange }) {
       const grant = await flow.login.confirm({ value: input.value, factor: input.factor });
       if (current !== flow) return "cancelled";
       if (!grant) return "factor";
-      const result = await exchange(flow.email, grant.code, flow.controller.signal);
+      const poll = () => exchange(flow.email, grant.code, flow.controller.signal);
+      let result = await poll();
+      if (result === "pending" && !grant.approved && current === flow) {
+        // Match the native grace period for a delayed issuer commit. Never replay credentials.
+        await new Promise(resolve => setTimeout(resolve, 600));
+        if (current !== flow) return "cancelled";
+        result = await poll();
+      }
       // A completed exchange must still notify account observers after dismissal.
       if (result === "ok" && current !== flow) return "ok";
       if (result === "pending" && !grant.approved && current === flow) {

@@ -54,6 +54,7 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       signal.throwIfAborted();
       const result = await post("approve", { code, method, proof, value: input.value, factor: input.factor,
         language: document.documentElement.lang.startsWith("vi") ? "vi" : "en" }).catch(() => null);
+      if (method === "send-code" && result?.status === 503) return "verification";
       if (result?.status === 410) return "deviceExpired";
       if (result?.status === 429) return "signInLimited";
       if (result?.status === 401 || result?.status === 400)
@@ -68,7 +69,13 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
     }
     // Keep the receipt if a later read failed. Don't consume the approved grant twice.
     if (!flow.receipt) {
-      const response = await post("poll", { code }).catch(() => null);
+      const poll = () => post("poll", { code }).catch(() => null);
+      let response = await poll();
+      if (response?.status === 202 && !flow.approved) {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        signal.throwIfAborted();
+        response = await poll();
+      }
       if (response && [400, 401, 410].includes(response.status)) return "deviceExpired";
       if (response?.status === 202 && !flow.approved) {
         flow.polling = false;

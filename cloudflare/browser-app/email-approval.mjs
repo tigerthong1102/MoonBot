@@ -23,6 +23,7 @@ export async function approveEmail(account, grant, input, json, fail) {
   }
   try {
     const res = await account("/api/auth/mobile/" + method, body, null, headers);
+    if (method === "send-code" && res.status === 503) return fail(503, "Verification unavailable");
     if (res.status !== 200 || res.redirected)
       return fail([400,401,403,410,429].includes(res.status) ? res.status : 502, "Sign-in unavailable");
     const reply = await res.json();

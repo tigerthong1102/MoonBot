@@ -91,7 +91,7 @@ export function sharedAccount(issuer, partition) {
       pending = { code, email, issued: true, direct: internal };
       return await verifySession();
     } catch {
-      if (signal?.aborted && code !== undefined && pending?.attempted) {
+      if (signal?.aborted && code !== undefined && (pending?.attempted || pending?.issued)) {
         const session = await readSession().catch(() => null);
         if (session?.email === email) {
           pending = undefined;

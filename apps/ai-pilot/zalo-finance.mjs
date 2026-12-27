@@ -150,7 +150,8 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     }
     return orders;
   }
-  function report(owner,value,mode="full",book) {
+  function report(owner,value,mode="full",book,handoffBefore) {
+    if(handoffBefore!==undefined && (!book || !Number.isSafeInteger(handoffBefore) || handoffBefore<1))changed();
     const p=windowOf(value),totals=emptyTotals(),list=accounts(owner);
     if(book!==undefined && !list.some(a=>a.book===book)) throw new Fault(404,"not_found");
     const included=list.filter(a=>book===undefined || book===a.book);
@@ -160,9 +161,9 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const records=mode==="summary"?[]:rows(a,p,mode==="debts");
       const closed=mode==="full"?db.prepare("SELECT * FROM zalo_closed WHERE book=? AND at>=? AND at<? ORDER BY at DESC")
         .all(a.book,p.start,p.end).map(c=>({...unpack(a,["shift",c.at],c.payload),time:time(c.at)})):[];
-      const latest=mode==="summary"?[]:db.prepare("SELECT seq,bill,at,content FROM zalo_handoffs WHERE book=? AND at>=? AND at<? ORDER BY at DESC,seq DESC LIMIT 50")
-        .all(a.book,p.start,p.end).map(h=>({...unpack(a,["handoff",h.bill,h.at],h.content),time:time(h.at),version:h.seq}));
-      return {book:a.book,name:a.name,slot:a.slot,legacy:a.legacy,summary,orders:records,closed,...(latest.length?{handoffs:latest}:{})};
+      const latest=mode==="summary"?[]:db.prepare("SELECT seq,bill,at,content FROM zalo_handoffs WHERE book=? AND at>=? AND at<? AND seq<? ORDER BY seq DESC LIMIT 51")
+        .all(a.book,p.start,p.end,handoffBefore??Number.MAX_SAFE_INTEGER).map(h=>({...unpack(a,["handoff",h.bill,h.at],h.content),time:time(h.at),version:h.seq}));
+      return {book:a.book,name:a.name,slot:a.slot,legacy:a.legacy,summary,orders:records,closed,...(latest.length?{handoffs:latest.slice(0,50)}:{}),...(latest.length>50?{olderHandoffs:latest[49].version}:{}),...(handoffBefore?{handoffBefore}:{})};
     });
     return {phase:"statement",period:p.key,label:p.label,today:p.today,current:date(p.end-1)===p.today,totals,accounts:result,
       sources:list.map(({book,name,slot})=>({book,name,slot})),book,asOf:time(clock())};

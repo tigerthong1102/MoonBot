@@ -70,7 +70,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
   const link=data.links.find(l=>l.provider===provider);
   const api=<T,>(action:string,params:Record<string,unknown>={})=>businessRequest<T>(web,action,{...params,binding:binding.current},lifetime.current?.signal);
   const scope={slot:s?.slot,thread:s?.thread,revision:s?.revision,authority:s?.authority};
-  const destination={...scope,provider,branch,order,link:link?.id};
+  const destination={...scope,provider,...(provider==="kiotviet"?{branch}:{}),order,link:link?.id};
   const clear=()=>{setProof(undefined);setOrder("");setPin("");setCode("");};
   async function run(work:()=>Promise<void>){
     if(working.current)return;
@@ -247,7 +247,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
               {provider==="kiotviet"?<label>{tr("Chi nhánh nhận đơn","Receiving branch")}<select className={field} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
                 <option value={0}>{tr("Chọn chi nhánh","Choose a branch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</select></label>:<p>{tr("Chuyển vào gian hàng Sapo Web. Kiểm tra kho xử lý trên Sapo.","Orders go to the Sapo Web store. Check the fulfillment location in Sapo.")}</p>}
               {eligible.length?<>{selection(eligible)}
-                <button className={button} disabled={!branch || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{tr("Xem trước đơn","Preview order")}</button></>:
+                <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{tr("Xem trước đơn","Preview order")}</button></>:
                 <p>{tr("Chỉ chuyển đơn tự lấy mới chốt, chưa thu tiền.","Only newly confirmed, unpaid pickup orders are eligible.")}</p>}
               {proof?.lines && <div className="grid gap-2">
                 <strong>{order} · {proof.branch} · {money(proof.total!)}</strong>

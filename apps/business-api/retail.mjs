@@ -53,8 +53,8 @@ async function connect(input,fetcher){
     }
     fail();
   };
-  const branches=retail?(await list("branches")).filter(b=>b.status===1).map(b=>({id:b.id,name:b.branchName})):[{name:store,id:1}];
-  if(!branches.length||branches.some(b=>!id(b.id)||!safeText(b.name))||new Set(branches.map(b=>b.id)).size!==branches.length)fail();
+  const branches=retail?(await list("branches")).filter(b=>b.status===1).map(b=>({id:b.id,name:b.branchName})):[];
+  if((retail&&!branches.length)||branches.some(b=>!id(b.id)||!safeText(b.name))||new Set(branches.map(b=>b.id)).size!==branches.length)fail();
   const products=[];
   function add(productId,code,name,unit,price){
     if(!id(productId)||!safeText(code)||!safeText(name)||(unit!=null&&unit!==""&&!safeText(unit,40)))return;
@@ -72,7 +72,7 @@ async function connect(input,fetcher){
     }
   }
   if(new Set(products.map(p=>p.id)).size!==products.length)fail();
-  const catalog={branches,products};
+  const catalog={branches,products,store};
   return {catalog,async submit(plan){
     try{
       const url=base+(retail?"/orders":"/admin/orders.json");
@@ -91,7 +91,8 @@ export async function retailApi(credentials,fetcher=fetch){
 }
 
 export function salePlan(provider,catalog,branchId,order){
-  const branch=catalog.branches.find(b=>b.id===branchId);
+  const branch=provider==="sapo" && branchId===undefined && catalog.store?
+    {name:catalog.store}:catalog.branches.find(b=>b.id===branchId);
   if(!branch || !["kiotviet","sapo"].includes(provider) || !order.pickup || order.fee!==0 || order.paid ||
     !order.items?.length || !/^DH\d{3,12}$/.test(order.id) || order.phase!=="kitchen" || order.hold ||
     order.transfer || order.paymentReview || order.sample || !id(order.total))throw Error("check_order");

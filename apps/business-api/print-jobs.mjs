@@ -106,10 +106,10 @@ export function orderTransfer(data,cmd,now){
     if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid ||
       o.revision!==cmd.orderRevision || o.at!==cmd.orderAt || cmd.total!==o.total)return;
     const dst=cmd.destination;
-    if(!dst || !Number.isSafeInteger(dst.branch) || dst.branch<=0 || typeof dst.store!=="string" || !/^[a-z0-9-]{1,63}$/.test(dst.store) ||
+    if(!dst || (cmd.provider==="kiotviet"?(!Number.isSafeInteger(dst.branch) || dst.branch<=0):dst.branch!==undefined) || typeof dst.store!=="string" || !/^[a-z0-9-]{1,63}$/.test(dst.store) ||
       typeof dst.name!=="string" || !dst.name.trim() || dst.name.length>100)return;
     const id=randomUUID();
-    o.sale={id,destination:{store:dst.store,branch:dst.branch,name:dst.name},provider:cmd.provider,state:"claimed",at:now,snapshot:snapshot(o)};
+    o.sale={id,destination:cmd.provider==="sapo"?{store:dst.store}:{store:dst.store,branch:dst.branch,name:dst.name},provider:cmd.provider,state:"claimed",at:now,snapshot:snapshot(o)};
     return {id,...sale(o)};
   }
   if(cmd.action!=="saleReceipt" || o.sale?.state!=="claimed" || o.sale.id!==cmd.id ||

@@ -208,7 +208,12 @@ export function drawStatement(root,r,request,files,query="") {
         check(h.transfer?.state,"checkTransfer",tr("Đã đối chiếu đơn và kho bên nhận","Destination order and stock checked"));
       }
     }
-    if(a.handoffs.length===50)add(audit,"small",tr("Hiện 50 đơn gần nhất trong kỳ. Chọn kỳ ngắn hơn để xem thêm.","Showing the last 50 orders in this period. Choose a shorter period to see more."));
+    if(a.handoffBefore){
+      audit.open=true;
+      button(audit,tr("Xem mới nhất","Show latest"),()=>request("statement",{period:r.period,book:a.book}));
+    }
+    if(a.olderHandoffs)button(audit,tr("Xem bàn giao cũ hơn","Show older handoffs"),()=>request("statement",{
+      period:r.period,book:a.book,handoffBefore:a.olderHandoffs}));
   }
   if(r.stockHistory)historyPanel(side,r.stockHistory,inventoryBefore=>request("statement",{period:r.period,book:r.book,inventoryBefore}),{
     node:add,button,group(parent,title){const box=add(parent,"details");add(box,"summary",title);return box;}

@@ -28,6 +28,7 @@ const warnings={
   invalid_shop:tr("Kiểm tra lại tên hàng, giá nguyên dương, số lượng và phí giao. Tên hàng không được trùng nhau.","Check item names, whole VND prices, stock and delivery fees. Item names must be unique."),
   shop_changed:tr("Đơn hoặc hàng đợi vừa thay đổi. Tải lại để kiểm tra trước khi thao tác.","The order or queue has changed. Refresh before continuing."),
   shop_prices_locked:tr("Xử lý hết báo giá còn mở, giữ mặt hàng và đơn vị đã bán. Tồn đầu ca phải đủ cho các đơn đã chốt. Đơn đã chốt giữ nguyên giá.","Finish open quotes and keep sold items and their units. Opening stock must cover confirmed orders. Confirmed prices stay unchanged."),
+  handoff_unfinished:tr("Kiểm tra phiếu chờ in và đơn đã chuyển trong mục Máy in hoặc POS trước khi chốt ca.","Check pending slips and transferred orders in Printer or POS before closing the shift."),
   shop_unfinished:tr("Hãy xử lý hết đơn, đối soát tiền và kiểm tra các tin còn chờ trước khi mở ca mới.","Finish outstanding orders, reconcile payments and check queued messages before opening a shift."),
   shop_already_bound:tr("Bot đã có kết nối. Hãy kiểm tra tài khoản và chọn bot khác.","This bot is already connected. Check your account or choose another bot."),
   shop_mismatch:tr("Bot này không thuộc cấu hình cửa hàng. Hãy chọn đúng bot.","Choose the bot assigned to this shop."),
@@ -279,8 +280,8 @@ export function installZaloShop({el,api,owner}) {
       if (state.phase==="statement") {
         if (editing() || content.querySelector("input:focus,select:focus")) return schedule();
         if (deferred) {apply(deferred);return schedule();}
-        const {book,period,watermark}=state;
-        void request("statement",{book,period,watermark},true);
+        const {book,period,watermark,handoffBefore}=state;
+        void request("statement",{book,period,watermark,handoffBefore},true);
         return;
       }
       if (deferred && !editing()) {apply(deferred);return schedule();}

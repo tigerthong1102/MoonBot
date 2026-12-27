@@ -133,7 +133,8 @@ it.each(["kiotviet","sapo"])("keeps %s credentials local, checks amounts and tra
   expect(catalog.products).toEqual([product]);
   expect(posts).toHaveLength(0);
   expect(matchedPrices({products:[{...line,limit:6,price:35000}]},catalog.products).next[0]).toMatchObject({limit:6,price:45000});
-  const plan=salePlan(provider,catalog,catalog.branches[0].id,{...order,address:"private",sender:"private"});
+  if(provider==="sapo")expect(catalog.branches).toEqual([]);
+  const plan=salePlan(provider,catalog,catalog.branches[0]?.id,{...order,address:"private",sender:"private"});
   expect(JSON.stringify(plan.body)).not.toMatch(/private|secret-for-fixture|synthetic/);
   expect(await submit(plan)).toEqual({result:"submitted",remote:"19"});
   expect(posts).toHaveLength(1);
@@ -206,6 +207,7 @@ it("requires the paired operator and queues a Zalo print instruction only once",
   expect((await sync()).printer.waiting).toBe(0);
   const print=fixture.rawEvent("owner","In DH001");
   await fixture.hook(print);await fixture.hook(print);
+  expect((await fixture.command("report")).accounts[0].handoffs[0].printState).toBe("queued");
   expect((await sync()).printer.waiting).toBe(1);
   expect((await send("posClaim",{proof})).job.order).toBe("DH001");
   await fixture.hook(fixture.rawEvent("owner","In DH001"));
@@ -381,4 +383,23 @@ it("honours withdrawal with a full consent directory even without an existing cu
   expect(store.inbox.forget).toHaveBeenCalledWith(row,"customer");
   expect(store.cancelCustomer).toHaveBeenCalledWith(row,"room");
   expect(Object.keys(row.data.grants)).toHaveLength(5000);
+});
+
+it("can reach a first unresolved slip after 50 subsequent receipts without crossing books",async()=>{
+  const {businessBooks}=await import("../../apps/ai-pilot/zalo-finance.mjs");
+  await setup();
+  const {ledger,settings}=fixture.f;
+  const books=businessBooks({ledger,settings});
+  const {owner,slot,book}=ledger.db.prepare("SELECT owner,slot,book FROM zalo_ledgers").get();
+  for(let i=1;i<=51;i++)books.handoff({owner,slot,data:{ledgerId:book}},
+    {...order,id:"DH"+String(i).padStart(3,"0"),pos:{state:i===1?"unknown":"skipped"}});
+  await send("disconnect",{});
+  const first=(await fixture.command("statement",{book})).accounts[0];
+  expect(first.handoffs).toHaveLength(50);
+  expect(first.olderHandoffs).toBe(first.handoffs[49].version);
+  const last=(await fixture.command("statement",{book,handoffBefore:first.olderHandoffs})).accounts[0];
+  expect(last.offlineHandoffs).toBe(true);
+  expect(last.handoffs).toMatchObject([{id:"DH001",printState:"unknown"}]);
+  expect(last.olderHandoffs).toBeUndefined();
+  expect(()=>books.report("unrelated","all","debts",book,first.olderHandoffs)).toThrow("not_found");
 });

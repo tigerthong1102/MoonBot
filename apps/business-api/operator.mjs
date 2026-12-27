@@ -27,7 +27,7 @@ export function cashier(data,b,now){
   delete data.counterLink;
   return {changed:true};
 }
-export function operatorEvent(data,e,received,now,answer){
+export function operatorEvent(data,e,received,now,answer,record){
   const {counterLink:link,operator}=data;
   const text=e.text.trim();
   const after=t=>[received,e.timestamp].every(v=>Number.isSafeInteger(v)&&v>t&&v>=now-300000&&v<=now+60000);
@@ -45,6 +45,7 @@ export function operatorEvent(data,e,received,now,answer){
   if(!paired(operator,e)||!after(operator.at))return false;
   const order=command[1].toUpperCase();
   const queued=data.printer && after(data.printer.at) && manualPrint(data,order,now);
+  if(queued)record(data.book.orders.find(o=>o.id===order));
   answer(queued?"Đã xếp in "+order+".":"Chưa xếp in. Kiểm tra đơn, phiếu đã gửi và kết nối máy in.");
   return true;
 }

@@ -479,8 +479,6 @@ final class Session: ObservableObject {
 #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
 #if MOBILE_CHAT_FIXTURE
-        // A fresh onboarding fixture must not restore a prior test's pairing.
-        // Leave the saved registry and Keychain intact for the next normal launch.
         if arguments.contains("--startupbot-test-fresh-welcome") || arguments.contains("--startupbot-test-unpaired") { return }
 #endif
         let previewResource = arguments.contains("-structured-question-preview") ? "QuestionPreview"
@@ -2360,7 +2358,6 @@ final class Session: ObservableObject {
               state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true else { return }
         await perform { client in
             let steered = try await client.steerQueued(send.queueId, botId: bot.id, threadId: bot.threadId)
-            // The queue may still be absent until the server's restoration event arrives.
             if !steered, revision == self.clientRevision {
                 self.actionError = AppLanguage.message("Steer") + " · " + AppLanguage.message("Queued")
             }

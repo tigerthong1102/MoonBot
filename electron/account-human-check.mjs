@@ -6,7 +6,6 @@ import { accountIssuer } from "./account-sign-in.mjs";
 
 const page = accountIssuer + "/account/mobile-check";
 
-// A disposable background window hosts only the issuer's Invisible widget.
 // It receives no preload, email, device grant, password or account cookies.
 export function humanCheck(parent, signal, title) {
   signal.throwIfAborted();

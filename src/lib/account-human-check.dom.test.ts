@@ -5,7 +5,6 @@ import { checkHuman } from "./account-human-check";
 for (const fail of [false, true]) {
   it("keeps the check out of the login form and accepts only the issuer frame " + (fail ? "error" : "proof"), async () => {
     const host = document.createElement("div");
-    // Leave the host detached. No network requests or external scripts run.
     const controller = new AbortController();
     try {
       const result = checkHuman(host, controller.signal, "Sign in");

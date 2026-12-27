@@ -19,6 +19,9 @@ import kotlinx.coroutines.sync.withLock
 
 internal val LocalAccountIcons = compositionLocalOf<AccountIcons?> { null }
 
+internal fun accountHomeOverride(snapshot: CompanionClient.AccountAppearance?): String? =
+    snapshot?.takeIf { it.homeRevision.isNotEmpty() }?.home
+
 internal class AccountIcons(
     private val session: Session, private val id: String, private val epoch: Long,
     private val scope: CoroutineScope,
@@ -30,7 +33,7 @@ internal class AccountIcons(
         private set
     var failed by mutableStateOf(false)
         private set
-    val home get() = snapshot?.home.orEmpty()
+    val home get() = accountHomeOverride(snapshot)
     val mascot get() = snapshot?.let { it.mascot.takeIf(String::isNotEmpty)
         ?: "animal-cat".takeIf { _ -> it.mascotRevision.isNotEmpty() } }
 

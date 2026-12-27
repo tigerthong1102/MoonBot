@@ -278,10 +278,15 @@ struct ChatListView: View {
 
     private func loadChiefTabAvatar(_ scope: AvatarImageScope?) async {
         chiefTabAvatar = nil
-        guard let scope, scope == chiefTabScope else { return }
+        guard let scope, scope == chiefTabScope, let chief = session.homeChief else { return }
         if let fallback = ChiefTabAvatarRenderer.mascot(scope.style) {
             chiefTabAvatar = ChiefTabAvatarSnapshot(scope: scope, image: fallback)
         }
+        guard scope.style.crop != .mascot, scope.style.url != nil else { return }
+        let data = await session.avatarData(for: chief)
+        guard !Task.isCancelled, scope == chiefTabScope, let data,
+              let image = ChiefTabAvatarRenderer.attachment(data, crop: scope.style.crop) else { return }
+        chiefTabAvatar = ChiefTabAvatarSnapshot(scope: scope, image: image)
     }
 
     private func roster(_ page: RosterPage) -> some View {

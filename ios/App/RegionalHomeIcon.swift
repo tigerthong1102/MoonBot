@@ -27,7 +27,6 @@ enum RegionalHomeIconRenderer {
     }()
 }
 
-/// Automatic selection uses the local region and seed. Only explicit choices sync.
 struct RegionalHomeIconSettingsRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme

@@ -190,7 +190,6 @@ struct ChatView: View {
               request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
               let incoming = launch.payload.take() else { return }
         let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
-        // Home retains its text until a successful send is acknowledged.
         guard replaceComposerText(merged.text) else { return }
         launch.payload.stage(merged.text)
         if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }

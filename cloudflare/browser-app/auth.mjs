@@ -120,7 +120,6 @@ export async function authorize(request, env, dispatch) {
       if (!response.ok) return fail(response.status,"Unable to start sign-in");
       const {code,secret} = await response.json();
       if (!/^[A-F0-9]{10}$/.test(code) || !/^[a-f0-9]{64}$/.test(secret)) return fail(502,"Invalid sign-in");
-      // The browser can reconcile a truncated poll body with this grant only.
       const sessionId = crypto.randomUUID();
       return vaultForRequest.set(json({code,sessionId}), login, {email,code,secret,sessionId,retry:crypto.randomUUID(),...(ref ? {ref} : {})}, 600);
     }

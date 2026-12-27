@@ -269,7 +269,6 @@ extension Session {
     func saveIcon(home: Bool, value: String) {
         guard isMobileAccount, status != .unauthorized else { return }
 #if DEBUG
-        // Standalone previews have no client. Never treat a failed server write as a confirmed selection.
         if (try? reviewClient(clientRevision)) == nil {
             guard connection?.id == "preview-current" else { iconSync.failed = true; return }
             if home { cacheHome(value) }

@@ -9,7 +9,6 @@ export async function approveEmail(account, grant, input, json, fail) {
     headers["x-startupbot-challenge"] = proof;
   }
   const body = { email:grant.email,device:grant.code,secret:grant.secret };
-  // Retain the same invitation for the email challenge, resend and confirmation.
   if (grant.ref && method !== "password") body.ref = grant.ref;
   if (method === "confirm") {
     if (typeof value !== "string" || !/^[0-9]{8}$/.test(value)) return fail(400,"Invalid code");

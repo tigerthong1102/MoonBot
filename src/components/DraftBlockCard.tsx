@@ -36,7 +36,6 @@ function DraftEditor({ botId, threadId, message, viewOnly }: Props) {
   const live = !viewOnly && Boolean(threadId);
   const save = async () => {
     if (saving || conflict || !threadId || viewOnly || sessionEnded()) return;
-    // Pin this session's dispatch and transcript before the request, even if the user leaves chat.
     const link = relayLink();
     const clearRevision = store?.state().clearRevisions[threadId] ?? 0;
     const deletionRevision = store?.state().botDeletionRevision[botId] ?? 0;
@@ -61,7 +60,6 @@ function DraftEditor({ botId, threadId, message, viewOnly }: Props) {
         author: saved.botId, text: saved.text, editedAt: next, clearRevision, deletionRevision,
       });
       setDraft(current => {
-        // The live patch may arrive before the receipt, even for a subsequent save on another device.
         const latest = (current.block.editedAt ?? 0) >= next ? current.block : { ...block, text: saved.text, editedAt: next };
         const local = current.text === text ? latest.text : current.text;
         const different = latest.editedAt !== next || latest.text !== saved.text;

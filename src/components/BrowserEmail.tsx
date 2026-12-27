@@ -75,7 +75,6 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       flow.approved = data?.approved === true;
       flow.polling = true;
     }
-    // Keep the receipt if a later read failed. Don't consume the approved grant twice.
     if (!flow.receipt) {
       const poll = () => post("poll", { code }).catch(() => null);
       let response = await poll();

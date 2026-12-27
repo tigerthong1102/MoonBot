@@ -52,7 +52,6 @@ export function desktopEmailLogin(origin, { begin, exchange }) {
         if (current !== flow) return "cancelled";
         result = await poll();
       }
-      // A completed exchange must still notify account observers after dismissal.
       if (result === "ok" && current !== flow) return "ok";
       if (result === "pending" && !grant.approved && current === flow) {
         grant.poll = false;

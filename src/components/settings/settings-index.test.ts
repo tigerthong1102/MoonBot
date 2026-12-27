@@ -5,7 +5,7 @@ import { en } from "@/locales";
 import type { AppSettingsSection } from "@/state/store";
 import {
   ADVANCED_PAGES, LEGACY_SETTINGS, SETTINGS_INDEX, SETTINGS_PAGES, fullContext, needsAdvanced, resolveSettingsTarget, searchSettings, visiblePages,
-  selectedTextingBot, type SettingsContext,
+  type SettingsContext,
 } from "./settings-index";
 import { SETTINGS_PAGE_IDS } from "./settings-pages";
 
@@ -26,17 +26,15 @@ const PEOPLE = {
 };
 
 describe("the pages", () => {
-  it("offers Texting only when the selected bot has a reachable account panel", () => {
-    const bots = [{ id: "chief" }];
-    const hits = (selectedId: string, overrides: Partial<SettingsContext> = {}) =>
-      find("imessage", fullContext({ hasSelectedBot: Boolean(selectedTextingBot({ bots, selectedId })), ...overrides }))
+  it("offers the Texting bot picker only when it has an eligible destination", () => {
+    const hits = (overrides: Partial<SettingsContext>) =>
+      find("imessage", fullContext(overrides))
         .filter(hit => hit.entry.id === "texting");
-    for (const selectedId of ["", "room:team", "deleted"]) expect(hits(selectedId)).toEqual([]);
-    for (const state of [{ desktop: false }, { team: true }, { client: true }, { cloud: true }, { here: false, places: true }]) {
-      expect(hits("chief", state)).toEqual([]);
+    for (const state of [{ hasTextingBots: false }, { desktop: false }, { team: true }, { client: true }, { cloud: true }, { here: false, places: true }]) {
+      expect(hits(state)).toEqual([]);
     }
     for (const advanced of [false, true]) {
-      expect(hits("chief", { advanced })).toMatchObject([{ elsewhere: false, entry: { page: "account", anchor: "texting" } }]);
+      expect(hits({ advanced })).toMatchObject([{ elsewhere: false, entry: { page: "account", anchor: "texting" } }]);
     }
   });
 

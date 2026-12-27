@@ -11,6 +11,7 @@ import { EMAIL_SLUG } from "../../shared/email";
 import { BotAvatar } from "./Avatar";
 import { UndoToast } from "./bot-access/ShareBotButton";
 import { BotSwitch } from "./bot-panel/rows";
+import { botMailPath, readMailState } from "./bot-settings/bot-mail-availability";
 
 let connectingFromBot: string | null = null;
 let notice: { slug: string; text: string } | null = null;
@@ -108,8 +109,8 @@ export function useAppGrants({ status, emailConnected, inventoryReady }: { statu
     tell();
   }, [requested]);
 
-  const write = (bot: Bot, slug: string, on: boolean) => {
-    const patch = appSwitchPatch(bot, connectedAppSlugs(status, emailConnected), slug, on);
+  const write = (bot: Bot, slug: string, on: boolean, mail = emailConnected) => {
+    const patch = appSwitchPatch(bot, connectedAppSlugs(status, mail), slug, on);
     if (Object.keys(patch).length > 0) dispatch({ type: "updateBot", botId: bot.id, patch });
   };
   const latest = useRef({ admin, bots, allowed, startingBot, write });
@@ -134,9 +135,11 @@ export function useAppGrants({ status, emailConnected, inventoryReady }: { statu
   }, []);
   const dismiss = useCallback(() => setChanging(null), []);
 
-  const done = (on: ReadonlySet<string>) => {
+  const done = (on: ReadonlySet<string>, emailByBot?: ReadonlyMap<string, boolean>) => {
     if (changing) {
-      for (const bot of bots) if (on.has(bot.id) !== (botAppScope(bot, changing) !== null)) write(bot, changing, on.has(bot.id));
+      for (const bot of bots) if (on.has(bot.id) !== (botAppScope(bot, changing) !== null)) {
+        write(bot, changing, on.has(bot.id), emailByBot?.get(bot.id));
+      }
     }
     setChanging(null);
   };
@@ -148,7 +151,7 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
   app: string;
   slug: string;
   bots: Bot[];
-  onDone: (on: ReadonlySet<string>) => void;
+  onDone: (on: ReadonlySet<string>, emailByBot?: ReadonlyMap<string, boolean>) => void;
   onDismiss: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -159,6 +162,34 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
   const needle = query.trim().toLowerCase();
   const shown = needle ? bots.filter((bot) => bot.name.toLowerCase().includes(needle)) : bots;
   const allShownOn = shown.length > 0 && shown.every((bot) => on.has(bot.id));
+  const pending = useRef<AbortController | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  async function save() {
+    if (pending.current) return;
+    // Only the first opt-out materializes implicit grants. Consult exactly those bots, never the whole workspace.
+    const affected = bots.filter(bot => !on.has(bot.id) && !bot.connectorScopes && botAppScope(bot, slug) !== null
+      && botMailPath(bot.id) !== "/api/email");
+    if (!affected.length) return onDone(on);
+    const controller = new AbortController();
+    pending.current = controller;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const states = await Promise.all(affected.map(async bot => {
+        const result = await readMailState(botMailPath(bot.id), controller.signal);
+        return [bot.id, result.state === "connected"] as const;
+      }));
+      if (!controller.signal.aborted) onDone(on, new Map(states));
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setSaving(false);
+    }
+  }
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -241,7 +272,7 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
           <button
             type="button"
             onClick={toggleAll}
-            disabled={shown.length === 0}
+            disabled={saving || shown.length === 0}
             className="shrink-0 text-[12px] font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t(allShownOn ? "apps.deselectAllBots" : "apps.selectAllBots")}
@@ -252,14 +283,15 @@ export function AppGrantPrompt({ app, slug, bots, onDone, onDismiss }: {
             <div key={bot.id} className="flex min-h-11 items-center gap-2.5">
               <BotAvatar bot={bot} size={24} animated={false} />
               <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{bot.name}</span>
-              <BotSwitch color={bot.color} checked={on.has(bot.id)} aria-label={t("botSettings.simple.appToggle", { name: bot.name, app })} onClick={() => toggle(bot.id)} />
+              <BotSwitch color={bot.color} disabled={saving} checked={on.has(bot.id)} aria-label={t("botSettings.simple.appToggle", { name: bot.name, app })} onClick={() => toggle(bot.id)} />
             </div>
           ))}
           {shown.length === 0 && <p role="status" className="py-6 text-center text-[13px] text-ink-secondary">{t("apps.noBotsMatch")}</p>}
         </div>
+        {failed && <p role="alert" className="text-[13px] text-danger">{t("botSettings.simple.appsUnknown")}</p>}
         <div className="mt-4 flex justify-end">
-          <button type="button" onClick={() => onDone(on)} className="rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110">
-            {t("common.done")}
+          <button type="button" disabled={saving} onClick={() => void save()} className="rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110">
+            {t(saving ? "common.checking" : "common.done")}
           </button>
         </div>
       </div>

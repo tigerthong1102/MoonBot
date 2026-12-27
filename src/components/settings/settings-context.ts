@@ -10,11 +10,11 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStorageReport } from "@/lib/use-storage-report";
 import { useStoreSelector } from "@/state/store-select";
 import { workspacesAvailable } from "../WorkspacesSection";
-import { selectedTextingBot, type SettingsContext } from "./settings-index";
+import type { SettingsContext } from "./settings-index";
 
 export function useSettingsContext(): SettingsContext {
   const config = useStoreSelector((state) => state.config);
-  const hasSelectedBot = useStoreSelector(state => Boolean(selectedTextingBot(state)));
+  const hasTextingBots = useStoreSelector(state => Boolean(state.bots?.some(bot => !bot.hidden)));
   const advanced = useAdvancedMode();
   const admin = useOwnerOrAdmin() === true;
   const places = usePlaces();
@@ -33,8 +33,8 @@ export function useSettingsContext(): SettingsContext {
   const installations = workspacesAvailable(config);
   const skills = skillsLibraryEnabled(config), savedSteps = savedStepsHere(config);
   const storage = useStorageReport({ enabled: admin && !client }).status === "ready";
-  return useMemo(() => ({ desktop, here, home, cloud, team, client, admin, places: placesShown, plan, organization, environments, installations, skills, advanced, storage, savedSteps, hasSelectedBot }),
-    [desktop, here, home, cloud, team, client, admin, placesShown, plan, organization, environments, installations, skills, advanced, storage, savedSteps, hasSelectedBot]);
+  return useMemo(() => ({ desktop, here, home, cloud, team, client, admin, places: placesShown, plan, organization, environments, installations, skills, advanced, storage, savedSteps, hasTextingBots }),
+    [desktop, here, home, cloud, team, client, admin, placesShown, plan, organization, environments, installations, skills, advanced, storage, savedSteps, hasTextingBots]);
 }
 
 /** How many places this app knows (a hidden rail's included), from main's environments list. */

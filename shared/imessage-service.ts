@@ -1,4 +1,4 @@
-export const LINE_CONSENT = "photon-1";
+export const LINE_CONSENT = "linq-1";
 export type LineState = {
   configured: boolean;
   busy?: boolean;
@@ -10,5 +10,6 @@ export type LineState = {
   linked?: string;
   offer?: { token: string; provider: string; model: string };
   session?: { lastReply?: "accepted" | "delivered"; peer: string; until: number; remaining: number; provider: string; model: string };
+  lastReply?: "accepted" | "delivered";
   stopped?: "changed" | "ended" | "uncertain";
 };

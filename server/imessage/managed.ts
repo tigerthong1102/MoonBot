@@ -1,18 +1,22 @@
 import { join } from "node:path";
 import { defaultDataDir } from "../data-dir.ts";
-import { createPhotonClient, type PhotonClient } from "./photon.ts";
+import { createLinqClient } from "./linq.ts";
+import type { PhotonClient } from "./photon.ts";
 import { lineRegistry } from "./line-registry.ts";
 
 export type LineService = {
-  client: PhotonClient;
+  source?: "linq";
+  client: Pick<PhotonClient, "listLines" | "isAssigned" | "incoming" | "reply" | "delivery"> & Partial<PhotonClient>;
   registry: ReturnType<typeof lineRegistry>;
   orderFor?: string;
   inventory: ReadonlyMap<string, string>;
   pool?: ReadonlySet<string>;
 };
-const apiKey = process.env.PHOTON_API_KEY;
+const apiKey = process.env.LINQ_API_KEY;
+const approvedNumbers = process.env.STARTUPBOT_LINQ_POOL;
+delete process.env.LINQ_API_KEY;
+delete process.env.STARTUPBOT_LINQ_POOL;
 delete process.env.PHOTON_API_KEY;
-const projectId = process.env.PHOTON_PROJECT_ID;
 let service: LineService | undefined;
 // Operators explicitly reserve these numbers for automatic allocation. Never adopt unrelated project lines.
 export function parseDedicatedPool(raw: string | undefined, inventory: ReadonlyMap<string, string>) {
@@ -28,22 +32,16 @@ export function parseDedicatedPool(raw: string | undefined, inventory: ReadonlyM
   return pool;
 }
 
-export function configuredLines() {
-  if (!apiKey || !projectId) return;
+export function configuredLines(): LineService | undefined {
+  if (!apiKey || !approvedNumbers) return;
   if (!service) {
-    const raw = process.env.STARTUPBOT_PHOTON_INVENTORY;
     const inventory = new Map<string, string>();
-    if (raw) {
-      for (const pair of raw.split(",")) {
-        const match = /^([\w-]+)=(\+[1-9]\d{5,14})$/.exec(pair.trim());
-        if (!match || inventory.has(match[1]!) || [...inventory.values()].includes(match[2]!)) throw new Error("invalid_inventory");
-        inventory.set(match[1]!, match[2]!);
-      }
-    }
-    const pool = parseDedicatedPool(process.env.STARTUPBOT_PHOTON_POOL, inventory);
-    const client = createPhotonClient({ projectId, apiKey });
-    const registry = lineRegistry(join(defaultDataDir(), "texting-lines.sqlite"), projectId);
-    service = { client, registry, inventory, pool, orderFor: process.env.STARTUPBOT_PHOTON_ORDER_FOR };
+    const pool = parseDedicatedPool(approvedNumbers, inventory);
+    if (!pool?.size) return;
+    const client = createLinqClient(apiKey, pool);
+    // Keep existing reservations isolated. A different transport requires fresh pairing and consent.
+    const registry = lineRegistry(join(defaultDataDir(), "texting-lines.sqlite"), "linq:v3");
+    service = { source: "linq", client, registry, inventory, pool };
   }
   return service;
 }

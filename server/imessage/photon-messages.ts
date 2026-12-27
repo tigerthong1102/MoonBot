@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { lineCanReply as photonCanReply } from "./line-policy.ts";
+export { photonCanReply };
 import { normalizeIMessageAddress } from "../../shared/imessage.ts";
 import { eventId, messageId, parsePhoton, PhotonError, PHOTON_VERSION, projectId, rejectPhoton, resourceId, spaceId, userId, type PhotonHttp } from "./photon-http.ts";
 import type { PhotonLine, photonLineOperations } from "./photon-lines.ts";
@@ -37,13 +39,6 @@ function ownAgent(agent: Identity, line: PhotonLine, project: string) {
 function human(user: Identity, project: string, handle: string) {
   return user.projectId === project && user.kind === "human" && !user.details.resourceId && !user.details.managedBy &&
     !user.details.type && normalizeIMessageAddress(user.handle) === handle;
-}
-
-/** In Photon v2026-07-01 dedicated phone-to-phone delivery can fall back to RCS/SMS. Shared and email-address replies do not. */
-export function photonCanReply(line: PhotonLine, peer: string, allowFallback = false): boolean {
-  const address = normalizeIMessageAddress(peer);
-  if (!address || address === line.number) return false;
-  return line.kind === "shared" ? address === line.peer : line.kind === "dedicated" && (address.includes("@") || allowFallback === true);
 }
 
 function inboundPeer(m: z.infer<typeof route>, line: PhotonLine, project: string) {

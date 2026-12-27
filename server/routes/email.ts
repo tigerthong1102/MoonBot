@@ -4,7 +4,9 @@ import { z } from "zod";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
 
 import type { EmailService } from "../email/service.ts";
+import type { createOwnHome } from "../own-home.ts";
 import type { RequestAuth } from "../request-auth.ts";
+import type { SessionRegistry } from "../sessions.ts";
 import { botAddresses, disconnectedToken, type AddressDeps } from "./bot-address.ts";
 import { userError } from "../user-errors.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -29,7 +31,29 @@ const ACCOUNT = /^\/api\/email\/accounts\/([^/]{3,960})(?:\/(outgoing|test))?$/u
 
 const sharedApproval = z.strictObject({ useShared: z.literal(true), disconnectedRevision: z.string().regex(/^[0-9a-f]{64}$/) });
 
-export function createEmailRoutes(deps: { service: EmailService; addresses?: AddressDeps; sharedOwner?(auth: RequestAuth, id: string): boolean }): RouteHandler {
+type SharedOwner = {
+  sessions: Pick<SessionRegistry, "isLive">;
+  personalCloud(auth: RequestAuth): boolean;
+  ownServer?: Pick<ReturnType<typeof createOwnHome>, "takesMove" | "owner">;
+  permitted(auth: RequestAuth, id: string): boolean;
+};
+
+function sharedMailOwner(owner: SharedOwner | undefined, auth: RequestAuth, bot: string): boolean {
+  if (!owner || auth.kind !== "session" || auth.via === "ticket") return false;
+  const session = auth.session;
+  if (!session.scopes.includes("admin") || session.token || session.installation || session.moveIn ||
+      session.audience === "guest" || session.membershipAuthority || session.teamRole) return false;
+  const eligible = owner.personalCloud(auth) || (owner.ownServer?.takesMove() && owner.ownServer.owner(auth));
+  // A captured admin session still has scopes after revocation. Recheck the registry after every asynchronous read.
+  return Boolean(eligible && owner.permitted(auth, bot) && owner.sessions.isLive(session.id));
+}
+
+export function createEmailRoutes(deps: {
+  service: EmailService;
+  addresses?: AddressDeps;
+  sharedOwner?: SharedOwner;
+  inventory?(auth: RequestAuth, id: string): boolean;
+}): RouteHandler {
   const { service } = deps;
   const addressRoute = deps.addresses && botAddresses(service, deps.addresses, body.extend({ accept: z.literal(TEXTING_TERMS) }));
   return async ctx => {
@@ -39,11 +63,17 @@ export function createEmailRoutes(deps: { service: EmailService; addresses?: Add
     if (path !== "/api/email" && !path.startsWith("/api/email/")) return PASS;
     if (!auth.scopes.includes("admin")) return json(res, 403, userError("serverError.mailbox.adminOnly"));
     res.setHeader("Cache-Control", "no-store");
+    const inventoryBot = /^\/api\/email\/bot-availability\/([\w-]{1,128})$/.exec(path)?.[1];
+    if (inventoryBot) {
+      if (auth.kind !== "loopback" || !auth.desktopOwner || auth.trust === "service" ||
+          auth.companionDevice || !deps.inventory?.(auth, inventoryBot)) return json(res, 403, { error: "mail_access_unavailable" });
+      if (method !== "GET") return json(res, 405, { error: "method not allowed" });
+      const state = service.status().state;
+      return json(res, 200, { state: state === "signed-out" && service.mounted(inventoryBot) ? "connected" : state });
+    }
     const sharedBot = /^\/api\/email\/shared-access\/([\w-]{1,128})$/.exec(path)?.[1];
     if (sharedBot) {
-      // Personal Cloud shares existing accounts only. No desktop mailbox management or credentials cross this route.
-      const owner = () => auth.kind === "session" && !auth.session.installation && auth.via !== "ticket" &&
-        deps.sharedOwner?.(auth, sharedBot) && service.mounted() && service.store.readable();
+      const owner = () => sharedMailOwner(deps.sharedOwner, auth, sharedBot) && service.mounted() && service.store.readable();
       const fail = (code: number) => json(res, code, { error: "mail_access_unavailable" });
       if (!owner()) return fail(403);
       if (method === "GET") {

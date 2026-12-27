@@ -41,13 +41,12 @@ export interface SettingsContext {
   storage?: boolean;
   /** this place's server can repeat a computer task's saved steps (a Mac) */
   savedSteps?: boolean;
-  /** A room or a stale selection has no bot-specific Texting panel. */
-  hasSelectedBot?: boolean;
+  /** The account shortcut opens a bot picker, even from a room. */
+  hasTextingBots?: boolean;
 }
 
-export function selectedTextingBot<T extends { id: string }>(state: { bots: readonly T[]; selectedId: string }) {
-  return state.bots?.find(bot => bot.id === state.selectedId);
-}
+export const canOpenTexting = (ctx: SettingsContext) => ctx.hasTextingBots === true && ctx.desktop &&
+  ctx.here && !ctx.client && !ctx.team && !ctx.cloud;
 
 export interface SettingsPage {
   id: SettingsPageId;
@@ -177,7 +176,7 @@ export function resolveSettingsTarget(requested: AppSettingsSection, ctx: Settin
 /** A context with every page showing (Advanced mode), for tests and previews to narrow down. */
 export const fullContext = (over: Partial<SettingsContext> = {}): SettingsContext => ({
   desktop: true, here: true, home: true, cloud: false, team: false, client: false, admin: true, places: false, plan: true,
-  organization: false, environments: true, installations: false, skills: false, advanced: true, savedSteps: true, hasSelectedBot: true, ...over,
+  organization: false, environments: true, installations: false, skills: false, advanced: true, savedSteps: true, hasTextingBots: true, ...over,
 });
 
 /** One row, section or page search can open. `label` beats `labelKey` where the name is not a string of the app's. */
@@ -272,7 +271,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "account", page: "account", labelKey: "settings.page.account", topFor: ["sign in", "log in", "log out", "sign out", "email"], synonyms: ["account", "mausbot cloud"] },
   { id: "organization", page: "account", anchor: "organization", labelKey: "settings.section.organization", when: (ctx) => ctx.organization, synonyms: ["company", "organisation", "managed"] },
   { id: "texting", page: "account", anchor: "texting", labelKey: "texting.title",
-    when: ctx => ctx.hasSelectedBot === true && desk(ctx) && ctx.here && !ctx.team && !ctx.cloud, synonyms: ["imessage", "texting", "link your phone", "bot email", "nhắn tin", "liên kết điện thoại"] },
+    when: canOpenTexting, synonyms: ["imessage", "texting", "link your phone", "bot email", "nhắn tin", "liên kết điện thoại"] },
   { id: "emails", page: "account", anchor: "emails", labelKey: "settings.account.emails", when: desk, synonyms: ["newsletter", "product updates", "email updates"] },
   { id: "plan", page: "plan", anchor: "plan", labelKey: "settings.page.plan", topFor: ["billing", "subscription", "invoice", "receipt", "payment", "card", "upgrade", "plan", "trial", "cancel", "cancel plan", "cancel subscription", "cancel trial", "unsubscribe", "refund"], synonyms: ["usage & billing", "manage subscription"] },
   { id: "together", page: "plan", anchor: "together", labelKey: "together.switch.title", sectionKey: "settings.page.plan", synonyms: ["together", "one list", "both places", "cloud bots", "sidebar"] },

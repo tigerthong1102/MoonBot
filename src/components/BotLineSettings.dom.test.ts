@@ -53,7 +53,7 @@ it("uses the international number and clears approvals when switching sender ide
   const posted: unknown[] = [];
   vi.mocked(api).mockImplementation(async (_, init) => {
     if (init?.body) posted.push(JSON.parse(String(init.body)));
-    return { configured: true, canOrder: false };
+    return { configured: true, canOrder: false, kind: "dedicated" };
   });
   const click = async (node: HTMLElement) => act(async () => node.click());
   const checks = () => Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
@@ -79,11 +79,11 @@ it("uses the international number and clears approvals when switching sender ide
     for (const box of checks()) await click(box);
     await click(button("Get my bot’s number"));
     expect(posted).toEqual([{ action: "pair", accept: TEXTING_TERMS, provider: LINE_CONSENT, peer: "+12025550155",
-      kind: "shared", purchase: false, fallback: false }]);
+      kind: "dedicated", purchase: false, fallback: true }]);
   } finally { await act(async () => root.unmount()); }
 });
 
-it.each(["accepted", "delivered"])("distinguishes the last Photon receipt %s without posting", async lastReply => {
+it.each(["accepted", "delivered"])("distinguishes the last Linq receipt %s without posting", async lastReply => {
   const host = document.createElement("div"), root = createRoot(host);
   vi.mocked(api).mockReset().mockResolvedValue({ configured: true, session: {
     peer: "owner@example.test", until: Date.now() + 60000, remaining: 19, model: "Local", provider: "Fixture", lastReply,
@@ -91,8 +91,8 @@ it.each(["accepted", "delivered"])("distinguishes the last Photon receipt %s wit
   try {
     await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "b", threadId: "t", name: "Test" } })));
     await act(async () => host.querySelector("button")!.click());
-    expect(host.textContent).toContain(lastReply === "accepted" ? "Delivery unconfirmed" : "Photon confirmed delivery");
-    expect(host.textContent).not.toContain(lastReply === "accepted" ? "Photon confirmed delivery" : "Delivery unconfirmed");
+    expect(host.textContent).toContain(lastReply === "accepted" ? "Delivery unconfirmed" : "Linq confirmed delivery");
+    expect(host.textContent).not.toContain(lastReply === "accepted" ? "Linq confirmed delivery" : "Delivery unconfirmed");
     expect(vi.mocked(api).mock.calls.every(([, init]) => !init?.body)).toBe(true);
   } finally { await act(async () => root.unmount()); }
 });
@@ -160,5 +160,60 @@ it.each([
     expect(host.textContent).not.toContain("Private diagnostic");
     expect(host.textContent).not.toContain("Allow automatic replies");
     expect(posted).toEqual(["verify"]);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it("clears only a recovered polling failure and preserves a failed owner action", async () => {
+  vi.useFakeTimers();
+  const host = document.createElement("div"), root = createRoot(host);
+  let fail = false;
+  vi.mocked(api).mockReset().mockImplementation(async (_, init) => {
+    if (init?.body) throw new ApiError("Private action", 409, { error: "inventory" });
+    if (fail) throw new ApiError("Private connection", 503);
+    return { configured: true, kind: "dedicated", canOrder: false };
+  });
+  async function tick() { await act(async () => { await vi.advanceTimersByTimeAsync(6000); }); }
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "bot", threadId: "t", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.textContent).not.toMatch(/Photon|Order one paid/);
+    expect(host.querySelector("section a")?.getAttribute("href")).toMatch(/^https:\/\/dashboard\.linqapp\.com\//);
+    fail = true;
+    await tick();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("confirm the Linq connection");
+    fail = false;
+    await tick();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const input = host.querySelector<HTMLInputElement>('input[type="tel"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "+12025550155");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const checks = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(checks).toHaveLength(3);
+    const assign = [...host.querySelectorAll("button")].find(b => b.textContent === "Get my bot’s number")!;
+    for (const box of checks) {
+      expect(assign.disabled).toBe(true);
+      await act(async () => box.click());
+    }
+    await act(async () => assign.click());
+    await tick();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("No approved Linq number");
+    expect(host.textContent).not.toContain("Private");
+    expect(vi.mocked(api).mock.calls.filter(([, init]) => init?.body)).toHaveLength(1);
+  } finally { await act(async () => root.unmount()); vi.useRealTimers(); }
+});
+
+it("shows operator setup for Linq without offering a Photon fallback", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  vi.mocked(api).mockReset().mockResolvedValue({ configured: false });
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "bot", threadId: "t", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.textContent).toContain("LINQ_API_KEY");
+    expect(host.textContent).toContain("STARTUPBOT_LINQ_POOL");
+    expect(host.textContent).not.toContain("Photon");
+    expect(host.querySelector("section a")?.getAttribute("href")).toMatch(/^https:\/\/docs\.linqapp\.com\//);
+    expect(host.querySelector("section input, section button")).toBeNull();
   } finally { await act(async () => root.unmount()); }
 });

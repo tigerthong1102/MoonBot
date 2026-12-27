@@ -14,8 +14,10 @@ export function CloudMailboxApproval({ bot, apps }: {
   bot: BotIdentity;
   apps: Pick<BotApp, "slug" | "scope">[];
 }) {
-  const personalCloud = useStoreSelector(state => state.config?.cloudHome === true && !state.config.team);
-  const eligible = personalCloud && typeof window !== "undefined" && !window.ogb?.remoteClient?.active && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1"
+  // The server verifies a live, sole-owner session. The local desktop has its own mailbox controls.
+  const personalServer = useStoreSelector(state => Boolean(state.config && !state.config.team &&
+    (state.config.cloudHome === true || (typeof window !== "undefined" && !window.ogb))));
+  const eligible = personalServer && typeof window !== "undefined" && !window.ogb?.remoteClient?.active && import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1"
     && apps.some(app => app.slug === EMAIL_SLUG && Boolean(app.scope));
   const owner = useOwnerOrAdmin(eligible);
   return eligible && owner === true ? <MailboxReview key={bot.id} bot={bot} /> : null;

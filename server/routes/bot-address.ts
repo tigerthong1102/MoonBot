@@ -12,7 +12,7 @@ import type { RouteContext } from "./pass.ts";
 
 export interface AddressDeps {
   permitted(bot: string): boolean;
-  exists(bot: string): boolean;
+  instance(bot: string): object | null;
   claimRequest(): () => void;
   webhooks: Pick<WebhookManager, "list" | "currentSecret" | "receive">;
   nextArrival?: typeof nextInboxArrival;
@@ -78,7 +78,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       if (watches.get(bot) === watch) watches.delete(bot);
     }
     function valid(): boolean {
-      if (watches.get(bot) !== watch || Date.now() >= until || !deps.exists(bot) ||
+      if (watches.get(bot) !== watch || Date.now() >= until || !deps.instance(bot) ||
           !deps.permitted(bot) || service.store.assignmentId(bot) !== assignment) return false;
       const live = deps.webhooks.currentSecret(routine.id, false);
       return live?.secret === secret && revision(live.webhook) === approved;
@@ -134,7 +134,10 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     res.setHeader("Cache-Control", "private, no-store");
     const fail = (status: number, error = "bot_address_unavailable") => json(res, status, { error });
     if (auth.kind !== "loopback" || !auth.desktopOwner || !auth.scopes.includes("admin") ||
-        auth.companionDevice || auth.trust === "service" || !deps.exists(bot)) return fail(403);
+        auth.companionDevice || auth.trust === "service") return fail(403);
+    const instance = deps.instance(bot);
+    if (!instance) return fail(403);
+    const sameBot = () => deps.instance(bot) === instance;
     const status = () => {
       const mailbox = service.store.dedicated(bot);
       const watch = active(bot);
@@ -156,7 +159,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       const operation = connecting.get(bot);
       const input = disconnectInput.safeParse(await readBody(req, 1024));
       if (!input.success) return fail(400);
-      if (!deps.exists(bot) || input.data.assignment !== assignmentToken(bot)) return fail(409);
+      if (!sameBot() || input.data.assignment !== assignmentToken(bot)) return fail(409);
       // An unassigned request can only cancel the same pending connection, never detach a mailbox.
       if (!input.data.assignment && (!operation || connecting.get(bot) !== operation)) return fail(409);
       operation?.abort();
@@ -170,13 +173,14 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       if (connecting.has(bot)) return fail(409);
       const operation = new AbortController();
       connecting.set(bot, operation);
-      const valid = () => !operation.signal.aborted && !res.destroyed && deps.exists(bot) && deps.permitted(bot);
+      const valid = () => !operation.signal.aborted && !res.destroyed && sameBot() && deps.permitted(bot);
       try {
+        const approved = service.store.setupGuard(bot, valid);
         const raw = await readBody(req, 20_480);
         const parsed = z.union([claimInput, schema]).safeParse(raw);
         if (raw && typeof raw === "object") for (const key of Object.keys(raw)) delete raw[key];
         if (!parsed.success) return fail(400);
-        if (!valid()) return fail(409);
+        if (!approved()) return fail(409);
         const input = parsed.data;
         if ("provider" in input) {
           if (!provider) return fail(503);
@@ -199,7 +203,8 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     const raw = await readBody(req, 20_480);
     const data = watchInput.safeParse(raw);
     if (raw && typeof raw === "object") for (const key of Object.keys(raw)) delete raw[key];
-    if (!data.success || !deps.exists(bot)) return fail(400);
+    if (!data.success) return fail(400);
+    if (!sameBot()) return fail(409);
     const input = data.data;
     if ("routine" in input) {
       if (input.assignment !== assignmentToken(bot)) return fail(409);

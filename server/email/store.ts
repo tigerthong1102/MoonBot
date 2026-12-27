@@ -211,6 +211,11 @@ export class EmailStore {
     return this.read().disconnectRevisions?.find(entry => entry.botId === botId)?.id;
   }
 
+  setupGuard(botId: string, current: () => boolean): () => boolean {
+    const revision = this.disconnectedRevision(botId);
+    return () => current() && this.readable() && this.disconnectedRevision(botId) === revision;
+  }
+
   canUseShared(botId: string): boolean { return !this.disconnected(botId) && !this.dedicated(botId); }
 
   quarantine(botId: string): void {

@@ -32,6 +32,7 @@ import { xResearchAction } from "@/lib/cloud-plan";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useBotApps } from "./useBotApps";
 import { CloudMailboxApproval } from "./CloudMailboxApproval";
+import { BotTextingSettings } from "./BotTextingSettings";
 import { connectAppFromBot } from "../AppGrantPrompt";
 import {
   classifyConnectorTool,
@@ -674,6 +675,7 @@ export function AccessSection({
 
   return (
     <div className="flex flex-col gap-4">
+      {shows("apps") && <BotTextingSettings bot={bot} />}
       {shows("worksOn") && <div className="rounded-xl bg-card p-4" data-testid="access-works-on">
         {draft ? <DraftWorksOn bot={bot} patch={patch} seat={placeSeat} /> : <>
           <div className="text-[15px] font-medium text-ink">{t("access.worksOn", { name: bot.name, short: worksOn.short })}</div>

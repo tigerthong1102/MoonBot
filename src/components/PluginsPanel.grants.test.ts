@@ -12,11 +12,17 @@ const fixture = vi.hoisted(() => ({
   services: {} as Record<string, unknown>,
   after: undefined as unknown,
   email: null as boolean | null,
+  mailboxLookups: [] as string[],
   extraCards: [] as string[],
 }));
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.startsWith("/api/email/bot-availability/")) {
+      fixture.mailboxLookups.push(path);
+      if (path.endsWith("/failed")) throw new Error("Private diagnostic");
+      return { state: path.endsWith("/scout") ? "connected" : "signed-out" };
+    }
     if (path === "/api/connectors/catalog") {
       const cards = ["apollo", ...fixture.extraCards].map((slug) => ({ slug, label: slug[0]!.toUpperCase() + slug.slice(1), blurb: "leads", logo: null, domain: null }));
       return { cards, source: "api", configured: true, mode: "self-hosted" };
@@ -108,6 +114,7 @@ beforeEach(() => {
   fixture.services = {};
   fixture.after = active;
   fixture.email = null;
+  fixture.mailboxLookups = [];
   fixture.extraCards = [];
   showAppGrantNotice(null);
 });
@@ -115,6 +122,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("after connecting an app", () => {
@@ -335,6 +343,36 @@ describe("changing which bots use an app", () => {
 });
 
 describe("the bots using a connected app", () => {
+  it("checks dedicated availability only for affected bots before materializing grants", async () => {
+    vi.stubGlobal("ogb", { companion: {} });
+    fixture.email = false;
+    fixture.services = { apollo: active };
+    fixture.state.bots = [bot("scout"), bot("other"), bot("unchanged")];
+    await open();
+    await click(button(tile(), "Which bots can use Apollo?"));
+    await click(switchOf("Scout"));
+    await click(switchOf("Other"));
+    await click(button(prompt()!, "Done"));
+    expect(fixture.mailboxLookups).toEqual(["/api/email/bot-availability/scout", "/api/email/bot-availability/other"]);
+    expect(writes()).toEqual([
+      { type: "updateBot", botId: "scout", patch: { connectorScopes: { apps: { email: "write" } } } },
+      { type: "updateBot", botId: "other", patch: { connectorScopes: { apps: {} } } },
+    ]);
+  });
+
+  it("does not replace grants when a bot’s mailbox status is uncertain", async () => {
+    vi.stubGlobal("ogb", { companion: {} });
+    fixture.services = { apollo: active };
+    fixture.state.bots = [bot("failed")];
+    await open();
+    await click(button(tile(), "Which bots can use Apollo?"));
+    await click(switchOf("Failed"));
+    await click(button(prompt()!, "Done"));
+    expect(writes()).toEqual([]);
+    expect(prompt()?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(prompt()?.textContent).not.toContain("Private diagnostic");
+  });
+
   it("reflects each bot's scopes and changes them there, with the bot's own switch patch", async () => {
     fixture.state.bots = [bot("scout", { connectorScopes: { apps: { apollo: "write", slack: "write" } } }), bot("ada", { connectorScopes: { apps: { slack: "write" } } }), bot("off", { composio: false })];
     fixture.services = { apollo: { connected: true, accounts: [{ id: "ca_old", status: "ACTIVE" }] }, slack: { connected: true, accounts: [{ id: "ca_s", status: "ACTIVE" }] } };

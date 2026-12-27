@@ -31,6 +31,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
   const [paid, setPaid] = useState(false);
   const [carrier, setCarrier] = useState(false);
   const [notice, setNotice] = useState("");
+  const [readNotice, setReadNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   const seq = useRef(0);
@@ -42,6 +43,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
   const purchase = kind === "dedicated" && state?.canOrder === true;
   const fallback = kind === "dedicated" && Boolean(address?.startsWith("+"));
   const pairing = state?.pairing, session = state?.session, offer = state?.offer;
+  const lastReply = session?.lastReply ?? state?.lastReply;
   const permitted = accepted && approved;
   const contact = state?.number ? botContact(state.number) : null;
   function reset() {
@@ -58,12 +60,14 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
         const result = await api<LineState>(path, { signal: abort.signal, background: true });
         if (rev === seq.current && !abort.signal.aborted) {
           setState(result);
-          setNotice(previous => previous === t("imessage.ownerOnly") || previous === t("cloudAccount.signInAgain") ? "" : previous);
+          setReadNotice("");
         }
       } catch (error) {
         if (rev === seq.current && !abort.signal.aborted) {
-          setState(undefined); clearSender();
-          setNotice(accessNotice(error) ?? t("line.failed"));
+          setState(undefined);
+          const denied = accessNotice(error);
+          if (denied) clearSender();
+          setReadNotice(denied ?? t("line.failed"));
         }
       } finally { reading = false; }
     }
@@ -79,7 +83,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     const controller = new AbortController();
     request.current = controller;
     seq.current++;
-    setBusy(true); setNotice("");
+    setBusy(true); setNotice(""); setReadNotice("");
     try {
       const input = revoke ? { action } : { action, provider: LINE_CONSENT, accept: TEXTING_TERMS,
         ...(action === "pair" ? { kind, peer: address, purchase, fallback } : {}),
@@ -94,7 +98,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       const reason = err instanceof ApiError ? err.body?.error : undefined;
       const denied = accessNotice(err);
       if (denied) {
-        setState(undefined); clearSender(); setNotice(denied); return;
+        setState(undefined); clearSender(); setReadNotice(denied); return;
       }
       setNotice(t(action === "verify" && reason === "awaiting_first_message" ? "line.awaitingFirst" :
         reason === "not_linked" ? "line.proofMissing" : reason === "model" ? "imessage.model" :
@@ -113,22 +117,23 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       reset(); setOpen(!open);
     }}>
     {open && <section className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
-      {notice && <p role="alert">{notice}</p>}
+      {readNotice && <p role="alert">{readNotice}</p>}
+      {notice && !readNotice && <p role="alert">{notice}</p>}
       {state && !state.configured && <>
         <p>{t("line.setup")}</p>
-        <a href="https://photon.codes/docs/beta/get-started/imessage" className="self-start underline" target="_blank" rel="noreferrer">{t("line.connect")}</a>
+        <a href="https://docs.linqapp.com/channel/imessage/getting-started/authentication/" className="self-start underline" target="_blank" rel="noreferrer">{t("line.connect")}</a>
       </>}
       {state?.busy && <>
         <p role="status">{t("line.busy")}</p>
         <button type="button" className="ui-button self-start" disabled={busy} onClick={() => void act("unlink")}>{t("imessage.unlink")}</button>
       </>}
       {state?.configured && !state.busy && <>
-        <p className="text-ink-secondary">{t("line.notice")} <a className="underline" href="https://photon.codes/docs/beta/plans-and-billing/plans"
+        <p className="text-ink-secondary">{t("line.notice")} <a className="underline" href="https://dashboard.linqapp.com/"
           target="_blank" rel="noreferrer">{t("line.pricing")}</a></p>
         {state.order && <p role="status">{t(state.order === "pending" ? "line.pending" : "line.failed")}</p>}
         {state.stopped && <p role="status">{t(`imessage.${state.stopped}`)}</p>}
+        {lastReply && <p role="status">{t(lastReply === "delivered" ? "line.delivered" : "line.accepted")}</p>}
         {session ? <>
-          {session.lastReply && <p role="status">{t(session.lastReply === "delivered" ? "line.delivered" : "line.accepted")}</p>}
           <p className="break-words"><bdi>{session.peer}</bdi> · {session.provider} · {session.model}</p>
           <button type="button" className="ui-button self-start" disabled={busy} onClick={() => void act("stop")}>{t("imessage.stop")}</button>
         </> : <>

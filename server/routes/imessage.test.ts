@@ -62,16 +62,16 @@ function fixture(desktop: boolean | (() => boolean) = true, sms?: ReturnType<typ
     return { status, result };
   }
   const pair = async () => {
-    const { result } = await call({ action: "link", address, destination, accept: "texting-v3", sendCode: false });
+    const { result } = await call({ action: "link", address, destination, accept: "texting-v4", sendCode: false });
     add(result.code);
     expect((await call({ action: "verify", id: result.id })).status).toBe(200);
   };
   const preview = async () => {
-    await call({ action: "review", accept: "texting-v3" });
+    await call({ action: "review", accept: "texting-v4" });
     return (await call({ action: "preview", key, text: "hello" })).result.token;
   };
   const start = async () => {
-    const { result } = await call({ action: "review", accept: "texting-v3" });
+    const { result } = await call({ action: "review", accept: "texting-v4" });
     return call({ action: "start", key, consent: true, token: result.offer.token });
   };
   return { call, newTask, holdNextBody, pair, start, preview, add, send, check, authorize, recent, generate, selection, accessible, other, target, messages };
@@ -81,7 +81,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe("desktop iMessage owner", () => {
   it("refuses first contact from every client without the private desktop capability", async () => {
     const f = fixture();
-    const draft = { action: "first", from: "+12025550100", to: "+12025550101", text: "Hello", consent: true, accept: "texting-v3" };
+    const draft = { action: "first", from: "+12025550100", to: "+12025550101", text: "Hello", consent: true, accept: "texting-v4" };
     for (const auth of [{ ...owner, desktopOwner: undefined }, { ...owner, trust: "service" as const }, { ...owner, companionDevice: "phone" }]) {
       expect((await f.call(draft, auth)).status).toBe(403);
     }
@@ -96,7 +96,7 @@ describe("desktop iMessage owner", () => {
     for (const auth of [{ ...owner, desktopOwner: undefined }, { ...owner, trust: "service" as const }, { ...owner, companionDevice: "phone" }]) {
       expect((await f.call({ action: "review" }, auth)).status).toBe(403);
     }
-    expect((await fixture(false).call({ action: "review", accept: "texting-v3" })).status).toBe(403);
+    expect((await fixture(false).call({ action: "review", accept: "texting-v4" })).status).toBe(403);
     expect((await f.call({ action: "review" })).status).toBe(400);
     expect((await f.call({ action: "review", accept: "outdated" })).status).toBe(400);
     expect((await f.call({ action: "history", key })).status).toBe(409);
@@ -107,7 +107,7 @@ describe("desktop iMessage owner", () => {
   it("binds the body, audience, task, expiry and single native consent to exactly one send", async () => {
     vi.useFakeTimers();
     const f = fixture();
-    const send = (token: string, patch = {}) => f.call({ action: "send", key, text: "hello", token, consent: true, accept: "texting-v3", ...patch });
+    const send = (token: string, patch = {}) => f.call({ action: "send", key, text: "hello", token, consent: true, accept: "texting-v4", ...patch });
     expect((await f.call({ action: "send", key, text: "hello", token: await f.preview(), consent: true })).status).toBe(400);
     expect((await send(await f.preview(), { text: "different" })).status).toBe(409);
     expect((await send(await f.preview(), { key: "a".repeat(64) })).status).toBe(409);
@@ -128,7 +128,7 @@ describe("desktop iMessage owner", () => {
   it("rechecks revocation after the dialog and never retries an uncertain result", async () => {
     const f = fixture();
     f.send.mockRejectedValueOnce(new Error("sensitive"));
-    const body = { action: "send", key, token: await f.preview(), text: "hello", consent: true, accept: "texting-v3" };
+    const body = { action: "send", key, token: await f.preview(), text: "hello", consent: true, accept: "texting-v4" };
     expect((await f.call(body)).result).toEqual({ error: "uncertain" });
     expect((await f.call(body)).status).toBe(409);
     f.authorize.mockImplementationOnce(async () => { f.accessible.mockReturnValue(false); return "mac"; });
@@ -139,7 +139,7 @@ describe("desktop iMessage owner", () => {
     const f = fixture();
     const input = { action: "link", address, destination, sendCode: true };
     expect((await f.call(input)).status).toBe(400);
-    const link = () => f.call({ ...input, accept: "texting-v3" });
+    const link = () => f.call({ ...input, accept: "texting-v4" });
     expect((await link()).result.error).toBe("first_contact");
     f.add("Hi");
     expect((await link()).result.error).toBe("first_contact");
@@ -162,7 +162,7 @@ describe("desktop iMessage owner", () => {
   it("requires fresh START, rechecks STOP after the dialog and consumes an uncertain send only once", async () => {
     vi.useFakeTimers();
     const f = fixture();
-    const link = () => f.call({ action: "link", address, destination, sendCode: true, accept: "texting-v3" });
+    const link = () => f.call({ action: "link", address, destination, sendCode: true, accept: "texting-v4" });
     f.add("START");
     f.messages[0]!.destination = "another@example.test";
     expect((await link()).result.error).toBe("first_contact");
@@ -185,7 +185,7 @@ describe("desktop iMessage owner", () => {
   it("limits code guesses and all outbound codes per Mac", async () => {
     vi.useFakeTimers();
     const f = fixture();
-    const link = () => f.call({ action: "link", address, destination, sendCode: true, accept: "texting-v3" });
+    const link = () => f.call({ action: "link", address, destination, sendCode: true, accept: "texting-v4" });
     for (let i = 0; i < 5; i++) {
       f.add("START");
       const { result, status } = await link();
@@ -205,7 +205,7 @@ describe("desktop iMessage owner", () => {
     await f.pair();
     const group = { ...f.target, guid: "iMessage;+;group", chat: { ...f.target.chat, key: "a".repeat(64), group: true, members: [address, "other@example.test"] } };
     f.recent.mockReturnValue([f.target, group]);
-    const token = (await f.call({ action: "review", accept: "texting-v3" })).result.offer.token;
+    const token = (await f.call({ action: "review", accept: "texting-v4" })).result.offer.token;
     const start = { action: "start", key: group.chat.key, token, consent: true };
     expect((await f.call(start)).status).toBe(400);
     expect(f.authorize).not.toHaveBeenCalled();
@@ -233,7 +233,7 @@ describe("desktop iMessage owner", () => {
   it("refuses a model change between reviewing the provider and enabling replies", async () => {
     const f = fixture();
     await f.pair();
-    const { result } = await f.call({ action: "review", accept: "texting-v3" });
+    const { result } = await f.call({ action: "review", accept: "texting-v4" });
     f.selection.model = "replacement";
     expect((await f.call({ action: "start", key, token: result.offer.token, consent: true })).status).toBe(409);
     expect(f.authorize).not.toHaveBeenCalled();
@@ -261,7 +261,7 @@ describe("desktop iMessage owner", () => {
 it("requires the personal desktop owner, separate SMS consent and current terms; cannot send or invoke AI", async () => {
   const source = { listen: vi.fn(), read: vi.fn(() => ({ cursor: 0, lines: [] })), watermark: () => 0 };
   const f = fixture(true, smsReceivers(source));
-  const data = { action: "sms-open", destination: "+12025550121", senders: ["+447700900123"], accept: "texting-v3", consent: true };
+  const data = { action: "sms-open", destination: "+12025550121", senders: ["+447700900123"], accept: "texting-v4", consent: true };
   expect((await f.call({ ...data, accept: "texting-v2" })).status).toBe(400);
   expect((await f.call({ ...data, consent: false })).status).toBe(400);
   expect((await f.call(data, { ...owner, companionDevice: "phone" })).status).toBe(403);
@@ -294,7 +294,7 @@ it("keeps the SMS inbox closed after another task withdraws an outstanding reque
   const source = { listen: vi.fn(), read: vi.fn(() => ({ cursor: 0, lines: [] })), watermark: vi.fn(() => 0) };
   const f = fixture(true, smsReceivers(source));
   const pause = f.holdNextBody();
-  const late = f.call({ action: "sms-open", destination: "+12025550121", senders: ["+447700900123"], accept: "texting-v3", consent: true });
+  const late = f.call({ action: "sms-open", destination: "+12025550121", senders: ["+447700900123"], accept: "texting-v4", consent: true });
   await pause.started;
   try { expect((await f.call({ action: "sms-close" }, owner, "POST", f.newTask())).status).toBe(200); }
   finally { pause.release(); }
@@ -307,7 +307,7 @@ it("keeps the SMS inbox closed after another task withdraws an outstanding reque
 it.each(["stop", "unlink"])("prevents a delayed verification request from reaching Messages after %s", async action => {
   const f = fixture();
   const pause = f.holdNextBody();
-  const late = f.call({ action: "link", address, destination, accept: "texting-v3", sendCode: true });
+  const late = f.call({ action: "link", address, destination, accept: "texting-v4", sendCode: true });
   await pause.started;
   try { expect((await f.call({ action }, owner, "POST", f.newTask())).status).toBe(200); }
   finally { pause.release(); }

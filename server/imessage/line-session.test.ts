@@ -91,6 +91,26 @@ it("retains a burst across two slow replies without reviving a late old message 
   } finally { f.session.stop(); vi.useRealTimers(); }
 });
 
+it("keeps all 20 turns available after pending questions are edited and deleted", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    f.add("one", "Hello");
+    f.add("two", "Before");
+    f.add("three", "Removed");
+    await f.session.poll();
+    f.messages[1]!.text = "Edited";
+    f.messages.pop();
+    await f.session.poll();
+    f.add("three", "Removed");
+    for (let i = 0; i < 19; i++) f.add("question-" + i, "Next?");
+    for (let i = 0; i < 19; i++) await f.session.poll();
+    expect(f.sent).toEqual(["one", ...Array.from({ length: 19 }, (_, i) => "question-" + i)]);
+    expect(f.session.status.remaining).toBe(0);
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("ended");
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
 it("drops changed and removed queued questions and honors STOP before generating another answer", async () => {
   vi.useFakeTimers();
   const f = conversation();
@@ -108,5 +128,39 @@ it("drops changed and removed queued questions and honors STOP before generating
     expect(f.sent).toEqual(["one"]);
     expect(f.generate).toHaveBeenCalledOnce();
     expect(f.ended).toHaveBeenCalledWith("ended");
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("checks the first receipt before a burst can hide its failure or trigger a second model call", async () => {
+  const f = conversation();
+  try {
+    f.add("one", "First question");
+    f.add("two", "Second question");
+    f.client.delivery.mockResolvedValueOnce("failed");
+    await f.session.poll();
+    await f.session.poll();
+    expect(f.sent).toEqual(["one"]);
+    expect(f.generate).toHaveBeenCalledOnce();
+    expect(f.client.delivery.mock.calls[0]![3]).toBe("receipt-one");
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("uncertain");
+  } finally { f.session.stop(); }
+});
+
+it("waits for a pending delivery before using that reply in another turn", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    f.add("one", "First question");
+    f.add("two", "Second question");
+    f.client.delivery.mockResolvedValueOnce("accepted");
+    await f.session.poll();
+    await f.session.poll();
+    await f.session.poll();
+    expect(f.sent).toEqual(["one"]);
+    expect(f.client.delivery).toHaveBeenCalledOnce();
+    vi.setSystemTime(Date.now() + 6100);
+    await f.session.poll();
+    expect(f.sent).toEqual(["one", "two"]);
+    expect(f.client.delivery).toHaveBeenCalledTimes(2);
   } finally { f.session.stop(); vi.useRealTimers(); }
 });

@@ -7,6 +7,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { EmailConnectForm } from "./EmailCard";
+import { botMailChanged } from "./bot-settings/bot-mail-availability";
 import { CommandLine, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
 type Option = { id: string; name: string; revision: string };
@@ -91,6 +92,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
       const result = await api<Status>(path, { method, ...(body && { body: JSON.stringify(body) }), signal: controller.signal });
       if (!controller.signal.aborted) {
         setStatus(result);
+        if (method === "DELETE" || (action && "useShared" in action)) botMailChanged(bot.id);
         if (method === "DELETE") { setAccepted(false); setProviderAccepted(false); }
       }
     } catch (reason) { if (!controller.signal.aborted && !lostAccess(reason)) setError("botAddress.failed"); }
@@ -115,7 +117,10 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
         if (result.signIn?.app === "outlook") return { error: t("botAddress.noPassword") };
         return { ...refusal, needsServer: result.needsServer, signIn: result.signIn };
       }
-      if (!controller.signal.aborted) { setStatus(result.value); setAccepted(false); setProviderAccepted(false); }
+      if (!controller.signal.aborted) {
+        setStatus(result.value); setAccepted(false); setProviderAccepted(false);
+        botMailChanged(bot.id);
+      }
       return null;
     } catch (reason) {
       if (!controller.signal.aborted && !lostAccess(reason) && "provider" in fields) setClaimFailed(true);

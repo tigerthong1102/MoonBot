@@ -20,6 +20,7 @@ import { SkillsSection } from "./bot-settings/SkillsSection";
 import { MemorySection } from "./bot-settings/MemorySection";
 import { RoutinesSection } from "./bot-settings/RoutinesSection";
 import { AccessSection } from "./bot-settings/AccessSection";
+import { useDesktopTexting } from "./bot-settings/BotTextingSettings";
 import { ModelSection } from "./bot-settings/ModelSection";
 import { PermissionsSection } from "./bot-settings/PermissionsSection";
 import { VoiceSection } from "./bot-settings/VoiceSection";
@@ -72,7 +73,9 @@ export function BotSettingsDialog({ bot, overlay = false }: {
     .filter((entry) => entry.id !== "vault" || showsVault || web);
   // Connected apps load only once the person searches; their names find the Access section.
   const searchApps = useBotApps(bot, q !== "");
+  const texting = useDesktopTexting();
   const appNames = searchApps.apps.flatMap((app) => [app.label, app.slug]);
+  if (texting && !bot.hidden) appNames.push(t("texting.title"), t("line.title"), t("botAddress.title"), "imessage", "texting", "link your phone", "bot email");
   const visibleSections = sections.filter((entry) => sectionMatches(entry, q, appNames));
 
   const { overview, overviewError, prompt, promptError } = useBotOverview(bot, {

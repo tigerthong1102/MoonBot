@@ -32,7 +32,8 @@ const click = async () => act(async () => host.querySelector("button")!.click())
 const pending = { disconnected: true, disconnectedRevision: "a".repeat(64) };
 const nextRevision = "b".repeat(64);
 
-it("lets a personal Cloud browser owner approve only the disconnection on screen", async () => {
+it.each([true, false])("lets a verified server owner approve only the disconnection on screen (cloudHome=%s)", async cloudHome => {
+  fixture.config.cloudHome = cloudHome;
   expect(window.ogb).toBeUndefined();
   vi.mocked(api).mockResolvedValueOnce(pending).mockResolvedValueOnce({ disconnected: false });
   await render();
@@ -47,6 +48,16 @@ it("lets a personal Cloud browser owner approve only the disconnection on screen
   }));
   expect(host.querySelector("button")).toBeNull();
   expect(host.textContent).toContain("approved for CASEY");
+});
+
+it("hides the approval and all diagnostics when the server rejects a browser admin", async () => {
+  fixture.config.cloudHome = false;
+  vi.mocked(api).mockRejectedValueOnce(new ApiError("private", 403));
+  await render();
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(api).mock.calls[0]?.[1]?.body).toBeUndefined();
+  expect(host.textContent).toBe("");
+  expect(host.querySelector("button")).toBeNull();
 });
 
 it("requires refresh and a new decision after a stale approval, without replaying the write", async () => {
@@ -91,6 +102,7 @@ it("never probes from a team, guest, desktop, ungranted bot or paired client", a
   await render();
   fixture.owner = true;
   fixture.config.cloudHome = false;
+  vi.stubGlobal("ogb", { companion: {} });
   await render();
   fixture.config.cloudHome = true;
   await render("casey", false);

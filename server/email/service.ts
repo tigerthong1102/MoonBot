@@ -226,7 +226,7 @@ export function createEmailService(deps: EmailServiceDeps) {
     async connect(request: EmailConnectRequest, reading?: (imapHost: string) => void, dedicated?: { botId: string; acceptedTerms: typeof TEXTING_TERMS; valid(): boolean }, shared?: () => boolean): Promise<EmailConnectAnswer> {
       const reason = unavailable();
       if (reason) return { ok: false, error: reason };
-      const valid = dedicated?.valid ?? shared;
+      const valid = dedicated ? store.setupGuard(dedicated.botId, dedicated.valid) : shared;
       if (valid && !valid()) return { ok: false, error: "Mailbox access changed." };
       const address = request.address.trim();
       const password = request.password;
@@ -267,10 +267,9 @@ export function createEmailService(deps: EmailServiceDeps) {
           ? { smtp: sending.smtp, ...ownLogin(sending.login, { username: signedIn.username, password }) }
           : { ...ownLogin({ username: request.smtpUsername?.trim() || signedIn.username, password: smtpPassword }, { username: signedIn.username, password }), sendingProblem: sending.problem, ...(sending.tried ? { smtpTried: sending.tried } : {}) }),
       };
+      if (valid && !valid()) return { ok: false, error: "Mailbox access changed." };
       if (dedicated) {
-        if (!dedicated.valid() || !store.assign(dedicated.botId, account, dedicated.acceptedTerms)) return { ok: false, error: "Mailbox assignment changed." };
-      } else if (shared && !shared()) {
-        return { ok: false, error: "Mailbox access changed." };
+        if (!store.assign(dedicated.botId, account, dedicated.acceptedTerms)) return { ok: false, error: "Mailbox assignment changed." };
       } else if (!store.put(account)) {
         return { ok: false, error: "This mailbox cannot be added. Check that it is separate from your bots’ mailboxes and that there is room for another account." };
       }

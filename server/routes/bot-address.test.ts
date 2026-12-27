@@ -5,7 +5,7 @@ import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { afterEach, expect, it, vi } from "vitest";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
-import { EmailError, type nextInboxArrival } from "../email/client.ts";
+import { EmailError, type nextInboxArrival, type testSending } from "../email/client.ts";
 import { createEmailService } from "../email/service.ts";
 import { createEmailHost } from "../email/host.ts";
 import { EmailStore } from "../email/store.ts";
@@ -23,12 +23,13 @@ function fixture() {
   const dataDir = mkdtempSync(join(tmpdir(), "mail-address-"));
   dirs.push(dataDir);
   const mailbox = vi.fn(async () => ({ messages: 0 }));
+  const sending = vi.fn<typeof testSending>(async () => {});
   const service = createEmailService({ dataDir, publicOnly: false,
     discover: { fetchText: async () => null, mx: async () => [], srv: async () => [], cname: async () => [], reverse: async () => [] },
-    test: { mailbox, sending: async () => {} } });
+    test: { mailbox, sending } });
   const bot = { id: "b1", name: "Mai" }, other = { id: "b2", name: "Other" };
   const read = vi.fn(async () => [{ path: "INBOX" }]);
-  const access = { personal: true, allowed: true, deliveryId: "" };
+  const access = { personal: true, allowed: true, deliveryId: "", instance: bot as typeof bot | null };
   const host = createEmailHost({ dataDir, service, bot: id => id === bot.id ? bot : other, markOutside: () => {}, inRoom: () => false,
     dedicatedAllowed: () => access.personal, appAllowed: () => access.allowed,
     reportRun: () => access.deliveryId ? { id: "fixture-run", deliveryId: access.deliveryId, deliveries: {} as RoutineEmailDeliveries } : null,
@@ -40,7 +41,7 @@ function fixture() {
     ? { cursor: { validity: "55", next: 13 }, uid: 12 } : { cursor: cursor ?? { validity: "55", next: 12 } });
   const maintenance = new WorkspaceBackupMaintenance();
   const route = createEmailRoutes({ service, addresses: { claimRequest: () => maintenance.request(),
-    nextArrival: recent, exists: id => id === bot.id, permitted: () => host.canUse(bot), webhooks } });
+    nextArrival: recent, instance: id => id === bot.id ? access.instance : null, permitted: () => host.canUse(bot), webhooks } });
   async function call(method: string, data: object = {}, owner = true, bodyReady?: Promise<void>) {
     const path = "/api/email/bot-address/b1", req = new IncomingMessage(new Socket()), res = new ServerResponse(req);
     req.headers["content-type"] = "application/json";
@@ -59,7 +60,7 @@ function fixture() {
   };
   const arm = async () => call("PUT", await approval());
   const disconnect = async () => call("DELETE", { assignment: (await call("GET")).result.assignment });
-  return { dataDir, service, bot, other, host, access, enqueue, hook, webhooks, recent, call, fields, read, arm, approval, disconnect, mailbox, maintenance };
+  return { dataDir, service, bot, other, host, access, enqueue, hook, webhooks, recent, call, fields, read, arm, approval, disconnect, mailbox, sending, maintenance };
 }
 it("keeps a dedicated address out of shared lists, exports, other bots and arbitrary account overrides", async () => {
   const f = fixture();
@@ -222,6 +223,53 @@ it("refuses incoming and outgoing login aliases on connect, import, and outgoing
   await f.disconnect();
   expect((await f.call("POST", { ...f.fields, ...logins, username: "other" })).result.ok).toBe(false);
 });
+
+it.each(["replacement", "quarantine"])("rejects a %s while the setup body is still being read", async change => {
+  const f = fixture();
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const pending = f.call("POST", f.fields, true, waiting);
+  if (change === "replacement") f.access.instance = { ...f.bot };
+  else f.service.store.quarantine(f.bot.id);
+  release();
+  expect((await pending).status).toBe(409);
+  expect(f.mailbox).not.toHaveBeenCalled();
+  expect(f.sending).not.toHaveBeenCalled();
+  expect(f.service.store.dedicated(f.bot.id)).toBeUndefined();
+});
+
+it.each([["IMAP", "replacement"], ["SMTP", "replacement"], ["IMAP", "quarantine"], ["SMTP", "quarantine"]])(
+  "does not attach credentials after %s verification meets a same-ID %s", async (phase, change) => {
+    const f = fixture();
+    if (change === "quarantine") f.service.store.quarantine(f.bot.id);
+    const original = f.service.store.disconnectedRevision(f.bot.id);
+    const assign = vi.spyOn(f.service.store, "assign");
+    let entered!: () => void, finish!: () => void;
+    const checking = new Promise<void>(resolve => { entered = resolve; });
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    if (phase === "IMAP") f.mailbox.mockImplementationOnce(async () => { entered(); await pending; return { messages: 0 }; });
+    else f.sending.mockImplementation(async login => { if (login) { entered(); await pending; } });
+    const connecting = f.call("POST", f.fields);
+    await checking;
+    if (change === "replacement") {
+      f.access.instance = null;
+      f.service.store.forget(f.bot.id);
+      f.access.instance = { ...f.bot };
+    } else {
+      f.service.store.quarantine(f.bot.id);
+    }
+    const revision = f.service.store.disconnectedRevision(f.bot.id);
+    if (change === "quarantine") expect(revision).not.toBe(original);
+    else expect(revision).toBe(original);
+    finish();
+    expect((await connecting).result.ok).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+    if (phase === "IMAP") expect(f.sending).not.toHaveBeenCalled();
+    const persisted = new EmailStore(f.dataDir);
+    expect(persisted.dedicated(f.bot.id)).toBeUndefined();
+    expect(persisted.disconnectedRevision(f.bot.id)).toBe(revision);
+    expect(persisted.secretValues()).not.toContain(f.fields.password);
+  });
 
 it("cancels an unfinished connection without retaining its credentials", async () => {
   const f = fixture();

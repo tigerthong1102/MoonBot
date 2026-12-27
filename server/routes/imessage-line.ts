@@ -3,10 +3,12 @@ import { z } from "zod";
 import { normalizeIMessageAddress, TEXTING_TERMS, isIMessageStop } from "../../shared/imessage.ts";
 import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
 import { sameModelSelection } from "../../shared/thread-model.ts";
+import { botMoveRefusal } from "../bot-moves.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { configuredLines, type LineService } from "../imessage/managed.ts";
 import { belongsTo, lineSession, type VerifiedPeer } from "../imessage/line-session.ts";
-import { PhotonError, type PhotonLine } from "../imessage/photon.ts";
+import { PhotonError } from "../imessage/photon-http.ts";
+import type { PhotonLine } from "../imessage/photon.ts";
 import type { KnowledgeAnswerDeps } from "./knowledge-answers.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
 
@@ -30,6 +32,7 @@ type Slot = {
   offer?: { token: string; selected: Choice; expires: number };
   session?: ReturnType<typeof lineSession>;
   stopped?: LineState["stopped"];
+  lastReply?: LineState["lastReply"];
   pending?: AbortController;
   lastAttempt?: number;
 };
@@ -71,9 +74,10 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     const fail = (code: number, error = "unavailable") => json(res, code, { error });
     if (auth.kind !== "loopback" || !auth.desktopOwner || auth.companionDevice || auth.trust === "service") return fail(403);
     const bot = match[1]!, thread = url.searchParams.get("thread") ?? "";
-    const task = deps.store.taskByThread(bot, thread);
+    const task = deps.store.taskByThread(bot, thread), record = deps.store.bot(bot);
     function allowed() {
-      return Boolean(task && deps.store.taskByThread(bot, thread) === task && personal() &&
+      return Boolean(record && deps.store.bot(bot) === record && !botMoveRefusal(record) &&
+        task && deps.store.taskByThread(bot, thread) === task && personal() &&
         deps.accessible(auth, bot, thread) && !deps.unavailable(bot));
     }
     let service: LineService | undefined;
@@ -100,7 +104,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
       return { configured: true, canOrder: canOrder && !row?.operation, kind: row?.kind ?? (inventory || pool ? "dedicated" : undefined),
         number: slot.line?.number, order: row?.status === "ready" ? undefined : row?.status,
         pairing: proof && proof.expires > Date.now() ? { peer: proof.peer, phrase: proof.phrase, expires: proof.expires } : undefined,
-        linked: slot.verified?.peer, stopped: slot.stopped, session: slot.session?.status,
+        linked: slot.verified?.peer, stopped: slot.stopped, session: slot.session?.status, lastReply: slot.lastReply,
         offer: offer && offer.expires > Date.now() ? { token: offer.token, provider: offer.selected.provider,
           model: offer.selected.writer.selection.model } : undefined };
     }
@@ -155,6 +159,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     try {
       guard();
       if (data.action === "pair") {
+        if (service.source === "linq" && (!pool || data.kind !== "dedicated" || data.purchase)) return fail(400, "invalid");
         const peer = normalizeIMessageAddress(data.peer);
         if (!peer || slot.verified || ((inventory || pool) && data.kind !== "dedicated")) return fail(400, "invalid");
         const fallback = data.kind === "dedicated" && peer.startsWith("+");
@@ -166,6 +171,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         slot.lastAttempt = Date.now();
         slot.proof = slot.offer = slot.line = undefined;
         if (!row && data.kind === "shared") {
+          if (!client.settings) return fail(409, "changed");
           const settings = await client.settings(signal);
           guard();
           if (settings.mode !== "shared") return fail(409, "changed");
@@ -173,6 +179,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         const saved = pool ? undefined : registry.reserve(bot, data.kind, peer, order || Boolean(row?.operation));
         let line: PhotonLine | undefined;
         if (data.kind === "shared") {
+          if (!client.assignShared) return fail(409, "changed");
           try { line = await client.assignShared(peer, signal); }
           catch (error) {
             // The project can change mode between preflight and assignment. Retain older or ambiguous reservations.
@@ -188,6 +195,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         } else if (inventory && !saved?.operation) {
           line = (await client.listLines(signal)).find(l => l.kind === "dedicated" && l.number === inventory);
         } else {
+          if (!client.getOperation || !client.provisionDedicated) return fail(409, "changed");
           const result = saved?.operation ? await client.getOperation(saved.operation, signal)
             : await client.provisionDedicated(registry.key(bot), signal);
           registry.record(bot, result);
@@ -204,6 +212,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         slot.proof = { peer, since, expires: since + 300_000, fallback,
           phrase: "SB-" + randomInt(100_000_000, 1_000_000_000) + (fallback ? " ALLOW SMS" : "") };
         slot.stopped = undefined;
+        slot.lastReply = undefined;
       } else if (data.action === "verify") {
         const { proof, line } = slot;
         if (!line || !proof || Date.now() >= proof.expires) return fail(409, "changed");
@@ -245,7 +254,10 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
               const writer = activeWriter();
               if (!writer) throw new Error("changed");
               return writer.generateText(prompt, { signal: abort, timeoutMs: 65_000, started: check, beforeRequest: check });
-            }, reason => { slot.session = undefined; slot.stopped = reason; slot.verified = undefined; });
+            }, reason => {
+              slot.lastReply = reason === "uncertain" ? undefined : slot.session?.status.lastReply;
+              slot.session = undefined; slot.stopped = reason; slot.verified = undefined;
+            });
         }
       }
       return json(res, 200, state());

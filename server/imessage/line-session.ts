@@ -3,7 +3,8 @@ import { IMESSAGE_MINUTES, IMESSAGE_TURNS, isIMessageStop, normalizeIMessageAddr
 import type { LineState } from "../../shared/imessage-service.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";
 import { messageReply, validText } from "./session.ts";
-import { photonCanReply, type PhotonClient, type PhotonIncoming, type PhotonLine } from "./photon.ts";
+import type { PhotonClient, PhotonIncoming, PhotonLine } from "./photon.ts";
+import { lineCanReply } from "./line-policy.ts";
 
 type Reply = (prompt: string, signal: AbortSignal, guard: () => void) => Promise<string>;
 export type VerifiedPeer = { since?: number; line: PhotonLine; peer: string; space: string; fallback: boolean };
@@ -11,7 +12,7 @@ export function belongsTo(item: PhotonIncoming, peer: string, since: number) {
   return normalizeIMessageAddress(item.from) === peer && Number.isFinite(item.at) && item.at >= since && item.at <= Date.now() + 30_000;
 }
 
-export function lineSession(client: Pick<PhotonClient, "watch" | "incoming" | "reply" | "delivery">,
+export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "delivery"> & Partial<Pick<PhotonClient, "watch">>,
     binding: VerifiedPeer, model: string, provider: string,
     valid: () => boolean, reply: Reply, finished: (reason: NonNullable<LineState["stopped"]>) => void) {
   const { line, peer, space, fallback } = binding;
@@ -20,6 +21,7 @@ export function lineSession(client: Pick<PhotonClient, "watch" | "incoming" | "r
   const stopSince = Math.min(since, binding.since ?? since);
   const controller = new AbortController();
   const seen = new Set<string>();
+  const invalidated = new Set<string>();
   const waiting = new Map<string, { at: number; text: string }>();
   const status: NonNullable<LineState["session"]> = { model, provider, peer, remaining: IMESSAGE_TURNS, until };
   let history: string[] = [];
@@ -48,23 +50,26 @@ export function lineSession(client: Pick<PhotonClient, "watch" | "incoming" | "r
   function guard() {
     controller.signal.throwIfAborted();
     if (Date.now() >= until) stop();
-    if (!valid() || !photonCanReply(line, peer, fallback)) stop("changed");
+    if (!valid() || !lineCanReply(line, peer, fallback)) stop("changed");
     controller.signal.throwIfAborted();
   }
   async function scan(signal: AbortSignal) {
     guard();
-    // The scoped read validates assignment, revision and opt-in in one provider request.
     const items = await client.incoming(line, stopSince, signal, { peer, spaceId: space });
     guard();
     const current = items.filter(m => belongsTo(m, peer, stopSince) && m.spaceId === space);
     if (current.some(m => isIMessageStop(m.text))) stop();
     guard();
-    // Freshness is checked on arrival, even when another reply is still generating.
-    // Only the same, still visible text may be selected on a later scoped read.
     const recent = current.filter(m => m.at >= since);
+    // A missing or edited message cannot consume a turn or return as a new command.
+    for (const [id, snapshot] of waiting) {
+      if (recent.some(m => m.id === id && m.at === snapshot.at && m.text === snapshot.text)) continue;
+      waiting.delete(id);
+      invalidated.add(id);
+    }
     for (const message of recent) {
       if (waiting.size + seen.size >= IMESSAGE_TURNS) break;
-      if (seen.has(message.id) || waiting.has(message.id) || message.at < Date.now() - 120_000 || !validText(message.text) ||
+      if (invalidated.has(message.id) || seen.has(message.id) || waiting.has(message.id) || message.at < Date.now() - 120_000 || !validText(message.text) ||
           /^(?:START$|StartupBot ·)/i.test(message.text.trim()) || redactSecretsInText(message.text) !== message.text) continue;
       waiting.set(message.id, { at: message.at, text: message.text });
     }
@@ -82,18 +87,21 @@ export function lineSession(client: Pick<PhotonClient, "watch" | "incoming" | "r
         const queued = waiting.get(m.id);
         return queued && queued.at === m.at && queued.text === m.text;
       });
-      if (!item) {
-        // Prefer new questions and STOP. Only reconcile the last receipt during idle polls.
-        if (pending && Date.now() >= pending.due) {
-          const state = await client.delivery(line, peer, space, pending.id, signal, fallback);
-          guard();
-          if (state === "failed") return stop("uncertain");
-          if (state === "delivered") status.lastReply = "delivered";
-          if (state === "delivered" || ++pending.checks >= 4) pending = undefined;
-          else pending.due = Date.now() + 6000 * 2 ** pending.checks;
+      // A later answer must never overwrite an unconfirmed receipt or use it as delivered history.
+      if (pending) {
+        if (Date.now() < pending.due && (!item || pending.checks > 0)) return;
+        const state = await client.delivery(line, peer, space, pending.id, signal, fallback);
+        guard();
+        if (state === "failed") return stop("uncertain");
+        if (state !== "delivered") {
+          if (++pending.checks >= 4) return stop("uncertain");
+          pending.due = Date.now() + 3000 * 2 ** pending.checks;
+          return;
         }
-        return;
+        status.lastReply = "delivered";
+        pending = undefined;
       }
+      if (!item) return;
       ownsTurn = generating = true;
       reading = false;
       waiting.delete(item.id);
@@ -128,8 +136,8 @@ export function lineSession(client: Pick<PhotonClient, "watch" | "incoming" | "r
       if (!reading && !generating && requested) { requested = false; wake(); }
     }
   }
-  const timer = setInterval(() => void poll(), 6000);
+  const timer = setInterval(() => void poll(), client.watch ? 6000 : 2500);
   timer.unref();
-  client.watch(line, peer, space, wake, controller.signal);
+  client.watch?.(line, peer, space, wake, controller.signal);
   return { stop, poll, status };
 }

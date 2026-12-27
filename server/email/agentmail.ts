@@ -128,14 +128,16 @@ export async function claimAgentMail(
   service: EmailService, provider: AgentMailProvider, botId: string, domain: string,
   accept: typeof TEXTING_TERMS, consent: typeof AGENTMAIL_CONSENT, valid: () => boolean,
 ) {
-  if (!valid() || service.status().state === "unavailable" || (service.store.managed(botId)?.domain ?? provider.domain) !== domain) return false;
+  const approved = service.store.setupGuard(botId, valid);
+  if (!approved() || service.status().state === "unavailable" || (service.store.managed(botId)?.domain ?? provider.domain) !== domain) return false;
   if (service.store.managedConnected(botId)) return true;
   if (!service.store.canClaimManaged(botId)) return false;
-  await provider.checkDomain(domain, valid);
-  if (!valid()) return false;
+  await provider.checkDomain(domain, approved);
+  if (!approved()) return false;
   const claim = service.store.reserveManaged(botId, domain, accept, consent);
-  if (!claim) return false;
-  const current = () => valid() && service.store.managed(botId)?.id === claim.id && !service.store.dedicated(botId);
+  if (!claim || !service.store.disconnectedRevision(botId)) return false;
+  // The reservation itself starts a new quarantine. No later quarantine can authorize this claim.
+  const current = service.store.setupGuard(botId, () => valid() && service.store.managed(botId)?.id === claim.id && !service.store.dedicated(botId));
   const password = await provider.issue(claim, current);
   if (!current()) return false;
   const account = {

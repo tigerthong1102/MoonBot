@@ -22,6 +22,7 @@ import { learnedSkillUsageText, canUseOnAllBots, onAllBots, SkillReviewDialog, s
 import { SkillMaintenance } from "../bot-settings/SkillMaintenance";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
 import { CloudMailboxApproval } from "../bot-settings/CloudMailboxApproval";
+import { BotTextingSettings } from "../bot-settings/BotTextingSettings";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { ThreadsPage } from "./Conversations";
 import { RoutinesPage } from "./Routines";
@@ -80,6 +81,7 @@ export function AppsPage({ bot, derived }: PageContext) {
 
   return (
     <>
+      <BotTextingSettings bot={bot} />
       <Card>
         {note && <NoteRow>{note}</NoteRow>}
         {canUseConnectedApps && apps.apps.map((app) => (

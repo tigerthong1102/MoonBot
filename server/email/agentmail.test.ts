@@ -12,7 +12,7 @@ import { createAgentMailProvider } from "./agentmail.ts";
 import { sendMessage } from "./client.ts";
 import { createEmailHost } from "./host.ts";
 import { createEmailService } from "./service.ts";
-import { EMAIL_FILE, MAX_EMAIL_ACCOUNTS } from "./store.ts";
+import { EMAIL_FILE, MAX_EMAIL_ACCOUNTS, EmailStore } from "./store.ts";
 
 const consent = { provider: "agentmail", domain: "mail.example.test", accept: TEXTING_TERMS, consent: AGENTMAIL_CONSENT };
 const permissions = { inbox_read: true, message_read: true, message_update: true, message_send: true, label_spam_read: true,
@@ -92,8 +92,8 @@ async function fixture(remote = mockProvider(), dir?: string, enabled = true) {
   if (!dir) dirs.push(dataDir);
   const sending = vi.fn(async () => {}), arrival = vi.fn(async () => ({ cursor: { validity: "42", next: 1 } }));
   const service = createEmailService({ dataDir, publicOnly: false, test: { mailbox: async () => ({ messages: 0 }), sending, arrival } });
-  const state = { allowed: true, exists: true, auth: { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as RequestAuth };
-  const route = createEmailRoutes({ service, addresses: { claimRequest: () => () => {}, agentMail: enabled ? remote.provider : null, permitted: () => state.allowed, exists: () => state.exists,
+  const state = { allowed: true, instance: { id: "private-bot" }, auth: { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as RequestAuth };
+  const route = createEmailRoutes({ service, addresses: { claimRequest: () => () => {}, agentMail: enabled ? remote.provider : null, permitted: () => state.allowed, instance: () => state.instance,
     webhooks: { list: () => [], currentSecret: () => null, receive: vi.fn() } } });
   const server = createServer((req, res) => {
     const url = new URL(req.url!, "http://localhost");
@@ -239,6 +239,56 @@ it("uses the shared provider domain without provisioning a domain or a subscript
   ] })).rejects.toThrow("10 MB");
   expect(guard).not.toHaveBeenCalled();
 });
+
+it.each(["domain", "inbox"])("rejects a new quarantine during AgentMail %s verification before requesting any keys", async phase => {
+  const f = await fixture();
+  const normal = f.remote.request.getMockImplementation()!;
+  const started = gate(), finish = gate();
+  if (phase === "inbox") f.remote.request.mockImplementationOnce(normal);
+  f.remote.request.mockImplementationOnce(async (...args) => {
+    const response = await normal(...args);
+    started.resolve();
+    await finish.promise;
+    return response;
+  });
+  const connecting = f.call("POST", consent);
+  await started.promise;
+  f.service.store.quarantine("private-bot");
+  const revision = f.service.store.disconnectedRevision("private-bot");
+  finish.resolve();
+  expect((await connecting).code).toBe(502);
+  expect(f.remote.keys.size).toBe(0);
+  expect(f.arrival).not.toHaveBeenCalled();
+  expect(f.service.store.disconnectedRevision("private-bot")).toBe(revision);
+  expect(f.service.store.dedicated("private-bot")).toBeUndefined();
+});
+
+it.each([["IMAP", "replacement"], ["SMTP", "replacement"], ["IMAP", "quarantine"], ["SMTP", "quarantine"]])(
+  "preserves the reservation but rejects AgentMail credentials after %s meets a same-ID %s", async (phase, change) => {
+    const f = await fixture();
+    const finish = gate(), started = gate();
+    const assign = vi.spyOn(f.service.store, "assign");
+    if (phase === "IMAP") f.arrival.mockImplementationOnce(async () => { started.resolve(); await finish.promise; return { cursor: { validity: "42", next: 1 } }; });
+    else f.sending.mockImplementationOnce(async () => { started.resolve(); await finish.promise; });
+    const connecting = f.call("POST", consent);
+    await started.promise;
+    const original = f.service.store.disconnectedRevision("private-bot");
+    expect(original).toBeDefined();
+    if (change === "replacement") f.state.instance = { ...f.state.instance };
+    else f.service.store.quarantine("private-bot");
+    const revision = f.service.store.disconnectedRevision("private-bot");
+    if (change === "quarantine") expect(revision).not.toBe(original);
+    else expect(revision).toBe(original);
+    finish.resolve();
+    expect((await connecting).code).toBe(change === "replacement" ? 409 : 502);
+    expect(assign).not.toHaveBeenCalled();
+    if (phase === "IMAP") expect(f.sending).not.toHaveBeenCalled();
+    const persisted = new EmailStore(f.dataDir);
+    expect(persisted.disconnectedRevision("private-bot")).toBe(revision);
+    expect(persisted.managed("private-bot")).toBeDefined();
+    expect(persisted.dedicated("private-bot")).toBeUndefined();
+    expect(persisted.secretValues()).toEqual([]);
+  });
 
 it("does not sign in to SMTP or attach a mailbox if the bot is deleted while IMAP is pending", async () => {
   const f = await fixture();

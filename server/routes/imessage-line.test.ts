@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
 import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
 import { Store } from "../store.ts";
+import { createLinqClient } from "../imessage/linq.ts";
 import { parseDedicatedPool } from "../imessage/managed.ts";
 import { lineRegistry } from "../imessage/line-registry.ts";
 import { PhotonError, type PhotonClient, type PhotonIncoming, type PhotonLine } from "../imessage/photon.ts";
@@ -16,7 +17,7 @@ const pair = { action: "pair", ...terms, peer, kind: "shared", fallback: false, 
 const owner: RequestAuth = { kind: "loopback", desktopOwner: true, scopes: ["admin"] };
 const cleanup: (() => void)[] = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()!(); });
-async function fixture(paid = false, pool?: ReadonlySet<string>) {
+async function fixture(paid = false, pool?: ReadonlySet<string>, linq?: ReturnType<typeof createLinqClient>) {
   const selection = { instanceId: "fake", model: "test" };
   const store = new Store(() => selection);
   const bot = store.createBot({ name: "One" }), other = store.createBot({ name: "Two" });
@@ -48,7 +49,9 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
     accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null };
   const desktop = createDesktopTexting(deps, () => true, () => provider, () => null);
   const inventory = new Map<string, string>();
-  const routes = createLineRoutes(deps, () => true, () => provider, () => false, () => ({ registry, client, pool, inventory, orderFor: paid ? bot.id : undefined }));
+  const routes = createLineRoutes(deps, () => true, () => provider, () => false, () => linq
+    ? { registry, client: linq, source: "linq", pool, inventory }
+    : { registry, client, pool, inventory, orderFor: paid ? bot.id : undefined });
   let auth: RequestAuth = owner;
   let nextRead: (() => Promise<void>) | undefined;
   function deferBody() {
@@ -101,6 +104,7 @@ it("never buys a line from an ordinary session, stale consent or a guest", async
   const f = await fixture();
   expect((await f.call({ ...pair, kind: "dedicated", purchase: true, fallback: true })).code).toBe(403);
   expect((await f.call({ ...pair, accept: "texting-v1" })).code).toBe(400);
+  expect((await f.call({ ...pair, provider: "photon-1" })).code).toBe(400);
   f.guest();
   expect((await f.call(pair)).code).toBe(403);
   expect(f.client.provisionDedicated).not.toHaveBeenCalled();
@@ -247,7 +251,22 @@ it("coalesces a burst of events, isolates peers, never forwards the code and hon
   await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
   expect(f.client.reply).toHaveBeenCalledOnce();
   expect((await f.call()).data.session).toBeUndefined();
+  expect((await f.call()).data.lastReply).toBe("delivered");
 }, 15000);
+
+it("revokes a live reply and refuses new turns when the bot moves to another home", async () => {
+  const f = await fixture();
+  await f.arm();
+  f.items.push({ id: "move", from: peer, text: "Where are you?", spaceId: "chat", at: Date.now() });
+  f.generateText.mockImplementationOnce(async () => {
+    Object.assign(f.bot, { movedTo: { state: "moved", team: { name: "Other home" } } });
+    return "Late answer";
+  });
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  expect(f.client.reply).not.toHaveBeenCalled();
+  expect((await f.call()).code).toBe(403);
+});
 
 it("does not dispatch if permission changes during generation", async () => {
   const f = await fixture();
@@ -408,4 +427,51 @@ it("blocks local Messages before reading a request body, even for the desktop ow
     expect(result).toEqual({ code: 403, data: { error: "local_broker_required" } });
   }
   expect(f.client.reply).not.toHaveBeenCalled();
+});
+
+it("reserves one approved Linq number and verifies its sender through the desktop route without ordering or sending", async () => {
+  const pool = new Set([number]);
+  const room = { id: "private-chat", is_group: false, is_archived: false, handles: [
+    { handle: number, is_me: true, service: "iMessage" }, { handle: peer, is_me: false, service: "iMessage" },
+  ] };
+  let text = "Old phrase";
+  const methods: string[] = [];
+  const client = createLinqClient("fixture", pool, async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    methods.push(init!.method!);
+    if (path.endsWith("/phone_numbers")) return Response.json({ phone_numbers: [
+      { id: "approved-line", phone_number: number, line_type: "iMessage", line_status: "ACTIVE" },
+    ] });
+    if (path.endsWith("/chats")) return Response.json({ chats: [room] });
+    if (path.endsWith("/private-chat")) return Response.json(room);
+    if (path.endsWith("/private-chat/messages")) return Response.json({ messages: [
+      { id: "new-proof", chat_id: room.id, is_from_me: false, from: peer, service: "iMessage",
+        created_at: new Date().toISOString(), delivery_status: "received", parts: [{ type: "text", value: text }] },
+    ] });
+    return Response.json({}, { status: 404 });
+  });
+  const f = await fixture(false, pool, client);
+  const input = { ...pair, kind: "dedicated", fallback: true };
+  expect((await f.call()).data).toMatchObject({ configured: true, canOrder: false, kind: "dedicated" });
+  expect((await f.call(pair)).code).toBe(400);
+  expect((await f.call({ ...input, purchase: true })).code).toBe(400);
+  expect((await f.call({ ...input, fallback: false })).code).toBe(400);
+  expect((await f.call({ ...input, accept: "texting-v3" })).code).toBe(400);
+  expect(methods).toHaveLength(0);
+  const proof = (await f.call(input)).data.pairing!.phrase;
+  expect(proof).toMatch(/^SB-\d{9} ALLOW SMS$/);
+  expect((await f.call(input, f.other)).code).toBe(409);
+  expect((await f.call({ action: "verify", ...terms })).code).toBe(409);
+  text = proof;
+  expect((await f.call({ action: "verify", ...terms })).data.linked).toBe(peer);
+  const { data } = await f.call({ action: "review", ...terms });
+  expect(data.offer?.model).toBe("test");
+  expect((await f.call({ action: "start", ...terms, token: data.offer!.token, consent: true })).data.session?.remaining).toBe(20);
+  await f.call({ action: "unlink" });
+  expect((await f.call()).data.linked).toBeUndefined();
+  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11_000);
+  try { expect(await f.call(input, f.other)).toMatchObject({ code: 409, data: { error: "inventory" } }); }
+  finally { later.mockRestore(); }
+  expect(new Set(methods)).toEqual(new Set(["GET"]));
+  expect(f.generateText).not.toHaveBeenCalled();
 });

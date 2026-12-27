@@ -132,7 +132,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
 
   return async (bot: string, { req, res, auth, method, json, readBody }: RouteContext) => {
     res.setHeader("Cache-Control", "private, no-store");
-    const fail = (status: number) => json(res, status, { error: "bot_address_unavailable" });
+    const fail = (status: number, error = "bot_address_unavailable") => json(res, status, { error });
     if (auth.kind !== "loopback" || !auth.desktopOwner || !auth.scopes.includes("admin") ||
         auth.companionDevice || auth.trust === "service" || !deps.exists(bot)) return fail(403);
     const status = () => {
@@ -166,7 +166,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       return json(res, 200, status());
     }
     if (method === "POST") {
-      if (!deps.permitted(bot)) return fail(403);
+      if (!deps.permitted(bot)) return fail(403, "bot_email_permission_required");
       if (connecting.has(bot)) return fail(409);
       const operation = new AbortController();
       connecting.set(bot, operation);
@@ -213,7 +213,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       }
       return json(res, 200, status());
     }
-    if (!deps.permitted(bot)) return fail(403);
+    if (!deps.permitted(bot)) return fail(403, "bot_email_permission_required");
     if (connecting.has(bot)) return fail(409);
     if (input.disconnectedRevision !== disconnectedToken(service, bot)) return fail(409);
     service.store.forget(bot, "shared");

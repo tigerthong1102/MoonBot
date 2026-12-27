@@ -3,13 +3,14 @@ import { shippedLanguages } from "../../shared/localization/languages";
 import { en, loadLocalePack, type LocaleKey } from "./index";
 
 const disclosures = [
+  "imessage.ownerOnly", "cloudAccount.signInAgain", "botAddress.denied", "line.awaitingFirst", "line.proofMissing", "line.accepted", "line.delivered",
   "line.agree", "line.notice", "line.charge", "line.fallback", "line.consent",
   "line.order", "line.start", "imessage.stop", "botAddress.managedAccept", "botAddress.managedDetails",
   "botAddress.shared", "botAddress.sharedScope", "botAddress.sharedApproved", "botAddress.sharedRefresh",
   "botAddress.noPassword", "botAddress.routines", "botAddress.watch", "botAddress.active", "botAddress.pause",
 ] satisfies LocaleKey[];
 
-it.each(shippedLanguages)("ships billing, sharing and consent controls without English fallback in $id", async ({ id }) => {
+it.each(shippedLanguages)("localizes owner restrictions, delivery, billing, sharing and consent in $id", async ({ id }) => {
   const pack = await loadLocalePack(id);
   for (const key of disclosures) {
     expect(pack?.[key]?.trim(), key).toBeTruthy();

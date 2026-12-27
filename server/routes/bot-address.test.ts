@@ -94,9 +94,9 @@ it("keeps a dedicated address out of shared lists, exports, other bots and arbit
   expect(new EmailStore(f.dataDir).forBot(f.bot.id)).toEqual([]);
   expect(f.host.mounts(f.bot)).toBe(false);
   expect(f.host.mounts(f.other)).toBe(true);
-  expect((await f.call("PUT", shared)).status).toBe(403);
+  expect(await f.call("PUT", shared)).toEqual({ status: 403, result: { error: "bot_email_permission_required" } });
   f.access.personal = true;
-  expect((await f.call("PUT", shared, false)).status).toBe(403);
+  expect(await f.call("PUT", shared, false)).toEqual({ status: 403, result: { error: "bot_address_unavailable" } });
   expect((await f.call("PUT", shared)).status).toBe(200);
   expect(f.host.prompt(f.bot)).toContain("person@mail.example");
   f.service.store.remove("person@mail.example");

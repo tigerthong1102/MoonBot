@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { AGENTMAIL_CONSENT, type EmailConnectRequest, type EmailSignInHint } from "../../shared/email";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { activeLocale, t } from "@/lib/i18n";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { EmailConnectForm } from "./EmailCard";
 import { CommandLine, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
@@ -36,7 +36,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   const [accepted, setAccepted] = useState(false);
   const [providerAccepted, setProviderAccepted] = useState(false);
   const [claimFailed, setClaimFailed] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"botAddress.failed" | "botAddress.denied" | "imessage.ownerOnly" | "cloudAccount.signInAgain">();
   const [busy, setBusy] = useState(false);
   const id = useId();
   const pending = useRef<AbortController | null>(null);
@@ -45,6 +45,16 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   const legal = "https://startupbot.ai/" + (activeLocale() === "vi" ? "vi" : "en") + "/";
   const domain = status?.managed?.domain;
   const disconnectedRevision = status?.disconnectedRevision;
+  function lostAccess(reason: unknown) {
+    if (!(reason instanceof ApiError) || (reason.status !== 403 && reason.status !== 401)) return false;
+    setStatus(undefined);
+    setAccepted(false);
+    setProviderAccepted(false);
+    setClaimFailed(false);
+    setError(reason.status === 401 ? "cloudAccount.signInAgain" : reason.body?.error === "bot_email_permission_required"
+      ? "botAddress.denied" : "imessage.ownerOnly");
+    return true;
+  }
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (!open || !status?.active || !status.until) return;
@@ -56,8 +66,10 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
       reading = true;
       try {
         const result = await api<Status>(path, { signal: controller.signal, background: true });
-        if (!controller.signal.aborted && before === sequence.current) { setStatus(result); setError(false); }
-      } catch { if (!controller.signal.aborted && before === sequence.current) setError(true); }
+        if (!controller.signal.aborted && before === sequence.current) { setStatus(result); setError(undefined); }
+      } catch (reason) {
+        if (!controller.signal.aborted && before === sequence.current && !lostAccess(reason)) setError("botAddress.failed");
+      }
       finally { reading = false; }
     };
     const interval = setInterval(() => void refresh(), 30_000);
@@ -68,20 +80,20 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   async function update(method: "GET" | "PUT" | "DELETE", action?: Action) {
     if (pending.current) return;
     const reviewed = method === "DELETE" || (action && "routine" in action);
-    if (reviewed && !status?.assignment) { setError(true); return; }
+    if (reviewed && !status?.assignment) { setError("botAddress.failed"); return; }
     const body = reviewed ? { ...action, assignment: status?.assignment } : action;
     const controller = new AbortController();
     pending.current = controller;
     sequence.current++;
     setBusy(true);
-    setError(false);
+    setError(undefined);
     try {
       const result = await api<Status>(path, { method, ...(body && { body: JSON.stringify(body) }), signal: controller.signal });
       if (!controller.signal.aborted) {
         setStatus(result);
         if (method === "DELETE") { setAccepted(false); setProviderAccepted(false); }
       }
-    } catch { if (!controller.signal.aborted) setError(true); }
+    } catch (reason) { if (!controller.signal.aborted && !lostAccess(reason)) setError("botAddress.failed"); }
     finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
   }
   async function connect(fields: EmailConnectRequest | { provider: "agentmail"; domain: string; consent: typeof AGENTMAIL_CONSENT }) {
@@ -92,7 +104,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
     pending.current = controller;
     sequence.current++;
     setBusy(true);
-    setError(false);
+    setError(undefined);
     setClaimFailed(false);
     try {
       const result = await api<{ ok: true; value: Status } | { ok: false; needsServer?: boolean; signIn?: EmailSignInHint }>(path, {
@@ -105,7 +117,10 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
       }
       if (!controller.signal.aborted) { setStatus(result.value); setAccepted(false); setProviderAccepted(false); }
       return null;
-    } catch { if ("provider" in fields && !controller.signal.aborted) setClaimFailed(true); return refusal; }
+    } catch (reason) {
+      if (!controller.signal.aborted && !lostAccess(reason) && "provider" in fields) setClaimFailed(true);
+      return refusal;
+    }
     finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
   }
 
@@ -114,11 +129,11 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
     onToggle={() => {
       if (busy) return;
       if (!open) void update("GET");
-      setOpen(!open); setStatus(undefined); setAccepted(false); setProviderAccepted(false); setError(false); setClaimFailed(false);
+      setOpen(!open); setStatus(undefined); setAccepted(false); setProviderAccepted(false); setError(undefined); setClaimFailed(false);
     }}>
     {open && <div className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
       <p>{t("botAddress.scope", { bot: bot.name })}</p>
-      {error && <p role="alert">{t("botAddress.failed")}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {status && !status.allowed && <p>{t("botAddress.denied")}</p>}
       {status?.disconnected && status.allowed && <>
         <p>{t("botAddress.disconnected")}</p>
@@ -160,7 +175,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
         <p className="font-medium">{t("botAddress.managedManual")}</p>
         <fieldset className="min-w-0" disabled={!accepted || busy}><EmailConnectForm submit={connect} /></fieldset>
       </>}
-      {(status?.address || error) && <button type="button" disabled={busy} className="ui-button self-start"
+      {(status?.address || error === "botAddress.failed") && <button type="button" disabled={busy} className="ui-button self-start"
         onClick={() => void update("GET")}>{t("organization.refresh")}</button>}
     </div>}
   </SettingsFoldRow>;

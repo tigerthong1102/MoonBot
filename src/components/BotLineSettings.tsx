@@ -9,6 +9,12 @@ import { TextingPhoneField, defaultTextingPhoneDraft, textingPhoneNumber } from 
 import { IMessageTermsConsent } from "./IMessageLinkForm";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
+function accessNotice(error: unknown) {
+  if (!(error instanceof ApiError)) return;
+  if (error.status === 401) return t("cloudAccount.signInAgain");
+  if (error.status === 403 && error.body?.error !== "billing") return t("imessage.ownerOnly");
+}
+
 type Action = "pair" | "verify" | "review" | "start" | "stop" | "unlink";
 
 export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; name: string } }) {
@@ -52,12 +58,12 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
         const result = await api<LineState>(path, { signal: abort.signal, background: true });
         if (rev === seq.current && !abort.signal.aborted) {
           setState(result);
-          setNotice(previous => previous === t("imessage.ownerOnly") ? "" : previous);
+          setNotice(previous => previous === t("imessage.ownerOnly") || previous === t("cloudAccount.signInAgain") ? "" : previous);
         }
       } catch (error) {
         if (rev === seq.current && !abort.signal.aborted) {
           setState(undefined); clearSender();
-          setNotice(t(error instanceof ApiError && error.status === 403 ? "imessage.ownerOnly" : "line.failed"));
+          setNotice(accessNotice(error) ?? t("line.failed"));
         }
       } finally { reading = false; }
     }
@@ -86,8 +92,9 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     } catch (err) {
       if (controller.signal.aborted) return;
       const reason = err instanceof ApiError ? err.body?.error : undefined;
-      if (err instanceof ApiError && err.status === 403 && reason !== "billing") {
-        setState(undefined); clearSender(); setNotice(t("imessage.ownerOnly")); return;
+      const denied = accessNotice(err);
+      if (denied) {
+        setState(undefined); clearSender(); setNotice(denied); return;
       }
       setNotice(t(action === "verify" && reason === "awaiting_first_message" ? "line.awaitingFirst" :
         reason === "not_linked" ? "line.proofMissing" : reason === "model" ? "imessage.model" :

@@ -111,6 +111,30 @@ it.each(["desktop_owner_required", "unavailable"])("explains a denied hosted ses
   } finally { await act(async () => root.unmount()); }
 });
 
+it.each([401, 403])("clears the hosted pairing and consent after a rejected verification (%s)", async status => {
+  const host = document.createElement("div"), root = createRoot(host);
+  const posted: string[] = [];
+  vi.mocked(api).mockReset().mockImplementation(async (_, init) => {
+    if (init?.body) {
+      posted.push(JSON.parse(String(init.body)).action);
+      throw new ApiError("Private diagnostic", status, { error: "unavailable" });
+    }
+    return { configured: true, number: "+12025550101", kind: "shared",
+      pairing: { peer: "owner@example.test", phrase: "SB-123456789", expires: Date.now() + 60000 } };
+  });
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "b", threadId: "t", name: "Test" } })));
+    await act(async () => host.querySelector("button")!.click());
+    for (const box of host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) await act(async () => box.click());
+    const verify = [...host.querySelectorAll("button")].find(b => b.textContent === "Verify my message")!;
+    await act(async () => verify.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(status === 401 ? "Sign in again" : "Only the bot owner");
+    expect(host.textContent).not.toMatch(/Private diagnostic|owner@example|12025550101|SB-123456789/);
+    expect(host.querySelector("section input, section button, section svg, section a")).toBeNull();
+    expect(posted).toEqual(["verify"]);
+  } finally { await act(async () => root.unmount()); }
+});
+
 it.each([
   ["awaiting_first_message", "Send & Receive"],
   ["not_linked", "Delivered in Messages"],

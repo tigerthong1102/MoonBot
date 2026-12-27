@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { activeLocale, loadLocale, setLocale, t } from "@/lib/i18n";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { AGENTMAIL_CONSENT } from "../../shared/email";
 import { BotAddressSettings } from "./BotAddressSettings";
@@ -83,6 +83,49 @@ it.each(["en", "vi"])("keeps %s sign-in guidance inside the dedicated mailbox fl
     await act(async () => root.unmount());
     host.remove();
     setLocale(oldLocale);
+  }
+});
+
+it("removes the dedicated mailbox and QR when a refresh loses owner access", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  const address = "owner@example.test";
+  vi.mocked(api).mockResolvedValueOnce({ allowed: true, sending: true, address, routines: [] })
+    .mockRejectedValueOnce(new ApiError("Private diagnostic", 403, { error: "bot_address_unavailable" }));
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "b", name: "Mai" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.textContent).toContain(address);
+    expect(host.querySelector("svg[width='144']")).not.toBeNull();
+    const refresh = [...host.querySelectorAll("button")].find(button => button.textContent === t("organization.refresh"))!;
+    await act(async () => refresh.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t("imessage.ownerOnly"));
+    expect(host.textContent).not.toContain(address);
+    expect(host.textContent).not.toContain("Private diagnostic");
+    expect(host.querySelector("svg[width='144'], input, a")).toBeNull();
+    expect(host.querySelectorAll("button")).toHaveLength(1);
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "GET"]);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it("clears the form and distinguishes a revoked email grant from a non-owner session", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  vi.mocked(api).mockResolvedValueOnce({ allowed: true, routines: [] })
+    .mockRejectedValueOnce(new ApiError("Private diagnostic", 403, { error: "bot_email_permission_required" }));
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "b", name: "Mai" } })));
+    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    await submitMailbox(host.querySelector("fieldset")!, "owner@example.test");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t("botAddress.denied"));
+    expect(host.textContent).not.toContain(t("imessage.ownerOnly"));
+    expect(host.querySelector("input, fieldset, a")).toBeNull();
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "POST"]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });
 

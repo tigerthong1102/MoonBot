@@ -142,12 +142,21 @@ export function drawStatement(root,r,request,files,query="") {
       select(requested>r.today.slice(0,7)?r.today.slice(0,7):requested,r.book);
     });
   }else if (mode!=="all") {
-    const input=add(add(filters,"label",tr("Chọn kỳ","Select period")),"input");
+    const label=add(filters,"label",tr("Chọn kỳ","Select period"));
+    const control=mode==="day"?add(label,"span",undefined,"zalo-day"):label;
+    const input=add(control,"input");
     input.type=mode==="day"?"date":"number";
     input.setAttribute("aria-label",tr("Chọn kỳ báo cáo","Reporting period"));
     input.max=r.today.slice(0,r.period.length);input.min="2000-01-01".slice(0,r.period.length);
     input.value=r.period;input.required=true;
     if(mode==="year") input.inputMode="numeric";
+    else{
+      // A touch device can render the native date in a different language from the app.
+      const display=add(control,"span");
+      display.setAttribute("aria-hidden","true");
+      const show=()=>{display.textContent=tr(input.value.split("-").reverse().join("/"),input.value);};
+      input.oninput=show;show();
+    }
     input.onchange=()=>{if(input.reportValidity() && input.value!==r.period) select(input.value,r.book);};
   }
   choice(filters,tr("Cửa hàng","Shop"),[["",tr("Tất cả cửa hàng","All shops")],...r.sources.map(a=>[a.book,a.name+" · "+shopLabel(a.slot)+" · "+a.book.slice(0,6)])],r.book || "",id=>select(r.period,id || undefined));

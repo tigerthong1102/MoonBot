@@ -23,8 +23,12 @@ and an OA grant have separate authorization flows.
   session. Electron uses the signed account partition on the local client.
   The Vite plugin packages the scripts, export workers and fonts locally.
   Native iOS and Android clients need their own qualified releases.
-- Each StartupBot account has one bot slot here. A global directory guards
-  bot ownership. A separate object holds each merchant's orders and books.
+- A verified StartupBot owner can connect up to eight official bots from
+  Operations overview. The original main slot stays intact. A global directory
+  guards bot ownership. Each owner's object separates encrypted channels,
+  message destinations, consent, outboxes, limits, order numbers and books by
+  bot. Reports sum the owner's books, including disconnected accounts.
+  A message to a personal Zalo contact does not grant a bot contact permission.
   Changing a bot must never replace a webhook managed by someone else.
 - Initial enrollment allows 12 sends per rolling 24 hours. The merchant can
   approve another cap up to 1,000 at enrollment. Two outbound sends per

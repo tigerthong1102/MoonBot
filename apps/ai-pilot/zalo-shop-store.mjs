@@ -94,9 +94,9 @@ export function shopStore(ledger,key,clock,slot,books) {
       .run(row.owner,row.thread,randomUUID(),prompt,answer,stamp);
     db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(stamp,row.owner,row.thread);
   }
-  function enqueue(row,orderId,role,recipient,text,paymentRef,english=false,expires=0) {
+  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false) {
     const id=randomUUID();
-    if(role==="customer" && text.length+automaticLabel.length<=2000)text=(english?"[Automated] ":automaticLabel)+text;
+    if(role==="customer" && !authored && text.length+automaticLabel.length<=2000)text+=automaticLabel;
     const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,expires}));
     const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
     const chat=sender?JSON.parse(sender)[1]:recipient;

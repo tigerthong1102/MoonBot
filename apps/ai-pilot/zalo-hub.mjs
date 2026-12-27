@@ -16,7 +16,7 @@ export function createShop(options) {
     if (typeof slot!=="string" || !/^[a-z][a-z0-9_-]{0,39}$/.test(slot) || (config.botId && bots.has(config.botId)))
       throw Error("Invalid shop binding");
     if (config.botId) bots.add(config.botId);
-    if (!channels.has(slot)) channels.set(slot,createChannel({...options,slot,books}));
+    if (!channels.has(slot)) channels.set(slot,createChannel({...options,slot,books,http:options.httpForSlot?.(slot)??options.http}));
   }
   if (selfServiceLimit!==undefined) {
     if (channels.has("self") || !Number.isSafeInteger(selfServiceLimit) || selfServiceLimit<1 || selfServiceLimit>10000)
@@ -26,9 +26,23 @@ export function createShop(options) {
   const layout=layouts(options,channels);
   const available=owner=>[...channels.entries()].filter(([,channel])=>channel.enabled(owner));
   const enabled=owner=>available(owner).length>0;
+  const picker=settings.zaloShop.accountPicker;
+  const linked=owner=>db.prepare("SELECT slot,thread FROM zalo_shops WHERE owner=?").all(owner);
+  const vacant=(owner,rows)=>available(owner).find(([slot])=>!rows.some(a=>a.slot===slot))?.[0];
+  async function attention(owner,session,b,authorize,rows){
+    const items=[];
+    for(const row of rows){
+      const channel=channels.get(row.slot);
+      if(channel?.enabled(owner))items.push(await channel.execute(owner,session,b,authorize));
+    }
+    const count=items.reduce((n,item)=>n+(item.count??0),0);
+    const first=["payment","refund","order","question"].map(kind=>items.find(item=>item.kind===kind)).find(Boolean);
+    return items.length?{...(first??items[0]),count}:{connected:false};
+  }
   function overview(owner) {
     const {totals,accounts:history}=books.report(owner,"all","summary");
-    const accounts=available(owner).map(([slot,channel])=>{
+    const rows=picker?linked(owner):[];
+    const accounts=available(owner).filter(([slot])=>!picker||rows.some(a=>a.slot===slot)).map(([slot,channel])=>{
       const row=channel.current(owner);
       const config=shops.find(c=>c.owner===owner && (c.slot ?? "main")===slot);
       const base={channel:"Zalo",slot,label:config ? (config.label || slot) : "Của tôi"};
@@ -37,10 +51,11 @@ export function createShop(options) {
       const q=db.prepare("SELECT status,count(*) n FROM zalo_shop_outbox WHERE endpoint=? GROUP BY status").all(row.endpoint);
       const queue=Object.fromEntries(q.map(x=>[x.status,x.n]));
       const last=db.prepare("SELECT id,created,answer FROM mobile_turns WHERE owner=? AND thread=? AND state='zalo_shop' ORDER BY created DESC LIMIT 1").get(owner,row.thread);
-      return {...base,phase:row.phase,inboxOnly:!book.shop.automatic,thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
+      const messages=picker?channel.unanswered(row):0;
+      return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
-    return {phase:"overview",totals,accounts};
+    return {phase:"overview",totals,accounts,...(picker?{addSlot:vacant(owner,rows)}:{})};
   }
   function report(owner,b) {
     const r=books.report(owner,b.period,"full",b.book);
@@ -78,11 +93,11 @@ export function createShop(options) {
   }
   return {
     enabled,
-    answer(owner,period) {
+    answer(owner,period,english=false) {
       if(!enabled(owner)) deny();
       ledger.requireOpen(owner);
-      if(period==="invalid") return "Ngày chưa hợp lệ. Hãy chọn một ngày, tháng hoặc năm đã bắt đầu.";
-      return financeText(books.report(owner,period,"summary"));
+      if(period==="invalid") return english?"Choose a valid day, month or year that has already started.":"Ngày chưa hợp lệ. Hãy chọn một ngày, tháng hoặc năm đã bắt đầu.";
+      return financeText(books.report(owner,period,"summary"),english);
     },
     capability(owner) {
       const permitted=available(owner);
@@ -119,12 +134,24 @@ export function createShop(options) {
         options.changed(owner);
         return next;
       }
-      if (b.action==="overview" || (!b.slot && permitted.length>1 && b.action==="sync")) return overview(owner);
-      const slot=b.slot ?? (permitted.length===1?permitted[0][0]:undefined);
+      if (b.action==="overview") return overview(owner);
+      const rows=picker?linked(owner):[];
+      if (picker && !b.slot && b.action==="attention")return attention(owner,session,b,authorize,rows);
+      let slot=b.slot;
+      if(!slot && picker){
+        if(b.thread){
+          slot=rows.find(row=>row.thread===b.thread)?.slot;
+          if(!slot)throw new Fault(409,"shop_changed");
+        }else if(rows.length<2)slot=rows[0]?.slot??"main";
+      }
+      if(!slot && permitted.length>1 && b.action==="sync")return overview(owner);
+      slot??=permitted.length===1?permitted[0][0]:undefined;
       const channel=channels.get(slot);
       if (!channel?.enabled(owner)) deny();
       if (b.action==="audit") return audit(owner,channel.current(owner),b);
-      return channel.execute(owner,session,b,authorize);
+      const result=await channel.execute(owner,session,b,authorize);
+      if(picker && result.phase==="active" && !result.unchanged)result.addSlot=vacant(owner,linked(owner));
+      return result;
     },
     webhook(req,path,json) {
       const endpoint=/^\/hooks\/zalo-shop\/([\w-]{32})$/.exec(path)?.[1];

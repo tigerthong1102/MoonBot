@@ -212,3 +212,51 @@ it("redacts contact details on upgrade without changing timestamps, receipts or 
   await f.reopen();
   expect((await command("sync")).revision).toBe(revision);
 },60000);
+
+it("keeps customer orders, duplicate webhooks, phone slip previews, collection, reports and export off the model",async()=>{
+  const {f,bot,command,cookie,hook,event,rawEvent}=await fixture();
+  expect((await hook(rawEvent("visitor","Hello",{date:++now}))).status).toBe(200);
+  await vi.waitFor(()=>expect(bot.sent[0]?.text).toMatch(/^The shop uses .*I agree.* 🤖$/u));
+  const menu=event("buyer","Menu",{date:++now});
+  for(let i=0;i<10;i++)expect((await hook(menu)).status).toBe(200);
+  await vi.waitFor(()=>expect(bot.sent.filter(x=>x.chat_id==="room-buyer")).toHaveLength(1));
+  expect(bot.sent.at(-1).text).toMatch(/45.000.*🤖/su);
+  const sale=await complete();
+  for(let i=0;i<10;i++)expect((await command("sync")).orders).toHaveLength(1);
+  await vi.waitFor(async()=>expect((await command("sync")).queue.pending??0).toBe(0));
+  const count=bot.sent.length;
+  for(const [prompt,link] of [
+    ["Ken ơi, hôm nay Zalo bán được bao nhiêu, còn nợ bao nhiêu?","#zalo-books-2025-12-31"],
+    ["How much have I collected on Zalo this month?","#zalo-books-2025-12"],
+    ["Gửi phiếu DH001 cho bếp","#zalo-slip-DH001-kitchen"],
+    ["Share Zalo slip DH001 to customer","#zalo-slip-DH001-customer"],
+  ]){
+    const language=/^(How|Share)/.test(prompt)?"en":"vi";
+    const res=await f.call("/send",cookie,{id:crypto.randomUUID(),thread:crypto.randomUUID(),account:"alice",prompt,language,save:true});
+    const result=await res.text();
+    expect(result,prompt).toContain(link);
+    if(language==="en")expect(result).not.toMatch(/đơn|khách|trong kỳ|đã thu/i);
+    if(link.includes("books"))expect(result).toContain(language==="en"?"Closing receivables 90,000":"Còn phải thu cuối kỳ 90.000");
+  }
+  expect(bot.sent).toHaveLength(count);
+  await command("newShift",{shop:test.shop,consent:true,carryDebt:true},sale);
+  const [{book,orders}]=(await command("statement",{period:"all"})).accounts;
+  const paid=await command("collect",{book,id:"DH001",version:orders[0].version,amount:35000,period:"all",consent:true});
+  expect(paid.totals).toMatchObject({gross:90000,received:35000,unsettled:55000});
+  const report=await command("report",{period:"all"});
+  expect(X.read(exportLedger(X,report,"xlsx"),{type:"array"}).SheetNames).toContain("Doi soat");
+  expect(f.generations).toEqual([]);
+},60000);
+
+it("answers one accounting period only, without mistaking instructions for lookups",()=>{
+  for(const [question,period] of [
+    ["Ken ơi, Zalo hôm nay bán được bao nhiêu, đã thu bao nhiêu và còn nợ bao nhiêu?","2025-12-31"],
+    ["Zalo tháng trước thu về bao nhiêu tiền?","2025-11"],
+    ["Hôm qua khách còn nợ bao nhiêu trên Zalo?","2025-12-30"],
+    ["Zalo doanh thu tháng này","2025-12"],
+    ["How much did I sell on Zalo last year?","2024"],
+  ])expect(zaloFinanceCommand(question,now)?.period,question).toBe(period);
+  for(const q of ["Hôm nay bán được bao nhiêu, nhắn khách đòi nợ","Zalo hôm qua và hôm nay thu được bao nhiêu",
+    "How much did I sell on Zalo today and send it to Mai?","Hôm nay thu về bao nhiêu Zalo rồi chuyển hết cho bếp"])
+    expect(zaloFinanceCommand(q,now),q).toBeUndefined();
+});

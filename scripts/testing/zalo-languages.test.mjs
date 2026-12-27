@@ -95,6 +95,18 @@ it.each(["vi","en"])("keeps the order, editor, shift and report in one language 
     expect(report).toMatch(/[Tt]háng 12/u);
     expect(report).not.toMatch(/Closing balance|December|Unpaid|Payment due/);
   }
+  const select=vi.fn();
+  root.replaceChildren();
+  drawStatement(root,{period:"2026-12-26",today:"2026-12-26",accounts:[],sources:[],totals},select,()=>{});
+  const field=root.querySelector(".zalo-day input");
+  const label=root.querySelector(".zalo-day span");
+  expect(label.textContent).toBe(language==="en"?"2026-12-26":"26/12/2026");
+  expect(field.max).toBe("2026-12-26");
+  field.value="2026-12-24";
+  field.dispatchEvent(new Event("input"));
+  expect(label.textContent).toBe(language==="en"?"2026-12-24":"24/12/2026");
+  field.dispatchEvent(new Event("change"));
+  expect(select).toHaveBeenCalledWith("statement",{period:"2026-12-24",book:undefined});
 });
 
 it.each(["vi","en"])("keeps inbox alerts localized and sends only a versioned explicit reply · %s",async language=>{

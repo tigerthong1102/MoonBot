@@ -27,23 +27,28 @@ export function drawOverview(root,state,request) {
   const main=add(root,"div",""),side=add(root,"div",""),t=state.totals;
   const orders=state.accounts.reduce((n,a)=>n+(a.open||0),0);
   const reviews=state.accounts.reduce((n,a)=>n+(a.review||0),0);
-  add(main,"button",tr("Doanh thu và công nợ","Sales and receivables"),()=>request("statement",{period:"month"})).classList.add("primary");
+  const actionsTop=add(main,"div","");
+  actionsTop.className="controls zalo-accounts";
+  add(actionsTop,"button",tr("Doanh thu và công nợ","Sales and receivables"),()=>request("statement",{period:"month"})).classList.add("primary");
+  if(state.addSlot)add(actionsTop,"button",tr("＋ Thêm tài khoản Zalo","＋ Add Zalo account"),()=>request("sync",{slot:state.addSlot,thread:undefined,revision:undefined}));
   add(main,"h3",state.accounts.length+tr(" tài khoản · "," accounts · ")+orders+tr(" đơn đang xử lý"," open orders"));
-  const severity=a=>a.queue?.unknown || a.phase==="repair"?3:a.review?2:a.open?1:0;
+  const severity=a=>a.queue?.unknown || a.phase==="repair"?3:a.review||a.messages?2:a.open?1:0;
   for(const a of state.accounts.slice().sort((a,b)=>severity(b)-severity(a))) {
     const card=add(main,"article","");
     const target={slot:a.slot,thread:a.thread};
     add(card,"strong",a.channel+" · "+shopLabel(a.slot==="self"?"self":a.label)+(a.name && a.name!==a.label?" · "+a.name:""));
     add(card,"p",actors[a.assistant]+" · "+(a.phase==="active"?(a.inboxOnly?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):phase[a.phase])+(a.bot?" · Bot "+a.bot:""));
     if (a.summary) {
+      if(a.messages)add(card,"strong",tr("Cuộc trò chuyện cần trả lời","Conversations awaiting a reply")+" · "+a.messages);
       if (a.queue.unknown) add(card,"p",tr("Đã ngừng gửi. Cần đối chiếu biên nhận.","Sending paused. Check receipts first.")).className="danger";
       add(card,"p",a.open+tr(" đơn đang xử lý · "," open orders · ")+a.review+tr(" cần duyệt · "," to review · ")+((a.queue.pending||0)+(a.queue.deferred||0))+tr(" tin chờ"," pending messages"));
       add(card,"p",tr("Đã thu ","Received ")+money(a.summary.verified)+tr(" · Chờ thu "," · Pending ")+money(a.summary.unsettled));
-      if (a.last) add(card,"small",time(a.last.created)+" · "+a.last.answer.split("\n")[0].slice(0,120));
+      if (a.last) add(card,"small",tr("Hoạt động gần nhất","Last activity")+" · "+time(a.last.created));
     }
     const actions=add(card,"div","");
-    actions.className="controls";
-    add(actions,"button",a.phase==="off"?tr("＋ Kết nối Zalo","＋ Connect Zalo"):a.inboxOnly?tr("Quản lý tin nhắn","Manage messages"):tr("Quản lý đơn","Manage orders"),()=>request("sync",target)).classList.add("primary");
+    actions.className="controls zalo-accounts";
+    if(a.messages && !a.inboxOnly)add(actions,"button",tr("Trả lời khách","Reply to customers"),()=>request("sync",{...target,showInbox:true})).classList.add("primary");
+    add(actions,"button",a.phase==="off"?tr("＋ Kết nối Zalo","＋ Connect Zalo"):a.inboxOnly?tr("Quản lý tin nhắn","Manage messages"):tr("Quản lý đơn","Manage orders"),()=>request("sync",target)).classList.toggle("primary",!a.messages||a.inboxOnly);
     if (a.thread) {
       add(actions,"button",tr("Nhật ký","Activity"),()=>request("audit",target));
       const link=add(actions,"a",tr("Mở bằng chứng","View evidence"));
@@ -69,7 +74,9 @@ export function drawOverview(root,state,request) {
   if (reviews) add(side,"p",tr("Duyệt ","Review ")+reviews+tr(" đơn có yêu cầu riêng hoặc thông tin chưa rõ."," orders with changes or missing details."));
   if (t.refund) add(side,"p",tr("Kiểm tra hoàn tiền ","Check the refund of ")+money(t.refund)+tr(" cho đơn đã hủy."," for cancelled orders."));
   if (t.unsettled) add(side,"p",tr("Đối soát ","Check payment ")+money(t.unsettled)+tr(" trên các đơn đã giao."," on delivered orders."));
-  if (!checks && !reviews && !t.refund && !t.unsettled) add(side,"p",tr("Chưa có ngoại lệ cần bạn duyệt.","Nothing needs your approval right now."));
+  const messages=state.accounts.reduce((n,a)=>n+(a.messages||0),0);
+  if(messages)add(side,"p",tr("Cuộc trò chuyện cần trả lời","Conversations awaiting a reply")+" · "+messages);
+  if (!checks && !reviews && !messages && !t.refund && !t.unsettled) add(side,"p",tr("Chưa có ngoại lệ cần bạn duyệt.","Nothing needs your approval right now."));
   actionIcon(add(side,"button",tr("Làm mới","Refresh"),()=>request("overview")),"refresh");
 }
 export function drawAudit(root,s,request) {

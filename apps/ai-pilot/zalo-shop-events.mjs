@@ -38,7 +38,7 @@ export function shopEvents(store,clock,desk=false) {
       const label=n.to==="customer" ? "Khách" : roleName[n.to];
       if (recipient && n.text.length+(n.to==="customer"?automaticLabel.length:0)<=2000) {
         const paymentRef=n.to==="customer" && o.phase==="done" && !o.hold ? row.data.payment?.id : undefined;
-        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef,false,contactDeadline(row,o.sender));
+        store.enqueue(row,o.id,n.to,recipient,n.text,paymentRef,contactDeadline(row,o.sender));
         messages.push(label+" · Đã xếp gửi");
       } else messages.push(label+" · Cần chuyển thủ công");
     }
@@ -93,7 +93,7 @@ export function shopEvents(store,clock,desk=false) {
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
     const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
     if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
-      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,false,contactDeadline(row,customer));
+      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,contactDeadline(row,customer));
       store.publish(row,"Khách hỏi thông tin",info.length+automaticLabel.length<=2000 ? "Đã xếp gửi phản hồi." : "Cần rút gọn bảng hàng");
       store.save(row);return true;
     }
@@ -120,7 +120,7 @@ export function shopEvents(store,clock,desk=false) {
       const message=o.paymentReview
         ? (english?"I’ve asked the shop to verify the payment. It has not been confirmed.":"Mình đã chuyển chủ cửa hàng đối soát. Khoản thanh toán chưa được xác nhận.")
         : (english?"I’ve asked the shop to check your request.":"Mình đã chuyển yêu cầu cho chủ cửa hàng kiểm tra.");
-      store.enqueue(row,"-","customer",e.conversationId,message,undefined,english,contactDeadline(row,customer));
+      store.enqueue(row,"-","customer",e.conversationId,message,undefined,contactDeadline(row,customer));
     }
     emit(row,o,n,"Khách · "+o.id);
     return true;

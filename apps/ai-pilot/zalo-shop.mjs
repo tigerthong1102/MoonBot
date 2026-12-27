@@ -337,7 +337,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     const row=db.prepare("SELECT thread FROM zalo_shops WHERE owner=? AND slot=?").get(owner,slot);
     return {zaloShop:true,...(row?{zaloThread:row.thread}:{})};
   }
-  return {enabled,capability,execute,webhook,tick,current,paid(row,order,amount) {
+  return {enabled,capability,execute,webhook,tick,current,unanswered:row=>store.inbox.attention(row)?.n??0,paid(row,order,amount) {
     store.publish(row,"Thu công nợ · "+order.id,"Đã ghi nhận thêm "+amount.toLocaleString("vi-VN")+" ₫.");
     store.save(row);
   },shutdown(){stopped=true;ingress.shutdown();delivery.shutdown();for (const owner of pending.keys()) clear(owner);}};

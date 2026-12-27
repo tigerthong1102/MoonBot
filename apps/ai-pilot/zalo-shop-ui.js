@@ -293,7 +293,8 @@ export function installZaloShop({el,api,owner}) {
     try {
       const send=async body=>(await api("zalo-shop",body,task.signal)).json();
       const cursor=background && deferred?deferred:state;
-      let next=await send({action,slot:cursor?.slot,thread:cursor?.thread,revision:cursor?.revision,ticketPage:cursor?.ticketPage,...extra});
+      const {showInbox,...fields}=extra;
+      let next=await send({action,slot:cursor?.slot,thread:cursor?.thread,revision:cursor?.revision,ticketPage:cursor?.ticketPage,...fields});
       if (!current()) return;
       if (action==="sync" && (!state || state.phase==="overview") && next.phase==="off" && next.method==="managed")
         next=await send({action:"begin",slot:next.slot});
@@ -323,7 +324,7 @@ export function installZaloShop({el,api,owner}) {
         announce(tr("Có cập nhật · ","Updated · ")+open+tr(" đơn đang xử lý · "," open orders · ")+next.orders.filter(o=>o.hold).length+tr(" cần duyệt. Đóng mục đang xem để cập nhật."," need review. Close this section to refresh."));
         return;
       }
-      if (next.slot!==state?.slot || next.phase==="overview") {search="";filter="work";limit=20;}
+      if (next.slot!==state?.slot || next.phase==="overview") {conversations=showInbox===true;search="";filter="work";limit=20;}
       if (background && next.phase==="overview" && (editing() || JSON.stringify(next)===JSON.stringify(state))) return;
       apply(next);
     } catch (error) {
@@ -414,6 +415,7 @@ export function installZaloShop({el,api,owner}) {
     const inbox=s.shop?.automatic===false;
     el("zaloTitle").textContent=(s.canManage!==undefined&&/^bot\.[a-z0-9_-]+$/i.test(s.name)?"StartupBot":s.name)+" · "+(s.phase==="active"?(inbox?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):s.phase==="paused"?tr("Đã tạm dừng","Paused"):tr("Cần kiểm tra kết nối","Check connection"));
     const main=node(content,"div"),right=node(content,"div");
+    if(s.addSlot)button(right,tr("＋ Thêm tài khoản Zalo","＋ Add Zalo account"),()=>request("sync",{slot:s.addSlot,thread:undefined,revision:undefined,ticketPage:undefined}));
     if (s.held) {
       node(right,"p",s.held.orderId+tr(" · Chưa rõ "," · Delivery to ")+people[s.held.role].toLowerCase()+tr(" đã nhận tin chưa. Đã dừng gửi. Hãy đối chiếu trước."," is unconfirmed. Sending paused for review."),"danger");
       for (const [verdict,title] of [["received",tr("Đã kiểm tra, bên nhận có tin","I verified the message arrived")],["cancel",tr("Hủy các tin chờ của đơn này","Cancel pending messages for this order")]])
@@ -569,9 +571,9 @@ export function installZaloShop({el,api,owner}) {
     if(s.phase==="disconnecting")button(remove,tr("Chỉ gỡ tại đây và xóa mã bot","Remove local access and erase token"),()=>request("disconnect",{consent:true,localOnly:true}),"danger");
     panel.scrollTop=previous;
   }
-  function open(proof,format,explicit=false,period) {
+  function open(proof,format,explicit=false,period,review) {
     if (!enabled || !owner() || panel.open) return;
-    reset();panel.showModal();
+    reset();focusItem=review;panel.showModal();
     if (period==="invalid") {announce(warnings.invalid_period);return;}
     if (period || format) {
       const epoch=version,who=owner();
@@ -584,7 +586,7 @@ export function installZaloShop({el,api,owner}) {
         if (explicit) target.click();
       });
     } else if (typeof proof==="string") void request("overview",{proof});
-    else void request("sync");
+    else void request("sync",review?{thread:review.thread}:{});
   }
   launch.onclick=open;
   return {
@@ -612,8 +614,7 @@ export function installZaloShop({el,api,owner}) {
     },
     review(item){
       if(!enabled || panel.open)return;
-      open();
-      focusItem=item;
+      open(undefined,undefined,false,undefined,item);
     },
     command(text) {
       const intent=slipRequest(text);

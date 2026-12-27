@@ -110,7 +110,7 @@ export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=
   item.messages.push({from:"customer",text,at:e.timestamp});
   if(automatic&&(!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
     const reply=acknowledgement(category,text,english);
-    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,english,contactDeadline(row,customer));
+    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer));
     item.messages.push({from:"ken",text:reply,at:now});
   }
   item.messages=item.messages.slice(-24);
@@ -130,7 +130,7 @@ export function updateTicket(store,row,b,now){
     const text=typeof b.text==="string"?b.text.trim():"";
     if(b.consent!==true||!text||text.length>1500||item.state==="closed"||store.unsettledSend(row,item.id))throw new Fault(409,"shop_changed");
     const chat=JSON.parse(item.customer)[1];
-    store.enqueue(row,item.id,"customer",chat,text,undefined,englishRequest(text),grant.expires);
+    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true);
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);
     item.state="waiting";

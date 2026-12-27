@@ -30,7 +30,7 @@ it("routes replies only to the consenting customer and rejects stale device acti
   expect(r.tickets).toHaveLength(2);
   expect(JSON.stringify(r.tickets)).not.toContain("alice1");
   expect(bot.sent.find(e=>e.chat_id==="room-alice1").text).toContain("chưa xác nhận");
-  expect(bot.sent.find(e=>e.chat_id==="room-bob2").text).toMatch(/^\[Automated\] What date/);
+  expect(bot.sent.find(e=>e.chat_id==="room-bob2").text).toMatch(/^What date/);
   expect(r.orders).toHaveLength(0);
   expect((await command("report",{period:"all"})).totals.gross).toBe(0);
   const work={action:"ticketState",state:"working",...scope(r,t)};
@@ -41,7 +41,7 @@ it("routes replies only to the consenting customer and rejects stale device acti
   expect((await call(send)).status).toBe(409);
   expect((await call({...send,consent:true})).status).toBe(200);
   await vi.waitFor(()=>expect(bot.sent).toHaveLength(3));
-  expect(bot.sent.at(-1).chat_id).toBe("room-alice1");
+  expect(bot.sent.at(-1)).toMatchObject({chat_id:"room-alice1",text:send.text});
   expect((await call({...send,consent:true})).status).toBe(409);
   await hook(rawEvent("alice1","Dừng bot"));
   expect((await command("sync")).ticketTotal).toBe(1);
@@ -51,7 +51,7 @@ it("routes replies only to the consenting customer and rejects stale device acti
 it("opens a manual inbox without auto-sending and preserves its encrypted conversations across restarts",async()=>{
   const {command,bot,hook,event,rawEvent,f}=await open("manual");
   await hook(rawEvent("guest","Hello"));
-  await vi.waitFor(()=>expect(bot.sent[0]?.text).toMatch(/^\[Automated\] Hi/));
+  await vi.waitFor(()=>expect(bot.sent[0]?.text).toMatch(/^Hi/));
   expect((await command("sync")).ticketTotal).toBe(0);
   await hook(rawEvent("guest","I agree"));
   await vi.waitFor(()=>expect(bot.sent).toHaveLength(2));
@@ -154,14 +154,14 @@ it("uses details the customer already supplied without inventing a price, bookin
     ["Mình hỏi báo giá in 35 áo đồng phục, 20 áo M và 15 áo L. Cho mình hỏi giá và thời gian làm, chưa đặt hàng, chưa thanh toán.","price",/chủ cửa hàng.*báo giá/i],
     ["Mình muốn hẹn tư vấn thiết kế vào 14 giờ ngày 30/12/2026. Mình chỉ hỏi xem có lịch trống không, chưa chốt nhé.","booking",/kiểm tra.*lịch.*chưa.*xác nhận/i],
     ["Báo giá năm bộ đồng phục","price",/chủ cửa hàng.*báo giá/i],
-    ["Quote for 40 boxes","price",/^\[Automated\].*quote/i],
+    ["Quote for 40 boxes","price",/^.*quote/i],
     ["Xin báo giá áo thun","price",/số lượng/i],
     ["Báo giá giúp mình","price",/sản phẩm.*số lượng/i],
     ["Tôi muốn đặt lịch cắt tóc lúc 9h30","booking",/ngày nào/i],
     ["Mai còn lịch trống không?","booking",/mấy giờ/i],
     ["Tôi đã chuyển khoản rồi, xin báo giá thêm 2 bộ","payment",/chưa xác nhận tiền/i],
-    ["Can I get a quote for 25 shirts? I haven't paid yet.","price",/^\[Automated\].*owner.*quote/i],
-    ["Can I book a consultation tomorrow at 3 pm?","booking",/^\[Automated\].*availability.*not confirmed/i],
+    ["Can I get a quote for 25 shirts? I haven't paid yet.","price",/^.*owner.*quote/i],
+    ["Can I book a consultation tomorrow at 3 pm?","booking",/^.*availability.*not confirmed/i],
     ["Is there an appointment on Friday?","booking",/What time/],
     ["Please book a table at 18:45","booking",/Which date/],
     ["Can you quote for printed menus?","price",/quantity/i],
@@ -175,6 +175,8 @@ it("uses details the customer already supplied without inventing a price, bookin
     const item=tickets.find(t=>t.messages.some(m=>m.text===input));
     expect.soft(item?.topic,input).toBe(category);
     expect.soft(reply,input).toMatch(expected);
+    expect.soft(reply).not.toMatch(/Bot tự động|\[Automated\]/);
+    expect.soft(reply).toMatch(/ 🤖$/u);
     if(i<2)expect.soft(reply).not.toMatch(/số lượng|ngày nào|mấy giờ|đã xác nhận|₫/i);
   }
   expect(bot.sent).toHaveLength(cases.length);

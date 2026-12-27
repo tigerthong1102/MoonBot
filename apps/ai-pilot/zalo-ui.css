@@ -17,6 +17,14 @@
 #zaloPanel .zalo-dates{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
 #zaloPanel .zalo-dates label{display:block;flex:1 1 14rem;min-width:0;font-size:var(--zalo-text);color:var(--color-ink-secondary)}
 #zaloPanel .zalo-dates label:last-child{flex-grow:1.618}
+#zaloPanel .zalo-day>span{display:none}
+@media(pointer:coarse){
+  #zaloPanel .zalo-day{display:block;position:relative;margin-top:5px}
+  #zaloPanel .zalo-day>span{display:flex;align-items:center;justify-content:space-between;min-height:48px;box-sizing:border-box;padding-inline:10px;border:1px solid var(--color-hairline);border-radius:12px;background:var(--color-control);color:var(--color-ink)}
+  #zaloPanel .zalo-day>span::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-inline-end:3px}
+  #zaloPanel .zalo-day:focus-within{outline:2px solid currentColor;outline-offset:2px;border-radius:12px}
+  #zaloPanel .zalo-dates .zalo-day>input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+}
 #zaloPanel :is(input,select,textarea){font-size:var(--zalo-text);min-width:0;max-width:100%;color:var(--color-ink)}
 #zaloPanel .zalo-figures{display:flex;gap:13px;flex-wrap:wrap;margin-block:13px}
 #zaloPanel .zalo-figures>div{flex:1 1 auto}
@@ -171,3 +179,6 @@
 #zaloPanel #zaloContent :is(details[open]>.zalo-action,.zalo-action:hover){background:var(--color-control)}
 #zaloPanel #zaloContent .zalo-ticket-options>details>summary.zalo-action{padding:0}
 #zaloPanel #zaloContent .zalo-action svg{pointer-events:none}
+#zaloPanel #zaloContent .zalo-accounts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 13px}
+#zaloPanel #zaloContent .zalo-accounts>:is(button,a){box-sizing:border-box;flex:1 1 auto;margin:0;font:inherit;font-weight:500;min-height:44px;justify-content:center;align-items:center;text-align:center}
+#zaloPanel #zaloContent .zalo-accounts>a{display:inline-flex;text-decoration:none}

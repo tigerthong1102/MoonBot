@@ -1,3 +1,5 @@
+import teamText from "./referral-team.json";
+import { manageKey, manageStaff, referralAccess, referralTotals } from "./referral-access";
 import { Buffer } from "node:buffer";
 import { invitationQR } from "./invite-qr";
 import { referralAmounts } from "../../shared/friend-invites/currency.mjs";
@@ -64,7 +66,7 @@ async function billing(env: InviteEnv, code: string, members: string[]) {
   } catch { return null; }
 }
 
-async function directory(db: D1Database, offset: number) {
+async function directory(db: D1Database, offset: number, role: "admin" | "owner", edition:object) {
   const result = await db.prepare(`SELECT c.code, u.email, coalesce(a.visits,0) visits,
       (SELECT count(*) FROM sb_friend_joins j WHERE j.code=c.code) joins,
       (SELECT count(*) FROM sb_friend_mail m WHERE m.code=c.code) mail
@@ -73,12 +75,13 @@ async function directory(db: D1Database, offset: number) {
     WHERE a.visits>0 OR joins>0 OR mail>0
     ORDER BY joins DESC, visits DESC, c.code LIMIT ? OFFSET ?`)
     .bind(pageSize+1,offset).all<{code:string; email:string; visits:number; joins:number; mail:number}>();
-  const totals = await db.prepare(`SELECT
-    (SELECT coalesce(sum(visits),0) FROM sb_friend_activity) visits,
-    (SELECT count(*) FROM sb_friend_joins j JOIN sb_friend_codes c ON j.code=c.code WHERE c.owner IS NOT NULL) joins,
-    (SELECT count(*) FROM sb_friend_mail m JOIN sb_friend_codes c ON m.code=c.code WHERE c.owner IS NOT NULL) mail`).first<{visits:number;joins:number;mail:number}>();
+  const totals = await referralTotals(db);
   const rows = result.results.slice(0,pageSize).map(({email,...data}) => ({ ...data, masked:maskedMailbox(email) }));
-  return json({ totals, rows, more:result.results.length>pageSize });
+  const countries = role==="owner" && !offset ? await db.prepare(`SELECT j.country,count(*) AS joins
+    FROM sb_friend_joins j JOIN sb_friend_codes c ON j.code=c.code WHERE c.owner IS NOT NULL
+    GROUP BY j.country ORDER BY j.country IS NULL, joins DESC, j.country`)
+    .all<{country:string|null;joins:number}>() : null;
+  return json({ ...edition, totals, rows, role, ...(countries && {countries:countries.results}), more:result.results.length>pageSize });
 }
 
 export async function referralDashboard(req: Request, env: InviteEnv, auth: ControlPlaneAuth) {
@@ -101,15 +104,29 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   if (body.account !== owner) return errorResponse(409,"account_changed");
   await limit(env,"friend-dashboard",owner,60);
   const {code:own} = await referralProfile(env,owner);
-  const admin = !!env.STARTUPBOT_REFERRAL_ADMIN_ID && owner === env.STARTUPBOT_REFERRAL_ADMIN_ID &&
-    Date.now()-session.session.createdAt.getTime()<600000 &&
-    !!await env.DB.prepare(`SELECT 1 FROM sb_security s WHERE userId=? AND totp IS NOT NULL
-      AND NOT EXISTS(SELECT 1 FROM sb_device_session WHERE sessionId=?)`).bind(owner,session.session.id).first();
-  if ((body.action==="directory" || body.code !== undefined) && !admin) return errorResponse(403,"forbidden");
+  const role = await referralAccess(env,session.user,session.session);
+  const admin=role==="owner" || role==="admin";
+  const denied=()=>owner===env.STARTUPBOT_REFERRAL_ADMIN_ID
+    ? errorResponse(403,"reauth_required") : errorResponse(403,"forbidden");
+  if (body.code!==undefined && !admin) return errorResponse(403,"forbidden");
+  if (body.action==="team" || body.action==="grant" || body.action==="remove") {
+    if (role!=="owner") return denied();
+    return manageStaff(env.DB,owner,body);
+  }
+  if (body.action==="key" || body.action==="issueKey" || body.action==="revokeKey") {
+    if (role!=="owner" || body.scope!=="aggregate") return denied();
+    return manageKey(env,owner,body);
+  }
   const offset = body.offset ?? 0;
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset<0) return errorResponse(400,"invalid_request");
-  if (body.action==="directory") return directory(env.DB,offset);
   const {id,dir,strings,tag} = inviteEdition(body.lang);
+  const edition = {dir,tag,labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed,
+    ...(role!=="member" && {staff:teamText[id as keyof typeof teamText] ?? teamText.en})}};
+  if (body.action==="directory") {
+    if (role==="mod") return json({...edition,totals:await referralTotals(env.DB),rows:[],role});
+    if (!admin) return errorResponse(403,"forbidden");
+    return directory(env.DB,offset,role,edition);
+  }
   const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(own)
     : env.BETTER_AUTH_URL + "/account#ref=" + own + "&lang=" + id;
   if (body.action==="leaders" && body.code===undefined) {
@@ -150,14 +167,13 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   }));
   const rewards = report?.rewards ?? null;
   const amounts = referralAmounts(tag, [...rows.map(r=>r.amountCents), ...Object.values(rewards ?? {})]);
-  return json({ rows, more:page.results.length>pageSize, admin, dir, tag, rewards, amounts,
+  return json({ rows, more:page.results.length>pageSize, admin, role, ...edition, rewards, amounts,
     totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},
-    ...(code===own && {link,notify:!!stats.notices,
+    ...(body.code===undefined && {link,notify:!!stats.notices,
       ranking:!!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),invite:{
       close:strings.close, title:strings.title, intro:strings.intro, shareFailed:strings.shareFailed,
       email:strings.email,send:strings.send,sending:strings.sending,invalid:strings.invalid,
       accepted:strings.accepted,self:strings.self,failed:strings.failed,limit:strings.limit,signedOut:strings.signedOut,
     }}),
-    labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed},
   });
 }

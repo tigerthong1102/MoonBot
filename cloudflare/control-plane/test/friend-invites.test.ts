@@ -4,6 +4,7 @@ import { notifyInviter } from "../../startupbot-accounts/referral-notices";
 import { joinWrites, inviteBinding, referralProfile } from "../../startupbot-accounts/referrals";
 import { beforeAll, beforeEach, expect, it } from "vitest";
 import worker from "../../startupbot-accounts";
+import { withBoundedRequestBody } from "../src/http";
 import { createAuth } from "../src/auth";
 import { issueSession } from "../src/standalone-session";
 import { digest } from "../src/standalone-crypto";
@@ -23,11 +24,16 @@ beforeEach(async () => {
   await env.DB.batch([env.DB.prepare("DELETE FROM sb_auth_limit"), env.DB.prepare("DELETE FROM sb_friend_invite_stops")]);
 });
 
-async function login(email: string, name = "Hà Nguyễn") {
+async function login(email: string, name = "Hà Nguyễn", mfa?: "enabled" | "required") {
   const ctx = createExecutionContext();
   const auth = createAuth(fixtureEnv, ctx, { authBaseURL: origin, allowedOrigins: new Set([origin]), emailFrom: env.EMAIL_FROM }, "test", "StartupBot");
   const { internalAdapter } = await auth.$context;
   const user = await internalAdapter.createUser({ email, emailVerified: true, name, image: null }, { method: "email-otp" });
+  if (mfa) {
+    await env.DB.prepare("INSERT INTO sb_security(userId,password,revision,totp) VALUES(?,?,?,?)")
+      .bind(user.id,"test","fixture","test").run();
+    if (mfa==="required") await env.DB.prepare("INSERT INTO sb_require_mfa(userId) VALUES(?)").bind(user.id).run();
+  }
   const response = await issueSession(new Request(origin), auth, user.id);
   await waitOnExecutionContext(ctx);
   return { id:user.id, cookie: response.headers.get("set-cookie")!.split(";")[0], authorization: "Bearer " + response.headers.get("set-auth-token") };
@@ -283,7 +289,10 @@ it("counts a landing separately, masks the signup and claims a single invitation
   expect(card).toMatchObject({link:expect.stringContaining(code),amount:null,qr:expect.stringMatching(/^iVBOR/)});
   expect(JSON.stringify(card)).not.toContain(owner.id);
   expect(await (await call({action:"report"})).json()).toMatchObject({totals:{visits:1,joins:0,paid:0}});
-  const join = await joinWrites(fixtureEnv,new Request(origin),person.id,"testing+tag@example.test",
+  const signup = await withBoundedRequestBody(new Request(origin,{
+    method:"POST",body:"{}",cf:{country:"VN"},headers:{"cf-ipcountry":"US"},
+  }));
+  const join = await joinWrites(fixtureEnv,signup,person.id,"testing+tag@example.test",
     code,await inviteBinding(fixtureEnv,code));
   await env.DB.batch(join);
   const workerEnv = {...fixtureEnv,EMAIL};
@@ -300,21 +309,135 @@ it("counts a landing separately, masks the signup and claims a single invitation
   expect(JSON.stringify(data)).not.toContain("testing+tag");
   expect((await call({action:"notify",enabled:false})).status).toBe(200);
   const third = await login("third@example.test");
-  await env.DB.batch(await joinWrites(fixtureEnv,new Request(origin),third.id,"third@example.test",
+  await env.DB.batch(await joinWrites(fixtureEnv,new Request(origin,{headers:{"cf-ipcountry":"US"}}),third.id,"third@example.test",
     code,await inviteBinding(fixtureEnv,code)));
   await notifyInviter(workerEnv,third.id);
   expect(outbox).toHaveLength(1);
   expect(await (await call({action:"report"})).json()).toMatchObject({notify:false,totals:{joins:2}});
 
-  await env.DB.prepare("INSERT INTO sb_security(userId,password,revision,totp) VALUES(?,?,?,?)")
-    .bind(owner.id,"test","fixture","test").run();
-  const ctx = createExecutionContext();
-  const directory = await worker.fetch(new Request(origin + "/v1/referrals",{
-    method:"POST",headers:{...headers,origin,"content-type":"application/json"},
-    body:JSON.stringify({action:"directory",account:owner.id}),
-  }),{...workerEnv,STARTUPBOT_REFERRAL_ADMIN_ID:owner.id},ctx);
-  await waitOnExecutionContext(ctx);
+  const staff = await login("reviewer@startupbot.ai", "Reviewer", "required");
+  const directory = await adminReport(staff);
+  expect(directory.status).toBe(200);
   const summary = await directory.json();
   expect(summary).toMatchObject({rows:[{code,visits:1,joins:2}],totals:{visits:1,joins:2}});
+  expect(summary).toMatchObject({countries:[{country:"VN",joins:1},{country:null,joins:1}]});
   expect(JSON.stringify(summary)).not.toContain(alice);
+});
+
+async function adminReport(user: {id:string; cookie:string}, configured = user.id, code?:string) {
+  const ctx = createExecutionContext();
+  const result = await worker.fetch(new Request(origin + "/v1/referrals",{
+    method:"POST",headers:{cookie:user.cookie,"x-startupbot-web":"1",origin,"content-type":"application/json"},
+    body:JSON.stringify({action:code ? "report" : "directory",code,account:user.id}),
+  }),{...fixtureEnv,EMAIL,STARTUPBOT_REFERRAL_ADMIN_ID:configured},ctx);
+  await waitOnExecutionContext(ctx);
+  return result;
+}
+
+it("limits referral administration to the pinned company identity with mandatory MFA",async()=>{
+  const member = await login("member@startupbot.ai","Member","required");
+  const second = await login("another@startupbot.ai","Another","required");
+  const voluntary = await login("optional@startupbot.ai","Optional","enabled");
+  expect((await adminReport(second,member.id)).status).toBe(403);
+  expect((await adminReport(voluntary)).status).toBe(403);
+  for (const domain of ["example.test","starupbot.ai","sub.startupbot.ai","startupbot.ai.example.test"]) {
+    const external = await login("staff@"+domain,"External","required");
+    expect((await adminReport(external)).status).toBe(403);
+    expect((await adminReport(external,external.id,"K7N3Q8TX52")).status).toBe(403);
+  }
+});
+
+type Account = Awaited<ReturnType<typeof login>>;
+function management(owner:Account) {
+  const scoped={...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:owner.id};
+  const dispatch=async (req:Request)=>{
+    const ctx=createExecutionContext();
+    const response=await worker.fetch(req,scoped,ctx);
+    await waitOnExecutionContext(ctx);
+    return response;
+  };
+  return {
+    post:(account:Account,action:string,details:object={})=>dispatch(new Request(origin+"/v1/referrals",{
+      method:"POST",headers:{origin,cookie:account.cookie,"x-startupbot-web":"1","content-type":"application/json"},
+      body:JSON.stringify({account:account.id,action,...details}),
+    })),
+    read:(key:string,search="",extra:Record<string,string>={})=>dispatch(new Request(origin+"/v1/referrals/summary"+search,{
+      headers:{authorization:"Bearer "+key,...extra},
+    })),
+  };
+}
+
+it("reserves access changes for one owner and limits moderators to anonymous totals",async()=>{
+  const owner=await login("founder@startupbot.ai","Owner","required");
+  const admin=await login("staff@startupbot.ai","Staff","required");
+  const mod=await login("support@startupbot.ai","Support","required");
+  const {post}=management(owner);
+  expect((await post(owner,"report")).status).toBe(200);
+  for (const email of [alice,"staff@starupbot.ai","staff@x.startupbot.ai","staff@startupbot.ai.invalid"]) {
+    expect((await post(owner,"grant",{email,role:"admin"})).status).toBe(400);
+  }
+  expect((await post(owner,"grant",{email:"founder@startupbot.ai",role:"mod"})).status).toBe(409);
+  expect((await post(owner,"grant",{email:"staff@startupbot.ai",role:"owner"})).status).toBe(400);
+  const first=await post(owner,"grant",{email:"staff@startupbot.ai",role:"admin"});
+  const {staff}=await first.json<{staff:{grantId:string}[]}>();
+  expect(staff).toMatchObject([{role:"admin",email:"staff@startupbot.ai"}]);
+  expect((await post(owner,"grant",{email:"support@startupbot.ai",role:"mod"})).status).toBe(200);
+  const adminDirectory=await post(admin,"directory");
+  expect(adminDirectory.status).toBe(200);
+  expect(await adminDirectory.json()).not.toHaveProperty("countries");
+  expect(await (await post(mod,"directory")).json()).toMatchObject({role:"mod",rows:[]});
+  expect((await post(mod,"report",{code:"K7N3Q8TX52"})).status).toBe(403);
+  for (const actor of [admin,mod]) {
+    for (const action of ["team","grant","remove","issueKey","revokeKey"]) {
+      expect((await post(actor,action,{scope:"aggregate",grantId:staff[0].grantId})).status).toBe(403);
+    }
+  }
+  await post(owner,"remove",{grantId:staff[0].grantId});
+  expect((await post(admin,"directory")).status).toBe(403);
+  const employee=await login("new@startupbot.ai","Employee","enabled");
+  expect((await post(owner,"grant",{email:"new@startupbot.ai",role:"admin"})).status).toBe(200);
+  expect((await post(employee,"directory")).status).toBe(401);
+});
+
+it("only the owner can issue a revocable, expiring or permanent aggregate API key",async()=>{
+  const owner=await login("founder@startupbot.ai","Owner","required");
+  const client=await login(alice);
+  const {post,read}=management(owner);
+  const {code}=await referralProfile(fixtureEnv,client.id);
+  await post(client,"visit",{code});
+  const aggregate={scope:"aggregate"};
+  for (const actor of [client,owner]) {
+    expect((await post(actor,"issueKey",{scope:"personal"})).status).toBe(403);
+  }
+  for (const action of ["issueKey","key","revokeKey"]) {
+    expect((await post(client,action,aggregate)).status).toBe(403);
+  }
+  const report=await (await post(client,"report")).json<{labels:object}>();
+  expect(report.labels).not.toHaveProperty("staff");
+  const issue=async (permanent=false)=>(await post(owner,"issueKey",{...aggregate,permanent})).json<{key:string;expires:number|null}>();
+  const bot=await issue();
+  expect(bot.expires).toBeGreaterThan(Date.now());
+  expect((await post(owner,"issueKey",aggregate)).status).toBe(409);
+  expect(await (await post(owner,"key",aggregate)).json()).toEqual({active:true,expires:bot.expires});
+  expect(await env.DB.prepare("SELECT 1 FROM sb_referral_keys WHERE fingerprint=?").bind(bot.key).first()).toBeNull();
+  const response=await read(bot.key);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({scope:"aggregate",asOf:expect.any(String),totals:{visits:1,joins:0,mail:0}});
+  expect((await read(bot.key,"?code="+code)).status).toBe(401);
+  expect((await read(bot.key,"",{cookie:owner.cookie})).status).toBe(401);
+  expect((await read(bot.key,"",{origin})).status).toBe(401);
+  expect((await management(client).read(bot.key)).status).toBe(401);
+  await env.DB.prepare("UPDATE sb_referral_keys SET created=1,expires=2 WHERE principal=?").bind(owner.id).run();
+  expect((await read(bot.key)).status).toBe(401);
+  const permanent=await issue(true);
+  expect(permanent.key).not.toBe(bot.key);
+  expect(permanent.expires).toBeNull();
+  expect((await read(bot.key)).status).toBe(401);
+  expect((await read(permanent.key)).status).toBe(200);
+  await post(owner,"revokeKey",aggregate);
+  expect((await read(permanent.key)).status).toBe(401);
+  const reset=await issue(true);
+  await env.DB.prepare("DELETE FROM sb_require_mfa WHERE userId=?").bind(owner.id).run();
+  expect((await read(reset.key)).status).toBe(401);
+  expect((await post(owner,"directory")).status).toBe(403);
 });

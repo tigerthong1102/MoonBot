@@ -1,11 +1,4 @@
 export const highlightStyles = `
-.ref-summary { display:grid; gap:21px; grid-template-columns:minmax(0,1fr); align-items:start }
-@container (min-width:48rem) {
-  .ref-summary:has(.ref-leaders):has(.ref-balance) { grid-template-columns:minmax(0,1.618fr) minmax(19rem,1fr) }
-  .ref-leaders:has(ol[data-expanded=false] li:nth-child(3)) { align-self:stretch; display:flex; flex-direction:column }
-  .ref-leaders ol[data-expanded=false] { flex:1; display:grid; grid-auto-rows:1fr }
-}
-@container (max-width:38rem) { .ref-summary { gap:13px } }
 .ref-leaders { padding:21px }
 .ref-leaders h2 { margin:0; font-weight:650; font-size:var(--title); overflow-wrap:anywhere }
 .ref-leaders p { font-size:var(--detail); color:var(--muted); margin:5px 0 0 }
@@ -59,7 +52,7 @@ function showLeaderboard(panel, request, l, epoch) {
   expand.hidden=true;
   expand.setAttribute("aria-expanded","false");
   table.dataset.expanded="false";
-  block.append(el("h2",l.leaderboard), el("p",l.anonymous),notice,table,expand);
+  block.append(add(el("h2",l.leaderboard),refIcon("rank")), el("p",l.anonymous),notice,table,expand);
   panel.append(block);
   let previous = new Map();
   const active = () => epoch===viewEpoch && block.isConnected;

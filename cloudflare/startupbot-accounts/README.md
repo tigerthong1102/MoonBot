@@ -199,14 +199,63 @@ matching email before the app can complete sign-in. The account page never
 accepts a device grant from the web sign-in URL. Desktop device sign-in still
 requires the original device confirmation.
 
-The read-only report and mail preference use POST /v1/referrals and the
-issuer session. Only a configured STARTUPBOT_REFERRAL_ADMIN_ID matching a
-verified, non-device session less than ten minutes old with TOTP enabled
-can open **All referrals** and inspect another code. Configure the immutable
-issuer account ID privately. No client flag grants admin privileges.
+### Referral access and automation
+
+The private dashboard at `/referrals` on the app domain defaults to English.
+The app passes a supported language using `?lang=`. Public invitation codes
+stay on their own short paths. Reading a personal report requires an active
+session for the same verified account. The public visit action returns no report.
+
+Apply migration 0032 before deploying the account Worker. New signups use the country column even if staff access is disabled. The private Worker
+setting `STARTUPBOT_REFERRAL_ADMIN_ID` pins the sole **Owner** by immutable
+issuer ID. Verify ownership of the exact corporate mailbox and the account
+ID privately. Follow the mandatory MFA procedure above before setting the
+ID. Never grant privileges from an email match alone. Changing this setting
+does not transfer the prior owner's staff or API key. Revoke the key and
+remove staff before transferring ownership.
+
+Every privileged request checks for the exact startupbot.ai email domain,
+verified email, mandatory authenticator policy, an active Owner and a web
+session less than ten minutes old. Sign in again to refresh access.
+Open **My referrals → All referrals → Team access**. Only the Owner
+can grant or revoke access. The recipient must already have verified
+their corporate account and enrolled an authenticator. Enforcing the
+policy clears prior sessions and remembered browser trust. Removing a
+role leaves MFA protection in place. To change roles remove the previous
+grant first. Moderators see organization totals only. Admins also see
+masked per-code reports. Neither can grant privileges or manage API keys.
+
+**Organization API** provides one read-only credential for an automated
+consumer such as a reporting agent. There is no personal API. Only the
+Owner can create a key. The key is shown once. Store it in the agent's
+secret manager and send it only as a Bearer credential over HTTPS to
+the configured account issuer. Keep it out of prompts, URLs and logs.
+It expires after 30 days unless the Owner selects **No expiration**.
+Revoke it before issuing a replacement. Revocation takes effect on the
+next request. Removing the MFA policy invalidates the key.
+
+```http
+GET /v1/referrals/summary HTTP/1.1
+Authorization: Bearer <API_KEY>
+```
+
+Successful responses are JSON with `scope` equal to `aggregate`, an ISO UTC
+`asOf` timestamp, and integer lifetime `totals.visits`, `totals.joins` and
+`totals.mail`. Joins count verified registrations. Mail counts provider
+acceptance, not inbox placement. The endpoint exposes no user identifiers,
+email addresses, referral codes, payment details or write operations.
+Send no query string, Origin or cookies. Stop on 401 and wait at least
+one minute on 429. The limit is 12 authorized reads per minute.
+
+Only the Owner sees the overall distribution of verified referred signups
+by country. The issuer records the region supplied by Cloudflare at signup.
+This approximates the network location, which can differ from residence.
+Missing and pre-migration regions are grouped as Unknown. No raw IP address,
+client-provided country or individual location is included in the report.
+
 The directory shows accepted mail, link visits and verified signups by code.
 Select a code for active plan counts and the commission status of each join.
-A verified friend earns 10% on each eligible AI plan payment, including each
+The referrer earns 10% on each eligible AI plan payment by a verified friend, including each
 paid renewal. A reversal affects its own payment. The per-person figure
 is cumulative. Signup anomalies do not delay earned commissions. The report shows the ledger amount in USD and the first withdrawal minimum. Withdrawals remain disabled until 2FA and KYC/AML checks can be enforced.
 

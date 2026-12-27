@@ -1,5 +1,6 @@
 import { browserSignIn } from "./browser-signin.ts";
 import brandMark from "../control-plane/src/inbox-logo.json" with { type: "json" };
+import invitations from "../../shared/friend-invites/invitations.json" with { type: "json" };
 import dashboardText from "../../shared/friend-invites/referral-dashboard.json" with { type: "json" };
 import { referralPanel, referralStyles } from "./referral-panel.ts";
 import referralText from "./referral-text.json" with { type: "json" };
@@ -20,10 +21,10 @@ const styles = `
   --control-line: #7986a2;
   --confirmed: #146447;
   --confirmed-bg: #e2f6ed;
-  --detail: 0.8125rem;
-  --content: 0.9375rem;
+  --detail: 0.875rem;
+  --content: 1rem;
   --title: 1.0625rem;
-  --control: 3.125rem;
+  --control: 3rem;
 }
 * {
   box-sizing: border-box;
@@ -33,10 +34,11 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    415 var(--content)/1.5 system-ui,
+    400 var(--content)/1.5
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
+    Arial,
     sans-serif;
 }
 button,
@@ -60,11 +62,11 @@ a:focus-visible {
   outline-offset: 3px;
 }
 header {
-  max-width: 1120px;
-  min-height:76px;
+  max-width: 1000px;
+  min-height:68px;
   flex-wrap:wrap;
   margin: auto;
-  padding: 13px 21px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -102,7 +104,7 @@ header {
   color: var(--ink);
 }
 main {
-  max-width: 480px;
+  max-width: 492px;
   margin: 24px auto 48px;
   padding: 0 16px;
 }
@@ -134,7 +136,7 @@ h2 {
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 21px;
-  box-shadow:0 8px 34px #12285b08;
+  box-shadow:0 12px 40px #12285b08;
   overflow-wrap: anywhere;
 }
 .stack,
@@ -152,7 +154,7 @@ form {
 input {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--control-line);
+  border: 1px solid color-mix(in srgb,var(--control-line) 68%,var(--line));
   border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
@@ -209,7 +211,7 @@ input:focus {
 .secondary {
   min-height: 44px;
   padding: 10px 16px;
-  border-radius: 99px;
+  border-radius: 12px;
   font-weight: 600;
 }
 .primary {
@@ -223,7 +225,7 @@ input:focus {
 }
 .secondary {
   background: var(--panel);
-  border: 1px solid var(--control-line);
+  border: 1px solid color-mix(in srgb,var(--control-line) 68%,var(--line));
   color: var(--ink);
 }
 .actions {
@@ -299,7 +301,7 @@ input:focus {
     margin-top: clamp(34px,6vh,64px);
   }
   .panel {
-    padding: 34px;
+    padding: 28px;
   }
 }
 @media (prefers-color-scheme: dark) {
@@ -347,7 +349,7 @@ let page = "login",
 const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
 const refCopy = ${refCopy};
-let referralLabels;
+const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
 let referralLocale = invitation.get("referrals");
 if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";
 if (referralLocale) {
@@ -677,11 +679,15 @@ function protection(panel) {
 }
 ${referralPanel}
 function render() {
+  document.body.dataset.view=page;
+  heading.parentElement.querySelector(".ref-switch")?.remove();
   document.documentElement.lang = lang;
   document.title=t("StartupBot account","Tài khoản StartupBot");
   heading.removeAttribute("lang");
   heading.parentElement.removeAttribute("dir");
   subtitle.removeAttribute("dir");
+  document.getElementById("ref-locale")?.remove();
+  langButton.hidden=page==="referrals";
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
   heading.textContent =
     page === "account"

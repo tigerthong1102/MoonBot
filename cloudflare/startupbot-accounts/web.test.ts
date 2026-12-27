@@ -1,3 +1,4 @@
+import teamText from "./referral-team.json" with { type: "json" };
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Script } from "node:vm";
@@ -621,4 +622,52 @@ test("leaderboard displays only the current snapshot, expands, refreshes and sto
     await refresh();
     assert.equal(count,3);
   } finally { await f.close(); }
+});
+
+test("team access and read-only reporting support every dashboard language",()=>{
+  assert.deepEqual(Object.keys(teamText), Object.keys(labels));
+  for (const [id, strings] of Object.entries(teamText)) {
+    assert.deepEqual(Object.keys(strings),Object.keys(teamText.en),id);
+    for (const value of Object.values(strings)) assert.ok(value.trim(),id);
+    assert.ok(strings.note.includes("@startupbot.ai") && strings.note.includes("2FA"),id);
+    assert.ok(strings.api.includes("API"),id);
+  }
+});
+
+test("only the referral owner sees organization controls",async()=>{
+  for (const role of ["member","mod","admin","owner"]) {
+    const f=await fixture((path,body)=>{
+      if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
+      if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
+      assert.equal(path,"/v1/referrals");
+      assert.equal(body.account,"self");
+      if (body.action==="directory") return {data:{
+        role,labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
+        ...(role==="owner" && {countries:[{country:"VN",joins:3},{country:null,joins:1}]}),
+      }};
+      return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
+        labels:{...labels.en,staff:role==="member" ? undefined : teamText.en},totals:{visits:1,joins:0,paid:0},rows:[],tag:"en",dir:"ltr"}};
+    },"#referrals=en");
+    try {
+      const root=f.window.document.body;
+      assert.ok(!root.textContent.includes("Personal API"));
+      assert.equal(root.querySelectorAll("#ref-locale option").length,Object.keys(labels).length);
+      assert.equal(root.textContent.includes("All referrals"),role!=="member");
+      assert.ok(!root.textContent.includes("Organization API"));
+      if (role==="member") continue;
+      await f.click("All referrals");
+      assert.equal(root.textContent.includes("Team access"),role==="owner");
+      assert.equal(root.textContent.includes("Organization API"),role==="owner");
+      assert.ok(!root.textContent.includes("Personal API"));
+      assert.equal(!!root.querySelector(".ref-list"),role!=="mod");
+      assert.equal(!!root.querySelector(".ref-regions"),role==="owner");
+      if (role==="owner") {
+        const locations=root.querySelectorAll(".ref-regions li");
+        assert.equal(locations.length,2);
+        assert.ok(locations[0].textContent.includes("🇻🇳"));
+        assert.equal(locations[0].querySelector("small").textContent,"75%");
+        assert.equal(locations[1].querySelector("bdi").textContent,teamText.en.unknown);
+      }
+    } finally { await f.close(); }
+  }
 });

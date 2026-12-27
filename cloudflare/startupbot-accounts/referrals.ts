@@ -1,3 +1,4 @@
+import regions from "../../shared/browser-regions.json";
 import { constantTimeEqual, digest } from "../control-plane/src/standalone-crypto";
 
 export const productionIssuer: string = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev";
@@ -52,18 +53,20 @@ export async function joinWrites(env: Env, req: Request, userId: string, email: 
     WHERE c.code=? AND u.emailVerified=1`).bind(ref).first<{email:string}>();
   if (!inviter || mailbox(inviter.email) === mailbox(email)) return [];
   const now = Date.now();
+  const detected = req.cf?.country;
+  const country = typeof detected==="string" && regions.includes(detected) ? detected : null;
   const ip = req.headers.get("cf-connecting-ip");
   const network = ip ? await digest(env, "friend-network", ip) : null;
   const recipient = await digest(env, "friend-recipient", mailbox(email));
   const key = await digest(env, "friend-claim", mailbox(email));
   return [
-    env.DB.prepare(`INSERT INTO sb_friend_joins(buyer,code,joined,matchedMail,network,review,masked)
+    env.DB.prepare(`INSERT INTO sb_friend_joins(buyer,code,joined,matchedMail,network,review,masked,country)
       SELECT ?1,c.code,?2,
         EXISTS(SELECT 1 FROM sb_friend_mail m WHERE m.code=c.code AND m.recipient=?3 AND m.accepted>=?4),
         ?5, CASE WHEN
           EXISTS(SELECT 1 FROM sb_friend_joins WHERE network=?5 AND joined>=?6 LIMIT 1 OFFSET 2)
           OR EXISTS(SELECT 1 FROM sb_friend_joins WHERE code=c.code AND joined>=?6 LIMIT 1 OFFSET 9)
-          THEN 1 ELSE 0 END, ?11
+          THEN 1 ELSE 0 END, ?11, ?12
       FROM sb_friend_codes c JOIN "user" u ON u.id=c.owner
       WHERE c.code=?7 AND u.id<>?1 AND u.emailVerified=1 AND u.email=?8
       AND NOT EXISTS(SELECT 1 FROM "user" other WHERE other.id<>?1 AND other.emailVerified=1 AND
@@ -71,7 +74,7 @@ export async function joinWrites(env: Env, req: Request, userId: string, email: 
          THEN replace(lower(substr(other.email,1,min(instr(other.email||'+','+'),instr(other.email,'@'))-1)),'.','')||'@gmail.com'
          ELSE lower(other.email) END)=?10)
       AND NOT EXISTS(SELECT 1 FROM sb_friend_claims WHERE mailbox=?9 AND (buyer IS NOT NULL OR expires>?2))`)
-      .bind(userId, now, recipient, now - 30 * day, network, now - 3_600_000, ref, inviter.email, key, mailbox(email), maskedMailbox(email)),
+      .bind(userId, now, recipient, now - 30 * day, network, now - 3_600_000, ref, inviter.email, key, mailbox(email), maskedMailbox(email), country),
     env.DB.prepare(`INSERT OR REPLACE INTO sb_friend_claims(mailbox,buyer)
       SELECT ?,? FROM sb_friend_joins WHERE buyer=?`).bind(key, userId, userId),
   ];

@@ -8,6 +8,7 @@ import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../co
 import { accountDiscovery, expireDiscovery, readPin, refreshBrief } from "./discovery.mjs";
 import { errorResponse, HTTPError, json, readBoundedJSON, withBoundedRequestBody } from "../control-plane/src/http";
 import { handleSecurity, isSecurityRoute } from "./security";
+import { referralSummary } from "./referral-access";
 import { handleExtension, isExtensionRoute } from "./extension";
 
 const methods = new Map([
@@ -27,6 +28,7 @@ export default {
       if (url.origin !== env.BETTER_AUTH_URL) return errorResponse(404,"not_found");
       if (input.headers.has("Origin") && input.headers.get("Origin") !== url.origin) return errorResponse(403,"origin_denied");
       if (input.method === "POST" && input.headers.get("sec-fetch-site") === "cross-site") return errorResponse(403,"origin_denied");
+      if (input.method === "GET" && url.pathname === "/v1/referrals/summary") return await referralSummary(input,env);
       if (input.method === "GET" && url.pathname === "/v1/discovery/pin") {
         return Response.json({ href: await readPin(env.DB, url.searchParams.get("lang") ?? "") }, {
           headers: { "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" },

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">การวินิจฉัยผู้ให้บริการ</string>
+    <string name="provider_diagnostics_explanation">แสดงเฉพาะข้อมูลที่เก็บไว้ในแคช ไม่ได้เริ่มตรวจสอบผู้ให้บริการ เรียกเก็บเงิน หรือรีเซ็ต</string>
+    <string name="provider_diagnostics_read">อ่านข้อมูลในแคช</string>
+    <string name="provider_diagnostics_failed">อ่านข้อมูลการวินิจฉัยในแคชไม่ได้ โปรดเชื่อมต่อกับโฮสต์ที่อัปเดตแล้วในฐานะผู้ดูแลระบบ</string>
+    <string name="provider_diagnostics_snapshot">เวลาที่อ่านสแนปช็อต</string>
+    <string name="provider_diagnostics_empty">ไม่มีข้อมูลผู้ให้บริการในแคช</string>
+    <string name="provider_diagnostics_truncated">ไม่แสดงผู้ให้บริการบางราย</string>
+    <string name="provider_diagnostics_available">สถานะ: พร้อมใช้งาน</string>
+    <string name="provider_diagnostics_unavailable">สถานะ: ไม่พร้อมใช้งาน</string>
+    <string name="provider_diagnostics_health_stale">ข้อมูลสถานะล้าสมัย</string>
+    <string name="provider_diagnostics_health_unknown">ไม่มีรายงานสถานะ</string>
+    <string name="provider_diagnostics_usage_stale">ข้อมูลการใช้งานล้าสมัย</string>
+    <string name="provider_diagnostics_five_hour">ช่วงเวลา 5 ชั่วโมง</string>
+    <string name="provider_diagnostics_weekly">ช่วงรายสัปดาห์</string>
+    <string name="provider_diagnostics_other_window">ช่วงเวลาอื่น</string>
+    <string name="provider_diagnostics_used">ใช้ไปแล้ว</string>
+    <string name="provider_diagnostics_reset">เวลารีเซ็ตที่รายงาน</string>
+    <string name="provider_diagnostics_reset_unknown">ไม่มีรายงานเวลารีเซ็ต</string>
+    <string name="provider_diagnostics_usage_unknown">ไม่มีรายงานการใช้งาน</string>
+    <string name="provider_diagnostics_recorded">เวลาที่บันทึก</string>
+    <string name="provider_diagnostics_other_provider">ผู้ให้บริการอื่น</string>
+</resources>

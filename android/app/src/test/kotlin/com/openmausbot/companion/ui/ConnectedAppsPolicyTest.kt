@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.core.ConnectorAccount
 import com.openmausbot.companion.core.ConnectorCard
 import com.openmausbot.companion.core.ConnectorCatalog
 import com.openmausbot.companion.core.ConnectorStatus
@@ -70,6 +71,20 @@ class ConnectedAppsPolicyTest {
     }
 
     @Test
+    fun `only a configured fresh inventory authorizes an app`() {
+        val catalog = ConnectorCatalog(configured = true, cards = emptyList())
+        val known = ConnectedAppsInventory(statuses = emptyMap())
+        assertTrue(ConnectedAppsPolicy.canAuthorize(known, catalog, refreshing = false))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(known, catalog, refreshing = true))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(known.copy(credentialStoreUnreadable = true), catalog, refreshing = false))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(ConnectedAppsInventory(), catalog, refreshing = false))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(known, catalog.copy(configured = false), refreshing = false))
+        val unconfigured = ConnectedAppsPolicy.accept(known,
+            ConnectorStatuses(configured = false, services = emptyMap(), credentialStore = "ok"))
+        assertFalse(ConnectedAppsPolicy.canAuthorize(unconfigured, catalog, refreshing = false))
+    }
+
+    @Test
     fun `a wire status is read as words, not as a protocol token`() {
         assertEquals("Active", ConnectedAppsPolicy.statusLabel("ACTIVE"))
         assertEquals("Initiated", ConnectedAppsPolicy.statusLabel("initiated"))
@@ -87,5 +102,76 @@ class ConnectedAppsPolicyTest {
         assertEquals(listOf(calendar), ConnectedAppsPolicy.filterCards(listOf(gmail, calendar, slack), "GOOGLE"))
         assertEquals(listOf(slack), ConnectedAppsPolicy.filterCards(listOf(gmail, calendar, slack), "sla"))
         assertEquals(listOf(gmail, calendar, slack), ConnectedAppsPolicy.filterCards(listOf(gmail, calendar, slack), "  "))
+    }
+
+    @Test
+    fun currentInventoryMustBeCompleteAndTheCardMustBeOfferedByTheLiveHost() {
+        val gmail = ConnectorCard("gmail", "Gmail", "Mail")
+        val catalog = ConnectorCatalog(true, cards = listOf(gmail))
+        val offered = ConnectorStatuses(true, emptyMap(), "ok", true)
+        fun mayAdd(response: ConnectorStatuses?, host: ConnectorCatalog? = catalog) =
+            ConnectedAppsPolicy.permits(gmail, false, ConnectedAppsPolicy.current(response), host, false)
+        assertTrue(mayAdd(offered))
+        assertFalse(mayAdd(null))
+        assertFalse(mayAdd(offered, null))
+        assertFalse(mayAdd(offered, catalog.copy(cards = emptyList())))
+        assertFalse(mayAdd(offered, catalog.copy(cards = listOf(gmail,gmail))))
+        assertFalse(mayAdd(offered.copy(inventoryComplete = false)))
+        assertFalse(mayAdd(offered.copy(inventoryComplete = null)))
+        assertFalse(mayAdd(offered.copy(credentialStore = null)))
+        assertFalse(mayAdd(offered.copy(credentialStore = "unknown")))
+        assertFalse(mayAdd(offered.copy(credentialStore = "unavailable")))
+        assertFalse(mayAdd(offered.copy(services = mapOf("gmail" to ConnectorStatus(true)))))
+        assertFalse(mayAdd(offered.copy(services = mapOf("gmail" to ConnectorStatus(false, pending = true)))))
+    }
+
+    @Test
+    fun removalRequiresAVerifiedDistinctAccountAndExplicitAccountOnlyHost() {
+        val card = ConnectorCard("gmail", "Gmail", "Mail")
+        val catalog = ConnectorCatalog(true, cards = listOf(card))
+        val account = ConnectorAccount("ca_a", "Work", "ACTIVE")
+        val service = ConnectorStatus(true, accounts = listOf(account))
+        val inventory = ConnectorStatuses(true, mapOf(card.slug to service), "ok", true, "account-v1")
+        fun allowed(response: ConnectorStatuses?, offered: ConnectorCatalog? = catalog, refreshing: Boolean = false) =
+            ConnectedAppsPolicy.canDisconnect(card, account, ConnectedAppsPolicy.current(response), offered, refreshing)
+        fun row(status: ConnectorStatus) = allowed(inventory.copy(services = mapOf(card.slug to status)))
+        assertTrue(allowed(inventory))
+        assertFalse(allowed(null))
+        assertFalse(allowed(inventory, refreshing = true))
+        assertFalse(allowed(inventory, offered = null))
+        assertFalse(allowed(inventory, catalog.copy(cards = listOf(card, card))))
+        assertFalse(allowed(inventory.copy(accountDisconnectScope = null)))
+        assertFalse(allowed(inventory.copy(accountDisconnectScope = "service")))
+        assertFalse(allowed(inventory.copy(credentialStore = "unavailable")))
+        assertFalse(allowed(inventory.copy(inventoryComplete = false)))
+        assertFalse(allowed(inventory.copy(ownApps = true)))
+        assertFalse(allowed(inventory.copy(services = mapOf("different" to service))))
+        assertFalse(allowed(inventory.copy(services = mapOf(card.slug to service, "other" to service))))
+        assertFalse(row(service.copy(own = true)))
+        assertFalse(row(service.copy(pending = true)))
+        for (state in listOf(" PENDING ", "initiated", "Initializing")) {
+            assertFalse(row(service.copy(status = state)))
+            assertFalse(row(service.copy(accounts = listOf(account, account.copy(id = "ca_b", status = state)))))
+        }
+        assertFalse(row(service.copy(accounts = listOf(account, account))))
+        assertFalse(row(service.copy(accounts = listOf(account.copy(alias = "Changed")))))
+        assertFalse(row(service.copy(accounts = listOf(account.copy(id = "ca_b")))))
+        assertFalse(ConnectedAppsPolicy.canDisconnect(card, account,
+            ConnectedAppsInventory(statuses = inventory.services), catalog, false))
+    }
+
+    @Test
+    fun directorySearchUsesLocalizedCategoriesWithoutPromotingAnOfflineApp() {
+        val gmail = ConnectorCard("gmail","Gmail","Mail", categories = listOf("Communication"))
+        val docs = ConnectorCard("googledocs","Google Docs","Document", categories = listOf("Productivity"))
+        val remote = listOf(gmail.copy(categories = null), docs, gmail.copy(slug = "../unsafe"))
+        val bundled = listOf(gmail, docs)
+        val labels = mapOf("Communication" to "Liên lạc")
+        val results = MobileConnectorDirectory.grouped(remote, bundled, "liên MAIL", labels)
+        assertEquals(listOf(remote.first()),results["Communication"])
+        assertEquals(listOf("Productivity","Communication"),
+            MobileConnectorDirectory.grouped(remote,bundled,"",labels).keys.toList())
+        assertTrue(MobileConnectorDirectory.grouped(remote + remote.first(), bundled, "gmail", labels).isEmpty())
+        assertTrue(MobileConnectorDirectory.grouped(remote.drop(1), bundled, "gmail", labels).isEmpty())
     }
 }

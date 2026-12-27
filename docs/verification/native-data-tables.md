@@ -1,0 +1,21 @@
+# Native Data tables (read-only cold preview)
+
+The native bot Overview can open Data tables only for the local owner through a currently greeted, explicitly paired desktop session. The rendered connection, client revision, greeting and visible selected bot are pinned before any request. Both iOS and Android call distinct GET `/api/bots/:id/data-summary` and typed POST `/api/bots/:id/data-preview` with the one opaque current table reference. POST is a read, not an execution API. There is no fallback to the desktop Data routes, direct server/account mode or external URL.
+
+This is a deliberately limited first version. DuckDB's desktop Data route can initialize a database, evaluate views, expose saved SQL and raw source metadata. Instead the phone reads only an existing, idle/closed, protected regular DB file (no symlink, hardlink, WAL or arbitrary path) with an isolated read-only DuckDB instance, disabled external access and extension loading/install, no writable temp space, fixed resource limits. The per-engine one-reader lease is acquired before I/O. A caller deadline stops the reply, not the lease; normal writer admission is bounded, backup/restore and deletion report busy before touching the folder, and a failed native handle close is held until restart. Native access is unavailable while the desktop writer is open or moving/backing up its workspace. It never auto-closes a user's database. Missing databases return an empty list without creation.
+
+Only safe-name physical main-schema tables and supported stored scalar columns without a default/generated expression appear. The table reference binds the selected bot, canonical file identity and displayed schema. No query text, SQL/DDL, source credentials, views, result schemas, temporary/attached tables, raw file paths, chart or rendered JavaScript. No sorting, filtering, editing, exporting or count claim. Preview returns at most 20 rows, 12 columns, 96 Unicode characters per cell, and 128 KiB JSON; oversized/control or recognized credential values are omitted, not presented as a truncated prefix. Big integers and decimals use exact text. Values are private user data, not guaranteed secret-free, and are displayed as plain non-link, non-copy text. Scope invalidation/disappearance clears phone content.
+
+## Isolated qualification
+
+Run in a clean source checkout with frozen dependencies (see [verification guide](README.md)):
+
+```
+node node_modules/vitest/vitest.mjs run server/data/native-table-preview.test.ts server/data/engine.test.ts server/routes/native-data-tables.test.ts server/native-data-tables.e2e.test.ts companion/test/routes.test.ts server/request-auth.test.ts server/store.test.ts --maxWorkers=1
+node node_modules/typescript/bin/tsc --project tsconfig.server.json --noEmit
+node node_modules/vitest/vitest.mjs run scripts/vietnamese-locales.test.mjs
+```
+
+Tests create synthetic DuckDB files and launch the repository's isolated fake-provider server with an authenticated real companion proxy. Verify exact selected-bot values and file fingerprints before/after, absent/WAL/symlink/hardlink and active writer refusal, other bot/table ref, owner vs non-admin/direct/forged, hidden/remote/maintenance, aborted caller retaining reservation, backup/delete/close busy and no path/SQL/credential leakage. No live workspace is read. Existing desktop Data behavior remains unchanged.
+
+Native source fixtures: exact low-level methods/bodies/authenticated transport, bounded and validated schema/cell response, no redirects/old-host fallback, no GET from wrong or stale rendered scope, late old successful and unauthorized replies discarded across a fresh greeting, current unauthorized ends the exact stream. Run mandatory native compiler/core/app/simulator tests on the final authenticated commit. Human-speaker, accessibility and actual signed isolated iPhone/Android smoke must follow; do not imply a local source test proves native execution. On a separate authorized test pairing, open a synthetic table after its writer has closed, see real rows/omissions, invalidate the stream during a held response; verify empty/no permission/old host, large text and vi/fa locales. Never publish, execute SQL, enable tools, or access real user records in the smoke.

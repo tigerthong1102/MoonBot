@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">ホームアイコン</string>
+    <string name="hub_home_neutral">ニュートラル</string>
+    <string name="hub_home_region">地域を選択</string>
+    <string name="hub_home_local">ホームアイコンの外観はこのデバイスにのみ保存されます。</string>
+    <string name="hub_home_style">建築スタイル</string>
+    <string name="hub_home_auto_style">スタイルを自動選択</string>
+    <string name="hub_home_title">ホーム</string>
+    <string name="hub_home_slogan">自分だけのAI Agentsチームを作ろう</string>
+    <string name="hub_home_ask">Ken に質問</string>
+    <string name="hub_home_connect">接続</string>
+</resources>

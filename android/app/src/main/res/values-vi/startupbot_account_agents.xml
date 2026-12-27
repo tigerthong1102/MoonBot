@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">Tạo AI Agent</string>
+    <string name="account_agent_name">Tên AI Agent</string>
+    <string name="account_group_name">Tên nhóm</string>
+    <string name="account_group_member_help">Chọn 2–12 AI Agents trong tài khoản của bạn.</string>
+    <string name="account_group_default_responder">AI Agent trả lời mặc định</string>
+    <string name="account_group_managed">Nhóm dùng AI của StartupBot · Mỗi lượt một AI Agent được chọn trả lời</string>
+    <string name="account_group_unavailable">Không thể mở cuộc trò chuyện này. Quay lại danh sách nhóm và thử lại.</string>
+    <string name="account_group_earlier">Tin nhắn trước đó</string>
+    <string name="account_group_you">Bạn</string>
+    <string name="account_group_unknown_sender">Không rõ AI Agent</string>
+    <string name="account_group_working">%1$s đang trả lời…</string>
+    <string name="account_group_busy">Nhóm đang trả lời…</string>
+    <string name="account_group_stop">Dừng trả lời tin nhắn của tôi</string>
+    <string name="account_group_responder">AI Agent trả lời</string>
+    <string name="account_group_message">Tin nhắn</string>
+    <string name="account_operation_retry">Chưa xác nhận được yêu cầu. Thử lại sẽ dùng cùng mã yêu cầu.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Nếu tắt chia sẻ, bạn sẽ không thể gửi yêu cầu AI mới cho nhóm này trong phiên đăng nhập hiện tại. Không thể thu hồi thông tin đã gửi tới nhà cung cấp AI.</string>
+    <string name="account_group_consent_allow">Cho phép</string>
+    <string name="account_group_consent_revoke">Tắt cho nhóm này</string>
+    <string name="account_group_consent_changed">Quyền đã thay đổi. Hãy xem lại trước khi gửi.</string>
+    <string name="account_group_consent_disclosure">Trò chuyện nhóm gửi tin nhắn của bạn và lịch sử nhóm gần đây đến OpenRouter và nhà cung cấp mô hình để trả lời. Việc sử dụng có thể tiêu tốn tín dụng. Bạn có thể thu hồi quyền chia sẻ nhóm tại đây.</string>
+    <string name="account_group_consent_state_on">Đã bật chia sẻ nhóm.</string>
+    <string name="account_group_consent_state_off">Đã tắt chia sẻ nhóm.</string>
+</resources>

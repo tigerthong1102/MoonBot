@@ -6,6 +6,7 @@ import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.
 
 it("keeps a report paused and accepts only one simultaneous save of the same business offer", async () => {
   const apps = await startFakeConnectedApps();
+  apps.connected = { gmail: true };
   apps.accounts = { gmail: [{ id: "ca_invoices", status: "ACTIVE" }] };
   const fixture = await launchVerificationServer({
     ...process.env, OMB_COMPOSIO_BROKER_URL: apps.url, OMB_COMPOSIO_BROKER_TOKEN: apps.token,
@@ -27,6 +28,8 @@ it("keeps a report paused and accepts only one simultaneous save of the same bus
       expect(response.status).toBe(200);
       return response.json();
     };
+    expect(await suggestions()).toMatchObject({ offers: [] });
+    apps.inventoryComplete = true;
     expect(await suggestions()).toMatchObject({
       offers: expect.arrayContaining([{ source: "Gmail", template: "invoices", key: input.businessOfferKey }]),
     });
@@ -34,6 +37,9 @@ it("keeps a report paused and accepts only one simultaneous save of the same bus
     const save = (body: unknown) => fetch(url + "/api/routines", {
       method: "POST", headers: { origin: url, "content-type": "application/json" }, body: JSON.stringify(body),
     });
+    apps.inventoryComplete = false;
+    expect((await save(input)).status).toBe(400);
+    apps.inventoryComplete = true;
     expect((await save({ ...input, enabled: true })).status).toBe(400);
     expect((await save({ ...input, access: "read-and-draft" })).status).toBe(400);
     const responses = await Promise.all([save(input), save(input)]);

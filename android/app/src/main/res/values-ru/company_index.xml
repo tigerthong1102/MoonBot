@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">Моя компания</string>
+    <string name="company_index_note">Список компаний только для чтения. Работа компании здесь не запускается.</string>
+    <string name="company_index_unavailable">Не удалось загрузить список. Проверьте аккаунт или обновите.</string>
+    <string name="company_index_review_only">Доступ только для просмотра.</string>
+    <string name="company_index_empty">У вас нет компаний.</string>
+    <string name="company_index_refresh">Обновить список</string>
+    <string name="company_index_close">Закрыть</string>
+</resources>

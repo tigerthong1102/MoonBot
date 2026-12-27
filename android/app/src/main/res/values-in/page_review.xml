@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Minta peninjauan di Mac</string>
+    <string name="page_review_note">Periksa versi dan audiens halaman. Berbagi adalah tindakan terpisah di Mac.</string>
+    <string name="page_review_owner">Hanya saya</string>
+    <string name="page_review_public">Tautan publik</string>
+    <string name="page_review_version">Versi %1$d</string>
+    <string name="page_review_check">Periksa status</string>
+    <string name="page_review_pending">Dikirim untuk ditinjau. Tidak diterbitkan.</string>
+    <string name="page_review_reviewed">Ditinjau di Mac. Tidak diterbitkan.</string>
+    <string name="page_review_closed">Peninjauan ditutup. Tidak diterbitkan.</string>
+    <string name="page_review_unavailable">Tidak tersedia. Periksa koneksi dan izin Mac.</string>
+    <string name="private_publish_request">Minta publikasi privat</string>
+    <string name="private_publish_published">Diterbitkan secara privat di Mac.</string>
+    <string name="private_publish_uncertain">Hasil publikasi tidak pasti. Periksa Mac sebelum mencoba lagi.</string>
+    <string name="private_publish_check">Periksa publikasi privat</string>
+    <string name="private_publish_pending">Menunggu konfirmasi atau hasil dari Mac.</string>
+    <string name="private_publish_closed">Permintaan privat ditutup. Periksa Mac.</string>
+    <string name="private_publish_note">Hanya versi ini yang dapat diterbitkan privat setelah konfirmasi di Mac.</string>
+</resources>

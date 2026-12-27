@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">डेटा तालिकाएँ</string>
+    <string name="native_data_scope">इस कंप्यूटर पर सहेजी गई तालिकाओं का केवल-पढ़ने योग्य पूर्वावलोकन।</string>
+    <string name="native_data_changed">कनेक्शन बदल गया है। डेटा तालिकाएँ दोबारा खोलें।</string>
+    <string name="native_data_unavailable">डेटा तालिकाएँ उपलब्ध नहीं हैं। डेस्कटॉप का डेटा कार्य रुकने के बाद रीफ़्रेश करें।</string>
+    <string name="native_data_refresh">रीफ़्रेश करें</string>
+    <string name="native_data_back">तालिका सूची पर वापस जाएँ</string>
+    <string name="native_data_partial">कुछ कॉलम या तालिकाएँ नहीं दिखाई गई हैं।</string>
+    <string name="native_data_no_rows">पूर्वावलोकन के लिए कोई पंक्ति नहीं है।</string>
+    <string name="native_data_omitted">नहीं दिखाया गया</string>
+    <string name="native_data_null">खाली मान</string>
+    <string name="native_data_more_rows">इस पूर्वावलोकन में और पंक्तियाँ नहीं दिखाई गई हैं।</string>
+    <string name="native_data_empty">सहेजी गई कोई तालिका नहीं है।</string>
+    <string name="native_data_type_text">टेक्स्ट</string>
+    <string name="native_data_type_integer">पूर्णांक</string>
+    <string name="native_data_type_decimal">दशमलव</string>
+    <string name="native_data_type_number">संख्या</string>
+    <string name="native_data_type_boolean">सही/गलत</string>
+    <string name="native_data_type_date">तारीख</string>
+    <string name="native_data_type_datetime">तारीख और समय</string>
+</resources>

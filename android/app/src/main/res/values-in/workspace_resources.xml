@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Sumber daya ruang kerja</string>
+    <string name="workspace_resource_skills">Keahlian</string>
+    <string name="workspace_resource_enabled">Aktif</string>
+    <string name="workspace_resource_disabled">Nonaktif</string>
+    <string name="workspace_resource_loading">Memuat…</string>
+    <string name="workspace_resource_unavailable">Tidak dapat memuat</string>
+    <string name="workspace_resource_no_skills">Belum ada keahlian</string>
+    <string name="workspace_resource_memory">Memori</string>
+    <string name="workspace_resource_vault">Brankas</string>
+    <string name="workspace_resource_files_help">Gunakan lampiran chat di perangkat ini. Kelola file ruang kerja di komputer yang terhubung.</string>
+    <string name="workspace_resource_line_count">Baris: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Byte: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Rahasia tersimpan: %1$d</string>
+    <string name="workspace_resource_login_count">Login tersimpan: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

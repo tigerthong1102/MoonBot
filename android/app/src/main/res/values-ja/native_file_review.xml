@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">ファイルをレビュー</string>
+    <string name="native_file_review_select">元のファイルでテキストを選択し、コメントを書いてください。</string>
+    <string name="native_file_review_note">コメント</string>
+    <string name="native_file_review_send">レビューをAIに送信</string>
+    <string name="native_file_review_retry">同じレビューを再試行</string>
+    <string name="native_file_review_unknown">レビューの送信が確認できません。再試行する前に会話を確認してください。</string>
+    <string name="native_file_review_unavailable">このファイルはレビューできません。更新済みのコンピュータからリンクされたMarkdownまたはテキストファイルを開いてください。</string>
+    <string name="native_file_review_scope_changed">接続が変わりました。再試行する前に元の会話を確認してください。</string>
+    <string name="native_file_review_queued">送信待ち</string>
+    <string name="native_file_review_privacy">先にプライバシー設定でAIへの共有を許可してください。</string>
+</resources>

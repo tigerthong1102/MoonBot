@@ -1,9 +1,67 @@
 import XCTest
 import UIKit
+import CompanionCore
 import SwiftUI
 @testable import StartupBot
 
 final class AnimalGalleryTests: XCTestCase {
+    @MainActor
+    func testChiefAvatarIsStableScopedAndEditableOnlyWithinItsAccount() throws {
+        let suite = "qa.chief-avatar." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ChiefAvatarPreferences(defaults: defaults)
+        let a = Connection(id: "account-a", name: "A", host: "example.invalid", port: 443,
+                           serverEnvironmentId: "startupbot-mobile:https://example.invalid")
+        let b = Connection(id: "account-b", name: "B", host: "example.invalid", port: 443,
+                           serverEnvironmentId: "startupbot-mobile:https://example.invalid")
+        let first = ChiefAvatarIdentity(connection: a.forNewPairing(), botID: "chief")
+        let again = ChiefAvatarIdentity(connection: a.forNewPairing(), botID: "chief")
+        let other = ChiefAvatarIdentity(connection: b, botID: "chief")
+        let differentAgent = ChiefAvatarIdentity(connection: a, botID: "other-chief")
+        XCTAssertEqual(first, again)
+        XCTAssertEqual(first.defaultBody, again.defaultBody)
+        XCTAssertTrue(AnimalCatalog.ids.contains(first.defaultBody))
+        XCTAssertNotEqual(first.preferenceKey, other.preferenceKey)
+        XCTAssertNotEqual(first.botKey, differentAgent.botKey)
+        XCTAssertNil(store.choice(for: first))
+        store.choose("animal-cat-2", for: first)
+        XCTAssertEqual(ChiefAvatarPreferences(defaults: defaults).choice(for: again), "animal-cat-2")
+        XCTAssertNil(store.choice(for: other))
+        XCTAssertNil(store.choice(for: differentAgent))
+        store.choose("../other", for: first)
+        XCTAssertEqual(store.choice(for: first), "animal-cat-2")
+        store.choose("animal-dog", for: other)
+        store.forget(a)
+        XCTAssertNil(store.choice(for: first))
+        XCTAssertEqual(store.choice(for: other), "animal-dog")
+    }
+
+    @MainActor
+    func testNativeTabAvatarHasOriginalImagePixelsAndCustomImageCrop() throws {
+        var images = Set<Data>()
+        for body in ChiefAvatarIdentity.defaultPool {
+            let style = AgentAvatarStyle(crop: .mascot, url: nil, body: body, color: "blue")
+            let image = try XCTUnwrap(ChiefTabAvatarRenderer.mascot(style))
+            XCTAssertEqual(image.size.width, ChiefTabAvatarRenderer.size)
+            XCTAssertEqual(image.size.height, ChiefTabAvatarRenderer.size)
+            XCTAssertEqual(image.renderingMode, .alwaysOriginal)
+            images.insert(try XCTUnwrap(image.pngData()))
+        }
+        XCTAssertGreaterThan(images.count, 1)
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 50, height: 80)).image { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 50, height: 80))
+        }
+        let data = try XCTUnwrap(photo.pngData())
+        let circle = try XCTUnwrap(ChiefTabAvatarRenderer.attachment(data, crop: .circle))
+        let square = try XCTUnwrap(ChiefTabAvatarRenderer.attachment(data, crop: .square))
+        XCTAssertEqual(circle.renderingMode, .alwaysOriginal)
+        XCTAssertNotEqual(circle.pngData(), square.pngData())
+        XCTAssertNil(ChiefTabAvatarRenderer.attachment(data, crop: .mascot))
+        XCTAssertNil(ChiefTabAvatarRenderer.attachment(Data([0, 1, 2]), crop: .circle))
+    }
+
     @MainActor
     func testAnimalAvatarRendersVisiblePixelsAtProfileAndListSizes() throws {
         for points in [28, 44, 52, 112] {

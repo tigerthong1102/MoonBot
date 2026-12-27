@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "accountSourceCommit": "792e5bcf9e1558a49ebd81567144114b91726dab",
+  "sourceCommit": "aea8c86c3943aab2d3671a6dfbdfc9913a1e3b2c",
+  "default": "deny",
+  "modeDefinitions": {
+    "account": "Signed-in mobile service without a paired workspace",
+    "paired": "Authenticated companion connected to a specific server",
+    "cloud": "Paired cloud workspace with active entitlement and server authorization",
+    "device": "Execution requires a specific computer and explicit device permission"
+  },
+  "actions": [
+    {"id":"chat.send","permission":"chat consent + selected thread authorization + quota","account":"unverified","paired":"existing","cloud":"unverified","device":"not-required","routes":[{"method":"POST","path":"/api/bots/b1/messages","pairedAllowed":true}]},
+    {"id":"agents.create","permission":"workspace membership + create agent","account":"preview-disabled","paired":"existing","cloud":"unverified","device":"not-required","routes":[{"method":"POST","path":"/api/bots","pairedAllowed":true},{"method":"POST","path":"/api/account-agents","pairedAllowed":false}],"accountGate":"accountWorkspaceMetadataPreview"},
+    {"id":"groups.create","permission":"workspace and member authorization","account":"preview-disabled","paired":"existing","cloud":"unverified","device":"not-required","routes":[{"method":"POST","path":"/api/groups","pairedAllowed":true},{"method":"POST","path":"/api/account-groups","pairedAllowed":false}],"accountGate":"accountWorkspaceMetadataPreview"},
+    {"id":"groups.conversation","permission":"authenticated owner, live session, exact group + thread, grant for each AI send","account":"preview-disabled","accountGate":"accountWorkspaceMetadataPreview + accountWorkspaceConversationEnabled + group-managed-ai-v2 (group)","paired":"gap","cloud":"unverified","device":"not-required","routes":[{"method":"GET","path":"/api/account-groups/11111111-1111-4111-8111-111111111111/consent","pairedAllowed":false},{"method":"POST","path":"/api/account-groups/11111111-1111-4111-8111-111111111111/consent","pairedAllowed":false},{"method":"GET","path":"/api/account-groups/11111111-1111-4111-8111-111111111111/messages","pairedAllowed":false},{"method":"POST","path":"/api/account-groups/11111111-1111-4111-8111-111111111111/messages","pairedAllowed":false},{"method":"POST","path":"/api/account-groups/11111111-1111-4111-8111-111111111111/interrupt","pairedAllowed":false},{"method":"GET","path":"/api/account-groups/11111111-1111-4111-8111-111111111111/export","pairedAllowed":false}]},
+    {"id":"skills.list","permission":"paired workspace + visible bot","account":"gap","paired":"patch","cloud":"unverified","device":"remote-execution","nativeEntry":"Workspace resources / agent / Skills","routes":[{"method":"GET","path":"/api/bots/b1/skills","pairedAllowed":true}]},
+    {"id":"skills.manage","permission":"visible bot + review before enabling or importing external skill","account":"gap","paired":"api-only","cloud":"unverified","device":"remote-execution","routes":[{"method":"PATCH","path":"/api/bots/b1/skills/test","pairedAllowed":true}]},
+    {"id":"memory.capacity","permission":"paired workspace + visible bot","account":"gap","paired":"patch","cloud":"unverified","device":"remote-execution","nativeEntry":"Workspace resources / agent / Memory","routes":[{"method":"GET","path":"/api/bots/b1/memory/capacity","pairedAllowed":true}]},
+    {"id":"memory.documents","permission":"explicit authorized bot memory scope; never cross-person account","account":"gap","paired":"api-only","cloud":"unverified","device":"remote-execution","routes":[{"method":"GET","path":"/api/bots/b1/memory/file","pairedAllowed":true}]},
+    {"id":"vault.summary","permission":"authenticated paired workspace; counts only","account":"gap","paired":"patch","cloud":"unverified","device":"remote-execution","nativeEntry":"Workspace resources / Vault","routes":[{"method":"GET","path":"/api/vault","pairedAllowed":true}]},
+    {"id":"vault.manage","permission":"server authorized admin + encrypted value transport; no value readback","account":"gap","paired":"api-only","cloud":"unverified","device":"remote-execution","routes":[{"method":"POST","path":"/api/vault/secrets","pairedAllowed":true},{"method":"GET","path":"/api/vault/secrets/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","pairedAllowed":false}]},
+    {"id":"files.attach","permission":"thread authorization + allowed attachment type/size","account":"limited","paired":"existing","cloud":"unverified","device":"remote-execution","routes":[{"method":"POST","path":"/api/files","pairedAllowed":true}]},
+    {"id":"files.browse","permission":"workspace root scope + explicit host authorization","account":"gap","paired":"gap","cloud":"unverified","device":"remote-execution","routes":[{"method":"GET","path":"/api/files","pairedAllowed":false}]},
+    {"id":"connectors.manage","permission":"connector scopes + account/workspace identity","account":"gap","paired":"limited","cloud":"unverified","device":"varies","routes":[{"method":"GET","path":"/api/connectors/catalog","pairedAllowed":true},{"method":"GET","path":"/api/connectors/connected","pairedAllowed":true},{"method":"POST","path":"/api/connectors/gmail/authorize","pairedAllowed":true},{"method":"DELETE","path":"/api/connectors/gmail/accounts/a1","pairedAllowed":true},{"method":"DELETE","path":"/api/connectors/gmail","pairedAllowed":false}],"nativeEntry":"Connect and Settings · verified inventory and authorization"},
+    {"id":"routines.manage","permission":"owner + scheduler authorization","account":"unverified","paired":"existing","cloud":"unverified","device":"varies","routes":[{"method":"GET","path":"/api/routines","pairedAllowed":true}]},
+    {"id":"twin.sync","permission":"explicit account authorization + separate knowledge scopes","account":"gap","paired":"limited","cloud":"unverified","device":"not-required","routes":[]},
+    {"id":"inbox.messages","permission":"account identity + room visibility","account":"unverified","paired":"unverified","cloud":"unverified","device":"not-required","routes":[]},
+    {"id":"computer.control","permission":"specific device + owner computer-access grant","account":"gap","paired":"existing","cloud":"unverified","device":"required","routes":[]},
+    {"id":"notifications.receive","permission":"OS permission + account-specific subscription","account":"unverified","paired":"existing","cloud":"unverified","device":"varies","routes":[]},
+    {"id":"billing.usage","permission":"account owner, scoped usage only","account":"unverified","paired":"limited","cloud":"unverified","device":"not-required","routes":[]},
+    {"id":"account.settings","permission":"account owner, re-auth for deletion","account":"unverified","paired":"existing","cloud":"unverified","device":"not-required","routes":[]},
+    {"id":"appearance.language","permission":"user preference","account":"existing","paired":"existing","cloud":"unverified","device":"not-required","routes":[]},
+    {"id":"updates.release","permission":"verified signed installer/store channel","account":"unverified","paired":"unverified","cloud":"unverified","device":"varies","routes":[]}
+  ]
+}

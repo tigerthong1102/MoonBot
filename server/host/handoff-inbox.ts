@@ -18,6 +18,7 @@ import { constants, lstatSync, mkdirSync, promises as fsp, realpathSync, rmdirSy
 import type { FileHandle } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path";
 import { randomBytes } from "node:crypto";
+import { isNonLocalFilePath } from "../nonlocal-file-path.ts";
 
 export const INBOX_FOLDER = "inbox";
 const PART_MAX = 48;
@@ -155,10 +156,12 @@ export interface OpenedInboxFile {
 /** The inbox's literal path under the real task-workspaces folder, or null while any folder down to it is missing or
  * is a link. */
 function literalInbox(inbox: InboxRead): { root: string; spelled: string } | null {
+  if (isNonLocalFilePath(inbox.taskWorkspaces)) return null;
   if (![inbox.botId, inbox.threadId].every((id) => /^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
   let folder: string;
   try {
     folder = canonical(inbox.taskWorkspaces);
+    if (isNonLocalFilePath(folder)) return null;
   } catch {
     return null;
   }
@@ -174,14 +177,15 @@ function literalInbox(inbox: InboxRead): { root: string; spelled: string } | nul
  * resolved on the way in: each folder is checked to be a real folder, the file is opened without following a link, and
  * the opened file must be the one at that literal path. */
 export async function openInboxFile(requested: string, inbox: InboxRead, maxBytes: number): Promise<OpenedInboxFile | null> {
-  const place = literalInbox(inbox);
   const wanted = requested.trim();
-  if (!place || !wanted || wanted.includes("\0") || /^[a-z][a-z0-9+.-]*:\/\//i.test(wanted)) return null;
+  if (!wanted || wanted.includes("\0") || isNonLocalFilePath(wanted) || /^[a-z][a-z0-9+.-]*:\/\//i.test(wanted)) return null;
+  const place = literalInbox(inbox);
+  if (!place) return null;
   const candidates = isAbsolute(wanted)
     ? [resolve(wanted), ...(within(resolve(wanted), place.spelled) ? [join(place.root, relative(place.spelled, resolve(wanted)))] : [])]
     : [resolve(join(place.root, ".."), wanted), resolve(place.root, wanted)];
   for (const candidate of new Set(candidates)) {
-    if (!within(candidate, place.root)) continue;
+    if (isNonLocalFilePath(candidate) || !within(candidate, place.root)) continue;
     const parts = relative(place.root, candidate).split(sep);
     let folder = place.root, real = true;
     for (const part of parts.slice(0, -1)) {

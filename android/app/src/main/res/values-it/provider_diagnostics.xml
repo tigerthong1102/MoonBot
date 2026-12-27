@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Diagnostica dei provider</string>
+    <string name="provider_diagnostics_explanation">Solo dati nella cache. Non vengono avviati controlli del provider, addebiti o azzeramenti.</string>
+    <string name="provider_diagnostics_read">Leggi i dati nella cache</string>
+    <string name="provider_diagnostics_failed">Impossibile leggere la diagnostica nella cache. Collegati come amministratore a un host aggiornato.</string>
+    <string name="provider_diagnostics_snapshot">Istantanea letta il</string>
+    <string name="provider_diagnostics_empty">Nessun dato del provider nella cache</string>
+    <string name="provider_diagnostics_truncated">Alcuni provider non sono visualizzati.</string>
+    <string name="provider_diagnostics_available">Stato: disponibile</string>
+    <string name="provider_diagnostics_unavailable">Stato: non disponibile</string>
+    <string name="provider_diagnostics_health_stale">Il dato sullo stato non è aggiornato</string>
+    <string name="provider_diagnostics_health_unknown">Stato non comunicato</string>
+    <string name="provider_diagnostics_usage_stale">Il dato di utilizzo non è aggiornato</string>
+    <string name="provider_diagnostics_five_hour">Periodo di 5 ore</string>
+    <string name="provider_diagnostics_weekly">Periodo settimanale</string>
+    <string name="provider_diagnostics_other_window">Altro periodo</string>
+    <string name="provider_diagnostics_used">Utilizzato</string>
+    <string name="provider_diagnostics_reset">Azzeramento comunicato</string>
+    <string name="provider_diagnostics_reset_unknown">Ora di azzeramento non comunicata</string>
+    <string name="provider_diagnostics_usage_unknown">Utilizzo non comunicato</string>
+    <string name="provider_diagnostics_recorded">Registrato il</string>
+    <string name="provider_diagnostics_other_provider">Altro provider</string>
+</resources>

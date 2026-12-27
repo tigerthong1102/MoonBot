@@ -40,7 +40,7 @@ export const MAX_SSE_EVENT_BYTES = 4 * 1024 * 1024;
  * Holds at most one event; past MAX_SSE_EVENT_BYTES it throws, since half an
  * event can be neither flushed nor scrubbed, and the caller drops the stream.
  */
-export function createSseScrubber(): (chunk: string) => string {
+export function createSseScrubber(observe?:(value:unknown)=>void): (chunk: string) => string {
   let pending = "";
   return (chunk: string): string => {
     pending += chunk;
@@ -53,7 +53,7 @@ export function createSseScrubber(): (chunk: string) => string {
         throw new Error(`SSE event exceeded ${MAX_SSE_EVENT_BYTES} bytes`);
       }
       pending = pending.slice(boundary.index + boundary.terminator.length);
-      out += scrubEvent(event) + boundary.terminator;
+      out += scrubEvent(event,observe) + boundary.terminator;
     }
     if (Buffer.byteLength(pending) > MAX_SSE_EVENT_BYTES) {
       throw new Error(`SSE event exceeded ${MAX_SSE_EVENT_BYTES} bytes without a terminator`);
@@ -78,17 +78,20 @@ function nextBoundary(text: string): { index: number; terminator: string } | nul
   return best;
 }
 
-function scrubEvent(event: string): string {
+function scrubEvent(event: string,observe?:(value:unknown)=>void): string {
   const eol = event.includes("\r\n") ? "\r\n" : event.includes("\r") ? "\r" : "\n";
-  return event
-    .split(/\r\n|\r|\n/)
-    .map((line) => {
+  const lines=event.split(/\r\n|\r|\n/);
+  // A native SSE data payload joins all data lines. Greeting proof is only from the harness's
+  // single nonempty JSON data line, never one valid-looking line inside an invalid multi-line event.
+  const single=lines.filter(line=>line.startsWith("data:"));
+  const observeOne=single.length===1 && single[0]!.slice(5).trim().length>0 ? observe:undefined;
+  return lines.map((line) => {
       // `: keepalive` comments, `id:`, `event:`, `retry:` — not ours to touch
       if (!line.startsWith("data:")) return line;
       const raw = line.slice(5).trimStart();
       if (!raw) return line;
       try {
-        return `data: ${JSON.stringify(scrub(JSON.parse(raw)))}`;
+        const value:unknown=JSON.parse(raw);try{observeOne?.(value);}catch{/* observation is never a reason to forward unscrubbed payload */}return `data: ${JSON.stringify(scrub(value))}`;
       } catch {
         // Not JSON: still the harness's to send.
         return line;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft, Loader2, Menu } from "lucide-react";
 import { CLOUD_LINK_SETTINGS, openBot, StoreProvider } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { shopSearchFromLink } from "@/lib/business-link";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { nextShortcutBot, shortcutBots, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -206,10 +207,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useEffect(() => {
     if (!linksReady || remoteClient || import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return;
     const enter = () => {
-      const matched = /^#counter-(printer|pos|kiotviet|sapo)$/.exec(window.location.hash);
-      if (!matched) return;
+      const search = shopSearchFromLink(window.location.hash);
+      if (!search) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      dispatch({type: "togglePlugins", open: true, surface: "apps", search: "@counter-" + matched[1]});
+      dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
     };
     enter();
     window.addEventListener("hashchange", enter);

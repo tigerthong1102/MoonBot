@@ -131,3 +131,26 @@ test("the native team confirm reuses the renderer's teamMove keys without retain
   assert.equal(text.t("teamMove.title", { bot: "Atlas", team: "Acme" }), "Mover Atlas para Acme?");
   assert.equal(text.t("chat.other"), "chat.other");
 });
+
+test("page consent shows the audience, revision, grant and separate action in every shipping language", () => {
+  const keys = [
+    "native.common.cancel", "pageReview.public", "pageReview.owner", "pageReview.version",
+    "pageReview.grant", "pageReview.grantNote", "pageReview.reviewNote", "pageReview.mark",
+    "privatePublish.grant", "privatePublish.grantNote", "privatePublish.confirmNote", "privatePublish.publish",
+  ];
+  const shipping = require("../shared/localization/registry.json").filter(row => row.shipping);
+  assert.ok(shipping.length > 0);
+  for (const { id } of shipping) {
+    const catalog = JSON.parse(readFileSync(path.join(LOCALES_DIR, id + ".json"), "utf8"));
+    const text = createNativeText({ saved: id });
+    assert.equal(text.language(), id);
+    for (const key of keys) {
+      const label = catalog[key];
+      assert.ok(label?.trim() && label !== key, id + " " + key);
+      assert.equal(text.t(key, { n: 37 }), label.replace("{n}", "37"), id + " " + key);
+    }
+    assert.ok(text.t("pageReview.version", { n: 37 }).includes("37"), id);
+    assert.notEqual(text.t("privatePublish.grant"), text.t("privatePublish.publish"), id);
+    assert.notEqual(text.t("pageReview.owner"), text.t("pageReview.public"), id);
+  }
+});

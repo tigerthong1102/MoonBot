@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Batalkan eksekusi</string>
+    <string name="routine_receipt_seen">Tandai sudah dilihat</string>
+    <string name="routine_receipt_cancel_title">Batalkan eksekusi ini?</string>
+    <string name="routine_receipt_cancel_message">Meminta pembatalan hanya untuk eksekusi yang dipilih. Eksekusi terjadwal di masa mendatang tidak berubah; pekerjaan yang sudah selesai tidak dibatalkan.</string>
+    <string name="routine_receipt_uncertain">Tindakan ini belum bisa dikonfirmasi. Muat ulang dan periksa sumber sebelum mencoba lagi.</string>
+</resources>

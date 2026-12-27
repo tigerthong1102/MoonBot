@@ -33,6 +33,18 @@ async function send(action,body,s){
   const row=s??await sync();
   return fixture.command(action,{consent:true,authority:row.authority,...body},row);
 }
+it("imports only POS prices without overwriting a newer Zalo stock count",async()=>{
+  await setup();
+  const original=await send("inventory",{operation:"enable"});
+  await send("inventory",{operation:"out",name:"Cơm chay",amount:7});
+  const off=await send("inventory",{operation:"disable"});
+  const products=original.shop.products.map(({name,price,limit})=>({name,limit,price:price+1000,stockBasis:"physical"}));
+  await expect(send("importCatalog",{products},off)).rejects.toThrow("shop_prices_locked");
+  const updated=await send("importCatalog",{products,pricesOnly:true},off);
+  expect(updated.shop.products[1]).toMatchObject({price:36000,limit:93,onHand:93});
+  expect((await send("inventory",{operation:"enable"})).inventory.rows[1]).toMatchObject({onHand:93,available:93});
+});
+
 it("queues only a confirmed sale, survives duplicate delivery and only hands out one private snapshot",async()=>{
   const s=await setup();
   const active=await send("posStart",{proof},s);

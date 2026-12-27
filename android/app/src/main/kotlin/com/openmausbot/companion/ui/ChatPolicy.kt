@@ -330,19 +330,23 @@ object SearchHitRole {
 }
 
 object MessageActions {
-    fun copyableText(message: Message): String? = when (message.kind) {
-        Message.Kind.TEXT, Message.Kind.UNKNOWN -> message.text
-            ?.let { message.webhookContent?.task ?: AttachedMessageContent.parse(it).text }
-            ?.takeIf { it.isNotBlank() }
-        Message.Kind.OPTIONS -> message.card
-            ?.let { card -> listOf(card.title, card.subtitle).filter { it.isNotBlank() } }
-            ?.takeIf { it.isNotEmpty() }
-            ?.joinToString("\n\n")
-        Message.Kind.ACTIVITY, Message.Kind.SCREEN, Message.Kind.DIGEST -> null
-        Message.Kind.COMPACTION -> message.compaction?.summary ?: message.text?.takeIf { it.isNotBlank() }
+    fun copyableText(message: Message): String? {
+        message.publishedPage?.let { return it.title.takeIf(String::isNotBlank) }
+        return when (message.kind) {
+            Message.Kind.TEXT, Message.Kind.APP, Message.Kind.UNKNOWN -> message.text
+                ?.let { message.webhookContent?.task ?: AttachedMessageContent.parse(it).text }
+                ?.takeIf { it.isNotBlank() }
+            Message.Kind.OPTIONS -> message.card
+                ?.let { card -> listOf(card.title, card.subtitle).filter { it.isNotBlank() } }
+                ?.takeIf { it.isNotEmpty() }
+                ?.joinToString("\n\n")
+            Message.Kind.ACTIVITY, Message.Kind.SCREEN, Message.Kind.DIGEST -> null
+            Message.Kind.COMPACTION -> message.compaction?.summary ?: message.text?.takeIf { it.isNotBlank() }
+        }
     }
 
     fun editableText(message: Message): String? {
+        if (message.publishedPage != null) return null
         if (message.role != Message.Role.USER || message.kind != Message.Kind.TEXT) return null
         if (message.webhookContent != null) return null
         val raw = message.text ?: return null

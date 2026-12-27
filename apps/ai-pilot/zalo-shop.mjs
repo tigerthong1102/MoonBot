@@ -18,11 +18,22 @@ import { shopDelivery } from "./zalo-shop-delivery.mjs";
 import { readObject } from "./request-body.mjs";
 
 const fail=(code,status=409)=>{throw new Fault(status,code);};
-function catalog(input) {
+function catalog(input,existing=[]) {
   try {
     const products=input.products.map(p=>({name:p.name.trim(),price:p.price,limit:p.limit,...(p.unit!==undefined?{unit:p.unit}:{})}));
     if (products.some(p=>!p.price)) throw Error();
-    return newOrderBook({products,fee:input.fee,kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng",automatic:true}).shop;
+    // Restocking after deliveries can put shift capacity above the physical ceiling.
+    // Only an exact carry-over from this book may keep that capacity.
+    const retained=new Map();
+    for(const [i,p] of products.entries()){
+      if(p.limit>100000 && existing.some(x=>x.name===p.name && x.unit===p.unit && x.limit===p.limit)){
+        retained.set(i,p.limit);
+        p.limit=100000;
+      }
+    }
+    const shop=newOrderBook({products,fee:input.fee,kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng",automatic:true}).shop;
+    for(const [i,limit] of retained)shop.products[i].limit=limit;
+    return shop;
   } catch {fail("invalid_shop",400);}
 }
 
@@ -88,7 +99,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if(row.data.inventory){
       data.inventory=store.inventory.view(row,before);
       const physical=data.inventory.enabled?data.inventory.rows:stockRows(row.data);
-      data.shop={...data.shop,products:data.shop.products.map((p,i)=>({...p,onHand:physical[i].onHand}))};
+      data.shop={...data.shop,inventoryEnabled:data.inventory.enabled,products:data.shop.products.map((p,i)=>({...p,onHand:physical[i].onHand}))};
     }
     const cfg=configFor(row.owner);
     if(cfg.ownerPlan || (cfg.allowPlan && data.authorization?.providerPlan===true))data.providerPlan=true;
@@ -312,7 +323,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           if (fresh.phase!=="active" || b.consent!==true || !Array.isArray(b.products)) fail("shop_consent");
           const {book}=fresh.data;
           if (book.orders.some(o=>["missing","review","quote"].includes(o.phase))) fail("shop_prices_locked");
-          const next=catalog({...book.shop,products:b.products});
+          const next=catalog({...book.shop,products:b.products},book.shop.products);
           if(b.pricesOnly===true){
             if(next.products.length!==book.shop.products.length)fail("shop_prices_locked");
             for(const p of next.products){
@@ -321,7 +332,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
               p.limit=old.limit;
             }
           }
-          store.inventory.catalog(fresh,next.products);
+          store.inventory.catalog(fresh,next.products,b.pricesOnly===true?[]:b.products);
           const changed=book.orders.some(o=>o.phase!=="cancelled" && o.items.some(i=>!next.products.some(p=>p.name===i.name && p.unit===i.unit)));
           if (changed || next.products.some(p=>p.limit<used(book,p.name))) fail("shop_prices_locked");
           book.shop=next;
@@ -331,10 +342,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="addProduct") {
           if (fresh.phase!=="active" || b.consent!==true) fail("shop_consent");
           const {book}=fresh.data;
-          // Existing capacity can include delivered units plus restocking. Only validate the new opening quantity.
-          const products=book.shop.products.map(p=>({...p,limit:Math.min(100000,p.limit)}));
-          const next=catalog({...book.shop,products:[...products,b.product]});
-          for(const [index,p] of book.shop.products.entries())next.products[index].limit=p.limit;
+          const next=catalog({...book.shop,products:[...book.shop.products,b.product]},book.shop.products);
           store.inventory.catalog(fresh,next.products);
           book.shop=next;
           const item=book.shop.products.at(-1);

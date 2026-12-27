@@ -84,11 +84,8 @@ export type GroupWireProjection = Omit<GroupRecord, GroupWirePrivateKeys> & Pick
 export type GroupWireProjectionIsExact = AssertExact<WireGroup, GroupWireProjection> & AssertSameKeys<WireGroup, GroupWireProjection>;
 export const groupWireProjectionIsExact: GroupWireProjectionIsExact = true;
 
-// Unicode counts a lone digit, skin tone or regional indicator as an emoji component, not an emoji.
-const projectEmojiPattern = new RegExp("^(?!\\p{Emoji_Component}$)(?:\\p{RGI_Emoji}|[\\p{Emoji}--\\p{Emoji_Component}])$", "v");
-export function isProjectEmoji(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 64 && projectEmojiPattern.exec(value)?.[0] === value;
-}
+import { isProjectEmoji } from "./project-emoji.ts";
+export { isProjectEmoji } from "./project-emoji.ts";
 
 const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
 
@@ -168,6 +165,7 @@ export class Store {
   private personName: () => string | undefined;
   /** How a new bot is shared; a Team Cloud sets its own rule. */
   newBotSharing: NewBotSharingRule = sharedUnlessRestricted;
+  assertBotDeletionAllowed: (botId: string) => void = () => {};
   private modelWrites = new WeakMap<BotRecord | TaskRecord, symbol>();
 
   watchModelSelection(bot: BotRecord, task: TaskRecord): () => boolean {
@@ -1344,6 +1342,7 @@ export class Store {
     const bot = this.own(id);
     if (!bot) return false;
     if (bot.defaultBot) throw Object.assign(new Error(defaultBotRefusal(bot.name)), { status: 409 });
+    this.assertBotDeletionAllowed(id);
     let nextBots = this.bots.filter((b) => b.id !== id); this.threadsGoing([bot.threadId, ...(bot.tasks ?? []).map((t) => t.threadId)]);
     if (setupRequest) {
       const chief = this.own(setupRequest.botId);

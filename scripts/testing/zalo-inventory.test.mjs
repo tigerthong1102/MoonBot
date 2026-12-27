@@ -96,6 +96,63 @@ it("supports fractional weighed stock, histories beyond one page and turning tra
   expect((await fixture.command("newShift",{shop:fixture.shop,consent:true},disabled)).shop.products).toHaveLength(2);
 });
 
+it.each([[3,"vi","Tồn đầu ca"],[7,"en","Opening stock"]])("exports opening capacity after disabling tracking with %i delivered",async (sold,language,label)=>{
+  await stock("enable");
+  await stock("count",{amount:10});
+  await send(sold+" cơm gà tự lấy");
+  await send("Chốt DH001-1");
+  await step("ready");
+  await step("delivered");
+  const off=await stock("disable");
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const bytes=exportPrices(X,off.shop,language);
+  const products=readPriceList(X,bytes);
+  expect(off.shop.products[0].onHand).toBe(10-sold);
+  expect(products[0].limit).toBe(10);
+  const workbook=X.read(bytes);
+  expect(workbook.Sheets[workbook.SheetNames[0]].C1.v).toBe(label);
+  await fixture.command("importCatalog",{products,consent:true},off);
+  expect(first(await stock("enable"))).toMatchObject({onHand:10-sold,available:10-sold,sold});
+});
+
+it.each([[3,2,"vi"],[7,0,"en"]])("does not debit %i sales again when tracking is switched off between export and import",async (sold,restock,language)=>{
+  await stock("enable");
+  await stock("count",{amount:10});
+  await send(sold+" cơm gà tự lấy");
+  await send("Chốt DH001-1");
+  await step("ready");
+  const done=await step("delivered");
+  const current=restock?await stock("in",{amount:restock}):done;
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const products=readPriceList(X,exportPrices(X,current.shop,language));
+  const available=10-sold+restock;
+  expect(products[0]).toMatchObject({stockBasis:"physical",limit:available});
+  const off=await stock("disable");
+  const stale=structuredClone(products);
+  stale[0].limit++;
+  await expect(fixture.command("importCatalog",{products:stale,consent:true},off)).rejects.toThrow("shop_prices_locked");
+  await fixture.command("importCatalog",{products,consent:true},off);
+  expect(first(await stock("enable"))).toMatchObject({onHand:available,available,sold});
+});
+
+it.each(["vi","en"])("rejects stale %s stock snapshots after a manual withdrawal even without sales",async language=>{
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const tracked=await stock("enable");
+  const products=readPriceList(X,exportPrices(X,tracked.shop,language));
+  const adjusted=await stock("out",{name:"Cơm chay",amount:7});
+  const off=await stock("disable");
+  expect(off.shop.products[1].onHand).toBe(93);
+  await expect(fixture.command("importCatalog",{products,consent:true},off)).rejects.toThrow("shop_prices_locked");
+  const latest=readPriceList(X,exportPrices(X,adjusted.shop,language));
+  latest[1].price=36000;
+  const updated=await fixture.command("importCatalog",{products:latest,consent:true},off);
+  expect(updated.shop.products[1]).toMatchObject({price:36000,onHand:93,limit:93});
+  expect((await stock("enable")).inventory.rows[1]).toMatchObject({onHand:93,available:93,sold:0});
+});
+
 it("applies the stock ceiling to current physical units after a restock",async()=>{
   await stock("enable");
   await stock("count",{amount:100000});
@@ -114,7 +171,19 @@ it("applies the stock ceiling to current physical units after a restock",async()
   expect(added.shop.products[0].limit).toBe(100002);
   const refreshed=await fixture.command("importCatalog",{products,consent:true},await sync());
   expect(first(refreshed).onHand).toBe(100000);
-  expect((await stock("disable")).shop.products[0].onHand).toBe(100000);
+  const paused=await stock("disable");
+  const disabled=await fixture.command("importCatalog",{products,consent:true},paused);
+  const existing=disabled.shop.products;
+  expect(existing[0].onHand).toBe(100000);
+  const bytes=exportPrices(X,disabled.shop);
+  expect(()=>readPriceList(X,bytes)).toThrow("invalid_catalog");
+  const prices=readPriceList(X,bytes,existing);
+  expect(prices[0].limit).toBe(100002);
+  const altered=structuredClone(prices);
+  altered[0].limit++;
+  await expect(fixture.command("importCatalog",{products:altered,consent:true},disabled)).rejects.toThrow("invalid_shop");
+  await fixture.command("importCatalog",{products:prices,consent:true},disabled);
+  expect(first(await stock("enable"))).toMatchObject({available:100000,sold:2});
 });
 
 it("retains the disconnected book and journals a verified offline delivery exactly once",async()=>{

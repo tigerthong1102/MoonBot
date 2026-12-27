@@ -55,7 +55,24 @@ IOS_ONLY = {
 
     "ios_trusted_computer": "App/Localizable/You choose which trusted computer this device connects to.",
 }
+CONNECT_API_KEYS = (
+    "mobile_connect_title", "mobile_connect_app_id",
+    "mobile_connect_company_code", "mobile_connect_access_code",
+    "mobile_connect_test", "mobile_connect_disclosure",
+    "mobile_connect_verified", "mobile_connect_failed",
+    "mobile_connect_paste_hint", "mobile_connect_paste_error", "mobile_connect_help",
+)
+CONNECT_DIRECTORY_KEYS = (
+    "mobile_connect_productivity", "mobile_connect_developer_tools",
+    "mobile_connect_communication", "mobile_connect_files",
+    "mobile_connect_sales_and_crm", "mobile_connect_design",
+    "mobile_connect_social", "mobile_connect_marketing",
+    "mobile_connect_analytics", "mobile_connect_automation",
+    "mobile_connect_other_apps", "mobile_connect_finance",
+)
 CONNECT_KEYS = (
+    "mobile_connect_computer_only", "mobile_connect_needs_pairing",
+    "mobile_connect_not_connected", "mobile_connect_connect_to_your_computer",
     "ui_messages",
     "ui_language",
     "ui_your_chats_in_your_pocket",
@@ -140,6 +157,8 @@ MOBILE_KEYS = (
     "pairing_camera_denied", "pairing_camera_failed",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to",
     *CONNECT_KEYS,
+    *CONNECT_API_KEYS,
+    *CONNECT_DIRECTORY_KEYS,
 )
 
 
@@ -181,6 +200,8 @@ def check(data, english):
                 raise ValueError(f"{k} {errors}")
     mobile, desktop = data["mobile"], data["desktop"]
     check_instruction_limit(mobile["share_instruction_limit"])
+    if "MISA" not in mobile["mobile_connect_disclosure"]:
+        raise ValueError("Connection verification must name MISA as the recipient")
     # The switch names StartupBot. Its visible description identifies the recipient.
     if "Google Analytics" not in mobile["google_analytics_details"]:
         raise ValueError("The analytics consent description must name Google Analytics")
@@ -223,7 +244,12 @@ def ios_identities(english, ios):
     for key, original in english.items():
         if key in android_only or (key.startswith("share_") and key not in ANALYTICS_KEYS):
             continue
-        table = "Localizable" if key in CONNECT_KEYS else "StartupBotMobile"
+        if key in CONNECT_API_KEYS:
+            table = "ConnectAPI"
+        elif key in CONNECT_DIRECTORY_KEYS:
+            table = "ConnectorDirectory"
+        else:
+            table = "Localizable" if key in CONNECT_KEYS else "StartupBotMobile"
         message = IOS_ONLY.get(key) or shared.get(key, f"App/{table}/{original}")
         if ios.get(message) != original:
             raise ValueError("Different iOS context or source for " + key)
@@ -240,7 +266,7 @@ def android_drafts(mobile):
 def export(directory, rows, batches):
     directory.mkdir(parents=True, exist_ok=True)
     english = batches["en"]["mobile"]
-    tables = {"StartupBotMobile": {}, "Localizable": {}}
+    tables = {"StartupBotMobile": {}, "Localizable": {}, "ConnectAPI": {}, "ConnectorDirectory": {}}
     identities = ios_identities(english, ios_units()["en"])
     for code, batch in batches.items():
         row = rows[code]

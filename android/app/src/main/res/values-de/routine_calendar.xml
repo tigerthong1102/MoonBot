@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Zeitplankalender</string>
+    <string name="routine_calendar_timezone">Zeitzone des Geräts beim Öffnen</string>
+    <string name="routine_calendar_explanation">Es werden nur tatsächliche Ausführungsbelege und der vom Host gemeldete nächste Lauf angezeigt. Spätere Wiederholungen werden nicht vorhergesagt.</string>
+    <string name="routine_calendar_refresh">Kalender aktualisieren</string>
+    <string name="routine_calendar_unavailable">Kalender nicht verfügbar. Verbinden Sie sich mit dem gekoppelten Arbeitsbereich und aktualisieren Sie.</string>
+    <string name="routine_calendar_snapshot">Momentaufnahme gelesen am</string>
+    <string name="routine_calendar_truncated">Einige Kalendereinträge werden nicht angezeigt.</string>
+    <string name="routine_calendar_empty">Keine gemeldeten Einträge</string>
+    <string name="routine_calendar_reported_next">Gemeldeter nächster Lauf</string>
+    <string name="routine_calendar_manual">Beleg der manuellen Ausführung</string>
+    <string name="routine_calendar_receipt">Ausführungsbeleg</string>
+    <string name="routine_calendar_view">Zeitplanansicht</string>
+    <string name="routine_calendar_week">Woche</string>
+    <string name="routine_calendar_day">Tag</string>
+    <string name="routine_calendar_previous">Vorherige Daten</string>
+    <string name="routine_calendar_next">Nächste Daten</string>
+    <string name="routine_calendar_today">Heute</string>
+    <string name="routine_calendar_queued">In der Warteschlange</string>
+    <string name="routine_calendar_unknown">Unbekannt</string>
+</resources>

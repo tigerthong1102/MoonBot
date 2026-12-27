@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan na’urar da ita.",
     "ios_account_intro": "Ku shiga da imel ɗinku don tattaunawa a nan. Za ku iya haɗa wannan na’urar da kwamfuta daga baya.",
     "ios_account_other": "A shiga wani asusu dabam",
-    "ios_account_sign_in": "A shiga asusunku"
+    "ios_account_sign_in": "A shiga asusunku",
+    "mobile_connect_title": "A haɗa manhaja ko ƙarin aiki na manhaja",
+    "mobile_connect_app_id": "Lambar shaidar manhaja",
+    "mobile_connect_company_code": "Lambar kamfani",
+    "mobile_connect_access_code": "Lambar haɗi",
+    "mobile_connect_test": "A gwada haɗin",
+    "mobile_connect_disclosure": "Za a aika wa MISA waɗannan lambobin sau ɗaya don tabbatar da izinin shiga kawai. Ba za a adana wata lamba ko wani token ba.",
+    "mobile_connect_verified": "An tabbatar da izinin shiga. Ba a adana komai ba.",
+    "mobile_connect_failed": "Ba a iya tabbatar da izinin shiga ba. Ku duba lambobin, sannan ku sake gwadawa.",
+    "mobile_connect_productivity": "Inganta aiki",
+    "mobile_connect_developer_tools": "Kayan aikin masu ƙirƙirar manhajoji",
+    "mobile_connect_communication": "Sadarwa",
+    "mobile_connect_files": "Fayiloli",
+    "mobile_connect_sales_and_crm": "Sayarwa da CRM",
+    "mobile_connect_design": "Zane",
+    "mobile_connect_social": "Kafofin sada zumunta",
+    "mobile_connect_marketing": "Tallace-tallace",
+    "mobile_connect_analytics": "Nazarin bayanai",
+    "mobile_connect_automation": "Gudanar da ayyuka ta atomatik",
+    "mobile_connect_other_apps": "Sauran manhajoji",
+    "mobile_connect_finance": "Harkokin kuɗi",
+    "mobile_connect_computer_only": "A kwamfuta kawai",
+    "mobile_connect_needs_pairing": "Ana buƙatar haɗa na’urorin biyu",
+    "mobile_connect_not_connected": "Ba a haɗa ba",
+    "mobile_connect_connect_to_your_computer": "A haɗa waya da kwamfutarku",
+    "mobile_connect_paste_hint": "Ku manna lambobin duka uku lokaci guda bisa tsarin da aka nuna, kowace lamba a layi dabam.",
+    "mobile_connect_paste_error": "Ku tabbata kun kwafi lambobin duka uku, kowace lamba a layi dabam.",
+    "mobile_connect_help": "A ina zan sami lambobin?"
   }
 }

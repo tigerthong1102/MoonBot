@@ -51,6 +51,12 @@ private struct ReviewShelf: View {
                 if sent.text == draft { draft = "" }
                 if editing?.id == sent.id { editing = nil }
             }
+        } catch APIError.status(let code, _) where code == 401 || code == 403 {
+            board = nil
+            editing = nil
+            submitted = nil
+            draft = ""
+            dismiss()
         } catch {
             if !Task.isCancelled { failed = true }
         }

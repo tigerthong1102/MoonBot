@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">工作區資源</string>
+    <string name="workspace_resource_skills">技能</string>
+    <string name="workspace_resource_enabled">已啟用</string>
+    <string name="workspace_resource_disabled">已停用</string>
+    <string name="workspace_resource_loading">載入中…</string>
+    <string name="workspace_resource_unavailable">無法載入</string>
+    <string name="workspace_resource_no_skills">尚無技能</string>
+    <string name="workspace_resource_memory">記憶</string>
+    <string name="workspace_resource_vault">保險庫</string>
+    <string name="workspace_resource_files_help">在此裝置使用聊天附件。在已連線的電腦上管理工作區檔案。</string>
+    <string name="workspace_resource_line_count">行數: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">位元組: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">已儲存的密鑰: %1$d</string>
+    <string name="workspace_resource_login_count">已儲存的登入資料: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

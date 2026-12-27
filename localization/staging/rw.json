@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Ni wowe uhitamo mudasobwa wizeye iki gikoresho kizahuzwa na yo.",
     "ios_account_intro": "Injira ukoresheje imeyili yawe kugira ngo uganirire hano. Nyuma ushobora guhuza iki gikoresho na mudasobwa.",
     "ios_account_other": "Injira mu yindi konti",
-    "ios_account_sign_in": "Injira muri konti yawe"
+    "ios_account_sign_in": "Injira muri konti yawe",
+    "mobile_connect_title": "Huza porogaramu cyangwa inyongera yayo",
+    "mobile_connect_app_id": "ID ya porogaramu",
+    "mobile_connect_company_code": "Kode y’ikigo",
+    "mobile_connect_access_code": "Kode yo guhuza",
+    "mobile_connect_test": "Gerageza ihuza",
+    "mobile_connect_disclosure": "Izi kode zoherezwa kuri MISA inshuro imwe gusa kugira ngo hemezwe ko wemerewe kuyikoresha. Nta kode cyangwa token ibikwa.",
+    "mobile_connect_verified": "Byemejwe ko wemerewe gukoresha MISA. Nta cyabitswe.",
+    "mobile_connect_failed": "Ntitwashoboye kwemeza ko wemerewe gukoresha MISA. Genzura kode wongere ugerageze.",
+    "mobile_connect_productivity": "Kongera umusaruro",
+    "mobile_connect_developer_tools": "Ibikoresho by’abakora porogaramu",
+    "mobile_connect_communication": "Itumanaho",
+    "mobile_connect_files": "Dosiye",
+    "mobile_connect_sales_and_crm": "Igurisha na CRM",
+    "mobile_connect_design": "Igishushanyo mbonera",
+    "mobile_connect_social": "Imbuga nkoranyambaga",
+    "mobile_connect_marketing": "Kwamamaza",
+    "mobile_connect_analytics": "Isesengura ry’amakuru",
+    "mobile_connect_automation": "Gukora imirimo mu buryo bwikora",
+    "mobile_connect_other_apps": "Izindi porogaramu",
+    "mobile_connect_finance": "Imari",
+    "mobile_connect_computer_only": "Kuri mudasobwa gusa",
+    "mobile_connect_needs_pairing": "Bisaba guhuza ibikoresho",
+    "mobile_connect_not_connected": "Ntibihujwe",
+    "mobile_connect_connect_to_your_computer": "Ihuze na mudasobwa yawe",
+    "mobile_connect_paste_hint": "Omeka kode zose uko ari eshatu icyarimwe ukurikije uko zerekanwa, buri kode ku murongo wayo.",
+    "mobile_connect_paste_error": "Genzura ko wakoporoye kode zose uko ari eshatu, buri kode ku murongo wayo.",
+    "mobile_connect_help": "Nakura he izo kode?"
   }
 }

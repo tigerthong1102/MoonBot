@@ -2,6 +2,7 @@
 import {act,createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {afterEach,expect,it,vi} from "vitest";
+import {shopSearchFromLink} from "@/lib/business-link";
 import {setLocale} from "@/lib/i18n";
 import {useBusinessApps} from "./BusinessApps";
 
@@ -84,4 +85,14 @@ it("offers auto-print on the chosen desktop with one installed printer and expos
     expect(dialog()?.textContent).toContain("Bật tự in khi khách chốt");
     expect(send).not.toHaveBeenCalled();
   }finally{await p.unmount();}
+});
+
+it("opens only the requested catalog screen from a mobile link", () => {
+  expect(shopSearchFromLink("#counter-zalo")).toBe("Zalo");
+  for (const id of ["printer", "pos", "kiotviet", "sapo"]) {
+    expect(shopSearchFromLink("#counter-" + id)).toBe("@counter-" + id);
+  }
+  for (const invalid of ["#counter-print", "#counter-printer?order=DH001", "#counter-pos/checkout", "#counter-sapo&token=x", "#zalo"]) {
+    expect(shopSearchFromLink(invalid)).toBeUndefined();
+  }
 });

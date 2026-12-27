@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Diagnostic des fournisseurs</string>
+    <string name="provider_diagnostics_explanation">Données en cache uniquement. Aucune vérification du fournisseur, facturation ni réinitialisation n’est lancée.</string>
+    <string name="provider_diagnostics_read">Lire les données en cache</string>
+    <string name="provider_diagnostics_failed">Impossible de lire le diagnostic en cache. Connectez-vous en tant qu’administrateur à un hôte à jour.</string>
+    <string name="provider_diagnostics_snapshot">Instantané consulté le</string>
+    <string name="provider_diagnostics_empty">Aucune donnée fournisseur en cache</string>
+    <string name="provider_diagnostics_truncated">Certains fournisseurs ne sont pas affichés.</string>
+    <string name="provider_diagnostics_available">État : disponible</string>
+    <string name="provider_diagnostics_unavailable">État : indisponible</string>
+    <string name="provider_diagnostics_health_stale">La valeur d’état est périmée</string>
+    <string name="provider_diagnostics_health_unknown">État non communiqué</string>
+    <string name="provider_diagnostics_usage_stale">La valeur d’utilisation est périmée</string>
+    <string name="provider_diagnostics_five_hour">Période de 5 heures</string>
+    <string name="provider_diagnostics_weekly">Période hebdomadaire</string>
+    <string name="provider_diagnostics_other_window">Autre période</string>
+    <string name="provider_diagnostics_used">Utilisé</string>
+    <string name="provider_diagnostics_reset">Réinitialisation communiquée</string>
+    <string name="provider_diagnostics_reset_unknown">Heure de réinitialisation non communiquée</string>
+    <string name="provider_diagnostics_usage_unknown">Utilisation non communiquée</string>
+    <string name="provider_diagnostics_recorded">Enregistré le</string>
+    <string name="provider_diagnostics_other_provider">Autre fournisseur</string>
+</resources>

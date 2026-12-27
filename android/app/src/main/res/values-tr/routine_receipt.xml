@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Çalıştırmayı iptal et</string>
+    <string name="routine_receipt_seen">Görüldü olarak işaretle</string>
+    <string name="routine_receipt_cancel_title">Bu çalıştırma iptal edilsin mi?</string>
+    <string name="routine_receipt_cancel_message">Yalnızca seçili çalıştırmanın iptal edilmesini ister. Gelecekte planlanan çalıştırmalar değişmez; yapılmış işler geri alınmaz.</string>
+    <string name="routine_receipt_uncertain">İşlem doğrulanamadı. Tekrar denemeden önce yenileyip kaynağı kontrol edin.</string>
+</resources>

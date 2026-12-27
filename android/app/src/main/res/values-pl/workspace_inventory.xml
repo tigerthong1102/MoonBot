@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">Pliki obszaru roboczego</string>
+    <string name="workspace_inventory_shared">Pliki udostępnione przez boty</string>
+    <string name="workspace_inventory_team">Pliki zespołu</string>
+    <string name="workspace_inventory_no_bots">Brak dostępnych botów</string>
+    <string name="workspace_inventory_bot">Bot</string>
+    <string name="workspace_inventory_shared_hint">Wyświetlane są tylko pliki dołączone do wiadomości botów.</string>
+    <string name="workspace_inventory_team_hint">Pliki zespołu są dostępne dla zalogowanych członków Team Cloud.</string>
+    <string name="workspace_inventory_error">Nie udało się wczytać plików</string>
+    <string name="workspace_inventory_back">Wróć do plików</string>
+    <string name="workspace_inventory_empty_shared">Brak udostępnionych plików</string>
+    <string name="workspace_inventory_file">Udostępniony plik</string>
+    <string name="workspace_inventory_limited">Niektóre elementy nie są wyświetlane.</string>
+    <string name="workspace_inventory_computer_hint">Aby otworzyć lub zmienić pliki, użyj komputera.</string>
+    <string name="workspace_inventory_empty_folder">Brak plików w tym folderze</string>
+    <string name="workspace_inventory_refresh">Odśwież</string>
+</resources>

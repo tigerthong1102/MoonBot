@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">ワークスペースのリソース</string>
+    <string name="workspace_resource_skills">スキル</string>
+    <string name="workspace_resource_enabled">有効</string>
+    <string name="workspace_resource_disabled">無効</string>
+    <string name="workspace_resource_loading">読み込み中…</string>
+    <string name="workspace_resource_unavailable">読み込めません</string>
+    <string name="workspace_resource_no_skills">スキルなし</string>
+    <string name="workspace_resource_memory">メモリ</string>
+    <string name="workspace_resource_vault">保管庫</string>
+    <string name="workspace_resource_files_help">この端末ではチャットの添付ファイルを利用できます。ワークスペースのファイルは接続中のパソコンで管理してください。</string>
+    <string name="workspace_resource_line_count">行: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">バイト: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">保存済みシークレット: %1$d</string>
+    <string name="workspace_resource_login_count">保存済みログイン: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

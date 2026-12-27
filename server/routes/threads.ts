@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { exportTranscriptMessage } from "../published-page-transcript.ts";
 import { readSourceLines, SOURCE_FILE_MAX } from "../message-source-lines.ts";
 import { userError } from "../user-errors.ts";
 import { basename, join } from "node:path";
@@ -668,7 +669,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         ? (store.taskByThread(bot.id, threadId)?.title || bot.name)
         : (store.groupTaskByThread(group!.id, threadId)?.title || group!.name);
       const filename = (title.replace(/[^\w\- ]+/g, "").trim() || "conversation").slice(0, 60);
-      const messages = store.activePath(threadId);
+      const messages = store.activePath(threadId).map((message) => exportTranscriptMessage(message, format));
+      // Companion clients must not share an unprojected legacy export.
+      res.setHeader("X-StartupBot-Transcript", "published-page-v1");
+      res.setHeader("Cache-Control", "private, no-store");
       if (format === "json") {
         const slim = messages.map(({ png: _png, mime: _mime, ...rest }) => rest);
         res.writeHead(200, {

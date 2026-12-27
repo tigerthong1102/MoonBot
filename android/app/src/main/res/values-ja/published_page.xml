@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">公開ページ</string>
+    <string name="published_page_private">自分のみ</string>
+    <string name="published_page_public">リンクを知っている全員</string>
+    <string name="published_page_pending">公開は確認されていません</string>
+    <string name="published_page_removed">公開は終了しました</string>
+    <string name="published_page_limit">ページ数の上限に達しました</string>
+    <string name="published_page_unavailable">リンクを利用できません</string>
+    <string name="published_page_copy">リンクをコピー</string>
+    <string name="published_page_open">開く</string>
+    <string name="published_page_copied">コピーしました</string>
+</resources>

@@ -53,7 +53,7 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
     </>};
 }
 
-function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()=>void}){
+export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()=>void}){
   const ref=useRef<HTMLDivElement>(null);
   useModalDialog(ref,close,{cycleTab:true});
   const lifetime=useRef<AbortController|null>(null);

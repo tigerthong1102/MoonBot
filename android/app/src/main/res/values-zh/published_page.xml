@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">已发布的页面</string>
+    <string name="published_page_private">仅你可见</string>
+    <string name="published_page_public">持有链接的任何人</string>
+    <string name="published_page_pending">尚未确认发布状态</string>
+    <string name="published_page_removed">已取消发布</string>
+    <string name="published_page_limit">已达到页面数量上限</string>
+    <string name="published_page_unavailable">链接不可用</string>
+    <string name="published_page_copy">复制链接</string>
+    <string name="published_page_open">打开</string>
+    <string name="published_page_copied">已复制</string>
+</resources>

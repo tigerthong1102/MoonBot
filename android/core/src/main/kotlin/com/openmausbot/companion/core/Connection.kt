@@ -31,11 +31,13 @@ data class Connection(
     val serverEnvironmentId: String? = null,
     val serverScopes: List<String>? = null,
     val localPairingId: String? = null,
+    val companionDeviceId: String? = null,
 ) {
     fun forNewPairing() = copy(localPairingId = UUID.randomUUID().toString())
 
     val isMobileAccount: Boolean get() = serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
+    val canReadProviderDiagnostics: Boolean get() = !isMobileAccount && (!pairedWithServer || serverScopes?.contains("admin") == true)
 
     val baseUrl: URI?
         get() {

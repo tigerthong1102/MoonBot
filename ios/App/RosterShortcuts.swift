@@ -52,6 +52,11 @@ struct ThreadShortcuts {
         let title: String
         let created: Double
         let lastActivity: Double
+
+        func displayedTitle(mobile: Bool) -> String {
+            guard case let .bot(bot) = parent else { return title }
+            return HomeChatLaunch.displayThreadTitle(title, threadID: thread, bot: bot, mobile: mobile)
+        }
     }
 
     func entries(_ state: CompanionState, includeRooms: Bool = true) -> [Entry] {
@@ -186,7 +191,7 @@ private struct ThreadSwitchSheet: View {
         let savedIDs = Set(starred)
         let browsing = expanded || !all.contains { savedIDs.contains($0.id) || recent.contains($0.id) }
         let matches = term.isEmpty ? all : all.filter {
-            $0.title.localizedCaseInsensitiveContains(term) || $0.parent.name.localizedCaseInsensitiveContains(term)
+            $0.displayedTitle(mobile: session.isMobileAccount).localizedCaseInsensitiveContains(term) || $0.parent.name.localizedCaseInsensitiveContains(term)
         }
         let byID = Dictionary(uniqueKeysWithValues: matches.map { ($0.id, $0) })
         let favorites = starred.compactMap { byID[$0] }
@@ -273,6 +278,7 @@ private struct ThreadSwitchSheet: View {
 
     private func rows(_ entries: [ThreadShortcuts.Entry], saved: Bool, keepExpanded: Bool = false) -> some View {
         ForEach(entries) { entry in
+            let title = entry.displayedTitle(mobile: session.isMobileAccount)
             HStack(spacing: 4) {
                 Button {
                     guard current, let fresh = store.entries(session.state, includeRooms: !session.isMobileAccount).first(where: { $0.id == entry.id }),
@@ -280,8 +286,8 @@ private struct ThreadSwitchSheet: View {
                     open(chat)
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: entry.title).font(.body.weight(.medium)).lineLimit(2)
-                        if entry.title != entry.parent.name {
+                        Text(verbatim: title).font(.body.weight(.medium)).lineLimit(2)
+                        if title != entry.parent.name {
                             Text(verbatim: entry.parent.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -303,7 +309,7 @@ private struct ThreadSwitchSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(saved ? "Remove from favorites" : "Add to favorites", tableName: "ThreadShortcuts") + Text(verbatim: ", " + entry.title))
+                .accessibilityLabel(Text(saved ? "Remove from favorites" : "Add to favorites", tableName: "ThreadShortcuts") + Text(verbatim: ", " + title))
                 .accessibilityIdentifier("switch.star." + entry.thread)
             }
         }

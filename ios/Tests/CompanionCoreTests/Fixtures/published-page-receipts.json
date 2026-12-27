@@ -1,0 +1,307 @@
+[
+  {
+    "name": "legacy public",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+    },
+    "state": "live",
+    "owner": false,
+    "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+  },
+  {
+    "name": "explicit public",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "visibility": "public"
+    },
+    "state": "live",
+    "owner": false,
+    "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+  },
+  {
+    "name": "canonicalized root",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page"
+    },
+    "state": "live",
+    "owner": false,
+    "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+  },
+  {
+    "name": "private owner",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "/api/published-pages/private-fixture-marker/",
+      "visibility": "owner"
+    },
+    "state": "live",
+    "owner": true,
+    "url": null
+  },
+  {
+    "name": "unconfirmed owner",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "uncertain": true,
+      "visibility": "owner"
+    },
+    "state": "uncertain",
+    "owner": true,
+    "url": null
+  },
+  {
+    "name": "unconfirmed public",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "uncertain": true
+    },
+    "state": "uncertain",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "unpublished stale URL",
+    "value": {
+      "state": "unpublished",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+    },
+    "state": "unpublished",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "capacity stale URL",
+    "value": {
+      "state": "limit",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "message": "private-fixture-marker"
+    },
+    "state": "limit",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "unknown status",
+    "value": {
+      "state": "future",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "unknown audience",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "visibility": "team"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "explicit null audience",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "visibility": null
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "malformed certainty",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "uncertain": "false"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "mismatched id",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "zzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "short id",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "short",
+      "url": "https://short.mausbot.page/"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "alternate host",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://example.invalid/"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "non-HTTPS",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "http://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "extra path",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/private-fixture-marker"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "parameter",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/?fixture=private-fixture-marker"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "explicit port",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page:443/"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "fragment",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/#fragment"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "malformed object",
+    "value": "private-fixture-marker",
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "noncanonical audience type",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/",
+      "visibility": 1
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "nonstring URL",
+    "value": {
+      "state": "live",
+      "title": "Bản thử",
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": true
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "missing URL",
+    "value": {
+      "state": "live",
+      "pageId": "abcdefghijklmnopqrstuvwx12"
+    },
+    "state": "unavailable",
+    "owner": false,
+    "url": null
+  },
+  {
+    "name": "invalid title still safe",
+    "value": {
+      "state": "live",
+      "title": {
+        "ignored": "private-fixture-marker"
+      },
+      "pageId": "abcdefghijklmnopqrstuvwx12",
+      "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+    },
+    "state": "live",
+    "owner": false,
+    "url": "https://abcdefghijklmnopqrstuvwx12.mausbot.page/"
+  }
+]

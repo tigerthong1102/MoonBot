@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">रन रद्द करें</string>
+    <string name="routine_receipt_seen">देखा गया चिह्नित करें</string>
+    <string name="routine_receipt_cancel_title">यह रन रद्द करें?</string>
+    <string name="routine_receipt_cancel_message">केवल चुने गए रन को रद्द करने का अनुरोध करता है। भविष्य के निर्धारित रन नहीं बदलते; पहले से किया गया काम वापस नहीं होता।</string>
+    <string name="routine_receipt_uncertain">इस कार्रवाई की पुष्टि नहीं हो सकी। फिर कोशिश करने से पहले रीफ़्रेश करें और स्रोत जाँचें।</string>
+</resources>

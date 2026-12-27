@@ -27,6 +27,7 @@ import { signInGateShown } from "./lib/sign-in-gate";
 import { startDesktopLaunchMarks } from "./lib/launch-marks";
 import { bindBrowserSession, enterGuestMode, serverFetch } from "./lib/relay-server";
 import { startFirstSnapshot } from "./state/first-snapshot";
+import { shopLinkTarget } from "./lib/business-link";
 import { scopePictures } from "./lib/browser-sent-pictures";
 import { startStaleChunkGuard } from "./lib/stale-chunk";
 import "./styles.css";
@@ -95,6 +96,20 @@ async function chooseRoot(): Promise<React.ReactNode> {
       const status = await serverFetch("/api/web/provider");
       if (!status.ok) throw Error("Provider status unavailable");
       connected = (await status.json()).connected;
+    }
+    // Shop operations require a verified account but do not require an AI provider.
+    const shop = location.pathname === "/" && shopLinkTarget(location.hash);
+    if (shop && !connected && !session.personalBotControls && session.scopes.includes("admin")) {
+      const close = () => {
+        history.replaceState(null, "", "/");
+        location.reload();
+      };
+      if (shop === "zalo") {
+        const { default: ZaloShopPanel } = await import("./components/ZaloShopPanel");
+        return <ZaloShopPanel web intent="" close={close} />;
+      }
+      const { BusinessDialog } = await import("./components/BusinessApps");
+      return <BusinessDialog web initial={shop} close={close} />;
     }
     if (location.pathname === "/connect" || !connected) {
       enterGuestMode();

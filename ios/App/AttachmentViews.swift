@@ -401,8 +401,10 @@ struct FilePreviewItem: Identifiable {
     let filename: String
     let contentType: String
     let data: Data
+    let reviewScope: NativeFileReviewScope?
 
-    init?(downloaded: DownloadedFile) {
+    init?(downloaded: DownloadedFile, reviewScope: NativeFileReviewScope? = nil) {
+        self.reviewScope = reviewScope
         guard let localURL = downloaded.localURL else { return nil }
         data = downloaded.data
         filename = downloaded.filename
@@ -443,9 +445,11 @@ struct FilePreviewItem: Identifiable {
 }
 
 struct FilePreviewView: View {
+    @EnvironmentObject private var session: Session
     let item: FilePreviewItem
     let close: () -> Void
     @State private var linkError: LocalizedStringKey?
+    @State private var reviewing = false
 
     var body: some View {
         NavigationStack {
@@ -479,6 +483,12 @@ struct FilePreviewView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Done", action: close)
                 }
+                if let scope = item.reviewScope, session.nativeFileReviewIsCurrent(scope) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { reviewing = true } label: { Image(systemName: "text.bubble") }
+                            .accessibilityLabel(Text("Review file", tableName: "NativeFileReview"))
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: item.url) {
                         Image(systemName: "square.and.arrow.up")
@@ -486,6 +496,9 @@ struct FilePreviewView: View {
                     .accessibilityLabel("Share \(item.filename)")
                 }
             }
+        }
+        .sheet(isPresented: $reviewing) {
+            if let scope = item.reviewScope { NativeFileReviewView(scope: scope) }
         }
         .onDisappear { item.cleanUp() }
         .alert("Couldn't open link", isPresented: Binding(

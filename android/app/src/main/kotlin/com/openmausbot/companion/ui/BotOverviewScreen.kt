@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,11 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotOverview
+import com.openmausbot.companion.core.InstalledSkillsScope
+import com.openmausbot.companion.core.NativeDataScope
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,6 +44,19 @@ fun BotOverviewScreen(botId: String, onBack: () -> Unit) {
     val state by session.state.collectAsState()
     val connection by session.connection.collectAsState()
     val connectionId = connection?.id
+    val pairedLive by session.pairedReadStreamLive.collectAsState()
+    val pairedEpoch by session.pairedReadStreamEpoch.collectAsState()
+    val clientEpoch by session.clientEpoch.collectAsState()
+    val status by session.status.collectAsState()
+    var installedScope by remember(botId) { mutableStateOf<InstalledSkillsScope?>(null) }
+    val available = remember(botId, connectionId, pairedLive, pairedEpoch, clientEpoch, status, state) {
+        session.installedSkillsScope(botId)
+    }
+    val dataParentConnectionId = remember(botId) { connectionId }
+    val dataScope = remember(botId, connectionId, state, pairedLive, pairedEpoch, clientEpoch, status) {
+        session.nativeDataScope(botId)?.takeIf { it.connectionId == dataParentConnectionId }
+    }
+    var selectedDataScope by remember(botId, connectionId) { mutableStateOf<NativeDataScope?>(null) }
     val scope = rememberCoroutineScope()
 
     var overview by remember(botId, connectionId) { mutableStateOf<BotOverview?>(null) }
@@ -95,6 +112,21 @@ fun BotOverviewScreen(botId: String, onBack: () -> Unit) {
                     .padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                BotMemoryUsageSection(botId)
+                available?.let { selected ->
+                    FormSection(header = null) {
+                        TextButton(onClick = {
+                            if (session.installedSkillsIsCurrent(selected)) installedScope = selected
+                        }) { Text(stringResource(R.string.installed_skills_title)) }
+                    }
+                }
+                dataScope?.let { rendered ->
+                    FormSection(header = null) {
+                        TextButton(onClick = { if (session.nativeDataIsCurrent(rendered)) selectedDataScope = rendered }) {
+                            Text(stringResource(R.string.native_data_title))
+                        }
+                    }
+                }
                 val current = overview
                 when {
                     loading -> Row(
@@ -111,6 +143,10 @@ fun BotOverviewScreen(botId: String, onBack: () -> Unit) {
             }
         }
     }
+    installedScope?.let { selected ->
+        InstalledSkillsSheet(session, selected) { installedScope = null }
+    }
+    selectedDataScope?.let { NativeDataTablesSheet(session, it, onDismiss = { selectedDataScope = null }) }
 }
 
 @Composable

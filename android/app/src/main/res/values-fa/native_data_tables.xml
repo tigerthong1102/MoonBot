@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">جدول‌های داده</string>
+    <string name="native_data_scope">پیش‌نمایش فقط‌خواندنی جدول‌های ذخیره‌شده روی این رایانه.</string>
+    <string name="native_data_changed">اتصال تغییر کرده است. جدول‌های داده را دوباره باز کنید.</string>
+    <string name="native_data_unavailable">جدول‌های داده در دسترس نیستند. صبر کنید پردازش داده در رایانه پایان یابد، سپس تازه‌سازی کنید.</string>
+    <string name="native_data_refresh">تازه‌سازی</string>
+    <string name="native_data_back">بازگشت به فهرست جدول‌ها</string>
+    <string name="native_data_partial">برخی ستون‌ها یا جدول‌ها نمایش داده نمی‌شوند.</string>
+    <string name="native_data_no_rows">ردیفی برای پیش‌نمایش وجود ندارد.</string>
+    <string name="native_data_omitted">نمایش داده نشده</string>
+    <string name="native_data_null">مقدار خالی</string>
+    <string name="native_data_more_rows">ردیف‌های بیشتری در این پیش‌نمایش نمایش داده نمی‌شوند.</string>
+    <string name="native_data_empty">جدول ذخیره‌شده‌ای وجود ندارد.</string>
+    <string name="native_data_type_text">متن</string>
+    <string name="native_data_type_integer">عدد صحیح</string>
+    <string name="native_data_type_decimal">اعشاری</string>
+    <string name="native_data_type_number">عدد</string>
+    <string name="native_data_type_boolean">درست/نادرست</string>
+    <string name="native_data_type_date">تاریخ</string>
+    <string name="native_data_type_datetime">تاریخ و زمان</string>
+</resources>

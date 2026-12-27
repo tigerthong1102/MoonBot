@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">Ana ekran simgesi</string>
+    <string name="hub_home_neutral">Nötr</string>
+    <string name="hub_home_region">Bölge seçin</string>
+    <string name="hub_home_local">Ana ekran simgesinin görünümü bu cihazda kalır.</string>
+    <string name="hub_home_style">Mimari tarz</string>
+    <string name="hub_home_auto_style">Otomatik tarz</string>
+    <string name="hub_home_title">Ana sayfa</string>
+    <string name="hub_home_slogan">AI Agents ekibinizi oluşturun</string>
+    <string name="hub_home_ask">Ken’e sor</string>
+    <string name="hub_home_connect">Bağlan</string>
+</resources>

@@ -43,6 +43,8 @@ targets:
       - path: ../shared/friend-invites/invitations.json
       - path: AppShared
       - path: Shared
+      - path: ../cloudflare/browser-app/featured-apps.json
+        buildPhase: resources
       - path: ../shared/discovery
         type: folder
         buildPhase: resources

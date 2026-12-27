@@ -1142,6 +1142,14 @@ public struct CompanionClient: Sendable {
         public let code: String?
     }
 
+    public func zaloConnection(_ action: ZaloConnection.Request) async throws -> ZaloConnection {
+        guard token?.hasPrefix("sb_mobile_") == true, connection.baseURL?.scheme == "https" else { throw APIError.badURL }
+        var request = try makeRequest("POST", "/api/connections/zalo", body: action.body())
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 45
+        return try await send(request, as: ZaloConnection.self)
+    }
+
     public func invitationProfile(locale: String) async throws -> InvitationProfile {
         guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
         var request = try makeRequest("GET", "/api/friend-invites")

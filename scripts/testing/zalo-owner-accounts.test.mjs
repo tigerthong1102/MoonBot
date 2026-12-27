@@ -1,3 +1,5 @@
+import {startMobileFixture} from "./mobile-chat-fixture.mjs";
+import {shopCommand} from "../../apps/ai-pilot/zalo-edge/tenant-auth.mjs";
 import {it,expect,vi} from "vitest";
 import {randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
@@ -182,4 +184,52 @@ it("settles a disconnected secondary shop after a cold start without contacting 
     await f.cmd("collect",payment,409);
     expect(f.sends).toHaveLength(2);
   }finally{f.close();vi.unstubAllEnvs();}
+});
+
+it("connects through the mobile account without a web login and shows the same shop after reopening",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const app=await startMobileFixture(), shop=fixture(true);
+  const limit=async()=>({success:true});
+  const env={ORIGIN:"https://shops.example.test",STORE_KEY:randomBytes(32).toString("base64"),
+    SHOPS:{getByName:()=>({action:async(_owner,_session,b)=>Response.json(await shop.cmd(b.action,b))})},
+    ACCESS:{limit},LOGIN:{limit}};
+  try{
+    app.behavior.shopConnection=(body,user,session)=>shopCommand(env,user.id,session,body,user.email);
+    const email="alice@example.test";
+    await app.call("/code",null,{email});
+    const {token}=await (await app.call("/login",null,{client:"companion",desktopDrafts:"deny",email,otp:"12345678"})).json();
+    const post=(body,bearer=token)=>fetch(app.url+"/api/connections/zalo",{method:"POST",headers:{
+      authorization:"Bearer "+bearer,"content-type":"application/json"},body:JSON.stringify(body)});
+    const send=async b=>{
+      const response=await post(b);
+      const data=await response.json();
+      expect(response.status,b.action+" "+data.error).toBe(200);
+      expect(JSON.stringify(data)).not.toContain("17:fixture");
+      return data;
+    };
+    expect((await post({action:"list"},"")).status).toBe(401);
+    const {slot,binding,account,accounts}=await send({action:"list"});
+    expect({account,accounts,slot}).toEqual({account:email,accounts:[],slot:"main"});
+    expect((await post({action:"disconnect",slot,binding})).status).toBe(400);
+    const candidate=await send({action:"begin",token:"17:fixture",slot,binding,language:"vi"});
+    expect(candidate).toMatchObject({phase:"candidate",name:"Store 17",accountId:"17",termsVersion,providerPlan:true});
+    expect(candidate.terms.join(" ")).toContain("quyền");
+    expect((await shop.cmd("sync")).phase).toBe("off");
+    const confirm={action:"activate",slot,binding,termsVersion,id:candidate.id,accountId:candidate.accountId,providerPlan:true};
+    expect((await post(confirm)).status).toBe(400);
+    expect((await shop.cmd("sync")).phase).toBe("off");
+    const normal=app.behavior.shopConnection;
+    app.behavior.shopConnection=()=>Response.json({error:{code:"shop_managed"}},{status:409});
+    expect(await send({...confirm,consent:true})).toEqual({phase:"managed",slot});
+    app.behavior.shopConnection=normal;
+    expect((await shop.cmd("sync")).phase).toBe("off");
+    const active=await send({...confirm,consent:true});
+    expect(active).toMatchObject({phase:"active",slot});
+    expect((await shop.cmd("sync")).authorization.mode).toBe("ready");
+    const reopened=await send({action:"list"});
+    expect(reopened.accounts).toEqual([expect.objectContaining({name:"Store 17",phase:"active"})]);
+    expect(reopened.slot).toBe("shop2");
+    expect(app.generations).toHaveLength(0);
+  }finally{shop.close();await app.close();vi.unstubAllEnvs();}
 });

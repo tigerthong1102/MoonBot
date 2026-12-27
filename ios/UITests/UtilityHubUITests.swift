@@ -27,6 +27,32 @@ final class UtilityHubUITests: XCTestCase {
         add(image)
     }
 
+    func testVietnameseZaloOpensInAppBeforeOtherProviders() {
+        let app = launch(standalone: true, language: "vi", locale: "vi_VN")
+        let tab = app.tabBars.buttons["Kết nối"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let zalo = app.buttons["shop-open-zalo"].firstMatch
+        XCTAssertTrue(zalo.waitForExistence(timeout: 5))
+        XCTAssertTrue(zalo.isHittable)
+        XCTAssertGreaterThanOrEqual(zalo.frame.height, 44)
+        let misa = app.buttons["catalog-misa-api"].firstMatch
+        if misa.exists { XCTAssertLessThan(zalo.frame.minY, misa.frame.minY) }
+        capture("Vietnamese Zalo first", app)
+        zalo.tap()
+        let close = app.buttons["zalo-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        capture("Vietnamese Zalo approval required", app)
+        close.tap()
+        XCTAssertTrue(zalo.waitForExistence(timeout: 5))
+    }
+
     func testVietnamesePrinterSearchDoesNotRequireComputerPairingToOpenSetup() {
         let app = launch(standalone: true, language: "vi", locale: "vi_VN")
         let tab = app.tabBars.buttons["Kết nối"]

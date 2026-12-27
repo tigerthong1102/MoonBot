@@ -231,6 +231,8 @@ private fun ScopedConnectDirectory(
     val labels = mutableMapOf<String, String>()
     for ((name, resource) in MobileConnectorDirectory.categories) labels[name] = stringResource(resource)
     val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
+    var showZalo by remember { mutableStateOf(false) }
+    if (showZalo) ZaloSheet(session, apiEpoch?.takeIf { mobile }, vi) { showZalo = false }
     val shops = remember(query, vi) { shopShortcuts(query, vi) }
     val groups = remember(catalog, featured, query, labels, shops) {
         val exactShop = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
@@ -303,7 +305,7 @@ private fun ScopedConnectDirectory(
                         CredentialStoreWarning(hasLastKnownInventory = inventory.statuses != null)
                     }
                 }
-                if (shopsFirst) shopRows(shops)
+                if (shopsFirst) shopRows(shops) { showZalo = true }
                 item(key = "notice") {
                     if (inventory.credentialStoreUnreadable || ((api != null || shops.isNotEmpty()) && groups.isEmpty())) return@item
                     when {
@@ -356,7 +358,7 @@ private fun ScopedConnectDirectory(
                             },
                         )
                     }
-                    if (!shopsFirst && category == sections.first()) shopRows(shops)
+                    if (!shopsFirst && category == sections.first()) shopRows(shops) { showZalo = true }
                 }
                 if (!accountingFirst && api != null) {
                     item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }
@@ -641,12 +643,13 @@ internal fun shopShortcuts(query: String, vi: Boolean): List<Pair<String, String
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: List<Pair<String, String>>) {
+private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: List<Pair<String, String>>, openZalo: () -> Unit) {
     items(services, key = { "shop-open-${it.first}" }) { (id, label) ->
         val context = LocalContext.current
         Row(
             Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).testTag("shop-open-$id")
-                .clickable(role = Role.Button) {
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_connect, label)) {
+                    if (id == "zalo") return@clickable openZalo()
                     val uri = Uri.parse("https://app.startupbot.ai/#counter-$id")
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -665,7 +668,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: Li
                 else Text(label.take(1), color = secondaryTint, fontWeight = FontWeight.SemiBold)
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Text("↗", color = secondaryTint)
+            Box(Modifier.size(MIN_TOUCH_TARGET), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Add, null)
+            }
         }
     }
 }

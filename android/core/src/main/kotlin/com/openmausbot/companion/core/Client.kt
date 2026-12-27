@@ -1445,6 +1445,13 @@ class CompanionClient(
         require(result["accepted"] == JsonPrimitive(true))
     }
 
+    internal suspend fun zaloConnection(action: ZaloRequest, confirm: suspend () -> Unit): ZaloConnection {
+        require(connection.isMobileAccount && token?.startsWith("sb_mobile_") == true)
+        val request = makeRequest("POST", "/api/connections/zalo", body = action.payload())
+            .newBuilder().header("Cache-Control", "no-store").build()
+        return send(request, nativeDataClient, beforeDispatch = confirm)
+    }
+
     suspend fun accountUsage(account: String): AccountUsage {
         val request = makeRequest("GET", "/api/account-usage").newBuilder()
             .header("X-StartupBot-Usage", "models-v1").build()

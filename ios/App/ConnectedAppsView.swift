@@ -153,39 +153,53 @@ private struct ShopShortcut: Identifiable {
 }
 
 private struct ShopShortcuts: View {
+    @EnvironmentObject private var session: Session
+    @State private var showingZalo = false
     let services: [ShopShortcut]
 
     var body: some View {
         if !services.isEmpty {
             Section {
                 ForEach(services) { service in
-                    if let url = URL(string: "https://app.startupbot.ai/#counter-" + service.id) {
-                        Link(destination: url) {
-                            HStack(spacing: CompanionSpacing.row) {
-                                Group {
-                                    if service.id == "zalo" {
-                                        Image("shop-zalo").renderingMode(.original).resizable().scaledToFit()
-                                            .frame(width: 28, height: 28)
-                                    } else {
-                                        Image(systemName: service.symbol).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .frame(width: 36)
-                                .accessibilityHidden(true)
-                                Text(verbatim: service.label).font(CompanionType.content).foregroundStyle(.primary)
-                                Spacer(minLength: 0)
-                                Image(systemName: "arrow.up.right").accessibilityHidden(true)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
-                            .contentShape(Rectangle())
+                    Group {
+                        if service.id == "zalo" {
+                            Button { showingZalo = true } label: { row(service) }
+                        } else if let url = URL(string: "https://app.startupbot.ai/#counter-" + service.id) {
+                            Link(destination: url) { row(service) }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("shop-open-" + service.id)
-                        .listRowInsets(ConnectorListStyle.rowInsets)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("shop-open-" + service.id)
+                    .accessibilityHint(Text("Connect"))
+                    .listRowInsets(ConnectorListStyle.rowInsets)
                 }
             }
+            .sheet(isPresented: $showingZalo) { ZaloConnectionSheet(revision: session.clientRevision) }
+            .onChange(of: session.clientRevision) { _, _ in showingZalo = false }
         }
+    }
+
+    private func row(_ service: ShopShortcut) -> some View {
+        HStack(spacing: CompanionSpacing.row) {
+            Group {
+                if service.id == "zalo" {
+                    Image("shop-zalo").renderingMode(.original).resizable().scaledToFit()
+                        .frame(width: 28, height: 28)
+                } else {
+                    Image(systemName: service.symbol).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 36, height: 36)
+            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+            .accessibilityHidden(true)
+            Text(verbatim: service.label).font(CompanionType.content.weight(.medium)).foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -260,9 +274,11 @@ private struct ConnectorDiscoveryView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
             }
-            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
-            ShopShortcuts(services: shortcuts)
+            let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
+            if localZalo { ShopShortcuts(services: shortcuts.filter { $0.id == "zalo" }) }
+            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
+            ShopShortcuts(services: localZalo ? shortcuts.filter { $0.id != "zalo" } : shortcuts)
             let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
             let accountingFirst = ConnectorDirectory.accountingFirst()
             let exactShop = shortcuts.contains { $0.id == query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
@@ -466,9 +482,11 @@ private struct ScopedConnectedAppsView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             .listRowSeparator(.hidden)
-            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
-            ShopShortcuts(services: shortcuts)
+            let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
+            if localZalo { ShopShortcuts(services: shortcuts.filter { $0.id == "zalo" }) }
+            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
+            ShopShortcuts(services: localZalo ? shortcuts.filter { $0.id != "zalo" } : shortcuts)
             let candidates = catalog?.cards ?? ConnectorDirectory.featured
             let cards = linkedOnly ? candidates.filter { card in
                 guard let status = statuses?[card.slug] else { return false }

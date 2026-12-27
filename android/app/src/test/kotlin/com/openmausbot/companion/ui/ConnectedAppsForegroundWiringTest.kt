@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
 import com.openmausbot.companion.R
@@ -340,7 +341,10 @@ class ConnectedAppsForegroundWiringTest {
         compose.waitForIdle()
         compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertIsDisplayed()
         compose.onNodeWithText("Google Calendar").assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).performTextInput("POS")
+        compose.onNode(hasSetTextAction()).performTextInput("Zalo")
+        compose.onNodeWithTag("shop-open-zalo").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("zalo-close").assertIsDisplayed().performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("POS")
         compose.onNodeWithTag("shop-open-pos").assertIsDisplayed()
         compose.onNodeWithText("Slack").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertDoesNotExist()

@@ -206,18 +206,26 @@ The app passes a supported language using `?lang=`. Public invitation codes
 stay on their own short paths. Reading a personal report requires an active
 session for the same verified account. The public visit action returns no report.
 
-Apply migration 0032 before deploying the account Worker. New signups use
-the country column even if staff access is disabled. The public issuer
-always returns a personal view, including for the Owner. Staff operations
-and organization reports require the [local Mac console](local-console/README.md).
-The Owner is pinned by immutable account ID on the Mac alone. Changing
-this pin does not transfer the prior owner's staff or API key. Revoke the
-key and remove staff before transferring ownership.
+Apply account migration 0032 after 0031 and before deploying the account
+Worker. The account Worker exports a separate service binding named
+`ReferralPortal`. Deploy it before the web app that consumes it. The
+public issuer always serves a personal report, including for the Owner.
 
-Every privileged request checks for the exact startupbot.ai email domain,
-verified email, mandatory authenticator policy, an active Owner and a web
-session less than ten minutes old. Sign in again to refresh access.
-Open **All referrals → Team access** on the Mac. The Owner and Admins with team access
+The staff gateway at `/admin/referrals` requires a verified StartupBot web
+session for a registered staff account. Other visitors receive 404. Pin
+the Owner by verified immutable issuer ID in the private account Worker
+secret `STARTUPBOT_REFERRAL_ADMIN_ID` only after confirming the exact
+company address, enrolled authenticator and mandatory MFA policy. The
+gateway denies all staff access while the pin is missing. Revoke grants
+and keys before transferring ownership.
+
+Every privileged request checks the browser login, verified company email,
+mandatory MFA, current Owner and the exact role grant. Opening the dashboard
+requires a new authenticator code. The short-lived tab credential expires
+after three idle minutes or ten minutes total. Signing out or revoking
+access invalidates it. Background reads cannot extend it.
+
+Open **All referrals → Team access**. The Owner and Admins with team access
 can add Admins and Moderators. Only the Owner can remove an Admin.
 The Owner cannot be removed through this interface. The recipient must already have verified
 their corporate account and enrolled an authenticator. Enforcing the
@@ -244,9 +252,10 @@ Individual referred buyers remain masked in each per-code report.
 **Organization API** provides one read-only credential for an automated
 consumer such as a reporting agent. There is no personal API. The Owner and
 Admins with API permission can manage this shared key. The key is shown once. Store it in the agent's
-secret manager. Use a Bearer credential only at the current loopback origin
-while the Mac console has a live session with API permission. There is no
-public endpoint. Keep it out of prompts, URLs and logs.
+secret manager. Set a separate randomly generated gateway secret of at least
+32 bytes in `STARTUPBOT_REFERRAL_AGENT_GATE` on the issuer and in the agent's
+secret manager. Without both credentials the machine endpoint denies access.
+Never put credentials in browser storage, prompts, URLs or logs.
 It expires after 30 days unless the creator selects **No expiration**.
 Revoke it before issuing a replacement. Revocation takes effect on the
 next request. An Admin-issued key is also revoked when that Admin loses
@@ -255,7 +264,9 @@ survive changes in team membership. Removing the Owner's mandatory MFA
 policy invalidates all grants and the key.
 
 ```http
-GET /v1/referrals/summary HTTP/1.1
+GET /admin/referrals/summary HTTP/1.1
+Host: app.startupbot.ai
+X-Agent-Gate: <GATE_TOKEN>
 Authorization: Bearer <API_KEY>
 ```
 

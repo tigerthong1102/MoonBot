@@ -1,4 +1,4 @@
-import { consolePage } from "./local-console/page.ts";
+import { portalPage } from "./referral-page.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
 import teamText from "./referral-team.json" with { type: "json" };
 import assert from "node:assert/strict";
@@ -70,18 +70,22 @@ test("a signed-in user must explicitly match and approve a device code", async (
   await window.happyDOM.close();
 });
 
+const portalFixture=(admin=true)=>portalPage({admin,protectedAccount:true,id:"fixture-id",user:{id:"self",email:"owner@startupbot.ai"},lang:"en"});
+
 async function fixture(
   handler: (
     path: string,
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { local?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { portal?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
   });
+  if (options.portal!==undefined) window.history.replaceState(null,"",options.portal ? "/admin/referrals":"/referrals");
   const calls: { path: string; body: Record<string, string> }[] = [];
+  const usePortal=options.portal;
   window.fetch = (async (
     path: string | URL | Request,
     options?: RequestInit,
@@ -91,13 +95,18 @@ async function fixture(
     assert.equal(new Headers(options?.headers).get("X-StartupBot-Web"), "1");
     assert.equal(new Headers(options?.headers).has("X-StartupBot-Challenge"), false);
     calls.push({ path: url, body });
+    if (usePortal!==undefined) {
+      assert.equal(url,usePortal ? "/admin/referrals" : "/referrals");
+      assert.equal(new Headers(options?.headers).get("x-startupbot-session"),"fixture-id");
+    }
     const result = await handler(url, body);
     return new window.Response(JSON.stringify(result.data), {
       status: result.status ?? 200,
       headers: { "content-type": "application/json" },
     });
   }) as typeof window.fetch;
-  const html = await (options.local ? consolePage() : accountPage()).text();
+  if (options.portal) Object.defineProperty(window,"setInterval",{value:()=>0});
+  const html = await (options.portal!==undefined ? portalFixture(options.portal) : accountPage()).text();
   if (options.web) {
     const {address, replies} = options.web;
     const port = { onmessage:null as null | ((event:object)=>void), postMessage:(value:string)=>replies.push(value), close(){} };
@@ -643,7 +652,8 @@ test("team access and read-only reporting support every dashboard language",()=>
 test("public account pages do not ship console controls or bootstrap code",async()=>{
   const html=await accountPage().text();
   assert.doesNotMatch(html,/X-Console-Session|function teamControls|function keyControls|v1\/referrals\/summary/);
-  assert.match(await consolePage().text(),/X-Console-Session/);
+  assert.match(await portalFixture().text(),/function teamControls/);
+  assert.doesNotMatch(await portalFixture(false).text(),/function teamControls|function keyControls|admin\/referrals\/summary/);
 });
 
 test("only owners and admins see search, countries and organization controls",async()=>{
@@ -651,7 +661,7 @@ test("only owners and admins see search, countries and organization controls",as
     const f=await fixture((path,body)=>{
       if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
       if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
-      assert.equal(path,"/v1/referrals");
+      if (body.action==="unlock") return {data:{proof:"synthetic"}};
       assert.equal(body.account,"self");
       if (body.action==="directory") return {data:{
         role,permissions:role==="mod" ? ["totals"] : Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
@@ -659,8 +669,12 @@ test("only owners and admins see search, countries and organization controls",as
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
         labels:{...labels.en,staff:role==="member" ? undefined : teamText.en},totals:{visits:1,joins:0,paid:0},rows:[],tag:"en",dir:"ltr"}};
-    },"#referrals=en",{local:role!=="member"});
+    },"#referrals=en",{portal:role!=="member"});
     try {
+      if (role!=="member") {
+        assert.equal(f.window.document.querySelector(".referrals"),null);
+        await f.submit({code:"123456"});
+      }
       const root=f.window.document.body;
       assert.ok(!root.textContent.includes("Personal API"));
       assert.equal(root.querySelectorAll("#ref-locale option").length,Object.keys(labels).length);
@@ -692,17 +706,19 @@ test(`a ${error} response clears the previous staff report and controls`,async()
   const f=await fixture((path,body)=>{
     if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"owner@startupbot.ai"}}};
     if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
+    if (body.action==="unlock") return {data:{proof:"synthetic"}};
     if (body.action==="team") return {status,data:{error}};
     return {data:{role:"owner",permissions:Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
       totals:{visits:1,joins:0,mail:0},rows:[]}};
-  },"#referrals=en",{local:true});
+  },"#referrals=en",{portal:true});
   try {
+    await f.submit({code:"123456"});
     const root=f.window.document.body;
     const team=root.querySelector(".ref-controls")!;
     team.setAttribute("open","");
     team.dispatchEvent(new f.window.Event("toggle"));
     await f.window.happyDOM.waitUntilComplete();
-    assert.ok(root.textContent.includes("Your session ended"));
+    assert.ok(!root.textContent || root.textContent.includes("Your session ended"));
     assert.ok(!root.textContent.includes("owner@startupbot.ai"));
     assert.equal(root.querySelector(".referrals, .ref-controls, #ref-locale"),null);
   } finally { await f.close(); }

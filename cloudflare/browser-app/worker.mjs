@@ -10,7 +10,8 @@ import languageRegistry from "../../shared/localization/registry.json" with {typ
 import { searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
-import { authorize, fail, readBody, json, invitationRedirect, referralDashboardRedirect } from "./auth.mjs";
+import { referralGateway } from "./referral-gateway.mjs";
+import { authorize, fail, readBody, json, invitationRedirect } from "./auth.mjs";
 import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
 import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
 import {approvedTrackerFlatRate,createTrackerPriceStore,trackerBrowserRoute,TRACKER_PRODUCTION_KEY} from "../../shared/startupbot-tracker-prices.ts";
@@ -163,6 +164,8 @@ const publicPriceGuide=createGuidancePriceStore();
 const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
+  if (path==="/referrals" || path==="/referrals/" || path==="/admin/referrals" || path.startsWith("/admin/referrals/"))
+    return referralGateway(request,env);
   if (path === "/api/web/guest-mascot" && request.method==="GET") {
     const asset=await guestArtwork(request.headers.get("cf-connecting-ip"),url.searchParams.get("lang")?.slice(0,24),env.WEB_SECRET);
     const response=await env.ASSETS.fetch(new Request(new URL(asset,url.origin)));
@@ -302,7 +305,7 @@ async function route(request,env,ctx) {
   }
   if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
   if (path===callback) return callbackPage();
-  if (path==="/referrals" || path==="/referrals/") return referralDashboardRedirect(request);
+
   if (path.startsWith("/invite/") || /^\/[A-Z][A-Z0-9]{8}[0-9]\/?$/.test(path)) return invitationRedirect(path);
   if (previousPaths.has(path.replace(/\/$/, ""))) {
     url.pathname = "/";

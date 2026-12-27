@@ -331,8 +331,8 @@ const refCopy = JSON.stringify(Object.fromEntries(Object.entries(dashboardText)
   .map(([id, text]) => [id, [text.dashboard, text.notice]]))).replaceAll("<", "\\u003c");
 const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
   .map(([id, text]) => [id, [text.refLabel, text.lockedLabel]]))).replaceAll("<", "\\u003c");
-type ConsolePage = {script:string;styles:string};
-const script = (local?:ConsolePage) => String.raw`
+type PortalPage = {script:string;styles:string};
+const script = (extension?:PortalPage) => String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
   heading = document.getElementById("heading"),
@@ -350,10 +350,10 @@ let page = "login",
 const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
 const refCopy = ${refCopy};
-${local?.script ?? "const localConsole = null;"}
+${extension?.script ?? "const portal=null, staffConsole=false;"}
 const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
-let referralLocale = invitation.get("referrals") || (localConsole ? "en" : "");
-if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";
+let referralLocale = portal?.lang || invitation.get("referrals");
+if (!Object.hasOwn(refCopy,referralLocale) || (!portal && (invitation.has("code") || invitation.has("ref")))) referralLocale = "";
 if (referralLocale) {
   returnPage = "referrals";
   if (["vi","en"].includes(referralLocale)) lang=referralLocale;
@@ -419,7 +419,7 @@ try {
   }
 } catch {}
 ${browserSignIn}
-const webReady = beginWebLogin();
+const webReady = portal ? Promise.resolve() : beginWebLogin();
 if (location.hash)
   history.replaceState(null, "", location.pathname + location.search);
 const t = (en, vi) => (lang === "vi" ? vi : en);
@@ -527,14 +527,14 @@ function codeField(f, kind) {
     f,
     kind === "otp"
       ? t("Email code", "Mã email")
-      : localConsole ? t("Authenticator code","Mã xác thực") : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
+      : staffConsole ? t("Authenticator code","Mã xác thực") : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
     "code",
     "text",
     {
       autocomplete: "one-time-code",
       ...(kind === "otp"
         ? { inputmode: "numeric", pattern: "[0-9]{8}", maxlength: "8" }
-        : localConsole ? { inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6" } : { maxlength: "64" }),
+        : staffConsole ? { inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6" } : { maxlength: "64" }),
     },
   );
 }
@@ -563,20 +563,21 @@ function form(label, fn) {
   return [f, () => f.append(submit)];
 }
 async function api(path, body, guard = true) {
+  if (portal && path!=="/v1/referrals") throw staleOperation;
   const epoch = viewEpoch;
   let r;
   try {
-    r = await fetch(path, {
+    r = await fetch(portal ? location.pathname : path, {
       method: body === undefined ? "GET" : "POST",
-      credentials: localConsole ? "omit" : "same-origin",
+      credentials: "same-origin",
       redirect:"error",
-      headers: { ...localConsole?.headers(), "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { ...(portal && sessionHeaders()), "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
   } catch {
     if (guard) current(epoch);
-    if (localConsole && user) localConsole.exit();
+    if (staffConsole && body?.action!=="unlock") exitPortal();
     throw Error(
       t(
         "Could not connect. Check your connection and try again.",
@@ -584,13 +585,18 @@ async function api(path, body, guard = true) {
       ),
     );
   }
-  localConsole?.received(r);
+  if (portal && [401,403,404,410].includes(r.status) && body?.action!=="unlock") {
+    exitPortal();throw staleOperation;
+  }
   let data = {};
   try {
     data = await r.json();
   } catch {}
   if (guard) current(epoch);
+  if (portal && data?.error==="account_changed") { exitPortal();throw staleOperation; }
   if (!r.ok) {
+    if (staffConsole && body?.action==="unlock" && r.status!==429)
+      throw Error(t("Enter a new code from your authenticator.","Nhập mã mới từ ứng dụng xác thực."));
     if (r.status === 410 && path === "/v1/device/approve") {
       const error = Error(t("This device request expired. Start a new request in StartupBot.", "Yêu cầu thiết bị này đã hết hạn. Hãy tạo yêu cầu mới trong StartupBot."));
       error.deviceExpired = true;
@@ -657,7 +663,7 @@ async function signed() {
   user = me.user;
   security = accountSecurity;
   setup = null;
-  const next = localConsole ? "referrals" : !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
+  const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
   if (next === "deviceExpired") deviceExpired = false;
   returnPage = "";
   go(next);
@@ -697,7 +703,7 @@ function render() {
   heading.parentElement.removeAttribute("dir");
   subtitle.removeAttribute("dir");
   document.getElementById("ref-locale")?.remove();
-  langButton.hidden=page==="referrals";
+  langButton.hidden=!!portal || page==="referrals";
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
   heading.textContent =
     page === "account"
@@ -714,7 +720,7 @@ function render() {
   root.append(p);
   if (page === "login") {
     p.append(el("h2", t("Sign in", "Đăng nhập")));
-    if (!localConsole) p.append(
+    p.append(
       actionButton(
         t("Sign in with a passkey", "Đăng nhập bằng khóa truy cập"),
         () => passkeyAction("login"), "primary",
@@ -731,7 +737,6 @@ function render() {
     emailField(f);
     passwordField(f);
     finish(p, f, end);
-    if (localConsole) return;
     f.querySelector("button").className = "secondary";
     links(p, [
       [t("Create account", "Tạo tài khoản"), () => go("signup")],
@@ -897,12 +902,13 @@ function render() {
             "Enter the code sent to your email.",
             "Nhập mã đã gửi đến email của bạn.",
           )
-        : localConsole ? t("Enter the six-digit code from your authenticator.","Nhập mã 6 chữ số từ ứng dụng xác thực.") : t(
+        : staffConsole ? t("Enter the six-digit code from your authenticator.","Nhập mã 6 chữ số từ ứng dụng xác thực.") : t(
             "Enter a code from your authenticator or a recovery code.",
             "Nhập mã từ ứng dụng xác thực hoặc mã khôi phục.",
           ),
     );
     const [f, end] = form(t("Verify", "Xác minh"), async (d) => {
+      if (staffConsole) return unlock(d.code);
       await api("/api/auth/two-factor/verify", {
         challengeId: challenge,
         code: d.code,
@@ -912,6 +918,7 @@ function render() {
     });
     codeField(f, isEmail ? "otp" : "totp");
     finish(p, f, end);
+    if (staffConsole) { links(p,[[t("Cancel","Hủy"),()=>exitPortal()]]);return; }
     links(p, [
       [
         t("Back to sign in", "Quay lại đăng nhập"),
@@ -979,7 +986,7 @@ function render() {
     note(p, t("Return to StartupBot and start a new device request.", "Quay lại StartupBot và tạo yêu cầu thiết bị mới."));
     back(p);
   } else if (page === "referrals") {
-    void referrals(p,localConsole ? "directory":"report");
+    void referrals(p,staffConsole ? "directory":"report");
   } else if (page === "account") {
     p.append(
       el("h2", t("Account", "Tài khoản")),
@@ -1362,6 +1369,7 @@ langButton.onclick = () => {
   }
 };
 async function init() {
+  if (portal) return openPortal();
   if (ref && invitation.get("ref") === ref && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
     const code = ref;
     function visit() {
@@ -1384,15 +1392,15 @@ async function init() {
 webReady.then(init, init);
 `;
 
-const html = (nonce: string,local?:ConsolePage) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}${local?.styles ?? ""}</style></head>
+const html = (nonce: string,extension?:PortalPage) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}${extension?.styles ?? ""}</style></head>
 <body><header><div class="brand"><img class="mark" alt="" width="42" height="42" src="data:image/png;base64,${brandMark.png}">StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
 <main><div class="intro"><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div></main>
-<script nonce="${nonce}">${script(local)}</script></body></html>`;
+<script nonce="${nonce}">${script(extension)}</script></body></html>`;
 
-export function accountPage(local?:ConsolePage): Response {
+export function accountPage(extension?:PortalPage): Response {
   const nonce = crypto.randomUUID();
-  return new Response(html(nonce,local), {
+  return new Response(html(nonce,extension), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",

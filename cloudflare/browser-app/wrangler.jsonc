@@ -7,8 +7,9 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "app.startupbot.ai", "custom_domain": true }],
-  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/referrals", "/referrals/", "/invite/*", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
+  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": ["/", "/referrals", "/referrals/", "/admin/referrals", "/admin/referrals/*", "/invite/*", "/auth/openrouter/callback", "/api/*", "/.well-known/*", "/index.html", "/rail.html", "/pair", "/connect", "/sign-in", "/home", "/robots.txt", "/sitemap.xml"] },
   "services": [
+    { "binding": "REFERRAL_PORTAL", "service": "startupbot-accounts", "entrypoint": "ReferralPortal" },
     { "binding": "ACCOUNTS", "service": "startupbot-accounts" },
     { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },
     { "binding": "BLOG_PUBLIC", "service": "startupbot-site-blog" }

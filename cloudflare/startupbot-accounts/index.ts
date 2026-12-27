@@ -86,3 +86,4 @@ export default {
   }
 };
 export { LegacySignIn } from "./legacy";
+export { ReferralPortal } from "./referral-portal";

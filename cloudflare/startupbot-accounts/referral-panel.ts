@@ -104,9 +104,9 @@ function mailInvite(invite, l, language, sender, draft, picker) {
     send.textContent = l.sending;
     result.textContent = "";
     try {
-      const response = await fetch("/v1/friend-invites",{
+      const response = await fetch(portal ? "/api/web/friend-invites" : "/v1/friend-invites",{
         method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000),
-        headers:{"Content-Type":"application/json","X-StartupBot-Web":"1"},
+        headers:{...(portal && sessionHeaders()),"Content-Type":"application/json","X-StartupBot-Web":"1"},
         body:JSON.stringify({sender,email,lang:language})
       });
       if (response.status === 202 && (await response.json()).accepted === true) {
@@ -131,7 +131,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
   panel.classList.add("referrals");
   panel.replaceChildren(el("p", "…", "muted"));
   const directory = mode === "directory";
-  const home = () => localConsole ? localConsole.exit() : go("account");
+  const home = () => portal ? exitPortal() : go("account");
   const navigate = (target, nextCode, nextOffset, query=directoryState.query) => {
     const page=target==="directory" ? nextOffset ?? directoryState.page : directoryState.page;
     viewEpoch++;
@@ -184,7 +184,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     subtitle.replaceChildren(el("bdi",code || user.email));
     document.title=heading.textContent+" · StartupBot";
     panel.replaceChildren();
-    if (localConsole && l.staff) {
+    if (staffConsole && l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
       const target=directory ? l.close : l.staff.all;
       heading.parentElement.append(button(target,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch"));
@@ -245,7 +245,9 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       if (!code && earnedCents>0) {
         if (data.invite && data.link) block.append(shareInvitation(panel,request,data,l,true));
         block.append(el("p",l.payoutRequirements,"muted"));
-        if (!security.twoFactorEnabled) block.append(button("2FA",()=>go("factor"),"secondary"));
+        if (!security.twoFactorEnabled) block.append(button("2FA",()=>portal
+          ? location.assign("https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account")
+          : go("factor"),"secondary"));
       }
       upper.append(block);
     }

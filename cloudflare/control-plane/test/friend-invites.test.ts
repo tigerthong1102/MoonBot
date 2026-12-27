@@ -1,4 +1,4 @@
-import { localReport } from "../../startupbot-accounts/referral-dashboard";
+import { staffReport } from "../../startupbot-accounts/referral-dashboard";
 import { manageKey, manageStaff, referralSummary } from "../../startupbot-accounts/referral-access";
 import rules from "../../startupbot-accounts/referral-permissions.json";
 import { env } from "cloudflare:workers";
@@ -344,11 +344,11 @@ async function localSession(user:Account) {
 }
 
 async function adminReport(user:Account,configured=user.id,code?:string) {
-  return localReport({...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:configured},
+  return staffReport({...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:configured},
     {action:code ? "report":"directory",code,account:user.id},await localSession(user));
 }
 
-it("keeps the public issuer personal even with a valid owner session and local configuration",async()=>{
+it("keeps the public issuer personal even with a valid owner session and a configured owner",async()=>{
   const user=await login("owner@startupbot.ai","Owner","required");
   const ctx=createExecutionContext();
   const scoped={...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:user.id};
@@ -393,7 +393,7 @@ function management(owner:Account, enableBilling=false) {
         return worker.fetch(new Request(origin+"/v1/referrals",{method:"POST",
           headers:{origin,cookie:account.cookie,"x-startupbot-web":"1","content-type":"application/json"},
           body:JSON.stringify(body)}),scoped,createExecutionContext());
-      return localReport(scoped,body,await localSession(account));
+      return staffReport(scoped,body,await localSession(account));
     },
     read:(key:string,search="",extra:Record<string,string>={})=>referralSummary(new Request(origin+"/v1/referrals/summary"+search,{
       headers:{authorization:"Bearer "+key,...extra},

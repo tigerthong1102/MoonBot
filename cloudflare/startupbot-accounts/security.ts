@@ -133,6 +133,15 @@ async function prepareFactor(env: Env, account: Security, code?: string) {
     WHERE userId=? AND revision=? AND backups=?`).bind(JSON.stringify(rest), userId, revision, backups);
 }
 
+// A browser login is insufficient for staff access. Consume a new authenticator
+// counter atomically with the console grant. Recovery codes never qualify.
+export async function staffFactor(env:Env,user:{id:string;email:string},code:unknown) {
+  if (typeof code!=="string" || !/^\d{6}$/.test(code)) invalid();
+  const account=await security(env,user.email);
+  if (!account?.required || !account.totp || account.userId!==user.id) invalid();
+  return {consume:await prepareFactor(env,account,code),revision:account.revision};
+}
+
 async function rotate(env: Env, userId: string, writes: D1PreparedStatement[],
   options: { replacement?: { previous: string; next: string }; recovery?: boolean } = {}) {
   const { replacement, recovery } = options;

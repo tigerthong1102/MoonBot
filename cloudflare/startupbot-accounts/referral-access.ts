@@ -26,12 +26,9 @@ async function protectedStaff(db:D1Database, id:string) {
   return row && company.test(row.email) ? row.email : null;
 }
 
-export async function referralAccess(env:InviteEnv, user:{id:string;email:string}, session:{id:string;createdAt:Date}):Promise<Access> {
+export async function referralAccess(env:InviteEnv,user:{id:string;email:string}):Promise<Access> {
   const principal=env.STARTUPBOT_REFERRAL_ADMIN_ID;
-  const age=Date.now()-session.createdAt.getTime();
-  if (!principal || !company.test(user.email) || !(age>=0 && age<600000)) return member;
-  if (await env.DB.prepare("SELECT 1 FROM sb_device_session WHERE sessionId=?").bind(session.id).first() ||
-      await protectedStaff(env.DB,user.id)!==user.email) return member;
+  if (!principal || !company.test(user.email) || await protectedStaff(env.DB,user.id)!==user.email) return member;
   if (user.id===principal) return {role:"owner",permissions:full};
   if (!await protectedStaff(env.DB,principal)) return member;
   const staff=await env.DB.prepare("SELECT role,permissions,grantId FROM sb_referral_staff WHERE principal=? AND member=?")

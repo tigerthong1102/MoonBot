@@ -82,7 +82,7 @@ function keyControls(panel,request,l) {
     };
     const draw=info=>{
       const hint=text.summary;
-      const example=el("code","GET "+location.origin+"/v1/referrals/summary\nAuthorization: Bearer <API_KEY>");
+      const example=el("code","GET "+location.origin+"/admin/referrals/summary\nAuthorization: Bearer <API_KEY>\nX-Agent-Gate: <GATE_TOKEN>");
       example.dir="ltr";
       root.replaceChildren(el("p",hint),example);
       const permanent=text.never;

@@ -94,6 +94,10 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   }
   const session = await auth.api.getSession({ headers:req.headers,query:{disableCookieCache:true,disableRefresh:true} });
   if (!session?.user.emailVerified || session.session.expiresAt.getTime()<=Date.now()) return errorResponse(401,"unauthorized");
+  return personalReport(env,body,session);
+}
+
+export function personalReport(env:InviteEnv,body:Record<string,unknown>,session:DashboardSession) {
   // The public issuer never resolves a staff role, even for the pinned owner.
   if (body.code!==undefined || body.search!==undefined ||
       typeof body.action!=="string" || !["report","leaders","notify","card"].includes(body.action)) return errorResponse(403,"forbidden");
@@ -105,12 +109,12 @@ export type DashboardSession={
   session:{id:string;createdAt:Date;expiresAt:Date};
 };
 
-// Called only by the Mac process with a fresh session from the issuer.
-// Never derive the access mode from an HTTP header, host, body or cookie.
-export async function localReport(env:InviteEnv, body:Record<string,unknown>, session:DashboardSession|null,grant?:string) {
+export async function staffReport(env:InviteEnv, body:Record<string,unknown>, session:DashboardSession|null, grant?:string) {
   if (!session?.user.emailVerified || !(session.session.expiresAt.getTime()>Date.now()))
     return errorResponse(401,"unauthorized");
-  const access=await referralAccess(env,session.user,session.session);
+  const age=Date.now()-session.session.createdAt.getTime();
+  if (!(age>=0 && age<600000)) return errorResponse(403,"forbidden");
+  const access=await referralAccess(env,session.user);
   if (access.role==="member" || (grant && (access.grantId ?? access.role)!==grant)) return errorResponse(403,"forbidden");
   return report(env,body,session,access);
 }

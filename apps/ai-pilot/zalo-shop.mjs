@@ -72,7 +72,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if(row && store.expireContacts(row))store.save(row);
     return row;
   };
-  const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
+  const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0) {
     const data=store.view(row,page);
     const cfg=configFor(row.owner);

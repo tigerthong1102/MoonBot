@@ -141,3 +141,35 @@ it.each(["vi","en"])("keeps inbox alerts localized and sends only a versioned ex
   expect(api.mock.calls[1][1]).toMatchObject({action:"ticketReply",text:"OK",consent:true,id:t.id,ticketVersion:3,authority:2});
   shop.available(false);
 });
+
+it.each(["vi","en"])("names the Zalo plan on the confirmation button and respects a numeric cap · %s",async language=>{
+  vi.resetModules();
+  document.documentElement.lang=language;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(language)).split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop:install}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const panel=el("zaloPanel");
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const candidate={slot:"main",phase:"off",method:"token",state:"candidate",accountId:"17",id:"test",allowPlan:true,maxLimit:1000,limit:12};
+  const api=vi.fn(async()=>Response.json(candidate));
+  const shop=install({el,owner:()=>"owner",api});
+  shop.available(true);el("zaloShop").click();
+  await vi.waitFor(()=>expect(panel.querySelector("button.primary")).toBeTruthy());
+  const submit=panel.querySelector("button.primary");
+  const plan=language==="vi"?"theo gói Zalo":"using my Zalo plan";
+  expect(submit.textContent).toContain(plan);
+  const input=panel.querySelector('input[type="number"]');
+  input.value="5";input.dispatchEvent(new Event("input"));
+  expect(submit.textContent).not.toContain(plan);
+  if(language==="vi"){
+    input.value="";input.dispatchEvent(new Event("input"));
+    expect(submit.textContent).toContain(plan);
+  }
+  expect(api).toHaveBeenCalledTimes(1);
+  submit.click();
+  const sent=api.mock.calls.at(-1)[1];
+  expect(sent).toMatchObject({action:"activate",acceptLimit:true,consent:true});
+  if(language==="vi"){expect(sent.providerPlan).toBe(true);expect(sent.dailyLimit).toBeUndefined();}
+  else{expect(sent.providerPlan).toBeUndefined();expect(sent.dailyLimit).toBe(5);}
+  shop.available(false);
+});

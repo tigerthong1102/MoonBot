@@ -259,8 +259,7 @@ export function botApiField(parent,request,announce){
   link.href="https://bot.zapps.me/docs/create-bot/";link.target="_blank";link.rel="noopener noreferrer";
 }
 
-export function sendLimit(parent,s,accept,{group,field,node}){
-  if(s.allowPlan){accept.providerPlan=true;accept.acceptLimit=true;}
+export function sendLimit(parent,s,accept,{group,field,node},refresh){
   if(!s.maxLimit)return;
   const section=group(parent,tr("Điều chỉnh giới hạn gửi","Adjust sending limit"));
   node(section,"p",tr("Chọn theo gói Zalo của bạn. Tăng giới hạn có thể dùng thêm lượt gửi. StartupBot không mua thêm tin.","Choose a limit within your Zalo plan. Increasing it can use more messages. StartupBot does not buy more messages."));
@@ -279,10 +278,11 @@ export function sendLimit(parent,s,accept,{group,field,node}){
     section.querySelector("summary").textContent=valid?tr("Giới hạn đã chọn · ","Chosen limit · ")+input.value+tr(" lượt gửi"," sends"):tr("Kiểm tra giới hạn gửi","Check sending limit");
     if(plan){
       delete accept.dailyLimit;
-      accept.providerPlan=true;
+      delete accept.acceptLimit;
       status.textContent=tr("Theo gói Zalo của bạn.","Your Zalo plan applies.");
       section.querySelector("summary").textContent=tr("Điều chỉnh giới hạn gửi","Adjust sending limit");
-    }else delete accept.providerPlan;
+    }
+    refresh?.();
     for(const b of parent.querySelectorAll("button.primary"))b.disabled=!valid;
   };
 }

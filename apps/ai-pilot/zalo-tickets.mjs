@@ -83,7 +83,10 @@ function priceReply(text,en,raw){
   const detail=text.replace(/\b(?:xin|cho|minh|em|toi|anh|chi|shop|bao|hoi|gia|giup|voi|nhe|a|duoc|khong|co|the|nao|nhieu|may|tien|can|i|get|have|please|send|me|price|quote|pricing|quotation|for|how|much|is|it|you|give)\b/g," ").replace(/[^a-z0-9]+/g," ").trim();
   if(!detail)return en?"Which product or service and quantity do you need? The owner will confirm the price.":
     "Bạn cần báo giá sản phẩm hay dịch vụ nào, số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.";
-  const count=/\d|\b(?:mot|hai|ba|bon|sau|bay|tam|chin|muoi|tram|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/.test(text)||/(?:^|\s)năm\s/iu.test(raw);
+  // Ignore size, SKU and format numbers such as “size 42”, “A4” and “SB27-M3”.
+  const amounts=normalizeOrderText(raw.normalize("NFC").replace(/(?:^|\s)cỡ\s*[:#-]?\s*\d+\b/giu," "))
+    .replace(/\b(?:size|ma|model|sku|kho)\s*[:#-]?\s*\d+\b/g," ");
+  const count=/\b\d+(?:[.,]\d+)?(?:kg|ml|lit|cai|bo|pcs)?\b|\b(?:mot|hai|ba|bon|sau|bay|tam|chin|muoi|tram|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/.test(amounts)||/(?:^|\s)năm\s/iu.test(raw);
   if(!count)
     return en?"What quantity do you need? The owner will confirm the price.":"Bạn cần số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.";
   return en?"The owner will review your request and send a quote. This is not an order confirmation.":

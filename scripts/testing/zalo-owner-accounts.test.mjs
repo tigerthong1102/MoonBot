@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {storeFor} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 
-function fixture(allowPlan=false){
+function fixture(allowPlan=false,defaultLimit=12){
   const db=new DatabaseSync(":memory:");
   const sql={exec(text,...fields){
     const rows=!fields.length&&!/^(?:SELECT|PRAGMA|WITH)/i.test(text)?(db.exec(text),[]):
@@ -29,7 +29,7 @@ function fixture(allowPlan=false){
     if(op==="sendMessage"){sends.push({bot,...body});return ok({message_id:randomUUID()});}
     throw Error(op);
   };
-  const create=()=>storeFor(ctx,env,provider,{allowPlan,limit:1000,defaultLimit:12,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
+  const create=()=>storeFor(ctx,env,provider,{allowPlan,limit:1000,defaultLimit,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
   let service=create();
   const cmd=async(action,body={},status=200)=>{
     const r=await service.command("test",{action,...body}),data=await r.json();
@@ -138,11 +138,12 @@ it("allocates only the next slot, restores bots beyond the personal history cap 
 it("uses the approved Zalo plan beyond 12 sends without changing another shop's chosen cap",async()=>{
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
-  const f=fixture(true);
+  const f=fixture(true,1000);
   try{
     for(const [slot,bot] of [["main","31"],["shop2","32"]]){
-      const {id,accountId,allowPlan}=await f.cmd("begin",{slot,token:bot+":fixture"});
+      const {id,accountId,allowPlan,maxLimit}=await f.cmd("begin",{slot,token:bot+":fixture"});
       expect(allowPlan).toBe(true);
+      expect(maxLimit).toBe(1000);
       const a={slot,id,accountId,termsVersion,consent:true,inboxOnly:true,automation:false};
       await f.cmd("activate",{...a,providerPlan:true},409);
       await f.cmd("activate",{...a,providerPlan:true,dailyLimit:1,acceptLimit:true},409);
@@ -155,5 +156,30 @@ it("uses the approved Zalo plan beyond 12 sends without changing another shop's 
     expect(f.sends.filter(e=>e.bot==="32")).toHaveLength(1);
     expect(await f.cmd("sync",{slot:"main"})).toMatchObject({providerPlan:true,used:13});
     expect(await f.cmd("sync",{slot:"shop2"})).toMatchObject({limit:1,used:1,queue:{pending:1}});
+  }finally{f.close();vi.unstubAllEnvs();}
+});
+
+it("settles a disconnected secondary shop after a cold start without contacting the former customer",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture();
+  try{
+    await f.enroll("main","17",40000);
+    await f.enroll("shop2","18",45000);
+    await f.inbound("18","2 cơm gà tự lấy");
+    await f.inbound("18","Chốt DH001-1");
+    await vi.waitFor(async()=>expect((await f.cmd("sync",{slot:"shop2"})).queue.sent).toBe(2));
+    const shop=await f.cmd("sync",{slot:"shop2"});
+    await f.cmd("disconnect",{slot:shop.slot,thread:shop.thread,revision:shop.revision,consent:true});
+    f.restart();
+    const before=(await f.cmd("statement",{period:"all"})).accounts.find(a=>a.slot==="shop2");
+    const form={period:"all",book:before.book,id:"DH001",consent:true};
+    const sold=await f.cmd("reconcileOffline",{...form,resolution:"delivered",amount:0,version:before.offline[0].version});
+    expect(sold.totals).toMatchObject({gross:90000,received:0});
+    const payment={...form,amount:90000,version:sold.accounts.find(a=>a.book===before.book).orders[0].version};
+    f.restart();
+    expect((await f.cmd("collect",payment)).totals).toMatchObject({gross:90000,received:90000});
+    await f.cmd("collect",payment,409);
+    expect(f.sends).toHaveLength(2);
   }finally{f.close();vi.unstubAllEnvs();}
 });

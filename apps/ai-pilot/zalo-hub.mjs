@@ -36,7 +36,7 @@ export function createShop(options) {
     while(used.has("shop"+i))i++;
     return "shop"+i;
   }
-  // Only a stored binding or the single server-selected vacancy can allocate a channel.
+  // Only an owner-scoped binding, retained ledger or the next vacancy can allocate a channel.
   function allocate(slot){
     if(!channels.has(slot)){
       const scoped={...settings,zaloShop:{...settings.zaloShop,shops:[{...base,slot}]}};
@@ -158,7 +158,7 @@ export function createShop(options) {
       if (b.action==="collect" || b.action==="reconcileOffline") {
         if(picker && typeof b.book==="string"){
           const entry=db.prepare("SELECT slot FROM zalo_ledgers WHERE book=? AND owner=?").get(b.book,owner);
-          if(entry)existing(entry.slot);
+          if(entry)allocate(entry.slot);
         }
         const next=ledger.tx(()=>{
           authorize();

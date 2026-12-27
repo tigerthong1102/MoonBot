@@ -164,6 +164,11 @@ it("uses details the customer already supplied without inventing a price, bookin
     ["Can I book a consultation tomorrow at 3 pm?","booking",/^.*availability.*not confirmed/i],
     ["Is there an appointment on Friday?","booking",/What time/],
     ["Please book a table at 18:45","booking",/Which date/],
+    ["Xin báo giá in A4?","price",/số lượng/i],
+    ["Báo giá áo size 42?","price",/số lượng/i],
+    ["Báo giá áo cỡ 42?","price",/số lượng/i],
+    ["Báo giá 2 áo cỡ 42?","price",/chủ cửa hàng.*báo giá/i],
+    ["Quote for A4 menus?","price",/quantity/i],
     ["Can you quote for printed menus?","price",/quantity/i],
   ];
   for(const [i,[input,category,expected]] of cases.entries()){

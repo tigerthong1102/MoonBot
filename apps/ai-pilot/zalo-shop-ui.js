@@ -358,18 +358,31 @@ export function installZaloShop({el,api,owner}) {
       }
       node(content,"p",s.shop?tr("Ken đọc tin riêng khi khách đồng ý, báo giá, nhận đơn khi khách chốt và chuyển cho người bạn ghép.","With customer consent, Ken reads private bot messages, quotes prices, accepts confirmed orders and forwards them to your paired team."):tr("Ken xin phép khách trước khi nhận tin. Chưa có bảng giá nên Ken chưa báo giá hay nhận đơn. Bạn có thể thêm bảng giá sau.","Ken asks for consent before processing messages. Add a price list now or later to enable quotes and orders."));
       node(content,"small",tr("Chạy nền trên máy chủ, không điều khiển điện thoại hoặc máy tính.","Runs on the server without taking control of your phone or computer."));
-      node(content,"p",s.allowPlan?tr("Theo gói Zalo của bạn. Zalo có thể tính phí. Bạn có thể đặt giới hạn bên dưới. Tin và địa chỉ được xóa sau 7 ngày, sổ vẫn được lưu.","Your Zalo plan and fees apply. You can set a daily cap below. Messages and addresses expire after 7 days. Business records are retained."):s.maxLimit?tr("Giữ sổ lâu dài. Dọn tin và địa chỉ sau 7 ngày. Mặc định ","Business records are retained. Messages and addresses expire after 7 days. Default limit of ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."):tr("Dọn tin và địa chỉ sau 7 ngày. Giữ sổ lâu dài kể cả khi ngắt. Tối đa ","Messages and addresses expire after 7 days. Business records remain after disconnection. Up to ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."));
+      node(content,"p",s.allowPlan||s.providerPlan?tr("StartupBot không đặt trần gửi hằng ngày khi dùng gói Zalo. Zalo có thể tính phí. Tin và địa chỉ được xóa sau 7 ngày, sổ vẫn được lưu.","Using your Zalo plan means no additional daily cap. Zalo fees may apply. Messages and addresses expire after 7 days. Business records are retained."):s.maxLimit?tr("Giữ sổ lâu dài. Dọn tin và địa chỉ sau 7 ngày. Mặc định ","Business records are retained. Messages and addresses expire after 7 days. Default limit of ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."):tr("Dọn tin và địa chỉ sau 7 ngày. Giữ sổ lâu dài kể cả khi ngắt. Tối đa ","Messages and addresses expire after 7 days. Business records remain after disconnection. Up to ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."));
       node(content,"small",tr("Khách có thể nhắn “Dừng bot” để rút lại quyền.","Customers can send “Stop bot” to withdraw consent."));
       termsPanel(content);
       node(content,"small",tr("Khi đồng ý, bạn xác nhận quyền quản lý bot và chấp thuận điều khoản.","By approving, you confirm you manage this bot and accept the terms."));
-      const accept={termsVersion,id:s.id,accountId:s.accountId,consent:true};sendLimit(content,s,accept,{group,field,node});
-      if(s.shop)button(content,tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"),()=>request("activate",{...accept,shop:s.shop,automation:true}),"primary");
-      else {
-        button(content,tr("Đồng ý kết nối và nhận tin","Connect and receive messages"),()=>request("activate",{...accept,automation:false,inboxOnly:true}),"primary");
-        const now=group(content,tr("Thêm bảng giá và nhận đơn ngay","Add a price list and take orders now"));
-        const prices=catalogFields(now,null,files);
-        button(now,tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"),()=>request("activate",{...accept,shop:prices(),automation:true}),"primary");
+      const accept={termsVersion,id:s.id,accountId:s.accountId,consent:true};
+      const buttons=[];
+      const plan=()=>s.providerPlan || (s.allowPlan && accept.dailyLimit===undefined);
+      const refresh=()=>{
+        for(const {el,label} of buttons)el.textContent=label+(plan()?tr(" theo gói Zalo"," using my Zalo plan"):"");
+      };
+      sendLimit(content,s,accept,{group,field,node},refresh);
+      function approve(parent,prices){
+        const label=prices?tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"):tr("Đồng ý kết nối và nhận tin","Connect and receive messages");
+        const el=button(parent,label,()=>request("activate",{...accept,
+          ...(s.allowPlan && plan()?{providerPlan:true,acceptLimit:true}:{}),
+          ...(prices?{shop:prices(),automation:true}:{automation:false,inboxOnly:true})}),"primary");
+        buttons.push({el,label});
       }
+      if(s.shop)approve(content,()=>s.shop);
+      else {
+        approve(content);
+        const now=group(content,tr("Thêm bảng giá và nhận đơn ngay","Add a price list and take orders now"));
+        approve(now,catalogFields(now,null,files));
+      }
+      refresh();
       if(s.method==="managed")botApiField(group(content,tr("Nhập mã Zalo Bot API mới cho bot này","Enter a new Zalo Bot API token")),request,announce);
       button(content,tr("Hủy kết nối","Cancel connection"),()=>request("cancelLogin"));
     } else if (s.state==="pending") {

@@ -38,7 +38,7 @@ it("imports the editable template and reordered Vietnamese columns",()=>{
   expect(()=>readPriceList(X,new Uint8Array(524289))).toThrow();
   expect(()=>readPriceList(X,new Uint8Array(workbook()).slice(0,-22))).toThrow();
   expect(readPriceList(X,exportPrices(X))[1]).toEqual({name:"Xoài cát",price:48000,limit:50,unit:"kg"});
-  expect(readPriceList(X,workbook())).toEqual([{name:"Cơm chiên",price:50000,limit:40,unit:"suất"}]);
+  expect(readPriceList(X,workbook())).toEqual([{name:"Cơm chiên",price:50000,limit:40,unit:"suất",stockBasis:"physical"}]);
 });
 it.each([
   ["fractional numeric VND",s=>{s.D2={t:"n",v:50.001};}],

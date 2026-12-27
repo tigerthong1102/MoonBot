@@ -289,7 +289,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           const {book}=fresh.data;
           if (book.orders.some(o=>["missing","review","quote"].includes(o.phase))) fail("shop_prices_locked");
           const next=catalog({...book.shop,products:b.products},book.shop.products);
-          store.inventory.catalog(fresh,next.products);
+          store.inventory.catalog(fresh,next.products,b.products);
           const changed=book.orders.some(o=>o.phase!=="cancelled" && o.items.some(i=>!next.products.some(p=>p.name===i.name && p.unit===i.unit)));
           if (changed || next.products.some(p=>p.limit<used(book,p.name))) fail("shop_prices_locked");
           book.shop=next;

@@ -156,7 +156,7 @@ export function fileTools({api,owner,request,announce,active}) {
         const {products}=await convert({kind:"read",bytes,existing:s?.shop?.products});
         if (!current()) return;
         add(preview,"strong",products.length+tr(" mặt hàng · Kiểm tra trước khi thay bảng giá"," items · Review before replacing prices"));
-        for (const p of products) add(preview,"p",p.name+" · "+p.price.toLocaleString(tr("vi-VN","en-US"))+" ₫"+(p.unit?"/"+unitLabel(p.unit):"")+tr(" · Tồn đầu ca "," · Opening stock ")+p.limit);
+        for (const p of products) add(preview,"p",p.name+" · "+p.price.toLocaleString(tr("vi-VN","en-US"))+" ₫"+(p.unit?"/"+unitLabel(p.unit):"")+(p.stockBasis==="physical"?tr(" · Tồn kho "," · Stock "):tr(" · Tồn đầu ca "," · Opening stock "))+p.limit);
         const accept=add(preview,"div","");
         button(accept,fill?tr("Điền vào bảng hàng","Fill price list"):tr("Lưu bảng giá mới","Save new prices"),()=>{
           if (!current() || busy) return;

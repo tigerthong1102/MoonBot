@@ -116,6 +116,27 @@ it.each([[3,"vi","Tồn đầu ca"],[7,"en","Opening stock"]])("exports opening 
   expect(first(await stock("enable"))).toMatchObject({onHand:10-sold,available:10-sold,sold});
 });
 
+it.each([[3,2,"vi"],[7,0,"en"]])("does not debit %i sales again when tracking is switched off between export and import",async (sold,restock,language)=>{
+  await stock("enable");
+  await stock("count",{amount:10});
+  await send(sold+" cơm gà tự lấy");
+  await send("Chốt DH001-1");
+  await step("ready");
+  const done=await step("delivered");
+  const current=restock?await stock("in",{amount:restock}):done;
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const products=readPriceList(X,exportPrices(X,current.shop,language));
+  const available=10-sold+restock;
+  expect(products[0]).toMatchObject({stockBasis:"physical",limit:available});
+  const off=await stock("disable");
+  const stale=structuredClone(products);
+  stale[0].limit++;
+  await expect(fixture.command("importCatalog",{products:stale,consent:true},off)).rejects.toThrow("shop_prices_locked");
+  await fixture.command("importCatalog",{products,consent:true},off);
+  expect(first(await stock("enable"))).toMatchObject({onHand:available,available,sold});
+});
+
 it("applies the stock ceiling to current physical units after a restock",async()=>{
   await stock("enable");
   await stock("count",{amount:100000});
@@ -134,7 +155,8 @@ it("applies the stock ceiling to current physical units after a restock",async()
   expect(added.shop.products[0].limit).toBe(100002);
   const refreshed=await fixture.command("importCatalog",{products,consent:true},await sync());
   expect(first(refreshed).onHand).toBe(100000);
-  const disabled=await stock("disable");
+  const paused=await stock("disable");
+  const disabled=await fixture.command("importCatalog",{products,consent:true},paused);
   const existing=disabled.shop.products;
   expect(existing[0].onHand).toBe(100000);
   const bytes=exportPrices(X,disabled.shop);

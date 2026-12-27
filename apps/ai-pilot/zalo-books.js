@@ -47,6 +47,7 @@ export function readPriceList(X,bytes,existing=[]) {
     columns[idx]=c;
   }
   if (columns[0]===undefined || columns[1]===undefined || columns[2]===undefined) invalid();
+  const physical=["ton kho","stock","con lai"].includes(key(cell(0,columns[2])));
   const products=[],names=new Set();
   for(let r=1;r<=area.e.r;r++){
     const name=String(cell(r,columns[0])).trim();
@@ -65,7 +66,7 @@ export function readPriceList(X,bytes,existing=[]) {
       (typeof quantity==="number" && ["kg","lít","m"].includes(unit) && /^\d{1,6}\.\d{1,3}$/.test(stock)));
     if (!/^[\p{L}0-9][\p{L}0-9 .'-]{0,47}$/u.test(name) || names.has(key(name)) || !Number.isSafeInteger(price) ||
         price<1 || price>1e9 || (!retained && !validOpening) || unit.length>16) invalid();
-    names.add(key(name));products.push({name,price,limit:Number(stock),...(unit?{unit}:{})});
+    names.add(key(name));products.push({name,price,limit:Number(stock),...(unit?{unit}:{}),...(physical?{stockBasis:"physical"}:{})});
   }
   return products;
 }

@@ -134,6 +134,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
             }
         }
         Text(stringResource(R.string.device_memory_notice))
+        if (state.target!="twin") Text(stringResource(R.string.device_memory_sharing))
         Text(android.text.format.Formatter.formatFileSize(context,usage)+" / 2 GB")
         if (error!=0) Text(stringResource(error))
         if (state.selected==null && !(paused && state.target=="twin")) {

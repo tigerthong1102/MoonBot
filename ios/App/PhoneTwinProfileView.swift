@@ -49,7 +49,7 @@ struct PhoneTwinProfileView: View {
                         guard canAccess() else { return }
                         do { try store.deleteTwin(); deleted() } catch { failed = true }
                     } label: { Text("Delete local Twin", tableName: "PhoneTwin") }
-                }
+                } message: { Text("Delete sources",tableName:"DeviceMemory") }
             if failed { Text("Could not read or save this chat.", tableName: "PhoneTwin") }
         } label: {
             VStack(alignment: .leading) { Text("Twin profile and permissions", tableName: "PhoneTwin"); if !savedName.isEmpty { Text(verbatim: savedName) } }

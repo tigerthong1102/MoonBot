@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">Osobiste</string>
+    <string name="device_memory_text">Wklej tekst</string>
+    <string name="device_memory_save">Zapisz</string>
+    <string name="device_memory_delete">Usuń</string>
+    <string name="device_memory_more">Pokaż więcej</string>
+    <string name="device_memory_export">Eksportuj</string>
+    <string name="device_memory_notice">Dane są zapisywane na tym urządzeniu. AI Twin wyszukuje tekst lokalnie. Gdy pytasz, Ken i boty w prywatnych czatach otrzymują odpowiednie fragmenty. Aby zmienić urządzenie, wyeksportuj każde źródło i zaimportuj je w tej samej sekcji. Każdy, kto ma plik, może go odczytać. TXT, MD, DOCX, .sbmemory.json · 512 KiB tekstu na źródło.</string>
+    <string name="device_memory_error">Nie udało się zapisać. Sprawdź format, rozmiar, duplikaty i miejsce importu.</string>
+    <string name="device_online_draft">Utwórz szkic z AI online</string>
+    <string name="device_draft_notice">Sprawdź dane przed wysłaniem. Do domyślnego modelu AI za pośrednictwem StartupBot trafią tylko poniższe pytanie, nazwy źródeł i wyświetlone fragmenty. Zostaną wykorzystane środki z salda AI. Szkic nie trafi do historii czatu.</string>
+    <string name="device_draft_question">Przykładowe pytanie</string>
+    <string name="device_draft_review">Przejrzyj fragmenty</string>
+    <string name="device_draft_send">Wyślij raz i utwórz szkic</string>
+    <string name="device_draft_error">Sprawdź pasujące źródła, zgodę na udostępnianie AI, połączenie i saldo. Jeśli żądanie wysłano, opłata mogła już zostać pobrana.</string>
+    <string name="device_memory_sharing">W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i umiejętności nawet bez dopasowania. Usuń źródło, aby przestać go używać.</string>
+    <string name="device_memory_deletion">Usuniesz też wszystkie lokalne pliki, notatki i umiejętności Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane.</string>
+</resources>

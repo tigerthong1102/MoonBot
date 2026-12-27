@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">Persönlich</string>
+    <string name="device_memory_text">Text einfügen</string>
+    <string name="device_memory_save">Speichern</string>
+    <string name="device_memory_delete">Löschen</string>
+    <string name="device_memory_more">Mehr anzeigen</string>
+    <string name="device_memory_export">Exportieren</string>
+    <string name="device_memory_notice">Die Daten bleiben auf diesem Gerät. AI Twin sucht lokal. Bei Fragen erhalten Ken und Bots in privaten Chats passende Auszüge. Exportiere beim Gerätewechsel jede Quelle und importiere sie unter demselben Ziel. Wer die Datei hat, kann sie lesen. TXT, MD, DOCX, .sbmemory.json · 512 KiB Text pro Quelle.</string>
+    <string name="device_memory_error">Speichern fehlgeschlagen. Prüfe Format, Größe, Duplikate und Importziel.</string>
+    <string name="device_online_draft">Entwurf mit KI online erstellen</string>
+    <string name="device_draft_notice">Prüfe die Angaben vor dem Senden. Nur die Frage unten, die Quellennamen und die angezeigten Auszüge gehen über StartupBot an das Standardmodell. Dafür wird dein KI-Guthaben verwendet. Der Entwurf erscheint nicht im Chatverlauf.</string>
+    <string name="device_draft_question">Beispielfrage</string>
+    <string name="device_draft_review">Auszüge prüfen</string>
+    <string name="device_draft_send">Einmal senden und Entwurf erstellen</string>
+    <string name="device_draft_error">Prüfe passende Quellen, KI-Freigabe, Verbindung und Guthaben. Eine bereits gesendete Anfrage kann Guthaben verbraucht haben.</string>
+    <string name="device_memory_sharing">In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden.</string>
+    <string name="device_memory_deletion">Auch alle lokalen Dateien, Notizen und Skills des Twins werden gelöscht. Exportiere jede Quelle vorher. Quellen von Ken und persönliche Quellen bleiben erhalten.</string>
+</resources>

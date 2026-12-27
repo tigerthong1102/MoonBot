@@ -362,6 +362,25 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertFalse(setup.complete)
     }
 
+    func testDeviceReferencesRequireSharingAfterEnvironmentCheck() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        """.utf8)
+        let excerpt = DeviceSource(scope:"personal",name:"Sample",kind:"text",text:"Greeting")
+        do {
+            _ = try await mobile.send(text:"Hello", to:.bot(id:"bot",threadId:"thread"),
+                sendId:UUID().uuidString,requireAcknowledgement:true,localMemory:[excerpt]) {
+                    throw CancellationError()
+                }
+            XCTFail("A revoked request must stop before the message POST")
+        } catch is CancellationError {}
+        XCTAssertEqual(ApprovalRequestStub.paths, ["/.well-known/openmausbot/environment"])
+    }
+
     func testScopedMobileSendKeepsTheChatDeadline() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))

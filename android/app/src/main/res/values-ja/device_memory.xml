@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">個人用</string>
+    <string name="device_memory_text">テキストを貼り付け</string>
+    <string name="device_memory_save">保存</string>
+    <string name="device_memory_delete">削除</string>
+    <string name="device_memory_more">さらに表示</string>
+    <string name="device_memory_export">エクスポート</string>
+    <string name="device_memory_notice">この端末に保存されます。AI Twin は端末内を検索します。質問すると、Ken や個別チャットのボットに関連箇所が送信されます。端末を変更するには、各資料をエクスポートし、新しい端末の同じ項目にインポートしてください。ファイルを持っている人は誰でも内容を読めます。TXT、MD、DOCX、.sbmemory.json に対応。資料ごとにテキスト 512 KiB まで。</string>
+    <string name="device_memory_error">保存できませんでした。形式、サイズ、重複、インポート先を確認してください。</string>
+    <string name="device_online_draft">オンラインの AI で下書きを作成</string>
+    <string name="device_draft_notice">送信前に内容をご確認ください。下の質問、資料名、表示された抜粋のみが StartupBot 経由で既定の AI モデルに送信されます。AI 残高を消費します。下書きはチャット履歴に残りません。</string>
+    <string name="device_draft_question">質問例</string>
+    <string name="device_draft_review">送信する抜粋を確認</string>
+    <string name="device_draft_send">1 回だけ送信して下書きを作成</string>
+    <string name="device_draft_error">関連資料、AI との共有許可、接続、残高をご確認ください。送信済みの場合は残高を消費している可能性があります。</string>
+    <string name="device_memory_sharing">個別チャットでは質問に一致しなくても、資料名、メモ、スキルが毎回 AI に送信されることがあります。使用をやめるには資料を削除してください。</string>
+    <string name="device_memory_deletion">この端末の Twin のファイル、メモ、スキルもすべて削除されます。先に各資料をエクスポートしてください。Ken と個人用の資料は残ります。</string>
+</resources>

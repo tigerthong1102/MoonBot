@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">Личное</string>
+    <string name="device_memory_text">Вставить текст</string>
+    <string name="device_memory_save">Сохранить</string>
+    <string name="device_memory_delete">Удалить</string>
+    <string name="device_memory_more">Показать ещё</string>
+    <string name="device_memory_export">Экспортировать</string>
+    <string name="device_memory_notice">Данные сохраняются на этом устройстве. AI Twin ищет текст локально. Когда вы задаёте вопрос, Ken и боты в личных чатах получают подходящие отрывки. При смене устройства экспортируйте каждый источник и импортируйте его в тот же раздел. Любой, у кого есть файл, может его прочитать. TXT, MD, DOCX, .sbmemory.json · 512 KiB текста на источник.</string>
+    <string name="device_memory_error">Не удалось сохранить. Проверьте формат, размер, дубликаты и место импорта.</string>
+    <string name="device_online_draft">Создать черновик с ИИ онлайн</string>
+    <string name="device_draft_notice">Проверьте данные перед отправкой. Через StartupBot в модель ИИ по умолчанию будут отправлены только вопрос ниже, названия источников и показанные отрывки. Будут использованы средства с баланса ИИ. Черновик не сохраняется в истории чата.</string>
+    <string name="device_draft_question">Пример вопроса</string>
+    <string name="device_draft_review">Проверить отрывки</string>
+    <string name="device_draft_send">Отправить один раз и создать черновик</string>
+    <string name="device_draft_error">Проверьте подходящие источники, разрешение на передачу данных ИИ, подключение и баланс. Если запрос отправлен, средства могли быть списаны.</string>
+    <string name="device_memory_sharing">В каждом личном сообщении ИИ может получать названия источников, заметки и навыки даже без совпадений. Чтобы прекратить использование источника, удалите его.</string>
+    <string name="device_memory_deletion">Все локальные файлы, заметки и навыки Twin тоже будут удалены. Сначала экспортируйте каждый источник. Источники Ken и личные источники сохранятся.</string>
+</resources>

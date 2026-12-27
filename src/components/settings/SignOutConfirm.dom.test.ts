@@ -29,6 +29,12 @@ async function confirmWith(onConfirm: () => Promise<unknown>) {
 }
 
 describe("SignOutConfirm", () => {
+  it("warns on the first render before browser sign-out without waiting for storage", () => {
+    const onConfirm = vi.fn();
+    act(() => root.render(createElement(SignOutConfirm, { here: "This browser", browser: true, onConfirm, onClose: vi.fn() })));
+    expect(document.body.querySelector("[data-settings-dialog] [role=alert]")?.textContent).toContain("export each source");
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
   it("closes once the sign-out went through", async () => {
     expect(await confirmWith(async () => {})).toHaveBeenCalledOnce();
   });

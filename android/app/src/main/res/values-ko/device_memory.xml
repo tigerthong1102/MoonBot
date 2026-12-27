@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">개인</string>
+    <string name="device_memory_text">텍스트 붙여넣기</string>
+    <string name="device_memory_save">저장</string>
+    <string name="device_memory_delete">삭제</string>
+    <string name="device_memory_more">더 보기</string>
+    <string name="device_memory_export">내보내기</string>
+    <string name="device_memory_notice">이 기기에 저장됩니다. AI Twin은 기기에서 텍스트를 찾습니다. 질문하면 Ken과 개인 채팅의 봇에 관련 내용이 전달됩니다. 기기를 바꾸려면 각 자료를 내보내고 새 기기의 같은 항목으로 가져오세요. 파일을 가진 사람은 누구나 읽을 수 있습니다. TXT, MD, DOCX, .sbmemory.json · 자료당 텍스트 512 KiB까지.</string>
+    <string name="device_memory_error">저장하지 못했습니다. 형식, 크기, 중복 여부, 가져올 위치를 확인하세요.</string>
+    <string name="device_online_draft">온라인 AI로 초안 작성</string>
+    <string name="device_draft_notice">보내기 전에 확인하세요. 아래 질문, 자료 이름, 표시된 발췌문만 StartupBot을 통해 기본 AI 모델로 전송됩니다. AI 잔액이 사용되며 초안은 채팅 기록에 저장되지 않습니다.</string>
+    <string name="device_draft_question">예시 질문</string>
+    <string name="device_draft_review">발췌문 검토</string>
+    <string name="device_draft_send">한 번 보내고 초안 작성</string>
+    <string name="device_draft_error">관련 자료, AI 공유 권한, 연결 및 잔액을 확인하세요. 이미 요청을 보냈다면 잔액이 차감되었을 수 있습니다.</string>
+    <string name="device_memory_sharing">개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, 스킬이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요.</string>
+    <string name="device_memory_deletion">기기에 있는 Twin의 파일, 메모, 스킬도 모두 삭제됩니다. 각 자료를 먼저 내보내세요. Ken과 개인 자료는 유지됩니다.</string>
+</resources>

@@ -33,6 +33,7 @@ struct DeviceMemoryView: View {
             } label: { Text("Memory",tableName:"DeviceMemory") }
             .disabled(!draft.isEmpty || url != nil)
             Text("Storage notice",tableName:"DeviceMemory").font(.footnote).foregroundStyle(.secondary)
+            if scope != "twin" { Text("Source sharing",tableName:"DeviceMemory").font(.footnote) }
             ProgressView(value:Double(used),total:Double(PhoneTwinChat.localAllowance)) {
                 Text(verbatim:ByteCountFormatter.string(fromByteCount:Int64(used),countStyle:.decimal) + " / 2 GB")
             }

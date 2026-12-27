@@ -69,18 +69,31 @@ async function access<T>(owner: string, write: boolean, work: (files: IDBObjectS
 
 const range = (id: string) => IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]);
 
-export async function hasBrowserSources() {
-  const owner = browserStorageOwner();
-  if (!owner || import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return false;
-  return access(owner, false, async (_, __, state) => (await result(state.get("bytes"))) > 0)
-    .catch(() => false);
+// Profile deletion and IndexedDB cannot share a transaction. Quarantine old
+// Twin sources until local removal is committed, including across restarts.
+export async function deleteWithTwinSources<T extends {twin?:unknown}>(
+  expectedOwner:string|undefined, request:()=>Promise<T>
+):Promise<T> {
+  if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1" && !pageIsThisComputer()) return request();
+  const owner=await memoryOwner();
+  if (!owner || owner!==expectedOwner) throw Error("changed");
+  const marker=crypto.randomUUID();
+  await access(owner,true,async (_files,_,state)=>{
+    await result(state.put(marker,"deletingTwin"));
+  });
+  if (owner!==await memoryOwner()) throw Error("changed");
+  const response=await request();
+  if (response.twin) throw Error("changed");
+  await removeMemory(owner,"twin",undefined,marker);
+  return response;
 }
 
 export function listMemory(owner: string, scope: MemoryScope) {
   return access(owner,false,async (files,_,state) => {
     const rows: Info[] = await result(files.index("scope").getAll(scope));
     const used: number = (await result(state.get("bytes"))) ?? 0;
-    return { items: rows.reverse(), used, limit: memoryAllowance() };
+    const deleting=scope==="twin" ? await result(state.get("deletingTwin")) as string|undefined : undefined;
+    return { items: rows.reverse(), used, limit: memoryAllowance(), deleting };
   });
 }
 
@@ -106,6 +119,7 @@ export async function addMemory(owner: string, source: MemoryExcerpt, limit = me
   }
   await access(owner,true,async (files,parts,state)=>{
     const used: number = (await result(state.get("bytes"))) ?? 0;
+    if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
     if (await result(files.index("unique").getKey([scope,kind,hash]))) throw Error("duplicate");
     if (used+data.length>limit) throw Error("full");
     await result(files.add({id,scope,kind,name,hash,created:Date.now(),bytes:data.length}));
@@ -125,8 +139,9 @@ export function memoryText(owner: string, item: MemoryItem) {
   });
 }
 
-export function removeMemory(owner: string, scope: MemoryScope, id?: string) {
+export function removeMemory(owner: string, scope: MemoryScope, id?: string, marker?: string) {
   return access(owner,true,async (files,parts,state)=>{
+    if (marker && (scope!=="twin" || id || marker!==await result(state.get("deletingTwin")))) throw Error("changed");
     const rows: Info[] = id ? [await result(files.get(id))] : await result(files.index("scope").getAll(scope));
     let used: number = (await result(state.get("bytes"))) ?? 0;
     for (const row of rows) {
@@ -135,6 +150,7 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string) {
       files.delete(row.id);
       used -= row.bytes;
     }
+    if (scope==="twin" && !id) await result(state.delete("deletingTwin"));
     await result(state.put(used,"bytes"));
   });
 }
@@ -154,7 +170,8 @@ function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) 
 }
 
 export function recallMemory(owner: string, scope: MemoryScope, query: string) {
-  return access(owner,false,async (_,parts)=>{
+  return access(owner,false,async (_,parts,state)=>{
+    if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
     const scores = new Map<string,{row:Part; score:number}>();
     const words = memoryKeywords(query.slice(0,2048)).slice(0,12);
     function add(row: Part, score: number) {

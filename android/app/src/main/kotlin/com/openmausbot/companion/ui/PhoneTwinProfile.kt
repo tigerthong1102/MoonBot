@@ -55,7 +55,10 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     }
     TextButton(onClick = { delete = true }) { Text(stringResource(R.string.twin_profile_delete)) }
     if (delete) AlertDialog(onDismissRequest = { delete = false },
-        text = { Text(stringResource(R.string.twin_profile_delete_question)) },
+        text = { androidx.compose.foundation.layout.Column {
+            Text(stringResource(R.string.twin_profile_delete_question))
+            Text(stringResource(R.string.device_memory_deletion))
+        } },
         confirmButton = { TextButton(onClick = {
             if (!canAccess()) return@TextButton
             try { store.deleteTwin(); delete = false; deleted() } catch (_: Exception) { failed = true }

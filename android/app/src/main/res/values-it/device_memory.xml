@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">Personale</string>
+    <string name="device_memory_text">Incolla testo</string>
+    <string name="device_memory_save">Salva</string>
+    <string name="device_memory_delete">Elimina</string>
+    <string name="device_memory_more">Mostra altro</string>
+    <string name="device_memory_export">Esporta</string>
+    <string name="device_memory_notice">I dati vengono salvati su questo dispositivo. AI Twin cerca il testo in locale. Quando fai una domanda, Ken e i bot nelle chat private ricevono i passaggi pertinenti. Per cambiare dispositivo, esporta ogni fonte e importala nella stessa sezione. Chiunque abbia il file può leggerlo. TXT, MD, DOCX, .sbmemory.json · 512 KiB di testo per fonte.</string>
+    <string name="device_memory_error">Salvataggio non riuscito. Verifica formato, dimensioni, duplicati e destinazione di importazione.</string>
+    <string name="device_online_draft">Crea una bozza con l’IA online</string>
+    <string name="device_draft_notice">Controlla prima di inviare. Solo la domanda qui sotto, i nomi delle fonti e i passaggi mostrati vengono inviati al modello di IA predefinito tramite StartupBot. Verrà utilizzato il tuo credito IA. La bozza non viene salvata nella cronologia della chat.</string>
+    <string name="device_draft_question">Domanda di esempio</string>
+    <string name="device_draft_review">Controlla i passaggi</string>
+    <string name="device_draft_send">Invia una volta e crea la bozza</string>
+    <string name="device_draft_error">Controlla le fonti pertinenti, il consenso alla condivisione con l’IA, la connessione e il saldo. Se la richiesta è stata inviata, potrebbe essere stato utilizzato del credito.</string>
+    <string name="device_memory_sharing">A ogni messaggio privato, nomi delle fonti, note e Skill possono essere inviati all’IA anche senza corrispondenze. Rimuovi una fonte per smettere di usarla.</string>
+    <string name="device_memory_deletion">Verranno eliminati anche tutti i file, le note e le Skill locali di Twin. Esporta prima ogni fonte. Le fonti di Ken e quelle personali saranno conservate.</string>
+</resources>

@@ -1,5 +1,4 @@
-import { hasBrowserSources } from "@/lib/local-memory";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { productName } from "@/lib/brand";
 import { activeLocale, t } from "@/lib/i18n";
 import { SettingsDialog } from "./SettingsDialog";
@@ -15,10 +14,6 @@ export function SignOutConfirm({ here, cloud, browser = false, onConfirm, onClos
   onConfirm: () => Promise<unknown> | void;
   onClose: () => void;
 }) {
-  const [warnAboutMemory, warn] = useState(false);
-  useEffect(() => {
-    if (browser) void hasBrowserSources().then(warn);
-  }, [browser]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const line = browser ? t("settings.signOut.browserLine", { place: here })
@@ -33,7 +28,7 @@ export function SignOutConfirm({ here, cloud, browser = false, onConfirm, onClos
         </button>
       </>}>
       <p className="text-[13px] leading-[18px] text-ink-secondary">{line}</p>
-      {warnAboutMemory && <p className="mt-2 text-[13px] leading-[18px] text-danger" role="alert">
+      {browser && <p className="mt-2 text-[13px] leading-[18px] text-danger" role="alert">
         {activeLocale()==="vi"
           ? "Đăng xuất có thể xoá bộ nhớ trên trình duyệt này. Để giữ tài liệu, hãy huỷ và xuất từng nguồn trong AI Twin → Bộ nhớ trước."
           : "Signing out can clear this browser’s local memory. To keep your documents, cancel and export each source from AI Twin → Memory first."}

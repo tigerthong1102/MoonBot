@@ -31,7 +31,7 @@ class AiTwinClientTest {
                     drafts += chain.readTimeoutMillis() to buffer.readUtf8()
                     """{"draft":"A private response"}"""
                 }
-                else -> error("Unexpected path")
+                else -> throw AssertionError("Unexpected path")
             }
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(response.toResponseBody("application/json".toMediaType())).build()
@@ -41,6 +41,11 @@ class AiTwinClientTest {
         val id = java.util.UUID.randomUUID().toString()
         assertFailsWith<IllegalStateException> {
             client.deviceTwinDraft(id,"Hello",listOf(skill)) { error("Consent revoked") }
+        }
+        assertFailsWith<IllegalStateException> {
+            client.send("Hello", MessageDestination.Bot("bot", "thread"), id, {
+                error("Sharing revoked after environment check")
+            }, listOf(skill.copy(scope = "personal")))
         }
         assertEquals(0, drafts.size)
         assertEquals("A private response", client.deviceTwinDraft(id,"Hello",listOf(skill)) {})

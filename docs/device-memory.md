@@ -10,7 +10,7 @@ Vào **Cài đặt → AI Twin → Bộ nhớ**. Trên iOS và Android, mở AI 
 
 Trên điện thoại, mở mục soạn nháp trực tuyến trong bộ nhớ AI Twin, nhập câu hỏi thử rồi xem lại các đoạn trích. Chỉ khi xác nhận tạo một bản nháp, ứng dụng mới gửi câu hỏi và những đoạn đã xem tới AI. Tính năng này cần tài khoản có quyền dùng dịch vụ AI trên di động và dùng số dư AI của tài khoản. Bản nháp thử không được lưu vào lịch sử trò chuyện.
 
-Chọn **Skill** nếu tệp chứa giọng văn hoặc quy trình muốn AI làm theo. Ứng dụng tự nhận diện `SKILL.md`. Ghi chú và Skill có thể đi kèm mỗi lượt hỏi trong phạm vi tương ứng. Tài liệu thông thường được tra theo từ khoá. Với nguồn dài, đặt hướng dẫn quan trọng ở đầu. Không thực thi mã, cài tiện ích hay cấp quyền từ tệp.
+Chọn **Skill** nếu tệp chứa giọng văn hoặc quy trình muốn AI làm theo. Ứng dụng tự nhận diện `SKILL.md`. Tên nguồn, ghi chú và Skill có thể đi kèm mỗi lượt hỏi trong phạm vi tương ứng kể cả khi không trùng từ khoá. Xoá nguồn để ngừng sử dụng. Tài liệu thông thường được tra theo từ khoá. Với nguồn dài, đặt hướng dẫn quan trọng ở đầu. Không thực thi mã, cài tiện ích hay cấp quyền từ tệp.
 
 Ứng dụng lưu nội dung đã trích xuất. Hãy giữ tệp gốc nếu cần trang, hình ảnh, công thức hoặc định dạng. Giới hạn mỗi nguồn là 512 KiB văn bản UTF-8. Trên điện thoại, chọn TXT, MD hoặc DOCX tối đa 4 MiB. Trên web và desktop còn có thể đọc PDF có chữ, bảng tính và một số định dạng khác. Trình đọc có thể từ chối tệp lỗi, tệp chứa nội dung nhạy cảm hoặc vượt giới hạn phân tích.
 
@@ -20,7 +20,7 @@ Chọn **Skill** nếu tệp chứa giọng văn hoặc quy trình muốn AI là
 2. Trên máy mới, chọn cùng mục AI Twin, Ken CEO hoặc Cá nhân rồi chọn tệp đã xuất.
 3. Mở nguồn để kiểm tra trước khi xoá dữ liệu trên máy cũ. Thay đổi và xoá nguồn chỉ áp dụng tại nơi thực hiện.
 
-Đăng xuất trên web, xoá dữ liệu trang web, mất thiết bị hoặc gỡ ứng dụng có thể làm mất dữ liệu. Hãy xuất trước. Bản sao lưu hội thoại không thay thế tệp chuyển nguồn. Trình duyệt, hồ sơ ứng dụng và thiết bị khác nhau có kho riêng. Cùng tài khoản không tự chuyển tệp.
+Đăng xuất trên web, xoá dữ liệu trang web, mất thiết bị hoặc gỡ ứng dụng có thể làm mất dữ liệu. Hãy xuất trước. Bản sao lưu hội thoại và bản xuất bài học không chứa các nguồn này. Khi xoá hồ sơ Twin, các nguồn của Twin trên máy cũng bị xoá. Nguồn Ken và Cá nhân được giữ lại. Nếu việc xoá bị gián đoạn, ứng dụng ngừng tra cứu các nguồn Twin đó. Trong mục Bộ nhớ, xuất những nguồn muốn giữ rồi xác nhận xoá nốt. Trình duyệt, hồ sơ ứng dụng và thiết bị khác nhau có kho riêng. Cùng tài khoản không tự chuyển tệp.
 
 ## Quyền riêng tư và chi phí
 

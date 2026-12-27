@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">個人</string>
+    <string name="device_memory_text">貼上文字</string>
+    <string name="device_memory_save">儲存</string>
+    <string name="device_memory_delete">刪除</string>
+    <string name="device_memory_more">顯示更多</string>
+    <string name="device_memory_export">匯出</string>
+    <string name="device_memory_notice">資料儲存在這部裝置上。AI Twin 會在本機搜尋文字。提問時，Ken 和私人對話中的機器人會收到相關片段。更換裝置時，請逐一匯出來源，再匯入新裝置的相同欄目。取得檔案的人都能閱讀。支援 TXT、MD、DOCX、.sbmemory.json，每個來源最多 512 KiB 文字。</string>
+    <string name="device_memory_error">無法儲存。請檢查格式、大小、重複項目和匯入位置。</string>
+    <string name="device_online_draft">使用線上 AI 擬稿</string>
+    <string name="device_draft_notice">請在傳送前確認。只有下方的問題、來源名稱和顯示的片段會透過 StartupBot 傳給預設 AI 模型。這會使用你的 AI 餘額。草稿不會存入聊天紀錄。</string>
+    <string name="device_draft_question">範例問題</string>
+    <string name="device_draft_review">檢視要傳送的片段</string>
+    <string name="device_draft_send">傳送一次並擬稿</string>
+    <string name="device_draft_error">請檢查相關來源、與 AI 分享的權限、連線和餘額。如果已送出請求，可能已扣款。</string>
+    <string name="device_memory_sharing">每次私人對話都可能將來源名稱、筆記和技能傳送給 AI，即使與問題不符。刪除來源即可停止使用。</string>
+    <string name="device_memory_deletion">這也會刪除裝置上所有 Twin 檔案、筆記和技能。請先逐一匯出來源。Ken 和個人來源會保留。</string>
+</resources>

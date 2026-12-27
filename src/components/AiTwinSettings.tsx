@@ -1,5 +1,5 @@
-import { LocalMemory } from "./LocalMemory";
-import { memoryOwner, removeMemory } from "@/lib/local-memory";
+import { LocalMemory, deleteMemoryNotice } from "./LocalMemory";
+import { deleteWithTwinSources } from "@/lib/local-memory";
 import { track } from "@/lib/analytics";
 import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
 import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
@@ -33,6 +33,9 @@ export function AiTwinSettings() {
   const setView = (next: AiTwinView | null) => dispatchView({ view: next });
   const lastView = useRef(view);
   const pickingFile = useRef(false);
+  const localOwner = useRef<string|undefined>(undefined);
+  const writingSource = useRef(false);
+  const [cleanupRevision,recheckCleanup] = useState(0);
   function onPickerChange(open:boolean) {
     if (open) pickingFile.current=true;
     else window.setTimeout(()=>{pickingFile.current=false;},250);
@@ -103,7 +106,7 @@ export function AiTwinSettings() {
     function onFocus() {
       // A native file dialog can return focus before the input receives its change event.
       // Revalidate in place, just as for a returning native review.
-      if ((!pickingFile.current && !window.ogb?.isReturningFromTwinReview?.()) || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
+      if ((!pickingFile.current && !writingSource.current && !window.ogb?.isReturningFromTwinReview?.()) || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
       const before = lastView.current;
       void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true }).then(fresh => {
         if (!abort.signal.aborted && lastView.current === before && JSON.stringify(before) !== JSON.stringify(fresh)) refreshAuthority();
@@ -206,14 +209,15 @@ export function AiTwinSettings() {
     if (!current() || pending || profileWrite.current) return;
     setPending(true);
     setError(null);
-    const deleting=method==="DELETE" ? memoryOwner().catch(()=>undefined) : undefined;
-    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: method === "POST" || (method === "PATCH" && "name" in body) ? TWIN_REVIEW_TIMEOUT_MS : 8_000 })
+    const send = () => {
+      if (!current()) throw Error("changed");
+      return api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: method === "POST" || (method === "PATCH" && "name" in body) ? TWIN_REVIEW_TIMEOUT_MS : 8_000 });
+    };
+    const request = (method==="DELETE" ? deleteWithTwinSources(localOwner.current,send) : send())
       .finally(() => { profileWrite.current = null; });
     profileWrite.current = request;
     try {
       const result = await request;
-      const owner=await deleting;
-      if (owner && !result.twin) await removeMemory(owner,"twin");
       if (!current()) return;
       accept(result);
       if (!result.twin) setExample(null);
@@ -221,6 +225,7 @@ export function AiTwinSettings() {
       setDeleteVersion(null);
     } catch (reason) {
       if (!current()) return;
+      if (method==="DELETE") recheckCleanup(n=>n+1);
       if (reason instanceof ApiError && reason.body?.error === "twin_changed") {
         setError("conflict");
         const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS }).catch(() => null);
@@ -272,7 +277,7 @@ export function AiTwinSettings() {
                 value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
-          <LocalMemory expanded onPickerChange={onPickerChange} paused={twin?.paused}/>
+          <LocalMemory expanded ownerRef={localOwner} editingRef={writingSource} onPickerChange={onPickerChange} paused={twin?.paused}/>
           {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
             onChange={style => setDraft({ ...activeDraft, style })} />}
           <div className="flex flex-wrap gap-2">
@@ -332,7 +337,7 @@ export function AiTwinSettings() {
           {!twin.paused && <AiTwinPreview key={"preview:" + memoryRevision + ":" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} localReferences={view?.desktopForwardOnly && view.canReviewOwnerStyle} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
           <ConfirmDialog open={confirming} title={t("settings.aiTwin.delete")} body={<>
-            {t("settings.aiTwin.deleteBody")}
+            {t("settings.aiTwin.deleteBody")} {deleteMemoryNotice()}
             {writeError && <span role="alert" className="mt-2 block text-danger">{writeError}</span>}
           </>}
             confirmLabel={t("settings.aiTwin.delete")} pending={pending} returnFocusRef={createButton}
@@ -344,7 +349,7 @@ export function AiTwinSettings() {
           {t("settings.aiTwin.create")}
         </button></div>
       ) : null}
-      {view && !activeDraft && <LocalMemory key={twin?.id} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
+      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} ownerRef={localOwner} editingRef={writingSource} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
       {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
       {error === "load" && (
         <div aria-busy={retrying} className="flex flex-col items-start gap-2">

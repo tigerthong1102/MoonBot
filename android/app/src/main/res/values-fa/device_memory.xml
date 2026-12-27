@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">شخصی</string>
+    <string name="device_memory_text">جای‌گذاری متن</string>
+    <string name="device_memory_save">ذخیره</string>
+    <string name="device_memory_delete">حذف</string>
+    <string name="device_memory_more">نمایش بیشتر</string>
+    <string name="device_memory_export">صدور</string>
+    <string name="device_memory_notice">داده‌ها روی همین دستگاه ذخیره می‌شوند. AI Twin متن را روی دستگاه جست‌وجو می‌کند. هنگام پرسش، Ken و ربات‌های گفت‌وگوی خصوصی بخش‌های مرتبط را دریافت می‌کنند. برای تغییر دستگاه، از هر منبع خروجی بگیرید و آن را در همان بخش وارد کنید. هر کس فایل را داشته باشد می‌تواند آن را بخواند. TXT، MD، DOCX، ‎.sbmemory.json · حداکثر 512 KiB متن برای هر منبع.</string>
+    <string name="device_memory_error">ذخیره نشد. قالب، اندازه، موارد تکراری و مقصد ورود را بررسی کنید.</string>
+    <string name="device_online_draft">تهیهٔ پیش‌نویس با هوش مصنوعی آنلاین</string>
+    <string name="device_draft_notice">پیش از ارسال بررسی کنید. فقط پرسش زیر، نام منابع و بخش‌های نمایش‌داده‌شده از طریق StartupBot به مدل پیش‌فرض هوش مصنوعی فرستاده می‌شوند. این کار از اعتبار هوش مصنوعی شما مصرف می‌کند. پیش‌نویس در تاریخچهٔ گفت‌وگو ذخیره نمی‌شود.</string>
+    <string name="device_draft_question">پرسش نمونه</string>
+    <string name="device_draft_review">بررسی بخش‌ها</string>
+    <string name="device_draft_send">یک بار ارسال و تهیهٔ پیش‌نویس</string>
+    <string name="device_draft_error">منابع مرتبط، اجازهٔ اشتراک با هوش مصنوعی، اتصال و اعتبار را بررسی کنید. اگر درخواست ارسال شده باشد، ممکن است از اعتبارتان کسر شده باشد.</string>
+    <string name="device_memory_sharing">در هر پیام خصوصی ممکن است نام منابع، یادداشت‌ها و مهارت‌ها حتی بدون تطابق به هوش مصنوعی ارسال شوند. برای توقف استفاده، منبع را حذف کنید.</string>
+    <string name="device_memory_deletion">همهٔ فایل‌ها، یادداشت‌ها و مهارت‌های Twin روی دستگاه نیز حذف می‌شوند. ابتدا از هر منبع خروجی بگیرید. منابع Ken و منابع شخصی باقی می‌مانند.</string>
+</resources>

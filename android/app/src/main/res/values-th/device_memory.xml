@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">ส่วนตัว</string>
+    <string name="device_memory_text">วางข้อความ</string>
+    <string name="device_memory_save">บันทึก</string>
+    <string name="device_memory_delete">ลบ</string>
+    <string name="device_memory_more">แสดงเพิ่มเติม</string>
+    <string name="device_memory_export">ส่งออก</string>
+    <string name="device_memory_notice">ข้อมูลบันทึกอยู่ในอุปกรณ์นี้ AI Twin ค้นหาข้อความในเครื่อง เมื่อคุณถาม Ken และบอตในแชตส่วนตัวจะได้รับข้อความส่วนที่เกี่ยวข้อง หากเปลี่ยนอุปกรณ์ ให้ส่งออกแหล่งข้อมูลทีละรายการแล้วนำเข้าในหมวดเดิม ทุกคนที่มีไฟล์จะอ่านได้ รองรับ TXT, MD, DOCX, .sbmemory.json · ข้อความไม่เกิน 512 KiB ต่อแหล่งข้อมูล</string>
+    <string name="device_memory_error">บันทึกไม่ได้ โปรดตรวจสอบรูปแบบ ขนาด รายการซ้ำ และปลายทางนำเข้า</string>
+    <string name="device_online_draft">ร่างด้วย AI ออนไลน์</string>
+    <string name="device_draft_notice">ตรวจสอบก่อนส่ง เฉพาะคำถามด้านล่าง ชื่อแหล่งข้อมูล และข้อความที่แสดงจะถูกส่งผ่าน StartupBot ไปยังโมเดล AI เริ่มต้น การดำเนินการนี้ใช้เครดิต AI ของคุณ ระบบจะไม่บันทึกร่างไว้ในประวัติแชต</string>
+    <string name="device_draft_question">คำถามตัวอย่าง</string>
+    <string name="device_draft_review">ตรวจสอบข้อความที่จะส่ง</string>
+    <string name="device_draft_send">ส่งครั้งเดียวและสร้างร่าง</string>
+    <string name="device_draft_error">ตรวจสอบแหล่งข้อมูลที่เกี่ยวข้อง สิทธิ์แชร์กับ AI การเชื่อมต่อ และยอดเครดิต หากส่งคำขอแล้ว อาจมีการหักเครดิต</string>
+    <string name="device_memory_sharing">แชตส่วนตัวอาจส่งชื่อแหล่งข้อมูล บันทึก และทักษะให้ AI ทุกครั้ง แม้ไม่ตรงกับคำถาม หากต้องการหยุดใช้ให้ลบแหล่งข้อมูลนั้น</string>
+    <string name="device_memory_deletion">ไฟล์ บันทึก และทักษะทั้งหมดของ Twin ในเครื่องจะถูกลบด้วย โปรดส่งออกทีละรายการก่อน แหล่งข้อมูลของ Ken และส่วนตัวยังคงอยู่</string>
+</resources>

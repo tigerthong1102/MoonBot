@@ -2017,7 +2017,20 @@ class Session(
             } else emptyList()
             currentCoroutineContext().ensureActive()
             if (memoryScope!=phoneTwinScope || activeClient!==client || !mobileSharing.permits(activeClient.connection)) return false
-            val receipt = activeClient.send(message, destination, sendId, confirm, references)
+            val verifyReferences: (suspend () -> Unit)? = if (references.isEmpty() || memoryScope == null || to !is Chat.BotChat) confirm else {
+                {
+                    if (memoryScope != phoneTwinScope || activeClient !== client || !mobileSharing.permits(activeClient.connection) ||
+                        deviceReferences(memoryScope.owner, to.bot.chiefOfStaff == true, message) != references) {
+                        throw CancellationException("Local sources changed")
+                    }
+                    currentCoroutineContext().ensureActive()
+                    confirm?.invoke()
+                    if (memoryScope != phoneTwinScope || activeClient !== client || !mobileSharing.permits(activeClient.connection)) {
+                        throw CancellationException("Sharing permission changed")
+                    }
+                }
+            }
+            val receipt = activeClient.send(message, destination, sendId, verifyReferences, references)
             currentCoroutineContext().ensureActive()
             if (home != null) {
                 val reportedThread = when (receipt) {

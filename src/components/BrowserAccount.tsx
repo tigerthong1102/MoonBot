@@ -1,5 +1,4 @@
 import { SignOutConfirm } from "./settings/SignOutConfirm";
-import { hasBrowserSources } from "@/lib/local-memory";
 import { scopePictures } from "@/lib/browser-sent-pictures";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
@@ -126,10 +125,7 @@ function AccountActions() {
         else setError(true);
       }}>{t("keys.removeKey")}</button>
     </>}
-    <button className={LINK} type="button" onClick={async ()=>{
-      if (await hasBrowserSources()) setConfirm(true);
-      else await signOut();
-    }}>{t("settings.account.signOutShort")}</button>
+    <button className={LINK} type="button" onClick={()=>setConfirm(true)}>{t("settings.account.signOutShort")}</button>
     {confirm && <SignOutConfirm browser here={location.host} onConfirm={signOut} onClose={()=>setConfirm(false)}/>}
     {error && <p role="alert">{t("settings.account.connectionFailed")}</p>}
   </div>;

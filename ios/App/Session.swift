@@ -1746,16 +1746,29 @@ final class Session: ObservableObject {
                     })
             } else {
                 guard !chat.personalOpenAI else { return false }
-                var references = [DeviceSource]()
                 if mobileSend, case let .bot(bot) = chat, let scope = phoneTwinScope, attachments.isEmpty {
-                    references = await Task.detached {
-                        (try? scope.owner.chatReferences(message, chief: bot.chiefOfStaff == true)) ?? []
+                    let chief = bot.chiefOfStaff == true
+                    let references = await Task.detached {
+                        (try? scope.owner.chatReferences(message, chief: chief)) ?? []
                     }.value
                     guard phoneTwinScope == scope, allowsAI, clientRevision == revision else { return false }
                     try requireCurrent(client, generation: generation)
+                    receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
+                        requireAcknowledgement: true, localMemory: references) { [weak self] in
+                        if !references.isEmpty {
+                            guard (try? scope.owner.chatReferences(message, chief: chief)) == references else { throw CancellationError() }
+                        }
+                        try Task.checkCancellation()
+                        guard let self else { throw CancellationError() }
+                        try await MainActor.run {
+                            guard self.phoneTwinScope == scope, self.allowsAI, self.clientRevision == revision,
+                                  self.isCurrent(client, generation: generation) else { throw CancellationError() }
+                        }
+                    }
+                } else {
+                    receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
+                                                    requireAcknowledgement: mobileSend)
                 }
-                receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
-                                                requireAcknowledgement: mobileSend, localMemory: references)
             }
             try requireCurrent(client, generation: generation)
             if mobileSend, chat.isBot, attachments.isEmpty, let consent = questionConsent,

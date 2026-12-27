@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type RefObject} from "react";
 import {activeLocale, intlLocale, t} from "@/lib/i18n";
 import {readMemoryText} from "@/lib/browser-chat-files";
 import {addMemory, listMemory, memoryOwner, memoryText, removeMemory} from "@/lib/local-memory";
@@ -15,10 +15,17 @@ const size = (bytes:number) => {
   return new Intl.NumberFormat(intlLocale(),{maximumFractionDigits:2}).format(bytes/1000**index)+" "+["B","KB","MB","GB"][index];
 };
 
+export function deleteMemoryNotice() {
+  return choose(
+    "This also deletes all Twin files, notes and Skills on this device. Export each source first. Ken and personal sources are kept.",
+    "Thao tác này cũng xoá mọi tệp, ghi chú và Skill của Twin trên máy. Hãy xuất từng nguồn trước. Nguồn của Ken và Cá nhân vẫn được giữ."
+  );
+}
+
 function memoryNotice() {
   return choose(
-    "Sources are saved immediately on this device only. Your AI receives notes, skills and matching passages when you ask. To switch devices, export each source and import it on the other device. Anyone with the file can read it.",
-    "Nguồn được lưu ngay, chỉ trên máy này. Khi bạn hỏi, AI nhận ghi chú, Skill và đoạn tài liệu liên quan. Đổi máy cần xuất từng nguồn rồi nhập lại. Ai có tệp xuất cũng đọc được."
+    "Sources are saved immediately on this device only. Your AI may receive source names, notes and Skills with every question, plus matching passages. To switch devices, export each source and import it on the other device. Anyone with the file can read it.",
+    "Nguồn được lưu ngay, chỉ trên máy này. Mỗi lượt hỏi, AI có thể nhận tên nguồn, ghi chú, Skill và các đoạn tài liệu liên quan. Đổi máy cần xuất từng nguồn rồi nhập lại. Ai có tệp xuất cũng đọc được."
   );
 }
 
@@ -44,7 +51,8 @@ async function sourceFrom(file:File, scope:MemoryScope, skill:boolean):Promise<M
   return {scope,name:file.name,kind:skill || /^skill\.md$/iu.test(file.name)?"skill":"document",text};
 }
 
-export function LocalMemory({expanded=false, paused=false, onChange, onPickerChange}:{
+export function LocalMemory({expanded=false, paused=false, onChange, onPickerChange, ownerRef, editingRef}:{
+  ownerRef?:RefObject<string|undefined>; editingRef?:RefObject<boolean>;
   expanded?:boolean; paused?:boolean; onChange?:()=>void; onPickerChange?:(open:boolean)=>void;
 }) {
   const [opened,setOpened]=useState(expanded);
@@ -65,6 +73,18 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
   const web=import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1";
 
   useEffect(()=>{
+    if (!editingRef) return;
+    editingRef.current=draft!==undefined || pending;
+    return ()=>{editingRef.current=false;};
+  },[draft,pending,editingRef]);
+
+  useEffect(()=>{
+    if (!ownerRef) return;
+    ownerRef.current=owner;
+    return ()=>{ownerRef.current=undefined;};
+  },[owner,ownerRef]);
+
+  useEffect(()=>{
     const sequence=++generation.current;
     const clear=()=>{generation.current++; setOwner(undefined); setPage(undefined); display(undefined); setDraft(undefined); ask(undefined); warn(""); busy(false); reload(x=>x+1);};
     const off=window.ogb?.personalAccount?.onChange?.(clear);
@@ -72,7 +92,7 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
       const key=await memoryOwner();
       if (!key || sequence!==generation.current) return;
       const result=await listMemory(key,scope);
-      if (sequence===generation.current) {setOwner(key); setPage(result);}
+      if (sequence===generation.current) {setOwner(key); setPage(result); if (result.deleting) setOpened(true);}
     })().catch(()=>{if (sequence===generation.current) warn(t("settings.aiTwin.loadError"));});
     return ()=>{generation.current++; off?.();};
   },[scope,version]);
@@ -151,7 +171,7 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
     });
   }
   if (!page && !error) return null;
-  const locked=scope==="twin" && paused;
+  const locked=scope==="twin" && (paused || page?.deleting);
   return <details open={opened} onToggle={e=>setOpened(e.currentTarget.open)} className="min-w-0 rounded-xl border border-hairline px-3 text-sm leading-5 [overflow-wrap:anywhere]">
     <summary className="cursor-pointer py-3 font-medium">{t("memory.title")} · {t("composer.attachFiles")}
       {page && !opened && page.used>0 && <span className="ms-2 text-xs text-ink-secondary">{size(page.used)} / {size(page.limit)}</span>}
@@ -169,6 +189,15 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
           <progress className="h-1.5 min-w-0 flex-1 accent-current" aria-label={t("usageMeter.kind.storage")} value={page.used} max={page.limit}/>
           <bdi>{size(page.used)} / {size(page.limit)}</bdi>
         </div>
+        {page.deleting && <div role="alert" className="grid gap-2 text-danger">
+          {choose("Local Twin cleanup is incomplete. These sources are paused. Export any you need before removing them.",
+            "Chưa xoá xong nguồn Twin trên máy. Các nguồn đang tạm ngưng. Hãy xuất nguồn cần giữ trước khi xoá.")}
+          <button type="button" className={button} onClick={()=>{
+            if (confirm!==page.deleting) return ask(page.deleting);
+            void run(async key=>{await removeMemory(key,"twin",undefined,page.deleting); changed();});
+          }}>{confirm===page.deleting?t("approval.action.confirm"):choose("Finish deleting Twin sources","Xoá nốt nguồn Twin")}</button>
+          {confirm===page.deleting && <button type="button" className={button} onClick={()=>ask(undefined)}>{t("common.cancel")}</button>}
+        </div>}
         {!locked && <>
           <input hidden type="file" multiple ref={input} accept={fileTypes}
             onChange={e=>{pick(e.target.files); e.target.value="";}}/>

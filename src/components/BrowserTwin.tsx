@@ -1,9 +1,9 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
 } from "../../shared/ai-twin";
-import { LocalMemory, draftMemoryNotice } from "./LocalMemory";
-import { forPrivateTurn, memoryOwner, removeMemory } from "@/lib/local-memory";
-import { useEffect, useState } from "react";
+import { LocalMemory, draftMemoryNotice, deleteMemoryNotice } from "./LocalMemory";
+import { forPrivateTurn, deleteWithTwinSources } from "@/lib/local-memory";
+import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { SETTINGS_INPUT, SettingsGroup } from "./SettingsPrimitives";
@@ -24,6 +24,8 @@ const area = input+" h-auto! min-h-20! touch:min-h-20! py-2";
 const field = "grid min-w-0 gap-1";
 
 export function BrowserTwin() {
+  const owner = useRef<string|undefined>(undefined);
+  const [cleanupRevision,recheckCleanup] = useState(0);
   const [view,setView] = useState<View>();
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
@@ -52,14 +54,13 @@ export function BrowserTwin() {
     show("");
     try {
       const localMemory=action==="preview" && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
-      const owner=action==="delete" ? await memoryOwner() : undefined;
       const options={method:"POST",body:JSON.stringify({action,version:view.version,localMemory,...fields}),timeoutMs:120000};
       if(action==="preview"){
         show((await api<{draft:string}>(path,options)).draft);
       }else{
-        const next=await api<View>(path,options);
+        const send=()=>api<View>(path,options);
+        const next=await (action==="delete" ? deleteWithTwinSources(owner.current,send) : send());
         setView(next);
-        if(owner) await removeMemory(owner,"twin");
         edit(false);
         select(undefined);
         remove(false);
@@ -67,6 +68,7 @@ export function BrowserTwin() {
         ask("");
       }
     } catch(e) {
+      if(action==="delete") recheckCleanup(n=>n+1);
       const reason=e instanceof ApiError?e.body?.error:null;
       setError(t(reason==="twin_changed"?"settings.aiTwin.conflict":reason==="sensitive"?"settings.aiTwin.lessonSensitive":
         reason==="duplicate"?"settings.aiTwin.lessonDuplicate":reason==="full"?"settings.aiTwin.lessonFull":
@@ -146,7 +148,7 @@ export function BrowserTwin() {
         </form>}
         {!confirm ? <button className="settings-quiet min-h-10 justify-self-start text-danger" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
-          <p>{t("settings.aiTwin.deleteBody")}</p>
+          <p>{t("settings.aiTwin.deleteBody")} {deleteMemoryNotice()}</p>
           <div className={row}>
             <button className={secondary} onClick={()=>remove(false)}>{t("common.cancel")}</button>
             <button className={secondary+" text-danger"} onClick={()=>void submit("delete")}>
@@ -155,7 +157,7 @@ export function BrowserTwin() {
           </div>
         </div>}
       </>)}
-      {view && !editing && <LocalMemory key={view.version} paused={twin?.paused} onChange={()=>show("")}/>}
+      {view && !editing && <LocalMemory ownerRef={owner} key={view.version+":"+cleanupRevision} paused={twin?.paused} onChange={()=>show("")}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
         <button className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>

@@ -13,4 +13,6 @@
     <string name="device_draft_review">Xem đoạn sẽ gửi</string>
     <string name="device_draft_send">Gửi một lần và soạn nháp</string>
     <string name="device_draft_error">Kiểm tra nguồn phù hợp, quyền chia sẻ với AI, kết nối và số dư. Nếu đã gửi, lượt này có thể đã tính phí.</string>
+    <string name="device_memory_sharing">Mỗi lượt trò chuyện riêng có thể gửi tên nguồn, ghi chú và Skill cho AI ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng.</string>
+    <string name="device_memory_deletion">Thao tác này cũng xoá mọi tệp, ghi chú và Skill của Twin trên máy. Hãy xuất từng nguồn trước. Nguồn của Ken và Cá nhân vẫn được giữ.</string>
 </resources>

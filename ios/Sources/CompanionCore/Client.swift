@@ -2241,7 +2241,8 @@ public struct CompanionClient: Sendable {
         sendId: String,
         draftScope: DraftScope? = nil,
         requireAcknowledgement: Bool = false,
-        localMemory: [DeviceSource] = []
+        localMemory: [DeviceSource] = [],
+        beforeDispatch: @Sendable () async throws -> Void = {}
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
@@ -2272,7 +2273,7 @@ public struct CompanionClient: Sendable {
             let ok: Bool
             let threadId: String
         }
-        let (data, response) = try await perform(request)
+        let (data, response) = try await perform(request, beforeDispatch:beforeDispatch)
         if let draftScope, let status = (response as? HTTPURLResponse)?.statusCode, status == 409 || status == 402 {
             struct Refusal: Decodable {
                 struct Evidence: Decodable {

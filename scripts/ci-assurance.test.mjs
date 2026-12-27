@@ -156,12 +156,14 @@ it("keeps every PR and merge group iOS attempt on Intel with the validated simul
   for (const job of [ios, swift, simulator]) {
     expect(job["timeout-minutes"]).toBe(130);
     expect(job.env.DEVELOPER_DIR).toBe("/Applications/Xcode_26.2.app/Contents/Developer");
-    expect(job.steps[1]).toEqual(ios.steps[1]);
-    expect(job.steps[1].name).toBe("Verify hosted iOS toolchain");
+    const toolchain = job.steps[job === simulator ? 0 : 1];
+    expect(toolchain).toEqual(ios.steps[1]);
+    expect(toolchain.name).toBe("Verify hosted iOS toolchain");
     expect(job["continue-on-error"]).toBeUndefined();
   }
   const boot = ios.steps.find(step => step.run?.includes("simctl create"));
-  expect(simulator.steps[2]).toEqual(boot);
+  expect(simulator.steps[1]).toEqual(boot);
+  expect(simulator.steps.some(step => step.uses?.startsWith("actions/checkout"))).toBe(false);
   for (const fragment of ["runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2",
     "device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e", 'simctl create StartupBot-Vietnamese "$device" "$runtime"']) {
     expect(boot.run).toContain(fragment);
@@ -173,6 +175,7 @@ it("keeps every PR and merge group iOS attempt on Intel with the validated simul
   expect(build.run).toContain("xcodebuild test-without-building");
   expect(build.run).toContain("-parallel-testing-enabled NO");
   expect(plan.run).toContain("run_simulator.py plan");
+  expect(plan.run).toContain('tar -cf - run_simulator.py -C "$build" Products plan.json');
   expect(plan.run).toContain('plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun');
   expect(plan.run.indexOf("plutil -replace")).toBeLessThan(plan.run.indexOf("run_simulator.py plan"));
   expect(build.run).not.toContain("PreferredScreenCaptureFormat");
@@ -182,6 +185,8 @@ it("keeps every PR and merge group iOS attempt on Intel with the validated simul
   expect(test.env.DIGEST).toBe("${{ needs.ios.outputs.digest }}");
   expect(test.run.indexOf("shasum -a 256")).toBeGreaterThan(-1);
   expect(test.run.indexOf("tar -xzf")).toBeGreaterThan(test.run.indexOf("shasum -a 256"));
+  expect(test.run.indexOf('cd "$RUNNER_TEMP"')).toBeGreaterThan(test.run.indexOf("shasum -a 256"));
+  expect(test.run.indexOf("run_simulator.py test")).toBeGreaterThan(test.run.indexOf("tar -xzf"));
   expect(simulator.steps.at(-1).with.name).toContain("strategy.job-index");
   for (const step of [build, test]) expect(step.run).toContain('simctl bootstatus "$SIMULATOR_ID" -b');
 });

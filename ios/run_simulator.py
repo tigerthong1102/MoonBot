@@ -62,10 +62,12 @@ def verify(expected, results):
 
 BOOT_FAILURE = ("Early unexpected exit, operation never finished bootstrapping - no restart will be attempted. "
                 "(Underlying Error: Test crashed with signal kill before establishing connection.)")
+AX_BOOT_FAILURE = ("The test runner failed to initialize for UI testing. "
+                   "(Underlying Error: Timed out waiting for AX loaded notification)")
 
 
 def boot_failed_before_tests(report, simulator):
-    # Xcode 26.2 records this pre-connection failure as a synthetic test case.
+    # Xcode 26.2 reports runner initialization errors as synthetic System Failures.
     try:
         device, = report["devices"]
         plan, = report["testNodes"]
@@ -79,7 +81,8 @@ def boot_failed_before_tests(report, simulator):
                 bundle["name"] == UI and suite["nodeType"] == "Test Suite" and suite["name"] == "System Failures" and
                 case["nodeType"] == "Test Case" and case["result"] == "Failed" and
                 re.fullmatch(r"StartupBotUITests-Runner \([0-9]+\) encountered an error", case["nodeIdentifier"]) is not None and
-                message == {"nodeType": "Failure Message", "name": BOOT_FAILURE})
+                message in ({"nodeType": "Failure Message", "name": BOOT_FAILURE},
+                            {"nodeType": "Failure Message", "name": AX_BOOT_FAILURE}))
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -100,7 +103,7 @@ def launch(command, result, simulator, expected):
         if "GITHUB_OUTPUT" in os.environ:
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 print("bootstrap=true", file=output)
-        print("::warning::XCTest UI runner stopped before connecting. Starting it once more on the same simulator.", flush=True)
+        print("::warning::XCTest UI runner failed to initialize. Starting it once more on the same simulator.", flush=True)
         subprocess.run(["xcrun", "simctl", "bootstatus", simulator, "-b"], check=True)
         subprocess.run(command, check=True)
 

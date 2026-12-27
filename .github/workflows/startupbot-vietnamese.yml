@@ -192,7 +192,8 @@ jobs:
           plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun
           python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
           set -o pipefail
-          COPYFILE_DISABLE=1 tar -C "$build" -cf - Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"
+          # Ship the exact planner used above so the five test machines need no source checkout.
+          COPYFILE_DISABLE=1 tar -cf - run_simulator.py -C "$build" Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"
           echo "artifact=ios-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "digest=$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - if: steps.plan.outcome == 'success'
@@ -239,7 +240,6 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.ios.outputs.shards) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - *verify-ios
       - *boot-ios
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -248,7 +248,6 @@ jobs:
           path: ${{ runner.temp }}
       - name: Run and reconcile the assigned simulator tests
         id: group
-        working-directory: ios
         env:
           DIGEST: ${{ needs.ios.outputs.digest }}
           SHARD: ${{ matrix.shard }}
@@ -258,7 +257,8 @@ jobs:
           test "$SHARD" -eq "$((INDEX + 1))"
           test -n "$DIGEST"
           test "$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" = "$DIGEST"
-          tar -xzf "$RUNNER_TEMP/ios.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          tar -xzf ios.tar.gz
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
           test "$COUNT" -eq "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/plan.json")"
           python3 -B run_simulator.py test "$RUNNER_TEMP" "$SIMULATOR_ID" "$SHARD"

@@ -448,6 +448,7 @@ final class Session: ObservableObject {
     }
 
     init() {
+        ChatExportFiles.purgeExpired()
         Self.removeStaleFilePreviews()
         _ = NotificationCoordinator.shared
         NotificationCoordinator.shared.responseHandler = { [weak self] target in
@@ -1410,7 +1411,7 @@ final class Session: ObservableObject {
                 continue
             }
             if recovery && status == .live && state.streaming.isEmpty &&
-                state.bots == fleet.bots && state.rooms == fleet.groups { return }
+                state.bots == fleet.bots && state.rooms == fleet.groups && state.planOnly == fleet.planOnly { return }
             guard state.hydrate(fleet, waitingThreads: waiting,
                                 ifCursorMatches: expectedCursor, retainingAccountHistory: isMobileAccount,
                                 preservingLiveDraftEdits: live) else { continue }
@@ -2305,11 +2306,22 @@ final class Session: ObservableObject {
         }
     }
 
-    func interrupt(bot: Bot) async {
-        let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId
+    private var lastInterrupt: (thread: String, instant: ContinuousClock.Instant)?
+
+    func interrupt(bot: Bot, observedTurn: String? = nil) async {
+        let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId ?? observedTurn
+        guard turn != nil || (state.liveTurns[bot.threadId] == nil && state.pendingQueued[bot.threadId]?.isEmpty != false) else { return }
+        if let lastInterrupt, lastInterrupt.thread == bot.threadId, lastInterrupt.instant.duration(to: .now) < .seconds(1) { return }
+        lastInterrupt = (bot.threadId, .now)
         let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? AppLanguage.system.rawValue
         let language = AppLanguage.resolved(preference).displayLocale().identifier
         await perform { try await $0.interrupt(botId: bot.id, threadId: bot.threadId, turnId: turn, language: language.replacingOccurrences(of: "_", with: "-")) }
+    }
+
+    func steerQueued(_ send: QueuedSend, bot: Bot, revision: UUID) async {
+        guard !isMobileAccount, revision == clientRevision,
+              state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true else { return }
+        await perform { try await $0.steerQueued(send.queueId, botId: bot.id, threadId: bot.threadId) }
     }
 
     func cancelQueued(_ send: QueuedSend, in chat: Chat) async {
@@ -3171,14 +3183,14 @@ final class Session: ObservableObject {
         DraftBlockEditorIdentity(connectionID: connection?.id, generation: runtimeGeneration)
     }
 
-    func saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope) async throws -> DraftBlockSaveReceipt {
+    func saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope, baseEditedAt: Double? = nil) async throws -> DraftBlockSaveReceipt {
         guard !Task.isCancelled, let id = scope.connectionID, let stream = scope.streamEpoch,
               isCurrentPairedReadScope(connectionID: id, revision: scope.revision, streamEpoch: stream),
               permitsDraftEdit(threadId: threadId, messageId: messageId, botId: botId),
               let client, DraftBlockCardData.accepts(text) else { throw CancellationError() }
         let generation = runtimeGeneration
         do {
-            let receipt = try await client.saveDraftBlock(threadId: threadId, messageId: messageId, text: text) { [weak self] in
+            let receipt = try await client.saveDraftBlock(threadId: threadId, messageId: messageId, text: text, baseEditedAt: baseEditedAt) { [weak self] in
                 guard let self else { throw CancellationError() }
                 try await self.requirePairedInventoryScope(connectionID: id, revision: scope.revision, streamEpoch: stream,
                     client: client, generation: generation, allows: { [weak self] _ in
@@ -3232,11 +3244,7 @@ final class Session: ObservableObject {
             guard !Task.isCancelled, allowed() else { return nil }
             let name = URL(fileURLWithPath: exported.filename).lastPathComponent
             guard !["", ".", "..", "/"].contains(name) else { throw URLError(.badURL) }
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            let url = folder.appendingPathComponent(name)
-            try exported.data.write(to: url, options: [.atomic, .completeFileProtection])
-            return url
+            return try ChatExportFiles.write(exported.data, name: name)
         } catch is CancellationError {
             return nil
         } catch let error as APIError where error.isUnauthorized && !standalone {

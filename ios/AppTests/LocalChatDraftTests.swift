@@ -195,6 +195,20 @@ final class LocalChatDraftTests: XCTestCase {
         }
     }
 
+    func testExportCleanupIsScopedAndExpiresAbandonedShares() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try ChatExportFiles.write(Data(), name: "one.txt", in: root)
+        let second = try ChatExportFiles.write(Data(), name: "two.json", in: root)
+        XCTAssertThrowsError(try ChatExportFiles.write(Data(), name: "../file", in: root))
+        ChatExportFiles.remove(first, in: root)
+        ChatExportFiles.purgeExpired(in: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        ChatExportFiles.purgeExpired(in: root, now: Date().addingTimeInterval(90_000))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: second.path))
+    }
+
     @MainActor
     func testComposerPersistsEachVerifiedEditBeforeReturning() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -215,6 +229,7 @@ final class LocalChatDraftTests: XCTestCase {
             text: Binding(get: { text }, set: { text = $0 }),
             lineBreak: Binding(get: { lineBreak }, set: { lineBreak = $0 }),
             isCurrent: { current },
+            byteLimit: LocalChatDrafts.maxBytes,
             save: { value in
                 do { try store.save(value, thread: "qa", scope: scope) }
                 catch { XCTFail("Could not save the test draft: \(error)") }
@@ -222,6 +237,8 @@ final class LocalChatDraftTests: XCTestCase {
             submit: { submits += 1 })
         input.wrappedValue = "ab"
         input.wrappedValue = "abc"
+        input.wrappedValue = String(repeating: "🙂", count: 8193)
+        XCTAssertEqual(text, "abc")
         XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
 
         current = false

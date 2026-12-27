@@ -8,15 +8,13 @@ func usageAmount(_ micros: Int64, locale: Locale) -> String {
 
 struct AccountUsageView: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.scenePhase) private var phase
     let connectionID: String
 
     var body: some View {
         Group {
-            if phase == .active && session.isMobileAccount && session.connection?.id == connectionID && session.status != .unauthorized {
+            if session.isMobileAccount && session.connection?.id == connectionID && session.status != .unauthorized {
                 UsageSnapshot(connectionID: connectionID, revision: session.clientRevision)
                     .id(session.clientRevision)
-                    .id(session.credentialEntryResetGeneration)
             } else {
                 Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
             }
@@ -27,6 +25,8 @@ struct AccountUsageView: View {
 }
 
 private struct UsageSnapshot: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var verified = false
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
     let connectionID: String
@@ -91,15 +91,46 @@ private struct UsageSnapshot: View {
             } label: { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
                 .disabled(loading)
         }
+        .privacySensitive()
+        .disabled(!verified || phase != .active)
+        .accessibilityHidden(!verified || phase != .active)
+        .opacity(verified && phase == .active ? 1 : 0)
+        .overlay {
+            if phase == .active && !verified {
+                if loading {
+                    ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
+                } else {
+                    VStack {
+                        Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
+                        Button { loading = true; refresh = UUID() } label: {
+                            Text("Refresh balance and usage", tableName: "StartupBotMobile")
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: phase) { _, _ in
+            verified = false
+            loading = true
+            refresh = UUID()
+        }
         .task(id: refresh) {
+            guard phase == .active else { return }
             let ticket = refresh
             while !Task.isCancelled {
-                let result = try? await session.accountUsage(connectionID: connectionID, revision: revision)
-                guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                usage = result
-                if result != nil { loaded = ticket }
+                do {
+                    let result = try await session.accountUsage(connectionID: connectionID, revision: revision)
+                    guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
+                    usage = result
+                    loaded = ticket
+                    verified = true
+                } catch {
+                    guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
+                    verified = false
+                    if let api = error as? APIError, api.isUnauthorized { usage = nil }
+                }
                 loading = false
-                try? await Task.sleep(for: .seconds((result?.commercial?.pending ?? 0) > 0 ? 10 : 60))
+                try? await Task.sleep(for: .seconds((usage?.commercial?.pending ?? 0) > 0 ? 10 : 60))
             }
         }
     }

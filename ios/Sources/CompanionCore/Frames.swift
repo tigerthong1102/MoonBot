@@ -23,6 +23,7 @@ public struct RuntimeEvent: Codable, Hashable, Sendable {
     public var delta: String?
     public var streamKind: String?
     public var mobileTurnId: String?
+    public var turnId: String?
 }
 
 public enum Frame: Sendable {

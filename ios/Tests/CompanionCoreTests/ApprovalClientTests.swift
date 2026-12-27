@@ -731,6 +731,13 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(card.subtitle, "")
     }
 
+    func testSteerAddressesQueueItemAndNeverPostsAnInterrupt() async throws {
+        try await client.steerQueued("queued-2", botId: "bot-1", threadId: "thread-a")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot-1/queue/queued-2/steer")
+        let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: data), ["threadId":"thread-a"])
+    }
+
     func testMobileInterruptIncludesTheObservedTurn() async throws {
         let task = try JSONDecoder().decode(BotTask.self, from: Data(
             #"{"threadId":"task-a","title":"First","createdAt":0,"busy":true,"mobileTurnId":"turn-a"}"#.utf8

@@ -352,7 +352,10 @@ struct ChatListView: View {
                         if session.isMobileAccount { await accountDirectory.refresh(session, scope: session.accountWorkspaceScope) }
                     }
                     .overlay {
-                        if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
+                        if page != .home && query.isEmpty && session.isMobileAccount && session.state.planOnly,
+                           let id = session.connection?.id {
+                            PlanChatLink(connectionID: id).buttonStyle(.borderedProminent)
+                        } else if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
                             ContentUnavailableView(
                                 query.isEmpty ? "No bots yet" : "Nothing matches",
                                 systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
@@ -383,7 +386,7 @@ struct ChatListView: View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
                 VStack(alignment: .leading, spacing: 0) {
-                    if (session.isMobileAccount || session.canAdminister) && session.status != .unauthorized {
+                    if (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) && session.status != .unauthorized {
                         ReviewShelfButton(connectionID: connection.id) { path.append($0) }
                             .id(session.clientRevision)
                     }
@@ -765,7 +768,7 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var createButton: some View {
-        if session.isMobileAccount || session.canAdminister {
+        if (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) {
             Menu {
                 if session.isMobileAccount {
                     Button("New thread", systemImage: "square.and.pencil", action: createBot)

@@ -2194,6 +2194,11 @@ public struct CompanionClient: Sendable {
 
     static let alreadyDrained = "no such queued message"
 
+    public func steerQueued(_ queueId: String, botId: String, threadId: String) async throws {
+        guard Self.validRouteID(queueId), Self.validRouteID(botId), !threadId.isEmpty else { throw APIError.badURL }
+        try await send(try makeRequest("POST", "/api/bots/\(botId)/queue/\(queueId)/steer", body: ["threadId": threadId]))
+    }
+
     public func cancelQueued(_ queueId: String, to destination: MessageDestination) async throws {
         guard Self.validRouteID(queueId) else { throw APIError.badURL }
         let route: String
@@ -2422,10 +2427,13 @@ public struct CompanionClient: Sendable {
         ).message
     }
 
-    public func saveDraftBlock(threadId: String, messageId: String, text: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> DraftBlockSaveReceipt {
-        try await send(try makeRequest("POST", "/api/draft-block", body: [
+    public func saveDraftBlock(threadId: String, messageId: String, text: String, baseEditedAt: Double? = nil, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> DraftBlockSaveReceipt {
+        var request = try makeRequest("POST", "/api/draft-block", body: [
             "threadId": threadId, "messageId": messageId, "text": text,
-        ]), as: DraftBlockSaveReceipt.self, beforeDispatch: beforeDispatch)
+        ])
+        guard let revision = Int64(exactly: baseEditedAt ?? 0), revision >= 0 else { throw CancellationError() }
+        request.setValue("\"draft-\(revision)\"", forHTTPHeaderField: "If-Match")
+        return try await send(request, as: DraftBlockSaveReceipt.self, beforeDispatch: beforeDispatch)
     }
 
     public func edit(botId: String, messageId: String, text: String, threadId: String? = nil) async throws {

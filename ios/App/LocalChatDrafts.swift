@@ -3,6 +3,7 @@ import CryptoKit
 import CompanionCore
 
 struct LocalChatDrafts: Hashable {
+    static let maxBytes = 32_768
     private struct Entry: Codable {
         let scope: CompanionClient.DraftScope
         let text: String
@@ -134,7 +135,7 @@ struct LocalChatDrafts: Hashable {
         guard enabled, let marker = try entry(thread, scope: scope), marker.scope == scope,
               marker.submission == submission, marker.text.isEmpty,
               (0..<86400).contains(now.timeIntervalSince(marker.saved)) else { return }
-        guard !text.isEmpty, text.utf8.count <= 32768 else { return }
+        guard !text.isEmpty, text.utf8.count <= Self.maxBytes else { return }
         let fm = FileManager.default
         let staged = directory.appending(path: Self.recoveryPrefix + UUID().uuidString)
         defer { try? fm.removeItem(at: staged) }
@@ -147,7 +148,7 @@ struct LocalChatDrafts: Hashable {
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {
         guard enabled else { throw CancellationError() }
         guard !text.isEmpty else { return try clear(thread, scope: scope) }
-        guard text.utf8.count <= 32768 else {
+        guard text.utf8.count <= Self.maxBytes else {
             try clear(thread, scope: scope)
             throw CocoaError(.fileWriteOutOfSpace)
         }

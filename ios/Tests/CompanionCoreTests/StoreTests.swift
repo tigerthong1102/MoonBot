@@ -866,6 +866,33 @@ final class StreamingTests: XCTestCase {
         }
     }
 
+    func testOnlyAnExplicitPlanOnlyAccountReplacesTheEmptyRoster() throws {
+        var state = CompanionState()
+        let plan = try JSONDecoder().decode(Fleet.self, from: Data(#"{"bots":[],"groups":[],"planOnly":true}"#.utf8))
+        state.hydrate(plan)
+        XCTAssertTrue(state.planOnly)
+        for json in [#"{"bots":[],"groups":[]}"#, #"{"planOnly":"true"}"#] {
+            state.hydrate(try JSONDecoder().decode(Fleet.self, from: Data(json.utf8)))
+            XCTAssertFalse(state.planOnly)
+        }
+    }
+
+    func testDelayedCompletionCannotClearTheNextTurn() throws {
+        var state = CompanionState()
+        let start = try JSONDecoder().decode(RuntimeEvent.self, from: Data(
+            #"{"type":"turn.started","threadId":"t1","turnId":"B"}"#.utf8))
+        state.apply(.runtime(start))
+        state.apply(delta("Reply B"))
+        state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "A")))
+        XCTAssertEqual(state.liveTurns["t1"], "B")
+        XCTAssertEqual(state.streaming["t1"], "Reply B")
+        state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "B")))
+        XCTAssertNil(state.liveTurns["t1"])
+        state.apply(.runtime(start))
+        state.resetCursor("new:0")
+        XCTAssertTrue(state.liveTurns.isEmpty)
+    }
+
     func testThreadsStreamIndependently() {
         var state = CompanionState()
         state.apply(delta("for one", thread: "t1"))

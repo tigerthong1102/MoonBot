@@ -45,14 +45,13 @@ struct QueuedSendRow: View {
                 .buttonStyle(.plain)
                 .disabled(isSteering)
                 .accessibilityLabel(isSteering ? Text("Steering…") : Text("Steer"))
-                .accessibilityHint("Stops the current turn so this message runs now")
             }
 
             Button(action: onCancel) {
                 Image(systemName: "trash")
                     .font(CompanionType.content)
                     .foregroundStyle(Color.secondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

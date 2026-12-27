@@ -115,16 +115,33 @@ async function drawReferralCard(card, l, invite, dir) {
   const canvas = el("canvas");
   canvas.width=canvas.height=1080;
   const ctx=canvas.getContext("2d");
-  const gradient=ctx.createLinearGradient(90,0,970,1080);
-  gradient.addColorStop(0,"#091439"); gradient.addColorStop(.58,"#2437a5"); gradient.addColorStop(1,"#5631b9");
-  ctx.fillStyle=gradient;
+  // Use the light account palette in exported images, even in dark mode.
+  const ink="#0a112b",accent="#354bae";
+  ctx.fillStyle="#f8faff";
   ctx.fillRect(0,0,1080,1080);
-  for (const [x,y] of [[-185,550],[1240,280]]) {
-    for (let i=0;i<7;i++) {
-      ctx.strokeStyle="rgba(164,215,255,.17)";
-      ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(x,y,285+i*28,0,Math.PI*2); ctx.stroke();
-    }
+  for (const [x,y,color] of [[0,660,"#c3f3ff"],[1080,430,"#e3dcff"]]) {
+    const tint=ctx.createRadialGradient(x,y,0,x,y,590);
+    tint.addColorStop(0,color);
+    tint.addColorStop(1,"#f8faff00");
+    ctx.fillStyle=tint;
+    ctx.fillRect(0,0,1080,1080);
+  }
+  const center=656;
+  const orbit=ctx.createLinearGradient(0,0,1080,0);
+  orbit.addColorStop(0,"#39bfd9"); orbit.addColorStop(.5,"#3263dc"); orbit.addColorStop(1,"#6b47eb");
+  ctx.save();
+  ctx.translate(540,center);
+  ctx.rotate(-.24);
+  ctx.strokeStyle=orbit;
+  for (const [radius,width,opacity] of [[660,2,.16],[571,3,.28],[490,4,.45]]) {
+    ctx.lineWidth=width;
+    ctx.globalAlpha=opacity;
+    ctx.beginPath(); ctx.ellipse(0,0,radius,radius*.255,0,0,2*Math.PI); ctx.stroke();
+  }
+  ctx.restore();
+  for (const [x,y,r,color] of [[155,666,11,"#29b9d9"],[933,552,8,"#6b47eb"]]) {
+    ctx.fillStyle=color;
+    ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.fill();
   }
   const write=(label,y,max,size,weight,color,direction=dir)=>{
     ctx.direction=direction;
@@ -133,35 +150,46 @@ async function drawReferralCard(card, l, invite, dir) {
     while (ctx.measureText(label).width>max && size>20);
     ctx.fillText(label,540,y,max);
   };
-  ctx.fillStyle="#fff";
-  ctx.beginPath();ctx.roundRect(487,64,106,106,28);ctx.fill();
-  ctx.drawImage(logo,494,71,92,92);
-  write("StartupBot",224,900,60,700,"#fff","ltr");
+  ctx.font="700 68px system-ui, sans-serif";
+  const left=(1080-ctx.measureText("StartupBot").width-126)/2;
+  ctx.direction="ltr";
+  ctx.textBaseline="middle";
+  ctx.fillStyle=ink;
+  ctx.fillText("StartupBot",left+126,145);
+  ctx.drawImage(logo,left,88,106,106);
   if (card.amount) {
-    write(l.earned,343,936,46,500,"#d1e7ff");
-    write(card.amount,453,940,118,750,"#fff");
+    write(l.earned,277,920,46,550,"#465370");
+    write(card.amount,374,930,108,750,accent);
   } else {
-    // Balance the heading on two lines, keeping words and graphemes intact.
-    ctx.font="700 62px system-ui, sans-serif";
     const title=invite.title;
+    const max=928;
     const measure=text=>ctx.measureText(text).width;
+    ctx.font="700 78px system-ui, sans-serif";
     const cuts=Array.from(new Intl.Segmenter(undefined,{granularity:"word"}).segment(title),
       part=>part.index).filter(index=>index>0);
-    if (measure(title)<=932 || !cuts.length) write(title,395,932,62,700,"#fff");
+    if (measure(title)<=max*1.22 || !cuts.length) write(title,319,max,78,700,ink);
     else {
       const width=at=>Math.max(measure(title.slice(0,at).trim()),measure(title.slice(at).trim()));
       const at=cuts.reduce((best,i)=>width(i)<width(best) ? i : best);
-      const size=Math.min(62,Math.floor(62*932/width(at)));
-      write(title.slice(0,at).trim(),353,932,size,700,"#fff");
-      write(title.slice(at).trim(),437,932,size,700,"#fff");
+      const size=Math.min(70,Math.floor(78*max/width(at)));
+      write(title.slice(0,at).trim(),282,max,size,700,ink);
+      write(title.slice(at).trim(),370,max,size,700,ink);
     }
   }
-  const side=qr.naturalWidth*2;
+  // The PNG has four pixels per module, including its four-module quiet zone.
+  // Keep an integer number of export pixels per module for every link length.
+  const modules=qr.naturalWidth/4;
+  const side=modules*Math.floor(386/modules);
+  ctx.save();
   ctx.fillStyle="#fff";
-  ctx.beginPath(); ctx.roundRect(540-side/2-10,728-side/2-10,side+20,side+20,32); ctx.fill();
+  ctx.shadowColor="rgba(44,57,134,.13)";
+  ctx.shadowOffsetY=14;
+  ctx.shadowBlur=42;
+  ctx.beginPath(); ctx.roundRect(540-side/2-12,center-side/2-12,side+24,side+24,44); ctx.fill();
+  ctx.restore();
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(qr,540-side/2,728-side/2,side,side);
-  write(card.link.replace(/^https:\/\//,""),982,944,43,600,"#fff","ltr");
+  ctx.drawImage(qr,Math.round(540-side/2),Math.round(center-side/2),side,side);
+  write(card.link.replace(/^https:\/\//,""),953,944,46,650,accent,"ltr");
   canvas.setAttribute("role","img");
   canvas.setAttribute("aria-label",[card.amount ? l.earned+" "+card.amount : invite.title,card.link].join(" · "));
   return canvas;

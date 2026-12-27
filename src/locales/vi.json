@@ -112,6 +112,7 @@
   "botAddress.title": "Email",
   "botAddress.subtitle": "Thiết lập địa chỉ riêng cho {bot}.",
   "botAddress.scope": "Tạo địa chỉ riêng cho {bot} hoặc kết nối một hộp thư có sẵn. Trong StartupBot, chỉ bot này dùng được hộp thư đó. Bạn có thể chọn một quy trình riêng để xử lý thư mới.",
+  "botAddress.grantRead": "Cho phép {bot} đọc email? Quyền này bao gồm các hộp thư dùng chung mà bot có thể truy cập, kể cả hộp thư kết nối sau này.",
   "botAddress.denied": "Cho phép bot này đọc email trong Ứng dụng đã kết nối.",
   "botAddress.failed": "Không kết nối được. Hãy kiểm tra hộp thư, quyền và cài đặt máy chủ.",
   "botAddress.readOnly": "Chỉ nhận thư. Hãy kết nối lại với máy chủ thư đi để gửi.",

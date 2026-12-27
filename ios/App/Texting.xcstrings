@@ -4248,6 +4248,124 @@
           }
         }
       }
+    },
+    "I agree to SMS or RCS replies and possible charges. Check that the Mac shows this exact phrase.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich stimme Antworten per SMS oder RCS und möglichen Gebühren zu. Prüfe, ob der Satz auf dem Mac genau übereinstimmt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I agree to SMS or RCS replies and possible charges. Check that the Mac shows this exact phrase."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acepto las respuestas por SMS o RCS y los posibles cargos. Comprueba que la frase del Mac coincida exactamente."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "با پاسخ از طریق SMS یا RCS و هزینه‌های احتمالی موافقم. بررسی کنید که عبارت روی مک دقیقاً همین باشد."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J’accepte les réponses par SMS ou RCS et les frais éventuels. Vérifiez que la phrase sur le Mac est identique."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मैं SMS या RCS से जवाब और संभावित शुल्क के लिए सहमत हूँ। जाँचें कि Mac पर ठीक यही वाक्य दिख रहा है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saya menyetujui balasan melalui SMS atau RCS serta biaya yang mungkin timbul. Pastikan frasa di Mac sama persis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accetto le risposte via SMS o RCS e gli eventuali costi. Verifica che sul Mac compaia la stessa frase identica."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS または RCS での返信と、料金が発生する場合があることに同意します。Mac に表示された文と完全に一致することを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS 또는 RCS 답장과 발생 가능한 요금에 동의합니다. Mac에 표시된 문구가 정확히 일치하는지 확인하세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgadzam się na odpowiedzi przez SMS lub RCS i ewentualne opłaty. Sprawdź, czy tekst na Macu jest identyczny."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceito respostas por SMS ou RCS e possíveis cobranças. Confira se a frase no Mac é exatamente a mesma."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Я соглашаюсь получать ответы по SMS или RCS и оплачивать возможные расходы. Убедитесь, что фраза на Mac полностью совпадает."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ฉันยอมรับการตอบกลับทาง SMS หรือ RCS และค่าใช้จ่ายที่อาจเกิดขึ้น ตรวจสอบว่าข้อความบน Mac ตรงกันทุกตัวอักษร"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS veya RCS yanıtlarını ve olası ücretleri kabul ediyorum. Mac’teki ifadenin birebir aynı olduğunu kontrol edin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Я погоджуюся на відповіді через SMS або RCS та можливу оплату. Переконайтеся, що фраза на Mac повністю збігається."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tôi đồng ý nhận phản hồi qua SMS hoặc RCS và chấp nhận phí có thể phát sinh. Hãy kiểm tra xem câu này có khớp chính xác với câu trên Mac không."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我同意接收 SMS 或 RCS 回复并承担可能产生的费用。请核对 Mac 上显示的短语是否与此完全一致。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我同意接收 SMS 或 RCS 回覆並負擔可能產生的費用。請確認 Mac 上顯示的語句與此完全相同。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

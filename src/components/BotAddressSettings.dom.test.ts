@@ -5,11 +5,53 @@ import { afterEach, expect, it, vi } from "vitest";
 import { activeLocale, loadLocale, setLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
-import { AGENTMAIL_CONSENT } from "../../shared/email";
+import { AGENTMAIL_CONSENT, EMAIL_READ_TOOL_NAMES } from "../../shared/email";
 import { BotAddressSettings } from "./BotAddressSettings";
 
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+it("grants Email read access before a first connection, preserving other apps and account limits", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  const scopes = { apps: { gmail: "read" as const }, accounts: { gmail: ["ca_work"] } };
+  const bot = { id: "b1", name: "Mai", connectorScopes: scopes };
+  const patch = vi.fn();
+  vi.mocked(api).mockResolvedValue({ allowed: false, routines: [] });
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot, patch })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(patch).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(t("botAddress.grantRead", { bot: bot.name }));
+    const read = host.querySelector<HTMLButtonElement>("[data-grant-mail-read]");
+    expect(read).toBeTruthy();
+    await act(async () => read!.click());
+    expect(patch).toHaveBeenCalledExactlyOnceWith({ connectorScopes: { apps: { gmail: "read", email: "read" }, accounts: { gmail: ["ca_work"] } } });
+    expect(host.querySelector("form")).toBeNull();
+    expect(vi.mocked(api).mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+    vi.mocked(api).mockResolvedValue({ allowed: true, routines: [] });
+    await act(async () => [...host.querySelectorAll("button")].find(b => b.textContent === t("organization.refresh"))!.click());
+    expect(host.querySelector("fieldset")?.disabled).toBe(true);
+    expect(host.querySelector("[data-grant-mail-read]")).toBeNull();
+  } finally { await act(async () => root.unmount()); }
+});
+
+it("keeps other tool grants, requires explicit approval and never offers read access after owner denial", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  const bot = { id: "b1", name: "Mai", connectorTools: { gmail: { tools: ["GMAIL_FETCH_EMAILS"] } } };
+  const patch = vi.fn();
+  vi.mocked(api).mockResolvedValueOnce({ allowed: false, routines: [] }).mockRejectedValueOnce(new ApiError("denied", 403, { error: "bot_address_unavailable" }));
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot, patch })));
+    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-grant-mail-read]")!.click());
+    expect(patch).toHaveBeenCalledExactlyOnceWith({ connectorTools: { ...bot.connectorTools, email: { tools: [...EMAIL_READ_TOOL_NAMES] } } });
+    await act(async () => [...host.querySelectorAll("button")].find(b => b.textContent === t("organization.refresh"))!.click());
+    expect(host.querySelector("[data-grant-mail-read]")).toBeNull();
+    expect(host.textContent).toContain(t("imessage.ownerOnly"));
+  } finally { await act(async () => root.unmount()); }
+});
 
 async function submitMailbox(fieldset: HTMLFieldSetElement, address: string) {
   for (const [type, value] of [["email", address], ["password", "synthetic-credential"]]) {

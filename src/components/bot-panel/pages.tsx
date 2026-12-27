@@ -81,7 +81,7 @@ export function AppsPage({ bot, derived }: PageContext) {
 
   return (
     <>
-      <BotTextingSettings bot={bot} />
+      <BotTextingSettings bot={bot} patch={canUseConnectedApps ? patch : undefined} />
       <Card>
         {note && <NoteRow>{note}</NoteRow>}
         {canUseConnectedApps && apps.apps.map((app) => (

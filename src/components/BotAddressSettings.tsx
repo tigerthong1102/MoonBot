@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { AGENTMAIL_CONSENT, type EmailConnectRequest, type EmailSignInHint } from "../../shared/email";
+import { AGENTMAIL_CONSENT, EMAIL_READ_TOOL_NAMES, EMAIL_SLUG, type EmailConnectRequest, type EmailSignInHint } from "../../shared/email";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { EmailConnectForm } from "./EmailCard";
+import { isConnectorToolsRecordShape } from "@/lib/connector-grants";
+import type { BotPatch } from "./bot-settings/useBotSettingsDerived";
 import { botMailChanged } from "./bot-settings/bot-mail-availability";
 import { CommandLine, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
@@ -27,11 +29,29 @@ function MailboxHandoff({ address }: { address: string }) {
   </>;
 }
 
-export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
-  return <AddressPanel key={bot.id} bot={bot} />;
+type AddressProps = {
+  bot: Pick<Bot, "name" | "id" | "connectorScopes" | "connectorTools" | "composio"> & { busy?: boolean };
+  patch?: (change: BotPatch) => void;
+};
+
+// A first mailbox has no Connected apps row yet. Change only this bot's missing
+// Email permission. Preserve all account limits and never enable a disabled app family.
+function mailReadGrant({ connectorScopes: scopes, connectorTools: tools, composio }: AddressProps["bot"]): BotPatch | undefined {
+  if (composio === false || (tools !== undefined && !isConnectorToolsRecordShape(tools))) return;
+  const existing = tools?.[EMAIL_SLUG]?.tools;
+  const needsTools = tools !== undefined && existing !== "*" && !existing?.includes("EMAIL_READ_MESSAGE");
+  if (!needsTools && (!scopes || scopes.apps[EMAIL_SLUG])) return;
+  return {
+    ...(scopes && { connectorScopes: { ...scopes, apps: { ...scopes.apps, [EMAIL_SLUG]: "read" as const } } }),
+    ...(needsTools && { connectorTools: { ...tools, [EMAIL_SLUG]: { tools: [...EMAIL_READ_TOOL_NAMES] } } }),
+  };
 }
 
-function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
+export function BotAddressSettings(props: AddressProps) {
+  return <AddressPanel key={props.bot.id} {...props} />;
+}
+
+function AddressPanel({ bot, patch }: AddressProps) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>();
   const [accepted, setAccepted] = useState(false);
@@ -45,6 +65,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   const path = "/api/email/bot-address/" + encodeURIComponent(bot.id);
   const legal = "https://startupbot.ai/" + (activeLocale() === "vi" ? "vi" : "en") + "/";
   const domain = status?.managed?.domain;
+  const grant = patch && status?.allowed === false && !status.address ? mailReadGrant(bot) : undefined;
   const disconnectedRevision = status?.disconnectedRevision;
   function lostAccess(reason: unknown) {
     if (!(reason instanceof ApiError) || (reason.status !== 403 && reason.status !== 401)) return false;
@@ -139,7 +160,11 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
     {open && <div className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
       <p>{t("botAddress.scope", { bot: bot.name })}</p>
       {error && <p role="alert">{t(error)}</p>}
-      {status && !status.allowed && <p>{t("botAddress.denied")}</p>}
+      {status && !status.allowed && (grant && patch ? <>
+        <p>{t("botAddress.grantRead", { bot: bot.name })}</p>
+        <button type="button" data-grant-mail-read className="ui-button self-start" disabled={busy || bot.busy}
+          onClick={() => patch(grant)}>{t("email.title")} · {t("botAccess.scopes.read")}</button>
+      </> : <p>{t("botAddress.denied")}</p>)}
       {status?.disconnected && status.allowed && <>
         <p>{t("botAddress.disconnected")}</p>
         {disconnectedRevision && <button className="ui-button self-start" type="button" disabled={busy}
@@ -180,7 +205,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
         <p className="font-medium">{t("botAddress.managedManual")}</p>
         <fieldset className="min-w-0" disabled={!accepted || busy}><EmailConnectForm submit={connect} /></fieldset>
       </>}
-      {(status?.address || error === "botAddress.failed") && <button type="button" disabled={busy} className="ui-button self-start"
+      {(status?.address || status?.allowed === false || error === "botAddress.failed" || error === "botAddress.denied") && <button type="button" disabled={busy} className="ui-button self-start"
         onClick={() => void update("GET")}>{t("organization.refresh")}</button>}
     </div>}
   </SettingsFoldRow>;

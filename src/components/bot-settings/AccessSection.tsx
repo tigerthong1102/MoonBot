@@ -675,7 +675,7 @@ export function AccessSection({
 
   return (
     <div className="flex flex-col gap-4">
-      {shows("apps") && <BotTextingSettings bot={bot} />}
+      {shows("apps") && <BotTextingSettings bot={bot} patch={canUseConnectedApps ? patch : undefined} />}
       {shows("worksOn") && <div className="rounded-xl bg-card p-4" data-testid="access-works-on">
         {draft ? <DraftWorksOn bot={bot} patch={patch} seat={placeSeat} /> : <>
           <div className="text-[15px] font-medium text-ink">{t("access.worksOn", { name: bot.name, short: worksOn.short })}</div>

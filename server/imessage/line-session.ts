@@ -14,14 +14,16 @@ export function belongsTo(item: PhotonIncoming, peer: string, since: number) {
 
 export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "delivery"> & Partial<Pick<PhotonClient, "watch">>,
     binding: VerifiedPeer, model: string, provider: string,
-    valid: () => boolean, reply: Reply, finished: (reason: NonNullable<LineState["stopped"]>) => void) {
+    valid: () => boolean, reply: Reply, finished: (reason: NonNullable<LineState["stopped"]>) => void,
+    preexisting: readonly string[] = []) {
   const { line, peer, space, fallback } = binding;
   const since = Date.now(), until = since + IMESSAGE_MINUTES * 60_000;
   // Include STOP sent during preflight or reported late. Older questions must not become new turns.
   const stopSince = Math.min(since, binding.since ?? since);
   const controller = new AbortController();
   const seen = new Set<string>();
-  const invalidated = new Set<string>();
+  // Provider clocks may lead the desktop. An ID visible before approval is never a new turn.
+  const invalidated = new Set(preexisting);
   const waiting = new Map<string, { at: number; text: string }>();
   const status: NonNullable<LineState["session"]> = { model, provider, peer, remaining: IMESSAGE_TURNS, until };
   let history: string[] = [];
@@ -45,7 +47,7 @@ export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "d
     controller.abort();
     waiting.clear();
     history = [];
-    finished(sending ? "uncertain" : reason);
+    finished(sending || (pending && !status.remaining) ? "uncertain" : reason);
   }
   function guard() {
     controller.signal.throwIfAborted();
@@ -53,7 +55,15 @@ export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "d
     if (!valid() || !lineCanReply(line, peer, fallback)) stop("changed");
     controller.signal.throwIfAborted();
   }
-  async function scan(signal: AbortSignal) {
+  // A background STOP check can overlap the pre-send recheck. Apply complete reads in order
+  // so an older snapshot cannot mark a newly queued question as removed.
+  let reads = Promise.resolve();
+  function scan(signal: AbortSignal) {
+    const current = reads.then(() => readInbox(signal));
+    reads = current.then(() => {}, () => {});
+    return current;
+  }
+  async function readInbox(signal: AbortSignal) {
     guard();
     const items = await client.incoming(line, stopSince, signal, { peer, spaceId: space });
     guard();
@@ -70,7 +80,7 @@ export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "d
     for (const message of recent) {
       if (waiting.size + seen.size >= IMESSAGE_TURNS) break;
       if (invalidated.has(message.id) || seen.has(message.id) || waiting.has(message.id) || message.at < Date.now() - 120_000 || !validText(message.text) ||
-          /^(?:START$|StartupBot ·)/i.test(message.text.trim()) || redactSecretsInText(message.text) !== message.text) continue;
+          /^(?:START$|StartupBot ·|@StartupBot(?:[\s,:]|$))/i.test(message.text.trim()) || redactSecretsInText(message.text) !== message.text) continue;
       waiting.set(message.id, { at: message.at, text: message.text });
     }
     return recent;
@@ -81,7 +91,9 @@ export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "d
     let ownsTurn = false;
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(Math.max(1, Math.min(90_000, until - Date.now())))]);
-      const items = await scan(signal);
+      // After the last turn only reconcile the receipt. Do not load further questions.
+      guard();
+      const items = status.remaining ? await scan(signal) : [];
       if (generating) { requested = true; return; }
       const item = items.find(m => {
         const queued = waiting.get(m.id);
@@ -100,6 +112,7 @@ export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "d
         }
         status.lastReply = "delivered";
         pending = undefined;
+        if (!status.remaining) return stop();
       }
       if (!item) return;
       ownsTurn = generating = true;
@@ -126,7 +139,7 @@ export function lineSession(client: Pick<PhotonClient, "incoming" | "reply" | "d
       pending = status.lastReply === "delivered" ? undefined : { id: result.messageId, due: Date.now() + 3000, checks: 0 };
       sending = false;
       history = [...history, input, JSON.stringify({ answer: body })].slice(-6);
-      if (--status.remaining === 0) stop();
+      if (--status.remaining === 0 && !pending) stop();
       if (waiting.size) requested = true;
     } catch {
       stop(pending ? "uncertain" : "changed");

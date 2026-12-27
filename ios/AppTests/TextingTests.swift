@@ -52,22 +52,49 @@ final class TextingTests: XCTestCase {
         XCTAssertNil(input.source)
     }
 
-    func testManualCodeRequiresConsentAndCannotAddCarrierConsentOrCustomText() {
+    func testManualPhoneDraftRequiresExactCarrierApprovalAndRejectsCustomText() {
         var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "US", destination: "+12025550101")
         input.sender = "2025550100"
         input.digits = "123456789"
         XCTAssertNil(input.manualMessage)
         input.accepted = true
+        XCTAssertNil(input.manualMessage)
+        XCTAssertEqual(input.carrierPhrase, "SB-123456789 ALLOW SMS")
+        input.carrierApproved = true
         XCTAssertEqual(input.manualMessage?.recipient, "+12025550101")
-        XCTAssertEqual(input.manualMessage?.body, "SB-123456789")
+        XCTAssertEqual(input.manualMessage?.body, "SB-123456789 ALLOW SMS")
+        input.destination = "+12025550102"
+        XCTAssertNil(input.manualMessage)
+        input.carrierApproved = true
+        input.digits = "987654321"
+        XCTAssertNil(input.manualMessage)
+        input.carrierApproved = true
+        input.sender = "2025550103"
+        XCTAssertNil(input.manualMessage)
+        input.carrierApproved = true
+        input.accepted = false
+        input.accepted = true
+        XCTAssertNil(input.manualMessage)
+        XCTAssertNil(TextingChallenge.parse(code.replacingOccurrences(of: "bot@example.test", with: "+12025550101"), now: now))
         for invalid in ["", "12345678", "123456789 ALLOW SMS", "1234567890", "123456789\n", "START"] {
             input.digits = invalid
+            input.carrierApproved = true
             XCTAssertNil(input.manualMessage)
         }
         input.digits = "123456789"
         input.switchAddressType()
         XCTAssertTrue(input.digits.isEmpty)
         XCTAssertNil(input.manualMessage)
+    }
+
+    func testAppleEmailPairingNeverAddsCarrierConsent() {
+        var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "US", destination: "+12025550101")
+        input.switchAddressType()
+        input.sender = "owner@example.test"
+        input.digits = "123456789"
+        input.accepted = true
+        XCTAssertNil(input.carrierPhrase)
+        XCTAssertEqual(input.manualMessage?.body, "SB-123456789")
     }
 
     func testInternationalNumbersAndContactDrafts() {

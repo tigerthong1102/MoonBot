@@ -73,12 +73,17 @@ final class TextingUITests: XCTestCase {
         let consent = app.switches.matching(identifier: "texting.consent").firstMatch
         reveal(consent, in: app, towardsTop: true)
         acceptTerms(consent)
+        let carrier = app.switches.matching(identifier: "texting.carrier").firstMatch
+        reveal(carrier, in: app)
+        XCTAssertEqual(app.staticTexts["texting.phrase"].label, "SB-123456789 ALLOW SMS")
+        XCTAssertFalse(request.isEnabled)
+        acceptTerms(carrier)
         reveal(request, in: app)
         XCTAssertTrue(request.isEnabled)
         request.tap()
 
         let unavailable = app.staticTexts["texting.notice"]
-        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR value == %@", "SB-123456789", "SB-123456789")).firstMatch
+        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR value == %@", "SB-123456789 ALLOW SMS", "SB-123456789 ALLOW SMS")).firstMatch
         if unavailable.waitForExistence(timeout: 6) {
             XCTAssertEqual(unavailable.label, "Messages is unavailable on this device. Use an iPhone with iMessage enabled.")
         } else {

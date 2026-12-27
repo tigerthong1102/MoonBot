@@ -114,6 +114,7 @@ struct TextingView: View {
             switch destination {
             case .link:
                 TextingLinkForm(input: $input, onCancel: { sheet = nil }, onRequest: { message in
+                    input.carrierApproved = false
                     compose(message)
                 }, onScan: { sheet = .challengeCode })
             case .challengeCode:
@@ -230,6 +231,14 @@ private struct TextingLinkForm: View {
                         Text("I agree to the Terms and have read the Privacy Policy.", tableName: "Texting")
                     }
                     .accessibilityIdentifier("texting.consent")
+                    if let phrase = input.carrierPhrase {
+                        Text(verbatim: phrase).font(.body.monospaced()).accessibilityIdentifier("texting.phrase")
+                        Toggle(isOn: $input.carrierApproved) {
+                            Text("I agree to SMS or RCS replies and possible charges. Check that the Mac shows this exact phrase.", tableName: "Texting")
+                        }
+                        .disabled(!input.accepted)
+                        .accessibilityIdentifier("texting.carrier")
+                    }
                 } footer: {
                     Text("Message and data rates may apply. Reply STOP to end automatic replies.", tableName: "Texting")
                 }

@@ -103,6 +103,7 @@
   "imessage.ios": "No StartupBot do iPhone, abra Ajustes → Mensagens de texto → Vincular seu telefone para escanear este código.",
   "botAddress.subtitle": "Configure um endereço exclusivo para {bot}.",
   "botAddress.scope": "Crie um endereço exclusivo para {bot} ou conecte uma caixa de e-mail existente. Só este bot poderá usá-la no StartupBot. Para processar novos e-mails, escolha uma rotina separadamente.",
+  "botAddress.grantRead": "Permitir que {bot} leia e-mails? Isso inclui as caixas de correio compartilhadas disponíveis para este bot, mesmo as conectadas depois.",
   "botAddress.denied": "Em Apps conectados, permita que este bot leia e-mails.",
   "botAddress.failed": "Não foi possível conectar. Confira a caixa de e-mail, as permissões e os ajustes do servidor.",
   "botAddress.readOnly": "Apenas recebimento. Para enviar, reconecte com um servidor de saída.",

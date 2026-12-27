@@ -257,7 +257,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
             }, reason => {
               slot.lastReply = reason === "uncertain" ? undefined : slot.session?.status.lastReply;
               slot.session = undefined; slot.stopped = reason; slot.verified = undefined;
-            });
+            }, pending.map(item => item.id));
         }
       }
       return json(res, 200, state());

@@ -63,7 +63,8 @@ struct TextingChallenge: Decodable, Equatable {
               let request = try? JSONDecoder().decode(Self.self, from: Data(value.dropFirst(prefix.count).utf8)),
               let source = TextingAddress.normalize(request.address), source == request.address.lowercased(),
               let bot = TextingAddress.normalize(request.destination), bot == request.destination.lowercased(),
-              source != bot, request.code.wholeMatch(of: #/SB-[0-9]{9}/#) != nil,
+              source != bot, !(source.hasPrefix("+") && bot.hasPrefix("+")),
+              request.code.wholeMatch(of: #/SB-[0-9]{9}/#) != nil,
               request.current(at: now) else { return nil }
         return Self(address: source, destination: bot, code: request.code, expires: request.expires)
     }
@@ -75,18 +76,26 @@ struct TextingChallenge: Decodable, Equatable {
 }
 
 struct TextingLinkInput {
-    var useEmail = false
-    var countryCode: String
-    var sender = ""
-    var destination: String
-    var accepted = false
-    var digits = ""
+    var useEmail = false { didSet { carrierApproved = false } }
+    var countryCode: String { didSet { carrierApproved = false } }
+    var sender = "" { didSet { carrierApproved = false } }
+    var destination: String { didSet { carrierApproved = false } }
+    var accepted = false { didSet { carrierApproved = false } }
+    var digits = "" { didSet { carrierApproved = false } }
+    var carrierApproved = false
 
-    // The desktop verifies the sender, exact challenge and expiry. A manual
-    // draft may never opt into a carrier fallback or supply arbitrary content.
+    // Phone pairing requires a separate review of the complete carrier phrase.
+    var carrierPhrase: String? {
+        guard !useEmail, source != nil, TextingAddress.normalize(destination)?.hasPrefix("+") == true,
+              source != TextingAddress.normalize(destination), digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
+        return "SB-" + digits + " ALLOW SMS"
+    }
+
     var manualMessage: TextingMessage? {
         guard let recipient, recipient.hasPrefix("+"), digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
-        return .manual(recipient, "SB-" + digits)
+        if useEmail { return .manual(recipient, "SB-" + digits) }
+        guard carrierApproved, let carrierPhrase else { return nil }
+        return .manual(recipient, carrierPhrase)
     }
 
     init(locale: Locale, region: String? = Locale.current.region?.identifier, destination: String = "") {

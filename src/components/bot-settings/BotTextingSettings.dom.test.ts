@@ -39,6 +39,9 @@ afterEach(async () => {
 it("opens the chosen visible bot from a room without rendering phone or mailbox controls in Account", async () => {
   await act(async () => root.render(createElement(TextingBotLinks)));
   await act(async () => host.querySelector("button")!.click());
+  const target = host.querySelector("button")!.getAttribute("aria-controls");
+  expect(target).toBeTruthy();
+  expect(host.querySelectorAll(`[id="${target}"]`)).toHaveLength(1);
   expect(host.textContent).not.toContain("Hidden");
   expect(host.textContent).not.toContain("phone:");
   expect(host.textContent).not.toContain("mail:");

@@ -391,6 +391,19 @@ it("stops an active session if the shared assignment loses opt-in", async () => 
   expect(f.client.reply).not.toHaveBeenCalled();
 }, 10000);
 
+it("excludes the start snapshot despite provider clock skew without spending any turns", async () => {
+  const f = await fixture();
+  f.items.push({ id: "old", spaceId: "chat", at: Date.now() + 5000, text: "Before consent", from: peer });
+  await f.arm();
+  f.items.push({ id: "new", spaceId: "chat", at: Date.now() + 5100, text: "New question", from: peer });
+  f.wake();
+  await vi.waitFor(() => expect(f.client.reply).toHaveBeenCalledOnce(), { timeout: 4500 });
+  expect(f.client.reply.mock.calls[0]![1].id).toBe("new");
+  expect(f.generateText.mock.calls[0]![0]).not.toContain("Before consent");
+  expect((await f.call()).data.session?.remaining).toBe(19);
+  await f.call({ action: "stop" });
+}, 10000);
+
 it("honors a late STOP from preflight without replying to a later question", async () => {
   const f = await fixture();
   const first = (await f.call(pair)).data.pairing!;

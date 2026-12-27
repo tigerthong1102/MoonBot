@@ -17,7 +17,7 @@ export function TextingBotLinks() {
     <SettingsRows>
       {bots.length === 1 ? links : <SettingsFoldRow id="texting-bots" title={t("botPanel.page.settings")}
         panelId={panelId} open={open} onToggle={() => setOpen(!open)}>
-        {open && <div id={panelId} className="max-h-60 overflow-y-auto">{links}</div>}
+        {open && <div className="max-h-60 overflow-y-auto">{links}</div>}
       </SettingsFoldRow>}
     </SettingsRows>
   </SettingsGroup>;

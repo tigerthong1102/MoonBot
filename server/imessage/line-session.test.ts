@@ -107,8 +107,60 @@ it("keeps all 20 turns available after pending questions are edited and deleted"
     for (let i = 0; i < 19; i++) await f.session.poll();
     expect(f.sent).toEqual(["one", ...Array.from({ length: 19 }, (_, i) => "question-" + i)]);
     expect(f.session.status.remaining).toBe(0);
+    expect(f.session.status.lastReply).toBe("accepted");
+    f.add("extra", "One more?");
+    const reads = f.client.incoming.mock.calls.length;
+    vi.setSystemTime(Date.now() + 3100);
+    await f.session.poll();
+    expect(f.client.delivery).toHaveBeenCalledTimes(20);
+    expect(f.session.status.lastReply).toBe("delivered");
+    expect(f.client.incoming).toHaveBeenCalledTimes(reads);
+    expect(f.generate).toHaveBeenCalledTimes(20);
     expect(f.ended).toHaveBeenCalledExactlyOnceWith("ended");
   } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("keeps a newer question when an older background read overlaps the pre-send check", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(done => { resolve = done; });
+    return { resolve, promise };
+  }
+  const answer = deferred<string>();
+  const background = deferred<PhotonIncoming[]>();
+  try {
+    f.add("one", "First?");
+    f.generate.mockReturnValueOnce(answer.promise);
+    const first = f.session.poll();
+    await vi.advanceTimersByTimeAsync(0);
+    f.client.incoming.mockReturnValueOnce(background.promise);
+    const stale = [...f.messages];
+    const older = f.session.poll();
+    await vi.advanceTimersByTimeAsync(0);
+    f.add("two", "Second?");
+    answer.resolve("Here.");
+    await vi.advanceTimersByTimeAsync(0);
+    background.resolve(stale);
+    await Promise.all([first, older]);
+    await f.session.poll();
+    expect(f.sent).toEqual(["one", "two"]);
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("ignores mention commands in direct chats but honors a mention-prefixed STOP", async () => {
+  const f = conversation();
+  try {
+    f.add("mention", "  @StartupBot, hello");
+    f.add("just-name", "@startupbot");
+    await f.session.poll();
+    f.add("stop", "@StartupBot: STOP");
+    await f.session.poll();
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("ended");
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.sent).toEqual([]);
+  } finally { f.session.stop(); }
 });
 
 it("drops changed and removed queued questions and honors STOP before generating another answer", async () => {

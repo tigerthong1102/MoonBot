@@ -112,6 +112,7 @@
   "botAddress.title": "Email",
   "botAddress.subtitle": "Set up a dedicated address for {bot}.",
   "botAddress.scope": "Give {bot} a dedicated address or connect an existing mailbox. Only this bot can use it in StartupBot. Choose a routine separately to act on new mail.",
+  "botAddress.grantRead": "Allow {bot} to read email? This includes shared mailboxes available to this bot, including those connected later.",
   "botAddress.denied": "Allow this bot to read email under Connected apps.",
   "botAddress.failed": "Couldn’t connect. Check the mailbox, permissions and server settings.",
   "botAddress.readOnly": "Receiving only. Reconnect with an outgoing server to send.",

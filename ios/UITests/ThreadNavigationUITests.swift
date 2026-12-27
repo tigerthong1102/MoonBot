@@ -80,7 +80,6 @@ final class ThreadNavigationUITests: XCTestCase {
         again.buttons["switch.star.preview-icloud"].tap()
         XCTAssertFalse(again.staticTexts["Favorites on this device"].exists)
         again.buttons["Done"].tap()
-        // The roster is visible behind the sheet before the dismissal finishes.
         XCTAssertTrue(again.buttons["Done"].waitForNonExistence(timeout: 5))
         let settings = again.buttons["Settings"]
         XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 5))

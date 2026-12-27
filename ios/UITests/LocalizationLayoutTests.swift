@@ -5,7 +5,6 @@ import XCTest
 final class LocalizationLayoutTests: XCTestCase {
     @MainActor
     func testWelcomeAndEmailAtLargeType() async throws {
-        // This single test launches a fresh app for each locale. Intel took 24 minutes for the full set.
         executionTimeAllowance = 2400
         let samples = [
             ("en", "Build Your AI Team", "Sign up or sign in"),

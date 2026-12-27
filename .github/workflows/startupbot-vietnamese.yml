@@ -192,7 +192,6 @@ jobs:
           plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun
           python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
           set -o pipefail
-          # Ship the exact planner used above so the five test machines need no source checkout.
           COPYFILE_DISABLE=1 tar -cf - run_simulator.py -C "$build" Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"
           echo "artifact=ios-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "digest=$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"

@@ -1,4 +1,3 @@
-"""Schedule discovered XCTest cases in balanced groups and verify their results."""
 import json
 import math
 import os

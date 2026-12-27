@@ -1,5 +1,5 @@
 // Modified for StartupBot.
-import { useAccountIcons } from "@/lib/account-icons";
+import { accountChief, useAccountIcons } from "@/lib/account-icons";
 import {
   forwardRef,
   memo,
@@ -232,6 +232,9 @@ export type BotAvatarProps = Omit<MausAvatarProps, "color" | "gradient"> & {
   readable?: boolean;
   bot: {
     chiefOfStaff?: boolean;
+    section?: string;
+    title?: string;
+    hidden?: boolean;
     name?: string;
     color: MausColor;
     avatarUrl?: string | null;
@@ -264,7 +267,7 @@ export function resolveBotAvatarOutcome(params: {
 
 export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotProps }: BotAvatarProps) {
   const synced = useAccountIcons()?.icons?.mascot;
-  const mascot = bot.chiefOfStaff && isAnimalBody(synced) ? synced : undefined;
+  const mascot = accountChief(bot) && isAnimalBody(synced) ? synced : undefined;
   const profile = botAvatarProfile(bot);
   // The standalone web workspace stores a bounded, canvas-encoded JPEG.
   // Keep the shared desktop attachment policy unchanged.

@@ -197,6 +197,26 @@ final class Session: ObservableObject {
         status = .unauthorized
     }
 
+    func requestIcons(_ revision: UUID, updating snapshot: CompanionClient.AccountAppearance? = nil,
+                      home: Bool = false, value: String = "") async throws -> CompanionClient.AccountAppearance {
+        let client = try reviewClient(revision)
+        guard status == .live else { throw CancellationError() }
+        do {
+            let result: CompanionClient.AccountAppearance
+            if let snapshot {
+                result = try await client.saveAppearance(snapshot, home: home, value: value)
+                guard result.owner == snapshot.owner else { throw CancellationError() }
+            } else {
+                result = try await client.readAppearance()
+            }
+            guard status == .live, revision == clientRevision else { throw CancellationError() }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            rejectCurrentSession(revision)
+            throw error
+        }
+    }
+
     func verifiedDraftScope(thread: String, revision: UUID) async throws -> CompanionClient.DraftScope {
         let client = try reviewClient(revision)
         do {

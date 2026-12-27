@@ -26,20 +26,25 @@ internal class AccountIcons(
     private val lock = Mutex()
     var snapshot by mutableStateOf<CompanionClient.AccountAppearance?>(null)
         private set
+    var saving by mutableStateOf(false)
+        private set
     var failed by mutableStateOf(false)
         private set
     val home get() = snapshot?.home.orEmpty()
     val mascot get() = snapshot?.mascot?.takeIf { it.isNotEmpty() }
 
-    suspend fun refresh() = lock.withLock {
+    suspend fun refresh(keepFailure: Boolean = false) = lock.withLock {
         try {
             snapshot = session.accountAppearance(id, epoch)
+            if (!keepFailure) failed = false
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { /* Keep the last confirmed selection during an outage. */ }
     }
 
     fun choose(field: String, value: String) {
+        if (saving) return
         val displayed = snapshot ?: return
+        saving = true
         scope.launch {
             lock.withLock {
                 try {
@@ -47,8 +52,9 @@ internal class AccountIcons(
                     failed = false
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { failed = true }
+                finally { saving = false }
             }
-            if (failed) refresh()
+            if (failed) refresh(keepFailure = true)
         }
     }
 }
@@ -83,8 +89,8 @@ internal fun AccountIconSettings(icons: AccountIcons) = key(icons) {
         }
     }
     val selected = icons.mascot
-    AnimalSelector(selected, icons.snapshot != null) { icons.choose("mascot", it) }
+    AnimalSelector(selected, !icons.saving && icons.snapshot != null) { icons.choose("mascot", it) }
     if (selected != null) {
-        TextButton(onClick = { icons.choose("mascot", "") }) { Text(stringResource(R.string.reading_default)) }
+        TextButton(enabled = !icons.saving, onClick = { icons.choose("mascot", "") }) { Text(stringResource(R.string.reading_default)) }
     }
 }

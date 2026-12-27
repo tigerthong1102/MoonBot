@@ -2,8 +2,16 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { AccountIconsProvider, parseIcons } from "@/lib/account-icons";
+import { accountChief, AccountIconsProvider, parseIcons } from "@/lib/account-icons";
 import { AccountAppearance } from "./AccountAppearance";
+
+it("keeps department leads and team members independent from Ken", () => {
+  const ken = {defaultBot:{}, chiefOfStaff:true, title:"CEO"};
+  expect(accountChief(ken)).toBe(true);
+  expect(accountChief({...ken, section:"Sales"})).toBe(false);
+  expect(accountChief({...ken, defaultBot:{person:"example"}})).toBe(false);
+  expect(accountChief({...ken, hidden:true})).toBe(false);
+});
 
 const initial = { owner:"fixture-a", home:"", mascot:"", homeRevision:"", mascotRevision:"" };
 afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); });

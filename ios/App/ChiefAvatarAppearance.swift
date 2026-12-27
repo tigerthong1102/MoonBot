@@ -193,7 +193,6 @@ struct MobileChiefAvatarSection: View {
                         defer { target = nil }
                         guard session.status == .live, session.clientRevision == opened.revision,
                               session.chiefAvatarIdentity(for: bot) == opened.identity else { return }
-                        preferences.choose(id, for: opened.identity)
                         session.saveIcon(home: false, value: id)
                     }
                 }
@@ -201,7 +200,6 @@ struct MobileChiefAvatarSection: View {
                 if preferences.choice(for: identity) != nil {
                     Button("Default") {
                         guard session.status == .live, session.chiefAvatarIdentity(for: bot) == identity else { return }
-                        preferences.choose(nil, for: identity)
                         session.saveIcon(home: false, value: "")
                     }
                 }
@@ -252,16 +250,27 @@ extension Session {
 
     func refreshIcons() async {
         let revision = clientRevision
-        guard status == .live, !iconSync.saving, let client = try? reviewClient(revision) else { return }
+        guard status == .live, !iconSync.saving else { return }
         let read = iconSync.read
-        guard let result = try? await client.readAppearance(), !Task.isCancelled,
+        guard let result = try? await requestIcons(revision), !Task.isCancelled,
               clientRevision == revision, status == .live, read == iconSync.read, !iconSync.saving else { return }
+        if iconSync.failed { iconSync.failed = false }
         applyIcons(result)
     }
 
     func saveIcon(home: Bool, value: String) {
-        guard isMobileAccount else { return }
-        if home { cacheHome(value) }
+        guard isMobileAccount, status != .unauthorized else { return }
+#if DEBUG
+        // Standalone previews have no client. Never treat a failed server write as a confirmed selection.
+        if (try? reviewClient(clientRevision)) == nil {
+            guard connection?.id == "preview-current" else { iconSync.failed = true; return }
+            if home { cacheHome(value) }
+            else if let bot = homeChief, let identity = chiefAvatarIdentity(for: bot) {
+                ChiefAvatarPreferences.shared.choose(value.isEmpty ? nil : value, for: identity)
+            }
+            return
+        }
+#endif
         iconSync.pending[home ? "home" : "mascot"] = value
         guard !iconSync.saving else { return }
         iconSync.read = UUID()
@@ -272,21 +281,17 @@ extension Session {
             while revision == clientRevision, let (field, selected) = iconSync.pending.first {
                 iconSync.pending[field] = nil
                 do {
-                    let client = try reviewClient(revision)
-                    guard status == .live else { throw CancellationError() }
                     let snapshot: CompanionClient.AccountAppearance
                     if let cached = iconSync.snapshot { snapshot = cached }
-                    else { snapshot = try await client.readAppearance() }
-                    guard revision == clientRevision, status == .live else { throw CancellationError() }
-                    let saved = try await client.saveAppearance(snapshot, home: field == "home", value: selected)
-                    guard revision == clientRevision, saved.owner == snapshot.owner else { return }
+                    else { snapshot = try await requestIcons(revision) }
+                    let saved = try await requestIcons(revision, updating: snapshot, home: field == "home", value: selected)
+                    guard revision == clientRevision else { return }
                     iconSync.failed = false
                     applyIcons(saved)
                 } catch {
                     guard revision == clientRevision else { return }
                     iconSync.failed = true
-                    if let client = try? reviewClient(revision), let fresh = try? await client.readAppearance(),
-                       revision == clientRevision { applyIcons(fresh) }
+                    if let fresh = try? await requestIcons(revision), revision == clientRevision { applyIcons(fresh) }
                 }
             }
         }

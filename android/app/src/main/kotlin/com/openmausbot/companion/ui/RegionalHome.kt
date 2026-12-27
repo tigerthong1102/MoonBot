@@ -143,11 +143,12 @@ internal fun ConnectMark() {
 
 @Composable
 private fun HouseOption(label: String, house: House, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+    val enabled = LocalAccountIcons.current?.saving != true
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         HouseIcon(house)
         Text(label, Modifier.weight(1f))
-        RadioButton(selected, onClick = null)
+        RadioButton(selected, onClick = null, enabled = enabled)
     }
 }
 

@@ -1338,7 +1338,16 @@ class Session(
             check(origin === mobileClient(connectionId) && _clientEpoch.value == epoch && _status.value == Status.Live)
         }
         checkCurrent()
-        val result = origin.accountAppearance(snapshot, field, value)
+        val result = try {
+            origin.accountAppearance(snapshot, field, value)
+        } catch (error: APIError) {
+            currentCoroutineContext().ensureActive()
+            if (error.isUnauthorized) gate.withLock {
+                if (origin === mobileClient(connectionId) && _clientEpoch.value == epoch)
+                    markUnauthorized(activeStreamAttempt)
+            }
+            throw error
+        }
         checkCurrent()
         check(snapshot == null || snapshot.owner == result.owner)
         return result

@@ -1,8 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { isDefaultCeo } from "../../shared/default-bot";
 import { isAnimalBody } from "../../shared/bot-body";
 import { discoveryRequest } from "./discovery";
 
 type Icons = { owner: string; home: string; mascot: string; homeRevision: string; mascotRevision: string };
+export function accountChief(bot: { chiefOfStaff?: boolean; defaultBot?: object; section?: string; title?: string; hidden?: boolean }) {
+  return !bot.hidden && isDefaultCeo(bot);
+}
+
 type Choice = "home" | "mascot";
 type Appearance = {
   icons: Icons | null;
@@ -42,7 +47,7 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
     setBusy(false);
     setFailed(false);
   }
-  async function refresh() {
+  async function refresh(keepFailure?: unknown) {
     if (request.current || document.hidden || window.ogb?.remoteClient?.active) return;
     const read = new AbortController();
     request.current = read;
@@ -51,6 +56,7 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
       if (read.signal.aborted) return;
       const next = parseIcons(result);
       if (!next && result !== null) throw Error("appearance");
+      if (keepFailure !== true) setFailed(false);
       setIcons(previous => previous && next && previous.owner === next.owner &&
         previous.homeRevision === next.homeRevision && previous.mascotRevision === next.mascotRevision ? previous : next);
     } catch {
@@ -97,7 +103,7 @@ export function AccountIconsProvider({ children }: { children: ReactNode }) {
       if (!write.signal.aborted) {
         setFailed(true);
         request.current = null;
-        void refresh();
+        void refresh(true);
       }
       return false;
     } finally {

@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { invitationQR as qrPNG } from "./invite-qr";
 import { referralAccess } from "./referral-access";
+import { pendingStaffLogin, staffContext, requestStaffCodes } from "./staff-verification";
+import type { InviteEnv } from "./referrals";
 import { notifyInviter } from "./referral-notices";
 import { inviteBinding, joinWrites } from "./referrals";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
@@ -363,7 +365,7 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
   return remember(req, response, env, userId, revision);
 }
 
-export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneAuth, ctx: ExecutionContext) {
+export async function handleSecurity(req: Request, env: InviteEnv, auth: ControlPlaneAuth, ctx: ExecutionContext) {
   const pathname = new URL(req.url).pathname;
   if (!isSecurityRoute(pathname, req.method)) return null;
   const path = pathname.slice("/api/auth/".length);
@@ -393,6 +395,8 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
   if (!result.success) badRequest();
   const body = result.data;
   const { email, otp, password, code, challengeId } = body;
+  const browser=req.headers.get("x-startupbot-web")==="1" && req.headers.get("origin")===env.BETTER_AUTH_URL &&
+    !req.headers.has("authorization");
   const source = req.headers.get("cf-connecting-ip") || "local";
   await limit(env, "ip", source, 30);
   ctx.waitUntil(cleanup(env));
@@ -420,12 +424,32 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       if (!email) badRequest();
       const account = await passwordMatches(env, email, await security(env, email), password);
       if (!account.totp && await trusted(req, env, account.userId, account.revision)) return login(req, env, auth, account.userId, account.revision);
+      if (browser && account.required && account.totp) {
+        const user={id:account.userId,email};
+        const access=await referralAccess(env,user);
+        if (access.role!=="member") return json(await requestStaffCodes(env,user,access,ctx,language,{revision:account.revision}));
+      }
       const kind = account.totp ? "totp" : "email-otp";
       const id = await challenge(env, ctx, kind, email, account.revision, true, language);
       return json({ challenge: kind, challengeId: id });
     }
     case "two-factor/verify": {
       if (!challengeId || !code) badRequest();
+      if (otp && browser) {
+        const row=await attempt(env,{challengeId,staff:true},otp);
+        const account=await security(env,row.email);
+        if (!account?.required || !account.totp) invalid();
+        const user={id:account.userId,email:row.email};
+        const access=await referralAccess(env,user);
+        if (access.role==="member" || row.revision!==await staffContext(env,user.id,access,account.revision)) invalid();
+        const factor=await staffFactor(env,user,code);
+        if (factor.revision!==account.revision) invalid();
+        return issueSession(req,auth,user.id,{staffVerified:true},async sessionId=>{
+          await commit(env,[consume(env,row),factor.consume,
+            await pendingStaffLogin(env,sessionId,user.id,access,factor.revision)]);
+          return true;
+        });
+      }
       const row = await attempt(env, { challengeId }, code);
       const account = await security(env, row.email);
       if (!account || row.revision !== account.revision || !!account.totp !== (row.purpose === "totp")) invalid();

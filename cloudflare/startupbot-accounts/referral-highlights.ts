@@ -133,7 +133,22 @@ async function drawReferralCard(card, l, invite, dir) {
   if (card.amount) {
     write(l.earned,343,936,46,500,"#d1e7ff");
     write(card.amount,453,940,118,750,"#fff");
-  } else write(invite.title,398,940,65,700,"#fff");
+  } else {
+    // Balance the heading on two lines, keeping words and graphemes intact.
+    ctx.font="700 62px system-ui, sans-serif";
+    const title=invite.title;
+    const measure=text=>ctx.measureText(text).width;
+    const cuts=Array.from(new Intl.Segmenter(undefined,{granularity:"word"}).segment(title),
+      part=>part.index).filter(index=>index>0);
+    if (measure(title)<=932 || !cuts.length) write(title,395,932,62,700,"#fff");
+    else {
+      const width=at=>Math.max(measure(title.slice(0,at).trim()),measure(title.slice(at).trim()));
+      const at=cuts.reduce((best,i)=>width(i)<width(best) ? i : best);
+      const size=Math.min(62,Math.floor(62*932/width(at)));
+      write(title.slice(0,at).trim(),353,932,size,700,"#fff");
+      write(title.slice(at).trim(),437,932,size,700,"#fff");
+    }
+  }
   const side=qr.naturalWidth*2;
   ctx.fillStyle="#fff";
   ctx.beginPath(); ctx.roundRect(540-side/2-10,728-side/2-10,side+20,side+20,32); ctx.fill();

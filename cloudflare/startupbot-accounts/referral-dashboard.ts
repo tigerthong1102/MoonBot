@@ -2,6 +2,7 @@ import { directory, pageSize } from "./referral-directory";
 import teamText from "./referral-team.json";
 import { manageKey, manageStaff, referralAccess, referralTotals, member, type Access } from "./referral-access";
 import { Buffer } from "node:buffer";
+import titles from "./referral-titles.json";
 import { invitationQR } from "./invite-qr";
 import { referralAmounts } from "../../shared/friend-invites/currency.mjs";
 import { friendLink, inviteEdition } from "../../shared/friend-invite";
@@ -205,7 +206,7 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
     totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},
     ...(body.code===undefined && {link,notify:!!stats.notices,
       ranking:!!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),invite:{
-      close:strings.close, title:strings.title, intro:strings.intro, shareFailed:strings.shareFailed,
+      close:strings.close, title:titles[id as keyof typeof titles], intro:titles[id as keyof typeof titles], shareFailed:strings.shareFailed,
       email:strings.email,send:strings.send,sending:strings.sending,invalid:strings.invalid,
       accepted:strings.accepted,self:strings.self,failed:strings.failed,limit:strings.limit,signedOut:strings.signedOut,
     }}),

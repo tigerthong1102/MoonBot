@@ -199,3 +199,48 @@ test("temporary or expired workspace cookies do not force an issuer user through
     if (!temporary) assert.deepEqual(await (await request(personal,both)).json(),{ok:true});
   }
 });
+
+test("the short and legacy admin paths share an expiring, tab-bound reload without exposing a cookie to script",async()=>{
+  const {env,write,request,cookie}=await fixture();
+  let count=0;
+  env.REFERRAL_PORTAL.fetch=async req=>{
+    assert.equal(req.url,"https://referrals.internal/staff");
+    if (count>0) assert.equal(req.headers.get("x-staff-session"),"fixture-"+count);
+    return Response.json({proof:"fixture-"+(++count)});
+  };
+  for (const path of ["/admin/ref","/admin/ref/","/admin/referrals/"])
+    assert.equal((await request(path)).status,404);
+  let r=await request(staff,write,{action:"unlock"});
+  for (const path of ["/admin/ref","/admin/referrals/","/admin/ref/"]) {
+    const sealed=r.headers.get("set-cookie");
+    assert.match(sealed,/HttpOnly; SameSite=Strict/);
+    const {handle,proof}=await r.json();
+    assert.ok(handle && !sealed.includes(handle) && !sealed.includes(proof));
+    const headers={...write,cookie:cookie+"; "+sealed.split(";")[0]};
+    assert.deepEqual(await (await request(path,write,{action:"resume",handle})).json(),{ready:false});
+    assert.deepEqual(await (await request(path,headers,{action:"resume",handle:"another"})).json(),{ready:false});
+    r=await request(path,headers,{action:"resume",handle});
+    assert.equal(r.status,200);
+  }
+  assert.equal(count,4);
+});
+
+test("the account shortcut checks the current app identity before linking either dashboard",async()=>{
+  const {env,request,cookie}=await fixture();
+  const headers={origin,cookie,"x-startupbot-web":"1","x-startupbot-connect":"account"};
+  let userId="other";
+  env.REFERRAL_PORTAL.fetch=async req=>req.url.endsWith("/exchange")
+    ? Response.json({sessionId:"issuer",userId,expires:Date.now()+360000})
+    : Response.json({linked:req.headers.has("x-linked-session")});
+  for (const path of ["/admin/ref",personal]) {
+    userId="other";
+    const mismatch=await request(path,headers,{code:"one",verifier:"two"});
+    assert.equal(mismatch.status,409);
+    assert.equal(mismatch.headers.has("set-cookie"),false);
+    userId="member";
+    const matched=await request(path,headers,{code:"one",verifier:"two"});
+    assert.equal(matched.status,200);
+    const both=cookie+"; "+matched.headers.get("set-cookie").split(";")[0];
+    assert.deepEqual(await (await request(path,{cookie:both})).json(),{linked:path!==personal});
+  }
+});

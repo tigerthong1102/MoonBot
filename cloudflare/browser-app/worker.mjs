@@ -165,10 +165,15 @@ const publicPriceGuide=createGuidancePriceStore();
 const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
-  if (path==="/referrals" || path==="/referrals/" || path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
+  if (path==="/referrals" || path==="/referrals/" || path==="/admin/ref" || path.startsWith("/admin/ref/") ||
+      path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
+    if (["/admin/ref","/referrals"].includes(path) && ["start","finish"].includes(url.searchParams.get("connect")) &&
+        request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
+        request.headers.get("accept")?.includes("text/html") && !request.headers.has("authorization") && !request.headers.has("upgrade"))
+      return accountEntry(request,true);
     const result=await referralGateway(request,env);
     if (result?.status===404 && request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
-        (path==="/admin/referrals" || path==="/admin/referrals/") && request.headers.get("accept")?.includes("text/html") &&
+        ["/admin/ref","/admin/ref/","/admin/referrals","/admin/referrals/"].includes(path) && request.headers.get("accept")?.includes("text/html") &&
         !request.headers.has("authorization") && !request.headers.has("upgrade")) return accountEntry(request);
     if (result) return result;
     if ((path!=="/referrals" && path!=="/referrals/") || !["GET","HEAD"].includes(request.method))

@@ -2,7 +2,8 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { accountSession, createAuth } from "../control-plane/src/auth";
 import { errorResponse, HTTPError, json, readBoundedJSON } from "../control-plane/src/http";
 import { digest, generateRandomString } from "../control-plane/src/standalone-crypto";
-import { commit, limit } from "./challenge";
+import { attempt, commit, consume, invalid, limit } from "./challenge";
+import { enterStaff, requestStaffCodes, staffContext } from "./staff-verification";
 import { referralAccess, referralSummary } from "./referral-access";
 import { personalReport, staffReport } from "./referral-dashboard";
 import { portalPage } from "./referral-page";
@@ -42,20 +43,22 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   const {user,session}=identity;
   const actor={id:user.id,email:user.email};
   const access=admin ? await referralAccess(env,user) : null;
-  if (admin && (!access || access.role==="member")) return missing();
+  const denied=admin && (!access || access.role==="member");
   if (req.method==="GET") {
+    if (denied) return missing();
     const protectedAccount=admin || !!await env.DB.prepare("SELECT 1 FROM sb_security WHERE userId=? AND totp IS NOT NULL").bind(user.id).first();
     const showStaff=!admin && (await referralAccess(env,user)).role!=="member";
     return portalPage({id,user:actor,admin,showStaff,linked:!!linked,protectedAccount,lang:req.headers.get("x-edition") ?? "en"});
   }
   const body=await readBoundedJSON(req,2048);
   if (!body || typeof body!=="object" || Array.isArray(body)) return errorResponse(400,"invalid_request");
-  if (!access && body.action==="check")
-    return body.account===user.id ? json({ok:true}) : errorResponse(409,"account_changed");
-  if (!access && linked && body.action==="logout" && body.account===user.id) {
+  if (linked && body.action==="logout" && body.account===user.id) {
     await env.DB.prepare("DELETE FROM session WHERE id=? AND userId=?").bind(session.id,user.id).run();
     return json({ok:true});
   }
+  if (denied) return missing();
+  if (!access && body.action==="check")
+    return body.account===user.id ? json({ok:true}) : errorResponse(409,"account_changed");
   if (!access && body.action==="invite") {
     const {sender,email,lang}=body;
     return sendVerifiedInvite(req,env,ctx,user,{sender,email,lang});
@@ -63,13 +66,25 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   if (!access) return personalReport(env,body,identity);
   const principal=env.STARTUPBOT_REFERRAL_ADMIN_ID!;
   const now=Date.now();
+  const browser={sessionId:session.id,browserId:id};
+  if (body.action==="enter") return json(linked ? await enterStaff(env,user.id,access,browser) : {ready:false});
+  if (body.action==="sendCode") {
+    await limit(env,"staff-send-source",source,12,300000);
+    return json(await requestStaffCodes(env,user,access,ctx,
+      typeof body.lang==="string" ? body.lang : req.headers.get("x-edition") ?? "en",browser));
+  }
   if (body.action==="unlock") {
     await limit(env,"staff-unlock",user.id,6,300000);
     await limit(env,"staff-source",source,20,300000);
+    if (typeof body.otp!=="string" || !/^\d{8}$/.test(body.otp) ||
+        typeof body.challengeId!=="string" || body.challengeId.length!==40) invalid();
+    const row=await attempt(env,{challengeId:body.challengeId,staff:true},body.otp);
+    if (row.email!==user.email) invalid();
     const factor=await staffFactor(env,user,body.code);
+    if (row.revision!==await staffContext(env,user.id,access,factor.revision,browser)) invalid();
     const proof=generateRandomString(48,"a-z","A-Z","0-9");
     const fingerprint=await digest(env,"referral-tab",id,proof);
-    await commit(env,[factor.consume,env.DB.prepare(`INSERT INTO sb_referral_sessions
+    await commit(env,[consume(env,row),factor.consume,env.DB.prepare(`INSERT INTO sb_referral_sessions
       (sessionId,principal,member,delegated,revision,proof,issued,active) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(sessionId) DO UPDATE SET principal=excluded.principal,member=excluded.member,
       delegated=excluded.delegated,revision=excluded.revision,proof=excluded.proof,issued=excluded.issued,active=excluded.active`)
@@ -82,6 +97,13 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   const guard=`sessionId=? AND principal=? AND member=? AND delegated IS ? AND proof=?
     AND issued>? AND active>? AND revision=(SELECT revision FROM sb_security WHERE userId=?)`;
   const params=[session.id,principal,user.id,access.grantId ?? null,key,now-600000,now-180000,user.id];
+  if (body.action==="resume") {
+    // Rotate the proof without resetting the absolute or idle deadline.
+    const next=generateRandomString(48,"a-z","A-Z","0-9");
+    const changed=await env.DB.prepare("UPDATE sb_referral_sessions SET proof=? WHERE "+guard)
+      .bind(await digest(env,"referral-tab",id,next),...params).run();
+    return changed.meta.changes===1 ? json({proof:next}) : json({ready:false});
+  }
   if (body.action==="close") {
     await env.DB.prepare("DELETE FROM sb_referral_sessions WHERE sessionId=? AND proof=?").bind(session.id,key).run();
     return json({ok:true});

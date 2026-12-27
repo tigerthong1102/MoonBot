@@ -222,9 +222,9 @@ grant, workspace login or staff unlock is issued. Signing out from this
 linked view revokes the parent login. Explicit logout also blocks silent
 reconnection on that browser until the next app login or 30 days.
 
-The staff gateway at `/admin/referrals` requires a verified StartupBot web
+The staff gateway at `/admin/ref` (also reachable from older `/admin/referrals` bookmarks) requires a verified StartupBot web
 session for a registered staff account. Authorized staff see Referral overview in their account menu.
-The browser takes them directly to the staff challenge. Other visitors receive 404. Browser navigations show
+The browser links the issuer session to the app and checks that any active workspace belongs to the same account. Other visitors receive 404. Browser navigations show
 only public sign-in and personal links, with no staff metadata. Pin
 the Owner by verified immutable issuer ID in the private account Worker
 secret `STARTUPBOT_REFERRAL_ADMIN_ID` only after confirming the exact
@@ -233,10 +233,18 @@ gateway denies all staff access while the pin is missing. Revoke grants
 and keys before transferring ownership.
 
 Every privileged request checks the browser login, verified company email,
-mandatory MFA, current Owner and the exact role grant. Opening the dashboard
-requires a new authenticator code. The short-lived tab credential expires
+mandatory MFA, current Owner and the exact role grant. At staff password sign-in,
+enter the eight-digit email code and current six-digit authenticator code on one screen
+within two minutes. A freshly verified issuer session may bind one tab within two
+minutes without another code. Other sessions request both codes together before access.
+The personal dashboard at `/referrals` keeps the normal member sign-in flow.
+The short-lived tab credential expires
 after three idle minutes or ten minutes total. Signing out or revoking
-access invalidates it. Background reads cannot extend it.
+access invalidates it. Background reads and reloads cannot extend it.
+Reloading or navigating in the same tab rotates the proof using the tab handle
+and a sealed HttpOnly cookie, bound to the same browser and member. An explicit
+exit closes the grant. The invitation card and the results card both encode
+the signed-in member’s own invitation link. Only the results card includes earnings.
 
 Open **All referrals → Team access**. The Owner and Admins with team access
 can add Admins and Moderators. Only the Owner can remove an Admin.

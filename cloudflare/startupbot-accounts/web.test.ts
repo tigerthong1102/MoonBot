@@ -1,3 +1,4 @@
+import titles from "./referral-titles.json" with {type:"json"};
 import factors from "./referral-factor.json" with {type:"json"};
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
 import { portalPage } from "./referral-page.ts";
@@ -85,7 +86,7 @@ async function fixture(
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
   });
-  if (options.portal!==undefined) window.history.replaceState(null,"",options.portal ? "/admin/referrals":"/referrals");
+  if (options.portal!==undefined) window.history.replaceState(null,"",options.portal ? "/admin/ref":"/referrals");
   const calls: { path: string; body: Record<string, string> }[] = [];
   const usePortal=options.portal;
   window.fetch = (async (
@@ -98,7 +99,7 @@ async function fixture(
     assert.equal(new Headers(options?.headers).has("X-StartupBot-Challenge"), false);
     calls.push({ path: url, body });
     if (usePortal!==undefined) {
-      assert.equal(url,usePortal && body.action!=="logout" ? "/admin/referrals" : "/referrals");
+      assert.equal(url,usePortal ? "/admin/ref" : "/referrals");
       assert.equal(new Headers(options?.headers).get("x-startupbot-session"),"fixture-id");
     }
     const result = await handler(url, body);
@@ -523,11 +524,11 @@ test("My referrals in the account menu uses the app domain without account ident
     const doc=f.window.document;
     const report=()=>doc.querySelector<HTMLAnchorElement>("a.secondary")!;
     assert.equal(report().textContent,labels.en.dashboard);
-    assert.equal(report().href,"https://app.startupbot.ai/referrals");
+    assert.equal(report().href,"https://app.startupbot.ai/referrals?connect=start");
     assert.equal(report().rel,"noreferrer");
     await f.click("Tiếng Việt");
     assert.equal(report().textContent,labels.vi.dashboard);
-    assert.equal(report().href,"https://app.startupbot.ai/referrals?lang=vi");
+    assert.equal(report().href,"https://app.startupbot.ai/referrals?connect=start&lang=vi");
   } finally { await f.close(); }
 });
 
@@ -536,7 +537,7 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
   const f = await fixture((path, body) => {
     if (path === "/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
     if (path === "/api/auth/security") return {data:{hasPassword:true}};
-    assert.equal(path, "/v1/referrals");
+    assert.equal(path, "/referrals");
     assert.equal(body.account,"self");
     assert.equal(body.lang,"vi");
     return {data:{
@@ -545,7 +546,7 @@ test("the personal report shows its own link, masked signups, plan and opt-out",
       rows:[{masked:"•••ng@example.test",joined:1700000000000,plan:"plus",commission:"approved",amountCents:190}],
       rewards:{earnedCents:190,balanceCents:190,minimumCents:20000},
     }};
-  }, "#referrals=vi");
+  }, "#referrals=vi",{portal:false,lang:"vi",protectedAccount:false});
   try {
     const doc = f.window.document;
     assert.equal(doc.querySelector(".ref-link code")?.textContent,link);
@@ -623,7 +624,7 @@ test("leaderboard displays only the current snapshot, expands, refreshes and sto
   const f = await fixture((path, body) => {
     if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"me@example.test"}}};
     if (path==="/api/auth/security") return {data:{hasPassword:true}};
-    assert.equal(path, "/v1/referrals");
+    assert.equal(path, "/referrals");
     assert.equal(body.account, "self");
     if (body.action==="leaders") {
       count++;
@@ -633,7 +634,7 @@ test("leaderboard displays only the current snapshot, expands, refreshes and sto
       }))}};
     }
     return {data:{labels:labels.en,tag:"en",dir:"ltr",ranking:true,totals:{joins:0,visits:0,paid:0},rows:[]}};
-  }, "#referrals=en", {poll(tick,ms) { assert.equal(ms,30000); refresh=tick; }});
+  }, "#referrals=en", {portal:false,poll(tick,ms) { assert.equal(ms,30000); refresh=tick; }});
   try {
     const doc=f.window.document;
     const list=doc.querySelector(".ref-leaders ol")!;
@@ -732,10 +733,22 @@ test("a personal tab clears the former account after session change on "+mode,as
 
 test("staff verification uses every invitation locale and only accepts a six-digit authenticator code",async()=>{
   assert.deepEqual(Object.keys(factors).sort(),editions.map(x=>x.id).sort());
+  assert.deepEqual(Object.keys(titles),editions.map(x=>x.id));
+  assert.equal(titles.vi,"Xây dựng đội ngũ AI cùng StartupBot");
+  assert.equal(titles.en,"Build Your AI Team With StartupBot");
   for (const edition of editions) {
     const id=edition.id as keyof typeof factors;
-    const [instruction,verify,retry,blocked]=factors[id];
+    const [instruction,verify,retry,blocked,mail,factor,subject,message]=factors[id];
+    assert.match(titles[id],/StartupBot/);
+    assert.match(subject,/StartupBot/);
+    assert.doesNotMatch(subject+message,/[<>&\r\n]/);
     const f=await fixture((_,body)=>{
+      if (body.action==="sendCode") {
+        assert.equal(body.lang,id);
+        return {data:{challengeId:"synthetic",expiresIn:120000}};
+      }
+      assert.equal(body.challengeId,"synthetic");
+      assert.equal(body.otp,"12345678");
       assert.equal(body.action,"unlock");
       return {status:body.code==="123456" ? 403 : 429,data:{}};
     },"",{portal:true,lang:id});
@@ -744,11 +757,16 @@ test("staff verification uses every invitation locale and only accepts a six-dig
       assert.equal(doc.documentElement.lang,edition.tag);
       assert.equal(doc.querySelector("section.panel")?.dir,edition.dir);
       assert.ok(doc.body.textContent.includes(instruction));
+      assert.ok(doc.body.textContent.includes(mail));
+      assert.ok(doc.body.textContent.includes(factor));
       assert.ok(doc.body.textContent.includes(edition.strings.close));
       assert.equal(doc.querySelector("button[type=submit]")?.textContent,verify);
       assert.equal(doc.querySelector("input[name=code]")?.getAttribute("pattern"),"[0-9]{6}");
       assert.equal(f.calls.length,0);
-      await f.submit({code:"123456"});
+      assert.equal(doc.querySelector<HTMLInputElement>("input[name=otp]")?.disabled,true);
+      await f.click(edition.strings.send);
+      assert.equal(doc.querySelector("input[name=otp]")?.getAttribute("pattern"),"[0-9]{8}");
+      await f.submit({code:"123456",otp:"12345678"});
       assert.ok(doc.body.textContent.includes(retry));
       await f.submit({code:"123457"});
       assert.ok(doc.body.textContent.includes(blocked));
@@ -762,7 +780,7 @@ test("only owners and admins see search, countries and organization controls",as
     const f=await fixture((path,body)=>{
       if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
       if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
-      if (body.action==="unlock") return {data:{proof:"synthetic"}};
+      if (body.action==="enter") return {data:{proof:"synthetic"}};
       assert.equal(body.account,"self");
       if (body.action==="directory") return {data:{
         role,permissions:role==="mod" ? ["totals"] : Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
@@ -770,11 +788,11 @@ test("only owners and admins see search, countries and organization controls",as
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
         labels:{...labels.en,staff:role==="member" ? undefined : teamText.en},totals:{visits:1,joins:0,paid:0},rows:[],tag:"en",dir:"ltr"}};
-    },"#referrals=en",{portal:role!=="member"});
+    },"#referrals=en",{portal:role!=="member",linked:role!=="member"});
     try {
       if (role!=="member") {
-        assert.equal(f.window.document.querySelector(".referrals"),null);
-        await f.submit({code:"123456"});
+        assert.equal(f.calls[0]?.body.action,"enter");
+        assert.equal(f.window.document.querySelector("input[name=code]"),null);
       }
       const root=f.window.document.body;
       assert.ok(!root.textContent.includes("Personal API"));
@@ -807,13 +825,13 @@ test(`a ${error} response clears the previous staff report and controls`,async()
   const f=await fixture((path,body)=>{
     if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"owner@startupbot.ai"}}};
     if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
-    if (body.action==="unlock") return {data:{proof:"synthetic"}};
+    if (body.action==="enter") return {data:{proof:"synthetic"}};
     if (body.action==="team") return {status,data:{error}};
     return {data:{role:"owner",permissions:Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
       totals:{visits:1,joins:0,mail:0},rows:[]}};
-  },"#referrals=en",{portal:true});
+  },"#referrals=en",{portal:true,linked:true});
   try {
-    await f.submit({code:"123456"});
+    assert.equal(f.calls[0]?.body.action,"enter");
     const root=f.window.document.body;
     const team=root.querySelector(".ref-controls")!;
     team.setAttribute("open","");
@@ -931,6 +949,7 @@ test("the staff account menu shows the overview instead of personal referrals",a
     const doc=f.window.document;
     assert.equal(doc.querySelector("a.secondary"),null);
     assert.equal(doc.querySelector("a.staff-overview")?.textContent,"Referral overview");
+    assert.equal(doc.querySelector<HTMLAnchorElement>("a.staff-overview")?.href,"https://app.startupbot.ai/admin/ref?connect=start");
     assert.ok(!doc.body.textContent.includes(labels.en.dashboard));
     await f.click("Tiếng Việt");
     assert.equal(doc.querySelector("a.staff-overview")?.textContent,"Tổng quan giới thiệu");
@@ -943,13 +962,14 @@ test("the staff account menu shows the overview instead of personal referrals",a
 
 test("a linked staff member can sign out before unlocking the dashboard",async()=>{
   const f=await fixture((path,body)=>{
-    assert.equal(path,"/referrals");
+    if (body.action==="enter") return {data:{ready:false}};
+    assert.equal(path,"/admin/ref");
     assert.deepEqual(body,{action:"logout",account:"self"});
     return {data:{ok:true}};
   },"",{portal:true,linked:true});
   try {
     await f.click("Sign out");
-    assert.equal(f.calls.length,1);
+    assert.equal(f.calls.length,2);
     assert.ok(!f.window.document.body.textContent.includes("owner@startupbot.ai"));
   } finally { await f.close(); }
 });

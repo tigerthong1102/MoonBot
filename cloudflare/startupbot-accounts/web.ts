@@ -330,6 +330,16 @@ body:is([data-view="factor"],[data-view="codes"]) main { margin-block:10px 16px 
 .copy-hint:empty { display:none }
 .staff-overview { color:var(--accent); font-weight:600; padding-block:10px; min-height:44px; justify-self:start }
 .staff-overview::after { content:" ↗" }
+.staff-time { color:var(--accent); font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; margin-inline-start:8px }
+.staff-time.expired { color:var(--danger) }
+.staff-pair input { letter-spacing:.18em; font-variant-numeric:tabular-nums }
+.staff-pair .field>span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px }
+.staff-send { font-size:14px; min-height:44px; width:auto; padding:8px 16px }
+@media (max-width:540px) {
+  body[data-view="staffLogin"] .panel, body[data-view="challengeTotp"] .panel:has(.staff-pair) { padding:16px; gap:12px }
+  .staff-pair { gap:12px }
+  .staff-pair input { min-height:44px; padding-block:10px; font-size:16px }
+}
 .save-check { border:0; padding:0; margin:0; min-width:0 }
 .save-check legend { font-size:var(--content); padding:0; font-weight:600 }
 .save-check .terms input { accent-color:#14804a }
@@ -746,7 +756,9 @@ async function api(path, body, guard = true) {
   if (guard) current(epoch);
   if (portal && data?.error==="account_changed") { exitPortal();throw staleOperation; }
   if (!r.ok) {
-    if (staffConsole && body?.action==="unlock")
+    if (data.error==="mail_unavailable")
+      throw Error(t("We couldn't send the email. Try again in a minute.","Chưa gửi được email. Vui lòng thử lại sau một phút."));
+    if (staffConsole && (body?.action==="unlock" || body?.action==="sendCode"))
       throw Error(portal.prompt.text[r.status===429 ? 3 : 2]);
     if (r.status === 410 && path === "/v1/device/approve") {
       const error = Error(t("This device request expired. Start a new request in StartupBot.", "Yêu cầu thiết bị này đã hết hạn. Hãy tạo yêu cầu mới trong StartupBot."));
@@ -799,7 +811,44 @@ async function api(path, body, guard = true) {
   }
   return data;
 }
-async function signed() {
+let staffUntil=0;
+function overviewURL(staff,language) {
+  const base="https://app.startupbot.ai"+(staff ? "/admin/ref" : "/referrals");
+  return base+"?connect=start"+(language==="en" ? "" : "&lang="+encodeURIComponent(language));
+}
+function staffFields(f,label,factorLabel,until,send) {
+  f.classList.add("staff-pair");
+  const numeric={inputmode:"numeric",dir:"ltr"};
+  const mail=field(f,label,"otp","text",{...numeric,autocomplete:"one-time-code",pattern:"[0-9]{8}",maxlength:"8",placeholder:"00000000"});
+  const row=mail.parentElement.querySelector("span");
+  const clock=el("span","","staff-time");
+  clock.dir="ltr";
+  clock.setAttribute("role","timer");
+  row.append(clock);
+  if (send) row.append(send);
+  const factor=field(f,factorLabel,"code","text",{...numeric,autocomplete:"off",pattern:"[0-9]{6}",maxlength:"6",placeholder:"000000"});
+  function tick() {
+    const submit=f.querySelector("button[type=submit]");
+    const seconds=Math.max(0,Math.ceil((until()-Date.now())/1000));
+    clock.hidden=!until();
+    clock.classList.toggle("expired",!seconds);
+    clock.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    if (send) send.hidden=seconds>0;
+    mail.disabled=factor.disabled=!seconds;
+    if (!seconds) {
+      submit.disabled=true;
+      if (!send) submit.textContent=t("Code expired. Sign in again.","Mã đã hết hạn. Hãy đăng nhập lại.");
+    }
+  }
+  const interval=setInterval(()=>{ if (!f.isConnected) clearInterval(interval); else tick(); },500);
+  return ()=>{
+    tick();
+    f.querySelector("button[type=submit]").disabled=mail.disabled;
+    mail.value=factor.value="";
+    if (!mail.disabled) mail.focus();
+  };
+}
+async function signed(staffVerified=false) {
   const me = await api("/api/auth/get-session");
   if (!me?.user)
     throw Error(
@@ -814,6 +863,11 @@ async function signed() {
   user = me.user;
   security = accountSecurity;
   setup = null;
+  if (security.hasPassword && !webLogin && !deviceCode && !deviceExpired &&
+      ((staffVerified && security.referralStaff && !returnPage) || returnPage==="referrals")) {
+    location.replace(overviewURL(security.referralStaff,referralLocale || lang));
+    return;
+  }
   const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
   if (next === "deviceExpired") deviceExpired = false;
   returnPage = "";
@@ -886,7 +940,10 @@ function render() {
       const r = await api("/api/auth/sign-in/email", d);
       if (r.challenge) {
         challenge = r.challengeId;
-        go(r.challenge === "email-otp" ? "challengeEmail" : "challengeTotp");
+        if (r.challenge==="staff") {
+          staffUntil=Date.now()+r.expiresIn;
+          go("staffLogin");
+        } else go(r.challenge === "email-otp" ? "challengeEmail" : "challengeTotp");
       } else await signed();
     });
     emailField(f);
@@ -1040,6 +1097,20 @@ function render() {
         () => go(signup ? "signup" : "forgot"),
       ],
     ]);
+  } else if (page==="staffLogin") {
+    p.append(el("h2",t("Verify your sign-in","Xác minh đăng nhập")));
+    note(p,t("Enter the code sent to "+email+" and the current code from your authenticator app within 2 minutes.",
+      "Trong 2 phút, nhập mã đã gửi đến "+email+" và mã hiện tại từ ứng dụng xác thực."));
+    const [f,end]=form(t("Verify","Xác minh"),async d=>{
+      if (Date.now()>=staffUntil) return;
+      const result=await api("/api/auth/two-factor/verify",{challengeId:challenge,otp:d.otp,code:d.code});
+      challenge="";
+      await signed(result.staffVerified===true);
+    });
+    const start=staffFields(f,t("Email code","Mã email"),t("Authenticator code","Mã ứng dụng xác thực"),()=>staffUntil);
+    finish(p,f,end);
+    start();
+    links(p,[[t("Back to sign in","Quay lại đăng nhập"),()=>{ challenge="";go("login"); }]]);
   } else if (page === "challengeEmail" || page === "challengeTotp") {
     const isEmail = page === "challengeEmail";
     p.append(
@@ -1151,7 +1222,7 @@ function render() {
     const report=security.referralStaff
       ? el("a",t("Referral overview","Tổng quan giới thiệu"),"staff-overview")
       : el("a",refCopy[language][0],"secondary");
-    report.href="https://app.startupbot.ai/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language));
+    report.href=overviewURL(security.referralStaff,language);
     report.rel="noreferrer";
     p.append(report);
     protection(p);

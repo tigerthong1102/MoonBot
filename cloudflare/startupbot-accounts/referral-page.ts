@@ -13,9 +13,10 @@ type Portal={id:string;user:{id:string;email:string};admin:boolean;showStaff?:bo
 export function portalPage(view:Portal) {
   const edition=editions.find(row=>row.id===view.lang) ?? editions.find(row=>row.id==="en")!;
   const language=edition.id as keyof typeof factors;
-  const prompt=view.admin ? {text:factors[language],title:teams[language].all,
-    close:edition.strings.close,tag:edition.tag,dir:edition.dir} : undefined;
-  const staffLink=view.showStaff && !view.admin ? {path:"/admin/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
+  const prompt=view.admin ? {text:factors[language].slice(0,4),title:teams[language].all,
+    close:edition.strings.close,tag:edition.tag,dir:edition.dir,
+    email:factors[language][4],factor:factors[language][5],send:edition.strings.send} : undefined;
+  const staffLink=view.showStaff && !view.admin ? {path:"/admin/ref"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
   const signOut=view.linked ? logout[language] : undefined;
   const config=JSON.stringify({...view,lang:edition.id,prompt,staffLink,signOut}).replaceAll("<","\\u003c");
   const staff=view.admin ? controlScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
@@ -27,11 +28,17 @@ const portalScript=String.raw`
 const staffConsole=portal.admin;
 const sessionHeaders=()=>({"x-startupbot-session":portal.id,...(staffProof && {"x-staff-session":staffProof})});
 let staffProof="",stopped=false,last=Date.now(),refreshing=false;
+const tabKey="startupbot.referrals.tab."+portal.id;
 function exitPortal(navigate=true) {
   if (stopped) return;
   stopped=true;
   viewEpoch++;
-  if (staffProof) void fetch(location.pathname,{
+  // pagehide also fires on reload and address-bar navigation. Only an
+  // explicit exit revokes the grant. Closing the tab loses its handle.
+  if (navigate && staffConsole) {
+    try { sessionStorage.removeItem(tabKey); } catch {}
+  }
+  if (navigate && staffProof) void fetch(location.pathname,{
     method:"POST",headers:{...sessionHeaders(),"X-StartupBot-Web":"1","Content-Type":"application/json"},
     body:JSON.stringify({action:"close"}),credentials:"same-origin",redirect:"error",keepalive:true
   }).catch(()=>{});
@@ -87,7 +94,7 @@ function monitorPortal() {
   setInterval(revalidate,staffConsole ? 30000 : 60000);
   if (document.hidden) void revalidate();
 }
-function openPortal() {
+async function openPortal() {
   if (portal.staffLink) {
     location.replace(portal.staffLink.path);
     return;
@@ -97,6 +104,22 @@ function openPortal() {
   user=portal.user;
   security={twoFactorEnabled:portal.protectedAccount};
   if (!staffConsole) { monitorPortal(); return go("referrals"); }
+  if (location.pathname!=="/admin/ref") history.replaceState(null,"","/admin/ref"+location.search);
+  let handle;
+  try { handle=sessionStorage.getItem(tabKey); } catch {}
+  if (handle) {
+    try {
+      const resumed=await api("/v1/referrals",{action:"resume",handle});
+      if (resumed.proof) return acceptStaff(resumed);
+      try { sessionStorage.removeItem(tabKey); } catch {}
+    } catch { return exitPortal(); }
+  }
+  if (portal.linked) {
+    try {
+      const result=await api("/v1/referrals",{action:"enter"});
+      if (result.proof) return acceptStaff(result);
+    } catch { return exitPortal(); }
+  }
   go("challengeTotp");
 }
 function renderStaffPrompt(panel) {
@@ -109,14 +132,25 @@ function renderStaffPrompt(panel) {
   subtitle.textContent=user.email;
   panel.dir=dir;
   note(panel,text[0]);
-  const [f,end]=form(text[1],d=>unlock(d.code));
-  field(f,"2FA","code","text",{autocomplete:"one-time-code",inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",dir:"ltr"});
+  let challengeId="",until=0;
+  const [f,end]=form(text[1],async d=>{
+    if (!challengeId || Date.now()>=until) return;
+    acceptStaff(await api("/v1/referrals",{action:"unlock",challengeId,otp:d.otp,code:d.code}));
+  });
+  const send=actionButton(portal.prompt.send,async()=>{
+    const reply=await api("/v1/referrals",{action:"sendCode",lang:portal.lang});
+    challengeId=reply.challengeId;
+    until=Date.now()+reply.expiresIn;
+    reset();
+  },"secondary staff-send");
+  const reset=staffFields(f,portal.prompt.email,portal.prompt.factor,()=>until,send);
   finish(panel,f,end);
+  reset();
   links(panel,[[close,()=>exitPortal()],...(portal.signOut ? [[portal.signOut,signOutLinked]] : [])]);
 }
 async function signOutLinked() {
   try {
-    const response=await fetch("/referrals",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+    const response=await fetch(location.pathname,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
       headers:{"x-startupbot-session":portal.id,"x-startupbot-web":"1","content-type":"application/json"},
       body:JSON.stringify({action:"logout",account:portal.user.id})});
     if (!response.ok) throw Error();
@@ -126,10 +160,13 @@ async function signOutLinked() {
     showError(Error(t("Could not sign out. Try again.","Không thể đăng xuất. Hãy thử lại.")));
   }
 }
-async function unlock(code) {
-  const response=await api("/v1/referrals",{action:"unlock",code});
+function acceptStaff(response) {
   if (!response.proof) throw Error(portal.prompt.text[2]);
   staffProof=response.proof;
+  try {
+    if (response.handle) sessionStorage.setItem(tabKey,response.handle);
+    else sessionStorage.removeItem(tabKey);
+  } catch {}
   last=Date.now();
   monitorPortal();
   go("referrals");

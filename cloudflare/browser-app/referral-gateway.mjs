@@ -6,6 +6,7 @@ const missing=()=>fail(404,"Not found");
 const endpoint="https://referrals.internal";
 
 const linkedCookie="__Host-sb-referrals";
+const tabCookie="__Host-sb-ref-tab";
 // A temporary workspace has no mailbox. A long-lived workspace cookie can
 // also outlive the issuer grant. Only an explicit rejection of that grant
 // permits a handoff, never a timeout, rate limit or unexpected response.
@@ -21,9 +22,10 @@ async function inactiveWorkspace(env,web) {
   return check.status===401;
 }
 
-async function exchange(request,env,jar,ip,workspace) {
+async function exchange(request,env,jar,ip,workspace,explicit=false,staff=false) {
   if (!(await env.LOGIN.limit({key:"ref-link:"+ip})).success) return fail(429,"rate_limited");
-  if (workspace && !await inactiveWorkspace(env,workspace)) return missing();
+  const active=workspace && !await inactiveWorkspace(env,workspace);
+  if (active && !explicit) return missing();
   const data=await readBody(request,256);
   if (!data || typeof data.code!=="string" || typeof data.verifier!=="string") return fail(400,"invalid_request");
   const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/exchange",{
@@ -32,10 +34,11 @@ async function exchange(request,env,jar,ip,workspace) {
   }));
   if (!result.ok) return fail(401,"unauthorized");
   const {userId,sessionId,expires}=await result.json();
+  if (active && workspace.userId!==userId) return fail(409,"account_changed");
   const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000));
   if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
   return jar.set(json({ok:true}),linkedCookie,
-    {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null},seconds);
+    {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null,...(staff && {staff:true})},seconds);
 }
 
 export async function referralGateway(request,env) {
@@ -53,7 +56,7 @@ export async function referralGateway(request,env) {
       headers:{authorization:token,"x-agent-gate":gate,"cf-connecting-ip":ip},redirect:"manual",
     }));
   }
-  if (!["/referrals","/referrals/","/admin/referrals","/admin/referrals/"].includes(url.pathname) ||
+  if (!["/referrals","/referrals/","/admin/ref","/admin/ref/","/admin/referrals","/admin/referrals/"].includes(url.pathname) ||
       request.headers.has("authorization")) return missing();
   if (!post && !["GET","HEAD"].includes(request.method)) return admin ? missing() : fail(405,"Method not allowed");
   if (post && (request.headers.get("origin")!==url.origin || request.headers.get("x-startupbot-web")!=="1" ||
@@ -68,32 +71,51 @@ export async function referralGateway(request,env) {
   if (!admin && !workspace && disconnected && request.method==="HEAD")
     return new Response(null,{headers:{"x-startupbot-referrals":"signed-out","cache-control":"private, no-store"}});
   if (request.headers.has("x-startupbot-connect")) {
-    if (admin || !post || disconnected || request.headers.get("x-startupbot-connect")!=="exchange" ||
+    const mode=request.headers.get("x-startupbot-connect");
+    const explicit=mode==="account";
+    if (!post || (!explicit && (admin || disconnected || mode!=="exchange")) ||
         request.headers.has("x-startupbot-session")) return missing();
-    return exchange(request,env,jar,ip,workspace);
+    return exchange(request,env,jar,ip,workspace,explicit,admin);
   }
   const linked=await jar.get(linkedCookie);
   // A linked view can coexist with the specific inactive or guest workspace
   // that was present at exchange. It cannot shadow a new login in another tab.
   const sameWorkspace=linked && (linked.workspaceId ?? null)===(workspace?.id ?? null);
-  const web=workspace && !(sameWorkspace && await inactiveWorkspace(env,workspace)) ? workspace : null;
+  const staffLink=admin && sameWorkspace && linked.staff && linked.userId===workspace?.userId;
+  const web=workspace && !staffLink && !(sameWorkspace && await inactiveWorkspace(env,workspace)) ? workspace : null;
   const auth=web || (sameWorkspace && linked);
   if (!auth || auth.temporary || !auth.userId || !(web ? auth.token : auth.sessionId) ||
       (post && request.headers.get("x-startupbot-session")!==auth.id)) return unavailable();
-  if (web && !await browserBinding(env,auth)) return unavailable();
+  if ((web || staffLink) && !await browserBinding(env,workspace)) return unavailable();
   if (post && !(await env.MUTATE.limit({key:"referral:"+auth.userId})).success) return fail(429,"rate_limited");
   const data=post ? await readBody(request,2048) : null;
   if (post && !data) return fail(400,"invalid_request");
+  let proof=request.headers.get("x-staff-session") || "";
+  if (admin && data?.action==="resume") {
+    const tab=await jar.get(tabCookie);
+    if (!tab || tab.browser!==auth.id || tab.user!==auth.userId || !tab.handle || data.handle!==tab.handle)
+      return json({ready:false});
+    proof=tab.proof;
+  }
   const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+(admin?"/staff":"/personal"),{
     method:post ? "POST":"GET",redirect:"manual",
     headers:{"content-type":"application/json","cf-connecting-ip":ip,
       ...(web ? {authorization:"Bearer "+auth.token} : {"x-linked-session":auth.sessionId}),
       "x-browser-session":auth.id,"x-browser-user":auth.userId,"x-edition":edition(url.searchParams.get("lang") || "en"),
-      ...(admin && {"x-staff-session":request.headers.get("x-staff-session") || ""})},
+      ...(admin && {"x-staff-session":proof})},
     ...(post && {body:JSON.stringify(data)}),
   }));
-  if ((web && !await browserBinding(env,auth)) || (!admin && result.status===401)) return unavailable();
-  if (!web && !admin && data?.action==="logout" && result.ok) return disconnectReferrals(json({ok:true}));
+  if (((web || staffLink) && !await browserBinding(env,workspace)) || (!admin && result.status===401)) return unavailable();
+  if (admin && result.ok && ["unlock","enter","resume"].includes(data?.action)) {
+    const payload=await result.json();
+    if (!payload?.proof) return json({ready:false});
+    const handle=crypto.randomUUID();
+    // JavaScript retains only a tab handle across reloads. The sealed HttpOnly
+    // cookie cannot authorize a report by itself. D1 owns both time limits.
+    return jar.set(json({proof:payload.proof,handle}),tabCookie,
+      {handle,browser:auth.id,user:auth.userId,proof:payload.proof},600);
+  }
+  if (!web && data?.action==="logout" && result.ok) return disconnectReferrals(json({ok:true}));
   if (request.method==="HEAD") {
     const response=new Response(null,result);
     if (!admin && result.ok) response.headers.set("x-startupbot-referrals","authenticated");

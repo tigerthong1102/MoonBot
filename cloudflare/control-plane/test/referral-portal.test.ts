@@ -7,7 +7,7 @@ import accounts from "../../startupbot-accounts";
 import { portal } from "../../startupbot-accounts/referral-portal";
 import { productionIssuer } from "../../startupbot-accounts/referrals";
 import { createAuth } from "../src/auth";
-import { enrollment } from "../src/standalone-crypto";
+import { enrollment,hashPassword } from "../src/standalone-crypto";
 import { issueSession } from "../src/standalone-session";
 import { HTTPError,errorResponse } from "../src/http";
 
@@ -28,7 +28,11 @@ async function fixture(email="staff@startupbot.ai") {
   ]);
   const response=await issueSession(new Request(productionIssuer),auth,user.id);
   const authorization="Bearer "+response.headers.get("set-auth-token");
-  const gateway={...issuer,STARTUPBOT_REFERRAL_ADMIN_ID:user.id,STARTUPBOT_REFERRAL_AGENT_GATE:"g".repeat(40)};
+  let sent="";
+  const gateway={...issuer,EMAIL:{send:async(message:{text:string})=>{
+    sent=message.text.match(/\b\d{8}\b/)?.[0] ?? "";
+    if (!sent || !message.text.includes("2 minutes")) throw Error("missing staff code or wrong expiration");
+  }} as unknown as Env["EMAIL"],STARTUPBOT_REFERRAL_ADMIN_ID:user.id,STARTUPBOT_REFERRAL_AGENT_GATE:"g".repeat(40)};
   const browser=crypto.randomUUID();
   await waitOnExecutionContext(ctx);
   async function call(route:string,body?:object,proof="",extra:Record<string,string>={}) {
@@ -42,11 +46,19 @@ async function fixture(email="staff@startupbot.ai") {
     finally {await waitOnExecutionContext(context);}
   }
   const cookie=response.headers.get("set-cookie")!.split(";")[0];
-  return {gateway,user,call,otp:createOTP(secret),cookie};
+  async function codes() {
+    const r=await call("staff",{action:"sendCode",lang:"en"});
+    expect(r.status).toBe(200);
+    const data=await r.json<{challengeId:string;expiresIn:number}>();
+    expect(data.expiresIn).toBeGreaterThan(0);
+    expect(data.expiresIn).toBeLessThanOrEqual(120000);
+    return {challengeId:data.challengeId,otp:sent};
+  }
+  return {gateway,user,call,otp:createOTP(secret),cookie,codes,sent:()=>sent};
 }
 
 it("opens a personal report without staff data and requires a new authenticator code even for the Owner",async()=>{
-  const {call,otp,user,gateway}=await fixture();
+  const {call,otp,user,gateway,codes}=await fixture();
   const member=await call("personal");
   expect(member.status).toBe(200);
   expect(await (await call("personal",{action:"check",account:user.id})).json()).toEqual({ok:true});
@@ -59,7 +71,9 @@ it("opens a personal report without staff data and requires a new authenticator 
   expect((await call("staff")).status).toBe(200);
   expect((await call("staff",{action:"directory"})).status).toBe(410);
   expect((await call("staff",{action:"unlock",code:"recovery-code"})).status).toBe(401);
-  const unlock={action:"unlock",code:await otp.totp()};
+  const unlock={action:"unlock",code:await otp.totp(),...await codes()};
+  expect((await call("staff",{...unlock,otp:undefined})).status).toBe(401);
+  expect((await call("staff",unlock,"",{"x-browser-session":crypto.randomUUID()})).status).toBe(401);
   const proof=(await (await call("staff",unlock)).json<{proof:string}>()).proof;
   expect(proof).toHaveLength(48);
   expect((await call("staff",unlock)).status).toBe(401);
@@ -93,20 +107,82 @@ it("does not reveal the staff page to an ordinary or lookalike account",async()=
 });
 
 it("throttles unsuccessful unlocks and requires a new session after a revoked grant",async()=>{
-  const {call,gateway,user,otp}=await fixture();
+  const {call,gateway,user,otp,codes}=await fixture("moderator@startupbot.ai");
   const principal=await fixture("principal@startupbot.ai");
   gateway.STARTUPBOT_REFERRAL_ADMIN_ID=principal.user.id;
   expect((await call("staff")).status).toBe(404);
   const grant=()=>env.DB.prepare("INSERT INTO sb_referral_staff(principal,member,role,granted,grantId,permissions) VALUES(?,?,'mod',1,?,?)")
     .bind(principal.user.id,user.id,crypto.randomUUID(),JSON.stringify(["totals"])).run();
   await grant();
-  const proof=(await (await call("staff",{action:"unlock",code:await otp.totp()})).json<{proof:string}>()).proof;
+  const proof=(await (await call("staff",{action:"unlock",code:await otp.totp(),...await codes()})).json<{proof:string}>()).proof;
   expect((await call("staff",{action:"directory"},proof)).status).toBe(200);
   await env.DB.prepare("DELETE FROM sb_referral_staff WHERE member=?").bind(user.id).run();
   expect((await call("staff",{action:"directory"},proof)).status).toBe(404);
   await grant();
   expect((await call("staff",{action:"directory"},proof)).status).toBe(410);
   for (let i=0;i<6;i++) expect((await call("staff",{action:"unlock",code:"bad"})).status).toBe(i===5?429:401);
+});
+
+it("uses both codes once at password login and opens only the linked admin tab without asking again",async()=>{
+  const {gateway,user,otp,sent}=await fixture("fresh@startupbot.ai");
+  const password="synthetic staff login 583!";
+  await env.DB.prepare("UPDATE sb_security SET password=? WHERE userId=?").bind(await hashPassword(password),user.id).run();
+  const ctx=createExecutionContext();
+  const post=(path:string,body:object,cookie="")=>accounts.fetch(new Request(productionIssuer+path,{
+    method:"POST",headers:{origin:productionIssuer,"content-type":"application/json","x-startupbot-web":"1",
+      "x-inbox-language":"en",cookie},body:JSON.stringify(body),
+  }),gateway,ctx);
+  const login=await post("/api/auth/sign-in/email",{email:user.email,password});
+  expect(login.status).toBe(200);
+  const pending=await login.json<{challengeId:string;challenge:string}>();
+  expect(pending.challenge).toBe("staff");
+  expect(login.headers.has("set-cookie")).toBe(false);
+  const verify="/api/auth/two-factor/verify";
+  const code=await otp.totp();
+  const pair={challengeId:pending.challengeId,code,otp:sent()};
+  expect((await post(verify,{...pair,otp:undefined})).status).toBe(401);
+  expect((await post(verify,{...pair,code:"recovery-code"})).status).toBe(401);
+  const loginResult=await post(verify,pair);
+  expect(loginResult.status).toBe(200);
+  expect(await loginResult.json()).toMatchObject({staffVerified:true});
+  expect((await post(verify,pair)).status).toBe(401);
+  const verifier="ab".repeat(32);
+  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+  const challenge=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  const issued=await post("/account/referrals",{challenge},loginResult.headers.get("set-cookie")!.split(";")[0]);
+  const ticket=await issued.json<{code:string}>();
+  const exchanged=await portal(new Request("https://referrals.internal/exchange",{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:ticket.code,verifier}),
+  }),gateway,ctx);
+  const {sessionId}=await exchanged.json<{sessionId:string}>();
+  const browser=crypto.randomUUID();
+  const open=(action:string,proof="",tab:string=browser)=>portal(new Request("https://referrals.internal/staff",{
+    method:"POST",headers:{"x-linked-session":sessionId,"x-browser-session":tab,"x-browser-user":user.id,
+      "x-staff-session":proof,"content-type":"application/json"},body:JSON.stringify({action,account:user.id}),
+  }),gateway,ctx);
+  expect((await open("directory")).status).toBe(410);
+  const result=await (await open("enter")).json<{proof:string}>();
+  expect(result.proof).toHaveLength(48);
+  expect(await (await open("enter")).json()).toEqual({ready:false});
+  expect((await open("directory",result.proof,crypto.randomUUID())).status).toBe(410);
+  expect(await (await open("directory",result.proof)).json()).toMatchObject({role:"owner"});
+  const time=Date.now(),clock=vi.spyOn(Date,"now");
+  try {
+    clock.mockReturnValue(time+90000);
+    const next=await (await open("resume",result.proof)).json<{proof:string}>();
+    expect(next.proof).toHaveLength(48);
+    expect(next.proof).not.toBe(result.proof);
+    expect((await open("directory",result.proof)).status).toBe(410);
+    expect((await open("directory",next.proof)).status).toBe(200);
+    clock.mockReturnValue(time+181000);
+    expect(await (await open("resume",next.proof)).json()).toEqual({ready:false});
+    expect((await open("directory",next.proof)).status).toBe(410);
+  } finally {clock.mockRestore();}
+  gateway.STARTUPBOT_REFERRAL_ADMIN_ID="disabled";
+  expect((await open("directory",result.proof)).status).toBe(404);
+  expect((await open("logout")).status).toBe(200);
+  expect((await open("enter")).status).toBe(404);
+  await waitOnExecutionContext(ctx);
 });
 
 it("exchanges an issuer login once, checks its browser proof and ends the report on issuer sign-out",async()=>{
@@ -139,7 +215,7 @@ it("exchanges an issuer login once, checks its browser proof and ends the report
       "x-browser-user":user.id,"content-type":"application/json",...extra},body:body && JSON.stringify(body),
   }),gateway,ctx);
   const page=await (await access("personal")).text();
-  expect(page).toContain('"path":"/admin/referrals"');
+  expect(page).toContain('"path":"/admin/ref"');
   expect(page).not.toContain(identity.sessionId);
   expect((await access("personal",{action:"report",account:user.id})).status).toBe(200);
   expect((await access("personal",{action:"directory"})).status).toBe(403);

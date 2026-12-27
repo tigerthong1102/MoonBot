@@ -12,7 +12,9 @@ const denied=()=>errorResponse(401,"unauthorized");
 // cookies. Only the fixed app origin can receive the one-use return fragment.
 export function continueReferrals(req:Request) {
   const locale=inviteEdition(new URL(req.url).searchParams.get("lang")).id;
-  const target="https://app.startupbot.ai/referrals"+(locale==="en" ? "" : "?lang="+encodeURIComponent(locale));
+  const connect=new URL(req.url).searchParams.get("connect");
+  const next=connect==="staff" ? "/admin/ref?connect=finish" : connect==="member" ? "/referrals?connect=finish" : "/referrals";
+  const target="https://app.startupbot.ai"+next+(locale==="en" ? "" : (next.includes("?") ? "&" : "?")+"lang="+encodeURIComponent(locale));
   const nonce=crypto.randomUUID();
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1"><title>StartupBot</title>

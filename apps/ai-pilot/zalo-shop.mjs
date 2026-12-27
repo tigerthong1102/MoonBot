@@ -50,11 +50,15 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const allowed=(owner,bot)=>enabled(owner) && (!configFor(owner).botId || configFor(owner).botId===bot) &&
     !shops.some(c=>(c.owner!==owner || (c.slot ?? "main")!==slot) && c.botId===bot);
   const store=shopStore(ledger,key,clock,slot,books,settings.zaloShop.accountPicker===true), events=shopEvents(store,clock);
+  function stopPrinter(row){
+    const stopped=station(row.data,{action:"posStop",consent:true},clock());
+    for(const order of stopped?.skipped??[])books.handoff(row,order);
+  }
   function admitted(owner) {
     if(!settings.zaloLive || settings.shopActive(owner)) return true;
     const row=store.load(owner);
     if(row?.phase==="active") {
-      station(row.data,{action:"posStop",consent:true},clock());
+      stopPrinter(row);
       row.phase="paused";
       row.data.authority++;
       store.cancelPending(row);
@@ -178,7 +182,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         return {...off(configFor(owner)),localOnly:true};
       }
       delivery.abort(owner);
-      ledger.tx(()=>{row.phase="disconnecting";store.cancelPending(row);store.save(row);});
+      ledger.tx(()=>{stopPrinter(row);row.phase="disconnecting";store.cancelPending(row);store.save(row);});
       await c.verifyIdentity();
       const url=await c.configuredUrl();
       check();
@@ -228,7 +232,10 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         if(transfer || result.changed){
           if(setup)fresh.data.authority++;
           const touched=b.order??result.job?.order??fresh.data.printer?.last?.order;
-          books.handoff(fresh,fresh.data.book.orders.find(o=>o.id===touched));
+          if(result.skipped){
+            for(const order of result.skipped)books.handoff(fresh,order);
+          }else if(b.order || result.job || b.action==="posReceipt" || b.action==="posClaim")
+            books.handoff(fresh,fresh.data.book.orders.find(o=>o.id===touched));
           store.save(fresh);
         }
         return {updated:transfer || result.changed,data:setup?{...view(fresh),...(result.code?{code:result.code}:{})}:transfer?result:{job:result.job}};
@@ -269,7 +276,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="pause" && fresh.phase==="active") {
           delivery.abort(owner);
           fresh.data.authority++;
-          station(fresh.data,{action:"posStop",consent:true},clock());
+          stopPrinter(fresh);
           fresh.phase="paused";
           store.cancelPending(fresh);
           store.save(fresh);

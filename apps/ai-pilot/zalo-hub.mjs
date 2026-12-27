@@ -112,7 +112,10 @@ export function createShop(options) {
     const result=books.report(owner,period,"debts",book);
     for (const a of result.accounts) {
       const pending=a.orders.filter(o=>!o.due);
-      if(pending.length && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book) a.offline=pending;
+      if((pending.length || a.handoffs?.length) && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book){
+        if(pending.length)a.offline=pending;
+        if(a.handoffs?.length)a.offlineHandoffs=true;
+      }
       a.orders=a.orders.filter(o=>o.due);
     }
     if(result.accounts.length===1){

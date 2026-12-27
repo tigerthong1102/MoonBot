@@ -83,11 +83,13 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   }
   function handoff(row,o){
     if(!o || (!o.pos && !o.sale))return;
-    const a=account(row),at=clock();
     const {printState,transfer}=handoffView(o);
-    const receipt={id:o.id,printState,transfer};
+    saveHandoff(account(row),{id:o.id,printState,transfer});
+  }
+  function saveHandoff(a,receipt){
+    const at=clock();
     db.prepare("INSERT OR REPLACE INTO zalo_handoffs(book,bill,at,content) VALUES(?,?,?,?)")
-      .run(a.book,o.id,at,pack(a,["handoff",o.id,at],receipt));
+      .run(a.book,receipt.id,at,pack(a,["handoff",receipt.id,at],receipt));
   }
   function record(row,o,at=clock(),legacy=false,closed=null) {
     handoff(row,o);
@@ -158,8 +160,8 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const records=mode==="summary"?[]:rows(a,p,mode==="debts");
       const closed=mode==="full"?db.prepare("SELECT * FROM zalo_closed WHERE book=? AND at>=? AND at<? ORDER BY at DESC")
         .all(a.book,p.start,p.end).map(c=>({...unpack(a,["shift",c.at],c.payload),time:time(c.at)})):[];
-      const latest=mode==="summary"?[]:db.prepare("SELECT bill,at,content FROM zalo_handoffs WHERE book=? AND at>=? AND at<? ORDER BY at DESC,seq DESC LIMIT 50")
-        .all(a.book,p.start,p.end).map(h=>({...unpack(a,["handoff",h.bill,h.at],h.content),time:time(h.at)}));
+      const latest=mode==="summary"?[]:db.prepare("SELECT seq,bill,at,content FROM zalo_handoffs WHERE book=? AND at>=? AND at<? ORDER BY at DESC,seq DESC LIMIT 50")
+        .all(a.book,p.start,p.end).map(h=>({...unpack(a,["handoff",h.bill,h.at],h.content),time:time(h.at),version:h.seq}));
       return {book:a.book,name:a.name,slot:a.slot,legacy:a.legacy,summary,orders:records,closed,...(latest.length?{handoffs:latest}:{})};
     });
     return {phase:"statement",period:p.key,label:p.label,today:p.today,current:date(p.end-1)===p.today,totals,accounts:result,
@@ -177,6 +179,18 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     const a=accounts(owner).find(x=>x.book===b.book);
     if(!a || b.consent!==true || typeof b.id!=="string" || current(a.slot)?.data.ledgerId===a.book) changed();
     const now=clock(),prev=latest.get(a.book,b.id);
+    const stored=db.prepare("SELECT * FROM zalo_handoffs WHERE book=? AND bill=?").get(a.book,b.id);
+    const receipt=stored?unpack(a,["handoff",b.id,stored.at],stored.content):undefined;
+    if(b.resolution==="checkTransfer" || b.resolution==="checkPrint"){
+      if(!receipt || stored.seq!==b.version || !prev)changed();
+      const isPrint=b.resolution==="checkPrint";
+      const state=isPrint?receipt.printState:receipt.transfer?.state;
+      if(!["changed","unknown","missed"].includes(state) && !(state==="claimed" && now-stored.at>=120000))changed();
+      if(isPrint)receipt.printState="checked";
+      else receipt.transfer.state="checked";
+      saveHandoff(a,receipt);
+      return;
+    }
     if(!prev || prev.seq!==b.version || prev.closed || !prev.carried || windowOf(b.period).end<=now) changed();
     const o=read(a,prev);
     if(o.phase==="done" || o.refunded || b.amount!==paid(o)) changed();
@@ -195,6 +209,12 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     else if(b.resolution==="delivered" && ["shipping","kitchen"].includes(o.phase) && o.total>0 && o.total>=paid(o)) o.phase="done";
     else changed();
     o.manual=true;o.hold=false;
+    if(o.phase==="cancelled" && receipt){
+      if(receipt.transfer)receipt.transfer.state="changed";
+      if(receipt.printState && !["missed","skipped"].includes(receipt.printState))
+        receipt.printState=receipt.printState==="queued"?"skipped":"changed";
+      saveHandoff(a,receipt);
+    }
     if(o.phase==="done")inventory.offlineSale(a,o);
     apply(a,o,prev,now);
   }

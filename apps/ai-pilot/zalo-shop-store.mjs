@@ -203,7 +203,11 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       const book=row.data.book;
       scrubExpired.run(row.endpoint,now);
       const expired=book.orders.filter(o=>!o.contactExpired && contactDeadline(row,o.sender)<=now);
-      const removed=pruneGrants(row,now);
+      let removed=pruneGrants(row,now);
+      if(row.data.counterLink?.until<=now){
+        delete row.data.counterLink;
+        removed=true;
+      }
       if(!expired.length)return removed;
       for(const o of expired)cancelPending(row,o.id);
       const ids=new Set(expired.map(o=>o.id));

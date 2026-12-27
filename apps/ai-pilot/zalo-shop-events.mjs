@@ -12,7 +12,7 @@ const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chu
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
 const route=(sender,chat)=>JSON.stringify([sender,chat]);
 const bad=()=>{throw new Fault(409,"shop_changed");};
-const matches=(person,event)=>person.sender===event.senderId && person.chat===event.conversationId;
+const matches=(person,event)=>!!person && person.sender===event.senderId && person.chat===event.conversationId;
 
 export function shopEvents(store,clock,desk=false) {
   function emit(row,o,start,prompt) {

@@ -1,3 +1,4 @@
+import {admitCustomer} from "../../apps/ai-pilot/zalo-shop-consent.mjs";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 import {allowedAction} from "../../apps/ai-pilot/zalo-edge/store.mjs";
@@ -78,7 +79,8 @@ it("ignores earlier, cancelled and held orders and never retries after a station
   expect(reconcileHandoff(data,check,50)).toBeUndefined();
   expect(reconcileHandoff(data,check,120013)).toBe(true);
   expect(station(data,claim,920000).job).toBeUndefined();
-  expect(printerStatus(data,920001).uncertain).toEqual(["DH004"]);
+  expect(orders[4].pos.state).toBe("missed");
+  expect(printerStatus(data,920001).uncertain).toEqual([]);
   expect(station(data,claim,43200011)).toBeUndefined();
 });
 it("sends a Vietnamese or English slip to the chosen installed printer only",async()=>{
@@ -180,12 +182,20 @@ it.each([true,false])("transfers from a separate API with confirmed destination 
   expect(kv.has("retail/v1/kiotviet")).toBe(false);
   await send("disconnect",{});
   const {accounts}=await fixture.command("report");
+  const a=(await fixture.command("statement")).accounts[0];
+  const cancelled=await fixture.command("reconcileOffline",{book:a.book,version:a.offline[0].version,id:"DH001",amount:0,consent:true,resolution:"cancel"});
+  const h=cancelled.accounts[0].handoffs[0];
+  expect(h.transfer.state).toBe("changed");
+  const review={book:a.book,id:h.id,version:h.version,consent:true,resolution:"checkTransfer"};
+  expect((await fixture.command("reconcileOffline",review)).accounts[0].handoffs[0].transfer.state).toBe("checked");
+  await expect(fixture.command("reconcileOffline",review)).rejects.toThrow("shop_changed");
   expect(accounts[0].handoffs[0].transfer).toMatchObject({provider:"kiotviet",state:timeout?"unknown":"submitted",destination:{store:"cua-hang",branch:5}});
 });
 it("requires the paired operator and queues a Zalo print instruction only once",async()=>{
   await setup();
   await send("posStart",{proof,automatic:false});
   const {code}=await send("cashierInvite",{});
+  await new Promise(r=>setTimeout(r,5));
   expect(code).toMatch(/^\/ken-in /);
   await fixture.hook(fixture.rawEvent("owner",code));
   await vi.waitFor(()=>expect(fixture.bot.sent.some(m=>/Nhập \d{6}/.test(m.text))).toBe(true));
@@ -300,4 +310,75 @@ it("renews only with the approved station proof and expires an abandoned station
   station(data,{action:"posClaim",proof},10*day);
   expect(data.printer.until).toBe(40*day);
   expect(station(data,{action:"posClaim",proof},40*day)).toBeUndefined();
+});
+
+it("keeps never-dispatched jobs distinct from uncertain prints and requires owner review for a marked reprint",()=>{
+  const o=structuredClone(order), data={book:{orders:[o]}};
+  station(data,{action:"posStart",consent:true,proof},10);
+  prepareReceipt(data,o,21,20,21);
+  const now=16*60000;
+  expect(station(data,{action:"posClaim",proof},now).job).toBeUndefined();
+  expect(o.pos.state).toBe("missed");
+  const ask=copy=>station(data,{action:"posPrint",order:o.id,copy,consent:true},now+1);
+  expect(ask(true).changed).toBe(false);
+  expect(ask(false).changed).toBe(true);
+  const {job}=station(data,{action:"posClaim",proof},now+2);
+  expect(job.copy).toBeUndefined();
+  station(data,{action:"posReceipt",proof,job:job.id,result:"submitted"},now+3);
+  o.items[0].count=1;o.total=45000;
+  expect(ask(false).changed).toBe(false);
+  expect(ask(true).changed).toBe(false);
+  expect(reconcileHandoff(data,{order:o.id,kind:"print",consent:true},now+4)).toBe(true);
+  expect(ask(false).changed).toBe(false);
+  expect(ask(true).changed).toBe(true);
+  expect(ask(true).changed).toBe(false);
+  const replacement=station(data,{action:"posClaim",proof},now+5).job;
+  expect(replacement).toMatchObject({total:45000,copy:true});
+  expect(receipt(replacement,58,"vi")).toContain("BẢN IN LẠI");
+  expect(station(data,{action:"posClaim",proof},now+6).job).toBeUndefined();
+});
+
+it("revokes a paired operator on opt-out and drops an expired unconfirmed invitation",async()=>{
+  await setup();
+  const {code}=await send("cashierInvite",{});
+  await new Promise(r=>setTimeout(r,5));
+  await fixture.hook(fixture.rawEvent("owner",code));
+  await vi.waitFor(()=>expect(fixture.bot.sent.some(m=>/Nhập \d{6}/.test(m.text))).toBe(true));
+  const pin=fixture.bot.sent.find(m=>/Nhập \d{6}/.test(m.text)).text.match(/\d{6}/)[0];
+  expect((await send("cashierPair",{candidate:pin})).cashier.paired).toBe(true);
+  const stop=await fixture.hook(fixture.rawEvent("owner","Dừng bot"));
+  expect(stop.status).toBe(200);
+  expect((await sync()).cashier).toBeUndefined();
+  await send("cashierInvite",{});
+  expect((await sync()).cashier?.paired).toBe(false);
+  const after=Date.now()+301000;
+  fixture.f.settings.zaloShop.clock=()=>after;
+  await fixture.f.reopen();
+  expect((await sync()).cashier).toBeUndefined();
+});
+
+it("writes every skipped slip to the ledger on a remote stop",async()=>{
+  await setup();
+  await send("posStart",{proof});
+  for(const [id,seq] of [["first",1],["second",2]]){
+    await fixture.hook(fixture.event(id,"2 cơm gà tự lấy"));
+    await fixture.hook(fixture.event(id,"Chốt DH00"+seq+"-1"));
+  }
+  expect((await sync()).printer.waiting).toBe(2);
+  await send("posStop",{});
+  await fixture.f.reopen();
+  const rows=(await fixture.command("report")).accounts[0].handoffs;
+  expect(rows.map(h=>h.printState)).toEqual(["skipped","skipped"]);
+});
+
+it("honours withdrawal with a full consent directory even without an existing customer entry",()=>{
+  const noop=()=>{};
+  const store={save:vi.fn(),favorites:{forget:vi.fn()},scrubSuggestions:noop,inbox:{forget:vi.fn()},cancelCustomer:vi.fn()};
+  const row={endpoint:"synthetic",data:{grants:Object.fromEntries(Array.from({length:5000},(_,i)=>[i,{expires:100000}])),
+    book:{orders:[],notes:[]}}};
+  expect(admitCustomer(store,row,{text:"Dừng bot",timestamp:20,conversationId:"room"},"customer","dung bot",21,true,21)).toBe(false);
+  expect(store.save).toHaveBeenCalledWith(row);
+  expect(store.inbox.forget).toHaveBeenCalledWith(row,"customer");
+  expect(store.cancelCustomer).toHaveBeenCalledWith(row,"room");
+  expect(Object.keys(row.data.grants)).toHaveLength(5000);
 });

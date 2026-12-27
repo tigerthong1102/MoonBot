@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Printer, RefreshCw, Store, ReceiptText, X } from "lucide-react";
+import { Copy, Plus, Printer, RefreshCw, Store, ReceiptText, X } from "lucide-react";
 import { activeLocale, t } from "@/lib/i18n";
 import { businessRequest, type AppKey, type Catalog, type Counter, type Inventory, type Proof, type Provider } from "@/lib/business-client";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
@@ -88,7 +88,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
   }
   async function refresh(thread=s?.thread){
     const list=await api<Inventory>("list");
-    const source=list.sources.find(x=>x.thread===thread)??list.sources[0];
+    const source=list.sources.find(x=>x.thread===thread)??list.sources.find(x=>!x.inboxOnly)??list.sources[0];
     setData(list);
     if(!list.links.some(l=>l.provider===provider) && panel==="pos" && list.links[0])setProvider(list.links[0].provider);
     setCatalog(undefined);setProof(undefined);setOrder("");setBranch(0);
@@ -113,6 +113,31 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
     return ()=>c.abort();
   },[]);
   useEffect(()=>{
+    if(!web)return;
+    let sequence=0;
+    const recheck=async()=>{
+      const epoch=++sequence;
+      const container=ref.current;
+      if(!container)return;
+      container.inert=true;container.style.visibility="hidden";
+      if(document.hidden)return;
+      const expected=binding.current;
+      try{
+        const next=await api<{binding:string}>("identity");
+        if(epoch!==sequence)return;
+        if(!expected || next.binding!==expected || binding.current!==expected){close();return;}
+        container.inert=false;container.style.visibility="";
+      }catch{if(epoch===sequence)close();}
+    };
+    document.addEventListener("visibilitychange",recheck);
+    window.addEventListener("pageshow",recheck);
+    return ()=>{
+      sequence++;
+      document.removeEventListener("visibilitychange",recheck);
+      window.removeEventListener("pageshow",recheck);
+    };
+  },[web,close]);
+  useEffect(()=>{
     if(!s || !ready || !["printer","pos"].includes(panel))return;
     const timer=setInterval(()=>{
       if(working.current || document.hidden || proof)return;
@@ -128,7 +153,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
       const next=await api<Counter & {cancelled?:boolean}>(action,{...scope,...extra,consent:true});
       if(next.cancelled)return;
       setShop(next);setCode(next.code??"");setPin("");
-      setNotice(action==="cashierPair" && !next.cashier?.paired?tr("Mã chưa đúng hoặc đã hết hạn.","Incorrect or expired code."):tr("Đã cập nhật.","Updated."));
+      setNotice(action==="posPrint"?tr("Đã xếp in. Kiểm tra trạng thái tại quầy.","Queued. Check status at the counter."):action==="cashierPair" && !next.cashier?.paired?tr("Mã chưa đúng hoặc đã hết hạn.","Incorrect or expired code."):tr("Đã cập nhật.","Updated."));
     });
   }
   const openCatalog=async()=>{
@@ -149,7 +174,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
   }
   const printer=s?.printer;
   const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
-  const printable=s?.orders.filter(o=>!o.printState && !o.hold && !o.paymentReview && ["kitchen","shipping"].includes(o.phase))??[];
+  const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
   const selection=(items:Counter["orders"])=><label>{tr("Đơn hàng","Order")}
     <select className={field} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
       <option value="">{tr("Chọn đơn","Choose an order")}</option>
@@ -158,7 +183,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
     className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
     <div className="ui-modal flex max-h-[90dvh] w-full max-w-lg flex-col gap-3 p-4 text-base text-ink [overflow-wrap:anywhere]">
       <div className="flex items-center gap-2">
-        <h2 id="counter-title" className="min-w-0 flex-1 font-semibold">{title(panel)} {tr("(Thử nghiệm)","(Beta)")}</h2>
+        <h2 id="counter-title" className="min-w-0 flex-1 font-semibold">{title(panel)} <span className="inline-block font-normal text-ink-secondary">{tr("(Thử nghiệm)","(Beta)")}</span></h2>
         <button type="button" className={button} aria-label={tr("Làm mới","Refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
         <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
       </div>
@@ -166,7 +191,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
       {ready && <fieldset disabled={busy} className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto px-1 pb-3">
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{tr("Nhận đơn từ","Order source")}
           <select className={field} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
-            {data.sources.map(a=><option value={a.thread} key={a.thread}>Zalo · {a.name} · {a.slot}</option>)}</select></label>:
+            {data.sources.map((a,i)=><option value={a.thread} key={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</select></label>:
           <p>{tr("Kết nối Zalo trong danh sách ứng dụng để nhận đơn.","Connect Zalo under Apps to receive orders.")}</p>)}
         {s && !s.automatic && <p>{tr("Thêm bảng giá và bật nhận đơn trong Zalo trước.","Add a price list and enable ordering in Zalo first.")}</p>}
         {panel==="printer" ? <>
@@ -176,6 +201,12 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
             {printer.last && <p>{printer.last.order} · {printer.last.state==="submitted"?tr("Đã gửi tới máy in","Sent to printer"):tr("Kiểm tra tại quầy","Check at the counter")}</p>}
             <button type="button" className={button} onClick={()=>command("posMode",{automatic:!printer.automatic})}>
               {printer.automatic?tr("Tắt tự in đơn mới","Turn off automatic printing"):tr("Bật tự in khi khách chốt","Auto-print confirmed orders")}</button>
+            {printable.some(o=>o.printState==="missed") && <p>{tr("Phiếu quá 15 phút chưa được gửi. Chọn đơn cần in bên dưới.","Slips older than 15 minutes were not sent. Select an order below.")}</p>}
+            {s?.orders.filter(o=>o.printState==="checked" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase)).map(o=>
+              <details key={o.id}><summary className="min-h-12 cursor-pointer">{tr("In lại ","Reprint ")}{o.id} · {money(o.total)}</summary>
+                <p>{tr("Chỉ in nếu đã kiểm tra tại quầy. Bản mới được đánh dấu để bếp không làm thêm.","Check at the counter first. The new slip will be marked as a reprint.")}</p>
+                <button className={button} onClick={()=>command("posPrint",{order:o.id,copy:true})}>{tr("Đã kiểm tra, in lại ","Checked, reprint ")}{o.id}</button>
+              </details>)}
             {printable.length>0 && <>{selection(printable)}<button className={button} disabled={!order || !printable.some(o=>o.id===order)} onClick={()=>command("posPrint",{order})}>{tr("In phiếu","Print slip")}</button></>}
             <button className={button} onClick={()=>command("posStop")}>{tr("Ngắt máy in và bỏ các phiếu chờ","Disconnect printer and discard queued slips")}</button></>:
             web?<p>{tr("Mở Máy in trong ứng dụng máy tính để ghép lần đầu.","Open Printer on the desktop app to pair it first.")}</p>:
@@ -197,7 +228,11 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
               <button className={button} onClick={()=>command("cashierForget")}>{tr("Gỡ quyền in từ Zalo","Remove Zalo printing access")}</button></>:
               s.cashier?.challenge?<><label>{tr("Mã 6 số nhận từ bot","Six-digit code from the bot")}<input className={field} inputMode="numeric" maxLength={6} value={pin} onChange={e=>setPin(e.target.value)}/></label>
                 <button className={button} disabled={!/^\d{6}$/.test(pin)} onClick={()=>command("cashierPair",{candidate:pin})}>{tr("Xác nhận","Confirm")}</button></>:
-              code?<p>{tr("Nhắn riêng dòng này cho bot trong 5 phút. Không chia sẻ mã.","Send this privately to the bot within five minutes. Keep it secret.")} <code className="select-all">{code}</code></p>:
+              code?<p>{tr("Nhắn riêng dòng này cho bot trong 5 phút. Không chia sẻ mã.","Send this privately to the bot within five minutes. Keep it secret.")} <code className="select-all">{code}</code>
+                <button type="button" className={button} aria-label={tr("Sao chép lệnh ghép","Copy pairing command")} onClick={async()=>{
+                  try{await navigator.clipboard.writeText(code);setNotice(tr("Đã sao chép. Dán vào tin nhắn riêng với bot.","Copied. Paste in a private message to the bot."));}
+                  catch{setNotice(tr("Chọn dòng lệnh để sao chép.","Select the command to copy it."));}
+                }}><Copy size={18}/></button></p>:
               <button className={button} onClick={()=>command("cashierInvite")}>{tr("Ghép tài khoản của tôi","Pair my account")}</button>}
           </details>}
         </>:null}
@@ -209,8 +244,8 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
           {!link?<button className={button} onClick={()=>setPanel(provider)}>{t("connectors.action.connect")} {title(provider)}</button>:<>
             <p>{title(provider)} · {link.store}</p>
             {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{tr("Tải chi nhánh và bảng giá","Load branches and prices")}</button>:<>
-              <label>{tr("Chi nhánh nhận đơn","Receiving branch")}<select className={field} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
-                <option value={0}>{tr("Chọn chi nhánh","Choose a branch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</select></label>
+              {provider==="kiotviet"?<label>{tr("Chi nhánh nhận đơn","Receiving branch")}<select className={field} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
+                <option value={0}>{tr("Chọn chi nhánh","Choose a branch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</select></label>:<p>{tr("Chuyển vào gian hàng Sapo Web. Kiểm tra kho xử lý trên Sapo.","Orders go to the Sapo Web store. Check the fulfillment location in Sapo.")}</p>}
               {eligible.length?<>{selection(eligible)}
                 <button className={button} disabled={!branch || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{tr("Xem trước đơn","Preview order")}</button></>:
                 <p>{tr("Chỉ chuyển đơn tự lấy mới chốt, chưa thu tiền.","Only newly confirmed, unpaid pickup orders are eligible.")}</p>}
@@ -226,7 +261,7 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
           </>}
           {s?.orders.filter(o=>o.transfer).map(o=>{
             const l=o.transfer!,d=l.destination;
-            return <div key={o.id}>{o.id} · {title(l.provider)} · {d?.store} / {d?.name} #{d?.branch}
+            return <div key={o.id}>{o.id} · {title(l.provider)} · {d?.store}{l.provider==="kiotviet" && d?" / "+d.name+" #"+d.branch:""}
               {l.remote && <strong> · #{l.remote}</strong>}
               {l.state==="checked"?tr(" · Đã đối chiếu"," · Checked"):l.state==="submitted"?tr(" · Đã chuyển"," · Submitted"):
                 <><p>{l.state==="changed"?tr("Đơn đã đổi. Sửa bản bên nhận trước khi tiếp tục.","Order changed. Update the destination first."):
@@ -240,8 +275,8 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
               "Use your store credentials. Allow catalog and branch access. Add order creation only if using POS.")}</p>
             <label>{provider==="kiotviet"?tr("Tên gian hàng KiotViet","KiotViet retailer"):tr("Tên trước .mysapo.net","Store name before .mysapo.net")}
               <input className={field} required name="store" spellCheck={false} autoCapitalize="none" maxLength={63}/></label>
-            <label>{provider==="kiotviet"?"Client ID":tr("Khóa API","API key")}<input required className={field} name="key" type="password" autoComplete="new-password" maxLength={256}/></label>
-            <label>{provider==="kiotviet"?"Client Secret":tr("Mã bí mật","API secret")}<input required className={field} name="secret" type="password" autoComplete="new-password" maxLength={512}/></label>
+            <label>{provider==="kiotviet"?tr("Mã ứng dụng","Client ID"):tr("Khóa API","API key")}<input required className={field} name="key" type="password" autoComplete="new-password" maxLength={256}/></label>
+            <label>{provider==="kiotviet"?tr("Mã bí mật của ứng dụng","Client Secret"):tr("Mã bí mật","API secret")}<input required className={field} name="secret" type="password" autoComplete="new-password" maxLength={512}/></label>
             <p>{tr("Đồng ý lưu khóa đã mã hóa để đồng bộ các thiết bị của bạn. Chưa có đơn nào được gửi.",
               "Store encrypted credentials to sync your devices. No orders will be sent on connection.")}</p>
             <button type="submit" className={button}>{tr("Đồng ý kết nối","Agree and connect")}</button>
@@ -251,9 +286,9 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
             {catalog && <details open><summary>{catalog.products.length} {tr("mặt hàng","items")}</summary>
               {catalog.products.slice(0,50).map(p=><p key={p.code}>{p.name} · {p.code} · {money(p.price)}</p>)}
               {catalog.products.length>50 && <p>{tr("Hiện 50 mặt hàng đầu.","Showing the first 50 items.")}</p>}</details>}
-            {s?.automatic && <><label>{tr("Cập nhật giá cho","Update prices for")}<select className={field} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
-              {data.sources.map(a=><option key={a.thread} value={a.thread}>Zalo · {a.name} · {a.slot}</option>)}</select></label>
-              <button className={button} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{tr("So sánh giá","Compare prices")}</button></>}
+            {s && <><label>{tr("Cập nhật giá cho","Update prices for")}<select className={field} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
+              {data.sources.map((a,i)=><option key={a.thread} value={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</select></label>
+              <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{tr("So sánh giá","Compare prices")}</button></>}
             {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}
               <button className={button} onClick={()=>void run(async()=>{
                 await api("applyPrices",{...destination,token:proof.token,consent:true});await refresh();setNotice(tr("Đã cập nhật giá, giữ nguyên tồn kho.","Prices updated. Stock unchanged."));

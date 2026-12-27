@@ -4,7 +4,7 @@ function label(text){
   if(typeof text!=="string" || !text.trim() || text.length>128 || /[\p{Cc}\p{Cf}]/u.test(text))throw Error("invalid_label");
   return escape(text);
 }
-export function receipt({order,items,fee,total,pickup,paid=0,test=false},width,lang){
+export function receipt({order,items,fee,total,pickup,paid=0,test=false,copy=false},width,lang){
   if(![58,80].includes(width)||!Array.isArray(items)||!items.length||items.length>50||
     !/^DH[0-9]{3,12}$/.test(order)||!amount(fee)||!amount(total)||total===0||typeof pickup!=="boolean"||(pickup && fee))throw Error("invalid_bill");
   const en=lang==="en",n=v=>v.toLocaleString(en?"en-US":"vi-VN",{maximumFractionDigits:3});
@@ -23,6 +23,7 @@ export function receipt({order,items,fee,total,pickup,paid=0,test=false},width,l
 h1{font-size:12pt;text-align:center}.row{display:flex;justify-content:space-between;gap:2mm;border-bottom:1px dashed;margin-bottom:2mm;padding-bottom:1mm}
 b{flex-shrink:0;max-width:60%}</style>
 <h1>${test?(en?"PRINT TEST":"IN THỬ"):(en?"Order":"Phiếu đặt hàng")+" "+order}</h1>
+${copy&&!test?"<h1>"+(en?"REPRINT · DO NOT DUPLICATE ORDER":"BẢN IN LẠI · KHÔNG LÀM THÊM")+"</h1>":""}
 <p>${pickup?(en?"Pickup":"Tự lấy"):(en?"Delivery":"Giao hàng")}</p>${test?(en?"No order or payment":"Không có đơn hoặc thanh toán"):rows.join("")}
 ${fee?"<div class='row'>"+(en?"Delivery fee":"Phí giao")+"<b>"+n(fee)+"</b></div>":""}
 <div style="display:${test?"none":"block"}"><div class="row">${en?"Total":"Tổng cộng"}<b>${n(total)} ₫</b></div>

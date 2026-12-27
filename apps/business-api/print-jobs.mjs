@@ -8,6 +8,7 @@ const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !
 const snapshot=o=>hash(JSON.stringify([sale(o),o.phase==="cancelled"]));
 function status(o,job){
   if(!job)return;
+  if(job.state==="queued" && o.phase==="cancelled")return "skipped";
   if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
   return job.state;
 }
@@ -30,15 +31,20 @@ export function prepareReceipt(data,o,now,timestamp,receivedAt){
     ![timestamp,receivedAt].every(t=>Number.isSafeInteger(t)&&t>=(p.autoSince??p.at)+1&&t<p.until))return;
   o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued"};
 }
-export function manualPrint(data,id,now){
+export function manualPrint(data,id,now,copy=false){
   const p=data.printer,o=data.book.orders.find(o=>o.id===id);
-  if(!p || p.until<=now || !o || !ready(o) || o.pos)return false;
-  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued"};
+  if(!p || p.until<=now || !o || !ready(o))return false;
+  const previous=o.pos;
+  if(copy){
+    // Only an owner who has just reconciled the same version can replace a slip.
+    if(status(o,previous)!=="checked")return false;
+  }else if(previous && !["missed","skipped"].includes(previous.state))return false;
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",copy:copy || !!previous?.copy};
   return true;
 }
 export function station(data,cmd,now){
   const p=data.printer;
-  if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now)};
+  if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now,cmd.copy===true)};
   if(cmd.action==="posMode"){
     if(!p || p.until<=now || cmd.consent!==true || typeof cmd.automatic!=="boolean")return;
     p.automatic=cmd.automatic;p.autoSince=now;
@@ -46,11 +52,12 @@ export function station(data,cmd,now){
   }
   if(cmd.action==="posStop"){
     if(!p || cmd.consent!==true || (cmd.proof!==undefined && (!valid(cmd.proof)||hash(cmd.proof)!==p.proof)))return;
+    const skipped=[];
     for(const o of data.book.orders){
-      if(o.pos?.station===p.id && o.pos.state==="queued")o.pos.state="skipped";
+      if(o.pos?.state==="queued"){o.pos.state="skipped";skipped.push(o);}
     }
     p.until=0;delete p.proof;
-    return {changed:true};
+    return {changed:true,skipped};
   }
   if(!valid(cmd.proof))return;
   if(cmd.action==="posStart"){
@@ -76,13 +83,13 @@ export function station(data,cmd,now){
   const o=queued.sort((a,b)=>a.pos.queued-b.pos.queued)[0];
   if(!o)return {changed:!!renewed};
   if(now-o.pos.queued>900000){
-    o.pos.state="unknown";
-    p.last={state:"unknown",order:o.id,at:now};
+    o.pos.state="missed";
+    p.last={state:"missed",order:o.id,at:now};
     return {changed:true};
   }
   o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);
   p.last={state:"claimed",order:o.id,at:now};
-  return {changed:true,job:{...sale(o),id:o.pos.id,paid:(o.paid??0)+(o.settled??0)}};
+  return {changed:true,job:{...sale(o),id:o.pos.id,...(o.pos.copy?{copy:true}:{}),paid:(o.paid??0)+(o.settled??0)}};
 }
 
 function sale(o){

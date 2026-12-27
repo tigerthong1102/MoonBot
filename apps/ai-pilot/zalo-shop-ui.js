@@ -128,13 +128,14 @@ function ticket(list,o,data,request,files,requestedRole) {
   if (o.phase==="done") node(card,"p",balance?tr("Chờ đối soát ","Awaiting reconciliation ")+money(balance):tr("Đã thu đủ","Paid in full"));
   const controls=node(card,"div","","controls");
   const options=node(card,"div",undefined,"zalo-ticket-options");
-  if(o.printState){
+  if(o.printState && !["skipped","missed"].includes(o.printState)){
     const sent=o.printState==="submitted",queued=o.printState==="queued",checked=o.printState==="checked";
     node(card,"small",sent?tr("Đã gửi tới máy in","Sent to printer"):queued?tr("Đang chờ in","Queued for printing"):
-      checked?tr("Đã kiểm tra phiếu","Slip checked"):o.printState==="skipped"?tr("Đã bỏ in","Printing skipped"):
+      checked?tr("Đã kiểm tra phiếu","Slip checked"):
       tr("Kiểm tra phiếu tại quầy","Check slip at counter"),sent||queued||checked?"quiet":"danger");
   }else if(data.printer?.enabled && data.phase==="active" && data.canManage!==false &&
     !o.hold && !o.paymentReview && !o.sample && ["kitchen","shipping","done"].includes(o.phase)){
+    if(o.printState==="missed")node(card,"small",tr("Phiếu chờ quá lâu, chưa in.","Queue expired. Not printed."),"danger");
     actionIcon(button(options,tr("In phiếu","Print slip"),()=>act("posPrint",{order:o.id,consent:true})),"print",o.id);
   }
   if(data.phase==="active")editTicket(head,options,o,data,act,{group,node,field,button});

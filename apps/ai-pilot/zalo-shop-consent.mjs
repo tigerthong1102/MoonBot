@@ -63,9 +63,11 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     }
   }
   if(grant && e.timestamp<grant.eventTime && !tied && !refuse)return false;
-  if(!grant && Object.keys(grants).length>=5000)return false;
+  const full=!grant && Object.keys(grants).length>=5000;
+  if(full && !refuse)return false;
   if(refuse) {
-    grants[key]={state:"stopped",at:now,eventTime:Math.max(e.timestamp,grant?.eventTime??0),expires:now+lifetime};
+    // Never let the admission cap prevent revoking an operator or scrubbing contact data.
+    if(!full)grants[key]={state:"stopped",at:now,eventTime:Math.max(e.timestamp,grant?.eventTime??0),expires:now+lifetime};
     store.cancelCustomer(row,e.conversationId);
     store.inbox.forget(row,customer);
     const orders=row.data.book.orders.filter(o=>o.sender===customer);

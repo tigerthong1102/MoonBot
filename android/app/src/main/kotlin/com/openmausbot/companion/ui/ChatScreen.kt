@@ -1561,10 +1561,11 @@ private fun Composer(
                 )
             }
         }
-        queuedSends.forEach { queued ->
+        queuedSends.forEachIndexed { index, queued ->
             QueuedSendRow(
                 send = queued,
-                onSteer = onSteer?.let { steer -> { steer(queued.queueId) } },
+                queueSize = queuedSends.size,
+                onSteer = if (index == 0 && onSteer != null) ({ onSteer(queued.queueId) }) else null,
                 steering = steering,
                 onEdit = { onEditQueued(queued) },
                 onCancel = { onCancelQueued(queued) },

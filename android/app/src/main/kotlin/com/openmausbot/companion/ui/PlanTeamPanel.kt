@@ -49,7 +49,7 @@ private fun teamRole(role: String): Int = when (role) {
 @Composable
 internal fun PlanTeamPanel(
     session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
-    model: String, brief: String, canStart: Boolean, canLoad: Boolean,
+    model: String, brief: String, sameOwner: (CompanionClient.MobileHistoryScope) -> Boolean, canStart: Boolean, canLoad: Boolean,
     onUsage: (CompanionClient.PlanUsage) -> Unit, onActive: (Boolean) -> Unit, onBusy: (Boolean) -> Unit,
     onChanged: () -> Unit,
 ) {
@@ -79,7 +79,7 @@ internal fun PlanTeamPanel(
                     val identity = client.mobileHistoryScope()
                     currentCoroutineContext().ensureActive()
                     if (!isOpen() || guard?.invoke() != true) throw CancellationException()
-                    if (item != null && identity != owner) throw TeamAccountChanged()
+                    if (!sameOwner(identity) || (item != null && identity != owner)) throw TeamAccountChanged()
                     if (item != null && !remove) {
                         val reply = client.openTeam(identity.account, plan.period, item)
                         Triple(identity, null, reply)
@@ -129,7 +129,7 @@ internal fun PlanTeamPanel(
                     val account = identity.account
                     currentCoroutineContext().ensureActive()
                     if (!isOpen() || guard?.invoke() != true) throw CancellationException()
-                    if (previous != null && (previous.account != account || previous.historyGeneration != identity.historyGeneration))
+                    if (!sameOwner(identity) || (previous != null && (previous.account != account || previous.historyGeneration != identity.historyGeneration)))
                         throw TeamAccountChanged()
                     val active = previous ?: PlanTeamState(task, account, plan.period, identity.historyGeneration, question, selected)
                     if (previous == null) job = active

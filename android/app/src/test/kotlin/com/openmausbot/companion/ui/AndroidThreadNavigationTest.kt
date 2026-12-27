@@ -38,6 +38,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -58,6 +59,7 @@ import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.storage.ThreadShortcuts
 import com.openmausbot.companion.core.Fleet
 import com.openmausbot.companion.core.Frame
+import com.openmausbot.companion.core.QueuedSend
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.StreamFrame
 import com.openmausbot.companion.core.target
@@ -126,6 +128,8 @@ class AndroidThreadNavigationTest {
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private var instanceCatalog = """{"instances":[]}"""
+    @Volatile private var historyAccount = "alice"
+    @Volatile private var historyGeneration = 1
     @Volatile private var reminderListing = """{"account":"alice","revision":7,"reminders":[{"id":"fixture-id","title":"Morning","time":"09:30","timeZone":"UTC","nextAt":1000}]}"""
     private var answerAction: (RecordedRequest) -> MockResponse = { MockResponse().setResponseCode(503) }
     private var answerHistory: () -> MockResponse = { json("""{"messages":[],"hasMore":false}""") }
@@ -149,7 +153,7 @@ class AndroidThreadNavigationTest {
                     request.method != "GET" -> answerAction(request)
                     request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
                     request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
-                    request.path == "/api/mobile-history" -> json("""{"account":"alice","historyGeneration":1}""")
+                    request.path == "/api/mobile-history" -> json("""{"account":"$historyAccount","historyGeneration":$historyGeneration}""")
                     request.path == "/api/workspace-review" -> json(
                         """{"revision":"b1899fc7-6893-4819-a05c-719a2d587abd","folded":false,"notes":[],
                            "pins":[{"key":"bot:${fixture.id}","label":"Review fixture"}]}""",
@@ -270,6 +274,117 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
         assertEquals("thread-fixture", scene.session.connection.value?.id)
+    }
+
+    @Test
+    fun planChatRequiresFreshVerificationAfterPollFailureAndPauseWithoutReplaying() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        val offline = AtomicBoolean(false)
+        answerAction = { request ->
+            when {
+                offline.get() -> MockResponse().setResponseCode(503)
+                request.path == "/api/account-usage" -> planUsage("period")
+                else -> {
+                    val input = org.json.JSONObject(request.body.clone().readUtf8())
+                    json("""{"account":"alice","task":"${input.getString("task")}","steps":1,
+                        "reply":"First answer","continuation":"opaque","done":false,"commercial":${plan("period")}}""")
+                }
+            }
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(mobile = true) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                AccountUsageButton(scene.session, "thread-fixture", "Chat")
+            }
+        }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("First question")
+        compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()
+        awaitUsage("New thread")
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep my follow-up")
+        offline.set(true)
+        refreshUsage()
+        awaitUsage("Balance and usage are unavailable.", substring = true)
+        compose.onNodeWithText("Keep my follow-up").assertDoesNotExist()
+        compose.onNodeWithText("First answer", substring = true).assertDoesNotExist()
+        offline.set(false)
+        refreshUsage()
+        awaitUsage("Keep my follow-up")
+        compose.onNodeWithText("First answer", substring = true).assertExists()
+        compose.runOnIdle {
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        compose.onNodeWithText("Keep my follow-up").assertDoesNotExist()
+        offline.set(true)
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("Balance and usage are unavailable.", substring = true)
+        compose.onNodeWithText("Keep my follow-up").assertDoesNotExist()
+        offline.set(false)
+        refreshUsage()
+        awaitUsage("Keep my follow-up")
+        compose.onNodeWithText("New thread").assertExists()
+        compose.onNodeWithText("First answer", substring = true).assertExists()
+        assertEquals(1, requests.count { it.method == "POST" })
+    }
+
+    private fun plan(period: String) = """{"period":"$period","name":"Plus","end":2100000000000,"allowance":1000000,
+        "used":0,"pending":0,"remaining":1000000,"active":true,"models":["mini"]}"""
+
+    private fun planUsage(period: String) = json("""{"account":"$historyAccount","unit":"microUSD","available":0,"expires":null,
+        "byokTodayUTC":{"settled":0,"pending":0},"commercial":${plan(period)}}""")
+
+    private fun awaitUsage(label: String, substring: Boolean = false) = compose.waitUntil(10_000) {
+        compose.onAllNodesWithText(label, substring = substring).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun refreshUsage() = compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+
+    @Test
+    fun planChatCannotReuseDraftAcrossOwnerHistoryPeriodOrSessionChanges() {
+        val period = AtomicInteger(1)
+        answerAction = { planUsage(period.get().toString()) }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        fun change(label: String, update: () -> Unit) {
+            compose.onNodeWithText("Message").performScrollTo().performTextInput(label)
+            compose.onNodeWithText(label).assertExists()
+            update()
+            refreshUsage()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty() }
+            awaitUsage("mini")
+        }
+        change("Old period") { period.incrementAndGet() }
+        change("Erased history") { historyGeneration++ }
+        change("Alice only") { historyAccount = "bob" }
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Old session")
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(requireNotNull(scene.session.connection.value?.baseUrl).toString())) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Old session").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        compose.onNodeWithText("Old session").assertDoesNotExist()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
+    fun planChatRefusesDispatchIfTheAccountChangesWhileEditing() {
+        answerAction = { planUsage("period") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Private question")
+        historyAccount = "bob"
+        compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()
+        awaitUsage("Balance and usage are unavailable.", substring = true)
+        compose.onNodeWithText("Private question").assertDoesNotExist()
+        assertTrue(requests.count { it.path == "/api/mobile-history" } >= 2)
+        assertTrue(requests.none { it.method == "POST" })
     }
 
     @Test
@@ -1072,6 +1187,30 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun queuedMessagesOfferOneCountedSteerAndKeepIndividualEditAndDeleteActions() {
+        val busy = fixture.copy(busy = true, tasks = fixture.tasks!!.map {
+            if (it.threadId == "first") it.copy(busy = true, activity = "working") else it
+        })
+        instanceCatalog = """{"instances":[{"instanceId":"instance-1","driverKind":"openrouter",
+            "snapshot":{"state":"available"},"models":{"default":"model-1","options":[]},"capabilities":{"queueing":true}}]}"""
+        answerAction = { json("""{"steered":true,"queueIds":["q1","q2"]}""") }
+        val queued = listOf(QueuedSend("q1", "First queued"), QueuedSend("q2", "Second queued"))
+        mount(bot = busy, queues = mapOf("first" to queued)) {
+            ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")), onResolved = {}, onBack = {},
+                onOpenComputer = {}, onOpenOverview = {})
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Steer (2)").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Steer").assertDoesNotExist()
+        assertEquals(2, compose.onAllNodesWithContentDescription("Edit this queued message").fetchSemanticsNodes().size)
+        assertEquals(2, compose.onAllNodesWithContentDescription("Delete this queued message").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Steer (2)").performClick()
+        compose.waitUntil(10_000) { requests.any { it.method == "POST" } }
+        val sent = requests.single { it.method == "POST" }
+        assertEquals("/api/bots/${fixture.id}/queue/q1/steer", sent.path)
+        assertEquals("first", org.json.JSONObject(sent.body.readUtf8()).getString("threadId"))
+    }
+
+    @Test
     fun `a busy bot can select another thread locally from the picker`() {
         val busy = fixture.copy(busy = true, tasks = fixture.tasks!!.map {
             if (it.threadId == "first") it.copy(busy = true, activity = "working") else it
@@ -1270,6 +1409,7 @@ class AndroidThreadNavigationTest {
         bot: Bot = fixture,
         mobile: Boolean = false,
         startStream: Boolean = !mobile,
+        queues: Map<String, List<QueuedSend>>? = null,
         beforeConnectionSave: suspend () -> Unit = {},
         events: (Int) -> Flow<StreamFrame> = {
             flow {
@@ -1284,7 +1424,7 @@ class AndroidThreadNavigationTest {
                 activeEndpoint = if (mobile && startStream) requireNotNull(CompanionEndpoint.direct("127.0.0.1", server.port, priority = 0)) else null,
                 serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
             beforeConnectionSave = beforeConnectionSave,
-            fleet = Fleet(listOf(bot), emptyList()),
+            fleet = Fleet(listOf(bot), emptyList(), botQueuedMessages = queues),
             events = events,
         )
         compose.setContent {

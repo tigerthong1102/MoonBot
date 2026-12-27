@@ -209,6 +209,38 @@ it("keeps recovered and pre-session messages out of pairing and the model but re
   expect(f.send).not.toHaveBeenCalled();
 });
 
+it.each(["iMessage", "SMS", "RCS"])("recognizes a direct opt-out over %s before sending a queued reply", async service => {
+  vi.useFakeTimers();
+  const f = fixture("+12025550102");
+  const generate = vi.fn(async () => {
+    const parts = [{ type: "text", value: "STOP" }];
+    if (service === "iMessage") parts.unshift({ type: "attachment", value: "ignored" });
+    f.inbox.unshift({ ...f.row, id: "stop-carrier", service, from_handle: { ...f.row.from_handle, service }, parts });
+    return "Four.";
+  });
+  const finished = vi.fn();
+  const session = lineSession(f.client, { line, peer: f.peer, space, fallback: true }, "fixture", "local", () => true, generate, finished);
+  try {
+    await session.poll();
+    await session.poll();
+    expect(generate).toHaveBeenCalledOnce();
+    expect(f.send).not.toHaveBeenCalled();
+    expect(finished).toHaveBeenCalledExactlyOnceWith("ended");
+  } finally { session.stop(); }
+});
+
+it("ignores carrier prompts, mixed content and opt-outs from unrelated senders", async () => {
+  const f = fixture("+12025550102");
+  const parts = [{ type: "text", value: "STOP" }];
+  f.inbox.push({ ...f.row, id: "carrier-message", service: "SMS" },
+    { ...f.row, id: "carrier-proof", service: "RCS", parts: [{ type: "text", value: "SB-123456789 ALLOW SMS" }] },
+    { ...f.row, id: "mixed-question", parts: [...f.row.parts, { type: "attachment", value: "ignored" }] },
+    { ...f.row, id: "wrong-sender", from: "+12025550103", parts },
+    { ...f.row, id: "own-message", is_from_me: true, parts },
+    { ...f.row, id: "wrong-service", from_handle: { ...f.row.from_handle, service: "SMS" } });
+  expect(await f.client.incoming(line, f.item.at, undefined, { peer: f.peer, spaceId: space })).toEqual([f.item]);
+});
+
 it.each(["OPT OUT", "Opt-Out", "optout", "UNSUBSCRIBE", "QUIT", "CANCEL", "END"])("ends before any AI prompt when %s precedes a later question", async word => {
   vi.useFakeTimers();
   const f = fixture();

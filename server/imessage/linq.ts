@@ -34,16 +34,20 @@ function from(m: Message, handle: string) {
 }
 function inbound(m: Message, peer: string, space: string): Incoming | undefined {
   if (m.chat_id !== space) return invalidLinq();
-  if (m.is_from_me || m.service !== "iMessage" || !from(m, peer) || m.parts?.length !== 1 ||
-      (m.delivery_status && m.delivery_status !== "received")) return;
+  if (m.is_from_me || !from(m, peer) || !m.parts?.length || (m.delivery_status && m.delivery_status !== "received")) return;
+  const created = Date.parse(m.created_at);
+  // A carrier fallback or an attachment must not hide a matching sender's opt-out.
+  // Only the stop signal may cross this boundary, never a proof or model prompt.
+  if (m.parts.some(p => p.type === "text" && typeof p.value === "string" &&
+      (isIMessageStop(p.value) || /^(?:UNSUBSCRIBE|CANCEL|END|QUIT|OPT[ -]?OUT)$/i.test(p.value.trim())))) {
+    return { id: m.id, spaceId: space, from: peer, text: "STOP", at: created };
+  }
+  // Linq v3 can reconcile old messages into a new session. Never use them as proof or prompts.
+  if (m.reconciled_at || m.service !== "iMessage" || (m.from_handle && m.from_handle.service !== "iMessage") || m.parts.length !== 1) return;
   const [part] = m.parts;
   if (part?.type !== "text" || typeof part.value !== "string" || !part.value.trim()) return;
-  // Linq v3 can reconcile old messages into a new session. Never use them as proof or prompts.
-  const stop = isIMessageStop(part.value) || /^(?:UNSUBSCRIBE|CANCEL|END|QUIT|OPT[ -]?OUT)$/i.test(part.value.trim());
-  if (m.reconciled_at && !stop) return;
-  const created = Date.parse(m.created_at);
-  const at = stop || !m.sent_at ? created : Math.min(created, Date.parse(m.sent_at));
-  return { id: m.id, spaceId: space, from: peer, text: stop ? "STOP" : part.value, at };
+  const at = !m.sent_at ? created : Math.min(created, Date.parse(m.sent_at));
+  return { id: m.id, spaceId: space, from: peer, text: part.value, at };
 }
 function allowedService(service: string | null | undefined, peer: string, fallback: boolean) {
   return service === "iMessage" || (fallback && peer.startsWith("+") && (service === "SMS" || service === "RCS"));

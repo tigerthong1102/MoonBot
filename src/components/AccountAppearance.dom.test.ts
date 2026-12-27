@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { pickOption } from "@/testing/select";
 import { accountChief, AccountIconsProvider, parseIcons } from "@/lib/account-icons";
 import { AccountAppearance } from "./AccountAppearance";
 
@@ -43,13 +44,10 @@ it("renders every built-in Home and refreshes the mascot without writing back on
     const select = host.querySelector("select")!;
     expect(select.options.length).toBe(209);
     expect(host.querySelector("input[type=file]")).toBeNull();
-    await act(async () => {
-      select.value = "JP:gassho";
-      select.dispatchEvent(new Event("change", { bubbles:true }));
-    });
+    await pickOption(select, "JP:gassho");
     expect(discovery).toHaveBeenLastCalledWith({owner:initial.owner, action:"appearance.save", field:"home",
       revision:"",value:"JP:gassho"});
-    expect(host.querySelector("summary + label svg path")).not.toBeNull();
+    expect(host.querySelector("summary + div > svg path")).not.toBeNull();
     data = {...data, home:"JP:machiya", homeRevision:"third", mascot:"animal-dog", mascotRevision:"first"};
     await act(async () => { window.dispatchEvent(new Event("focus")); });
     expect(select.value).toBe("JP:machiya");

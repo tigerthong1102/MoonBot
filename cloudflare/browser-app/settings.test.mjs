@@ -79,7 +79,7 @@ test("keys are session-only, retained on add, replaced independently and cleared
   assert.ok(connections[0].key===alternate.key);
   await request(path,"POST",{...openai,manage:"add"});
   assert.equal(await request("/api/auth/logout","POST",{}),200);
-  assert.equal(jar.size,0);
+  assert.deepEqual([...jar],[["__Host-sb-referrals","off"]]);
   assert.equal(await request("/api/bots"),401);
 });
 

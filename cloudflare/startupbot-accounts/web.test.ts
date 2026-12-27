@@ -1,5 +1,3 @@
-import { existsSync,readFileSync } from "node:fs";
-import titles from "./referral-titles.json" with {type:"json"};
 import methods from "./referral-login.json" with {type:"json"};
 import factors from "./referral-factor.json" with {type:"json"};
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
@@ -731,18 +729,6 @@ test("a personal tab clears the former account after session change on "+mode,as
     assert.ok(!doc.body.textContent.includes("K7N3Q8TX52"));
     assert.equal(doc.querySelector(".referrals"),null);
   } finally { await f.close(); }
-});
-
-test("all invitation cards use the existing app slogan verbatim in the same edition",()=>{
-  // The Worker ships only the slogan, not the full application catalogs.
-  assert.deepEqual(Object.keys(titles),editions.map(x=>x.id));
-  for (const {id} of editions) {
-    const local=new URL("../../src/locales/"+id+".json",import.meta.url);
-    const browser=new URL("../../src/locales/browser/"+id+".json",import.meta.url);
-    const slogan=JSON.parse(readFileSync(existsSync(local) ? local : browser,"utf8"))["brand.slogan"];
-    assert.ok(slogan,id);
-    assert.equal(titles[id as keyof typeof titles],slogan,id);
-  }
 });
 
 test("staff can enter a password immediately or choose an email code in every invitation locale",async()=>{

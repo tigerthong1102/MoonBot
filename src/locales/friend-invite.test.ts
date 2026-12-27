@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import titles from "../../cloudflare/startupbot-accounts/referral-titles.json";
 import registry from "../../shared/localization/registry.json";
 import { friendDownloadUrl, inviteEdition, inviteLanguages } from "../../shared/friend-invite";
 
@@ -80,5 +81,16 @@ it("uses the same dashboard labels and safe receipt placeholders across every ed
     expect(report.freeNote, id).toContain("10");
     expect(report).not.toHaveProperty("pending");
     for (const term of ["2FA", "KYC", "AML"]) expect(report.payoutRequirements, id).toContain(term);
+  }
+});
+
+it("uses the exact app slogan on both referral cards in every invitation edition", () => {
+  expect(Object.keys(titles)).toEqual(inviteLanguages.map(row => row.id));
+  for (const { id } of inviteLanguages) {
+    const local = new URL(`./${id}.json`, import.meta.url);
+    const browser = new URL(`./browser/${id}.json`, import.meta.url);
+    const slogan = JSON.parse(readFileSync(existsSync(local) ? local : browser, "utf8"))["brand.slogan"];
+    expect(slogan, id).toBeTruthy();
+    expect(titles[id as keyof typeof titles], id).toBe(slogan);
   }
 });

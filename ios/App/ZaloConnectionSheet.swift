@@ -248,7 +248,6 @@ struct ZaloConnectionSheet: View {
                 case .verify, .approve:
                     adding = false
                     guard reply.phase == "active" else { result = reply; return }
-                    // A lost list response must not cause a second activation.
                     needsStatus = true
                     result = nil
                     let refreshed = try await client.zaloConnection(.list)

@@ -1,4 +1,3 @@
-// Snapshot of the active shift only. Debt collections on closed shifts belong in the period report.
 export function shiftBalances(orders){
   const b={completed:0,gross:0,received:0,advances:0,cod:0,refund:0};
   for(const o of orders){

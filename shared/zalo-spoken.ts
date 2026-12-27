@@ -63,14 +63,10 @@ export function askMeasure(main:string,products:Product[]) {
     products.some(p=>p.unit && quantity(text,p.unit)>0))return text;
 }
 
-// Expand known food shorthand only at quantity boundaries. Do not rewrite
-// addresses, weights, decimals, model numbers or catalogue codes.
 export function compactCounts(text:string){
   return text.replace(/(^| )([1-9]\d?)(?=(?:com|tra|pho|banh|bun|ca phe|cf|bac xiu|ga|suon|ly|phan|suat)\b)/g,"$1$2 ");
 }
 
-// Suggest a single spelling edit in one word of a catalogue name. Never
-// infer a product code, variant, measure, quantity or an omitted word.
 function closeSpelling(typed:string,key:string){
   if(!/^[a-z ]{4,48}$/.test(key) || /\b(?:size|mau|co|ma|loai|ml|kg|gam|cm|mini|nho|lon|vua|s|m|l|xl|xxl)\b/.test(key))return false;
   const a=typed.split(" "),b=key.split(" ");
@@ -93,8 +89,6 @@ export function choiceQuestion(choices:string[],count?:number,spelling?:string){
     (count?"Mình đã ghi số lượng "+count+".":"Bạn cho mình xin số lượng nữa nhé.");
 }
 
-// Match whole words only. A shorthand must retain the actual quantity,
-// unit and every modifier, and can never select a missing size or SKU.
 export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:boolean,allowNote:boolean){
   const line=input.trim().replace(/[!.]+$/,"")
     .replace(/^(?:(?:cho|lay|dat|mua)(?: giup| dum)?(?: minh| mik| em| e| toi| t| a| anh| chi)?|(?:minh|mik|e|em|toi) (?:lay|dat|mua)) /,"")

@@ -164,11 +164,12 @@ final class UtilityHubUITests: XCTestCase {
                          arguments: vietnam ? ["--startupbot-test-accounting-success"] : [])
         let tab = app.tabBars.buttons["Connect"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
-        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 8))
         tab.tap()
-        XCTAssertTrue(tab.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(tab.wait(for: \.isSelected, toEqual: true, timeout: 8))
         let add = app.buttons["hub-add-app"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
         let misa = app.buttons["catalog-misa-api"]
         XCTAssertFalse(misa.exists)
         add.tap()

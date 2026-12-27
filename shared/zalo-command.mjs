@@ -15,8 +15,6 @@ export function zaloSetupCommand(input) {
 
 // Match an explicit owner request only. A navigation link may focus a format, never trigger a download.
 const reportType=word=>({excel:"xlsx",word:"docx",note:"txt","ghi chu":"txt",xlm:"xml"})[word] || word;
-// Preserve a misspelling across navigation. The receiving UI must ask
-// before opening the ledger, even though the parser recognizes the alias.
 export function zaloExportTarget(input,format) {
   return format==="xml" && /\bxlm\b/i.test(input)?"xlm":format;
 }

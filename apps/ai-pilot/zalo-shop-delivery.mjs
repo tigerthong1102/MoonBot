@@ -62,7 +62,6 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     let receipt,dispatched;
     try {
       const request=provider.send(group.token,work.recipient,work.text,signal,work.photo);
-      // A slow reservation commit must not consume part of the next rolling second.
       dispatched=clock();
       receipt=await request;
     } catch { receipt=null; }

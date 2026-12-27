@@ -119,33 +119,37 @@ struct ChatListView: View {
         }
     }
 
-    private var activeRoster: some View {
+    private var rosterWithShopNotices: some View {
         VStack(spacing: 0) {
             if session.isMobileAccount && session.status != .unauthorized && session.status != .unpaired {
                 ZaloAttentionBanner(revision: session.clientRevision).id(session.clientRevision)
             }
             rosterTabs
         }
-        .toolbar(.hidden, for: .navigationBar)
-        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
-            deviceRegion = Locale.current.region?.identifier
-        }
-        .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
-        .task(id: session.accountWorkspaceScope) { [scope = session.accountWorkspaceScope] in
-            await accountDirectory.refresh(session, scope: scope)
-        }
-        .onChange(of: session.accountWorkspaceIdentity) { _, identity in
-            accountDirectory.updateIdentity(identity)
-            accountAgentSheet = nil; accountGroupSheet = nil
-        }
-        .onChange(of: tab) { _, _ in
-            homeComposerFocused = false
-            closeSearch()
-        }
-        .onChange(of: searchOrigin) { _, next in
-            if next != nil { homeComposerFocused = false }
-        }
-        .onChange(of: session.connection?.id) { _, _ in closeSearch() }
+    }
+
+    private var activeRoster: some View {
+        rosterWithShopNotices
+            .toolbar(.hidden, for: .navigationBar)
+            .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+                deviceRegion = Locale.current.region?.identifier
+            }
+            .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
+            .task(id: session.accountWorkspaceScope) { [scope = session.accountWorkspaceScope] in
+                await accountDirectory.refresh(session, scope: scope)
+            }
+            .onChange(of: session.accountWorkspaceIdentity) { _, identity in
+                accountDirectory.updateIdentity(identity)
+                accountAgentSheet = nil; accountGroupSheet = nil
+            }
+            .onChange(of: tab) { _, _ in
+                homeComposerFocused = false
+                closeSearch()
+            }
+            .onChange(of: searchOrigin) { _, next in
+                if next != nil { homeComposerFocused = false }
+            }
+            .onChange(of: session.connection?.id) { _, _ in closeSearch() }
     }
 
     private var routedRoster: some View {

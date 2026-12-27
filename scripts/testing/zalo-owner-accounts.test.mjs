@@ -262,7 +262,6 @@ it("connects through the mobile account without a web login and shows the same s
     expect(empty.desk.pricing).toBe(true);
     await send({...select,action:"addProduct",authority,revision,consent:true,firstCatalog:true,
       product:{name:"Cơm gà",unit:"suất",price:45000,limit:10}});
-    // Inbound events must be strictly newer than the authorization and quote.
     const afterWrite = async () => {
       const written = Date.now();
       await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(written), {interval: 2});

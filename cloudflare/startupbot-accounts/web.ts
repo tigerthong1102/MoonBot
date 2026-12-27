@@ -654,12 +654,13 @@ function codeField(f, kind) {
 }
 let factorPending=false;
 let visibilityCheck=0;
+let accountWindowBlurred=false;
 async function verifyVisibleAccount() {
   const check=++visibilityCheck;
   if (page!=="factor" && page!=="codes") return;
   root.hidden=true;
   // Confirmation rotates the session. Check only after the new view ID is installed.
-  if (document.hidden || factorPending) return;
+  if (document.hidden || accountWindowBlurred || factorPending) return;
   let view;
   try {
     // A stale response must never change the live UI, even if it is a 401.
@@ -867,7 +868,7 @@ function render() {
       ? t("Manage your sign-in and security.", "Quản lý đăng nhập và bảo mật.")
       : t("Build Your AI Team", "Xây dựng đội ngũ AI của bạn");
   if (page!=="factor" && page!=="codes") root.hidden=false;
-  else if (document.hidden) root.hidden=true;
+  else if (document.hidden || accountWindowBlurred) root.hidden=true;
   root.replaceChildren();
   const p = el("section", undefined, "panel stack");
   root.append(p);
@@ -1580,6 +1581,16 @@ langButton.onclick = () => {
 async function init() {
   if (portal) return openPortal();
   document.addEventListener("visibilitychange",verifyVisibleAccount);
+  // A second browser window can switch accounts while this one stays visible.
+  window.addEventListener("blur",()=>{
+    accountWindowBlurred=true;
+    void verifyVisibleAccount();
+  });
+  window.addEventListener("focus",()=>{
+    if (!accountWindowBlurred) return;
+    accountWindowBlurred=false;
+    void verifyVisibleAccount();
+  });
   window.addEventListener("pagehide",()=>{
     if (page!=="factor" && page!=="codes") return;
     visibilityCheck++;

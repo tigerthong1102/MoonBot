@@ -995,6 +995,47 @@ test("returning to a tab during confirmation waits for the rotated session befor
   } finally { finish(); await f.close(); }
 });
 
+test("a still-visible window hides and rechecks recovery codes on blur and focus",async()=>{
+  let viewId="before";
+  const f=await fixture(path=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true,viewId}};
+    if (path==="/api/auth/two-factor/prepare") return {data:{secret:"TESTKEY",qr:"iVBORw0KGgo=",challengeId:"bound"}};
+    assert.equal(path,"/api/auth/two-factor/confirm");
+    viewId="after";
+    return {data:{success:true,viewId,backupCodes:["backup-fixture"]}};
+  });
+  try {
+    const doc=f.window.document;
+    const writes:string[]=[];
+    Object.defineProperty(f.window.navigator,"clipboard",{value:{writeText:async(value:string)=>{writes.push(value);}}});
+    await f.click("Authenticator");
+    doc.querySelector<HTMLInputElement>("input[name=saved]")!.click();
+    await f.submit({password:"fixture pass",code:"123456"});
+    const copy=doc.querySelector<HTMLButtonElement>(".copy-recovery")!;
+    const content=doc.getElementById("content")!;
+    const fire=async (type:string)=>{
+      f.window.dispatchEvent(new f.window.Event(type));
+      await f.window.happyDOM.waitUntilComplete();
+    };
+    await fire("blur");
+    assert.equal(doc.hidden,false);
+    assert.equal(content.hidden,true);
+    copy.click();
+    assert.deepEqual(writes,[]);
+    await fire("focus");
+    assert.equal(content.hidden,false);
+    assert.ok(content.textContent.includes("backup-fixture"));
+    await fire("blur");
+    viewId="different";
+    await fire("focus");
+    assert.equal(doc.querySelector(".copy-recovery"),null);
+    assert.ok(!content.textContent.includes("backup-fixture"));
+    copy.click();
+    assert.deepEqual(writes,[]);
+  } finally { await f.close(); }
+});
+
 test("a QR is hidden while away and cleared when the active login changes",async()=>{
   let viewId="first";
   const f=await fixture((path,body)=>{

@@ -292,7 +292,8 @@ a.secondary:hover { background: var(--soft); }
 .auth-qr {
   display:block;
   margin-inline:auto;
-  width:min(244px,100%);
+  width:100%;
+  max-width:204px;
   height:auto;
   aspect-ratio:1;
   background:white;
@@ -300,18 +301,77 @@ a.secondary:hover { background: var(--soft); }
   user-select:none;
 }
 .auth-qr[hidden] { display:none }
-.qr-save { display:grid; gap:7px; font-size:var(--detail); line-height:1.5 }
-.qr-save a.secondary { justify-self:center; color:var(--accent) }
+body:is([data-view="factor"],[data-view="codes"]) .intro {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+body:is([data-view="factor"],[data-view="codes"]) main { margin-block:10px 16px }
+.setup-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+}
+.qr-save { display:grid; gap:6px; font-size:var(--detail); line-height:1.35 }
+.qr-save :is(a,button) { padding:9px 5px; min-height:44px; display:grid; place-items:center; font-weight:600 }
+.qr-save .secondary, .copy-recovery { color:var(--accent) }
+.qr-save .copy-key { color:var(--accent); background:var(--soft); border:1px solid transparent; border-radius:12px }
+.qr-save .copy-key.copy-ok, .copy-recovery.copy-ok { background:var(--confirmed-bg); color:var(--confirmed) }
+.setup-grid:has(img[hidden]) { grid-template-columns:1fr }
+.setup-panel > .muted { margin-top:-5px }
+.setup-panel form { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px }
+.setup-panel form > :not(.field) { grid-column:1/-1 }
+.setup-panel .field { grid-template-columns:minmax(0,1fr); align-content:end }
+.setup-panel .field input[name=code] { font-variant-numeric:tabular-nums; letter-spacing:.1em }
+.setup-panel .field input[name=code]::placeholder { letter-spacing:normal }
+.setup-panel, .codes-panel { gap:12px; line-height:1.4 }
+.setup-panel .notice, .codes-panel .notice { font-size:var(--detail); padding:10px 12px }
+.setup-panel .secret { font:500 1rem/1.5 ui-monospace,monospace; letter-spacing:.02em; color:var(--ink); background:var(--bg); padding:10px; border-radius:10px }
+.copy-hint { font-size:var(--detail); color:var(--muted) }
+.copy-hint:empty { display:none }
+.staff-overview { color:var(--accent); font-weight:600; padding-block:10px; min-height:44px; justify-self:start }
+.staff-overview::after { content:" ↗" }
 .save-check { border:0; padding:0; margin:0; min-width:0 }
 .save-check legend { font-size:var(--content); padding:0; font-weight:600 }
 .save-check .terms input { accent-color:#14804a }
 .save-check .terms:has(input:checked) { color:var(--confirmed); font-weight:600 }
 .save-check:has(input:not(:checked)) + button:disabled { cursor:not-allowed }
-.manual-setup { font-size:var(--detail); color:var(--muted) }
-.manual-setup summary { cursor:pointer; font-weight:550; color:var(--accent); padding-block:10px; min-height:44px }
-.manual-setup .secret { font-size:1rem; margin-top:8px; color:var(--ink) }
 .recovery-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)); gap:10px }
 .recovery-list .mono { font-size:1rem; text-align:center; padding:8px; border:1px solid var(--line); border-radius:10px }
+@media(max-width:540px), (max-height:780px) {
+  body:is([data-view="factor"],[data-view="codes"]) { --control:44px; --content:.9375rem }
+  body:is([data-view="factor"],[data-view="codes"]) header { min-height:50px; padding:3px 12px }
+  body:is([data-view="factor"],[data-view="codes"]) .mark { width:32px; height:32px }
+  body:is([data-view="factor"],[data-view="codes"]) main { padding-inline:10px; margin-block:4px 8px }
+  .panel:is(.setup-panel,.codes-panel) { padding:14px; gap:9px; border-radius:16px }
+  .setup-panel .muted, .setup-panel .field, .save-check :is(legend,.terms) { font-size:var(--detail) }
+  .setup-panel form { gap:9px }
+  .setup-panel input:not([type=checkbox]) { padding:8px 9px }
+  .setup-grid { gap:8px; grid-template-columns:minmax(0,1.18fr) minmax(0,1fr) }
+  .auth-qr { max-width:180px }
+  .recovery-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  .recovery-list .mono { font-size:clamp(.75rem,3.65vw,1rem); padding:9px 2px; letter-spacing:0 }
+}
+@media (max-width:359px), (max-height:680px) {
+  .panel:is(.setup-panel,.codes-panel) { padding:10px; gap:7px }
+  .setup-panel .notice { padding:7px 9px }
+  .setup-panel .field { gap:3px }
+  .setup-panel form, .qr-save { gap:5px }
+  .auth-qr { max-width:150px }
+  .setup-panel .primary { font-size:var(--detail) }
+  .setup-panel .notice, .setup-panel .muted, .save-check legend { line-height:1.3 }
+  .setup-panel .qr-save { font-size:.8125rem }
+}
+@media(max-height:610px) and (min-width:301px) {
+  body[data-view="factor"] main { margin-block:0 }
+  .panel.setup-panel { padding:8px 10px; gap:5px }
+  .setup-panel > .muted { margin-top:0 }
+  .setup-panel .notice { padding:5px 8px }
+  .setup-panel .auth-qr { max-width:143px }
+  .setup-panel > .quiet { font-size:var(--detail) }
+}
+@media (max-width:300px) {
+  .setup-grid, .setup-panel form, .recovery-list { grid-template-columns:minmax(0,1fr) }
+}
 .divider {
   border-top: 1px solid var(--line);
   margin: 4px 0;
@@ -468,6 +528,30 @@ function button(label, fn, cls = "secondary") {
   b.type = "button";
   b.onclick = fn;
   return b;
+}
+// Keep enrollment material out of URLs and storage. Write only on an explicit tap.
+function copySecret(label, kind, text, reveal, hint) {
+  let reset;
+  const copy=button(label,async ()=>{
+    if (!copy.isConnected || root.hidden || document.hidden || factorPending) return;
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(text());
+      if (!copy.isConnected) return;
+      hint.textContent="";
+      copy.textContent=t("Copied","Đã sao chép");
+      copy.classList.add("copy-ok");
+      reset=setTimeout(()=>{ copy.textContent=label; copy.classList.remove("copy-ok"); },2500);
+    } catch {
+      if (!copy.isConnected || root.hidden || document.hidden) return;
+      copy.textContent=label;
+      copy.classList.remove("copy-ok");
+      reveal();
+      hint.textContent=t("Select the text and copy it manually.","Chọn văn bản và sao chép thủ công.");
+    }
+  },kind);
+  copy.setAttribute("aria-live","polite");
+  return copy;
 }
 let viewEpoch = 0;
 const staleOperation = new Error("Stale view");
@@ -1063,7 +1147,9 @@ function render() {
     const language=referralLocale || lang;
     // Enter through the session bridge. It routes staff straight to the
     // private gateway even on a cross-site first visit without an app cookie.
-    const report=el("a",security.referralStaff ? t("Referral overview","Tổng quan giới thiệu") : refCopy[language][0],"secondary");
+    const report=security.referralStaff
+      ? el("a",t("Referral overview","Tổng quan giới thiệu"),"staff-overview")
+      : el("a",refCopy[language][0],"secondary");
     report.href="https://app.startupbot.ai/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language));
     report.rel="noreferrer";
     p.append(report);
@@ -1137,26 +1223,39 @@ function render() {
     p.append(el("h2", t("Authenticator", "Ứng dụng xác thực")));
     if (setup && !security.twoFactorEnabled) {
       const active=setup;
-      p.append(el("p",t("Scan this QR code with your authenticator app.",
-        "Quét mã QR bằng ứng dụng xác thực."),"muted"));
+      p.classList.add("setup-panel");
+      p.append(el("p",t("Scan the QR or paste the key in your app.",
+        "Quét QR hoặc dán khóa vào ứng dụng."),"muted"));
       const image=el("img",undefined,"auth-qr");
       image.alt=t("Authenticator setup QR code","Mã QR thiết lập ứng dụng xác thực");
       image.draggable=false;
       image.src="data:image/png;base64,"+active.qr;
-      const manual=el("details",undefined,"manual-setup");
       const key=el("p",active.secret,"mono secret");
       key.dir="ltr";
-      manual.append(el("summary",t("Show setup key","Hiện khóa thiết lập")),key);
-      const download=el("a",t("Download QR code","Tải ảnh QR"),"secondary");
+      key.id="setup-key";
+      key.hidden=true;
+      const hint=el("p",undefined,"copy-hint");
+      hint.setAttribute("role","status");
+      const toggle=button("",()=>showKey(key.hidden),"quiet");
+      toggle.setAttribute("aria-controls",key.id);
+      function showKey(visible) {
+        key.hidden=!visible;
+        toggle.setAttribute("aria-expanded",String(visible));
+        toggle.textContent=visible ? t("Hide key","Ẩn khóa") : t("Show key","Hiện khóa");
+        if (!visible) hint.textContent="";
+      }
+      showKey(false);
+      const copy=copySecret(t("Copy setup key","Sao chép khóa"),"copy-key",()=>active.secret,()=>showKey(true),hint);
+      const download=el("a",t("Download QR","Tải ảnh QR"),"secondary");
       download.href=image.src;
       download.download="StartupBot-2FA.png";
       download.rel="noreferrer";
-      image.onerror=()=>{image.hidden=true;download.remove();manual.open=true;};
+      image.onerror=()=>{image.hidden=true;download.remove();showKey(true);};
       const warning=el("p",t(
-        "Save the QR code or setup key in a password manager. Anyone with a copy can generate your codes. Never share it.",
-        "Hãy lưu mã QR hoặc khóa thiết lập trong trình quản lý mật khẩu. Ai có bản sao cũng tạo được mã xác thực. Đừng chia sẻ với ai."
+        "Anyone with a copy can generate your codes. Keep the key private.",
+        "Giữ kín mã QR và khóa thiết lập. Ai có bản sao cũng tạo được mã xác thực."
       ),"notice");
-      p.append(image,add(el("div",undefined,"qr-save"),download,manual,warning));
+      p.append(add(el("div",undefined,"setup-grid"),image,add(el("div",undefined,"qr-save"),copy,download,toggle)),key,hint,warning);
       const saved=el("input");
       saved.type="checkbox";
       saved.name="saved";
@@ -1175,11 +1274,12 @@ function render() {
         go("codes");
       });
       passwordField(f);
-      field(f,t("6-digit code","Mã xác thực 6 số"),"code","text",{
+      field(f,t("App code","Mã ứng dụng"),"code","text",{
         inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",autocomplete:"one-time-code",dir:"ltr",
+        placeholder:t("6 digits","6 chữ số"),
       });
       f.append(add(el("fieldset",undefined,"save-check"),
-        el("legend",t("Have you saved the QR code or setup key?","Bạn đã lưu mã QR hoặc khóa thiết lập chưa?")),
+        el("legend",t("Have you saved the QR code or key?","Bạn đã lưu mã QR hoặc khóa chưa?")),
         add(el("label",undefined,"terms"),saved,el("span",t("Yes, I’ve saved it securely.","Tôi đã lưu ở nơi an toàn.")))));
       finish(p,f,end);
       const submit=f.querySelector("button[type=submit]");
@@ -1249,7 +1349,11 @@ function render() {
     const codes=el("div",undefined,"recovery-list");
     codes.dir="ltr";
     for (const c of recoveryCodes) codes.append(el("p",c,"mono secret"));
-    p.append(codes);
+    p.classList.add("codes-panel");
+    const hint=el("p",undefined,"copy-hint");
+    hint.setAttribute("role","status");
+    p.append(codes,copySecret(t("Copy recovery codes","Sao chép mã khôi phục"),"secondary copy-recovery",
+      ()=>recoveryCodes.join("\n"),()=>{},hint),hint);
     back(p, () => {
       recoveryCodes = [];
       go("account");

@@ -839,7 +839,17 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     await f.click("Authenticator");
     const qr=doc.querySelector<HTMLImageElement>("img.auth-qr");
     assert.equal(qr?.getAttribute("src"),"data:image/png;base64,iVBORw0KGgo=");
-    assert.equal(doc.querySelector("details .secret")?.textContent,"FIXTURESECRET");
+    assert.equal(doc.querySelector("#setup-key")?.textContent,"FIXTURESECRET");
+    assert.equal(doc.querySelector<HTMLElement>("#setup-key")?.hidden,true);
+    const writes:string[]=[];
+    Object.defineProperty(f.window.navigator,"clipboard",{value:{writeText:async(value:string)=>{writes.push(value);}}});
+    const copyKey=doc.querySelector<HTMLButtonElement>(".copy-key")!;
+    assert.equal(copyKey.textContent,"Copy setup key");
+    copyKey.click();
+    await new Promise<void>(resolve=>setImmediate(resolve)); // Flush the browser realm before the label resets.
+    assert.deepEqual(writes,["FIXTURESECRET"]);
+    assert.equal(doc.querySelector<HTMLElement>("#setup-key")?.hidden,true);
+    assert.equal(doc.querySelector(".copy-key")?.textContent,"Copied");
     const download=doc.querySelector("a[download]");
     assert.equal(download?.getAttribute("download"),"StartupBot-2FA.png");
     assert.equal(download?.getAttribute("href"),qr?.getAttribute("src"));
@@ -857,7 +867,7 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     assert.ok(!doc.body.textContent.includes("fixture-recovery"));
     await f.click("Tiếng Việt");
     assert.ok(saved().checked && !submit().disabled);
-    assert.match(doc.body.textContent,/Bạn đã lưu mã QR hoặc khóa thiết lập chưa/);
+    assert.match(doc.body.textContent,/Bạn đã lưu mã QR hoặc khóa chưa/);
     assert.equal(doc.querySelector("a[download]")?.textContent,"Tải ảnh QR");
     assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,1);
     assert.ok(doc.querySelector('input[name="code"][maxlength="6"]'));
@@ -865,6 +875,9 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     assert.equal(doc.querySelector(".auth-qr, a[download], .save-check"),null);
     assert.ok(!doc.body.textContent.includes("FIXTURESECRET"));
     assert.ok(doc.body.textContent.includes("fixture-recovery"));
+    assert.equal(doc.querySelector(".copy-key"),null);
+    await f.click("Sao chép mã khôi phục");
+    assert.deepEqual(writes,["FIXTURESECRET","fixture-recovery"]);
     await f.click("Quay lại tài khoản");
     await f.click("Ứng dụng xác thực");
     assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,1);
@@ -893,9 +906,17 @@ test("saving a key manually works without downloading and a new QR needs a new a
     await f.click("Back to account");
     await f.click("Authenticator");
     assert.ok(!check().checked);
-    assert.equal(doc.querySelector("details .secret")?.textContent,"TESTKEY2");
+    assert.equal(doc.querySelector("#setup-key")?.textContent,"TESTKEY2");
     assert.ok(doc.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled);
-    doc.querySelector("summary")!.click();
+    Object.defineProperty(f.window.navigator,"clipboard",{value:{writeText:async()=>{throw Error("Denied");}}});
+    await f.click("Copy setup key");
+    assert.equal(doc.querySelector<HTMLElement>("#setup-key")?.hidden,false);
+    assert.ok(doc.querySelector(".copy-hint")?.textContent.includes("copy it manually"));
+    assert.equal(check().checked,false);
+    await f.click("Hide key");
+    assert.equal(doc.querySelector<HTMLElement>("#setup-key")?.hidden,true);
+    await f.click("Show key");
+    assert.equal(doc.querySelector<HTMLElement>("#setup-key")?.hidden,false);
     check().click();
     await f.submit({password:"fixture pass",code:"123456"});
     assert.ok(doc.body.textContent.includes("fixture-recovery"));
@@ -908,10 +929,11 @@ test("the staff account menu shows the overview instead of personal referrals",a
     : {hasPassword:true,twoFactorEnabled:true,twoFactorRequired:true,referralStaff:true}}));
   try {
     const doc=f.window.document;
-    assert.equal(doc.querySelector("a.secondary")?.textContent,"Referral overview");
+    assert.equal(doc.querySelector("a.secondary"),null);
+    assert.equal(doc.querySelector("a.staff-overview")?.textContent,"Referral overview");
     assert.ok(!doc.body.textContent.includes(labels.en.dashboard));
     await f.click("Tiếng Việt");
-    assert.equal(doc.querySelector("a.secondary")?.textContent,"Tổng quan giới thiệu");
+    assert.equal(doc.querySelector("a.staff-overview")?.textContent,"Tổng quan giới thiệu");
     assert.ok(!doc.body.textContent.includes(labels.vi.dashboard));
     await f.click("Ứng dụng xác thực");
     assert.equal(doc.querySelector(".auth-qr"),null);

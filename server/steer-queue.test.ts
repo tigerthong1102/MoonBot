@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { privateTurnText, withLocalReferences } from "./host/local-memory.ts";
 import { chatFollowups, saveChatFollowup } from "./message-db.ts";
 import { killCliTree } from "./procs.ts";
 import {
@@ -74,6 +75,76 @@ function fakeStore(bots: BotRecord[]): SteerStore & { messages: Message[] } {
 }
 
 describe("steer-queue module", () => {
+  it.each([undefined, "capacity"] as const)("keeps private excerpts for just their waiting turn (%s)", async (reason) => {
+    const bot = fakeBot("local-bot", "local-thread", !reason);
+    const store = fakeStore([bot]);
+    const source = { scope: "personal", kind: "skill", name: "SKILL.md", text: "private alpha" };
+    const enqueue = (sendId: string) => queueSteeredMessage(bot.id, bot.threadId, sendId, { sendId, reason });
+    enqueue("plain");
+    withLocalReferences(bot.threadId, "first", [source], () => enqueue("first"));
+    source.text = "private beta";
+    withLocalReferences(bot.threadId, "second", [source], () => enqueue("second"));
+    withLocalReferences(bot.threadId, "wrong", [source], () => enqueue("other"));
+    const turns: Promise<string>[] = [];
+    const dispatch = (_bot: string, thread: string, prompt: string, line: Message) => {
+      turns.push(Promise.resolve().then(() => privateTurnText(thread, line.sendId, false, prompt)));
+    };
+    drainSteeredMessages(store, dispatch, () => reason === "capacity");
+    expect(turns).toHaveLength(0);
+    expect(JSON.stringify([chatFollowups("bot"), queuedSteerSnapshot(() => true)])).not.toMatch(/private alpha|private beta|SKILL.md/);
+    bot.busy = false;
+    for (const id of ["plain", "first", "second", "other"]) {
+      withLocalReferences(bot.threadId, id, [{ ...source, text: "previous turn" }], () => drainSteeredMessages(store, dispatch));
+    }
+    const responses = await Promise.all(turns);
+    expect(responses).toEqual(["plain", expect.stringContaining("private alpha"), expect.stringContaining("private beta"), "other"]);
+    expect(responses[1]).not.toContain("private beta");
+    expect(responses[2]).not.toContain("private alpha");
+    expect(JSON.stringify(store.messages)).not.toMatch(/private alpha|private beta|SKILL.md/);
+  });
+
+  it("restores queued references for a routed owner turn only in its original thread", async () => {
+    const bot = fakeBot("ken", "ken-chat", false);
+    const store = fakeStore([bot]);
+    const source = { scope: "ken", name: "guide", kind: "document", text: "Ken excerpt" };
+    withLocalReferences(bot.threadId, "routed", [source], () => queueSteeredMessage(bot.id, bot.threadId, "question", {
+      sendId: "routed", workBotOfferOwner: "", trigger: { kind: "owner" },
+    }));
+    const plain = vi.fn();
+    let answer: Promise<string[]> | undefined;
+    drainSteeredMessages(store, plain, undefined, undefined, (_bot, thread, _item, message) => {
+      answer = Promise.resolve().then(() => [thread, "other-bot"].map(id => privateTurnText(id, message.sendId, true, "question")));
+      return true;
+    });
+    expect(plain).not.toHaveBeenCalled();
+    expect(await answer).toEqual([expect.stringContaining("Ken excerpt"), "question"]);
+    expect(JSON.stringify(store.messages)).not.toContain("Ken excerpt");
+  });
+
+  it("drops private excerpts on cancellation, restart and invalid input, and rechecks the destination", () => {
+    const bot = fakeBot("drop-bot", "drop-thread", false);
+    const store = fakeStore([bot]);
+    const source = { scope: "ken", kind: "text", name: "note", text: "Ken only" };
+    const enqueue = (sendId: string, text = source.text) => withLocalReferences(bot.threadId, sendId, [{ ...source, text }],
+      () => queueSteeredMessage(bot.id, bot.threadId, sendId, { sendId }));
+    const answers: string[] = [];
+    const dispatch = () => drainSteeredMessages(store, (_bot, thread, prompt, line) => {
+      answers.push(privateTurnText(thread, line.sendId, line.sendId !== "personal", prompt));
+    });
+    enqueue("restart");
+    restoreSteeredMessages();
+    dispatch();
+    const cancelled = enqueue("reuse");
+    expect(cancelSteeredMessage(bot.id, cancelled.id, bot.threadId)).toBe(true);
+    queueSteeredMessage(bot.id, bot.threadId, "reuse", { sendId: "reuse" });
+    dispatch();
+    enqueue("big", "x".repeat(4801));
+    dispatch();
+    enqueue("personal");
+    dispatch();
+    expect(answers).toEqual(["restart", "reuse", "big", "personal"]);
+  });
+
   it("delivers each private lesson command separately after restart without routing it to a work bot", () => {
     const bot = fakeBot("trainer", "teaching", false);
     const store = fakeStore([bot]);

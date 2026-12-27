@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale } from "@/lib/i18n";
 import { SignOutConfirm } from "./SignOutConfirm";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,6 +35,14 @@ describe("SignOutConfirm", () => {
     expect(document.body.querySelector("[data-settings-dialog] [role=alert]")?.textContent).toContain("export each source");
     expect(onConfirm).not.toHaveBeenCalled();
   });
+  it("localizes the browser warning and the export destination", async () => {
+    await loadLocale("fr");
+    act(() => root.render(createElement(SignOutConfirm, { here: "Ce navigateur", browser: true, onConfirm: vi.fn(), onClose: vi.fn() })));
+    const warning = document.body.querySelector("[data-settings-dialog] [role=alert]")?.textContent;
+    expect(warning).toContain("La déconnexion");
+    expect(warning).toContain("AI Twin → Mémoire");
+  });
+
   it("closes once the sign-out went through", async () => {
     expect(await confirmWith(async () => {})).toHaveBeenCalledOnce();
   });

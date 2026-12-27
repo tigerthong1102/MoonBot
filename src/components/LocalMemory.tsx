@@ -1,40 +1,19 @@
 import {useEffect, useRef, useState, type RefObject} from "react";
-import {activeLocale, intlLocale, t} from "@/lib/i18n";
+import {intlLocale, t} from "@/lib/i18n";
 import {readMemoryText} from "@/lib/browser-chat-files";
 import {addMemory, listMemory, memoryOwner, memoryText, removeMemory} from "@/lib/local-memory";
 import {memoryScopes, MEMORY_BODY_BYTES, type MemoryExcerpt, type MemoryItem, type MemoryScope} from "../../shared/account-memory";
 import {SETTINGS_INPUT} from "./SettingsPrimitives";
 
-const choose = (en:string,vi:string) => activeLocale()==="vi" ? vi : en;
 const fileTypes=".txt,.md,.markdown,.csv,.json,.docx,.pdf,.xlsx,.xls,.ods,.pptx,.odt";
 const button="ui-button touch:min-h-11!";
 const row="flex flex-wrap items-center gap-2";
-const scopeName=(scope:MemoryScope) => scope==="twin" ? "AI Twin" : scope==="ken" ? "Ken CEO" : t("accounts.title");
+const scopeName=(scope:MemoryScope) => t(scope==="twin" ? "settings.aiTwin.title" : scope==="ken" ? "localMemory.ken" : "localMemory.personal");
 const size = (bytes:number) => {
   const index = bytes>=1e9 ? 3 : bytes>=1e6 ? 2 : bytes>=1000 ? 1 : 0;
-  return new Intl.NumberFormat(intlLocale(),{maximumFractionDigits:2}).format(bytes/1000**index)+" "+["B","KB","MB","GB"][index];
+  const unit = ["byte", "kilobyte", "megabyte", "gigabyte"][index];
+  return new Intl.NumberFormat(intlLocale(), {style:"unit", unit, maximumFractionDigits:2}).format(bytes/1000**index);
 };
-
-export function deleteMemoryNotice() {
-  return choose(
-    "This also deletes all Twin files, notes and Skills on this device. Export each source first. Ken and personal sources are kept.",
-    "Thao tác này cũng xoá mọi tệp, ghi chú và Skill của Twin trên máy. Hãy xuất từng nguồn trước. Nguồn của Ken và Cá nhân vẫn được giữ."
-  );
-}
-
-function memoryNotice() {
-  return choose(
-    "Sources are saved immediately on this device only. Your AI may receive source names, notes and Skills with every question, plus matching passages. To switch devices, export each source and import it on the other device. Anyone with the file can read it.",
-    "Nguồn được lưu ngay, chỉ trên máy này. Mỗi lượt hỏi, AI có thể nhận tên nguồn, ghi chú, Skill và các đoạn tài liệu liên quan. Đổi máy cần xuất từng nguồn rồi nhập lại. Ai có tệp xuất cũng đọc được."
-  );
-}
-
-export function draftMemoryNotice(provider:string) {
-  return choose(
-    "Drafting also sends the names and relevant excerpts of local Twin files, notes and skills to "+provider+" for this request. This can use extra tokens.",
-    "Khi soạn nháp, "+provider+" cũng nhận tên nguồn và các đoạn trích từ tệp, ghi chú và Skill của Twin trên máy cho lượt này. Có thể tốn thêm token."
-  );
-}
 
 async function sourceFrom(file:File, scope:MemoryScope, skill:boolean):Promise<MemoryExcerpt> {
   const json=/\.json$/iu.test(file.name) || file.type==="application/json";
@@ -108,9 +87,9 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
       if (current!==generation.current) return;
       const code=e instanceof Error ? e.message : "";
       warn(code==="sensitive" ? t("settings.aiTwin.lessonSensitive") :
-        code==="duplicate" ? choose("This source is already saved.","Nguồn này đã được lưu.") :
-        code==="full" || (e instanceof DOMException && e.name==="QuotaExceededError") ? choose("Storage is full. Remove a source first.","Bộ nhớ đã đầy. Hãy xoá bớt nguồn trước.") :
-        code==="scope" ? choose("Select the source’s original destination before importing.","Hãy chọn đúng nơi lưu ban đầu của nguồn trước khi nhập.") :
+        code==="duplicate" ? t("localMemory.duplicate") :
+        code==="full" || (e instanceof DOMException && e.name==="QuotaExceededError") ? t("localMemory.full") :
+        code==="scope" ? t("localMemory.scope") :
         ["length","size"].includes(code) ? t("error.plain.tooLarge") :
         ["images","format","pages"].includes(code) ? t("chat.file.unsupported") : t("settings.aiTwin.saveError"));
     } finally {if (current===generation.current) busy(false);}
@@ -182,20 +161,19 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
           if (tab===scope) return;
           setPage(undefined); select(tab); show(10); warn(""); display(undefined); ask(undefined); success(false);
         }}>{scopeName(tab)}</button>)}</div>
-      <p className="text-ink-secondary">{memoryNotice()} {web && choose("Export before signing out or clearing browser data.","Hãy xuất trước khi đăng xuất hoặc xoá dữ liệu trình duyệt.")}</p>
-      {scope==="personal" && <p>{choose("Used in private bot chats, including Ken.","Dùng trong trò chuyện riêng với các bot, kể cả Ken.")}</p>}
+      <p className="text-ink-secondary">{t("localMemory.storage")} {web && t("localMemory.exportFirst")}</p>
+      <p className="text-ink-secondary">{t("localMemory.sharing")}</p>
       {page && <>
         <div className="flex min-w-0 items-center gap-3 text-xs text-ink-secondary">
           <progress className="h-1.5 min-w-0 flex-1 accent-current" aria-label={t("usageMeter.kind.storage")} value={page.used} max={page.limit}/>
           <bdi>{size(page.used)} / {size(page.limit)}</bdi>
         </div>
         {page.deleting && <div role="alert" className="grid gap-2 text-danger">
-          {choose("Local Twin cleanup is incomplete. These sources are paused. Export any you need before removing them.",
-            "Chưa xoá xong nguồn Twin trên máy. Các nguồn đang tạm ngưng. Hãy xuất nguồn cần giữ trước khi xoá.")}
+          {t("localMemory.paused")}
           <button type="button" className={button} onClick={()=>{
             if (confirm!==page.deleting) return ask(page.deleting);
             void run(async key=>{await removeMemory(key,"twin",undefined,page.deleting); changed();});
-          }}>{confirm===page.deleting?t("approval.action.confirm"):choose("Finish deleting Twin sources","Xoá nốt nguồn Twin")}</button>
+          }}>{confirm===page.deleting?t("approval.action.confirm"):t("localMemory.finish")}</button>
           {confirm===page.deleting && <button type="button" className={button} onClick={()=>ask(undefined)}>{t("common.cancel")}</button>}
         </div>}
         {!locked && <>
@@ -204,16 +182,16 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
           <input hidden type="file" multiple ref={skill} accept={fileTypes} onChange={e=>{pick(e.target.files,true); e.target.value="";}}/>
           <div className={row}>
             <button type="button" className={button} onClick={()=>openPicker(input.current)}>{t("knowledge.files")}</button>
-            <button type="button" className={button} onClick={()=>setDraft(draft??"")}>{choose("Paste text","Dán văn bản")}</button>
-            <button type="button" className={button} onClick={()=>openPicker(skill.current)}>+ Skill</button>
+            <button type="button" className={button} onClick={()=>setDraft(draft??"")}>{t("localMemory.paste")}</button>
+            <button type="button" className={button} onClick={()=>openPicker(skill.current)}><span aria-hidden="true">+ </span>{t("personalInbox.skill")}</button>
           </div>
-          <p className="text-xs text-ink-secondary">{choose("Choose Skill for writing guidelines or a workflow. SKILL.md is recognized automatically.","Chọn Skill để thêm quy tắc viết hoặc quy trình. Ứng dụng tự nhận diện SKILL.md.")}</p>
-          <p className="text-xs text-ink-secondary">{choose("Text per source","Văn bản mỗi nguồn")} ≤ 512 KiB · TXT, PDF, DOCX, XLSX, MD, CSV, .sbmemory.json</p>
+          <p className="text-xs text-ink-secondary">{t("localMemory.skillHint", {skill:t("personalInbox.skill")})}</p>
+          <p className="text-xs text-ink-secondary">{t("localMemory.formats", {formats:"TXT, PDF, DOCX, XLSX, MD, CSV, .sbmemory.json"})}</p>
           {draft!==undefined && <>
-            <textarea dir="auto" className={SETTINGS_INPUT+" h-auto! min-h-24! py-2"} value={draft} aria-label={choose("Paste text","Dán văn bản")} onChange={e=>setDraft(e.target.value)}/>
+            <textarea dir="auto" className={SETTINGS_INPUT+" h-auto! min-h-24! py-2"} value={draft} aria-label={t("localMemory.paste")} onChange={e=>setDraft(e.target.value)}/>
             <div className={row}>
               <button type="button" className={button+" ui-button-primary"} disabled={!draft.trim()} onClick={()=>void run(async key=>{
-                await addMemory(key,{scope,kind:"text",text:draft,name:choose("Note","Ghi chú")+" "+new Date().toLocaleString(intlLocale()).replace(/[\\/]/gu,"-")});
+                await addMemory(key,{scope,kind:"text",text:draft,name:t("localMemory.note", {date:new Date().toLocaleString(intlLocale()).replace(/[\\/]/gu,"-")})});
                 setDraft(undefined); changed();
               })}>{t("common.save")}</button>
               <button type="button" className={button} onClick={()=>setDraft(undefined)}>{t("common.cancel")}</button>
@@ -223,7 +201,7 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
         {page.items.slice(0,count).map(item=><div key={item.id} className="grid min-w-0 gap-1 border-t border-hairline pt-2">
           <button type="button" className="min-w-0 py-1 text-start font-medium" aria-expanded={preview?.id===item.id}
             onClick={()=>togglePreview(item)}>
-            <bdi>{item.name}</bdi> · {item.kind==="skill" && "Skill · "}{size(item.bytes)}
+            <bdi>{item.name}</bdi> · {item.kind==="skill" && <>{t("personalInbox.skill")} · </>}{size(item.bytes)}
           </button>
           {preview?.id===item.id && <div dir="auto" className="max-h-48 overflow-auto whitespace-pre-wrap text-ink-secondary">{preview.text}</div>}
           <div className={row}>

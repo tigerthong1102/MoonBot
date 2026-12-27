@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 // Mid-turn sends wait here off the transcript (else they become the active leaf mid-turn) and survive Stop: stop-then-steer is the feature.
 
+import { dispatchWithReferences, hasQueuedReferences, retainQueuedReferences } from "./host/local-memory.ts";
 import { newId } from "./contracts.ts";
 import { queuedUploadMessage } from "./work-bot-upload-context.ts";
 import { promptWithDataContext } from "../shared/data-context.ts";
@@ -182,6 +183,7 @@ export function queueSteeredMessage(
   };
   saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: placed });
   if (placed.workBotUploadNonce) item.workBotUploadNonce = placed.workBotUploadNonce;
+  retainQueuedReferences(threadId, item);
   insertQueuedItem(entry, item, options.first, options.aheadOfOthers);
   queues.set(threadId, entry);
   changed();
@@ -316,7 +318,7 @@ export function drainSteeredMessages(
     }
     const last = appended.at(-1);
     if (!last) continue;
-    if (separatelyRouted && routeWorkBot?.(entry.botId, threadId, first, last)) {
+    if (separatelyRouted && dispatchWithReferences(first, () => routeWorkBot?.(entry.botId, threadId, first, last))) {
       settleChatFollowups(ids, null);
       continue;
     }
@@ -326,7 +328,7 @@ export function drainSteeredMessages(
     const mentions = group.flatMap((item) => item.mentions ?? []);
     let running: void | Promise<void>;
     try {
-      running = run(
+      running = dispatchWithReferences(first, () => run(
         entry.botId,
         threadId,
         prompt,
@@ -335,7 +337,7 @@ export function drainSteeredMessages(
         // One unattended line makes the turn unattended: a person's words in the group cannot re-attend a bot's own.
         group.some((item) => item.unattended === true),
         { trigger: group[0].trigger, sender: group[0].sender, peerAsk: group[0].peerAsk, origin: group[0].origin, ...(mentions.length ? { mentions } : {}) },
-      );
+      ));
     } catch (error) { console.warn("steer-queue: queued dispatch threw", error); running = Promise.reject(error); }
     void Promise.resolve(running).then(
       () => settleChatFollowups(ids, null),
@@ -346,6 +348,7 @@ export function drainSteeredMessages(
 
 /** Who sent it, provenance included: a bot's own work never merges with a person's texts, nor a spoken line with a typed one. */
 function coalesceIdentity(item: QueueEntry["items"][number]): string {
+  if (hasQueuedReferences(item)) return `private:${item.messageId}`;
   if (item.peerAsk?.incident) return "incident";
   if (item.peerAsk) return `peer:${item.peerAsk.botId}:${item.unattended === true ? "unattended" : "attended"}:${JSON.stringify(item.origin ?? null)}`;
   if (item.unattended === true) return "unattended";

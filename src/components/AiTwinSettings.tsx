@@ -1,4 +1,4 @@
-import { LocalMemory, deleteMemoryNotice } from "./LocalMemory";
+import { LocalMemory } from "./LocalMemory";
 import { deleteWithTwinSources } from "@/lib/local-memory";
 import { track } from "@/lib/analytics";
 import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
@@ -337,7 +337,7 @@ export function AiTwinSettings() {
           {!twin.paused && <AiTwinPreview key={"preview:" + memoryRevision + ":" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} localReferences={view?.desktopForwardOnly && view.canReviewOwnerStyle} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
           <ConfirmDialog open={confirming} title={t("settings.aiTwin.delete")} body={<>
-            {t("settings.aiTwin.deleteBody")} {deleteMemoryNotice()}
+            {t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}
             {writeError && <span role="alert" className="mt-2 block text-danger">{writeError}</span>}
           </>}
             confirmLabel={t("settings.aiTwin.delete")} pending={pending} returnFocusRef={createButton}

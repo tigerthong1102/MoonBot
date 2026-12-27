@@ -1,10 +1,10 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
 } from "../../shared/ai-twin";
-import { LocalMemory, draftMemoryNotice, deleteMemoryNotice } from "./LocalMemory";
+import { LocalMemory } from "./LocalMemory";
 import { forPrivateTurn, deleteWithTwinSources } from "@/lib/local-memory";
 import { useEffect, useRef, useState } from "react";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { SETTINGS_INPUT, SettingsGroup } from "./SettingsPrimitives";
 
@@ -107,10 +107,8 @@ export function BrowserTwin() {
           <label className={field}>{t("settings.aiTwin.sampleQuestion")}
             <textarea className={area} maxLength={AI_TWIN_QUESTION_MAX} dir="auto" value={sample} onChange={e=>{ask(e.target.value);find(false);show("");}}/>
           </label>
-          {view.allowReferences===false && <p className="text-ink-secondary">{activeLocale()==="vi"
-            ? "Cài đặt quyền riêng tư đang tắt việc dùng tài liệu trên máy."
-            : "Your privacy settings prevent use of local sources."}</p>}
-          {view.allowReferences!==false && <p className="text-xs text-ink-secondary">{draftMemoryNotice(view.selection.instanceId)}</p>}
+          {view.allowReferences===false && <p className="text-ink-secondary">{t("localMemory.disabled")}</p>}
+          {view.allowReferences!==false && <p className="text-xs text-ink-secondary">{t("localMemory.draft", {provider:view.selection.instanceId})}</p>}
           <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
           <div className={row}>
             <button disabled={!sample.trim()} className={secondary} onClick={()=>{find(true);show("");}}>{t("settings.aiTwin.lookupLesson")}</button>
@@ -148,7 +146,7 @@ export function BrowserTwin() {
         </form>}
         {!confirm ? <button className="settings-quiet min-h-10 justify-self-start text-danger" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
-          <p>{t("settings.aiTwin.deleteBody")} {deleteMemoryNotice()}</p>
+          <p>{t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}</p>
           <div className={row}>
             <button className={secondary} onClick={()=>remove(false)}>{t("common.cancel")}</button>
             <button className={secondary+" text-danger"} onClick={()=>void submit("delete")}>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { productName } from "@/lib/brand";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { SettingsDialog } from "./SettingsDialog";
 
 /** "Sign out of MausBot?": the one confirm for every Sign out (the outer menu, Account, a browser's sign-out). It says
@@ -29,9 +29,7 @@ export function SignOutConfirm({ here, cloud, browser = false, onConfirm, onClos
       </>}>
       <p className="text-[13px] leading-[18px] text-ink-secondary">{line}</p>
       {browser && <p className="mt-2 text-[13px] leading-[18px] text-danger" role="alert">
-        {activeLocale()==="vi"
-          ? "Đăng xuất có thể xoá bộ nhớ trên trình duyệt này. Để giữ tài liệu, hãy huỷ và xuất từng nguồn trong AI Twin → Bộ nhớ trước."
-          : "Signing out can clear this browser’s local memory. To keep your documents, cancel and export each source from AI Twin → Memory first."}
+        {t("localMemory.signOut", {twin:t("settings.aiTwin.title"), memory:t("memory.title")})}
       </p>}
       {failed && <p role="alert" className="text-[12px] leading-4 text-danger">{t("cloudAccount.actionFailed")}</p>}
     </SettingsDialog>

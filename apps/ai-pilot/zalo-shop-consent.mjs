@@ -1,5 +1,5 @@
 import {forgetItems} from "./zalo-favorites.mjs";
-import {randomBytes} from "node:crypto";
+import {randomBytes,randomUUID} from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 
 const lifetime=7*86400000;
@@ -9,6 +9,9 @@ export function englishRequest(text){
 }
 export function withdrawsPermission(text){
   return ["stop bot","withdraw consent","i do not agree","dung bot","rut lai dong y","khong dong y"].includes(text.replace(/^dong y cho bot xu ly don\s*:\s*/u,"").replace(/[.!]+$/u,""));
+}
+export function privacyRequest(normalized){
+  return withdrawsPermission(normalized) || forgetItems(normalized.replace(/^dong y cho bot xu ly don\s*:\s*/u,""));
 }
 // Keep automated output identifiable without changing owner-authored messages.
 export const automaticLabel="\n— Ken";
@@ -36,9 +39,9 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   // Legacy grants may refer to an inbox notice even when accepted after activation.
   const coversSales=grant?.scope==="sales";
   const needsUpgrade=sales && !coversSales;
-  const privacy="privacy-"+key.slice(0,16);
-  const pending=(grant?.state==="asked" && grant.scope===(sales?"sales":"inbox")) ||
-    (needsUpgrade && grant?.state==="allowed" && grant.salesAskedAt!==undefined);
+  const privacy=grant?.notice??"privacy-"+key.slice(0,16);
+  const pending=!!grant?.notice && ((grant?.state==="asked" && grant.scope===(sales?"sales":"inbox")) ||
+    (needsUpgrade && grant?.state==="allowed" && grant.salesAskedAt!==undefined));
   const code=grant?.challenge;
   const tied=pending && !!code && ["dong y "+code,"i agree "+code].includes(decision);
   const agreeing=pending && (tied || ["dong y","toi dong y","i agree"].includes(decision));
@@ -50,10 +53,10 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   const forget=forgetItems(normalized.replace(/^dong y cho bot xu ly don\s*:\s*/u,""));
   if(forget || refuse){
     store.favorites.forget(row,customer);
-    store.cancelPending(row,"favorites-"+key.slice(0,16));
+    store.scrubSuggestions(row,"favorites-"+key.slice(0,16));
     if(forget){
       if(grant)grant.eventTime=Math.max(grant.eventTime,e.timestamp);
-      if(grant?.state==="allowed" && row.phase==="active")store.enqueue(row,privacy,"customer",e.conversationId,
+      if(grant?.state==="allowed" && row.phase==="active")store.enqueue(row,"forgot-"+key.slice(0,16),"customer",e.conversationId,
         normalized.includes("forget")?"Your saved suggestions have been cleared.":"Đã xóa gợi ý của bạn.",undefined,grant.expires);
       store.save(row);
       return false;
@@ -87,7 +90,7 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
       grants[key]={state:"allowed",scope,at:now,eventTime:e.timestamp,expires:now+lifetime};
     store.cancelPending(row,privacy);
     if(prefilled)return prefilled[1];
-    store.enqueue(row,privacy,"customer",e.conversationId,decision.startsWith("i agree")?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,grants[key].expires);
+    store.enqueue(row,"granted-"+key.slice(0,16),"customer",e.conversationId,decision.startsWith("i agree")?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,grants[key].expires);
     store.save(row);return false;
   }
   if(grant?.state==="allowed" && !needsUpgrade)return e.text;
@@ -99,7 +102,9 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     grant.salesAskedAt=now;
     grant.eventTime=e.timestamp;
   }else grants[key]={state:"asked",scope:sales?"sales":"inbox",at:now,eventTime:e.timestamp,expires:now+lifetime};
-  const challenge=agreeing?randomBytes(3).toString("hex"):undefined;
+  // The short reply code binds an upgrade to the new notice, even if provider time is ahead.
+  const challenge=agreeing || (sales && grant && !coversSales) || code?randomBytes(3).toString("hex"):undefined;
+  grants[key].notice="privacy-"+randomUUID();
   grants[key].challenge=challenge;
   if(grant)store.cancelPending(row,privacy);
   const english=englishRequest(e.text);
@@ -110,6 +115,6 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."
     :"Chào bạn, mình là Ken, trợ lý tự động. Mình có thể chuyển yêu cầu cho chủ tài khoản và lưu trao đổi tối đa 7 ngày. Nếu đồng ý, bạn nhắn “Đồng ý”, rồi gửi câu hỏi. Nhắn “Dừng bot” để rút lại. Đừng gửi mật khẩu hoặc mã xác minh.";
   const disclosure=challenge?intro.replace("“Đồng ý”","“Đồng ý "+challenge+"”").replace("“I agree”","“I agree "+challenge+"”"):intro;
-  store.enqueue(row,privacy,"customer",e.conversationId,disclosure,undefined,grants[key].expires);
+  store.enqueue(row,grants[key].notice,"customer",e.conversationId,disclosure,undefined,grants[key].expires);
   store.save(row);return false;
 }

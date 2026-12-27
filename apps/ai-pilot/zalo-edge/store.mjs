@@ -1,5 +1,7 @@
 import {Buffer} from "node:buffer";
 import {createHmac,timingSafeEqual} from "node:crypto";
+import {privacyRequest} from "../zalo-shop-consent.mjs";
+import {normalizeOrderText} from "../../../shared/zalo-units.ts";
 import {eventReceipt} from "../zalo-shop-store.mjs";
 import {database} from "./database.mjs";
 import {createShop} from "../zalo-hub.mjs";
@@ -129,7 +131,8 @@ export function storeFor(ctx,env,provider,tenant){
     if(!e)return reply(200);
     const who=tag("sender",e.senderId,e.conversationId);
     if(publicInbox){
-      if(!e.text.trim()||e.text.length>2000||!["active","paused"].includes(row.phase)||e.timestamp<Math.max(row.since,Date.now()-900000)||e.timestamp>Date.now()+60000)return reply(200);
+      if(!e.text.trim()||e.text.length>2000||!["active","paused"].includes(row.phase)||e.timestamp<Date.now()-900000||e.timestamp>Date.now()+60000)return reply(200);
+      if(e.timestamp<row.since && !privacyRequest(normalizeOrderText(e.text)))return reply(200);
       // Only a committed event with the same content may bypass the transactional check.
       const {hash,fingerprint}=eventReceipt(e);
       const old=accepted.get(endpoint,hash);

@@ -1,6 +1,6 @@
 import {repeatQuote} from "./zalo-favorites.mjs";
 import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
-import {admitCustomer,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,privacyRequest,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -51,6 +51,10 @@ export function shopEvents(store,clock,desk=false) {
     const {roles,invitation,book}=row.data;
     const customer=route(e.senderId,e.conversationId);
     let text=normalizeOrderText(e.text);
+    if(privacyRequest(text)){
+      admitCustomer(store,row,e,customer,text,clock(),false,receivedAt);
+      return true;
+    }
     if (e.text.startsWith("/")) {
       if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
           Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
@@ -98,7 +102,8 @@ export function shopEvents(store,clock,desk=false) {
     const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
     if(favorite?.reply){
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
-      store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,contactDeadline(row,customer));
+      const expires=Math.min(favorite.until??Infinity,contactDeadline(row,customer));
+      store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,expires);
       store.publish(row,"Khách quay lại","Đã xếp gửi phản hồi.");
       store.save(row);return true;
     }
@@ -112,7 +117,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     if(!active && book.orders.length>=1000){
       if(isAcknowledgement(text)){store.save(row);return true;}
-      const overflow=fullShiftOrder(store,row,customer,admitted);
+      const overflow=!!favorite?.items || fullShiftOrder(store,row,customer,admitted);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;
     }

@@ -147,3 +147,28 @@ it("reuses quantities but still needs a fresh confirmation before preparing a re
   expect(next.orders).toHaveLength(1);
   expect(test.f.generations).toHaveLength(0);
 });
+
+it("honors an authenticated deletion from before a shift boundary without replaying old sales",async()=>{
+  await complete();
+  await say("Nhớ món 90 ngày");
+  const delayed=test.rawEvent("buyer","Quên món",{date:++now});
+  const order=test.event("buyer","1 cơm gà tự lấy",{date:++now});
+  now+=500;
+  await shift();
+  for(const message of [order,delayed])expect((await test.hook(message)).status).toBe(200);
+  expect((await say("Như cũ")).orders).toHaveLength(0);
+  await vi.waitFor(()=>expect(latest()).toContain("chưa có đơn"));
+});
+
+it("lets a returning buyer forget personal suggestions after pairing as a staff member",async()=>{
+  await complete();
+  await say("Nhớ món 90 ngày");
+  await shift();
+  const invite=await test.command("invite",{role:"kitchen"},await test.command("sync"));
+  await say(invite.code);
+  await test.command("approveRole",{role:"kitchen",consent:true},await test.command("sync"));
+  await say("Quên món");
+  await test.command("removeRole",{role:"kitchen",consent:true},await test.command("sync"));
+  expect((await say("Như cũ")).orders).toHaveLength(0);
+  await vi.waitFor(()=>expect(latest()).toContain("chưa có đơn"));
+});

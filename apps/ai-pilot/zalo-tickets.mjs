@@ -119,7 +119,12 @@ function continuation(item,text,category,now,at){
   if(question!==item.messages.at(-1).text || !question.includes("?"))return;
   if(item.topic==="booking"){
     if(!/^(?:(?:luc|vao|at|on) )?(?:[0-2]?\d(?:(?::|h| gio)\s*[0-5]?\d?| ?[ap]m)(?: ?[ap]m)?|mai|ngay mai|hom nay|thu [2-7]|chu nhat|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?: nhe| a| please)?$/.test(raw))return;
-  }else if(!/^(?:What quantity|Bạn cần số lượng)/.test(question) || !/^(?:(?:lay|can|so luong|quantity) )?\d{1,5}(?:[.,]\d{1,3})?\s*(?:cai|phan|quyen|suat|kg|hop|bo|chiec|ao|chai|cuon|ly|goi|doi|to|pcs|pieces|units)?(?: nhe| a| please)?$/.test(raw))return;
+  }else{
+    const amount=raw.replace(/^(?:lay|can|so luong|quantity) /,"").replace(/ (?:nhe|a|please)$/,"").replace(/^(\d+(?:[.,]\d+)?) +/,"$1");
+    if(!/^(?:What quantity|Bạn cần số lượng)/.test(question) ||
+      !/^\d{1,5}(?:[.,]\d{1,3})?[a-z]*$/.test(amount) ||
+      (!hasNumericQuantity(amount) && !/^[1-9]\d{0,4}(?:pieces|units)$/.test(amount)))return;
+  }
   const reply=acknowledgement(item.topic,prev.text+" "+text,en);
   if(!reply.includes("?"))return reply;
 }

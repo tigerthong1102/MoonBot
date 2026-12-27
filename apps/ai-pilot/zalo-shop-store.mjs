@@ -158,6 +158,9 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       :["sent","resolved"].includes(item.status) && item.attempted<=at;
     return confirmed && JSON.parse(open(key,scope(row,item.id),item.content)).recipient===chat;
   }
+  function scrubSuggestions(row,id) {
+    db.prepare(clearPayload+"orderId=?").run(row.endpoint,id);
+  }
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
@@ -228,7 +231,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
     db.prepare("UPDATE zalo_shop_outbox SET content=x'',receipt=NULL WHERE created<? AND status='unknown'").run(cutoff);
   }
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
-  return {inbox,favorites,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
+  return {inbox,favorites,scrubSuggestions,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
     token:row=>open(key,scope(row,"token"),row.token),
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

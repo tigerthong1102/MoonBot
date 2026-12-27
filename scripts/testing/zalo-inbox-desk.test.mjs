@@ -117,6 +117,10 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   expect(store.publish).toHaveBeenLastCalledWith(row,"Cần xử lý ngoài ca",id);
   expect(store.enqueue).toHaveBeenCalledTimes(mode===true?1:0);
   if(mode===true)expect(store.enqueue.mock.calls[0][4]).toContain("chưa xác nhận");
+  store.favorites.request.mockReturnValueOnce({items:[{name:"Cơm gà",count:2,price:45000}]});
+  send("Như cũ");
+  expect(ticket).toMatchObject({id,topic:"capacity"});
+  expect(row.data.book.orders).toHaveLength(1000);
   const sprouts=row.data.book.shop.products.find(p=>p.name==="Giá");
   for(const [unit,inputs] of [["kg",["500g","500 g","0,5 kg","một kg","1 kg rưỡi"]],["túi",["2 túi","hai tui"]]]){
     sprouts.unit=unit;
@@ -255,6 +259,8 @@ it("does not expand an inbox grant or a pending consent to order processing on t
   const last=id=>bot.sent.filter(m=>m.chat_id==="room-"+id).at(-1)?.text;
   await send("old","Chào shop");
   await vi.waitFor(()=>expect(last("old")).toContain("chuyển yêu cầu"));
+  await vi.waitFor(async()=>expect((await command("sync")).queue.sent).toBe(1));
+  await new Promise(resolve=>setTimeout(resolve,5));
   await send("old","Đồng ý");
   await send("old","Xin báo giá áo thun");
   await send("pending","Hello");
@@ -274,7 +280,13 @@ it("does not expand an inbox grant or a pending consent to order processing on t
   expect(awaiting.tickets[0].id).toBe(before.tickets[0].id);
   expect(awaiting.orders).toHaveLength(0);
   expect((await command("report",{period:"all"})).totals.gross).toBe(0);
+  const required=/“(Đồng ý [a-f0-9]{6})”/.exec(last("old"))[1];
+  await send("old","Quên món");
+  await vi.waitFor(()=>expect(last("old")).toContain("Đã xóa gợi ý"));
   await send("old","Đồng ý");
+  await send("old","2 cơm gà tự lấy");
+  expect((await command("sync")).orders).toHaveLength(0);
+  await send("old",required);
   await send("old","2 cơm gà tự lấy");
   expect((await command("sync")).orders).toMatchObject([{phase:"quote",total:90000}]);
   expect(f.generations).toHaveLength(0);
@@ -327,6 +339,7 @@ it("compares consent with local arrival and receipt times and re-prompts once on
 });
 
 it.each([
+  ["Xin báo giá cà phê rang?","500g","price","chưa phải là xác nhận"],
   ["Xin báo giá áo đồng phục","50 cái","price","chưa phải là xác nhận"],
   ["Bên mình đặt lịch tư vấn ngày mai","9h30","booking","chưa được xác nhận"],
   ["Please book a table at 18:45","Friday","booking","not confirmed"],

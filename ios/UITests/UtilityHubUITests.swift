@@ -43,7 +43,12 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(results.matching(identifier: "shop-open-pos").firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(results.matching(identifier: "catalog-card-slack").firstMatch.exists)
         XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
-        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "may in")
+        let clear = app.buttons["Xóa"]
+        XCTAssertTrue(clear.isHittable)
+        clear.tap()
+        search.tap()
+        search.typeText("may in")
+        XCTAssertEqual(search.value as? String, "may in")
         let printer = app.descendants(matching: .any).matching(identifier: "shop-open-printer").firstMatch
         XCTAssertTrue(printer.waitForExistence(timeout: 5))
         XCTAssertTrue(printer.label.contains("Máy in (Thử nghiệm)"))

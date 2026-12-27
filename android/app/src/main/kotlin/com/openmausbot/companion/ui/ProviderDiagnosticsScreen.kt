@@ -49,7 +49,6 @@ internal fun ProviderDiagnosticsScreen(onBack: () -> Unit) {
     LaunchedEffect(liveScope) {
         job?.cancel(); job = null; revision++; snapshot = null; loadedScope = null; failed = false; loading = false
     }
-    // Only local display time changes here: no polling of provider or host.
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis().toDouble() } }
     fun read() {
         val bound = liveScope ?: return

@@ -103,7 +103,6 @@ it("reads only selected bot safe managed names/status through real paired proxy;
     expect(readFileSync(manifest, "utf8")).not.toContain("stale-fixture-mark");
 
     // Legacy agent-writable manifest must not be migrated or deleted by a phone read.
-    // Use a harmless synthetic valid installed entry and an otherwise isolated third bot.
     const thirdSecure = join(skillState(three.id), "skills.json");
     const legacy = join(skillFiles(three.id), "skills.json");
     mkdirSync(skillFiles(three.id), { recursive: true });

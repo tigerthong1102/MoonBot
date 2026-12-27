@@ -1784,7 +1784,6 @@ class SessionTest {
             val oldGreeting = session.pairedReadStreamEpoch.value
             assertTrue(session.isCurrentPairedReadScope(saved.id, client, oldGreeting))
             val pending = scope.async { session.dashboardSavedApps(saved.id, client, oldGreeting) }
-            // Models a LaunchedEffect child scheduled by the old rendered key but not yet dispatched.
             val startOldUiEffect = CompletableDeferred<Unit>()
             val staleUiEffect = scope.async {
                 startOldUiEffect.await()

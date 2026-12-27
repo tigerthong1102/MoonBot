@@ -585,8 +585,6 @@ data class CompanionState(
 
         fun isSidebarPinned(bot: Bot): Boolean = bot.pinned == true && bot.chiefOfStaff != true
 
-        // A late page or stream event can update metadata but cannot roll back a newer
-        // edit of the same card. Never reinsert a removed row or cross an author change.
         fun updatedRow(incoming: Message, previous: Message?): Message {
             val newer = previous?.draftBlock ?: return incoming
             val older = incoming.draftBlock ?: return incoming

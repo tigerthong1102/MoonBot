@@ -55,7 +55,6 @@ final class UtilityHubUITests: XCTestCase {
         let chooser = app.buttons["hub-apps-choose-computer"]
         XCTAssertTrue(chooser.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
-        // The actual card's + must navigate to setup, not start OAuth or report connected.
         sheet.tap()
         XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -250,7 +249,6 @@ final class UtilityHubUITests: XCTestCase {
     }
 
     #if targetEnvironment(simulator)
-    /// Verify the applied mode (not a picker checkmark); no fixed screenshot or wall-clock timing.
     func testAppearanceChoicesPersistWhenTheSignedInPhoneRelaunches() throws {
         let app = launch(standalone: true)
         let picker = app.descendants(matching: .any).matching(identifier: "settings-appearance-theme").firstMatch

@@ -21,7 +21,6 @@ export const LIBRARY_FILE_REPLIES_SQL = `
   WHERE ${IN_THREADS} AND ${LIBRARY_FILE_REPLY_FILTER}
   ORDER BY at DESC, rowid LIMIT ?`;
 
-/** Reuse the indexed bot-reply predicate; do not select text or Markdown-only rows. */
 export const LIBRARY_FILE_INVENTORY_SQL = `
   SELECT thread_id AS threadId, id AS messageId, at, json_extract(json, '$.attachments') AS attachments FROM messages
   WHERE ${IN_THREADS} AND ${LIBRARY_FILE_REPLY_FILTER} AND json_extract(json, '$.attachments') IS NOT NULL

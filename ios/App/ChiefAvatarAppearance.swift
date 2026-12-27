@@ -16,7 +16,6 @@ struct ChiefAvatarIdentity: Hashable {
         botKey = Self.digest([botID])
     }
 
-    // The fixed v1 pool makes the default stable across launches and catalog additions.
     static let defaultPool = ["animal-cat", "animal-fox", "animal-panda", "animal-tiger",
                               "animal-rabbit", "animal-owl", "animal-dog", "animal-bear",
                               "animal-dragon", "animal-lion", "animal-koala", "animal-otter"]

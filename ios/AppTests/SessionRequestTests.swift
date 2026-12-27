@@ -64,8 +64,6 @@ final class DeferredResponseProtocol: URLProtocol {
     }
 }
 
-/// Real Session reconnect uses the same authorized client. Hold the first
-/// synthetic OAuth response across an actual SSE hello on the new live epoch.
 private final class ReconnectAdminProtocol: URLProtocol {
     private static let lock=NSLock()
     private static var requests=0

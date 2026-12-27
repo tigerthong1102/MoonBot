@@ -150,14 +150,12 @@ class Session(
         var workspaceGreeted = false
         // Ordinary account chat also supports an authenticated snapshot on a held SSE greeting.
         var chatReady = false
-        // Snapshot fallback and the first real Hello may share this attempt.
         var latestSteeringRead: Any? = null
     }
     private data class PairedReadProof(val attempt: StreamAttempt, val greetingEpoch: Long)
     // These markers are only accessed with pairedReadLock held. Cancelling/replacing a runtime can
     // happen synchronously (disconnect), outside the suspend gate used to publish a genuine greeting.
     private var activeStreamAttempt: StreamAttempt? = null
-    // Two retry intervals on the same client can both have no active attempt.
     private var attemptBoundary = Any()
     private var pairedReadProof: PairedReadProof? = null
     private val _pairedReadStreamLive = MutableStateFlow(false)
@@ -213,7 +211,6 @@ class Session(
             val greeted = activeStreamAttempt?.workspaceGreeted == true
             activeStreamAttempt = null
             attemptBoundary = Any()
-            // A mobile reconnect can keep Status.Live through the grace interval.
             if (greeted) _workspaceLiveEpoch.value++
         }
         nativeReviewAttempts.value = emptyMap()
@@ -2506,7 +2503,6 @@ class Session(
             ?.takeIf { it.doc == source.hint.doc && it.rev == source.hint.rev && current() }
     }
 
-    // The session owns accepted actions so that recycling a transcript row cannot cancel readback.
     fun performPageReview(source: PageReviewSource, action: PageReviewAction) {
         scope.launch {
             val attempt = synchronized(pairedReadLock) {

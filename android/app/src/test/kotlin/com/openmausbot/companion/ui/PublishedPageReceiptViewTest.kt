@@ -60,7 +60,6 @@ class PublishedPageReceiptViewTest {
             }
         }
         compose.onNodeWithText("Bản thử").assertIsDisplayed()
-        // Rendered while allowed; take permission away before dispatch and do not recompose the view.
         compose.onNodeWithTag("publishedPage.open").performClick()
         compose.onNodeWithTag("publishedPage.copy").performClick()
         compose.onNodeWithText("Copied").assertDoesNotExist()

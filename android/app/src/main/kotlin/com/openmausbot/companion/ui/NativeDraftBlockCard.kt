@@ -60,8 +60,6 @@ internal class DraftBlockEditors(
 
     fun retain(messages: List<Message>) {
         if (rows.isEmpty()) return
-        // An earlier edit can temporarily hide later rows. Paging can also evict
-        // a message without deleting it. Only a loaded replacement is definitive.
         val loaded = messages.associateBy { it.id }
         rows.entries.removeAll { (key, editor) ->
             val current = loaded[key.first]

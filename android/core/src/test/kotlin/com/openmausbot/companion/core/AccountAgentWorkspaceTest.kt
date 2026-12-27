@@ -36,7 +36,6 @@ class AccountAgentWorkspaceTest {
         store.activate(first)
         val agent = requireNotNull(store.beginAgent(first,"Helper"))
         val createdGroup = requireNotNull(store.beginGroup(first,"Team",listOf(a,b),a))
-        // A lost HTTP response, sheet dismissal, and a same-account reconnect.
         val reopened = workspace(epoch = 2)
         store.activate(reopened)
         assertEquals(agent,store.agent(reopened))
@@ -66,7 +65,6 @@ class AccountAgentWorkspaceTest {
         val initial = requireNotNull(store.beginSend(first,idle,"Hello",a))
         assertNull(store.chat(first,idle)?.attempt)
         assertEquals(initial,store.chat(first,idle)?.prepared)
-        // Cancel/disclosure dismissal performs no mutation. Same draft keeps UUID.
         assertEquals(initial,store.beginSend(first,idle,"Hello",a))
         assertNotNull(store.edit(first,idle,"Hello",a))
         assertEquals(initial,store.beginSend(first,idle,"Hello",a))
@@ -78,7 +76,6 @@ class AccountAgentWorkspaceTest {
         assertTrue(store.markDispatch(first,idle,changed))
         assertEquals(changed,store.chat(first,idle)?.attempt)
         assertNull(store.edit(first,idle,"No",a))
-        // Ambiguous network result never returns to editable prepared state.
         assertEquals(changed,store.observe(first,AccountGroupPage(idle,emptyList()))?.attempt)
     }
 
@@ -93,7 +90,6 @@ class AccountAgentWorkspaceTest {
         assertTrue(store.markDispatch(first,idle,send))
         val reopened = workspace(epoch=2)
         store.activate(reopened)
-        // No response was received and remote history has not shown admission yet.
         val retry = requireNotNull(store.observe(reopened,AccountGroupPage(idle,emptyList())))
         assertEquals("Hello",retry.draft)
         assertEquals(send,retry.attempt)
@@ -395,7 +391,6 @@ class AccountAgentWorkspaceTest {
             assertFailsWith<APIError.Status> { client.sendAccountGroup(input,consentGrant) }
             assertSendId()
             assertEquals(input,observe(absent).attempt)
-            // A subsequent explicit retry uses the identical UUID.
             server.enqueue(json("""{"ok":true,"threadId":"$thread"}"""))
             assertTrue(client.sendAccountGroup(requireNotNull(store.beginSend(workspace,idle,"Hello",a)),consentGrant))
             assertSendId()

@@ -518,7 +518,6 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTAssertTrue(avatar.waitForExistence(timeout: 6))
             XCTAssertTrue(tab.isHittable)
         }
-        // Decode the visible glyph, not the PNG container, labels or glass edges.
         func signature() throws -> [UInt8] {
             let raw = try XCTUnwrap(tab.screenshot().image.cgImage)
             let w = CGFloat(raw.width), h = CGFloat(raw.height), size = min(w * 0.55, h * 0.5)

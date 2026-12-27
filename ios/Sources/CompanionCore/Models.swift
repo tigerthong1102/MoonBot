@@ -259,7 +259,6 @@ private extension KeyedDecodingContainer {
         return try PublishedPagePreview(from: superDecoder(forKey: key))
     }
 
-    // A malformed optional card must not discard the surrounding transcript.
     func decodeIfPresent(_ type: DraftBlockCardData.Type, forKey key: Key) throws -> DraftBlockCardData? {
         guard let block = try? decode(type, forKey: key),
               !block.botId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -312,7 +311,6 @@ public struct DraftBlockEditState: Equatable, Sendable {
         let unchanged = text.utf8.elementsEqual(submitted.utf8)
         if let revision = receipt.editedAt,
            editedAt == revision, !saved.utf8.elementsEqual(receipt.text.utf8) {
-            // A patch with the same timestamp has already arrived. Keep its authoritative value.
         } else {
             observe(receipt.text, editedAt: receipt.editedAt)
         }

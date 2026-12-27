@@ -99,7 +99,6 @@ struct RegionalHomeCatalog: Decodable {
     static let installationSeed = stableSeed(defaults: .standard)
 
     var regions: [String] {
-        // Preserve deterministic catalog ordering independent of dictionary order.
         var seen = Set<String>()
         return designs.map(\.region).filter { seen.insert($0).inserted }
     }

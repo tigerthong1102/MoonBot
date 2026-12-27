@@ -12,7 +12,6 @@ struct HomeChats: View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
                                       now: now.timeIntervalSince1970 * 1_000)
         let entries = snapshot.recentChats.filter { entry in
-            // The empty canonical mobile Chief thread already has the primary Home composer.
             guard session.isMobileAccount, let chief = session.homeChief,
                   entry.thread == chief.id, chief.threadId == chief.id,
                   case let .bot(bot) = entry.parent, bot.id == chief.id,

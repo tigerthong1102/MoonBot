@@ -16,7 +16,6 @@ class ChatComposerDraft(
 ) {
     var council by mutableStateOf(RoomCouncilMode.OFF)
 
-    // Distinguish editing back to identical text from the original pending draft.
     var editRevision: Long = 0L
         private set
 

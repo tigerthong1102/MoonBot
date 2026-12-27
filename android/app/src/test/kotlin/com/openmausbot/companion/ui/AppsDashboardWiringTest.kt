@@ -95,11 +95,9 @@ class AppsDashboardWiringTest {
         }
         compose.waitUntil(5_000) { fixture.session.connection.value != null }
         assertEquals(0, fixture.streamStarts.get(), "mounting Settings must not dial")
-        // The real app starts its paired stream outside Settings. This fixture mounts Settings directly.
         compose.runOnIdle { fixture.session.connect() }
         compose.waitUntil(5_000) { fixture.session.hasActivePairedReadSession }
         compose.onNodeWithText("Apps and sites").performScrollTo().performClick()
-        // Initial navigation also launches a read from a composition effect.
         waitForUiAndNetwork {
             compose.onAllNodesWithText("Fixture public site").fetchSemanticsNodes().isNotEmpty()
         }

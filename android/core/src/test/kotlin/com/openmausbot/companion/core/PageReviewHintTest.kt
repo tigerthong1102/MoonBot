@@ -33,7 +33,6 @@ class PageReviewHintTest {
             source.copy(hint = source.hint.copy(rev = 3)), source.copy(publishing = true))) {
             assertNull(requests.state.value[other])
         }
-        // The recomposed row reconstructs the exact source, without keeping the old view.
         val retry = assertNotNull(requests.begin(source.copy(), send))
         assertEquals(first.requestId, retry.requestId)
         val receipt = MobilePageReviewReceipt(java.util.UUID.randomUUID().toString(), 2, "public", "pending",

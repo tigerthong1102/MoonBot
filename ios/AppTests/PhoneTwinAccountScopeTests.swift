@@ -47,8 +47,6 @@ final class PhoneTwinAccountScopeTests: XCTestCase {
         let bearer = "sb_mobile_fixture-only"
         let session = Session(fixtureClient: CompanionClient(connection: a, token: bearer), fixtureToken: bearer)
         let first = try XCTUnwrap(session.phoneTwinScope)
-        // Hold a biometric-result equivalent until after the authenticated runtime is replaced.
-        // ScopedPhoneTwinChatView checks this same current scope before opening its database.
         let (delayedPermission, completePermission) = AsyncStream<Void>.makeStream()
         let ready = expectation(description: "Old owner captured its scope before permission returns")
         let oldRequest = Task { @MainActor in

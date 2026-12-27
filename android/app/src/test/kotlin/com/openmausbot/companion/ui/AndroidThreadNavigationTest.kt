@@ -1276,7 +1276,6 @@ class AndroidThreadNavigationTest {
     ) {
         scene = WiringScene(
             connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
-                // The first Hello must not consume the address-replacement save barrier.
                 activeEndpoint = if (mobile && startStream) requireNotNull(CompanionEndpoint.direct("127.0.0.1", server.port, priority = 0)) else null,
                 serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
             beforeConnectionSave = beforeConnectionSave,

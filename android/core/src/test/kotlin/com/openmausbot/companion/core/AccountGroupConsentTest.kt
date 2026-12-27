@@ -76,7 +76,6 @@ class AccountGroupConsentTest {
         assertFalse(capture.readyToSend)
     }
 
-    /** Actual native Session, real OkHttp requests to an isolated in-process interceptor. */
     @Test fun sessionConflictRefreshesOnlyThenExplicitAcceptSendsSameImmutableDraft() = runTest {
         val fixture = Fixture()
         val session = fixture.session(backgroundScope)
@@ -102,7 +101,6 @@ class AccountGroupConsentTest {
         assertFalse(declined.readyToSend)
         assertEquals(0,fixture.sends.size)
 
-        // Another decision rotates the server's revision before the user responds.
         fixture.state = AccountGroupConsent(owner,v,UUID.randomUUID().toString(),false,room)
         val oldRevision = declined.state.revision
         val previousGets = fixture.consentGets
@@ -118,7 +116,6 @@ class AccountGroupConsentTest {
         assertEquals(AccountGroupConsentDecision.Unavailable,session.decideAccountGroupConsent(workspace,group,declined,true))
         assertEquals(1,fixture.decisions.size)
 
-        // A new explicit user action obtains a new pre-disclosure snapshot.
         val fresh = requireNotNull(session.captureAccountGroupConsent(workspace,group))
         val accepted = assertIs<AccountGroupConsentDecision.Applied>(
             session.decideAccountGroupConsent(workspace,group,fresh,true)).capture
@@ -161,7 +158,6 @@ class AccountGroupConsentTest {
         val initial = requireNotNull(session.beginAccountGroupSend(workspace,group,"Hello",a))
         val displayed = requireNotNull(session.captureAccountGroupConsent(workspace,group))
         assertFalse(displayed.readyToSend)
-        // Dismissing a disclosure needs no network decision and must not lock the draft.
         assertEquals(0,fixture.decisions.size)
         assertEquals(initial,session.beginAccountGroupSend(workspace,group,"Hello",a))
         assertNotNull(session.editAccountGroupDraft(workspace,group,"Hello",a))
@@ -198,7 +194,6 @@ class AccountGroupConsentTest {
         val workspace = requireNotNull(session.discoverAccountWorkspace(scope))
         val captured = requireNotNull(session.captureAccountGroupConsent(workspace,group))
         val choice = requireNotNull(session.mobileSharing.choice.value)
-        // A local consent choice changed while the disclosure was displayed.
         assertTrue(session.mobileSharing.set(choice,false))
         assertEquals(AccountGroupConsentDecision.Unavailable,session.decideAccountGroupConsent(workspace,group,captured,true))
         assertEquals(0,fixture.decisions.size)

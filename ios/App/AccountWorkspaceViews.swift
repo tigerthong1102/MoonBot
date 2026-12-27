@@ -234,9 +234,6 @@ struct AccountGroupChatView: View {
     @State private var consentTask: Task<Void, Never>?
     @State private var consentNonce = UUID()
     private enum ConsentNotice { case failed, revoked }
-    // Keep 13pt privacy text and its link readable on the actual light/dark
-    // regular-material background. Same StartupBot blue family, distinct
-    // luminance per appearance; the label target remains 48pt.
     private var consentLabelColor: Color {
         scheme == .dark ? Color(.sRGB, red: 0.76, green: 0.76, blue: 0.76, opacity: 1) : Color(.sRGB, red: 0.42, green: 0.42, blue: 0.42, opacity: 1)
     }

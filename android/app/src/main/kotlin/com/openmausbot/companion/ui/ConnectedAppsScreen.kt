@@ -203,7 +203,6 @@ private fun ScopedConnectDirectory(
             val accepted = try {
                 session.disconnectConnectorAccount(intent.card, intent.account, bound) { eligible(intent) }
             } catch (_: CancellationException) {
-                // A presentation check can abort before dispatch while the composition remains alive.
                 coroutineContext.ensureActive()
                 false
             }

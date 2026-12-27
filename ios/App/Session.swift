@@ -504,8 +504,6 @@ final class Session: ObservableObject {
                 connections = [preview]
             }
             var initialFleet = fleet
-            // The existing computer-help fixture has idle threads. Limit it to
-            // one or zero for first-use Home layout regression tests only.
             if arguments.contains("-quiet-home-preview"), previewResource == "ComputerPreview" {
                 initialFleet.groups = []
                 if arguments.contains("-empty-home-preview") {
@@ -527,7 +525,6 @@ final class Session: ObservableObject {
                 chief.avatarCrop = .mascot
                 chief.mascotBody = nil
                 if arguments.contains("-chief-legacy-thread-preview"), var root = chief.tasks?.first {
-                    // DEBUG route fixture: same owner/id, canonical legacy root and custom thread.
                     root.threadId = chief.id
                     root.title = "StartupBot"
                     var custom = root
@@ -1372,8 +1369,6 @@ final class Session: ObservableObject {
         defer { if streamGeneration == generation { loadingWork = [] } }
         for _ in 0..<2 {
             let expectedCursor = state.cursor
-            // An offline notification can start a list fetch before a resumed Hello.
-            // The cursor may not change while a newer draft save is acknowledged.
             let epoch = pairedReadStreamEpoch
             let live = hasActivePairedReadSession
             let revision = clientRevision
@@ -2508,7 +2503,6 @@ final class Session: ObservableObject {
 
     @discardableResult
     private func switchRoomTask(using client: CompanionClient, room: Room, threadId: String) async throws -> Room {
-        // The view may be projected onto a sibling task. Compare against the live roster.
         guard let original = state.rooms.first(where: { $0.id == room.id }),
               original.memberIds == room.memberIds else { throw CancellationError() }
         let request = UUID()

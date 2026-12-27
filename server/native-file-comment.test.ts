@@ -23,8 +23,6 @@ const create = (path = "article.md", src = source): NativeFileCommentRequest => 
   return { ...request, sendId: "nfc1_0123456789abcdef_" + nativeFileCommentDigest("bot-a", request) };
 };
 
-// Pause at the actual decode, after the complete byte stream matched the digest.
-// Make the change synchronously so the race never depends on timers or file size.
 async function changeAfterRead(name: string, roots: string[], change: () => void) {
   let changed = false;
   const decode = TextDecoder.prototype.decode;

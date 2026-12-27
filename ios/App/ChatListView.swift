@@ -453,7 +453,6 @@ struct ChatListView: View {
     private func searchablePage<Content: View>(_ page: RosterTab, @ViewBuilder content: () -> Content) -> some View {
         let active = searchOrigin == page && searchScope == currentScope
         ZStack {
-            // Preserve an Inbox web draft while the person searches their threads.
             content()
                 .opacity(active ? 0 : 1)
                 .allowsHitTesting(!active)

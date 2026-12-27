@@ -550,8 +550,6 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertNil(chat.confirmedOwnTurn)
         XCTAssertTrue(chat.failedSend)
         let retry=try XCTUnwrap(chat.prepare(session,scope:scope));XCTAssertEqual(retry,intent)
-        // A GET captured idle before the retry is deliberately delayed until
-        // after the actual POST receipt and fresh active-state verification.
         let readsBefore=AccountWorkspaceFixture.captures().filter { $0.method=="GET" && $0.path.hasSuffix("/messages") }.count
         AccountWorkspaceFixture.holdNextGroupRead()
         let oldRead=Task { await chat.refresh(session,scope:scope) }
@@ -568,8 +566,6 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertTrue(chat.group?.busy == true,"Late idle response must not overwrite the newer active state")
         XCTAssertEqual(chat.confirmedOwnTurn,intent)
         XCTAssertNil(chat.prepare(session,scope:scope),"Do not retry an acknowledged but still running turn")
-        // A restarted gateway can report no live turn while a persisted row
-        // is still running. Missing/unknown states also cannot settle it.
         for state in ["running", "stopping", "future-state", nil] as [String?] {
             AccountWorkspaceFixture.exposeIdlePersistedRow(state:state)
             await chat.refresh(session,scope:scope)
@@ -906,7 +902,6 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         session.disconnect()
         AccountWorkspaceFixture.holdGreeting()
         session.connect()
-        // Recovery intentionally starts after two seconds. The event stream is open and has no Hello yet.
         for _ in 0..<300 where session.status != .live { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertTrue(AccountWorkspaceFixture.captures().contains { $0.method == "GET" && $0.path == "/api/bots" })
         XCTAssertEqual(session.status, .live, "Standalone chat should recover from its authenticated snapshot")

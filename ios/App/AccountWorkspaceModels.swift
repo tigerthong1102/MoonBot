@@ -153,8 +153,6 @@ final class AccountAgentDirectory: ObservableObject {
     func refresh(_ session: Session, scope: AccountWorkspaceScope?) async {
         updateIdentity(session.accountWorkspaceIdentity)
         guard let scope, scope == session.accountWorkspaceScope else { snapshot = nil; return }
-        // Clear on scope transition; a refresh in the same scope can keep the
-        // last certified directory until its new authenticated response returns.
         if snapshot?.scope != scope { snapshot = nil }
         let nonce = UUID(); refreshNonce = nonce
         refreshingScope = scope
@@ -192,7 +190,6 @@ final class AccountAgentDirectory: ObservableObject {
             try session.acceptAccountAgent(result, scope: scope)
             guard owner == scope.identity, pendingAgent == attempt else { throw CancellationError() }
             pendingAgent = nil
-            // Prevent a late pre-creation inventory from overwriting the next refresh.
             refreshNonce = UUID(); refreshingScope = nil
             return result
         } catch {
@@ -277,8 +274,6 @@ final class AccountGroupConversation: ObservableObject {
         invalidatePendingRead(); failedRead = false; verifiedScope = nil
     }
 
-    /// A read begun before a send/stop acknowledgement must never replace the
-    /// server's newer turn state, nor block an immediate post-action refresh.
     private func invalidatePendingRead() { readNonce = UUID(); loading = false; ownRowEvidence = nil }
 
     private func exactUserRow(_ row: Message, for intent: AccountGroupTurnIntent) -> Bool {
@@ -300,8 +295,6 @@ final class AccountGroupConversation: ObservableObject {
         guard scope == session.accountWorkspaceScope, !loading else { return }
         let before = earlier && verified(session, scope) ? messages.first?.id : nil
         guard !earlier || before != nil else { return }
-        // An earlier page does not certify the latest own turn. The next
-        // latest-page read re-enables Stop or Retry only with fresh evidence.
         if earlier { ownRowEvidence = nil }
         let nonce = UUID(); readNonce = nonce; loading = true
         defer { if readNonce == nonce { loading = false } }
@@ -342,8 +335,6 @@ final class AccountGroupConversation: ObservableObject {
             group = page.group; verifiedScope = scope; failedRead = false
             if !page.group.memberIds.contains(responder) { responder = page.group.defaultResponder.botId ?? "" }
             let batch = page.messages.filter { $0.kind == .text }
-            // Preserve explicitly paged older rows; refresh replaces the latest
-            // page, never trusting a stale page from a rotated thread.
             if earlier && !changed {
                 var seen = Set<String>()
                 messages = (batch + messages).filter { seen.insert($0.id).inserted }
@@ -374,14 +365,11 @@ final class AccountGroupConversation: ObservableObject {
                         confirmedOwnTurn = intent; failedSend = false
                         if !page.group.busy, ledger.isTerminalUserTurn(intent.sendID.uuidString.lowercased()) { acknowledge(intent) }
                     } else if !page.group.busy, !sending || confirmedOwnTurn == intent {
-                        // The fresh page no longer contains our earlier row.
-                        // A retry preserves the immutable ID; never infer success.
                         failedSend = true
                     }
                 }
                 if let own = confirmedOwnTurn {
                     if page.group.busy, let turn = page.group.mobileTurnId, turn != own.sendID.uuidString.lowercased() {
-                        // The authenticated server names a different current turn.
                         confirmedOwnTurn = nil
                     } else if !page.group.busy {
                         let ownsDurableRow = ledger.isTerminalUserTurn(own.sendID.uuidString.lowercased()) &&
@@ -394,8 +382,6 @@ final class AccountGroupConversation: ObservableObject {
                             if pending == own && !ownsDurableRow && ownRowEvidence?.present != true { failedSend = true }
                             confirmedOwnTurn = nil
                         }
-                        // A late/empty idle snapshot is not proof that an
-                        // acknowledged turn is finished; preserve its receipt.
                     }
                 }
             }

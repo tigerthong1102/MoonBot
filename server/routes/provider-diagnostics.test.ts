@@ -11,7 +11,6 @@ import { makeFakeDriver } from "../testing/fake-driver.ts";
 import { createProviderDiagnosticsRoutes } from "./provider-diagnostics.ts";
 import { dispatchRoutes } from "./table.ts";
 
-// Match the real registry birth clock: a synthetic future wall clock would falsely place old usage after the new instance.
 const now = Date.now();
 const path = "/api/provider-diagnostics";
 const paired: RequestAuth = { kind: "loopback", scopes: ["admin", "client"], companionDevice: "fixture" };
@@ -97,7 +96,6 @@ describe("cached paired provider diagnostics", () => {
       expect(clock.cachedDiagnosticUsage("a", { driverKind: "claudeAgent", notBefore: 0 })).toMatchObject({ checkedAt: now - 6000, stale: false, windows: [{ window: "5-hour", usedPercent: 27 }] });
       expect(clock.cachedDiagnosticUsage("a", { driverKind: "codex", notBefore: 0 })).toBeNull();
       expect(clock.cachedDiagnosticUsage("a", { driverKind: "claudeAgent", notBefore: now - 1000 })).toBeNull();
-      // This report predates the real registry instance's creation; it must not appear as its current usage.
       const authority = registry.cachedDiagnosticUsageAuthority("a");
       expect(authority).toMatchObject({ driverKind: "claudeAgent" });
       expect(clock.cachedDiagnosticUsage("a", authority)).toBeNull();

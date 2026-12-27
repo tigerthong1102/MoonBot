@@ -630,9 +630,6 @@ struct ChatView: View {
         .accessibilityIdentifier("chat-back")
     }
 
-    /// Alias only the canonical, authoritative legacy root on standalone mobile.
-    /// Custom titles, child threads, other bots and desktop names retain the
-    /// original server title; no routing identifier or saved data is changed.
     static func displayedThreadTitle(_ chat: Chat, mobile: Bool) -> String {
         guard case let .bot(bot) = chat else { return chat.threadTitle }
         return HomeChatLaunch.displayThreadTitle(chat.threadTitle, threadID: chat.threadId, bot: bot, mobile: mobile)

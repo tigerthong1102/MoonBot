@@ -19,8 +19,6 @@ struct ConnectedAppsView: View {
     }
 
     var body: some View {
-        // Keep the presentation above the live inventory. A transient stream
-        // outage can replace that whole subtree while the user is typing.
         VStack(spacing: 0) {
             if let scope = session.connectorScope {
                 ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, openDirect: openDirect).id(scope)

@@ -51,8 +51,6 @@ private final class DashboardSessionProtocol: URLProtocol, @unchecked Sendable {
         return stream != nil
     }
 
-    // If cancellation has not yet reached URLProtocol, offer a real late greeting on the
-    // old connection. If it already has, the old transport was stopped before any new hello.
     static func holdNextGreeting() {
         lock.lock(); defer { lock.unlock() }
         nextHelloPaused = true
@@ -251,7 +249,6 @@ final class AppsDashboardSessionTests: XCTestCase {
         XCTAssertNil(result)
         XCTAssertEqual(session.status, .unauthorized)
         XCTAssertFalse(session.pairedReadStreamLive)
-        // This is the old URLProtocol event connection, never a synthetic direct state mutation.
         DashboardSessionProtocol.offerBufferedGreeting()
         try await waitUntil("cancel revoked transport") { !DashboardSessionProtocol.hasOpenStream }
         XCTAssertEqual(session.pairedReadStreamEpoch, epoch)
@@ -301,7 +298,6 @@ final class AppsDashboardSessionTests: XCTestCase {
         let epoch = session.pairedReadStreamEpoch
         let old = Task { await session.dashboardSavedApps(connectionID: connection.id, revision: revision, streamEpoch: epoch) }
         try await waitUntil("start held old GET") { DashboardSessionProtocol.hasPendingList }
-        // Same client/address and authenticating a new stream, not a different account fixture.
         session.disconnect()
         XCTAssertFalse(session.pairedReadStreamLive)
         session.connect()

@@ -43,7 +43,6 @@ public struct RoutineCalendarPeriod: Hashable, Sendable {
     }
     public func moving(_ direction: Int) -> Self? {
         guard direction == -1 || direction == 1 else { return nil }
-        // Move across the existing local civil period. One millisecond before its start cannot still be in it.
         let target = direction == -1 ? range.from - 1 : range.endExclusive
         return Self.covering(Date(timeIntervalSince1970: Double(target) / 1000), week: week, timeZone: timeZone)
     }

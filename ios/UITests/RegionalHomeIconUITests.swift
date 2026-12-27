@@ -48,7 +48,6 @@ final class RegionalHomeIconUITests: XCTestCase {
         XCTAssertTrue(gassho.waitForExistence(timeout: 5))
         XCTAssertTrue(gassho.isSelected)
         XCTAssertFalse(app.buttons["home-style-auto"].isSelected)
-        // Restore the disposable fixture's automatic device and architecture appearance.
         let auto = app.buttons["home-region-auto"]
         for _ in 0..<4 {
             if auto.isHittable { break }

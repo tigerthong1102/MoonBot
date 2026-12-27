@@ -10,7 +10,7 @@ import { EmailConnectForm } from "./EmailCard";
 import { SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
 type Option = { id: string; name: string; revision: string };
-type Status = { disconnected?: boolean; address?: string; sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number;
+type Status = { disconnected?: boolean; address?: string; assignment?: string; sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number;
   managed?: { available: boolean; connected: boolean; known: boolean; domain?: string } };
 type Action = { useShared: true } | { routine: null } | { routine: string; revision: string };
 
@@ -54,13 +54,16 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
 
   async function update(method: "GET" | "PUT" | "DELETE", action?: Action) {
     if (pending.current) return;
+    const reviewed = method === "DELETE" || (action && "routine" in action);
+    if (reviewed && !status?.assignment) { setError(true); return; }
+    const body = reviewed ? { ...action, assignment: status?.assignment } : action;
     const controller = new AbortController();
     pending.current = controller;
     sequence.current++;
     setBusy(true);
     setError(false);
     try {
-      const result = await api<Status>(path, { method, ...(action && { body: JSON.stringify(action) }), signal: controller.signal });
+      const result = await api<Status>(path, { method, ...(body && { body: JSON.stringify(body) }), signal: controller.signal });
       if (!controller.signal.aborted) {
         setStatus(result);
         if (method === "DELETE") { setAccepted(false); setProviderAccepted(false); }

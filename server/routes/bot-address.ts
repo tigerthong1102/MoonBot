@@ -19,9 +19,11 @@ export interface AddressDeps {
 }
 
 type Connect = EmailConnectRequest & { accept: typeof TEXTING_TERMS };
+const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
+const disconnectInput = z.strictObject({ assignment: fingerprint.optional() });
 const watchInput = z.union([
-  z.strictObject({ routine: z.string().min(1).max(128), revision: z.string().regex(/^[a-f0-9]{64}$/) }),
-  z.strictObject({ routine: z.null() }),
+  z.strictObject({ assignment: fingerprint, routine: z.string().min(1).max(128), revision: fingerprint }),
+  z.strictObject({ assignment: fingerprint, routine: z.null() }),
   z.strictObject({ useShared: z.literal(true) }),
 ]);
 const claimInput = z.strictObject({
@@ -37,11 +39,16 @@ function revision(w: WebhookTrigger) {
 export function botAddresses(service: EmailService, deps: AddressDeps, schema: z.ZodType<Connect>) {
   type Watch = { id: string; until: number; ready: boolean; valid(): boolean; stop(): void };
   const watches = new Map<string, Watch>();
+  const pauses = new Map<string, symbol>();
   const connecting = new Map<string, AbortController>();
   const provider = deps.agentMail === undefined ? serverAgentMail : deps.agentMail;
   const nextArrival = deps.nextArrival ?? nextInboxArrival;
   const eligible = (bot: string) => deps.webhooks.list().filter(w => w.botId === bot && w.enabled &&
     !w.groupId && w.delivery !== "post" && w.runOn === "maus" && w.eventTypes?.includes("email.received"));
+  function assignmentToken(bot: string) {
+    const id = service.store.assignmentId(bot);
+    return id && createHash("sha256").update(JSON.stringify([bot, id])).digest("hex");
+  }
   function active(bot: string) {
     const watch = watches.get(bot);
     if (watch?.valid()) return watch;
@@ -122,7 +129,8 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       const watch = active(bot);
       const allowed = deps.permitted(bot);
       return {
-        address: mailbox?.address, disconnected: service.store.disconnected(bot), sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
+        address: mailbox?.address, assignment: assignmentToken(bot),
+        disconnected: service.store.disconnected(bot), sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
         allowed, ...(watch?.ready && { active: watch.id, until: watch.until }),
         managed: { available: Boolean(provider && allowed), connected: service.store.managedConnected(bot),
           known: Boolean(service.store.managed(bot)), domain: service.store.managed(bot)?.domain ?? provider?.domain },
@@ -130,14 +138,21 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       };
     };
     if (method === "GET") return json(res, 200, status());
+    if (method !== "POST" && method !== "PUT" && method !== "DELETE") return fail(405);
+    if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
     if (method === "DELETE") {
-      connecting.get(bot)?.abort();
+      const operation = connecting.get(bot);
+      const input = disconnectInput.safeParse(await readBody(req, 1024));
+      if (!input.success) return fail(400);
+      if (!deps.exists(bot) || input.data.assignment !== assignmentToken(bot)) return fail(409);
+      // An unassigned request can only cancel the same pending connection, never detach a mailbox.
+      if (!input.data.assignment && (!operation || connecting.get(bot) !== operation)) return fail(409);
+      operation?.abort();
+      pauses.delete(bot);
       watches.get(bot)?.stop();
       service.store.forget(bot, "disconnect");
       return json(res, 200, status());
     }
-    if (method !== "POST" && method !== "PUT") return fail(405);
-    if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415);
     if (method === "POST") {
       if (!deps.permitted(bot)) return fail(403);
       if (connecting.has(bot)) return fail(409);
@@ -164,14 +179,19 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       }
       finally { connecting.delete(bot); }
     }
+    const lastPause = pauses.get(bot);
     const raw = await readBody(req, 20_480);
     const data = watchInput.safeParse(raw);
     if (raw && typeof raw === "object") for (const key of Object.keys(raw)) delete raw[key];
     if (!data.success || !deps.exists(bot)) return fail(400);
     const input = data.data;
     if ("routine" in input) {
-      if (input.routine === null) watches.get(bot)?.stop();
-      else {
+      if (input.assignment !== assignmentToken(bot)) return fail(409);
+      if (input.routine === null) {
+        pauses.set(bot, Symbol());
+        watches.get(bot)?.stop();
+      } else {
+        if (lastPause !== pauses.get(bot)) return fail(409);
         const routine = eligible(bot).find(w => w.id === input.routine);
         if (!deps.permitted(bot) || !routine || !await start(bot, routine, input.revision, () => !res.destroyed)) return fail(409);
       }

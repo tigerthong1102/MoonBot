@@ -42,6 +42,7 @@ export const EXCLUDED = new Set([ // exported so a test can add a name that a la
 export const EXCLUSION_NOTES = [
   "Device pairing, server identity, live leases and runtime files (existing destination identities are preserved).",
   "Saved credentials, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
+  "Restored bots need approval to use shared mailboxes. Existing phone number reservations stay on this device. Review the number pool before assigning new numbers.",
   "Downloaded tools and caches (they can be installed again), and recorded browser step screenshots (export them from a conversation to keep them).",
   "Installed dependency folders (node_modules, Python virtual environments), Python bytecode caches, browser profiles, symbolic links inside conversation work folders, and links in bot folders to missing or external targets. Reinstall or recreate them in the project.",
   "External project folders, CLI login homes, browser session homes, OS keychains, companion devices and other servers.",
@@ -88,9 +89,10 @@ export function restoredWorkspaceConfig(portable: unknown, destination: unknown)
   return restored;
 }
 
-/** A mailbox store or key as a backup made before their exclusion can carry them: read, never installed. */
-export function legacyMailboxCredentialPath(path: string): boolean {
-  return /^(?:email\.json\.enc|email-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path.toLowerCase());
+// An older archive may include these files. Installing them could expose passwords or recycle a bot's number.
+export function destinationMessagingPath(path: string): boolean {
+  return /^(?:email\.json\.enc|email-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/i.test(path) ||
+    /^texting-lines\.sqlite(?:-wal|-shm|-journal)?$/i.test(path);
 }
 
 /** The thread rows (docs/design/threads-in-sqlite.md): registry.db, its WAL, shared memory and journal, the evidence file
@@ -125,7 +127,7 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   // or the Grok Bot connector's key.
   if (/^(?:logins\.json\.enc|member-secrets\.json\.enc|logins-key|webhook-key|grok-connector-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // A mailbox's sealed store and the key beside it: together they would restore its passwords in the clear.
-  if (legacyMailboxCredentialPath(path)) return true;
+  if (destinationMessagingPath(path)) return true;
   // A Cloud home's connected-apps installation: its connected accounts belong to it, so a copy would share them.
   if (/^connected-apps-installation\.json(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // A Team Cloud's kept rules: a restored Cloud asks the Admin for the ones in force now.
@@ -148,7 +150,8 @@ export function redownloadedOrgLibraryPath(path: string): boolean {
 
 export function ephemeralWorkspaceTokenPath(path: string): boolean {
   // Checkpoints carry single-use approvals and private resolved inputs.
-  return /^(?:hook-tokens(?:\/|$)|skill-burger-runs(?:\/|$)|sessions\.json\.open$)/i.test(path);
+  return /^(?:hook-tokens(?:\/|$)|skill-burger-runs(?:\/|$)|sessions\.json\.open$)/i.test(path) ||
+    /^(?:email-restored\.json|texting-lines\.sqlite\.review-required)(?:\/|$)/i.test(path);
 }
 
 /** DuckDB's spill folder for a bot's Data tables: scratch space for one query, emptied when the database closes. The

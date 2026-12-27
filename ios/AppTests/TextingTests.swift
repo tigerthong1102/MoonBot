@@ -73,6 +73,18 @@ final class TextingTests: XCTestCase {
     func testInternationalNumbersAndContactDrafts() {
         var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "VN")
         XCTAssertEqual(input.countryCode, "+84")
+        input.countryCode = "+44"
+        input.sender = "07700 900123"
+        XCTAssertEqual(input.source, "+447700900123")
+        input.sender = "0044 7700 900123"
+        XCTAssertNil(input.source)
+        input.sender = "+44 (0)7700 900123"
+        XCTAssertNil(input.source)
+        input.countryCode = "+1"
+        input.sender = "1 (202) 555-0100"
+        XCTAssertEqual(input.source, "+12025550100")
+        input.sender = "07700 900123"
+        XCTAssertNil(input.source)
         input.countryCode = "+39"
         input.sender = "02 1234 5678"
         XCTAssertEqual(input.source, "+390212345678")
@@ -106,7 +118,7 @@ final class TextingTests: XCTestCase {
     }
 
     func testDesktopMailboxQRDecodesOnceAndOpensOnlyTheDisplayedRecipient() throws {
-        for (encoded, plain) in [("Bot%2Bsales", "Bot+sales"), ("owner%25sales", "owner%sales"),
+        for (encoded, plain) in [("alerts%3Dops", "alerts=ops"), ("Bot%2Bsales", "Bot+sales"), ("owner%25sales", "owner%sales"),
                                  ("name%252Ctag", "name%2Ctag"), ("a%27b", "a'b")] {
             let recipient = try XCTUnwrap(TextingAddress.mailbox(from: "mailto:" + encoded + "@example.test"))
             XCTAssertEqual(recipient, plain + "@example.test")
@@ -121,7 +133,11 @@ final class TextingTests: XCTestCase {
                         "a%23b", "a%3Bb", "a%20b", "a%26bcc%3Db"] {
             XCTAssertNil(TextingAddress.mailbox(from: "mailto:" + invalid + "@example.test"))
         }
-        XCTAssertNil(TextingAddress.mailboxURL("a@example.test?bcc=b@example.test"))
+        XCTAssertNil(TextingAddress.normalize("alerts=ops@example.test"))
+        for invalid in ["a@example.test?bcc=b@example.test", "alerts=ops@example.test,other@example.test",
+                        "alerts=ops\r\nbcc@example.test", "alerts=ops&bcc=b@example.test"] {
+            XCTAssertNil(TextingAddress.mailboxURL(invalid))
+        }
     }
 
     func testMailboxAndContactCodesStaySeparateAndOnlyContainOneRecipient() {

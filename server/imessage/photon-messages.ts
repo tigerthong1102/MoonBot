@@ -51,12 +51,12 @@ function inboundPeer(m: z.infer<typeof route>, line: PhotonLine, project: string
   if (from && m.projectId === project && ownAgent(m.receivedBy, line, project) && human(m.sentBy, project, from) &&
       from !== line.number && (line.kind !== "shared" || from === line.peer) && pair(m.space, project, m.receivedBy.id, m.sentBy.id)) return from;
 }
-function source(value: unknown, line: PhotonLine, project: string, since: number, until: number) {
+function source(value: unknown, line: PhotonLine, project: string, since: number, optedAt: number, until: number) {
   const result = received.safeParse(value);
   if (!result.success) return;
   const m = result.data, from = inboundPeer(m, line, project), at = Date.parse(m.timestamps.receivedAt);
   const created = Date.parse(m.createdAt);
-  if (!from || !plain(m.content.text) || at < since || at > until || created < since || created > until) return;
+  if (!from || !plain(m.content.text) || at < Math.max(since, optedAt) || at > until || created < since || created > until) return;
   return { m, item: { id: m.id, from, spaceId: m.space.id, text: m.content.text, at } };
 }
 const wakeEnvelope = z.object({ id: eventId, type: z.literal("message.received"), apiVersion: z.literal(PHOTON_VERSION),
@@ -69,7 +69,7 @@ export function photonWakeId(value: unknown, line: PhotonLine, project: string, 
   if (target.success && target.data.space.id === space && inboundPeer(target.data, line, project) === peer) return envelope.data.id;
 }
 
-async function verifyParticipants(http: PhotonHttp, s: Space, line: PhotonLine, peer: string, signal?: AbortSignal) {
+async function participantAgent(http: PhotonHttp, s: Space, line: PhotonLine, peer: string, signal?: AbortSignal) {
   if (s.projectId !== http.project || s.kind !== "direct" || s.participantIds.length !== 2 ||
       new Set(s.participantIds).size !== 2) return rejectPhoton("photon_line_changed");
   const participants = await Promise.all(s.participantIds.map(async id => {
@@ -77,9 +77,13 @@ async function verifyParticipants(http: PhotonHttp, s: Space, line: PhotonLine, 
     if (current.id !== id) return rejectPhoton("photon_line_changed");
     return current;
   }));
-  const agent = participants.find(p => ownAgent(p, line, http.project));
-  if (!agent || !participants.some(p => human(p, http.project, peer))) return rejectPhoton("photon_line_changed");
-  return agent;
+  if (!participants.some(p => human(p, http.project, peer)) ||
+      !participants.some(p => p.projectId === http.project && p.kind === "agent")) return rejectPhoton("photon_line_changed");
+  return participants.find(p => ownAgent(p, line, http.project));
+}
+
+async function verifyParticipants(http: PhotonHttp, s: Space, line: PhotonLine, peer: string, signal?: AbortSignal) {
+  return (await participantAgent(http, s, line, peer, signal)) ?? rejectPhoton("photon_line_changed");
 }
 
 export async function verifyPhotonSpace(http: PhotonHttp, line: PhotonLine, peer: string, id: string, signal?: AbortSignal) {
@@ -120,17 +124,27 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
     const matches = spaces.filter(s => s.kind === "direct" && s.projectId === http.project && (!knownSpace || s.id === knownSpace));
     if (knownSpace && !matches.length) return rejectPhoton("photon_line_changed");
     if (!matches.length) return [];
-    if (matches.length !== 1) return rejectPhoton("photon_space_ambiguous");
-    const agent = await verifyParticipants(http, matches[0]!, line, line.peer!, signal);
+    // The handle can have old conversations with other agents. Inspect identities
+    // only, and never request message content until the exact pair is unique.
+    if (matches.length > 32) return rejectPhoton("photon_poll_incomplete");
+    let selected: { id: string; agent: string } | undefined;
+    for (const candidate of matches) {
+      const agent = await participantAgent(http, candidate, line, line.peer!, signal);
+      if (!agent) continue;
+      if (selected) return rejectPhoton("photon_space_ambiguous");
+      selected = { id: candidate.id, agent: agent.id };
+    }
+    if (!selected) return rejectPhoton("photon_line_changed");
+    const { id, agent } = selected;
     let previous = Infinity;
-    return http.pages("/messages", { spaceId: matches[0]!.id, perspectiveUserId: agent.id, direction: "received",
+    return http.pages("/messages", { spaceId: id, perspectiveUserId: agent, direction: "received",
       orderBy: "created_at", order: "desc", includeDeleted: "false" }, "items", listItem, signal, page => {
       for (const m of page) {
         const t = Date.parse(m.createdAt);
         if (t > previous) return rejectPhoton("photon_poll_incomplete");
         previous = t;
         const snapshot = parsePhoton(z.object({ space: z.object({ id: spaceId }) }), m);
-        if (snapshot.space.id !== matches[0]!.id) return rejectPhoton("photon_response_invalid");
+        if (snapshot.space.id !== id) return rejectPhoton("photon_response_invalid");
       }
       return previous < since;
     });
@@ -183,11 +197,12 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
       // distinguish a pending invitation from an empty verified conversation.
       const { optedAt } = await lines.current(line, signal);
       if (optedAt === null) return scope ? rejectPhoton("photon_opt_in_required") : [];
-      const since = Math.max(optedAt, sinceMs);
+      // The first message can be created before its receipt establishes opt-in.
+      const since = line.kind === "shared" ? Math.max(Date.parse(line.revision!), sinceMs) : sinceMs;
       const rows = line.kind === "shared" ? await sharedMessages(line, since, signal, scope?.spaceId) : await dedicatedMessages(line, since, until, signal, scope);
       const inspect = inspector(line, signal), byId = new Map<string, PhotonIncoming>();
       for (const row of rows) {
-        const found = source(row, line, http.project, since, until);
+        const found = source(row, line, http.project, since, optedAt, until);
         if (!found || (scope && found.item.from !== scope.peer)) continue;
         await inspect(found.m, found.item.from);
         const old = byId.get(found.item.id);
@@ -205,7 +220,9 @@ export function photonMessageOperations(http: PhotonHttp, lines: ReturnType<type
       if (optedAt === null) return rejectPhoton("photon_opt_in_required");
       const { id, from, spaceId, text: original, at } = expected;
       const raw = await http.request("/messages/" + parsePhoton(messageId, id), { signal });
-      const found = source(raw.body, line, http.project, Math.max(optedAt, Date.now() - 86_400_000), Date.now());
+      const now = Date.now();
+      const since = Math.max(now - 86_400_000, line.kind === "shared" ? Date.parse(line.revision!) : 0);
+      const found = source(raw.body, line, http.project, since, optedAt, now);
       if (!found || found.item.id !== id || found.item.from !== from || found.item.spaceId !== spaceId ||
           found.item.text !== original || found.item.at !== at) return rejectPhoton("photon_inbound_changed");
       if (!photonCanReply(line, found.item.from, allowFallback)) return rejectPhoton("photon_carrier_fallback_possible");

@@ -146,7 +146,7 @@ it("provisions separate provider addresses once, verifies only their TLS credent
   expect(await host.handle({ method: "tools/call", params: { name: "EMAIL_LIST_MAILBOXES", arguments: { account: b.address } } }, cap, () => {})).toMatchObject({ isError: true });
   expect(await host.handle({ method: "tools/call", params: { name: "EMAIL_SAVE_DRAFT", arguments: { text: "a", subject: "draft" } } }, cap, () => {})).toMatchObject({ isError: true });
   const original = f.service.store.dedicated("private-bot")!;
-  await f.call("DELETE");
+  expect((await f.call("DELETE", { assignment: a.assignment })).code).toBe(200);
   expect(f.service.store.forBot("private-bot")).toEqual([]);
   expect(f.service.store.secretValues()).not.toContain(original.password);
   expect(f.service.store.put(original)).toBe(false);

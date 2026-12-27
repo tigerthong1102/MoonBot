@@ -227,7 +227,7 @@ export function createEmailService(deps: EmailServiceDeps) {
       if (!password) return { ok: false, error: "Enter the password for this mailbox." };
       for (const host of [request.imapHost, request.smtpHost]) if (host?.trim() && !HOST.test(host.trim())) return { ok: false, error: "A mail server is a name like mail.example.com.", needsServer: true };
       const existing = store.get(address);
-      if (store.reserved(address) || (dedicated && (existing || store.dedicated(dedicated.botId))))
+      if (store.reserved(address, undefined, dedicated?.botId) || (dedicated && (existing || store.dedicated(dedicated.botId))))
         return { ok: false, error: "Choose a separate mailbox that is not already connected." };
       if (!existing && !dedicated && store.list().length >= MAX_EMAIL_ACCOUNTS) return { ok: false, error: `You can connect at most ${MAX_EMAIL_ACCOUNTS} mailboxes.` };
       const deadline = now() + FIND_MS;

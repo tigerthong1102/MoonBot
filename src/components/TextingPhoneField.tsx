@@ -53,13 +53,28 @@ function regionChoices(locale: string) {
   return choices;
 }
 
+// Only remove a domestic trunk prefix for plans where the rule is unambiguous.
+// Other ambiguous national forms require the explicit international number.
+const trunkZero = new Set(["20", "27", "31", "32", "33", "40", "41", "43", "44", "46", "49", "61", "62", "64", "66", "81", "82", "84", "90", "91", "353", "358"]);
 export function textingPhoneNumber({ region, value }: TextingPhoneDraft, normalize = normalizeIMessageAddress) {
   const text = value.trim();
   if (!text) return null;
-  if (text.startsWith("+")) return /^\+[0-9 ()-]+$/.test(text) ? normalize(text) : null;
+  if (text.startsWith("+")) {
+    if (!/^\+[0-9 ()-]+$/.test(text)) return null;
+    const number = text.replace(/[ ()-]/g, "");
+    if (/^\+(44|84)0/.test(number)) return null;
+    return normalize(number);
+  }
   if (!/^[0-9(][0-9 ()-]*$/.test(text) || !Object.hasOwn(callingCodes, region)) return null;
-  const digits = text.replace(/[ ()-]/g, "");
-  return normalize("+" + callingCodes[region] + (region === "VN" ? digits.replace(/^0/, "") : digits));
+  const prefix = callingCodes[region]!;
+  let digits = text.replace(/[ ()-]/g, "");
+  if (digits.startsWith("00")) return null;
+  if (digits.startsWith("0") && prefix !== "39") {
+    if (!trunkZero.has(prefix)) return null;
+    digits = digits.slice(1);
+  }
+  if (prefix === "1" && digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+  return normalize("+" + prefix + digits);
 }
 
 export function TextingPhoneField({ label, countryLabel, draft, onChange, disabled = false, inputRef, onEnter }: {

@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { activeLocale, loadLocale, setLocale } from "@/lib/i18n";
+import { activeLocale, loadLocale, setLocale, t } from "@/lib/i18n";
 import { api } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { AGENTMAIL_CONSENT } from "../../shared/email";
@@ -48,6 +48,38 @@ it.each(["en", "vi"])("requires separate mailbox consent and links the %s policy
     await act(async () => root.unmount());
     host.remove();
     setLocale(oldLocale);
+  }
+});
+
+it("binds start, pause and disconnect to the displayed mailbox without retrying a stale action", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const assignment = "a".repeat(64), address = "alerts=ops@example.test";
+  const routine = { id: "review", name: "Inbox review", revision: "b".repeat(64) };
+  const status = { allowed: true, sending: true, routines: [routine], address, assignment };
+  vi.mocked(api).mockResolvedValueOnce(status)
+    .mockResolvedValueOnce({ ...status, active: routine.id, until: Date.now() + 60_000 })
+    .mockResolvedValueOnce(status).mockRejectedValueOnce(new Error("stale mailbox"));
+  const click = (label: string) => act(async () => {
+    [...host.querySelectorAll("button")].find(button => button.textContent === label)!.click();
+  });
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
+    await act(async () => host.querySelector("button")!.click());
+    await click(t("botAddress.watch", { name: routine.name }));
+    await click(t("botAddress.pause"));
+    await click(t("email.disconnect", { address }));
+    expect(vi.mocked(api).mock.calls.slice(1).map(([, init]) => [init?.method, JSON.parse(String(init?.body))])).toEqual([
+      ["PUT", { assignment, routine: routine.id, revision: routine.revision }],
+      ["PUT", { assignment, routine: null }],
+      ["DELETE", { assignment }],
+    ]);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t("botAddress.failed"));
+    expect(host.textContent).not.toContain(assignment);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });
 

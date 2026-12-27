@@ -68,7 +68,7 @@
   "line.fallback": "Tôi đồng ý nhận phản hồi có thể chuyển sang RCS hoặc SMS và phát sinh cước. Gửi mã kèm ALLOW SMS để xác nhận. Nếu chỉ muốn iMessage, hãy dùng email Apple ID.",
   "line.check": "Xác minh tin nhắn của tôi",
   "line.contact": "Lưu liên hệ của bot",
-  "line.consent": "Tin nhắn mới của {peer} và tối đa ba lượt trao đổi gần nhất sẽ được gửi đến {model}. Bot tự trả lời tối đa 30 phút hoặc 20 lượt. Có thể phát sinh phí AI. Nhắn STOP để dừng.",
+  "line.consent": "Tin nhắn mới của {peer} và tối đa ba lượt trao đổi gần nhất sẽ được gửi đến {model}. Bot dừng tự trả lời sau 30 phút hoặc 20 lượt, tùy giới hạn nào đến trước. Có thể phát sinh phí AI. Để dừng sớm, chỉ gửi chữ STOP bằng iMessage màu xanh dương hoặc dừng tự trả lời trong ứng dụng trên máy tính. Gửi STOP qua SMS hoặc RCS không có tác dụng.",
   "line.start": "Cho phép tự trả lời",
   "line.review": "Xem lại trước khi tự trả lời",
   "line.charge": "Tôi đã kiểm tra gói Photon và đồng ý trả phí định kỳ cho một số mới, kể cả khi số được cấp sau. Hủy liên kết không dừng tính phí.",

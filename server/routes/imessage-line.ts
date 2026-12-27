@@ -82,9 +82,11 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     }
     const current = slots.get(bot);
     const slot: Slot = current ?? { thread };
-    const inventory = service?.inventory.get(bot);
     const priorLine = service?.registry.get(bot);
-    const pool = !inventory && !priorLine?.operation && (!priorLine || (priorLine.kind === "dedicated" && priorLine.status === "ready")) ? service?.pool : undefined;
+    // A lost response may conceal a recurring charge. Never substitute an inventory
+    // line for that order, even if the operator changed the mapping during restart.
+    const inventory = priorLine?.purchase ? undefined : service?.inventory.get(bot);
+    const pool = !inventory && !priorLine?.purchase && (!priorLine || (priorLine.kind === "dedicated" && priorLine.status === "ready")) ? service?.pool : undefined;
     const canOrder = Boolean(service && service.orderFor === bot && !inventory && !pool && !priorLine?.binding);
     function state(): LineState {
       if (!service) return { configured: false };
@@ -163,10 +165,21 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         if (slot.lastAttempt && Date.now() - slot.lastAttempt < 10_000) return fail(429, "wait");
         slot.lastAttempt = Date.now();
         slot.proof = slot.offer = slot.line = undefined;
-        const saved = pool ? undefined : registry.reserve(bot, data.kind, peer);
+        if (!row && data.kind === "shared") {
+          const settings = await client.settings(signal);
+          guard();
+          if (settings.mode !== "shared") return fail(409, "changed");
+        }
+        const saved = pool ? undefined : registry.reserve(bot, data.kind, peer, order || Boolean(row?.operation));
         let line: PhotonLine | undefined;
         if (data.kind === "shared") {
-          line = await client.assignShared(peer, signal);
+          try { line = await client.assignShared(peer, signal); }
+          catch (error) {
+            // The project can change mode between preflight and assignment. Retain older or ambiguous reservations.
+            if (!row && saved && error instanceof PhotonError && error.code === "IMESSAGE_MODE_DEDICATED" &&
+                error.status >= 400 && error.status < 500 && error.status !== 408) registry.releaseRefusedShared(saved);
+            throw error;
+          }
         } else if (pool) {
           const available = (await client.listLines(signal)).filter(l => l.kind === "dedicated" && l.number !== peer && pool.has(l.number))
             .sort((a, b) => a.number.localeCompare(b.number));

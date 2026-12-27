@@ -317,7 +317,9 @@ export async function nextInboxArrival(account: EmailAccount, guard: EmailGuard,
       if (cursor.next === after.next) return { cursor };
       const last = Math.min(cursor.next - 1, after.next + 499);
       const found = await client.search({ uid: `${after.next}:${last}` }, { uid: true });
-      const uids = (found || []).filter(uid => Number.isSafeInteger(uid) && uid >= after.next && uid <= last);
+      // ImapFlow returns false on a refused SEARCH. Only a successful query can rule out arrivals.
+      if (!found) return { cursor: after };
+      const uids = found.filter(uid => Number.isSafeInteger(uid) && uid >= after.next && uid <= last);
       const uid = uids.length ? Math.min(...uids) : undefined;
       return { cursor: { validity: cursor.validity, next: (uid ?? last) + 1 }, ...(uid !== undefined && { uid }) };
     } finally { lock.release(); }

@@ -3,7 +3,7 @@
 // rest encrypted on a desktop and on a Cloud home alike. No route, card, bot or log ever gets a password back; the box
 // hides the data folder, so no bot's shell can open these files.
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -39,6 +39,7 @@ const accountSchema = z.object({
 const fileSchema = z.object({
   version: z.literal(1),
   accounts: z.array(accountSchema).max(MAX_EMAIL_ACCOUNTS),
+  restoreId: z.uuid().optional(),
   disconnected: z.array(z.string().min(1)).optional(),
   dedicated: z.array(z.object({ botId: z.string().min(1), id: z.uuid().optional(), acceptedTerms: z.string().max(100).optional(), account: accountSchema })).max(MAX_EMAIL_ACCOUNTS).optional(),
   mailRuns: z.array(z.object({ botId: z.string(), id: z.uuid(), at: z.number() })).optional(),
@@ -54,6 +55,18 @@ export type EmailAccount = z.infer<typeof accountSchema>;
 type StoreFile = z.infer<typeof fileSchema>;
 
 const EMPTY: StoreFile = { version: 1, accounts: [] };
+const restoredRoster = z.object({ id: z.uuid(), bots: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)) });
+
+// An imported bot ID does not prove ownership of any destination mailbox, even a dedicated one with the same ID.
+function afterRestore(file: string, data: StoreFile): StoreFile {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return data;
+  if (!stat.isFile()) throw new Error("Cannot verify mailbox permissions after restore.");
+  const restored = restoredRoster.parse(JSON.parse(readFileSync(file, "utf8")));
+  if (restored.id === data.restoreId) return data;
+  const disconnected = new Set([...(data.disconnected ?? []), ...restored.bots]);
+  return { ...data, restoreId: restored.id, disconnected: [...disconnected] };
+}
 
 /** A mailbox as this store keeps it, from anywhere else (one moved from the person's own computer); null if not. */
 export function parseEmailAccount(value: unknown): EmailAccount | null {
@@ -96,6 +109,7 @@ export const BOT_MAIL_DELIVERY_PREFIX = "bot-mail/";
 export class EmailStore {
   private readonly file: string;
   private readonly keyFile: string;
+  private readonly restoreFile: string;
   private cache: StoreFile | null = null;
   private maskRevision = 0;
   redactionRevision(): number { this.read(); return this.maskRevision; }
@@ -104,6 +118,7 @@ export class EmailStore {
   constructor(dataDir: string) {
     this.file = join(dataDir, EMAIL_FILE);
     this.keyFile = join(dataDir, EMAIL_KEY_FILE);
+    this.restoreFile = join(dataDir, "email-restored.json");
   }
 
   private key(create: boolean): string | null {
@@ -133,9 +148,9 @@ export class EmailStore {
         this.unreadableWarned = true;
       }
     }
-    this.cache = data;
+    this.cache = afterRestore(this.restoreFile, data);
     this.maskRevision++;
-    return data;
+    return this.cache;
   }
 
   private write(changes: Partial<StoreFile>): void {
@@ -156,23 +171,33 @@ export class EmailStore {
     return this.list().find((account) => same(account.address, address)) ?? null;
   }
 
-  hasDedicated(): boolean { return Boolean(this.read().dedicated?.length); }
+  hasDedicated(): boolean { return Boolean(this.read().dedicated?.some(entry => !this.disconnected(entry.botId))); }
+
+  private activeAssignment(botId: string) {
+    if (this.disconnected(botId)) return;
+    return this.read().dedicated?.find(item => item.botId === botId);
+  }
 
   dedicated(botId: string): EmailAccount | undefined {
-    return this.read().dedicated?.find(item => item.botId === botId)?.account;
+    return this.activeAssignment(botId)?.account;
   }
 
   assignmentId(botId: string): string | undefined {
-    const entry = this.read().dedicated?.find(item => item.botId === botId);
+    const entry = this.activeAssignment(botId);
     return entry && (entry.id ?? String(entry.account.connectedAt));
   }
 
   disconnected(botId: string): boolean { return this.read().disconnected?.includes(botId) === true; }
 
-  managed(botId: string) { return this.read().agentMail?.find(entry => entry.botId === botId); }
+  private managedClaim(botId: string) { return this.read().agentMail?.find(entry => entry.botId === botId); }
+
+  managed(botId: string) {
+    const claim = this.managedClaim(botId);
+    return claim && { id: claim.id, domain: claim.domain };
+  }
 
   managedConnected(botId: string): boolean {
-    const claim = this.managed(botId);
+    const claim = this.managedClaim(botId);
     return Boolean(claim && this.dedicated(botId)?.address === claim.address);
   }
 
@@ -190,11 +215,11 @@ export class EmailStore {
   reserveManaged(botId: string, domain: string, accept: typeof TEXTING_TERMS, consent: typeof AGENTMAIL_CONSENT) {
     const data = this.read();
     if (!this.canClaimManaged(botId) || accept !== TEXTING_TERMS || consent !== AGENTMAIL_CONSENT) return;
-    const previous = this.managed(botId);
+    const previous = this.managedClaim(botId);
     if (previous && previous.domain !== domain) return;
     const id = previous?.id ?? randomUUID();
     const address = previous?.address ?? "bot-" + id.replaceAll("-", "").slice(0, 20) + "@" + domain;
-    if (this.list().some(account => overlaps(account, address)) || this.reserved(address, id)) return;
+    if (this.list().some(account => overlaps(account, address)) || this.reserved(address, id, botId)) return;
     const claim = { botId, id, domain, address, accepted: consent, acceptedTerms: accept, acceptedAt: Date.now() };
     this.write({ agentMail: [...(data.agentMail ?? []).filter(entry => entry.botId !== botId), claim],
       disconnected: [...new Set([...(data.disconnected ?? []), botId])] });
@@ -206,18 +231,21 @@ export class EmailStore {
     return own ? [own] : this.disconnected(botId) ? [] : this.list();
   }
 
-  reserved(mailbox: string | EmailAccount, managedId?: string): boolean {
+  reserved(mailbox: string | EmailAccount, managedId?: string, reconnectingBot?: string): boolean {
     const { dedicated, agentMail } = this.read();
-    return Boolean(dedicated?.some(entry => overlaps(entry.account, mailbox)) || agentMail?.some(entry =>
+    // A quarantined account remains reserved until its owner explicitly reconnects or chooses shared mail.
+    const reconnect = reconnectingBot && this.disconnected(reconnectingBot) ? reconnectingBot : undefined;
+    return Boolean(dedicated?.some(entry => entry.botId !== reconnect && overlaps(entry.account, mailbox)) || agentMail?.some(entry =>
       entry.id !== managedId && (typeof mailbox === "string" ? same(mailbox, entry.address) : overlaps(mailbox, entry.address))));
   }
 
   assign(botId: string, account: EmailAccount, acceptedTerms: typeof TEXTING_TERMS, managedId?: string): boolean {
     const entries = this.read().dedicated ?? [];
-    const managed = this.managed(botId);
+    const managed = this.managedClaim(botId);
     if (managedId && (managed?.id !== managedId || managed.address !== account.address)) return false;
-    if (acceptedTerms !== TEXTING_TERMS || this.list().some(shared => overlaps(shared, account)) || this.reserved(account, managedId) || this.dedicated(botId) || !this.hasRoomFor(botId)) return false;
-    this.write({ dedicated: [...entries, { botId, id: randomUUID(), acceptedTerms, account }], disconnected: this.read().disconnected?.filter(id => id !== botId) });
+    if (acceptedTerms !== TEXTING_TERMS || this.list().some(shared => overlaps(shared, account)) || this.reserved(account, managedId, botId) || this.dedicated(botId) || !this.hasRoomFor(botId)) return false;
+    this.write({ dedicated: [...entries.filter(entry => entry.botId !== botId), { botId, id: randomUUID(), acceptedTerms, account }],
+      disconnected: this.read().disconnected?.filter(id => id !== botId) });
     return true;
   }
 
@@ -267,7 +295,7 @@ export class EmailStore {
   remove(address: string): boolean {
     const kept = this.list().filter((account) => !same(account.address, address));
     if (kept.length === this.list().length) return false;
-    if (kept.length || this.read().dedicated?.length || this.read().disconnected?.length || this.read().mailRuns?.length || this.read().agentMail?.length) this.write({ accounts: kept });
+    if (kept.length || this.read().restoreId || this.read().dedicated?.length || this.read().disconnected?.length || this.read().mailRuns?.length || this.read().agentMail?.length) this.write({ accounts: kept });
     else { this.cache = EMPTY; this.maskRevision++; rmSync(this.file, { force: true }); }
     return true;
   }

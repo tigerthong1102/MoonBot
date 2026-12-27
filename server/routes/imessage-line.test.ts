@@ -37,13 +37,14 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
       wake = fn;
       signal.addEventListener("abort", () => { ended = true; });
     }),
-    settings: vi.fn(),
+    settings: vi.fn<PhotonClient["settings"]>(async () => ({ mode: "shared", dedicatedLineAvailableNow: false })),
   } satisfies PhotonClient;
   const generateText = vi.fn(async (_input: string) => "Test response");
   const deps = { store, writer: () => ({ via: "engine" as const, selection, generateText }),
     accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null };
   const desktop = createDesktopTexting(deps, () => true, () => provider, () => null);
-  const routes = createLineRoutes(deps, () => true, () => provider, () => false, () => ({ registry, client, pool, inventory: new Map(), orderFor: paid ? bot.id : undefined }));
+  const inventory = new Map<string, string>();
+  const routes = createLineRoutes(deps, () => true, () => provider, () => false, () => ({ registry, client, pool, inventory, orderFor: paid ? bot.id : undefined }));
   let auth: RequestAuth = owner;
   let nextRead: (() => Promise<void>) | undefined;
   function deferBody() {
@@ -88,7 +89,7 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
     return code;
   }
   const newTask = () => ({ ...bot, threadId: store.createTask(bot.id, "Another task")!.threadId });
-  return { registry, bot, other, newTask, call, arm, client, items, generateText, deferBody, wake: () => wake(), ended: () => ended,
+  return { registry, inventory, bot, other, newTask, call, arm, client, items, generateText, deferBody, wake: () => wake(), ended: () => ended,
     revoke: () => { authorized = false; }, guest: () => { auth = { kind: "loopback", scopes: [] }; } };
 }
 
@@ -116,6 +117,42 @@ it("reconciles an authorized order after restart without charging again, never t
   expect(f.client.getOperation).toHaveBeenCalledTimes(1);
   f.registry.reserve(f.other.id, "dedicated", peer);
   expect(() => f.registry.bind(f.other.id, { kind: "dedicated", number, revision: "new", resourceId: "different" })).toThrow();
+});
+
+it("keeps an uncertain purchase visible when inventory changes and only reconciles with the original key", async () => {
+  const f = await fixture(true);
+  const order = { ...pair, kind: "dedicated", purchase: true, fallback: true };
+  f.client.provisionDedicated.mockRejectedValueOnce(new Error("response lost"));
+  expect((await f.call(order)).code).toBe(502);
+  await f.call({ action: "unlink" });
+  f.inventory.set(f.bot.id, "+12025550117");
+  expect((await f.call()).data).toMatchObject({ order: "uncertain", canOrder: true });
+  expect((await f.call({ ...order, purchase: false })).code).toBe(403);
+  expect(() => f.registry.reserve(f.bot.id, "dedicated", peer)).toThrow("conflict");
+  expect(() => f.registry.bind(f.bot.id, { kind: "dedicated", number, resourceId: "line", revision: "a" })).toThrow();
+  expect((await f.call(order)).data.order).toBe("pending");
+  expect(f.client.provisionDedicated).toHaveBeenCalledTimes(2);
+  for (const index of [1, 2]) expect(f.client.provisionDedicated).toHaveBeenNthCalledWith(index, f.registry.key(f.bot.id), expect.any(AbortSignal));
+  await f.call({ action: "unlink" });
+  expect((await f.call({ ...order, purchase: false })).data.number).toBe(number);
+  expect(f.client.listLines).not.toHaveBeenCalled();
+});
+
+it("leaves a dedicated project unreserved on a shared attempt and retains an uncertain shared reservation", async () => {
+  const f = await fixture(true);
+  f.client.settings.mockResolvedValueOnce({ mode: "dedicated", dedicatedLineAvailableNow: true });
+  expect((await f.call(pair)).code).toBe(409);
+  expect(f.registry.get(f.bot.id)).toBeUndefined();
+  expect(f.client.assignShared).not.toHaveBeenCalled();
+  await f.call({ action: "unlink" });
+  expect((await f.call({ ...pair, kind: "dedicated", purchase: true, fallback: true })).data.order).toBe("pending");
+  f.client.assignShared.mockRejectedValueOnce(new PhotonError("IMESSAGE_MODE_DEDICATED", 409));
+  expect((await f.call(pair, f.other)).code).toBe(502);
+  expect(f.registry.get(f.other.id)).toBeUndefined();
+  await f.call({ action: "unlink" }, f.other);
+  f.client.assignShared.mockRejectedValueOnce(new Error("unknown"));
+  expect((await f.call(pair, f.other)).code).toBe(502);
+  expect(f.registry.get(f.other.id)).toMatchObject({ kind: "shared", status: "uncertain" });
 });
 
 it("can resume a pending order in another task of the same bot without repurchasing", async () => {

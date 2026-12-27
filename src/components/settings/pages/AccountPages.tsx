@@ -25,6 +25,7 @@ import { SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows } from "../../
 import { UpdatesConsentRow } from "../../UpdatesConsent";
 import { useAccountSummary, useYou } from "../account-summary";
 import { useSettingsShell } from "../settings-shell";
+import { selectedTextingBot } from "../settings-index";
 import { SpentRow } from "../plan-parts";
 import { profileLabel } from "@/lib/profile-name";
 
@@ -32,7 +33,7 @@ export function AccountPage() {
   const { ctx, place, go } = useSettingsShell();
   const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), dispatch = useStoreDispatch();
   const config = useStoreSelector(s => s.config);
-  const bot = useStoreSelector(s => s.bots?.find(b => b.id === s.selectedId));
+  const bot = useStoreSelector(state => selectedTextingBot(state));
   const { profile, session } = useYou();
   const summary = useAccountSummary();
   const computer = useSwitchToComputer();

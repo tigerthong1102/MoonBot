@@ -52,6 +52,20 @@ describe("Email pagination", () => {
     await expect(nextInboxArrival(account, openGuard, one.cursor)).rejects.toThrow("inbox changed");
     expect(imap.fetch).not.toHaveBeenCalled();
   });
+  it.each([false, undefined])("retries a refused IMAP search (%s) and only skips a successful empty range", async refusal => {
+    const start = await nextInboxArrival(account, openGuard);
+    imap.mailbox.uidNext = 1_000;
+    imap.search.mockResolvedValueOnce(refusal).mockResolvedValueOnce([8]).mockResolvedValueOnce([]);
+    const refused = await nextInboxArrival(account, openGuard, start.cursor);
+    expect(refused).toEqual({ cursor: { validity: "7", next: 5 } });
+    const recovered = await nextInboxArrival(account, openGuard, refused.cursor);
+    expect(recovered).toEqual({ cursor: { validity: "7", next: 9 }, uid: 8 });
+    expect(await nextInboxArrival(account, openGuard, recovered.cursor)).toEqual({ cursor: { validity: "7", next: 509 } });
+    expect(imap.search.mock.calls.map(([query]) => query.uid)).toEqual(["5:504", "5:504", "9:508"]);
+    expect(imap.fetch).not.toHaveBeenCalled();
+    expect(imap.release).toHaveBeenCalledTimes(4);
+    expect(imap.logout).toHaveBeenCalledTimes(4);
+  });
   it("ends at UID 1 without asking the server for the invalid range 1:0", async () => {
     imap.search.mockRejectedValue(new Error("Invalid UID sequence 1:0"));
     await expect(listMessages(account, openGuard, { mailbox: "INBOX", limit: 20, beforeUid: 1 }))

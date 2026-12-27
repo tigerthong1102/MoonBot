@@ -151,7 +151,7 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
   const op = { projectId: project, operationId: id("opr"), resourceType: "cosmos_line", type: "resource.provision", state: "running" };
   const posts: { path: string; body: Record<string, unknown>; key: string | null }[] = [];
   const queries: URL[] = [];
-  const data = { messages: [inbound], assignments: [assignment], next: undefined as string | undefined };
+  const data = { spaces: [space], agents: [agent], messages: [inbound], assignments: [assignment], next: undefined as string | undefined };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input)), headers = new Headers(init?.headers);
     expect(url.origin).toBe("https://api.photon.codes");
@@ -175,9 +175,9 @@ function fixture(kind: "dedicated" | "shared" = "dedicated", peer = mail) {
       if (path === "/platforms/resources/" + resource.id) return response(resource);
       if (path === "/platforms/imessage/assignments/" + assignment.id) return response(assignment);
       if (path === "/platforms/imessage/assignments") return response({ assignments: data.assignments });
-      if (path === "/spaces") return response({ items: [space] });
+      if (path === "/spaces") return response({ items: data.spaces });
       if (path === "/spaces/" + space.id || path === "/spaces/" + id("spc", 4)) return response(space);
-      if (path === "/users/" + agent.id) return response(agent);
+      for (const user of data.agents) if (path === "/users/" + user.id) return response(user);
       if (path === "/users/" + human.id) return response(human);
       if (path === "/messages") return response({ items: data.messages, nextPageToken: data.next });
       if (path === "/messages/" + inbound.id) return response(inbound);
@@ -274,6 +274,31 @@ describe("Photon iMessage Beta transport (offline)", () => {
     expect(f.posts).toHaveLength(0);
     expect(photonCanReply(f.line, mail, true)).toBe(false);
     expect(photonCanReply(f.line, phone)).toBe(true);
+  });
+  it("accepts the first challenge created after issuance and received at opt-in, never an older message", async () => {
+    const f = fixture("shared", phone);
+    const issued = Date.parse(time) + 500, receivedAt = new Date(issued + 200).toISOString();
+    f.inbound.createdAt = new Date(issued + 100).toISOString();
+    f.assignment.optIn.receivedAt = receivedAt;
+    f.inbound.timestamps.receivedAt = receivedAt;
+    f.data.messages.push({ ...f.inbound, id: id("msg", 2), timestamps: { receivedAt: new Date(issued + 199).toISOString() } },
+      { ...f.inbound, id: id("msg", 3), createdAt: new Date(issued - 1).toISOString() });
+    const items = await f.client.incoming(f.line, issued, undefined, { peer: phone });
+    expect(items).toEqual([{ ...f.expected, at: Date.parse(receivedAt) }]);
+    expect((await f.client.reply(f.line, items[0]!, "Hello", "test")).status).toBe("dispatched");
+  });
+  it("filters a historical direct space before reading content and rejects two exact pairs", async () => {
+    const f = fixture("shared", phone);
+    const oldAgent = { ...f.agent, id: id("usr", 3), handle: "+12025550177" };
+    f.data.agents.push(oldAgent);
+    f.data.spaces.unshift({ ...f.space, id: id("spc", 3), participantIds: [oldAgent.id, f.human.id] });
+    expect(await f.client.incoming(f.line, since, undefined, { peer: phone })).toEqual([f.expected]);
+    expect(f.queries.filter(u => u.pathname.endsWith("/messages")).map(u => u.searchParams.get("spaceId"))).toEqual([f.space.id]);
+    f.queries.length = 0;
+    f.data.spaces.push({ ...f.space, id: id("spc", 5) });
+    await expect(f.client.incoming(f.line, since, undefined, { peer: phone })).rejects.toThrow("photon_space_ambiguous");
+    expect(f.queries.some(u => u.pathname.endsWith("/messages"))).toBe(false);
+    expect(f.posts).toHaveLength(0);
   });
   it("rejects a changed shared agent or sender before reading any messages", async () => {
     for (const role of ["agent", "human"] as const) {

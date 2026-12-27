@@ -163,6 +163,11 @@ it("only polls an open active pane, fetches fresh state on foreground and reopen
 });
 
 it("preserves an international paste and significant zeroes when joining a selected country code", () => {
+  expect(textingPhoneNumber({ region: "GB", value: "07700 900123" })).toBe("+447700900123");
+  expect(textingPhoneNumber({ region: "GB", value: "0044 7700 900123" })).toBeNull();
+  expect(textingPhoneNumber({ region: "GB", value: "+44 (0)7700 900123" })).toBeNull();
+  expect(textingPhoneNumber({ region: "US", value: "07700 900123" })).toBeNull();
+  expect(textingPhoneNumber({ region: "US", value: "1 (202) 555-0100" })).toBe("+12025550100");
   expect(textingPhoneNumber({ region: "IT", value: "02 1234 5678" })).toBe(first);
   expect(textingPhoneNumber({ region: "US", value: "+39 02 1234-5678" })).toBe(first);
   expect(textingPhoneNumber({ region: "VN", value: "0912345678" })).toBe("+84912345678");

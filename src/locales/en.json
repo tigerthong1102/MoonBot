@@ -68,7 +68,7 @@
   "line.fallback": "I agree to possible RCS or SMS replies and carrier fees. Sending the code with ALLOW SMS confirms this choice. For iMessage only, use your Apple ID email.",
   "line.check": "Verify my message",
   "line.contact": "Save bot contact",
-  "line.consent": "New messages from {peer} and up to three recent exchanges go to {model}. Automatic replies continue for 30 minutes or 20 replies. AI charges may apply. Send STOP to end.",
+  "line.consent": "New messages from {peer} and up to three recent exchanges go to {model}. Automatic replies stop after 30 minutes or 20 replies, whichever comes first. AI charges may apply. To stop sooner, send STOP alone as a blue iMessage or stop replies in the desktop app. STOP by SMS or RCS won’t work.",
   "line.start": "Allow automatic replies",
   "line.review": "Review automatic replies",
   "line.charge": "I have checked my Photon plan and authorize one new line with recurring charges, even if it becomes available later. Unlinking does not cancel billing.",

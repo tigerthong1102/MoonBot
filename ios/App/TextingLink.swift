@@ -27,18 +27,25 @@ enum TextingAddress {
         return nil
     }
 
+    private static func isMailbox(_ address: String) -> Bool {
+        guard address.utf8.count <= 320, !address.hasPrefix("."), !address.contains(".."),
+              !address.contains(".@") else { return false }
+        // A dedicated mailbox may use aliases such as alerts=ops. Exclude recipient and header separators even after decoding.
+        return address.wholeMatch(of: #/[a-zA-Z0-9.!$%*+'=^_`{|}~\/-]{1,200}@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}/#) != nil
+    }
+
     static func mailbox(from value: String) -> String? {
         let prefix = "mailto:"
-        guard value.hasPrefix(prefix), value.utf8.count <= prefix.utf8.count + 3 * 254,
+        guard value.hasPrefix(prefix), value.utf8.count <= prefix.utf8.count + 3 * 320,
               let address = String(value.dropFirst(prefix.count)).removingPercentEncoding,
-              address.contains("@"), normalize(address) == address.lowercased() else { return nil }
+              isMailbox(address) else { return nil }
         return address
     }
 
     static func mailboxURL(_ address: String) -> URL? {
         // Re-encode the validated recipient once. A literal percent must never become a Mail header or separator.
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "@._-"))
-        guard address.contains("@"), normalize(address) == address.lowercased(),
+        guard isMailbox(address),
               let encoded = address.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
         return URL(string: "mailto:" + encoded)
     }
@@ -92,11 +99,22 @@ struct TextingLinkInput {
         if useEmail {
             return value.contains("@") ? TextingAddress.normalize(value) : nil
         }
-        if value.hasPrefix("+"), !value.contains("@") { return TextingAddress.normalize(value) }
+        if value.hasPrefix("+"), !value.contains("@") {
+            guard let number = TextingAddress.normalize(value),
+                  !number.hasPrefix("+440"), !number.hasPrefix("+840") else { return nil }
+            return number
+        }
         let prefix = countryCode.trimmingCharacters(in: .whitespaces)
         guard prefix.wholeMatch(of: #/\+[1-9][0-9]{0,2}/#) != nil, value.wholeMatch(of: #/[0-9 ()-]+/#) != nil else { return nil }
         var number = value.filter { !" ()-".contains($0) }
-        if prefix == "+84", number.hasPrefix("0") { number.removeFirst() }
+        // A leading zero can be part of the subscriber number or a domestic trunk prefix. Reject ambiguous input.
+        guard !number.hasPrefix("00") else { return nil }
+        if number.hasPrefix("0"), prefix != "+39" {
+            guard ["+20", "+27", "+31", "+32", "+33", "+40", "+41", "+43", "+44", "+46", "+49",
+                   "+61", "+62", "+64", "+66", "+81", "+82", "+84", "+90", "+91", "+353", "+358"].contains(prefix) else { return nil }
+            number.removeFirst()
+        }
+        if prefix == "+1", number.count == 11, number.hasPrefix("1") { number.removeFirst() }
         return TextingAddress.normalize(prefix + number)
     }
 

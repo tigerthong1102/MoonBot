@@ -38,22 +38,25 @@ function fixture() {
   const recent = vi.fn<typeof nextInboxArrival>(async (_account, _guard, cursor) => cursor?.next === 12
     ? { cursor: { validity: "55", next: 13 }, uid: 12 } : { cursor: cursor ?? { validity: "55", next: 12 } });
   const route = createEmailRoutes({ service, addresses: { nextArrival: recent, exists: id => id === bot.id, permitted: () => host.canUse(bot), webhooks } });
-  async function call(method: string, data: object = {}, owner = true) {
+  async function call(method: string, data: object = {}, owner = true, bodyReady?: Promise<void>) {
     const path = "/api/email/bot-address/b1", req = new IncomingMessage(new Socket()), res = new ServerResponse(req);
     req.headers["content-type"] = "application/json";
     let status = 0, result: any;
     const copy = structuredClone(data);
     await route({ path, method, req, res, url: new URL(path, "http://fixture"), auth: { kind: "loopback", scopes: ["admin"], desktopOwner: owner ? true : undefined },
-      readBody: async () => copy, json: (_, code, body) => { status = code; result = body; } });
+      readBody: async () => { if (bodyReady) await bodyReady; return copy; }, json: (_, code, body) => { status = code; result = body; } });
     if (owner && method === "POST") expect(copy).toEqual({});
     return { status, result };
   }
   const fields = { address: "mai@mail.example", password: "fixture-password", accept: TEXTING_TERMS };
-  const arm = async () => {
-    const option = (await call("GET")).result.routines.find((r: { id: string }) => r.id === hook.id);
-    return call("PUT", { routine: hook.id, revision: option.revision });
+  const approval = async () => {
+    const { assignment, routines } = (await call("GET")).result;
+    const option = routines.find((r: { id: string }) => r.id === hook.id);
+    return { assignment, routine: hook.id, revision: option.revision };
   };
-  return { dataDir, service, bot, other, host, access, enqueue, hook, webhooks, recent, call, fields, read, arm, mailbox };
+  const arm = async () => call("PUT", await approval());
+  const disconnect = async () => call("DELETE", { assignment: (await call("GET")).result.assignment });
+  return { dataDir, service, bot, other, host, access, enqueue, hook, webhooks, recent, call, fields, read, arm, approval, disconnect, mailbox };
 }
 it("keeps a dedicated address out of shared lists, exports, other bots and arbitrary account overrides", async () => {
   const f = fixture();
@@ -82,7 +85,7 @@ it("keeps a dedicated address out of shared lists, exports, other bots and arbit
   expect(f.host.prompt(f.bot)).toBe("");
   expect(await invoke(f.bot.id)).toMatchObject({ isError: true });
   expect(f.read).toHaveBeenCalledOnce();
-  expect((await f.call("DELETE")).result.address).toBeUndefined();
+  expect((await f.disconnect()).result.address).toBeUndefined();
   expect(new EmailStore(f.dataDir).forBot(f.bot.id)).toEqual([]);
   expect(f.host.mounts(f.bot)).toBe(false);
   expect(f.host.mounts(f.other)).toBe(true);
@@ -100,10 +103,10 @@ it("only a chosen matching routine wakes the bot and each new UID is delivered o
   await f.call("POST", f.fields);
   await vi.advanceTimersByTimeAsync(60_001);
   expect(f.recent).not.toHaveBeenCalled();
-  expect((await f.call("PUT", { routine: "other", revision: "0".repeat(64) })).status).toBe(409);
-  const old = (await f.call("GET")).result.routines[0];
+  const old = await f.approval();
+  expect((await f.call("PUT", { ...old, routine: "other", revision: "0".repeat(64) })).status).toBe(409);
   f.webhooks.update(f.hook.id, { prompt: "Review the new message" });
-  expect((await f.call("PUT", { routine: old.id, revision: old.revision })).status).toBe(409);
+  expect((await f.call("PUT", old)).status).toBe(409);
   const armed = await f.arm();
   expect(armed.result.active).toBe(f.hook.id);
   await vi.advanceTimersByTimeAsync(120_100);
@@ -112,7 +115,7 @@ it("only a chosen matching routine wakes the bot and each new UID is delivered o
   expect(delivery.prompt).toContain("email.received");
   expect(delivery.prompt).not.toContain(f.fields.address);
   f.access.deliveryId = delivery.deliveryId;
-  await f.call("DELETE");
+  await f.disconnect();
   await vi.advanceTimersByTimeAsync(120_100);
   expect(f.recent).toHaveBeenCalledTimes(3);
   const invoke = () => f.host.handle({ method: "tools/call", params: { name: "EMAIL_LIST_MAILBOXES", arguments: {} } },
@@ -127,6 +130,46 @@ it("only a chosen matching routine wakes the bot and each new UID is delivered o
   expect(f.read).not.toHaveBeenCalled();
 });
 
+it.each(["replacement@mail.example", "mai@mail.example"])("rejects stale approvals including reconnecting %s", async address => {
+  vi.useFakeTimers();
+  const f = fixture();
+  await f.call("POST", f.fields);
+  const old = await f.approval();
+  expect(old.assignment).toMatch(/^[a-f0-9]{64}$/);
+  expect(old.assignment).not.toBe(f.service.store.assignmentId(f.bot.id));
+  expect((await f.disconnect()).status).toBe(200);
+  const current = (await f.call("POST", { ...f.fields, address })).result.value;
+  expect(current.assignment).not.toBe(old.assignment);
+  expect((await f.call("PUT", old)).status).toBe(409);
+  expect((await f.call("PUT", { routine: old.routine, revision: old.revision })).status).toBe(400);
+  expect(f.recent).not.toHaveBeenCalled();
+  expect((await f.arm()).status).toBe(200);
+  expect((await f.call("PUT", { assignment: old.assignment, routine: null })).status).toBe(409);
+  expect((await f.call("DELETE", { assignment: old.assignment })).status).toBe(409);
+  expect((await f.call("DELETE")).status).toBe(409);
+  expect((await f.call("GET")).result).toMatchObject({ address, assignment: current.assignment, active: f.hook.id });
+  await f.disconnect();
+});
+
+it("a pause supersedes an older enable still reading its request body but permits a fresh start", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  await f.call("POST", f.fields);
+  const approval = await f.approval();
+  expect((await f.arm()).status).toBe(200);
+  let release!: () => void;
+  const bodyReady = new Promise<void>(resolve => { release = resolve; });
+  const pending = f.call("PUT", approval, true, bodyReady);
+  expect((await f.call("PUT", { assignment: approval.assignment, routine: null })).status).toBe(200);
+  release();
+  expect((await pending).status).toBe(409);
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(f.recent).toHaveBeenCalledOnce();
+  expect(f.enqueue).not.toHaveBeenCalled();
+  expect((await f.arm()).status).toBe(200);
+  await f.disconnect();
+});
+
 it("refuses incoming and outgoing login aliases on connect, import, and outgoing repair", async () => {
   const f = fixture();
   const logins = { imapHost: "imap.host.test", smtpHost: "smtp.host.test", username: "login-7", smtpUsername: "relay-9" };
@@ -139,7 +182,7 @@ it("refuses incoming and outgoing login aliases on connect, import, and outgoing
   expect(shared.smtpUsername ?? shared.username).toBe("other");
   expect(f.service.adopt([{ ...shared, address: "import@provider.test", username: "login-7" }])).toEqual({ kept: 1, adopted: 0 });
   expect(f.service.store.assign("b2", { ...shared, address: "second@provider.test", username: "login-7" }, TEXTING_TERMS)).toBe(false);
-  await f.call("DELETE");
+  await f.disconnect();
   expect((await f.call("POST", { ...f.fields, ...logins, username: "other" })).result.ok).toBe(false);
 });
 
@@ -188,11 +231,11 @@ it("keeps the rolling 20-run limit across repeated starts, reconnects and restar
   await vi.advanceTimersByTimeAsync(21 * 60_000);
   expect(f.enqueue).toHaveBeenCalledTimes(20);
   expect((await f.call("GET")).result.active).toBeUndefined();
-  await f.call("DELETE");
+  await f.disconnect();
   await f.call("POST", f.fields);
   expect((await f.arm()).status).toBe(409);
   expect(new EmailStore(f.dataDir).canStartMailRun(f.bot.id)).toBe(false);
   await vi.advanceTimersByTimeAsync(60 * 60_000);
   expect((await f.arm()).status).toBe(200);
-  await f.call("PUT", { routine: null });
+  expect((await f.call("PUT", { routine: null, assignment: (await f.approval()).assignment })).status).toBe(200);
 });

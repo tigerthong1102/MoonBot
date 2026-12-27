@@ -640,33 +640,37 @@ describe("encrypted full workspace backups", () => {
     expect(existsSync(join(target, "hook-tokens"))).toBe(false);
   });
 
-  it("still restores an archive from a release that exported the mailbox store, without installing it", async () => {
+  it("restores an older archive without installing its mailbox store or phone reservation ledger", async () => {
     const source = directory();
     const exported = await createWorkspaceBackup(source, { password: PASSWORD });
     const probe = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
     const base = readJson(join(source, ".backups", probe.id, "staged", "manifest.json"));
     const sealed = "OLD_SEALED_MAILBOX";
     const key = "OLD_MAILBOX_KEY";
+    const ledger = "OLD_LEDGER";
     const note = "kept";
     const file = (path: string, content: string) => ({ path, type: "file", size: Buffer.byteLength(content), mode: 0o600, sha256: createHash("sha256").update(content).digest("hex") });
     const manifest = {
       ...base,
-      entries: [file("email.json.enc", sealed), file("email-key", key), file("note.txt", note)],
-      summary: { ...base.summary, directories: 0, files: 3, bytes: Buffer.byteLength(sealed) + Buffer.byteLength(key) + Buffer.byteLength(note) },
+      entries: [file("email.json.enc", sealed), file("email-key", key), file("texting-lines.sqlite", ledger), file("note.txt", note)],
+      summary: { ...base.summary, directories: 0, files: 4, bytes: Buffer.byteLength(sealed + key + ledger + note) },
     };
     const archive = encryptedPayload(source, Buffer.concat([
       tarEntry("manifest.json", "File", JSON.stringify(manifest)), tarEntry("data", "Directory"),
-      tarEntry("data/email.json.enc", "File", sealed), tarEntry("data/email-key", "File", key), tarEntry("data/note.txt", "File", note), Buffer.alloc(1024),
+      tarEntry("data/email.json.enc", "File", sealed), tarEntry("data/email-key", "File", key),
+      tarEntry("data/texting-lines.sqlite", "File", ledger), tarEntry("data/note.txt", "File", note), Buffer.alloc(1024),
     ]));
     const target = directory();
     writeFileSync(join(target, "email.json.enc"), "DESTINATION_SEALED_MAILBOX");
     writeFileSync(join(target, "email-key"), "DESTINATION_MAILBOX_KEY");
+    writeFileSync(join(target, "texting-lines.sqlite"), "NEWER_LEDGER");
     const staged = await stageWorkspaceBackup(target, archive, { password: PASSWORD });
     commitPendingWorkspaceRestore(target, staged.id);
     expect(applyPendingWorkspaceRestore(target)).toMatchObject({ restored: true });
     expect(readFileSync(join(target, "note.txt"), "utf8")).toBe(note);
     expect(readFileSync(join(target, "email.json.enc"), "utf8")).toBe("DESTINATION_SEALED_MAILBOX");
     expect(readFileSync(join(target, "email-key"), "utf8")).toBe("DESTINATION_MAILBOX_KEY");
+    expect(readFileSync(join(target, "texting-lines.sqlite"), "utf8")).toBe("NEWER_LEDGER");
     expect(existsSync(join(target, ".backups", `safety-${staged.id}`, "data", "email.json.enc"))).toBe(false);
     expect(existsSync(join(target, ".backups", `safety-${staged.id}`, "data", "email-key"))).toBe(false);
   });

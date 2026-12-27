@@ -68,7 +68,7 @@
   "line.fallback": "Aceito a possibilidade de respostas por RCS ou SMS e de cobranças da operadora. Enviar o código com ALLOW SMS confirma essa escolha. Para usar apenas o iMessage, use o e-mail do ID Apple.",
   "line.check": "Verificar minha mensagem",
   "line.contact": "Salvar contato do bot",
-  "line.consent": "As novas mensagens de {peer} e até três trocas recentes são enviadas a {model}. As respostas automáticas continuam por 30 minutos ou até 20 respostas. O uso da IA pode gerar cobranças. Envie STOP para encerrar.",
+  "line.consent": "As novas mensagens de {peer} e até três trocas recentes são enviadas a {model}. As respostas automáticas terminam após 30 minutos ou 20 respostas, o que ocorrer primeiro. O uso da IA pode gerar cobranças. Para encerrar antes, envie apenas STOP em uma iMessage com balão azul ou interrompa as respostas no aplicativo para computador. STOP por SMS ou RCS não funciona.",
   "line.start": "Permitir respostas automáticas",
   "line.review": "Revisar respostas automáticas",
   "line.charge": "Conferi meu plano do Photon e autorizo a contratação de uma nova linha com cobranças recorrentes, mesmo que ela só fique disponível mais tarde. Desvincular a linha não cancela as cobranças.",

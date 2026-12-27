@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { setLocale, t } from "@/lib/i18n";
 import { bindBrowserSession, enterGuestMode } from "@/lib/relay-server";
+import * as invitations from "../../shared/friend-invite";
 import { GuestChat } from "./GuestChat";
 
 vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
@@ -24,9 +25,59 @@ afterEach(() => {
   act(() => root.unmount());
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
   localStorage.clear();
   history.replaceState(null, "", "/");
+});
+
+it("discloses invitation sharing, clears it on address change and keeps the email flow in the app", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  enterGuestMode();
+  history.replaceState(null, "", "/sign-in");
+  const english = invitations.inviteEdition("en");
+  const strings = { ...english.strings, refLabel: "Invitation code (optional)", refNotice: "Your inviter can see your masked email." };
+  vi.spyOn(invitations, "inviteEdition").mockReturnValue({ ...english, strings });
+  const started = vi.fn();
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url === "/api/web/featured-model") return Response.json({});
+    if (url === start) { started(JSON.parse(String(init.body))); return Response.json({code:"ABCDE00000"}); }
+    if (url === approve) return JSON.parse(String(init.body)).method === "confirm"
+      ? new Response(null, { status: 410 }) : Response.json({sent:true});
+    throw Error("Unexpected call");
+  });
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat)));
+  function enter(name:string,value:string) {
+    const el=host.querySelector<HTMLInputElement>("input[name="+name+"]")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(el,value);
+      el.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+  }
+  const click = async (text:string) => {
+    const button=Array.from(host.querySelectorAll("button")).find(b=>b.textContent===text)!;
+    await act(async()=>button.click());
+  };
+  enter("email",address);
+  enter("invitation","A123456780");
+  expect(host.textContent).toContain("masked email");
+  await act(async()=>host.querySelector("form")!.requestSubmit());
+  expect(started).not.toHaveBeenCalled();
+  await click(t("native.accountChat.change"));
+  expect(host.querySelector<HTMLInputElement>("input[name=invitation]")!.value).toBe("");
+  expect(host.textContent).not.toContain("masked email");
+  enter("invitation","B123456780");
+  await act(async()=>host.querySelector("form")!.requestSubmit());
+  await click(t("native.accountChat.loginButton"));
+  expect(started).toHaveBeenCalledExactlyOnceWith({email:address,ref:"B123456780"});
+  expect(host.querySelector("input[name=otp]")).toBeTruthy();
+  enter("otp","12345678");
+  await act(async()=>host.querySelector("form")!.requestSubmit());
+  expect(host.querySelector<HTMLInputElement>("input[name=invitation]")!.value).toBe("");
+  expect(host.textContent).not.toContain("masked email");
 });
 
 async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false) {

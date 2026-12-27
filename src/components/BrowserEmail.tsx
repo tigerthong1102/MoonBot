@@ -1,5 +1,6 @@
-import { useRef } from "react";
-import { t } from "@/lib/i18n";
+import { inviteEdition } from "../../shared/friend-invite";
+import { useRef, useState } from "react";
+import { activeLocale, t } from "@/lib/i18n";
 import { fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
 import { readSessionState } from "@/lib/session";
 import { checkHuman } from "@/lib/account-human-check";
@@ -12,6 +13,11 @@ type Approval = {
 };
 
 export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): void }) {
+  const [referral, setReferral] = useState("");
+  const labels: Record<string, string | undefined> = inviteEdition(activeLocale()).strings;
+  const invitation = labels.refLabel && labels.refNotice
+    ? { label: labels.refLabel, notice: labels.refNotice, value: referral, change: setReferral }
+    : undefined;
   const current = useRef<Approval | null>(null);
   const verified = useRef<WebAccount | null>(null);
   const widget = useRef<HTMLDivElement>(null);
@@ -39,7 +45,7 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
       redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
     });
     if (action !== "confirm" && !resend) {
-      const response = await post("start", { email: flow.email });
+      const response = await post("start", { email: flow.email, ...(action === "email" && invitation?.value ? {ref: invitation.value} : {}) });
       if (response.status === 429) return "signInLimited";
       if (response.status !== 200 || response.redirected) return "verification";
       const code = (await response.json())?.code;
@@ -99,7 +105,9 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
     return "ok";
   };
   return <div className="web-email-signin">
-    <AccountLoginForm direct={direct} inline complete={() => { if (verified.current) onSignedIn(verified.current); }} />
+    <AccountLoginForm direct={direct} inline
+      invitation={invitation}
+      complete={() => { if (verified.current) onSignedIn(verified.current); }} />
     <div ref={widget} />
   </div>;
 }

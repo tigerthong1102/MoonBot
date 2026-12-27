@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useId, useEffect, useRef, useState } from "react";
 import { decimalDigits } from "@/lib/decimal-digits";
 import terms from "@/lib/account-terms.json";
 import { t, activeLocale, isolateLtr } from "@/lib/i18n";
@@ -9,9 +9,11 @@ type Account = NonNullable<NonNullable<Window["ogb"]>["personalAccount"]>;
 export type AccountLogin = NonNullable<Account["direct"]>;
 type Stage = "address" | "method" | "email" | "password" | "factor" | "pending";
 
-export function AccountLoginForm({ direct, complete, inline = false }: {
+export function AccountLoginForm({ direct, complete, inline = false, invitation }: {
   direct: AccountLogin; complete(): void; inline?: boolean;
+  invitation?: { label: string; notice: string; value: string; change(value: string): void };
 }) {
+  const noticeId = useId();
   const [stage, setStage] = useState<Stage>("address");
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,6 +91,7 @@ export function AccountLoginForm({ direct, complete, inline = false }: {
           break;
         case "cancelled": case "deviceExpired":
           reset();
+          invitation?.change("");
           setStage("address");
           setError("native.accountChat.deviceExpired");
           break;
@@ -116,9 +119,20 @@ export function AccountLoginForm({ direct, complete, inline = false }: {
     </label> : <div className="flex flex-wrap items-center justify-between gap-2">
       <bdi className="min-w-0 [overflow-wrap:anywhere]">{email}</bdi>
       <button type="button" disabled={busy} className={LINK} onClick={() => {
-        reset(); setError(null); setStage("address");
+        reset(); invitation?.change(""); setError(null); setStage("address");
       }}>{t("native.accountChat.change")}</button>
     </div>}
+    {invitation && stage === "address" && <label className="grid min-w-0 gap-2">
+      {invitation.label}
+      <input className={FIELD} name="invitation" dir="ltr" autoComplete="off" spellCheck={false}
+        aria-describedby={invitation.value ? noticeId : undefined}
+        pattern="[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}" value={invitation.value}
+        onChange={event => invitation.change(event.target.value.trim())} />
+    </label>}
+    {invitation?.value && (stage === "address" || stage === "method") &&
+      <p id={noticeId} className="text-[13px] leading-5 text-ink-secondary">
+        {stage === "method" && <bdi dir="ltr">{invitation.value} · </bdi>}{invitation.notice}
+      </p>}
     {stage === "method" ? <>
       <button type="button" className={PRIMARY_WIDE} data-primary="" disabled={busy || cooldown}
         onClick={() => void submit("email")}>{t(cooldown ? "personalInbox.resendWait" : "native.accountChat.loginButton")}</button>

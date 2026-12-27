@@ -37,4 +37,17 @@ test("web code, password and second factor use only the sealed grant and keep re
   assert.deepEqual(await (await post("approve",password,cookie)).json(),{factor:true});
   assert.deepEqual(await (await post("approve",{...password,factor:"001234"},cookie)).json(),{approved:true});
   assert.equal(calls[3].body.code,"001234");
+  assert.equal((await post("start",{email,ref:"invalid"})).status,400);
+  for (const raw of ["a123456780", "A1".repeat(12)]) {
+    const issued = await post("start",{email,ref:raw});
+    const saved = issued.headers.get("set-cookie").split(";")[0];
+    const normalized = raw.length === 10 ? raw.toUpperCase() : raw.toLowerCase();
+    for (const method of ["send-code","send-code","confirm"]) {
+      const res = await post("approve",{...input,method,ref:"B123456780",value:"12345678"},saved);
+      assert.equal(res.status,200);
+      assert.equal(calls.at(-1).body.ref,normalized);
+    }
+    await post("approve",password,saved);
+    assert.equal(Object.hasOwn(calls.at(-1).body,"ref"),false);
+  }
 });

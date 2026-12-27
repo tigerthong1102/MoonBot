@@ -129,7 +129,9 @@ def execute(mode, root, simulator, shard=None):
         raise ValueError("Empty simulator shard")
     result = root / "StartupBot.xcresult"
     selection = ["-only-testing:" + case.removesuffix("()") for case in expected]
-    launch([*command, "-resultBundlePath", str(result), *selection], result, simulator, expected)
+    launch([*command, "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "600",
+            "-maximum-test-execution-time-allowance", "2400",
+            "-resultBundlePath", str(result), *selection], result, simulator, expected)
     verify(expected, test_report(result))
     print(f"Verified {len(expected)} simulator tests in group {shard} of {len(groups)}")
 

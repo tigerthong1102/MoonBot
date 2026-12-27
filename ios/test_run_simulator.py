@@ -139,6 +139,8 @@ class SimulatorTest(unittest.TestCase):
                 run.assert_called_once_with([
                     "xcodebuild", "test-without-building", "-xctestrun", str(spec),
                     "-destination", "platform=iOS Simulator,id=other", "-parallel-testing-enabled", "NO",
+                    "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "600",
+                    "-maximum-test-execution-time-allowance", "2400",
                     "-resultBundlePath", str(root / "StartupBot.xcresult"),
                     *["-only-testing:" + case.removesuffix("()") for case in group],
                 ], check=True)

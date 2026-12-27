@@ -6,8 +6,24 @@ const missing=()=>fail(404,"Not found");
 const endpoint="https://referrals.internal";
 
 const linkedCookie="__Host-sb-referrals";
-async function exchange(request,env,jar,ip) {
+// A temporary workspace has no mailbox. A long-lived workspace cookie can
+// also outlive the issuer grant. Only an explicit rejection of that grant
+// permits a handoff, never a timeout, rate limit or unexpected response.
+async function inactiveWorkspace(env,web) {
+  if (web.temporary) return true;
+  if (!web.id || !web.userId || !web.token) return false;
+  if (!await browserBinding(env,web)) return true;
+  const check=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/personal",{
+    method:"POST",redirect:"manual",headers:{"content-type":"application/json",
+      authorization:"Bearer "+web.token,"x-browser-session":web.id,"x-browser-user":web.userId},
+    body:JSON.stringify({action:"check",account:web.userId}),
+  }));
+  return check.status===401;
+}
+
+async function exchange(request,env,jar,ip,workspace) {
   if (!(await env.LOGIN.limit({key:"ref-link:"+ip})).success) return fail(429,"rate_limited");
+  if (workspace && !await inactiveWorkspace(env,workspace)) return missing();
   const data=await readBody(request,256);
   if (!data || typeof data.code!=="string" || typeof data.verifier!=="string") return fail(400,"invalid_request");
   const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/exchange",{
@@ -18,7 +34,8 @@ async function exchange(request,env,jar,ip) {
   const {userId,sessionId,expires}=await result.json();
   const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000));
   if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
-  return jar.set(json({ok:true}),linkedCookie,{id:crypto.randomUUID(),userId,sessionId},seconds);
+  return jar.set(json({ok:true}),linkedCookie,
+    {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null},seconds);
 }
 
 export async function referralGateway(request,env) {
@@ -46,16 +63,21 @@ export async function referralGateway(request,env) {
   const unavailable=()=>admin ? missing() : post ? fail(401,"unauthorized") : null;
   if (!env.WEB_SECRET || !env.REFERRAL_PORTAL) return unavailable();
   const jar=vault(env,request);
-  const web=await jar.get("__Host-sb-web");
+  const workspace=await jar.get("__Host-sb-web");
   const disconnected=(request.headers.get("cookie")||"").split(/;\s*/).includes(linkedCookie+"=off");
-  if (!admin && !web && disconnected && request.method==="HEAD")
+  if (!admin && !workspace && disconnected && request.method==="HEAD")
     return new Response(null,{headers:{"x-startupbot-referrals":"signed-out","cache-control":"private, no-store"}});
   if (request.headers.has("x-startupbot-connect")) {
-    if (admin || !post || web || disconnected || request.headers.get("x-startupbot-connect")!=="exchange" ||
+    if (admin || !post || disconnected || request.headers.get("x-startupbot-connect")!=="exchange" ||
         request.headers.has("x-startupbot-session")) return missing();
-    return exchange(request,env,jar,ip);
+    return exchange(request,env,jar,ip,workspace);
   }
-  const auth=web || await jar.get(linkedCookie);
+  const linked=await jar.get(linkedCookie);
+  // A linked view can coexist with the specific inactive or guest workspace
+  // that was present at exchange. It cannot shadow a new login in another tab.
+  const sameWorkspace=linked && (linked.workspaceId ?? null)===(workspace?.id ?? null);
+  const web=workspace && !(sameWorkspace && await inactiveWorkspace(env,workspace)) ? workspace : null;
+  const auth=web || (sameWorkspace && linked);
   if (!auth || auth.temporary || !auth.userId || !(web ? auth.token : auth.sessionId) ||
       (post && request.headers.get("x-startupbot-session")!==auth.id)) return unavailable();
   if (web && !await browserBinding(env,auth)) return unavailable();

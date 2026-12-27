@@ -97,6 +97,11 @@ test("an issuer handoff is same-origin, referrals only, and never overrides an a
   const body={code:"z".repeat(48),verifier:"5".repeat(64)};
   const calls=[];
   env.REFERRAL_PORTAL.fetch=async req=>{
+    if (req.method==="POST" && req.url.endsWith("/personal")) {
+      assert.equal(req.headers.get("authorization"),"Bearer browser-token");
+      assert.deepEqual(await req.json(),{action:"check",account:"member"});
+      return Response.json({ok:true});
+    }
     calls.push(req);
     return Response.json({sessionId:"parent",userId:"linked",expires:Date.now()+86400000});
   };
@@ -151,5 +156,46 @@ test("human navigation to a private address offers only fixed public links in al
       assert.doesNotMatch(word,/[<>&]/);
       assert.ok(html.includes(word));
     }
+  }
+});
+
+test("temporary or expired workspace cookies do not force an issuer user through login again",async()=>{
+  for (const temporary of [true,false]) {
+    const {env,request,seal,id}=await fixture();
+    const cookie=await seal({temporary});
+    const start={cookie,origin,"x-startupbot-web":"1","x-startupbot-connect":"exchange"};
+    const body={code:"z".repeat(48),verifier:"5".repeat(64)};
+    let status=503;
+    let issued=0;
+    env.REFERRAL_PORTAL.fetch=async req=>{
+      if (req.url.endsWith("/exchange")) {
+        issued++;
+        return Response.json({sessionId:"parent",userId:"issuer",expires:Date.now()+900000});
+      }
+      if (req.headers.has("authorization")) {
+        if (temporary) assert.notEqual(req.headers.get("x-browser-session"),id);
+        assert.equal(req.headers.get("x-browser-user"),"member");
+        return Response.json({ok:true},{status});
+      }
+      assert.equal(req.headers.get("x-linked-session"),"parent");
+      assert.equal(req.headers.get("x-browser-user"),"issuer");
+      return Response.json({view:"linked"});
+    };
+    if (!temporary) {
+      assert.equal((await request(personal,start,body)).status,404);
+      assert.equal(issued,0);
+      status=401;
+    }
+    const result=await request(personal,start,body);
+    assert.equal(result.status,200);
+    assert.equal(issued,1);
+    const linked=result.headers.get("set-cookie").split(";")[0];
+    const both={cookie:cookie+"; "+linked};
+    assert.deepEqual(await (await request(personal,both)).json(),{view:"linked"});
+    assert.equal(await request(personal,{cookie:linked}),null);
+    status=200;
+    const next=await seal({id:crypto.randomUUID()});
+    assert.deepEqual(await (await request(personal,{cookie:next+"; "+linked})).json(),{ok:true});
+    if (!temporary) assert.deepEqual(await (await request(personal,both)).json(),{ok:true});
   }
 });

@@ -70,7 +70,7 @@ export class Shop extends DurableObject{
     const env=this.env;
     const key=Buffer.from(tag(env,"store",tenant),"hex").toString("base64");
     const options={
-      limit:Number(env.BOT_DAILY_LIMIT),defaultLimit:Number(env.BOT_DEFAULT_LIMIT||env.BOT_DAILY_LIMIT),
+      allowPlan:env.BOT_ALLOW_PLAN==="1",limit:Number(env.BOT_DAILY_LIMIT),defaultLimit:Number(env.BOT_DEFAULT_LIMIT||env.BOT_DAILY_LIMIT),
       parallel:Number(env.BOT_PARALLEL||1),rate:Number(env.BOT_PER_SECOND||1),
       bind:async(bot,endpoint,secret)=>{
         const ok=await directory(env).bind(tag(env,"bot",bot),tenant,tag(env,"path",endpoint),tag(env,"proof",endpoint,secret));

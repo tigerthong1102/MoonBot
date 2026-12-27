@@ -16,7 +16,7 @@ export function eventReceipt(event){
 export const dayMs=86400000;
 const scope=(row,type)=>JSON.stringify(["zalo-shop-v1",row.owner,row.slot,row.bot,row.endpoint,type]);
 
-export function shopStore(ledger,key,clock,slot,books) {
+export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   const db=ledger.db;
   if (!(key instanceof Uint8Array) || key.length!==32) throw Error("Invalid shop encryption key");
   db.exec('CREATE TABLE IF NOT EXISTS zalo_shops('+
@@ -74,7 +74,7 @@ export function shopStore(ledger,key,clock,slot,books) {
     ledger.tx(()=>{
       ledger.requireOpen(owner);
       if (db.prepare("SELECT 1 FROM zalo_shops WHERE (owner=? AND slot=?) OR bot=?").get(owner,slot,row.bot)) throw new Fault(409,"shop_already_bound");
-      if (db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(owner).n>=50) throw new Fault(409,"history_full");
+      if (!dedicated && db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(owner).n>=50) throw new Fault(409,"history_full");
       books.create({...row,data});
       db.prepare("INSERT INTO mobile_threads VALUES(?,?,?,?)").run(owner,row.thread,"Zalo · "+data.name,clock());
       db.prepare("INSERT INTO zalo_shops VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(owner,slot,row.bot,row.thread,row.endpoint,row.phase,1,row.since,
@@ -97,7 +97,7 @@ export function shopStore(ledger,key,clock,slot,books) {
   function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false) {
     const id=randomUUID();
     if(role==="customer" && !authored && text.length+automaticLabel.length<=2000)text+=automaticLabel;
-    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,expires}));
+    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires}));
     const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
     const chat=sender?JSON.parse(sender)[1]:recipient;
     db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")

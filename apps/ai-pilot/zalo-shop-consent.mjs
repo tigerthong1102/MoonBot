@@ -9,7 +9,7 @@ export function withdrawsPermission(text){
   return ["stop bot","withdraw consent","i do not agree","dung bot","rut lai dong y","khong dong y"].includes(text.replace(/^dong y cho bot xu ly don\s*:\s*/u,"").replace(/[.!]+$/u,""));
 }
 // Keep automated output identifiable without changing owner-authored messages.
-export const automaticLabel=" 🤖";
+export const automaticLabel="\n— Ken";
 export function contactDeadline(row,customer) {
   if(!customer)return 0;
   const grant=row.data.grants?.[digest(JSON.stringify([row.endpoint,customer]))];

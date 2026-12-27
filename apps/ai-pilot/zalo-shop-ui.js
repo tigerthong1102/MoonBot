@@ -267,7 +267,7 @@ export function installZaloShop({el,api,owner}) {
         return;
       }
       if (deferred && !editing()) {apply(deferred);return schedule();}
-      void request(waiting?"check":state.phase==="overview"?"overview":"sync",waiting?{id:state.id}:{},true);
+      void request(waiting?"check":state.phase==="overview"?"overview":"sync",waiting?{id:state.id}:state.phase==="overview"?{snapshot:state.snapshot}:{},true);
     },waiting?2500:4000);
   }
   // Never replace an active text field, selection or IME session during a background sync.
@@ -358,7 +358,7 @@ export function installZaloShop({el,api,owner}) {
       }
       node(content,"p",s.shop?tr("Ken đọc tin riêng khi khách đồng ý, báo giá, nhận đơn khi khách chốt và chuyển cho người bạn ghép.","With customer consent, Ken reads private bot messages, quotes prices, accepts confirmed orders and forwards them to your paired team."):tr("Ken xin phép khách trước khi nhận tin. Chưa có bảng giá nên Ken chưa báo giá hay nhận đơn. Bạn có thể thêm bảng giá sau.","Ken asks for consent before processing messages. Add a price list now or later to enable quotes and orders."));
       node(content,"small",tr("Chạy nền trên máy chủ, không điều khiển điện thoại hoặc máy tính.","Runs on the server without taking control of your phone or computer."));
-      node(content,"p",s.maxLimit?tr("Giữ sổ lâu dài. Dọn tin và địa chỉ sau 7 ngày. Mặc định ","Business records are retained. Messages and addresses expire after 7 days. Default limit of ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."):tr("Dọn tin và địa chỉ sau 7 ngày. Giữ sổ lâu dài kể cả khi ngắt. Tối đa ","Messages and addresses expire after 7 days. Business records remain after disconnection. Up to ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."));
+      node(content,"p",s.allowPlan?tr("Theo gói Zalo của bạn. Zalo có thể tính phí. Bạn có thể đặt giới hạn bên dưới. Tin và địa chỉ được xóa sau 7 ngày, sổ vẫn được lưu.","Your Zalo plan and fees apply. You can set a daily cap below. Messages and addresses expire after 7 days. Business records are retained."):s.maxLimit?tr("Giữ sổ lâu dài. Dọn tin và địa chỉ sau 7 ngày. Mặc định ","Business records are retained. Messages and addresses expire after 7 days. Default limit of ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."):tr("Dọn tin và địa chỉ sau 7 ngày. Giữ sổ lâu dài kể cả khi ngắt. Tối đa ","Messages and addresses expire after 7 days. Business records remain after disconnection. Up to ")+s.limit+tr(" lượt gửi/24 giờ. Zalo có thể tính phí."," sends per 24 hours. Zalo fees may apply."));
       node(content,"small",tr("Khách có thể nhắn “Dừng bot” để rút lại quyền.","Customers can send “Stop bot” to withdraw consent."));
       termsPanel(content);
       node(content,"small",tr("Khi đồng ý, bạn xác nhận quyền quản lý bot và chấp thuận điều khoản.","By approving, you confirm you manage this bot and accept the terms."));
@@ -452,7 +452,7 @@ export function installZaloShop({el,api,owner}) {
       node(main,"p",tr("Ca đã đủ 1.000 đơn. Ken vẫn xử lý đơn hiện tại. Kiểm tra yêu cầu mới trong nhật ký trước khi mở ca tiếp theo.","This shift has reached 1,000 orders. Ken is still processing existing orders. Check new requests in Activity before opening the next shift."),"danger");
       button(main,tr("Xem yêu cầu ngoài ca","Review additional requests"),()=>request("audit"));
     }
-    if(s.held || s.used>=s.limit)button(main,s.held?tr("Đối chiếu tin chưa rõ kết quả","Review uncertain receipts"):tr("Xem hạn mức đã hết","View sending limit"),()=>nav.go("shift"),"zalo-alert");
+    if(s.held || (!s.providerPlan && s.used>=s.limit))button(main,s.held?tr("Đối chiếu tin chưa rõ kết quả","Review uncertain receipts"):tr("Xem hạn mức đã hết","View sending limit"),()=>nav.go("shift"),"zalo-alert");
     const tasks=shiftTasks(s.orders);
     if(tasks.length) {
       const focus=group(main,tr("Ken · Việc cần làm","Ken · To do"));

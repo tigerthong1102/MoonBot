@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {storeFor} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 
-function fixture(){
+function fixture(allowPlan=false){
   const db=new DatabaseSync(":memory:");
   const sql={exec(text,...fields){
     const rows=!fields.length&&!/^(?:SELECT|PRAGMA|WITH)/i.test(text)?(db.exec(text),[]):
@@ -18,7 +18,7 @@ function fixture(){
   const env={STORE_KEY:randomBytes(32).toString("base64"),ORIGIN:"https://example.test",STORE_ID:"qa",INBOX_MODE:"direct"};
   const hooks=new Map(),sends=[];
   const provider=async(raw,init)=>{
-    const [,bot,op]=/\/bot(1[7-9]|2[0-4]):fixture\/(\w+)$/.exec(raw);
+    const [,bot,op]=/\/bot(\d+):fixture\/(\w+)$/.exec(raw);
     const ok=result=>Response.json({ok:true,result});
     const body=JSON.parse(init.body);
     if(op==="getMe")return ok({id:bot,account_name:"Store "+bot});
@@ -29,7 +29,7 @@ function fixture(){
     if(op==="sendMessage"){sends.push({bot,...body});return ok({message_id:randomUUID()});}
     throw Error(op);
   };
-  const create=()=>storeFor(ctx,env,provider,{limit:1000,defaultLimit:12,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
+  const create=()=>storeFor(ctx,env,provider,{allowPlan,limit:1000,defaultLimit:12,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
   let service=create();
   const cmd=async(action,body={},status=200)=>{
     const r=await service.command("test",{action,...body}),data=await r.json();
@@ -99,23 +99,61 @@ it("keeps two bots under one owner separate across alerts, replies, duplicate or
   }finally{f.close();vi.unstubAllEnvs();}
 });
 
-it("exposes only vacant slots up to eight and never selects an arbitrary store for a write",async()=>{
+it("allocates only the next slot, restores bots beyond the personal history cap and reuses vacancies safely",async()=>{
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
   const f=fixture();
   try{
     let next="main";
-    for(let i=0;i<8;i++){
+    for(let i=0;i<100;i++){
       expect(next).toBe(i?"shop"+(i+1):"main");
       next=(await f.enroll(next,String(i+17),50000)).addSlot;
     }
-    expect(next).toBeUndefined();
+    expect(next).toBe("shop101");
+    f.restart();
+    expect(await f.inbound("116","Xin hỏi về chỗ đỗ xe","guest")).toBe(200);
     const overview=await f.cmd("sync");
-    expect(overview.accounts).toHaveLength(8);
-    expect(overview.addSlot).toBeUndefined();
-    await f.cmd("begin",{slot:"shop9",token:"25:fixture"},404);
+    expect(overview.accounts).toHaveLength(100);
+    expect(overview.addSlot).toBe(next);
+    const snapshot=(await f.cmd("overview")).snapshot;
+    expect(await f.cmd("overview",{snapshot})).toMatchObject({unchanged:true});
+    expect(await f.inbound("17","Xin hỏi có chỗ đỗ xe","new")).toBe(200);
+    expect((await f.cmd("overview",{snapshot})).snapshot).not.toBe(snapshot);
+    expect(overview.accounts.at(-1)).toMatchObject({slot:"shop100",bot:"116",messages:1});
+    expect((await f.cmd("attention")).count).toBe(2);
+    await f.cmd("begin",{slot:"shop999999",token:"125:fixture"},404);
     await f.cmd("disconnect",{consent:true},404);
     await f.cmd("sync",{thread:"not-a-linked-account"},409);
-    expect((await f.cmd("overview")).accounts).toHaveLength(8);
+    const stale=await f.cmd("sync",{slot:"shop9"});
+    await f.cmd("disconnect",{slot:stale.slot,thread:stale.thread,revision:stale.revision,consent:true});
+    expect((await f.cmd("overview")).addSlot).toBe("shop9");
+    const replacement=await f.enroll("shop9","127",52000);
+    expect(replacement.thread).not.toBe(stale.thread);
+    await f.cmd("sync",{slot:"shop9",thread:stale.thread},409);
+    expect((await f.cmd("overview")).accounts).toHaveLength(100);
+    await vi.waitFor(()=>expect(f.sends.some(m=>m.bot==="116"&&m.text.endsWith("— Ken"))).toBe(true));
+  }finally{f.close();vi.unstubAllEnvs();}
+},30000);
+
+it("uses the approved Zalo plan beyond 12 sends without changing another shop's chosen cap",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(true);
+  try{
+    for(const [slot,bot] of [["main","31"],["shop2","32"]]){
+      const {id,accountId,allowPlan}=await f.cmd("begin",{slot,token:bot+":fixture"});
+      expect(allowPlan).toBe(true);
+      const a={slot,id,accountId,termsVersion,consent:true,inboxOnly:true,automation:false};
+      await f.cmd("activate",{...a,providerPlan:true},409);
+      await f.cmd("activate",{...a,providerPlan:true,dailyLimit:1,acceptLimit:true},409);
+      await f.cmd("activate",{...a,acceptLimit:true,...(slot==="main"?{providerPlan:true}:{dailyLimit:1})});
+    }
+    f.restart();
+    for(let i=0;i<13;i++)expect(await f.inbound("31","Còn chỗ không?","a"+i)).toBe(200);
+    for(let i=0;i<2;i++)expect(await f.inbound("32","Có chỗ đỗ xe?","b"+i)).toBe(200);
+    await vi.waitFor(()=>expect(f.sends.filter(e=>e.bot==="31")).toHaveLength(13));
+    expect(f.sends.filter(e=>e.bot==="32")).toHaveLength(1);
+    expect(await f.cmd("sync",{slot:"main"})).toMatchObject({providerPlan:true,used:13});
+    expect(await f.cmd("sync",{slot:"shop2"})).toMatchObject({limit:1,used:1,queue:{pending:1}});
   }finally{f.close();vi.unstubAllEnvs();}
 });

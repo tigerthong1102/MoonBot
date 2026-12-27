@@ -1,3 +1,4 @@
+import { digest } from "./ledger-digest.mjs";
 import { layouts } from "./zalo-layouts.mjs";
 import { createChannel } from "./zalo-shop.mjs";
 import { Fault } from "./fault.mjs";
@@ -23,31 +24,66 @@ export function createShop(options) {
       throw Error("Invalid Zalo self-service configuration");
     channels.set("self",createChannel({...options,slot:"self",books,selfServiceLimit}));
   }
+  const picker=settings.zaloShop.accountPicker===true;
+  const base=shops[0];
+  if(picker && (shops.length!==1 || base.slot!=="main" || base.token || base.botId || base.qrAllowed || selfServiceLimit!==undefined))
+    throw Error("Invalid Zalo owner configuration");
+  const linked=owner=>db.prepare("SELECT slot,thread,revision FROM zalo_shops WHERE owner=? ORDER BY rowid").all(owner);
+  function vacant(rows){
+    const used=new Set(rows.map(r=>r.slot));
+    if(!used.has("main"))return "main";
+    let i=2;
+    while(used.has("shop"+i))i++;
+    return "shop"+i;
+  }
+  // Only a stored binding or the single server-selected vacancy can allocate a channel.
+  function allocate(slot){
+    if(!channels.has(slot)){
+      const scoped={...settings,zaloShop:{...settings.zaloShop,shops:[{...base,slot}]}};
+      channels.set(slot,createChannel({...options,settings:scoped,slot,books,http:options.httpForSlot(slot)}));
+    }
+    return channels.get(slot);
+  }
+  function existing(slot){
+    if(!picker||channels.has(slot))return channels.get(slot);
+    if(typeof slot==="string"&&db.prepare("SELECT 1 FROM zalo_shops WHERE owner=? AND slot=?").get(base.owner,slot))
+      return allocate(slot);
+  }
   const layout=layouts(options,channels);
   const available=owner=>[...channels.entries()].filter(([,channel])=>channel.enabled(owner));
-  const enabled=owner=>available(owner).length>0;
-  const picker=settings.zaloShop.accountPicker;
-  const linked=owner=>db.prepare("SELECT slot,thread FROM zalo_shops WHERE owner=?").all(owner);
-  const vacant=(owner,rows)=>available(owner).find(([slot])=>!rows.some(a=>a.slot===slot))?.[0];
+  const enabled=owner=>picker?channels.get("main").enabled(owner):available(owner).length>0;
   async function attention(owner,session,b,authorize,rows){
     const items=[];
     for(const row of rows){
-      const channel=channels.get(row.slot);
+      const channel=existing(row.slot);
       if(channel?.enabled(owner))items.push(await channel.execute(owner,session,b,authorize));
     }
     const count=items.reduce((n,item)=>n+(item.count??0),0);
     const first=["payment","refund","order","question"].map(kind=>items.find(item=>item.kind===kind)).find(Boolean);
     return items.length?{...(first??items[0]),count}:{connected:false};
   }
-  function overview(owner) {
-    const {totals,accounts:history}=books.report(owner,"all","summary");
+  // A background refresh needs only the owner's revisions and ledger cursor.
+  // The cached key never contains messages or money. Expiry must force a fresh view.
+  const now=options.clock??Date.now;
+  let lastOverview;
+  function overview(owner,known) {
     const rows=picker?linked(owner):[];
-    const accounts=available(owner).filter(([slot])=>!picker||rows.some(a=>a.slot===slot)).map(([slot,channel])=>{
+    let snapshot,expires=now()+60000;
+    if(picker){
+      const stamp=db.prepare("SELECT max((SELECT max(seq) FROM zalo_entries e WHERE e.book=l.book)) AS n FROM zalo_ledgers l WHERE owner=?").get(owner);
+      snapshot=digest(JSON.stringify([owner,rows,stamp]));
+      if(known===snapshot&&lastOverview?.snapshot===snapshot&&now()<lastOverview.expires)return {unchanged:true};
+    }
+    const {totals,accounts:history}=books.report(owner,"all","summary");
+    const summaries=new Map(history.map(a=>[a.book,a.summary]));
+    const sources=picker?rows.map(row=>[row.slot,allocate(row.slot)]):available(owner);
+    const accounts=sources.map(([slot,channel])=>{
       const row=channel.current(owner);
-      const config=shops.find(c=>c.owner===owner && (c.slot ?? "main")===slot);
-      const base={channel:"Zalo",slot,label:config ? (config.label || slot) : "Của tôi"};
+      const config=!picker&&shops.find(c=>c.owner===owner && (c.slot ?? "main")===slot);
+      const base={channel:"Zalo",slot,label:picker?slot:config ? (config.label || slot) : "Của tôi"};
       if (!row) return {...base,phase:"off",assistant:"ken"};
-      const {book,assistant,name}=row.data,summary=history.find(a=>a.book===row.data.ledgerId)?.summary ?? emptyTotals();
+      if(picker)for(const grant of Object.values(row.data.grants??{}))expires=Math.min(expires,grant.expires);
+      const {book,assistant,name}=row.data,summary=summaries.get(row.data.ledgerId) ?? emptyTotals();
       const q=db.prepare("SELECT status,count(*) n FROM zalo_shop_outbox WHERE endpoint=? GROUP BY status").all(row.endpoint);
       const queue=Object.fromEntries(q.map(x=>[x.status,x.n]));
       const last=db.prepare("SELECT id,created,answer FROM mobile_turns WHERE owner=? AND thread=? AND state='zalo_shop' ORDER BY created DESC LIMIT 1").get(owner,row.thread);
@@ -55,12 +91,13 @@ export function createShop(options) {
       return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
-    return {phase:"overview",totals,accounts,...(picker?{addSlot:vacant(owner,rows)}:{})};
+    if(picker)lastOverview={snapshot,expires};
+    return {phase:"overview",totals,accounts,...(picker?{addSlot:vacant(rows),snapshot}:{})};
   }
   function report(owner,b) {
     const r=books.report(owner,b.period,"full",b.book);
     if (r.current) for(const a of r.accounts) {
-      const row=channels.get(a.slot)?.current(owner);
+      const row=existing(a.slot)?.current(owner);
       if(!row || row.data.ledgerId!==a.book) continue;
       const known=new Set(a.orders.map(o=>o.id));
       const start=businessPeriod(r.period,options.clock?.()).start;
@@ -75,7 +112,7 @@ export function createShop(options) {
     const result=books.report(owner,period,"debts",book);
     for (const a of result.accounts) {
       const pending=a.orders.filter(o=>!o.due);
-      if(pending.length && channels.get(a.slot)?.current(owner)?.data.ledgerId!==a.book) a.offline=pending;
+      if(pending.length && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book) a.offline=pending;
       a.orders=a.orders.filter(o=>o.due);
     }
     return {...result,watermark};
@@ -102,20 +139,27 @@ export function createShop(options) {
     capability(owner) {
       const permitted=available(owner);
       if (!permitted.length) return {};
-      const ids=permitted.map(([,c])=>c.capability(owner).zaloThread).filter(Boolean);
+      const ids=picker?linked(owner).map(r=>r.thread):permitted.map(([,c])=>c.capability(owner).zaloThread).filter(Boolean);
       return {zaloShop:true,...(ids.length?{zaloThread:ids[0],zaloThreads:ids}:{})};
     },
     async execute(owner,session,b,authorize) {
       authorize();
       ledger.requireOpen(owner);
-      const permitted=available(owner);
-      if (!permitted.length) deny();
+      const permitted=picker?null:available(owner);
+      if (picker?!enabled(owner):!permitted.length) deny();
       if(settings.zaloLive && !["report","statement","audit","readLayout","overview","sync","pause","cancelLogin","disconnect"].includes(b.action) &&
           !settings.shopActive(owner)) throw new Fault(403,"shop_inactive");
-      if (["readLayout","saveLayout"].includes(b.action)) return layout(owner,b);
+      if (["readLayout","saveLayout"].includes(b.action)) {
+        if(picker)existing(b.slot);
+        return layout(owner,b);
+      }
       if (b.action==="report") return report(owner,b);
       if (b.action==="statement") return statement(owner,b.period,b.book,b.watermark);
       if (b.action==="collect" || b.action==="reconcileOffline") {
+        if(picker && typeof b.book==="string"){
+          const entry=db.prepare("SELECT slot FROM zalo_ledgers WHERE book=? AND owner=?").get(b.book,owner);
+          if(entry)existing(entry.slot);
+        }
         const next=ledger.tx(()=>{
           authorize();
           if (b.action==="reconcileOffline") books.reconcileOffline(owner,b,slot=>{
@@ -134,8 +178,10 @@ export function createShop(options) {
         options.changed(owner);
         return next;
       }
-      if (b.action==="overview") return overview(owner);
-      const rows=picker?linked(owner):[];
+      if (b.action==="overview") return overview(owner,b.proof?undefined:b.snapshot);
+      if(picker && b.slot!==undefined && typeof b.slot!=="string")deny();
+      const bound=picker&&b.slot&&db.prepare("SELECT slot,thread FROM zalo_shops WHERE owner=? AND slot=?").get(owner,b.slot);
+      const rows=picker&&!bound?linked(owner):[];
       if (picker && !b.slot && b.action==="attention")return attention(owner,session,b,authorize,rows);
       let slot=b.slot;
       if(!slot && picker){
@@ -144,23 +190,32 @@ export function createShop(options) {
           if(!slot)throw new Fault(409,"shop_changed");
         }else if(rows.length<2)slot=rows[0]?.slot??"main";
       }
-      if(!slot && permitted.length>1 && b.action==="sync")return overview(owner);
-      slot??=permitted.length===1?permitted[0][0]:undefined;
+      if(!slot && (picker||permitted.length>1) && b.action==="sync")return overview(owner);
+      if(!picker)slot??=permitted.length===1?permitted[0][0]:undefined;
+      if(picker){
+        const match=bound||rows.find(r=>r.slot===slot);
+        if(b.thread && match?.thread!==b.thread)throw new Fault(409,"shop_changed");
+        if(!match && (slot!==vacant(rows)||!["sync","begin","check","cancelLogin","activate"].includes(b.action)))deny();
+        allocate(slot);
+      }
       const channel=channels.get(slot);
       if (!channel?.enabled(owner)) deny();
       if (b.action==="audit") return audit(owner,channel.current(owner),b);
       const result=await channel.execute(owner,session,b,authorize);
-      if(picker && result.phase==="active" && !result.unchanged)result.addSlot=vacant(owner,linked(owner));
+      if(picker && result.phase==="active" && !result.unchanged)result.addSlot=vacant(linked(owner));
       return result;
     },
     webhook(req,path,json) {
       const endpoint=/^\/hooks\/zalo-shop\/([\w-]{32})$/.exec(path)?.[1];
       const mapping=endpoint && db.prepare("SELECT slot FROM zalo_shops WHERE endpoint=?").get(endpoint);
-      const channel=channels.get(mapping?.slot);
+      const channel=existing(mapping?.slot);
       if (!channel) throw new Fault(403,"forbidden");
       return channel.webhook(req,path,json);
     },
-    tick() {for(const c of channels.values()) c.tick();},
+    tick() {
+      if(picker)for(const row of linked(base.owner))allocate(row.slot);
+      for(const c of channels.values())c.tick();
+    },
     shutdown() {for(const c of channels.values()) c.shutdown();},
   };
 }

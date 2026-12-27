@@ -175,8 +175,8 @@ it("uses details the customer already supplied without inventing a price, bookin
     const item=tickets.find(t=>t.messages.some(m=>m.text===input));
     expect.soft(item?.topic,input).toBe(category);
     expect.soft(reply,input).toMatch(expected);
-    expect.soft(reply).not.toMatch(/Bot tự động|\[Automated\]/);
-    expect.soft(reply).toMatch(/ 🤖$/u);
+    expect.soft(reply).not.toMatch(/🤖|Bot tự động|\[Automated\]/);
+    expect.soft(reply).toMatch(/\n— Ken$/u);
     if(i<2)expect.soft(reply).not.toMatch(/số lượng|ngày nào|mấy giờ|đã xác nhận|₫/i);
   }
   expect(bot.sent).toHaveLength(cases.length);

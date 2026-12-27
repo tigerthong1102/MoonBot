@@ -23,17 +23,20 @@ and an OA grant have separate authorization flows.
   session. Electron uses the signed account partition on the local client.
   The Vite plugin packages the scripts, export workers and fonts locally.
   Native iOS and Android clients need their own qualified releases.
-- A verified StartupBot owner can connect up to eight official bots from
-  Operations overview. The original main slot stays intact. A global directory
+- A verified StartupBot owner can add official bots without a fixed bot count from
+  Operations overview. Provider limits, storage and rate limits still apply.
+  The original main slot stays intact. A global directory
   guards bot ownership. Each owner's object separates encrypted channels,
   message destinations, consent, outboxes, limits, order numbers and books by
   bot. Reports sum the owner's books, including disconnected accounts.
   A message to a personal Zalo contact does not grant a bot contact permission.
   Changing a bot must never replace a webhook managed by someone else.
-- Initial enrollment allows 12 sends per rolling 24 hours. The merchant can
-  approve another cap up to 1,000 at enrollment. Two outbound sends per
-  second is the application limit per shop. Check the merchant's actual
-  Zalo plan independently. No automatic purchases are made.
+- With BOT_ALLOW_PLAN=1 the confirmation screen offers the merchant's own
+  Zalo plan. A confirmed plan has no extra daily cap. A merchant can choose a
+  lower budget from 1 to 1,000 sends per rolling 24 hours. Existing approvals
+  stay unchanged. Older clients without plan approval default to 12.
+  Keep the per-shop pacing of two sends per second. Zalo still enforces its
+  own plan. StartupBot does not purchase additional messages.
 
 When rolling back, disable new enrollment first. Preserve webhook routing
 and encrypted stores. Confirm an actual inbound receipt separately from a
@@ -85,8 +88,12 @@ paired test conversation is eligible. Verify a new bot with begin before
 activate. Use inboxOnly and disable automation until the owner has approved
 their own catalog. The direct inbox can send rule-based acknowledgments.
 Sales automation requires separate approval. No model or billing provider is
-called by the inbox. The 12 attempts per rolling 24 hours are a pilot safety
-limit. They are independent of Zalo's own plan and do not measure its balance.
+called by the inbox. The single-store default is 12 attempts per rolling
+24 hours. With explicit approval from the owner, a direct inbox deployment
+can set BOT_OWNER_PLAN=1 to use the owner's Zalo plan without a second cap.
+This flag cannot override a shared tenant's allowance. Before switching,
+check for pending sends. To restore the previous policy, revert the worker
+version with its bindings. Usage counts do not measure Zalo's balance.
 Messages waiting longer than 15 minutes are cancelled. An uncertain receipt
 halts automatic delivery until the owner resolves it.
 

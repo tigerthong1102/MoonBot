@@ -212,7 +212,9 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
       if (draft.pickup && !draft.address) o.pickup=true;
     }
   }
-  if (/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|tra roi|da chuyen|tra du|hoan tien)\b/.test(text)) {
+  // Accent folding makes "cốc" (cup) and "cọc" (deposit) identical. Leave ambiguous unaccented claims for review.
+  const paymentText=/\bcoc\b/.test(text)?normalizeOrderText(e.text.normalize("NFC").replace(/(?<![\p{L}\p{N}])cốc(?![\p{L}\p{N}])/giu,"cup")):text;
+  if (/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|tra roi|da chuyen|tra du|hoan tien)\b/.test(paymentText)) {
     o.paymentReview=true;
     hold(b,o,"Cần đối soát tiền đã nhận. Tin nhắn của khách chưa đủ để xác nhận thanh toán.");
     return o;

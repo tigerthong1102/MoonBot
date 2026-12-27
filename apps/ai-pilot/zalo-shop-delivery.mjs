@@ -1,14 +1,16 @@
 import { paymentPhoto } from "./zalo-payment.mjs";
 import { Fault } from "./fault.mjs";
 
-export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,changed,background,parallel=1,perSecond}) {
+export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,limit,plan=()=>false,changed,background,parallel=1,perSecond}) {
   const {db}=ledger;
   if(!Number.isSafeInteger(parallel) || parallel<1 || parallel>16 ||
       (perSecond!==undefined && (!Number.isSafeInteger(perSecond) || perSecond<1 || perSecond>9999)))
     throw Error("Invalid Zalo delivery limits");
   const running=new Map(),wake=new Map();
   let stopped=false;
-  db.prepare("UPDATE zalo_shop_outbox SET status='unknown' WHERE status='sending'").run();
+  // Opening a new channel must not mark a different bot’s in-flight sends as uncertain.
+  db.prepare("UPDATE zalo_shop_outbox SET status='unknown' WHERE status='sending' "+
+    "AND endpoint IN (SELECT endpoint FROM zalo_shops WHERE slot=?)").run(slot);
   const blocked=db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND status IN ('unknown','sending') LIMIT 1");
   const queue=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' ORDER BY rowid LIMIT ?");
   const recent=db.prepare("SELECT count(*) n,min(attempted) oldest FROM zalo_shop_outbox WHERE endpoint=? AND attempted>?");
@@ -28,9 +30,9 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
       size=Math.min(size,perSecond-n);
     }
     const batch=[],peers=new Set(),orders=new Set();
-    const used=store.daily(meta),cap=limit(owner);
+    let used;
     for(const item of items) {
-      const {recipient,text,paymentRef,sendLimit,expires}=store.unpack(meta,item);
+      const {recipient,text,paymentRef,sendLimit,providerPlan,expires}=store.unpack(meta,item);
       // Ordering barriers include staff handoffs, payment QR and legacy records.
       // Concurrent requests may only concern distinct customers and distinct orders.
       const independent=item.role==="customer" && !paymentRef && Number.isSafeInteger(sendLimit);
@@ -44,7 +46,10 @@ export function shopDelivery({store,ledger,provider,clock,enabled,allowed,limit,
         store.touch(row);
         return {cancelled:true};
       }
-      if (used+batch.length>=Math.min(cap,row.data?.limit ?? sendLimit)) break;
+      if(!plan(owner,independent?providerPlan:row.data.authorization?.providerPlan)){
+        used??=store.daily(meta);
+        if(used+batch.length>=Math.min(limit(owner),row.data?.limit ?? sendLimit))break;
+      }
       if(!reserve.run(clock(),item.id).changes)throw new Fault(409,"shop_changed");
       batch.push({recipient,text,item,photo:paymentRef?paymentPhoto(row,item,recipient,paymentRef,text):undefined});
       peers.add(recipient);

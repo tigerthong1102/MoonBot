@@ -36,6 +36,7 @@
     "ORIGIN": "https://zalo.startupbot.ai",
     "STARTUPBOT_ZALO_OFFICIAL_PILOT": "1",
     "STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT": "1",
+    "BOT_ALLOW_PLAN": "1",
     "BOT_DAILY_LIMIT": "1000",
     "BOT_DEFAULT_LIMIT": "12",
     "BOT_PARALLEL": "2",

@@ -93,12 +93,11 @@ export function storeFor(ctx,env,provider,tenant){
     if(res.status>=300&&res.status<400)deny();
     return res;
   };
-  const shops=Array.from({length:tenant?8:1},(_,i)=>({
-    owner,slot:i?"shop"+(i+1):"main",limit:tenant?.limit??12,defaultLimit:tenant?.defaultLimit
-  }));
+  const shops=[{owner,slot:"main",limit:tenant?.limit??12,defaultLimit:tenant?.defaultLimit,
+    allowPlan:tenant?.allowPlan===true,ownerPlan:!tenant&&publicInbox&&env.BOT_OWNER_PLAN==="1"}];
   const settings={mobileOrigin:env.ORIGIN,mobileAccountChat:true,zaloLive:true,commercialOnly:true,
     zaloInboxDesk:publicInbox,shopActive:id=>id===owner,zaloBackground:promise=>ctx.waitUntil(promise),
-    zaloShop:{key,shops,accountPicker:!!tenant,parallel:tenant?.parallel??1,perSecond:tenant?.rate}};
+    zaloShop:{key,shops,accountPicker:!!tenant,parallel:tenant?.parallel??1,perSecond:tenant?.rate??(shops[0].ownerPlan?2:undefined)}};
   const channel=createShop({ledger,settings,httpForSlot,changed:()=>{}});
   // Cascading shop deletion and its retry record must commit in the same transaction.
   if(tenant)db.exec("CREATE TABLE IF NOT EXISTS pending_route_release(bot TEXT NOT NULL,endpoint TEXT PRIMARY KEY);"+

@@ -46,7 +46,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const enabled=owner=>!stopped && zaloPairingEnabled() && !!configFor(owner);
   const allowed=(owner,bot)=>enabled(owner) && (!configFor(owner).botId || configFor(owner).botId===bot) &&
     !shops.some(c=>(c.owner!==owner || (c.slot ?? "main")!==slot) && c.botId===bot);
-  const store=shopStore(ledger,key,clock,slot,books), events=shopEvents(store,clock);
+  const store=shopStore(ledger,key,clock,slot,books,settings.zaloShop.accountPicker===true), events=shopEvents(store,clock);
   function admitted(owner) {
     if(!settings.zaloLive || settings.shopActive(owner)) return true;
     const row=store.load(owner);
@@ -59,7 +59,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     }
     return false;
   }
-  const delivery=shopDelivery({ledger,store,clock,changed,background:settings.zaloBackground,enabled:owner=>enabled(owner)&&admitted(owner),allowed,parallel:settings.zaloShop.parallel,perSecond:settings.zaloShop.perSecond,limit:owner=>configFor(owner).limit,
+  const delivery=shopDelivery({ledger,store,clock,slot,changed,background:settings.zaloBackground,enabled:owner=>enabled(owner)&&admitted(owner),allowed,parallel:settings.zaloShop.parallel,perSecond:settings.zaloShop.perSecond,limit:owner=>configFor(owner).limit,
+    plan:(owner,approved)=>configFor(owner).ownerPlan===true || (configFor(owner).allowPlan===true && approved===true),
     provider:{send:(token,to,text,signal,photo)=>sendZaloPrivateText(token,to,photo?.caption ?? text,signal,http,
       photo?new Blob([photo.png],{type:"image/png"}):undefined)}});
   const callback=row=>settings.mobileOrigin+"/hooks/zalo-shop/"+row.endpoint;
@@ -71,10 +72,12 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if(row && store.expireContacts(row))store.save(row);
     return row;
   };
-  const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,limit:cfg.defaultLimit??cfg.limit,...(cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
+  const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0) {
     const data=store.view(row,page);
-    data.limit=Math.min(data.limit,configFor(row.owner).limit);
+    const cfg=configFor(row.owner);
+    if(cfg.ownerPlan || (cfg.allowPlan && data.authorization?.providerPlan===true))data.providerPlan=true;
+    data.limit=Math.min(data.limit,cfg.limit);
     return data;
   }
   function requireVersion(owner,b) {
@@ -111,6 +114,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (b.action==="cancelLogin") {clear(owner);return initial;}
     const inboxOnly=b.inboxOnly===true && b.automation===false && !cfg.shop && b.shop===undefined;
     if (b.action!=="activate" || b.termsVersion!==termsVersion || b.consent!==true || (!inboxOnly && (b.automation!==true || b.inboxOnly===true)) || !allowed(owner,b.accountId)) fail("shop_consent");
+    if(b.providerPlan!==undefined && (b.providerPlan!==true || !cfg.allowPlan || b.acceptLimit!==true || b.dailyLimit!==undefined))fail("shop_consent");
     const dailyLimit=b.dailyLimit===undefined?initial.limit:b.dailyLimit;
     if(!Number.isSafeInteger(dailyLimit)||dailyLimit<1||dailyLimit>cfg.limit||
       (b.dailyLimit!==undefined&&(!initial.maxLimit||b.acceptLimit!==true)))fail("shop_consent");
@@ -124,7 +128,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (await c.configuredUrl()!=="") fail("shop_managed");
     check();
     if (!discovery.token(b.id,b.accountId)) fail("shop_expired");
-    const {row,secret}=store.create(owner,identity,token,shop,dailyLimit,{version:termsVersion,at:clock(),source:entry.source,mode:inboxOnly?"inbox":"sales"});
+    const {row,secret}=store.create(owner,identity,token,shop,dailyLimit,{version:termsVersion,at:clock(),source:entry.source,mode:inboxOnly?"inbox":"sales",...(b.providerPlan?{providerPlan:true}:{})});
     clear(owner);
     return finish(owner,row,c,check,secret);
   }

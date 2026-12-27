@@ -216,11 +216,11 @@ it("redacts contact details on upgrade without changing timestamps, receipts or 
 it("keeps customer orders, duplicate webhooks, phone slip previews, collection, reports and export off the model",async()=>{
   const {f,bot,command,cookie,hook,event,rawEvent}=await fixture();
   expect((await hook(rawEvent("visitor","Hello",{date:++now}))).status).toBe(200);
-  await vi.waitFor(()=>expect(bot.sent[0]?.text).toMatch(/^The shop uses .*I agree.* 🤖$/u));
+  await vi.waitFor(()=>expect(bot.sent[0]?.text).toMatch(/^The shop uses .*I agree.*\n— Ken$/u));
   const menu=event("buyer","Menu",{date:++now});
   for(let i=0;i<10;i++)expect((await hook(menu)).status).toBe(200);
   await vi.waitFor(()=>expect(bot.sent.filter(x=>x.chat_id==="room-buyer")).toHaveLength(1));
-  expect(bot.sent.at(-1).text).toMatch(/45.000.*🤖/su);
+  expect(bot.sent.at(-1).text).toMatch(/45.000.*\n— Ken$/su);
   const sale=await complete();
   for(let i=0;i<10;i++)expect((await command("sync")).orders).toHaveLength(1);
   await vi.waitFor(async()=>expect((await command("sync")).queue.pending??0).toBe(0));

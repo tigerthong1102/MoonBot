@@ -183,3 +183,11 @@ it("lets an owner cancel a refused pickup without recording a sale",()=>{
   expect(stepOrder(b,o.id,o.revision,"cancel")).toBe(true);
   expect(o.phase).toBe("cancelled");
 });
+
+it("distinguishes a cup of tea from a deposit without trusting payment claims",()=>{
+  const tea=(text:string)=>sampleMessage(newOrderBook({...demoShop(),products:[{name:"Trà",unit:"cốc",price:23000,limit:10}]}),text);
+  for(const input of ["4 cốc trà tự lấy","4 CỐC TRÀ TỰ LẤY".normalize("NFD")])
+    expect(tea(input)).toMatchObject({phase:"quote",total:92000});
+  for(const input of ["4 cốc trà tự lấy, đã cọc 20k","4 coc tra tu lay","4 cọc trà tự lấy","4 cốc trà đã chuyển khoản"])
+    expect(tea(input)).toMatchObject({paymentReview:true,phase:"review"});
+});

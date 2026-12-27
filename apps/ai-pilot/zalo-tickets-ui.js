@@ -16,9 +16,9 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
   if(!(s.ticketOpen??active.length))node(main,"p",tr("Đã xử lý hết tin. Khi khách nhắn lại, cuộc trò chuyện sẽ tự mở.","All caught up. Conversations reopen when customers write back."),"quiet");
   node(right,"h3",tr("Nhận tin riêng","Private messages"));
   if(!s.shop?.automatic)node(right,"p",tr("Ken tiếp nhận yêu cầu khi khách đồng ý. Chưa bật báo giá và nhận đơn tự động.","Ken collects requests with the customer’s consent. Automated quotes and orders are off."));
-  node(right,"small",s.used+"/"+s.limit+tr(" tin trong 24 giờ · Giới hạn của cửa hàng"," messages in 24 hours · Shop limit"),"quiet");
+  node(right,"small",s.providerPlan?s.used+tr(" tin trong 24 giờ · Theo gói Zalo"," messages in 24 hours · Zalo plan applies"):s.used+"/"+s.limit+tr(" tin trong 24 giờ · Giới hạn của cửa hàng"," messages in 24 hours · Shop limit"),"quiet");
   if(s.queue?.pending)node(right,"p",tr("Đang chờ gửi","Queued")+" · "+s.queue.pending,"quiet");
-  if(s.used>=s.limit)node(main,"p",tr("Đã hết lượt gửi. Kiểm tra hàng đợi trước khi trả lời.","Sending limit reached. Check the queue before replying."),"danger");
+  if((!s.providerPlan && s.used>=s.limit))node(main,"p",tr("Đã hết lượt gửi. Kiểm tra hàng đợi trước khi trả lời.","Sending limit reached. Check the queue before replying."),"danger");
   if(s.ticketPages>1){
     const pager=node(main,"div","","controls");
     const move=ticketPage=>request("sync",{ticketPage,changePage:true});
@@ -48,7 +48,7 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
     if(t.state==="closed")return change("open",tr("Mở lại","Reopen"));
     if(t.state==="open")change("working",tr("Nhận xử lý","Take request"));
     change("closed",tr("Đánh dấu xong","Mark as done"));
-    if(s.held||s.used>=s.limit||["pending","sending","unknown","deferred"].includes(t.delivery))return;
+    if(s.held||(!s.providerPlan && s.used>=s.limit)||["pending","sending","unknown","deferred"].includes(t.delivery))return;
     const form=group(card,tr("Trả lời khách","Reply to customer"));
     const input=node(form,"textarea");
     if(t.id===target){

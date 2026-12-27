@@ -4,7 +4,7 @@ import {createRoot} from "react-dom/client";
 import {afterEach,expect,it,vi} from "vitest";
 import {shopSearchFromLink} from "@/lib/business-link";
 import {setLocale} from "@/lib/i18n";
-import {useBusinessApps} from "./BusinessApps";
+import {BusinessDialog,useBusinessApps} from "./BusinessApps";
 
 const {send}=vi.hoisted(()=>({send:vi.fn()}));
 vi.mock("@/lib/relay-server",()=>({relayLink:()=>null,serverFetch:send}));
@@ -95,4 +95,36 @@ it("opens only the requested catalog screen from a mobile link", () => {
   for (const invalid of ["#counter-print", "#counter-printer?order=DH001", "#counter-pos/checkout", "#counter-sapo&token=x", "#zalo"]) {
     expect(shopSearchFromLink(invalid)).toBeUndefined();
   }
+});
+
+it.each([true,false])("rechecks an early pageshow safely, same account = %s",async same=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  vi.stubGlobal("ogb",undefined);
+  setLocale("en");
+  let resolve!:()=>void;
+  const delay=new Promise<void>(done=>{resolve=done;});
+  let reads=0;
+  send.mockImplementation(async (_:string,options:RequestInit)=>{
+    const {action,binding}=JSON.parse(String(options.body));
+    if(action==="identity"){
+      const first=++reads===1;
+      if(first)await delay;
+      return {status:200,json:async()=>({binding:first||same?"one":"two"})};
+    }
+    expect(binding).toBe("one");
+    return {status:200,json:async()=>action==="list"?{links:[],sources:[store]}:store};
+  });
+  const close=vi.fn();
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"printer",close})));
+    expect(reads).toBe(1);
+    await act(async()=>{window.dispatchEvent(new Event("pageshow"));});
+    expect(close).not.toHaveBeenCalled();
+    expect(dialog()?.style.visibility).toBe("hidden");
+    await act(async()=>{resolve();});
+    expect(reads).toBe(2);
+    expect(close).toHaveBeenCalledTimes(same?0:1);
+    expect(dialog()?.style.visibility).toBe(same?"":"hidden");
+  }finally{await act(async()=>root.unmount());}
 });

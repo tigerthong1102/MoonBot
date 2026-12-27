@@ -57,6 +57,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const ref=useRef<HTMLDivElement>(null);
   useModalDialog(ref,close,{cycleTab:true});
   const lifetime=useRef<AbortController|null>(null);
+  const startup=useRef<Promise<void>|null>(null);
   const working=useRef(false),binding=useRef("");
   const [panel,setPanel]=useState(initial);
   const [data,setData]=useState<Inventory>(blank),[s,setShop]=useState<Counter>();
@@ -108,8 +109,9 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   }
   useEffect(()=>{
     const c=new AbortController();lifetime.current=c;
-    const start=()=>{if(!c.signal.aborted)void run(initialize);};
-    queueMicrotask(start);
+    startup.current=Promise.resolve().then(async()=>{
+      if(!c.signal.aborted)await run(initialize);
+    });
     return ()=>c.abort();
   },[]);
   useEffect(()=>{
@@ -121,8 +123,11 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       if(!container)return;
       container.inert=true;container.style.visibility="hidden";
       if(document.hidden)return;
-      const expected=binding.current;
       try{
+        // pageshow can arrive before the first identity response on a cold launch.
+        if(!binding.current)await startup.current;
+        if(epoch!==sequence || document.hidden)return;
+        const expected=binding.current;
         const next=await api<{binding:string}>("identity");
         if(epoch!==sequence)return;
         if(!expected || next.binding!==expected || binding.current!==expected){close();return;}
@@ -131,6 +136,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     };
     document.addEventListener("visibilitychange",recheck);
     window.addEventListener("pageshow",recheck);
+    if(document.hidden)void recheck();
     return ()=>{
       sequence++;
       document.removeEventListener("visibilitychange",recheck);

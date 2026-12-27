@@ -203,6 +203,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     dispatch(phonePairingSettingsAction());
   }, [dispatch]);
   useConnectLink(dispatch, Boolean(config?.team));
+  const [shopLinkVersion,setShopLinkVersion] = useState(0);
   const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
   useEffect(() => {
     if (!linksReady || remoteClient || import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return;
@@ -210,6 +211,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       const search = shopSearchFromLink(window.location.hash);
       if (!search) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      // A new phone link may arrive while a different account form is still open.
+      setShopLinkVersion(version=>version+1);
       dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
     };
     enter();
@@ -637,7 +640,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <CloudHowTo />
       <CloudSetup viewer={viewer} welcomeShown={welcomeOnScreen} />
       <WelcomeKeeper viewer={viewer} />
-      {pluginsOpen && (team && viewer?.canSave === false ? <MemberApps /> : <PluginsPanel />)}
+      {pluginsOpen && (team && viewer?.canSave === false ? <MemberApps /> : <PluginsPanel key={shopLinkVersion} />)}
       <AppGrantNotice />
       {shortcutsOpen && (
         <KeyboardShortcutsModal

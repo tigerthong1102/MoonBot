@@ -100,6 +100,10 @@ async function chooseRoot(): Promise<React.ReactNode> {
     // Shop operations require a verified account but do not require an AI provider.
     const shop = location.pathname === "/" && shopLinkTarget(location.hash);
     if (shop && !connected && !session.personalBotControls && session.scopes.includes("admin")) {
+      // This signed-in shortcut has no app router. Revalidate the session for a new destination.
+      window.addEventListener("hashchange", () => {
+        if (shopLinkTarget(location.hash) !== shop) location.reload();
+      });
       const close = () => {
         history.replaceState(null, "", "/");
         location.reload();

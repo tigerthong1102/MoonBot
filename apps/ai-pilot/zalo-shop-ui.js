@@ -1,3 +1,4 @@
+import {inventoryPanel} from "./zalo-inventory-ui.js";
 import {inboxDesk} from "./zalo-tickets-ui.js";
 import {editTicket} from "./zalo-edit-ui.js";
 import { unitLabel,catalogUnit,customerLabel,shopText as tr } from "./zalo-language.js";
@@ -16,6 +17,8 @@ const labels={missing:tr("Chờ bổ sung","Missing details"),quote:tr("Chờ ch
 const people={driver:tr("Bên giao hàng","Courier"),kitchen:tr("Bếp hoặc kho","Kitchen or warehouse"),customer:tr("Khách","Customer"),owner:tr("Chủ cửa hàng","Owner"),inbound:tr("Khách nhắn","Customer message")};
 const warnings={
   shop_inactive:tr("Gói hiện tại chưa bật tự động hóa Zalo. Bạn vẫn có thể xem và xuất sổ cũ.","Your plan does not currently include Zalo automation. You can still view and export your existing records."),
+  invalid_inventory:tr("Kiểm tra số lượng, đơn vị, hàng đã giữ và giá nhập. Cập nhật lại kho nếu số liệu vừa thay đổi.",
+    "Check quantities, units, reservations and unit costs. Refresh if stock has changed."),
   invalid_seller:tr("Kiểm tra thông tin bên bán và mã số thuế.","Check the seller details and tax ID."),
   invalid_payment_qr:tr("Kiểm tra ảnh VietQR và ghi chú thanh toán. Không chèn liên kết hay xuống dòng.","Check the VietQR image and payment note. Remove links and line breaks."),
   invalid_period:tr("Chọn ngày hợp lệ không ở tương lai, ví dụ 25/12/2025.","Select a valid date up to today, such as 25/12/2025."),
@@ -279,7 +282,10 @@ export function installZaloShop({el,api,owner}) {
     if (next.code) roleCode=next.code;
     if (!next.binding || next.binding.candidate) roleCode=undefined;
     deferred=undefined;
+    const keepStock=state?.thread===next.thread && content.querySelector(".zalo-stock[open]");
     state=next;content.inert=false;announce();draw(previousQuery);
+    const stock=keepStock && content.querySelector(".zalo-stock");
+    if(stock)stock.open=true;
   }
   async function request(action,extra={},background=false) {
     if (!enabled || !panel.open) return;
@@ -569,22 +575,20 @@ export function installZaloShop({el,api,owner}) {
     actionIcon(button(controls,tr("Làm mới","Refresh"),()=>request("sync")),"refresh");
     if (s.phase==="active") {
       team(right,s,request,roleCode);
-      const inventory=group(right,tr("Tồn kho và phiếu bếp","Stock and preparation"));
-      for (const p of s.shop.products) {
-        const qty=phases=>s.orders.filter(o=>phases.includes(o.phase)).reduce((n,o)=>n+(o.items.find(i=>i.name===p.name)?.count || 0),0);
-        const display=n=>n.toLocaleString(tr("vi-VN","en-US"))+(p.unit?" "+unitLabel(p.unit,n):"");
-        node(inventory,"p",p.name+tr(" · Cần làm "," · To prepare ")+display(qty(["kitchen"]))+tr(" · Còn bán "," · Available ")+display(Math.round((p.limit-qty(["kitchen","shipping","done"]))*1000)/1000));
-      }
+      inventoryPanel(right,s,request,{node,group,field,button});
       const extra=group(right,tr("Thêm mặt hàng trong ca","Add item during shift"));
       const name=field(extra,tr("Tên mặt hàng","Item name")),price=field(extra,tr("Đơn giá (₫)","Unit price (₫)"),"","number"),stock=field(extra,tr("Số lượng bán","Stock for sale"),"","number");
       const unit=field(extra,tr("Đơn vị nếu có, ví dụ kg, lít, tờ hoặc hộp","Optional unit, such as kg, liter, sheet or box"));
       button(extra,tr("Thêm vào bảng hàng","Add item"),()=>request("addProduct",{consent:true,product:{
         name:name.value,price:price.valueAsNumber,limit:stock.valueAsNumber,unit:catalogUnit(unit.value.trim()) || undefined}}));
       const next=group(right,tr("Mở ca mới","Open a new shift"));
-      node(next,"p",tr("Sau khi giao và đối soát xong, lưu tổng ca vào lịch sử, dọn danh sách đơn và đặt số lượng mới.","After delivery and reconciliation, save the shift totals and clear the active list. Check prices and opening stock."));
-      const read=catalogFields(next,s.shop);
+      const carry=s.inventory?.enabled;
+      node(next,"p",carry?tr("Hàng còn lại tự chuyển sang ca mới. Mọi khoản phải thu vẫn được giữ.",
+        "Remaining stock carries to the new shift. Outstanding balances are retained."):
+        tr("Sau khi giao và đối soát xong, lưu tổng ca vào lịch sử, dọn danh sách đơn và đặt số lượng mới.","After delivery and reconciliation, save the shift totals and clear the active list. Check prices and opening stock."));
+      const read=carry?null:catalogFields(next,s.shop);
       if (debt) node(next,"p",tr("Còn phải thu ","Payment due ")+money(debt)+tr(". Khoản này vẫn nằm trong sổ công nợ sau khi chốt.",". This balance will remain in receivables after closing."));
-      button(next,debt?tr("Chốt ca và giữ công nợ","Close shift and keep receivables"):tr("Chốt ca và mở ca mới","Close and open a new shift"),()=>request("newShift",{consent:true,carryDebt:debt>0,shop:read()}));
+      button(next,debt?tr("Chốt ca và giữ công nợ","Close shift and keep receivables"):tr("Chốt ca và mở ca mới","Close and open a new shift"),()=>request("newShift",{consent:true,carryDebt:debt>0,...(carry?{carryStock:true}:{shop:read()})}));
     }
     termsPanel(right,s.authorization);
     const remove=group(right,tr("Ngắt kết nối","Disconnect"));

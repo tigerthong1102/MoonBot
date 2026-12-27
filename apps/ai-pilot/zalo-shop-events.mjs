@@ -18,6 +18,7 @@ export function shopEvents(store,clock,desk=false) {
     if(o.phase==="done" && !o.completedAt) {
       o.completedAt=clock();
       store.favorites.completed(row,o);
+      store.inventory.delivered(row,o);
       if(row.data.seller)o.seller={...row.data.seller};
     }
     store.record(row,o);

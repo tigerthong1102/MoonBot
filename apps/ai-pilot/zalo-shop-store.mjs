@@ -1,3 +1,4 @@
+import {inventoryStore} from "./zalo-inventory.mjs";
 import {favoriteStore} from "./zalo-favorites.mjs";
 import {ticketStore} from "./zalo-ticket-store.mjs";
 import {pruneGrants,automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
@@ -46,6 +47,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   const scrubExpired=db.prepare(clearPayload+"expires<=?");
   const scrubContact=db.prepare(clearPayload+"contact=?");
   const contactKey=(row,chat)=>digest(JSON.stringify([row.endpoint,chat]));
+  const inventory=inventoryStore(db,key,clock);
   const inbox=ticketStore(db,key,clock),favorites=favoriteStore(db,key,clock);
   const encode=(row,data)=>seal(key,scope(row,"data"),JSON.stringify(data));
   const meta=db.prepare("SELECT owner,slot,bot,thread,endpoint,phase,revision,since,token FROM zalo_shops WHERE owner=? AND slot=?");
@@ -231,7 +233,7 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
     db.prepare("UPDATE zalo_shop_outbox SET content=x'',receipt=NULL WHERE created<? AND status='unknown'").run(cutoff);
   }
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
-  return {inbox,favorites,scrubSuggestions,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
+  return {inbox,favorites,inventory,scrubSuggestions,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
     token:row=>open(key,scope(row,"token"),row.token),
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

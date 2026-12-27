@@ -73,8 +73,9 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     return row;
   };
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
-  function view(row,page=0) {
+  function view(row,page=0,before) {
     const data=store.view(row,page);
+    if(row.data.inventory)data.inventory=store.inventory.view(row,before);
     const cfg=configFor(row.owner);
     if(cfg.ownerPlan || (cfg.allowPlan && data.authorization?.providerPlan===true))data.providerPlan=true;
     data.limit=Math.min(data.limit,cfg.limit);
@@ -200,7 +201,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     }
     if (b.action==="sync") {
       if (!row) return off(configFor(owner));
-      return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage);
+      return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage,b.inventoryBefore);
     }
     if (busy.has(owner)) fail("shop_busy");
     busy.add(owner);
@@ -262,11 +263,17 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           fresh.data.assistant=b.assistant;
           store.publish(fresh,"Chủ cửa hàng","Phụ trách Zalo · "+({ken:"Ken",sales:"Bán hàng",marketing:"Marketing"})[b.assistant]);
           store.save(fresh);
+        } else if (b.action==="inventory") {
+          store.inventory.change(fresh,b);
+          fresh.data.authority++;
+          store.publish(fresh,"Kho","Đã cập nhật sổ kho.");
+          store.save(fresh);
         } else if (b.action==="importCatalog") {
           if (fresh.phase!=="active" || b.consent!==true || !Array.isArray(b.products)) fail("shop_consent");
           const {book}=fresh.data;
           if (book.orders.some(o=>["missing","review","quote"].includes(o.phase))) fail("shop_prices_locked");
           const next=catalog({...book.shop,products:b.products});
+          store.inventory.catalog(fresh,next.products);
           const changed=book.orders.some(o=>o.phase!=="cancelled" && o.items.some(i=>!next.products.some(p=>p.name===i.name && p.unit===i.unit)));
           if (changed || next.products.some(p=>p.limit<used(book,p.name))) fail("shop_prices_locked");
           book.shop=next;
@@ -276,7 +283,9 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="addProduct") {
           if (fresh.phase!=="active" || b.consent!==true) fail("shop_consent");
           const {book}=fresh.data;
-          book.shop=catalog({...book.shop,products:[...book.shop.products,b.product]});
+          const next=catalog({...book.shop,products:[...book.shop.products,b.product]});
+          store.inventory.catalog(fresh,next.products);
+          book.shop=next;
           const item=book.shop.products.at(-1);
           store.publish(fresh,"Cập nhật bảng hàng",item.name+" · "+item.price.toLocaleString("vi-VN")+" ₫ · "+item.limit+" "+(item.unit ?? "phần"));
           store.save(fresh);
@@ -287,7 +296,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
             (o.phase!=="done" || (b.carryDebt!==true && (o.paid ?? 0)+(o.settled ?? 0)!==o.total)))) fail("shop_unfinished");
           const completed=book.orders.filter(o=>o.phase==="done");
           const total=completed.reduce((n,o)=>n+o.total,0);
-          const newBook=newOrderBook(catalog(b.shop));
+          const newBook=newOrderBook(catalog(store.inventory.carry(fresh,b)));
           newBook.sequence=book.sequence ?? book.orders.length;
           fresh.data.authority++;
           const at=clock();

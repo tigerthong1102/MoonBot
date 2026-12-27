@@ -17,6 +17,10 @@ export function hasNumericQuantity(normalized:string) {
   return false;
 }
 export const scaled=(n:number)=>Math.round(n*1000);
+export function validStock(n:number,unit?:string) {
+  return Number.isFinite(n) && n>=0 && n<=100000 &&
+    (unit && Object.hasOwn(aliases,unit)?scaled(n)/1000===n:Number.isInteger(n));
+}
 export function lineAmount(count:number,price:number) {
   const value=scaled(count)*price;
   return Number.isSafeInteger(value) && value%1000===0 ? value/1000 : NaN;

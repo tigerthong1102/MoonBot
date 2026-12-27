@@ -205,3 +205,34 @@ it.each(["vi","en"])("prepares sales with the connection and uses one save for t
       products:[{name:"Mango",price:40000,limit:5,unit:"kg"}]});
   }finally{shop.available(false);}
 });
+
+it.each(["vi","en"])("displays a low-stock alert and records one manual intake in %s",async lang=>{
+  vi.resetModules();
+  document.documentElement.lang=lang;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(lang)).split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const panel=el("zaloPanel"),calls=[];
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const product={name:"Rice",unit:"kg",limit:5,price:50000};
+  const data={thread:"one",revision:8,authority:4,slot:"self",phase:"active",assistant:"ken",name:"Shop",shop:{products:[product],automatic:true,fee:0},
+    roles:[],queue:{},used:0,limit:500,messages:[],orders:[],inventory:{enabled:true,entries:[],rows:[
+      {...product,onHand:4,held:2,available:2,low:true,minimum:3,sold:1,preparing:2,cost:10000,value:40000}]}};
+  const ui=installZaloShop({el,owner:()=>"alice",api:async(_,body)=>{calls.push(body);return Response.json(data);}});
+  ui.available(true);el("zaloShop").click();
+  await vi.waitFor(()=>expect(panel.querySelector(".zalo-stock")).toBeTruthy());
+  const stock=panel.querySelector(".zalo-stock");
+  expect(stock.textContent).toContain(lang==="vi"?"Sắp hết":"Low");
+  expect(stock.textContent).toContain(lang==="vi"?"40.000 ₫":"40,000 ₫");
+  expect(stock.textContent).not.toMatch(lang==="vi"?/Inventory|On hand|Available|Reserved/:/Sắp hết|Tồn thực tế|Đã giữ/);
+  stock.open=true;
+  const item=stock.querySelector(".zalo-stock-low");
+  item.open=true;
+  const input=item.querySelector("input");
+  input.value="1.25";
+  input.dispatchEvent(new Event("input"));
+  expect(item.textContent).toContain(lang==="vi"?"3,25 kg":"3.25 kg");
+  item.querySelector("button.primary").click();
+  await vi.waitFor(()=>expect(calls.at(-1)).toMatchObject({action:"inventory",operation:"in",name:"Rice",amount:1.25,consent:true,revision:8,authority:4}));
+  ui.available(false);
+});

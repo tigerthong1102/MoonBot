@@ -1,5 +1,5 @@
 import {askMeasure,packageRequest,servicePriceQuestion,spokenRequest} from "./zalo-spoken.ts";
-import { lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validUnit } from "./zalo-units.ts";
+import { lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validStock,validUnit } from "./zalo-units.ts";
 export { normalizeOrderText } from "./zalo-units.ts";
 export interface Product { unit?: string; name: string; price: number; limit: number }
 export interface Shop {
@@ -33,7 +33,7 @@ export function newOrderBook(shop: Shop = demoShop()): OrderBook {
   const keys = shop.products.map(item => normalizeOrderText(item.name));
   if (!keys.length || keys.length > 50 || new Set(keys).size !== keys.length ||
       shop.products.some(p => !validUnit(p.unit) || !/^[\p{L}0-9][\p{L}0-9 .'-]{0,47}$/u.test(p.name) || !Number.isInteger(p.price) ||
-        p.price < 0 || p.price > 1e9 || !Number.isInteger(p.limit) || p.limit < 0 || p.limit > 100000) ||
+        p.price < 0 || p.price > 1e9 || !validStock(p.limit,p.unit)) ||
       !Number.isInteger(shop.fee) || shop.fee < 0 || shop.fee > 1e8 ||
       [shop.kitchen,shop.driver].some(s => !s.trim() || s.length>80 || /\p{C}/u.test(s)) ||
       normalizeOrderText(shop.kitchen) === normalizeOrderText(shop.driver)) throw Error("invalid-shop");

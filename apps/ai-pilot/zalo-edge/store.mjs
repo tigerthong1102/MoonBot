@@ -14,7 +14,7 @@ const owner="private";
 const readers=new Set(["attention","sync","report","statement","overview","audit","readLayout"]);
 const writers=new Set(["edit","step","collect","ticketReply","ticketState"]);
 const admin=new Set(["begin","activate","reconnect","pause","disconnect","cancelLogin","resolve","startSales","seller","saveLayout",
-  "invite","approveRole","removeRole","destination","payment","refund","reconcileOffline","assign","importCatalog","addProduct","newShift","previewPaymentQr","paymentQr"]);
+  "invite","approveRole","removeRole","destination","payment","refund","reconcileOffline","assign","inventory","importCatalog","addProduct","newShift","previewPaymentQr","paymentQr"]);
 export const allowedAction=(role,action)=>!!role && (readers.has(action) || writers.has(action) || (role==="admin" && admin.has(action)));
 const headers={"cache-control":"no-store","content-type":"application/json; charset=utf-8","referrer-policy":"no-referrer","x-content-type-options":"nosniff"};
 export const reply=(status,data={})=>new Response(JSON.stringify(data),{status,headers});

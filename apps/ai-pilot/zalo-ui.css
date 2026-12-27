@@ -182,3 +182,9 @@
 #zaloPanel #zaloContent .zalo-accounts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 13px}
 #zaloPanel #zaloContent .zalo-accounts>:is(button,a){box-sizing:border-box;flex:1 1 auto;margin:0;font:inherit;font-weight:500;min-height:44px;justify-content:center;align-items:center;text-align:center}
 #zaloPanel #zaloContent .zalo-accounts>a{display:inline-flex;text-decoration:none}
+#zaloPanel .zalo-stock{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#zaloPanel .zalo-stock :is(label,small,.zalo-stock-log strong){display:block;margin-block:8px}
+#zaloPanel .zalo-stock :is(input,select,button){box-sizing:border-box;width:100%;margin:5px 0;min-width:0}
+#zaloPanel .zalo-stock .zalo-stock-low>summary{font-weight:600}
+#zaloPanel .zalo-stock .zalo-cash dd{margin:0;text-align:end}
+#zaloPanel .zalo-stock [hidden]{display:none}

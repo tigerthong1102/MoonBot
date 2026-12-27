@@ -1,0 +1,119 @@
+import {shopText as tr,unitLabel} from "./zalo-language.js";
+
+const locale=()=>tr("vi-VN","en-US");
+const number=n=>n.toLocaleString(locale(),{maximumFractionDigits:3});
+const qty=(n,unit)=>number(n)+(unit?" "+unitLabel(unit,n):"");
+const cash=n=>number(n)+" ₫";
+const labels=()=>({
+  opening:tr("Tồn đầu","Opening stock"),closing:tr("Ngừng theo dõi","Tracking stopped"),
+  in:tr("Nhập kho","Receive stock"),out:tr("Xuất ngoài đơn","Other stock out"),
+  count:tr("Kiểm kê","Stock count"),settings:tr("Giá nhập và cảnh báo","Unit cost and low stock"),
+  sale:tr("Đã giao","Delivered")
+});
+
+export function inventoryPanel(parent,s,request,{node,group,button,field}){
+  const state=s.inventory,enabled=!!state?.enabled;
+  const rows=state?.rows??[];
+  const low=rows.filter(r=>r.low).length;
+  const title=tr("Kho","Inventory")+(low?" · "+low+tr(" sắp hết"," low"):"");
+  const panel=group(parent,title);
+  panel.className="zalo-stock";
+  panel.dataset.sync="";
+  const send=(operation,data={})=>request("inventory",{operation,authority:s.authority,consent:true,...data});
+  if(!enabled){
+    node(panel,"p",tr("Dùng số lượng trong bảng giá làm tồn đầu. Đơn đã chốt được giữ hàng, giao xong mới xuất kho. Hàng còn lại chuyển sang ca sau.",
+      "Start with quantities from your price list. Confirmed orders reserve stock. Delivery deducts it. Remaining stock carries to the next shift."));
+    button(panel,tr("Bật theo dõi kho","Track inventory"),()=>send("enable"),"primary");
+    for(const p of s.shop.products){
+      const sum=phases=>s.orders.filter(o=>phases.includes(o.phase)).reduce((n,o)=>n+(o.items.find(i=>i.name===p.name)?.count||0),0);
+      node(panel,"p",p.name+tr(" · Cần làm "," · To prepare ")+qty(sum(["kitchen"]),p.unit)+tr(" · Còn bán "," · Available ")+qty(p.limit-sum(["kitchen","shipping","done"]),p.unit));
+    }
+  }else{
+    const priced=rows.filter(r=>r.value!==undefined);
+    if(priced.length)node(panel,"p",tr("Giá trị tồn ước tính ","Estimated value ")+cash(priced.reduce((n,r)=>n+r.value,0))+
+      tr(" theo giá nhập gần nhất của "," at the latest unit cost for ")+priced.length+"/"+rows.length+tr(" mặt hàng."," items."));
+    node(panel,"small",tr("Đơn đã chốt giữ hàng. Giao xong tự trừ kho. Khi cập nhật bảng giá, số tồn vẫn giữ nguyên.",
+      "Orders reserve stock on confirmation and deduct it on delivery. Price changes preserve stock."));
+    const filter=field(panel,tr("Tìm mặt hàng","Find an item"),"","search");
+    const normalize=v=>v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim();
+    const items=[];
+    for(const r of [...rows].sort((a,b)=>Number(b.low)-Number(a.low))){
+      const item=group(panel,r.name+" · "+qty(r.available,r.unit)+tr(" còn bán"," available")+
+        (r.low?(r.available?tr(" · Sắp hết"," · Low"):tr(" · Hết hàng"," · Out of stock")):""));
+      items.push([item,normalize(r.name)]);
+      if(r.low)item.className="zalo-stock-low";
+      const stats=node(item,"dl","","zalo-cash");
+      for(const [label,value] of [[tr("Tồn thực tế","On hand"),r.onHand],[tr("Đã giữ","Reserved"),r.held],
+        [tr("Cần làm","To prepare"),r.preparing],[tr("Đã giao trong ca","Delivered this shift"),r.sold],
+        [tr("Cảnh báo khi còn","Low stock at"),r.minimum]]){
+        node(stats,"dt",label);node(stats,"dd",qty(value,r.unit));
+      }
+      if(r.cost!==undefined){node(stats,"dt",tr("Giá nhập","Unit cost"));node(stats,"dd",cash(r.cost));}
+      const choice=node(node(item,"label",tr("Thao tác","Action")),"select");
+      for(const k of ["in","out","count","settings"])node(choice,"option",labels()[k]).value=k;
+      const fields=node(item,"div");
+      function draw(){
+        fields.replaceChildren();
+        const op=choice.value,settings=op==="settings";
+        const name=settings?tr("Mức cảnh báo","Low stock at"):op==="count"?tr("Số đếm thực tế, gồm cả hàng đã giữ","Count including reserved stock"):tr("Số lượng","Quantity");
+        const amount=field(fields,name+(r.unit?" ("+unitLabel(r.unit)+")":""),settings?String(r.minimum):"","number");
+        if(["kg","lít","m"].includes(r.unit)){amount.step="any";amount.inputMode="decimal";}
+        amount.required=true;amount.max="100000";
+        if(op==="in" || op==="out")amount.min=amount.step==="any"?"0.001":"1";
+        const cost=(settings||op==="in")?field(fields,tr("Giá nhập mỗi đơn vị (₫), nếu có","Optional unit cost (₫)"),settings?String(r.cost??""):"","number"):undefined;
+        if(cost)cost.max="1000000000";
+        const hint=node(fields,"small","");
+        hint.setAttribute("role","status");
+        function preview(){
+          const n=amount.valueAsNumber;
+          const left=op==="count"?n-r.held:r.available+n*(op==="in"?1:-1);
+          hint.textContent=settings||!Number.isFinite(n)?"":Math.round(left*1000)<0?
+            tr("Không đủ hàng sau khi trừ phần đã giữ.","That would use reserved stock."):
+            tr("Còn bán sau khi lưu ","Available after saving ")+qty(Math.round(left*1000)/1000,r.unit);
+        }
+        amount.oninput=preview;
+        button(fields,settings?tr("Lưu thiết lập","Save settings"):tr("Ghi sổ kho","Save movement"),()=>{
+          if(!amount.reportValidity() || (cost && !cost.reportValidity()))return;
+          const n=amount.valueAsNumber;
+          if(Math.round(n*1000)/1000!==n){hint.textContent=tr("Dùng tối đa 3 chữ số thập phân.","Use up to three decimal places.");return;}
+          if((op==="out" && n>r.available)||(op==="count" && n<r.held)){preview();return;}
+          return send(op,{name:r.name,...(settings?{minimum:n}:{amount:n}),...(cost?.value?{cost:cost.valueAsNumber}:{})});
+        },"primary");
+      }
+      choice.onchange=draw;draw();
+    }
+    const empty=node(panel,"p",tr("Không tìm thấy mặt hàng.","No matching items."));
+    empty.hidden=true;
+    filter.oninput=()=>{
+      for(const [item,name] of items)item.hidden=!name.includes(normalize(filter.value));
+      empty.hidden=items.some(([item])=>!item.hidden);
+    };
+  }
+  if(state?.entries.length){
+    const history=group(panel,tr("Sổ nhập xuất","Stock history"));
+    history.className="zalo-stock-log";
+    history.open=!!state.before;
+    const page=inventoryBefore=>request("sync",{changePage:true,inventoryBefore});
+    if(state.before)button(history,tr("Mới nhất","Latest"),()=>page());
+    for(const entry of state.entries){
+      const date=new Date(entry.at).toLocaleString(locale(),{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
+      node(history,"strong",labels()[entry.type]+(entry.order?" · "+entry.order:""));
+      node(history,"small",date);
+      for(const line of entry.lines){
+        const facts=[line.name];
+        if(entry.type!=="settings")facts.push((entry.type==="in"?"+":"")+qty(line.count,line.unit));
+        if(line.onHand!==undefined)facts.push(tr("Tồn ","Balance ")+qty(line.onHand,line.unit));
+        if(line.minimum!==undefined)facts.push(tr("Ngưỡng ","Alert at ")+qty(line.minimum,line.unit));
+        if(line.cost!==undefined)facts.push(cash(line.cost));
+        node(history,"p",facts.join(" · "));
+      }
+    }
+    if(state.next)button(history,tr("Xem trước đó","Older movements"),()=>page(state.next));
+  }
+  if(enabled){
+    const settings=group(panel,tr("Quản lý theo dõi kho","Manage tracking"));
+    node(settings,"p",tr("Khi tắt, bạn tự nhập số lượng cho ca mới. Sổ đã ghi vẫn được giữ.",
+      "If you turn tracking off, enter quantities for each new shift. Your history is retained."));
+    button(settings,tr("Tắt theo dõi kho","Stop tracking"),()=>send("disable"));
+  }
+}

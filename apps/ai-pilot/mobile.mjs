@@ -66,6 +66,7 @@ const assets = new Map([
   ["/mobile/zalo-books.js", ["./zalo-books.js","application/javascript"]],
   ["/mobile/zalo-language.js", ["./zalo-language.js","application/javascript"]],
   ["/mobile/zalo-edit-ui.js", ["./zalo-edit-ui.js","application/javascript"]],
+  ["/mobile/zalo-inventory-ui.js", ["./zalo-inventory-ui.js","application/javascript"]],
   ["/mobile/zalo-tickets-ui.js", ["./zalo-tickets-ui.js","application/javascript"]],
   ["/mobile/zalo-priorities.js", ["./zalo-priorities.js","application/javascript"]],
   ["/mobile/zalo-hub-ui.js", ["./zalo-hub-ui.js","application/javascript"]],

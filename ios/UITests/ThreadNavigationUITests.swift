@@ -429,7 +429,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testActualChiefEmptyHomeCentersIdentityWithPersistentBottomComposer() {
+    func testActualChiefEmptyHomeCentersIdentityWithPersistentBottomComposer() async throws {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let welcome = app.descendants(matching: .any).matching(identifier: "home-chief-welcome").firstMatch
         XCTAssertTrue(welcome.waitForExistence(timeout: 6))
@@ -448,8 +448,8 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertLessThanOrEqual(send.frame.maxY, bar.frame.minY + 8)
         XCTAssertLessThan(bar.frame.minY - send.frame.maxY, 80)
         XCTAssertFalse(send.isEnabled)
-        input.tap()
-        input.typeText("Synthetic unsent draft")
+        enterDraft("Synthetic unsent draft", into: input, in: app)
+        try await waitForDraft("Synthetic unsent draft", in: input)
         XCTAssertTrue(send.isEnabled)
         XCTAssertGreaterThanOrEqual(send.frame.height, 44)
         XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
@@ -566,7 +566,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testMissingChiefKeepsHomeDraftAndExposesDistinctAccessibleControls() {
+    func testMissingChiefKeepsHomeDraftAndExposesDistinctAccessibleControls() async throws {
         let app = launchPreview(standalone: true, home: true)
         let input = app.textFields["home-chat-input"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
@@ -579,8 +579,8 @@ final class ThreadNavigationUITests: XCTestCase {
         }
         XCTAssertFalse(send.isEnabled)
         let draft = "Offline QA draft 42"
-        input.tap()
-        input.typeText(draft)
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
         XCTAssertEqual(input.value as? String, draft)
         XCTAssertFalse(send.isEnabled, "An unassigned Chief must not receive this draft")
         app.buttons["open-roster-search"].tap()

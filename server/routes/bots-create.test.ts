@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WireBot } from "../../shared/wire.ts";
 import { OwnedFile } from "../atomic.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";
+import { EmailStore } from "../email/store.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { BOTS_FILE } from "../registry-store.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -19,7 +20,7 @@ beforeEach(() => {
   rmSync(DATA_DIR, { recursive: true, force: true });
 });
 
-function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"]; cfg?: Partial<AppConfig> } = {}) {
+function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"]; cfg?: Partial<AppConfig>; quarantineMail?: BotCreateRouteDeps["quarantineMail"] } = {}) {
   const store = new Store(() => sonnet);
   const asked: ModelSelection[] = [];
   const deps = {
@@ -40,11 +41,12 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
     defaultSelection: async () => sonnet,
     checkedModelSelection: (raw: unknown) => ({ ok: true, selection: raw as ModelSelection }),
     cloudOwnerSession: () => false,
+    quarantineMail: options.quarantineMail,
     wireBot: (record: BotRecord) => record as unknown as WireBot,
     ...(options.newBotComputer ? { newBotComputer: (selection: ModelSelection) => { asked.push(selection); return options.newBotComputer!(selection); } } : {}),
   } as unknown as BotCreateRouteDeps;
   const handler = createBotCreateRoutes(deps);
-  const post = async (body: Record<string, unknown>) => {
+  const post = async (body: Record<string, unknown>, auth: RequestAuth = { kind: "loopback", scopes: ["admin"] }) => {
     const sent: Array<{ status: number; body: any }> = [];
     const out = await handler({
       req: { headers: {} } as unknown as IncomingMessage,
@@ -52,7 +54,7 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
       url: new URL("http://localhost/api/bots"),
       path: "/api/bots",
       method: "POST",
-      auth: { kind: "loopback", scopes: ["admin"] } as RequestAuth,
+      auth,
       json: ((_res: ServerResponse, status: number, response: unknown) => { sent.push({ status, body: response }); }) as RouteContext["json"],
       readBody: (async () => body) as RouteContext["readBody"],
     });
@@ -67,6 +69,39 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
   };
   return { create, post, asked, store };
 }
+
+it("isolates first cloud arrivals before publishing them without taking away an existing bot's approval", async () => {
+  const mail = new EmailStore(DATA_DIR);
+  const quarantineMail = vi.fn((id: string) => mail.quarantine(id));
+  const fx = fixture({ quarantineMail });
+  const shared = { address: "shared@example.test", username: "shared", password: "fixture", imap: { host: "mail.example.test", port: 993, secure: true }, connectedAt: 1 };
+  expect(mail.put(shared)).toBe(true);
+  const request = { id: "from-other-computer", threadId: "from-other-thread", name: "Moved", useDefaults: false };
+  const visible: boolean[] = [];
+  fx.store.onChange(change => {
+    if (change.type === "bot" && change.botId === request.id) visible.push(mail.canUseShared(change.botId));
+  });
+  expect((await fx.post(request, { kind: "loopback", scopes: ["admin"], companionDevice: "test" })).status).toBe(403);
+  expect((await fx.post({ ...request, visibility: "invalid" })).status).toBe(400);
+  expect(quarantineMail).not.toHaveBeenCalled();
+  const moved = await fx.create(request);
+  expect(visible.length).toBeGreaterThan(0);
+  expect(visible.every(access => !access)).toBe(true);
+  expect(new EmailStore(DATA_DIR).forBot(moved.id)).toEqual([]);
+  mail.forget(moved.id, "shared");
+  for (const id of [request.id, request.id.toUpperCase()]) expect((await fx.post({ ...request, id })).status).toBe(409);
+  expect(mail.forBot(moved.id)).toEqual([shared]);
+  expect(mail.forBot((await fx.create({ name: "Local" })).id)).toEqual([shared]);
+  expect(quarantineMail).toHaveBeenCalledTimes(1);
+});
+
+it("refuses the import before bot creation if the mailbox restriction cannot be persisted", async () => {
+  const fx = fixture({ quarantineMail: () => { throw new Error("private details"); } });
+  const result = await fx.post({ name: "Moved", id: "from-other-computer" });
+  expect(result.status).toBe(503);
+  expect(JSON.stringify(result.body)).not.toContain("private details");
+  expect(fx.store.bot("from-other-computer")).toBeFalsy();
+});
 
 describe("where a new bot works", () => {
   it("is This computer on the desktop app when nothing names a place, asked for the bot's own model", async () => {

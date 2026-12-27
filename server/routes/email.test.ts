@@ -30,3 +30,50 @@ describe("mailbox route refusals", () => {
     expect(await call(false, {}, `${at}/test`, service)).toMatchObject([[403, {}]]);
   });
 });
+
+describe("Personal Cloud shared mailbox approval", () => {
+  function setup() {
+    let authorized = true, disconnected = true, revision = "first";
+    const account = { kind: "session", scopes: ["admin"], via: "cookie", session: { scopes: ["admin"] } };
+    const service = {
+      mounted: () => true,
+      store: {
+        readable: () => true, disconnected: () => disconnected, disconnectedRevision: () => revision,
+        forget: (id: string, action: string) => { expect([id, action]).toEqual(["one", "shared"]); disconnected = false; },
+      },
+    } as unknown as EmailService;
+    const route = createEmailRoutes({ service, sharedOwner: (_auth, id) => authorized && id === "one" });
+    async function call(method: string, data?: object, auth: object = account, change?: () => void, bot = "one") {
+      const result: { status?: number; body?: { disconnected?: boolean; disconnectedRevision?: string } } = {};
+      await route({
+        req: { headers: { "content-type": "application/json" } }, res: { setHeader() {} },
+        path: "/api/email/shared-access/" + bot, method, auth,
+        json: (_res: unknown, status: number, body: object) => Object.assign(result, { status, body }),
+        readBody: async () => { change?.(); return data; },
+      } as never);
+      return result;
+    }
+    return { call, account, revoke: () => { authorized = false; }, rotate: () => { revision = "second"; } };
+  }
+  it("only grants the bot and disconnection reviewed by the signed-in owner", async () => {
+    const f = setup();
+    const status = await f.call("GET");
+    expect(status).toMatchObject({ status: 200, body: { disconnected: true, disconnectedRevision: expect.stringMatching(/^[a-f0-9]{64}$/) } });
+    const approval = { useShared: true, disconnectedRevision: status.body!.disconnectedRevision };
+    expect((await f.call("PUT", approval, undefined, undefined, "other")).status).toBe(403);
+    expect((await f.call("PUT", approval, undefined, f.rotate)).status).toBe(409);
+    const fresh = await f.call("GET");
+    expect(fresh.body!.disconnected).toBe(true);
+    expect(await f.call("PUT", { useShared: true, disconnectedRevision: fresh.body!.disconnectedRevision })).toEqual({ status: 200, body: { disconnected: false } });
+    expect((await f.call("PUT", approval)).status).toBe(409);
+  });
+  it("excludes service loopback, clients, installations, tickets and revoked owners", async () => {
+    const f = setup();
+    for (const auth of [{ kind: "loopback", scopes: ["admin"] }, { ...f.account, via: "ticket" },
+      { ...f.account, scopes: ["client"] }, { ...f.account, session: { installation: "device" } }]) {
+      expect((await f.call("GET", undefined, auth)).status).toBe(403);
+    }
+    const status = await f.call("GET");
+    expect((await f.call("PUT", { useShared: true, disconnectedRevision: status.body!.disconnectedRevision }, undefined, f.revoke)).status).toBe(403);
+  });
+});

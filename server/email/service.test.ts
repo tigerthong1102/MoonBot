@@ -42,6 +42,15 @@ const SILENT = () => Object.assign(new Error("Connection timeout"), { code: "ETI
 const REFUSED = () => Object.assign(new Error("Invalid login"), { code: "EAUTH", responseCode: 535 });
 
 describe("connecting a mailbox", () => {
+  it("never saves a shared card if the bot loses access while the connection is being checked", async () => {
+    let allowed = true;
+    const { email } = service(() => ({ messages: 1 }), (_host, login) => { if (login) allowed = false; });
+    const answer = await email.connect({ address: "mail@shop.example", password: PASSWORD }, undefined, undefined, () => allowed);
+    expect(answer.ok).toBe(false);
+    expect(email.store.list()).toEqual([]);
+    expect(allowed).toBe(false);
+  });
+
   it("keeps nothing until a real header has been read back, and then says what it read", async () => {
     const { email } = service((imap) => (imap.host === "imap.shop.example" ? { messages: 30, newest: { from: "Ada", subject: "Hi" } } : NO_ANSWER()));
     const answer = await email.connect({ address: "me@shop.example", password: PASSWORD });

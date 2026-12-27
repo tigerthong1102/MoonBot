@@ -93,7 +93,7 @@ async function fixture(remote = mockProvider(), dir?: string, enabled = true) {
   const sending = vi.fn(async () => {}), arrival = vi.fn(async () => ({ cursor: { validity: "42", next: 1 } }));
   const service = createEmailService({ dataDir, publicOnly: false, test: { mailbox: async () => ({ messages: 0 }), sending, arrival } });
   const state = { allowed: true, exists: true, auth: { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as RequestAuth };
-  const route = createEmailRoutes({ service, addresses: { agentMail: enabled ? remote.provider : null, permitted: () => state.allowed, exists: () => state.exists,
+  const route = createEmailRoutes({ service, addresses: { claimRequest: () => () => {}, agentMail: enabled ? remote.provider : null, permitted: () => state.allowed, exists: () => state.exists,
     webhooks: { list: () => [], currentSecret: () => null, receive: vi.fn() } } });
   const server = createServer((req, res) => {
     const url = new URL(req.url!, "http://localhost");

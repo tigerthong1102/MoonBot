@@ -21,6 +21,7 @@ import { isBurgerSource } from "../../../shared/skill-burger/saved";
 import { learnedSkillUsageText, canUseOnAllBots, onAllBots, SkillReviewDialog, skillSwitchOn, useManagedSkills, useSkillImport, type ManagedSkill } from "../bot-settings/SkillsSection";
 import { SkillMaintenance } from "../bot-settings/SkillMaintenance";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
+import { CloudMailboxApproval } from "../bot-settings/CloudMailboxApproval";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { ThreadsPage } from "./Conversations";
 import { RoutinesPage } from "./Routines";
@@ -95,6 +96,7 @@ export function AppsPage({ bot, derived }: PageContext) {
             />
           </div>
         ))}
+        {canUseConnectedApps && <CloudMailboxApproval bot={bot} apps={apps.apps} />}
       </Card>
       {(servers.length > 0 || mcpError) && (
         <Card label={t("connectors.tab.mcp")}>

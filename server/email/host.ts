@@ -103,6 +103,7 @@ export function createEmailHost(deps: EmailHostDeps) {
     const assignment = service.store.assignmentId(botId);
     return Boolean(assignment && origin.startsWith(BOT_MAIL_DELIVERY_PREFIX + assignment + "/"));
   }
+  const canUseShared = (bot: EmailBot) => allowedHere() && service.status().state !== "unavailable" && shown(bot) && emailAccess(bot, "EMAIL_READ_MESSAGE").ok;
   const originFor = (threadId?: string) => threadId ? deps.reportRun?.(threadId)?.deliveryId : undefined;
   const mounts = (bot: EmailBot, threadId = bot.threadId) => allowedHere() && visible(bot.id) && service.mounted(bot.id) &&
     shown(bot) && sameAssignment(bot.id, originFor(threadId));
@@ -197,7 +198,8 @@ export function createEmailHost(deps: EmailHostDeps) {
 
   return {
     mounts,
-    canUse: (bot: EmailBot) => dedicatedAllowed() && allowedHere() && service.status().state !== "unavailable" && shown(bot) && emailAccess(bot, "EMAIL_READ_MESSAGE").ok,
+    canUseShared,
+    canUse: (bot: EmailBot) => dedicatedAllowed() && canUseShared(bot),
     /** A mailbox is connected here, so a bot can be given the Email tools. */
     available: () => allowedHere() && service.status().state !== "unavailable" && (service.mounted() || (dedicatedAllowed() && service.store.hasDedicated())),
     integration(bot: EmailBot, mint: () => string, harnessUrl: string, threadId = bot.threadId): { command: string; args: string[]; env: Record<string, string> } | null {

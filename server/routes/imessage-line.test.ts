@@ -138,7 +138,7 @@ it("keeps an uncertain purchase visible when inventory changes and only reconcil
   expect(f.client.listLines).not.toHaveBeenCalled();
 });
 
-it("leaves a dedicated project unreserved on a shared attempt and retains an uncertain shared reservation", async () => {
+it.each(["IMESSAGE_MODE_DEDICATED", "SHARED_LINE_CAP_EXCEEDED"])("releases a fresh refused assignment (%s) but retains an uncertain shared reservation", async code => {
   const f = await fixture(true);
   f.client.settings.mockResolvedValueOnce({ mode: "dedicated", dedicatedLineAvailableNow: true });
   expect((await f.call(pair)).code).toBe(409);
@@ -146,11 +146,15 @@ it("leaves a dedicated project unreserved on a shared attempt and retains an unc
   expect(f.client.assignShared).not.toHaveBeenCalled();
   await f.call({ action: "unlink" });
   expect((await f.call({ ...pair, kind: "dedicated", purchase: true, fallback: true })).data.order).toBe("pending");
-  f.client.assignShared.mockRejectedValueOnce(new PhotonError("IMESSAGE_MODE_DEDICATED", 409));
+  f.client.assignShared.mockRejectedValueOnce(new PhotonError(code, 409));
   expect((await f.call(pair, f.other)).code).toBe(502);
   expect(f.registry.get(f.other.id)).toBeUndefined();
   await f.call({ action: "unlink" }, f.other);
   f.client.assignShared.mockRejectedValueOnce(new Error("unknown"));
+  expect((await f.call(pair, f.other)).code).toBe(502);
+  expect(f.registry.get(f.other.id)).toMatchObject({ kind: "shared", status: "uncertain" });
+  await f.call({ action: "unlink" }, f.other);
+  f.client.assignShared.mockRejectedValueOnce(new PhotonError(code, 409));
   expect((await f.call(pair, f.other)).code).toBe(502);
   expect(f.registry.get(f.other.id)).toMatchObject({ kind: "shared", status: "uncertain" });
 });

@@ -1,18 +1,30 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { AGENTMAIL_CONSENT, type EmailConnectRequest } from "../../shared/email";
+import { AGENTMAIL_CONSENT, type EmailConnectRequest, type EmailSignInHint } from "../../shared/email";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { activeLocale, t } from "@/lib/i18n";
 import { api } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { EmailConnectForm } from "./EmailCard";
-import { SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
+import { CommandLine, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives";
 
 type Option = { id: string; name: string; revision: string };
-type Status = { disconnected?: boolean; address?: string; assignment?: string; sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number;
+type Status = { disconnected?: boolean; disconnectedRevision?: string; address?: string; assignment?: string;
+  sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number;
   managed?: { available: boolean; connected: boolean; known: boolean; domain?: string } };
-type Action = { useShared: true } | { routine: null } | { routine: string; revision: string };
+type Action = { useShared: true; disconnectedRevision: string } | { routine: null } | { routine: string; revision: string };
+
+function MailboxHandoff({ address }: { address: string }) {
+  // TextingAddress.isMailbox rejects mailto header separators even after percent decoding.
+  const scannable = address.length <= 320 && !address.startsWith(".") && !address.includes("..") && !address.includes(".@") &&
+    /^[a-zA-Z0-9.!$%*+'=^_`{|}~/-]{1,200}@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/u.test(address);
+  if (!scannable) return <div dir="ltr"><CommandLine command={address} copyLabel={t("common.copy")} /></div>;
+  return <>
+    <p dir="ltr" className="select-text break-words font-medium">{address}</p>
+    <QRCodeSVG value={"mailto:" + encodeURIComponent(address).replace("%40", "@")} marginSize={4} size={144} level="M" className="rounded-lg" aria-hidden="true" />
+  </>;
+}
 
 export function BotAddressSettings({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   return <AddressPanel key={bot.id} bot={bot} />;
@@ -32,6 +44,7 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
   const path = "/api/email/bot-address/" + encodeURIComponent(bot.id);
   const legal = "https://startupbot.ai/" + (activeLocale() === "vi" ? "vi" : "en") + "/";
   const domain = status?.managed?.domain;
+  const disconnectedRevision = status?.disconnectedRevision;
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (!open || !status?.active || !status.until) return;
@@ -82,12 +95,13 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
     setError(false);
     setClaimFailed(false);
     try {
-      const result = await api<{ ok: true; value: Status } | { ok: false; needsServer?: boolean }>(path, {
+      const result = await api<{ ok: true; value: Status } | { ok: false; needsServer?: boolean; signIn?: EmailSignInHint }>(path, {
         method: "POST", body: JSON.stringify({ ...fields, accept: TEXTING_TERMS }), signal: controller.signal, timeoutMs: 150_000,
       });
       if (!result.ok) {
         if ("provider" in fields && !controller.signal.aborted) setClaimFailed(true);
-        return { ...refusal, needsServer: result.needsServer };
+        if (result.signIn?.app === "outlook") return { error: t("botAddress.noPassword") };
+        return { ...refusal, needsServer: result.needsServer, signIn: result.signIn };
       }
       if (!controller.signal.aborted) { setStatus(result.value); setAccepted(false); setProviderAccepted(false); }
       return null;
@@ -108,12 +122,11 @@ function AddressPanel({ bot }: { bot: Pick<Bot, "name" | "id"> }) {
       {status && !status.allowed && <p>{t("botAddress.denied")}</p>}
       {status?.disconnected && status.allowed && <>
         <p>{t("botAddress.disconnected")}</p>
-        <button className="ui-button self-start" type="button" disabled={busy} onClick={() => void update("PUT", { useShared: true })}>
-          {t("botAddress.shared")}</button>
+        {disconnectedRevision && <button className="ui-button self-start" type="button" disabled={busy}
+          onClick={() => void update("PUT", { useShared: true, disconnectedRevision })}>{t("botAddress.shared")}</button>}
       </>}
       {status?.address ? <>
-        <p dir="ltr" className="select-text break-words font-medium">{status.address}</p>
-        <QRCodeSVG value={"mailto:" + encodeURIComponent(status.address).replace("%40", "@")} marginSize={4} size={144} level="M" className="rounded-lg" aria-hidden="true" />
+        <MailboxHandoff address={status.address} />
         {!status.sending && <p>{t("botAddress.readOnly")}</p>}
         {status.managed?.connected && <p>{t("botAddress.managedDetails")}</p>}
         {status.active && status.until ? <>

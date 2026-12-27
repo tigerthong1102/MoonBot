@@ -26,7 +26,7 @@ import { writeMemoryFile, writeMemoryTopic } from "../workspace.ts";
 import { refusalBody, userError } from "../user-errors.ts";
 import type { ServerErrorBody } from "../../shared/server-text.ts";
 import { botLimitRefusal } from "../bot-limit.ts";
-import { arrivalMark, personalTeam } from "../bot-moves.ts";
+import { arrivalMark, personalTeam, quarantineIncomingMail } from "../bot-moves.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export type ModelSelectionCheck = { ok: true; selection: ModelSelection } | ({ ok: false; status: number } & ServerErrorBody);
@@ -64,6 +64,7 @@ export interface BotCreateRouteDeps {
   /** The request may make a bot that arrives by a move (`arriving`): the app's own main process on this computer, or My
    * Cloud's owner on My Cloud (index.ts cloudSendOwner); never on a team's Cloud. */
   movesIn?(auth: RequestAuth): boolean;
+  quarantineMail?(botId: string): void;
   /** Why a move makes no bot from that place here now, or null (bot-moves.ts arrivalRefusal). */
   arrivalRefusal?(teamId: string): string | null;
 }
@@ -148,6 +149,9 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       }
       const kept = keptBotIds(body, store);
       if ("error" in kept) return json(res, kept.error.includes("already") ? 409 : 400, { error: kept.error });
+      if (kept.id && (!auth.scopes.includes("admin") || (auth.kind === "loopback" && (auth.trust === "service" || auth.companionDevice)))) {
+        return json(res, 403, userError("serverError.auth.lacksScope", { scope: "admin" }));
+      }
       const { id: _id, threadId: _threadId, ...rest } = body;
       body = rest;
       const requestedSection = typeof body.section === "string" ? body.section.trim() : "";
@@ -242,6 +246,11 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       const language = req.headers["accept-language"]?.split(/[,;]/, 1)[0]?.trim();
       const look = kept.id || settings.mascotBody || settings.avatarUrl || settings.mascotBodyColor || settings.mascotFaceColor
         ? undefined : personalLook(store.bots, deps.team ? creator ?? undefined : undefined, language && language !== "*" ? language : cfg.language);
+      // First imports into My Cloud may carry only the original ID. Persist the restriction before publishing the bot.
+      if (kept.id) {
+        const error = quarantineIncomingMail(deps, kept.id);
+        if (error) return json(res, 503, { error });
+      }
       const bot = store.createBot({ ...profile.patch, soul: settings.soul, section, modelSelection: selection,
         toolScope: settings.toolScope ?? undefined, color: settings.color ?? look?.color, mascotBody: settings.mascotBody ?? look?.mascotBody,
         mascotMaterial: kept.id || settings.mascotMaterial !== undefined ? undefined : NEW_BOT_FINISH,

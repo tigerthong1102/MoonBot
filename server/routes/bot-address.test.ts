@@ -5,12 +5,13 @@ import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { afterEach, expect, it, vi } from "vitest";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
-import type { nextInboxArrival } from "../email/client.ts";
+import { EmailError, type nextInboxArrival } from "../email/client.ts";
 import { createEmailService } from "../email/service.ts";
 import { createEmailHost } from "../email/host.ts";
 import { EmailStore } from "../email/store.ts";
 import type { RoutineEmailDeliveries } from "../routine-email-deliveries.ts";
 import { WebhookManager } from "../webhooks.ts";
+import { WorkspaceBackupMaintenance } from "../workspace-backup-maintenance.ts";
 import { createEmailRoutes } from "./email.ts";
 
 const dirs: string[] = [];
@@ -37,7 +38,9 @@ function fixture() {
   const hook = webhooks.create({ botId: bot.id, name: "Mail", prompt: "Review new mail", enabled: true, eventTypes: ["email.received"] }).webhook;
   const recent = vi.fn<typeof nextInboxArrival>(async (_account, _guard, cursor) => cursor?.next === 12
     ? { cursor: { validity: "55", next: 13 }, uid: 12 } : { cursor: cursor ?? { validity: "55", next: 12 } });
-  const route = createEmailRoutes({ service, addresses: { nextArrival: recent, exists: id => id === bot.id, permitted: () => host.canUse(bot), webhooks } });
+  const maintenance = new WorkspaceBackupMaintenance();
+  const route = createEmailRoutes({ service, addresses: { claimRequest: () => maintenance.request(),
+    nextArrival: recent, exists: id => id === bot.id, permitted: () => host.canUse(bot), webhooks } });
   async function call(method: string, data: object = {}, owner = true, bodyReady?: Promise<void>) {
     const path = "/api/email/bot-address/b1", req = new IncomingMessage(new Socket()), res = new ServerResponse(req);
     req.headers["content-type"] = "application/json";
@@ -56,7 +59,7 @@ function fixture() {
   };
   const arm = async () => call("PUT", await approval());
   const disconnect = async () => call("DELETE", { assignment: (await call("GET")).result.assignment });
-  return { dataDir, service, bot, other, host, access, enqueue, hook, webhooks, recent, call, fields, read, arm, approval, disconnect, mailbox };
+  return { dataDir, service, bot, other, host, access, enqueue, hook, webhooks, recent, call, fields, read, arm, approval, disconnect, mailbox, maintenance };
 }
 it("keeps a dedicated address out of shared lists, exports, other bots and arbitrary account overrides", async () => {
   const f = fixture();
@@ -85,18 +88,52 @@ it("keeps a dedicated address out of shared lists, exports, other bots and arbit
   expect(f.host.prompt(f.bot)).toBe("");
   expect(await invoke(f.bot.id)).toMatchObject({ isError: true });
   expect(f.read).toHaveBeenCalledOnce();
-  expect((await f.disconnect()).result.address).toBeUndefined();
+  const disconnected = (await f.disconnect()).result;
+  expect(disconnected.address).toBeUndefined();
+  const shared = { useShared: true, disconnectedRevision: disconnected.disconnectedRevision };
   expect(new EmailStore(f.dataDir).forBot(f.bot.id)).toEqual([]);
   expect(f.host.mounts(f.bot)).toBe(false);
   expect(f.host.mounts(f.other)).toBe(true);
-  expect((await f.call("PUT", { useShared: true })).status).toBe(403);
+  expect((await f.call("PUT", shared)).status).toBe(403);
   f.access.personal = true;
-  expect((await f.call("PUT", { useShared: true }, false)).status).toBe(403);
-  expect((await f.call("PUT", { useShared: true })).status).toBe(200);
+  expect((await f.call("PUT", shared, false)).status).toBe(403);
+  expect((await f.call("PUT", shared)).status).toBe(200);
   expect(f.host.prompt(f.bot)).toContain("person@mail.example");
   f.service.store.remove("person@mail.example");
   expect(f.host.mounts(f.bot)).toBe(false);
 });
+it("requires fresh shared access approval after a different mailbox is connected and disconnected", async () => {
+  const f = fixture();
+  await f.service.connect({ ...f.fields, address: "person@example.test" });
+  await f.call("POST", f.fields);
+  const first = (await f.disconnect()).result.disconnectedRevision;
+  expect(first).toMatch(/^[a-f0-9]{64}$/);
+  expect(first).not.toBe(f.service.store.disconnectedRevision(f.bot.id));
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const pending = f.call("PUT", { useShared: true, disconnectedRevision: first }, true, waiting);
+  await f.call("POST", { ...f.fields, address: "replacement@example.test" });
+  const current = (await f.disconnect()).result.disconnectedRevision;
+  expect(current).not.toBe(first);
+  release();
+  expect((await pending).status).toBe(409);
+  expect((await f.call("PUT", { useShared: true })).status).toBe(400);
+  expect(f.service.store.forBot(f.bot.id)).toEqual([]);
+  expect((await f.call("PUT", { useShared: true, disconnectedRevision: current })).status).toBe(200);
+  expect(f.service.store.forBot(f.bot.id).map(account => account.address)).toEqual(["person@example.test"]);
+});
+
+it("returns only the provider sign-in guidance without credentials, server errors or shared Gmail OAuth", async () => {
+  const f = fixture();
+  const outlook = await f.call("POST", { ...f.fields, address: "test@outlook.com" });
+  expect(outlook.result).toEqual({ ok: false, signIn: { provider: "Microsoft", app: "outlook" } });
+  expect(f.mailbox).not.toHaveBeenCalled();
+  f.mailbox.mockRejectedValue(new EmailError("password", "Private server reply " + f.fields.password));
+  const gmail = await f.call("POST", { ...f.fields, address: "test@gmail.com" });
+  expect(gmail.result).toEqual({ ok: false, signIn: { provider: "Google", appPasswordUrl: "https://myaccount.google.com/apppasswords" } });
+  expect(f.service.store.dedicated(f.bot.id)).toBeUndefined();
+});
+
 it("only a chosen matching routine wakes the bot and each new UID is delivered once without sender-controlled text", async () => {
   vi.useFakeTimers();
   const f = fixture();
@@ -115,13 +152,13 @@ it("only a chosen matching routine wakes the bot and each new UID is delivered o
   expect(delivery.prompt).toContain("email.received");
   expect(delivery.prompt).not.toContain(f.fields.address);
   f.access.deliveryId = delivery.deliveryId;
-  await f.disconnect();
+  const { disconnectedRevision } = (await f.disconnect()).result;
   await vi.advanceTimersByTimeAsync(120_100);
   expect(f.recent).toHaveBeenCalledTimes(3);
   const invoke = () => f.host.handle({ method: "tools/call", params: { name: "EMAIL_LIST_MAILBOXES", arguments: {} } },
     { botId: f.bot.id, threadId: "t1" }, () => {});
   await f.service.connect({ address: "person@other.test", password: "personal-fixture" });
-  await f.call("PUT", { useShared: true });
+  expect((await f.call("PUT", { useShared: true, disconnectedRevision })).status).toBe(200);
   expect(await invoke()).toMatchObject({ isError: true });
   expect(f.host.prompt(f.bot, "t1")).toBe("");
   expect(f.host.integration(f.bot, () => "fixture", "http://127.0.0.1:1", "t1")).toBeNull();
@@ -197,6 +234,43 @@ it("cancels an unfinished connection without retaining its credentials", async (
   finish();
   expect((await connecting).result.ok).toBe(false);
   expect(f.service.store.dedicated(f.bot.id)).toBeUndefined();
+});
+
+const hooks = { idle: () => true, pause: () => {}, resume: () => {}, flush: async () => {} };
+
+it("holds the arrival cursor during backup and keeps backup out of an in-flight webhook dispatch", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  await f.call("POST", f.fields);
+  await f.arm();
+  const claim = vi.spyOn(f.service.store, "claimMailRun");
+  let finishPoll!: () => void, finishDispatch!: () => void;
+  const imap = new Promise<void>(resolve => { finishPoll = resolve; });
+  const dispatch = new Promise<void>(resolve => { finishDispatch = resolve; });
+  f.recent.mockImplementationOnce(async () => { await imap; return { cursor: { validity: "55", next: 13 }, uid: 12 }; });
+  const receive = f.webhooks.receive.bind(f.webhooks);
+  const receiving = vi.spyOn(f.webhooks, "receive").mockImplementationOnce(async (...args) => { await dispatch; return receive(...args); });
+  await vi.advanceTimersByTimeAsync(60_000);
+  await f.maintenance.run(async () => {
+    finishPoll();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(claim).not.toHaveBeenCalled();
+    expect(receiving).not.toHaveBeenCalled();
+  }, hooks);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(f.recent.mock.calls.map(call => call[2]?.next)).toEqual([undefined, 12, 12]);
+  expect(claim).toHaveBeenCalledOnce();
+  expect(receiving).toHaveBeenCalledOnce();
+  await expect(f.maintenance.run(async () => {}, hooks)).rejects.toMatchObject({ status: 409 });
+  finishDispatch();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(f.enqueue).toHaveBeenCalledOnce();
+  await f.maintenance.run(async () => {}, hooks, true);
+  expect(f.maintenance.pendingRestore).toBe(true);
+  f.recent.mockResolvedValue({ cursor: { validity: "55", next: 14 }, uid: 13 });
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(claim).toHaveBeenCalledOnce();
+  expect(f.enqueue).toHaveBeenCalledOnce();
 });
 
 it("stops an in-flight poll when app permissions or the chosen routine change", async () => {

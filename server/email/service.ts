@@ -114,9 +114,13 @@ export function createEmailService(deps: EmailServiceDeps) {
   const discover = deps.discover ?? liveDiscoverDeps(allowed);
   const now = deps.now ?? Date.now;
 
-  const status = (): EmailStatus => (deps.refusal
-    ? { state: "unavailable", accounts: [], reason: deps.refusal }
-    : { state: store.list().length ? "connected" : "signed-out", accounts: store.list().map(view) });
+  const unavailable = () => deps.refusal || (!store.readable() ? "Restore the matching mailbox store and key, then restart to recover mailbox permissions." : undefined);
+  const status = (): EmailStatus => {
+    const reason = unavailable();
+    if (reason) return { state: "unavailable", accounts: [], reason };
+    const accounts = store.list().map(view);
+    return { state: accounts.length ? "connected" : "signed-out", accounts };
+  };
 
   /** Tries each place in turn. A server that refuses the password ends it there: the password goes to no other host. */
   async function signIn(address: string, password: string, username: string | undefined, found: MailCandidates, deadline: number, valid?: () => boolean) {
@@ -219,8 +223,11 @@ export function createEmailService(deps: EmailServiceDeps) {
     /** Connects a mailbox, or says why not. Nothing is saved until a real header has been read back; sending is checked
      * too, and a mailbox that only reads says why it can't send. `reading` hears the incoming server once it took the
      * password, while sending is still being checked. */
-    async connect(request: EmailConnectRequest, reading?: (imapHost: string) => void, dedicated?: { botId: string; acceptedTerms: typeof TEXTING_TERMS; valid(): boolean }): Promise<EmailConnectAnswer> {
-      if (deps.refusal) return { ok: false, error: deps.refusal };
+    async connect(request: EmailConnectRequest, reading?: (imapHost: string) => void, dedicated?: { botId: string; acceptedTerms: typeof TEXTING_TERMS; valid(): boolean }, shared?: () => boolean): Promise<EmailConnectAnswer> {
+      const reason = unavailable();
+      if (reason) return { ok: false, error: reason };
+      const valid = dedicated?.valid ?? shared;
+      if (valid && !valid()) return { ok: false, error: "Mailbox access changed." };
       const address = request.address.trim();
       const password = request.password;
       if (!ADDRESS.test(address) || (dedicated && /\p{C}/u.test(address))) return { ok: false, error: "Enter your whole email address, like you@example.com." };
@@ -239,7 +246,7 @@ export function createEmailService(deps: EmailServiceDeps) {
       if (imapHost) found.imap = onPort(imapHost, request.imapPort, [993, 143]);
       else if (existing) found.imap = [existing.imap, ...found.imap.filter((server) => server.host !== existing.imap.host || server.port !== existing.imap.port)];
       let signedIn: Awaited<ReturnType<typeof signIn>>;
-      try { signedIn = await signIn(address, password, request.username?.trim() || undefined, found, deadline, dedicated?.valid); } catch (error) {
+      try { signedIn = await signIn(address, password, request.username?.trim() || undefined, found, deadline, valid); } catch (error) {
         const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server said no.");
         if (failed.code !== "password") return { ok: false, error: failed.message };
         return { ok: false, error: passwordHelp(found.provider), ...(found.provider ? { signIn: found.provider.hint } : {}) };
@@ -248,12 +255,12 @@ export function createEmailService(deps: EmailServiceDeps) {
         if (signedIn.code === "refused") return { ok: false, needsServer: true, error: signedIn.message };
         return { ok: false, needsServer: true, error: imapHost ? "That mail server did not answer over a secure connection. Check its name and port." : "We couldn't find your mail server. Type its name, which your mail provider's help pages list." };
       }
-      if (dedicated && !dedicated.valid()) return { ok: false, error: "The mailbox connection was cancelled." };
+      if (valid && !valid()) return { ok: false, error: "The mailbox connection was cancelled." };
       reading?.(signedIn.imap.host);
       const smtpPassword = request.smtpPassword || password;
       const logins = sendingNames(address, signedIn.username, request.smtpUsername?.trim()).map((username) => ({ username, password: smtpPassword }));
       const places = outgoing ?? [...(existing?.smtp ? [existing.smtp] : []), ...found.smtp, ...smtpBeside(signedIn.imap.host)];
-      const sending = await findSending(logins, places, { exact: Boolean(request.smtpSecurity), hint: found.provider?.hint, valid: dedicated?.valid });
+      const sending = await findSending(logins, places, { exact: Boolean(request.smtpSecurity), hint: found.provider?.hint, valid });
       const account: EmailAccount = {
         address, username: signedIn.username, password, imap: signedIn.imap, connectedAt: now(),
         ...("smtp" in sending
@@ -262,6 +269,8 @@ export function createEmailService(deps: EmailServiceDeps) {
       };
       if (dedicated) {
         if (!dedicated.valid() || !store.assign(dedicated.botId, account, dedicated.acceptedTerms)) return { ok: false, error: "Mailbox assignment changed." };
+      } else if (shared && !shared()) {
+        return { ok: false, error: "Mailbox access changed." };
       } else if (!store.put(account)) {
         return { ok: false, error: "This mailbox cannot be added. Check that it is separate from your bots’ mailboxes and that there is room for another account." };
       }
@@ -271,7 +280,8 @@ export function createEmailService(deps: EmailServiceDeps) {
 
     /** Checks sending again for a connected mailbox, at the outgoing server typed here or the ones found for it, without
      * signing in to read again. A working server is kept; a failed check leaves one that worked as it was. */
-    async checkOutgoing(address: string, fields: EmailOutgoingFields): Promise<EmailOutgoingAnswer> {
+    async checkOutgoing(address: string, fields: EmailOutgoingFields, valid?: () => boolean): Promise<EmailOutgoingAnswer> {
+      if (valid && !valid()) return { ok: false, error: "Mailbox access changed." };
       if (deps.refusal) return { ok: false, error: deps.refusal };
       const account = store.get(address);
       if (!account) return { ok: false, error: `No mailbox ${address} is connected.` };
@@ -282,7 +292,8 @@ export function createEmailService(deps: EmailServiceDeps) {
       const typed = typedOutgoing(fields);
       const found = typed ? null : await discoverMailServers(account.address, discover);
       const places = typed ?? [...(account.smtp ? [account.smtp] : []), ...(account.smtpTried ? [account.smtpTried] : []), ...found!.smtp, ...smtpBeside(account.imap.host)];
-      const sending = await findSending(logins, places, { exact: Boolean(fields.smtpSecurity), hint: found?.provider?.hint });
+      const sending = await findSending(logins, places, { exact: Boolean(fields.smtpSecurity), hint: found?.provider?.hint, valid });
+      if (valid && !valid()) return { ok: false, error: "Mailbox access changed." };
       const current = store.get(address);
       if (!current || current.password !== account.password) return { ok: false, error: "This mailbox changed while sending was checked. Check again." };
       const { smtpUsername: _username, smtpPassword: _password, sendingProblem: _problem, smtpTried: _tried, ...rest } = current;

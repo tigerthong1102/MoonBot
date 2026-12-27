@@ -65,7 +65,11 @@ Configure AGENTMAIL_API_KEY on the desktop server, using an existing verified or
 
 The operator key needs inbox creation, key creation, read and deletion for recovery, domain read when applicable, and sufficient rights to grant the scoped [IMAP/SMTP permissions](https://docs.agentmail.to/imap-smtp). Each mailbox uses a separate encrypted credential. The local limit is ten dedicated or reserved slots, subject to provider quotas. Choose Create an address, check the domain, cost and hosting notices, and confirm. The existing manual email path remains available.
 
-Restoring a workspace keeps existing mailbox credentials on the destination. Restored bots require explicit approval to use shared mail or a fresh connection for a dedicated mailbox, including when a bot ID matches a local bot. Disconnecting locally does not erase provider mail or stop billing. Manage the inbox, keys and service in AgentMail. A routine for new mail still requires a separate explicit opt-in.
+Restoring a workspace keeps existing mailbox credentials on the destination. Each restored or moved bot requires explicit approval to use shared mail or a fresh connection for a dedicated mailbox, including when its ID matches a local bot. On Personal Cloud, the owner can review shared mailbox access for the selected bot under Connected apps after the Email connector is enabled. Only the desktop can manage dedicated mailboxes. A chat credential card can connect shared mail only while that bot has shared access.
+
+If the encrypted mailbox store cannot be read, preserve it and the local key. Recover a matching pair from the destination’s secure backup and restart before reconnecting. Review all bot permissions after recovery.
+
+Disconnecting locally does not erase provider mail or stop billing. Manage the inbox, keys and service in AgentMail. A routine for new mail still requires a separate explicit opt-in.
 
 ### Background processing checks
 

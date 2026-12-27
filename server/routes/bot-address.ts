@@ -13,6 +13,7 @@ import type { RouteContext } from "./pass.ts";
 export interface AddressDeps {
   permitted(bot: string): boolean;
   exists(bot: string): boolean;
+  claimRequest(): () => void;
   webhooks: Pick<WebhookManager, "list" | "currentSecret" | "receive">;
   nextArrival?: typeof nextInboxArrival;
   agentMail?: AgentMailProvider | null;
@@ -24,7 +25,7 @@ const disconnectInput = z.strictObject({ assignment: fingerprint.optional() });
 const watchInput = z.union([
   z.strictObject({ assignment: fingerprint, routine: z.string().min(1).max(128), revision: fingerprint }),
   z.strictObject({ assignment: fingerprint, routine: z.null() }),
-  z.strictObject({ useShared: z.literal(true) }),
+  z.strictObject({ useShared: z.literal(true), disconnectedRevision: fingerprint }),
 ]);
 const claimInput = z.strictObject({
   provider: z.literal("agentmail"), accept: z.literal(TEXTING_TERMS),
@@ -36,6 +37,15 @@ function revision(w: WebhookTrigger) {
     w.groupId, w.enabled, w.eventTypes, w.payloadFilter, w.maxPendingRuns, w.sameConversation, w.preferredThreadId])).digest("hex");
 }
 
+function mailboxToken(bot: string, id: string | undefined) {
+  return id && createHash("sha256").update(JSON.stringify([bot, id])).digest("hex");
+}
+
+export function disconnectedToken(service: EmailService, bot: string): string | undefined {
+  if (!service.store.disconnected(bot)) return;
+  return mailboxToken(bot, service.store.disconnectedRevision(bot));
+}
+
 export function botAddresses(service: EmailService, deps: AddressDeps, schema: z.ZodType<Connect>) {
   type Watch = { id: string; until: number; ready: boolean; valid(): boolean; stop(): void };
   const watches = new Map<string, Watch>();
@@ -45,10 +55,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
   const nextArrival = deps.nextArrival ?? nextInboxArrival;
   const eligible = (bot: string) => deps.webhooks.list().filter(w => w.botId === bot && w.enabled &&
     !w.groupId && w.delivery !== "post" && w.runOn === "maus" && w.eventTypes?.includes("email.received"));
-  function assignmentToken(bot: string) {
-    const id = service.store.assignmentId(bot);
-    return id && createHash("sha256").update(JSON.stringify([bot, id])).digest("hex");
-  }
+  const assignmentToken = (bot: string) => mailboxToken(bot, service.store.assignmentId(bot));
   function active(bot: string) {
     const watch = watches.get(bot);
     if (watch?.valid()) return watch;
@@ -82,10 +89,14 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     }
     async function poll() {
       let claim: string | undefined;
+      let release: (() => void) | undefined;
       try {
         if (!valid() || !service.store.canStartMailRun(bot)) return stop();
         const arrival = await nextArrival(account!, service.guard, cursor);
         if (!valid()) return stop();
+        // A backup or move can start during IMAP. Keep this UID pending until it is safe to persist the run.
+        try { release = deps.claimRequest(); }
+        catch { schedule(); return; }
         if (arrival.uid !== undefined) {
           claim = service.store.claimMailRun(bot);
           if (!claim) return stop();
@@ -106,7 +117,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
           if (valid()) { schedule(); return; }
         }
         stop();
-      }
+      } finally { release?.(); }
     }
     const watch = { id: routine.id, until, ready: false, valid, stop };
     watches.set(bot, watch);
@@ -130,7 +141,8 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       const allowed = deps.permitted(bot);
       return {
         address: mailbox?.address, assignment: assignmentToken(bot),
-        disconnected: service.store.disconnected(bot), sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
+        disconnected: service.store.disconnected(bot), disconnectedRevision: disconnectedToken(service, bot),
+        sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
         allowed, ...(watch?.ready && { active: watch.id, until: watch.until }),
         managed: { available: Boolean(provider && allowed), connected: service.store.managedConnected(bot),
           known: Boolean(service.store.managed(bot)), domain: service.store.managed(bot)?.domain ?? provider?.domain },
@@ -172,7 +184,11 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
           return ok ? json(res, 200, { ok: true, value: status() }) : fail(409);
         }
         const result = await service.connect(input, undefined, { botId: bot, acceptedTerms: input.accept, valid });
-        return result.ok ? json(res, 200, { ok: true, value: status() }) : json(res, 200, { ok: false, needsServer: result.needsServer });
+        if (result.ok) return json(res, 200, { ok: true, value: status() });
+        // Gmail OAuth grants shared connector access. Dedicated mailboxes use app passwords.
+        const hint = result.signIn;
+        const signIn = hint?.appPasswordUrl ? { provider: hint.provider, appPasswordUrl: hint.appPasswordUrl } : hint;
+        return json(res, 200, { ok: false, needsServer: result.needsServer, signIn });
       } catch (error) {
         const code = (error as { status?: unknown } | null)?.status;
         return fail(code === 400 || code === 413 ? code : valid() ? 502 : 409);
@@ -199,7 +215,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     }
     if (!deps.permitted(bot)) return fail(403);
     if (connecting.has(bot)) return fail(409);
-    if (!service.store.disconnected(bot)) return fail(409);
+    if (input.disconnectedRevision !== disconnectedToken(service, bot)) return fail(409);
     service.store.forget(bot, "shared");
     return json(res, 200, status());
   };

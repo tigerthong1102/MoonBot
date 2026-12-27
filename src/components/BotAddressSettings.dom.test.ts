@@ -11,6 +11,17 @@ import { BotAddressSettings } from "./BotAddressSettings";
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
+async function submitMailbox(fieldset: HTMLFieldSetElement, address: string) {
+  for (const [type, value] of [["email", address], ["password", "synthetic-credential"]]) {
+    const field = fieldset.querySelector<HTMLInputElement>('input[type="' + type + '"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await act(async () => { fieldset.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+}
+
 it.each(["en", "vi"])("requires separate mailbox consent and links the %s policy before posting credentials", async locale => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const oldLocale = activeLocale();
@@ -31,14 +42,7 @@ it.each(["en", "vi"])("requires separate mailbox consent and links the %s policy
     expect(vi.mocked(api).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
     await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     expect(fieldset.disabled).toBe(false);
-    for (const [type, value] of [["email", address], ["password", "synthetic-credential"]]) {
-      const field = fieldset.querySelector<HTMLInputElement>('input[type="' + type + '"]')!;
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    }
-    await act(async () => { fieldset.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await submitMailbox(fieldset, address);
     const post = vi.mocked(api).mock.calls.find(([, init]) => init?.method === "POST");
     expect(post?.[0]).toBe("/api/email/bot-address/b1");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ address, password: "synthetic-credential", accept: TEXTING_TERMS });
@@ -48,6 +52,77 @@ it.each(["en", "vi"])("requires separate mailbox consent and links the %s policy
     await act(async () => root.unmount());
     host.remove();
     setLocale(oldLocale);
+  }
+});
+
+it.each(["en", "vi"])("keeps %s sign-in guidance inside the dedicated mailbox flow without offering a shared connector", async locale => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const oldLocale = activeLocale();
+  await loadLocale(locale);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const appPasswordUrl = "https://myaccount.google.com/apppasswords";
+  vi.mocked(api).mockResolvedValueOnce({ allowed: true, routines: [] })
+    .mockResolvedValueOnce({ ok: false, signIn: { provider: "Google", appPasswordUrl } })
+    .mockResolvedValueOnce({ ok: false, signIn: { provider: "Microsoft", app: "outlook" } });
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
+    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    const fieldset = host.querySelector("fieldset")!;
+    await submitMailbox(fieldset, "alias@example.test");
+    expect(fieldset.querySelector('[role="alert"]')?.textContent).toBe(t("email.needsAppPassword", { provider: "Google" }));
+    expect(fieldset.querySelector("a")?.href).toBe(appPasswordUrl);
+    expect(fieldset.textContent).not.toContain(t("email.signInGoogle"));
+    await submitMailbox(fieldset, "another@example.test");
+    expect(fieldset.querySelector('[role="alert"]')?.textContent).toBe(t("botAddress.noPassword"));
+    expect(fieldset.querySelector('[role="alert"]')?.textContent).toContain("Outlook");
+    expect(fieldset.querySelector("a")).toBeNull();
+    expect(fieldset.textContent).not.toContain(t("email.signInMicrosoft"));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    setLocale(oldLocale);
+  }
+});
+
+it("only approves shared mail for the reviewed disconnection", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const disconnectedRevision = "c".repeat(64);
+  vi.mocked(api).mockResolvedValueOnce({ allowed: true, routines: [], disconnected: true, disconnectedRevision })
+    .mockRejectedValueOnce(new Error("stale approval"));
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
+    await act(async () => host.querySelector("button")!.click());
+    const approve = [...host.querySelectorAll("button")].find(btn => btn.textContent === t("botAddress.shared"))!;
+    await act(async () => approve.click());
+    const actions = vi.mocked(api).mock.calls.filter(([, init]) => init?.method === "PUT");
+    expect(actions).toHaveLength(1);
+    expect(JSON.parse(String(actions[0]![1]?.body))).toEqual({ useShared: true, disconnectedRevision });
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it.each(["r&d@example.com", "ops?bcc=team@example.test", "a#b@example.test"])("offers a copyable address in place of an unsupported QR for %s", async address => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  vi.mocked(api).mockResolvedValueOnce({ allowed: true, sending: true, routines: [], address, assignment: "a".repeat(64) });
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector("code")?.textContent).toBe(address);
+    expect(host.querySelector('button[aria-label="' + t("common.copy") + '"]')).not.toBeNull();
+    expect(host.querySelector('svg[width="144"]')).toBeNull();
+    expect(host.querySelector('a[href^="mailto:"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });
 
@@ -67,6 +142,7 @@ it("binds start, pause and disconnect to the displayed mailbox without retrying 
   try {
     await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
     await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector('svg[width="144"]')).not.toBeNull();
     await click(t("botAddress.watch", { name: routine.name }));
     await click(t("botAddress.pause"));
     await click(t("email.disconnect", { address }));

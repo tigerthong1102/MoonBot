@@ -3,7 +3,7 @@
 // rest encrypted on a desktop and on a Cloud home alike. No route, card, bot or log ever gets a password back; the box
 // hides the data folder, so no bot's shell can open these files.
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -41,6 +41,7 @@ const fileSchema = z.object({
   accounts: z.array(accountSchema).max(MAX_EMAIL_ACCOUNTS),
   restoreId: z.uuid().optional(),
   disconnected: z.array(z.string().min(1)).optional(),
+  disconnectRevisions: z.array(z.object({ botId: z.string().min(1), id: z.uuid() })).optional(),
   dedicated: z.array(z.object({ botId: z.string().min(1), id: z.uuid().optional(), acceptedTerms: z.string().max(100).optional(), account: accountSchema })).max(MAX_EMAIL_ACCOUNTS).optional(),
   mailRuns: z.array(z.object({ botId: z.string(), id: z.uuid(), at: z.number() })).optional(),
   agentMail: z.array(z.object({
@@ -57,6 +58,18 @@ type StoreFile = z.infer<typeof fileSchema>;
 const EMPTY: StoreFile = { version: 1, accounts: [] };
 const restoredRoster = z.object({ id: z.uuid(), bots: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)) });
 
+function disconnections(data: StoreFile, changed: readonly string[], disconnect: boolean) {
+  const bots = new Set(data.disconnected);
+  const ids = new Map(data.disconnectRevisions?.map(({ botId, id }) => [botId, id]));
+  for (const botId of changed) {
+    if (disconnect) bots.add(botId);
+    else bots.delete(botId);
+    ids.delete(botId);
+  }
+  const disconnected = [...bots];
+  return { disconnected, disconnectRevisions: disconnected.map(botId => ({ botId, id: ids.get(botId) ?? randomUUID() })) };
+}
+
 // An imported bot ID does not prove ownership of any destination mailbox, even a dedicated one with the same ID.
 function afterRestore(file: string, data: StoreFile): StoreFile {
   const stat = lstatSync(file, { throwIfNoEntry: false });
@@ -64,8 +77,7 @@ function afterRestore(file: string, data: StoreFile): StoreFile {
   if (!stat.isFile()) throw new Error("Cannot verify mailbox permissions after restore.");
   const restored = restoredRoster.parse(JSON.parse(readFileSync(file, "utf8")));
   if (restored.id === data.restoreId) return data;
-  const disconnected = new Set([...(data.disconnected ?? []), ...restored.bots]);
-  return { ...data, restoreId: restored.id, disconnected: [...disconnected] };
+  return { ...data, restoreId: restored.id, ...disconnections(data, restored.bots, true) };
 }
 
 /** A mailbox as this store keeps it, from anywhere else (one moved from the person's own computer); null if not. */
@@ -136,27 +148,33 @@ export class EmailStore {
   private read(): StoreFile {
     if (this.cache) return this.cache;
     let data = EMPTY;
-    if (existsSync(this.file)) {
-      const key = this.key(false);
-      try {
-        if (!key) throw new Error("missing key");
+    try {
+      const stat = lstatSync(this.file, { throwIfNoEntry: false });
+      if (stat) {
+        const key = this.key(false);
+        if (!stat.isFile() || !key) throw new Error("unavailable");
         const parsed = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
-        data = { ...parsed, accounts: parsed.accounts.map(withoutReadOnlyProblem) };
-      } catch {
-        // Never log an unreadable file's contents.
-        if (!this.unreadableWarned) console.warn("Email: the saved mailboxes could not be opened; connect them again");
-        this.unreadableWarned = true;
+        data = { ...parsed, accounts: parsed.accounts.map(withoutReadOnlyProblem), ...disconnections(parsed, [], false) };
       }
+      this.cache = afterRestore(this.restoreFile, data);
+    } catch {
+      // Reconnecting to a blank store would discard the saved bots' mailbox restrictions.
+      console.warn("Email: restore the original mailbox store, key and permissions, then restart.");
+      this.unreadableWarned = true;
+      this.cache = EMPTY;
     }
-    this.cache = afterRestore(this.restoreFile, data);
     this.maskRevision++;
     return this.cache;
   }
 
+  readable(): boolean { this.read(); return !this.unreadableWarned; }
+
   private write(changes: Partial<StoreFile>): void {
+    if (!this.readable()) throw new Error("Mailbox permissions are unavailable.");
     const next = { ...this.read(), ...changes };
     const parsed = fileSchema.parse({ ...next, mailRuns: next.mailRuns?.filter(run => run.at > Date.now() - BOT_MAIL_HOUR_MS) });
-    const key = this.key(true)!;
+    const key = this.key(!lstatSync(this.file, { throwIfNoEntry: false }));
+    if (!key) throw new Error("Mailbox credentials are unavailable.");
     mkdirSync(join(this.file, ".."), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = parsed;
@@ -187,7 +205,17 @@ export class EmailStore {
     return entry && (entry.id ?? String(entry.account.connectedAt));
   }
 
-  disconnected(botId: string): boolean { return this.read().disconnected?.includes(botId) === true; }
+  disconnected(botId: string): boolean { return !this.readable() || this.read().disconnected?.includes(botId) === true; }
+
+  disconnectedRevision(botId: string): string | undefined {
+    return this.read().disconnectRevisions?.find(entry => entry.botId === botId)?.id;
+  }
+
+  canUseShared(botId: string): boolean { return !this.disconnected(botId) && !this.dedicated(botId); }
+
+  quarantine(botId: string): void {
+    this.write(disconnections(this.read(), [botId], true));
+  }
 
   private managedClaim(botId: string) { return this.read().agentMail?.find(entry => entry.botId === botId); }
 
@@ -208,7 +236,7 @@ export class EmailStore {
   }
 
   canClaimManaged(botId: string): boolean {
-    return !this.dedicated(botId) && !this.unreadableWarned && this.hasRoomFor(botId);
+    return this.readable() && !this.dedicated(botId) && this.hasRoomFor(botId);
   }
 
   // Save the provider's idempotency identity before making the first remote request.
@@ -222,7 +250,7 @@ export class EmailStore {
     if (this.list().some(account => overlaps(account, address)) || this.reserved(address, id, botId)) return;
     const claim = { botId, id, domain, address, accepted: consent, acceptedTerms: accept, acceptedAt: Date.now() };
     this.write({ agentMail: [...(data.agentMail ?? []).filter(entry => entry.botId !== botId), claim],
-      disconnected: [...new Set([...(data.disconnected ?? []), botId])] });
+      ...disconnections(data, [botId], true) });
     return claim;
   }
 
@@ -232,6 +260,7 @@ export class EmailStore {
   }
 
   reserved(mailbox: string | EmailAccount, managedId?: string, reconnectingBot?: string): boolean {
+    if (!this.readable()) return true;
     const { dedicated, agentMail } = this.read();
     // A quarantined account remains reserved until its owner explicitly reconnects or chooses shared mail.
     const reconnect = reconnectingBot && this.disconnected(reconnectingBot) ? reconnectingBot : undefined;
@@ -245,21 +274,20 @@ export class EmailStore {
     if (managedId && (managed?.id !== managedId || managed.address !== account.address)) return false;
     if (acceptedTerms !== TEXTING_TERMS || this.list().some(shared => overlaps(shared, account)) || this.reserved(account, managedId, botId) || this.dedicated(botId) || !this.hasRoomFor(botId)) return false;
     this.write({ dedicated: [...entries.filter(entry => entry.botId !== botId), { botId, id: randomUUID(), acceptedTerms, account }],
-      disconnected: this.read().disconnected?.filter(id => id !== botId) });
+      ...disconnections(this.read(), [botId], false) });
     return true;
   }
 
   forget(botId: string, action: "disconnect" | "shared" | "delete" = "delete"): void {
+    if (!this.readable()) return;
     const data = this.read();
     if (action !== "disconnect" && !this.dedicated(botId) && !this.disconnected(botId) && !this.managed(botId) && !(action === "delete" && data.mailRuns?.some(run => run.botId === botId))) return;
-    const disconnected = (data.disconnected ?? []).filter(id => id !== botId);
-    if (action === "disconnect") disconnected.push(botId);
-    this.write({ dedicated: data.dedicated?.filter(entry => entry.botId !== botId), disconnected,
+    this.write({ dedicated: data.dedicated?.filter(entry => entry.botId !== botId), ...disconnections(data, [botId], action === "disconnect"),
       ...(action === "delete" && { mailRuns: data.mailRuns?.filter(run => run.botId !== botId), agentMail: data.agentMail?.filter(entry => entry.botId !== botId) }) });
   }
 
   canStartMailRun(botId: string): boolean {
-    return (this.read().mailRuns ?? []).filter(run => run.botId === botId && run.at > Date.now() - BOT_MAIL_HOUR_MS).length < BOT_MAIL_RUN_LIMIT;
+    return this.readable() && (this.read().mailRuns ?? []).filter(run => run.botId === botId && run.at > Date.now() - BOT_MAIL_HOUR_MS).length < BOT_MAIL_RUN_LIMIT;
   }
 
   // Claim before enqueue: restarting, reconnecting, or losing the acknowledgment cannot reset this bot's hourly budget.
@@ -271,6 +299,7 @@ export class EmailStore {
   }
 
   releaseMailRun(id: string): void {
+    if (!this.readable()) return;
     this.write({ mailRuns: this.read().mailRuns?.filter(run => run.id !== id) });
   }
 

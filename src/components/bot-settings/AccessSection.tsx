@@ -31,6 +31,7 @@ import { useCloudPlan } from "../ProIntroduction";
 import { xResearchAction } from "@/lib/cloud-plan";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useBotApps } from "./useBotApps";
+import { CloudMailboxApproval } from "./CloudMailboxApproval";
 import { connectAppFromBot } from "../AppGrantPrompt";
 import {
   classifyConnectorTool,
@@ -739,6 +740,7 @@ export function AccessSection({
             <ConnectorToolsGrants bot={bot} patch={patch} slugs={connectedSlugs} />
           </>
         )}
+        {!draft && canUseConnectedApps && connectedAppsEnabled && <CloudMailboxApproval bot={bot} apps={apps.apps} />}
         {connectedAppsEnabled && connectedAppsConfigured && (
           <button
             type="button"

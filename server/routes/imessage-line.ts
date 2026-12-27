@@ -176,7 +176,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
           try { line = await client.assignShared(peer, signal); }
           catch (error) {
             // The project can change mode between preflight and assignment. Retain older or ambiguous reservations.
-            if (!row && saved && error instanceof PhotonError && error.code === "IMESSAGE_MODE_DEDICATED" &&
+            if (!row && saved && error instanceof PhotonError && ["IMESSAGE_MODE_DEDICATED", "SHARED_LINE_CAP_EXCEEDED"].includes(error.code) &&
                 error.status >= 400 && error.status < 500 && error.status !== 408) registry.releaseRefusedShared(saved);
             throw error;
           }

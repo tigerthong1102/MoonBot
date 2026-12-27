@@ -62,6 +62,8 @@ it("requires fresh approval for shared and dedicated mail after restore, includi
   const mail = service.store;
   expect(mail.list()).toEqual([shared]);
   expect(mail.hasDedicated()).toBe(false);
+  const initialRevision = mail.disconnectedRevision("legacy");
+  expect(initialRevision).toBeTruthy();
   expect(mail.forBot("new")).toEqual([shared]);
   for (const bot of ["personal", "off", "legacy", "local", "managed"]) {
     expect(mail.disconnected(bot)).toBe(true);
@@ -91,10 +93,12 @@ it("requires fresh approval for shared and dedicated mail after restore, includi
   mail.forget("off", "shared");
   expect(mail.assign("personal", mailbox("new@example.test"), TEXTING_TERMS)).toBe(true);
   const restarted = new EmailStore(destination);
+  expect(restarted.disconnectedRevision("legacy")).toBe(initialRevision);
   expect(restarted.forBot("off")).toEqual([shared]);
   expect(restarted.forBot("legacy")).toEqual([]);
   expect(restarted.forBot("personal")).toEqual([mailbox("new@example.test")]);
   await restore(destination, backup.path);
+  expect(new EmailStore(destination).disconnectedRevision("legacy")).not.toBe(initialRevision);
   expect(new EmailStore(destination).forBot("off")).toEqual([]);
   expect(new EmailStore(destination).forBot("local")).toEqual([]);
 });

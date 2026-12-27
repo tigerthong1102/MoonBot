@@ -1043,17 +1043,17 @@ final class Session: ObservableObject {
         return result
     }
 
-    func accountUsage(connectionID: String, revision: UUID) async throws -> CompanionClient.AccountUsage {
+    func accountUsage(connectionID: String, revision: UUID) async throws -> ScopedAccountUsage {
         guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
             throw CancellationError()
         }
-        let account = try await client.mobileHistoryScope().account
+        let scope = try await client.mobileHistoryScope()
         try Task.checkCancellation()
         guard revision == clientRevision else { throw CancellationError() }
-        let result = try await client.accountUsage(account)
+        let result = try await client.accountUsage(scope.account)
         try Task.checkCancellation()
         guard revision == clientRevision else { throw CancellationError() }
-        return result
+        return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
     }
 
     func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {

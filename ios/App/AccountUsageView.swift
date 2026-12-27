@@ -24,6 +24,23 @@ struct AccountUsageView: View {
     }
 }
 
+struct ScopedAccountUsage {
+    struct ConversationID: Hashable {
+        let account: String
+        let historyGeneration: Int
+        let period: String
+    }
+
+    let usage: CompanionClient.AccountUsage
+    let historyGeneration: Int
+
+    var conversationID: ConversationID? {
+        usage.commercial.map {
+            ConversationID(account: usage.account, historyGeneration: historyGeneration, period: $0.period)
+        }
+    }
+}
+
 private struct UsageSnapshot: View {
     @Environment(\.scenePhase) private var phase
     @State private var verified = false
@@ -31,17 +48,18 @@ private struct UsageSnapshot: View {
     @Environment(\.locale) private var locale
     let connectionID: String
     let revision: UUID
-    @State private var usage: CompanionClient.AccountUsage?
+    @State private var snapshot: ScopedAccountUsage?
     @State private var loading = true
     @State private var refresh = UUID()
     @State private var loaded: UUID?
 
     var body: some View {
         List {
-            if let usage {
+            if let snapshot {
+                let usage = snapshot.usage
                 if let plan = usage.commercial {
                     PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
-                        .id([usage.account, plan.period])
+                        .id(snapshot.conversationID)
                 }
                 if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
                     Section {
@@ -121,16 +139,16 @@ private struct UsageSnapshot: View {
                 do {
                     let result = try await session.accountUsage(connectionID: connectionID, revision: revision)
                     guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                    usage = result
+                    snapshot = result
                     loaded = ticket
                     verified = true
                 } catch {
                     guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
                     verified = false
-                    if let api = error as? APIError, api.isUnauthorized { usage = nil }
+                    if let api = error as? APIError, api.isUnauthorized { snapshot = nil }
                 }
                 loading = false
-                try? await Task.sleep(for: .seconds((usage?.commercial?.pending ?? 0) > 0 ? 10 : 60))
+                try? await Task.sleep(for: .seconds((snapshot?.usage.commercial?.pending ?? 0) > 0 ? 10 : 60))
             }
         }
     }

@@ -14,14 +14,24 @@ export type DraftBlockSaved = {
   deletionRevision: number;
 };
 
-// A previous save's live patch can trail a second successful receipt.
 function preserveDraftRevision(current: Message, incoming: Message): Message {
   const block = current.draftBlock;
   if (block && incoming.draftBlock && incoming.draftBlock.botId === block.botId && incoming.at === current.at &&
+      incoming.role === current.role &&
       (block.editedAt ?? 0) > (incoming.draftBlock.editedAt ?? 0)) {
-    return current;
+    return { ...incoming, draftBlock: block, text: current.text };
   }
   return incoming;
+}
+
+export function reconcileDrafts(previous: Message[], incoming: Message[]): Message[] {
+  if (!incoming.some(row => row.draftBlock)) return incoming;
+  const edited = new Map(previous.filter(row => row.draftBlock?.editedAt).map(row => [row.id, row]));
+  if (!edited.size) return incoming;
+  return incoming.map(row => {
+    const held = edited.get(row.id);
+    return held ? preserveDraftRevision(held, row) : row;
+  });
 }
 
 export function withMessagePatch<T extends { messages: Message[] }>(owner: T, incoming: Message): T {
@@ -31,13 +41,17 @@ export function withMessagePatch<T extends { messages: Message[] }>(owner: T, in
 
 export function preserveForkDraftRevision(state: AppState, action: ForkPanelAction): ForkPanelAction {
   const panel = state.forkPanel;
+  if (action.type === "forkPanelRefresh" && panel?.kind === "bot" &&
+      panel.threadId === action.threadId && panel.loadId === action.loadId) {
+    const messages = reconcileDrafts(panel.messages, action.page.messages);
+    return messages === action.page.messages ? action : { ...action, page: { ...action.page, messages } };
+  }
   if (action.type !== "forkPanelMessage" || !action.patch || !action.message.draftBlock ||
       panel?.kind !== "bot" || panel.threadId !== action.threadId) return action;
   const current = panel.messages.find(row => row.id === action.message.id);
   return current ? { ...action, message: preserveDraftRevision(current, action.message) } : action;
 }
 
-/** Run after the store flushes live frames. Only patch a held row, never restore a removed message. */
 export function reduceDraftBlockSaved(state: AppState, action: DraftBlockSaved): AppState {
   const { botId, threadId, messageId, at, author, editedAt, text } = action;
   if ((state.clearRevisions[threadId] ?? 0) !== action.clearRevision ||

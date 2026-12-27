@@ -169,6 +169,29 @@ describe("the draft block", () => {
     expect(container.querySelector("textarea")!.value).toBe(block.draftBlock!.text);
   });
 
+  it("keeps a saved draft and its revision when an older reconnect snapshot arrives before the live patch", async () => {
+    const { store, row, show } = chatStore();
+    const before = store.getState().bots[0]!;
+    receipt.mockResolvedValueOnce({ ok: true, draftBlock: saved("Masked", 10) });
+    await show();
+    await act(async () => type(container.querySelector("textarea")!, "First"));
+    await click("Save");
+    await act(async () => root.render(null));
+    expect(row().draftBlock).toEqual(saved("Masked", 10));
+    const hydrate = (bot: Bot) => store.dispatch({ type: "hydrate", bots: [bot], groups: [], computerControl: {} });
+    hydrate({ ...before, messages: [{ ...block, parentId: "parent" }] });
+    await show();
+    expect(row()).toMatchObject({ parentId: "parent", text: "LinkedIn post\n\nMasked" });
+    expect(container.querySelector("textarea")!.value).toBe("Masked");
+    await act(async () => type(container.querySelector("textarea")!, "Next"));
+    await click("Save");
+    expect(tags.at(-1)).toBe('"draft-10"');
+    hydrate({ ...before, messages: [{ ...block, draftBlock: saved("Newer", 11) }] });
+    expect(row().draftBlock).toEqual(saved("Newer", 11));
+    hydrate({ ...before, threadId: "different" });
+    expect(row().draftBlock).toEqual(block.draftBlock);
+  });
+
   it("drops an in-flight save if the server connection is replaced", async () => {
     const { show, row } = chatStore();
     const pending = Promise.withResolvers<unknown>();
@@ -201,6 +224,9 @@ describe("the draft block", () => {
     } }, action);
     const stale = reducer(held, { type: "forkPanelMessage", threadId: "t1", patch: true, message: block });
     expect(stale.forkPanel?.messages[0]?.draftBlock).toEqual(saved("Masked", 10));
+    const refresh = reducer(held, { type: "forkPanelRefresh", threadId: "t1", loadId: "fork", held: new Set(["m1"]),
+      page: { activeLeafId: "m1", hasMore: false, messages: [block] } });
+    expect(refresh.forkPanel?.messages[0]?.draftBlock).toEqual(saved("Masked", 10));
   });
 
   it.each([10, 11])("keeps a live revision %i that arrived before the receipt", async revision => {

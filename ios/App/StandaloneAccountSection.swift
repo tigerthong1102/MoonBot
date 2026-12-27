@@ -158,8 +158,8 @@ struct StandaloneAccountSection<Profile: View>: View {
         guard let preview = AIPlanPreview.current else { throw CancellationError() }
         return try await preview.activePlan()
         #else
-        let usage = try await session.accountUsage(connectionID: connectionID, revision: revision)
-        guard let commercial = usage.commercial, commercial.active else { return nil }
+        let snapshot = try await session.accountUsage(connectionID: connectionID, revision: revision)
+        guard let commercial = snapshot.usage.commercial, commercial.active else { return nil }
         return commercial.name
         #endif
     }

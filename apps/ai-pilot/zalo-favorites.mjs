@@ -118,7 +118,7 @@ export function repeatQuote(book,e,sender,name,{items,pickup,en}){
   const sequence=(book.sequence??book.orders.length)+1;
   const id="DH"+String(sequence).padStart(3,"0");
   const order={id,sender,customer:name||"Khách "+sequence,phase:"missing",address:"",items:[],pickup:false,
-    fee:0,total:0,question:"",hold:"",revision:0,at:e.timestamp};
+    fee:0,total:0,question:"",hold:"",revision:0,at:e.timestamp,...(en?{replyLanguage:"en"}:{})};
   book.sequence=sequence;
   book.orders.unshift(order);
   book.notes.push({id:id+"-0-"+book.notes.length,order:id,to:"inbound",target:sender,text:e.text});
@@ -127,7 +127,7 @@ export function repeatQuote(book,e,sender,name,{items,pickup,en}){
     const lines=items.map(i=>i.count.toLocaleString(en?"en-US":"vi-VN")+" × "+i.name).join(", ");
     const amount=(order.total-order.fee).toLocaleString("en-US")+" VND";
     order.question=en?lines+" · "+amount+". Previous notes do not carry over. "+(pickup
-      ?"Pickup. Reply “Confirm "+id+"-"+order.revision+"” to confirm.":"Please send a delivery address or choose pickup."):
+      ?"Pickup. Reply “Confirm "+id+"-"+order.revision+"” to confirm.":"Please send a delivery address or reply “Pickup”."):
       (pickup?"":lines+". ")+"Đơn mới không kèm ghi chú cũ. "+order.question;
     book.notes.at(-1).text=order.question;
   }

@@ -283,7 +283,6 @@ final class UtilityHubUITests: XCTestCase {
     #if targetEnvironment(simulator)
     func testAppearanceChoicesPersistWhenTheSignedInPhoneRelaunches() throws {
         let app = launch(standalone: true)
-        let picker = app.descendants(matching: .any).matching(identifier: "settings-appearance-theme").firstMatch
 
         func choose(_ mode: String) {
             let tab = app.tabBars.buttons["Connect"]
@@ -295,13 +294,19 @@ final class UtilityHubUITests: XCTestCase {
                 app.swipeUp()
             }
             XCTAssertTrue(settings.isHittable); settings.tap()
+            let picker = app.buttons["settings-appearance-theme"]
+            let bottom = app.frame.maxY - 44
             for _ in 0..<10 {
-                if picker.exists && picker.isHittable { break }
-                app.swipeUp()
+                if picker.exists && picker.frame.maxY <= bottom && picker.isHittable { break }
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.40))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
             }
+            XCTAssertLessThanOrEqual(picker.frame.maxY, bottom)
             XCTAssertTrue(picker.isHittable); picker.tap()
             let option = app.buttons[mode]
             XCTAssertTrue(option.waitForExistence(timeout: 5)); option.tap()
+            XCTAssertEqual(picker.value as? String, mode)
         }
 
         func relaunchAndMeasureHome() throws -> Double {

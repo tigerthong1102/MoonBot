@@ -21,7 +21,7 @@ function refIcon(name) {
   svg.append(path);
   return add(el("span",undefined,"ref-icon ref-icon-"+name),svg);
 }
-function directoryHeader(l,{query,draft},submit) {
+function directoryHeader(l,{query,draft},identify,submit) {
   const header=el("div",undefined,"ref-find");
   const search=el("input");
   search.type="search";
@@ -29,12 +29,12 @@ function directoryHeader(l,{query,draft},submit) {
   search.maxLength=254;
   search.autocomplete="off";
   search.spellcheck=false;
-  search.placeholder=l.staff.search;
-  search.setAttribute("aria-label",l.staff.search);
+  search.placeholder=identify ? l.staff.search : l.staff.searchCode;
+  search.setAttribute("aria-label",search.placeholder);
   const form=el("form");
   const run=el("button");
   run.type="submit";
-  run.setAttribute("aria-label",l.staff.search);
+  run.setAttribute("aria-label",search.placeholder);
   run.append(refIcon("search"));
   form.onsubmit=e=>{e.preventDefault();submit(search.value.trim());};
   form.append(search,run);

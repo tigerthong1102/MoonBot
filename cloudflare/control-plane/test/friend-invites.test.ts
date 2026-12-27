@@ -1,3 +1,5 @@
+import { manageKey, manageStaff } from "../../startupbot-accounts/referral-access";
+import rules from "../../startupbot-accounts/referral-permissions.json";
 import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { notifyInviter } from "../../startupbot-accounts/referral-notices";
@@ -355,6 +357,7 @@ it("limits referral administration to the pinned company identity with mandatory
   }
 });
 
+const allPermissions=Object.keys(rules);
 type Account = Awaited<ReturnType<typeof login>>;
 function management(owner:Account, enableBilling=false) {
   const scoped={...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:owner.id,
@@ -368,7 +371,8 @@ function management(owner:Account, enableBilling=false) {
   return {
     post:(account:Account,action:string,details:object={})=>dispatch(new Request(origin+"/v1/referrals",{
       method:"POST",headers:{origin,cookie:account.cookie,"x-startupbot-web":"1","content-type":"application/json"},
-      body:JSON.stringify({account:account.id,action,...details}),
+      body:JSON.stringify({account:account.id,action,
+        ...(action==="grant" && {permissions:"role" in details && details.role==="mod" ? ["totals"] : allPermissions}),...details}),
     })),
     read:(key:string,search="",extra:Record<string,string>={})=>dispatch(new Request(origin+"/v1/referrals/summary"+search,{
       headers:{authorization:"Bearer "+key,...extra},
@@ -495,4 +499,56 @@ it("keeps identified commission rankings separate from the member leaderboard",a
     expect(publicView).toMatchObject({leaders:[{rank:1,alias:"1234"}]});
     for (const secret of [code,alice,"ABCD","source","email"]) expect(JSON.stringify(publicView)).not.toContain(secret);
   } finally { remote.mockRestore(); }
+});
+
+it("enforces the selected permissions, including indirect search and delegation",async()=>{
+  const owner=await login("founder@startupbot.ai","Owner","required");
+  const admin=await login("reader@startupbot.ai","Reader","required");
+  const delegate=await login("colleague@startupbot.ai","Colleague","required");
+  const aliceUser=await login(alice);
+  const {code}=await referralProfile(fixtureEnv,aliceUser.id);
+  const {post}=management(owner);
+  await post(aliceUser,"visit",{code});
+  const grant={role:"admin",email:"reader@startupbot.ai"};
+  for (const permissions of [[],["invalid"],["emails"],["countries"],["apiGrant"],["totals","totals"],null]) {
+    expect((await post(owner,"grant",{...grant,permissions})).status).toBe(400);
+  }
+  expect((await post(owner,"grant",{...grant,role:"mod",permissions:allPermissions})).status).toBe(400);
+  const permissions=["directory","teamGrant"];
+  expect((await post(owner,"grant",{...grant,permissions})).status).toBe(200);
+  const masked=await (await post(admin,"directory",{search:code})).json();
+  expect(masked).toMatchObject({totals:null,rows:[{email:"•••ce@example.test",code}]});
+  expect(masked).not.toHaveProperty("countries");
+  expect(JSON.stringify(masked)).not.toContain(alice);
+  expect(await (await post(admin,"directory",{search:alice})).json()).toMatchObject({rows:[]});
+  expect((await post(admin,"report",{code})).status).toBe(403);
+  expect((await post(admin,"ownerLeaders")).status).toBe(403);
+  expect((await post(admin,"issueKey",{scope:"aggregate"})).status).toBe(403);
+  const next={role:"admin",email:"colleague@startupbot.ai"};
+  expect((await post(admin,"grant",{...next,permissions:["totals","apiGrant"]})).status).toBe(403);
+  expect((await post(admin,"grant",{...next,permissions:["directory"]})).status).toBe(200);
+  expect((await post(delegate,"team")).status).toBe(403);
+  expect((await post(delegate,"remove",{grantId:"x"})).status).toBe(403);
+  expect((await post(delegate,"directory")).status).toBe(200);
+});
+
+it("rejects writes from a removed grant after the same admin is added with less access",async()=>{
+  const owner=await login("founder@startupbot.ai","Owner","required");
+  await login("reader@startupbot.ai","Reader","required");
+  const invitee=await login("delegate@startupbot.ai","Delegate","enabled");
+  const {post}=management(owner);
+  const reader={email:"reader@startupbot.ai",role:"admin"};
+  const initial=await (await post(owner,"grant",reader)).json<{staff:{grantId:string}[]}>();
+  const grantId=initial.staff[0].grantId;
+  const previous={role:"admin" as const,permissions:Object.keys(rules) as (keyof typeof rules)[],grantId};
+  expect((await post(owner,"remove",{grantId})).status).toBe(200);
+  expect((await post(owner,"grant",{...reader,permissions:["totals"]})).status).toBe(200);
+  const key=await manageKey(fixtureEnv,owner.id,previous,{action:"issueKey",permanent:true});
+  expect(key.ok).toBe(false);
+  const grant=await manageStaff(env.DB,owner.id,{
+    action:"grant",email:"delegate@startupbot.ai",role:"admin",permissions:allPermissions,
+  },previous);
+  expect(grant.ok).toBe(false);
+  expect(await env.DB.prepare("SELECT 1 FROM sb_require_mfa WHERE userId=?").bind(invitee.id).first()).toBeNull();
+  expect(await (await post(owner,"key",{scope:"aggregate"})).json()).toEqual({active:false});
 });

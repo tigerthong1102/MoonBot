@@ -5,6 +5,7 @@ CREATE TABLE sb_referral_staff (
   principal TEXT NOT NULL REFERENCES sb_require_mfa(userId) ON DELETE CASCADE,
   member TEXT NOT NULL REFERENCES sb_require_mfa(userId) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK(role IN ('admin','mod')),
+  permissions TEXT NOT NULL CHECK(json_valid(permissions) AND json_type(permissions)='array'),
   granted INTEGER NOT NULL,
   grantId TEXT NOT NULL UNIQUE,
   CHECK (member <> principal),

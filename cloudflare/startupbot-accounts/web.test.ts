@@ -1,3 +1,4 @@
+import rules from "./referral-permissions.json" with {type:"json"};
 import teamText from "./referral-team.json" with { type: "json" };
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -634,6 +635,7 @@ test("team access and read-only reporting support every dashboard language",()=>
     for (const value of Object.values(strings)) assert.ok(value.trim(),id);
     assert.ok(strings.note.includes("@startupbot.ai") && strings.note.includes("2FA"),id);
     assert.ok(strings.api.includes("API"),id);
+    for (const key of Object.keys(rules)) assert.ok(Object.hasOwn(strings,key),id+" "+key);
   }
 });
 
@@ -645,7 +647,7 @@ test("only owners and admins see search, countries and organization controls",as
       assert.equal(path,"/v1/referrals");
       assert.equal(body.account,"self");
       if (body.action==="directory") return {data:{
-        role,labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
+        role,permissions:role==="mod" ? ["totals"] : Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
         ...(["owner","admin"].includes(role) && {countries:[{country:"VN",joins:3},{country:null,joins:1}]}),
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
@@ -683,7 +685,7 @@ test(`a ${error} response clears the previous staff report and controls`,async()
     if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"owner@startupbot.ai"}}};
     if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
     if (body.action==="team") return {status,data:{error}};
-    return {data:{role:"owner",labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
+    return {data:{role:"owner",permissions:Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
       totals:{visits:1,joins:0,mail:0},rows:[]}};
   },"#referrals=en");
   try {

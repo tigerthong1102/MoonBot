@@ -13,12 +13,21 @@ export const controlStyles = `
 .ref-control-body input[type=checkbox] { width:18px; min-height:18px; height:18px; vertical-align:middle; margin-inline-end:8px }
 .ref-control-body select { color:var(--ink); font:inherit; border:1px solid var(--control-line); background:var(--panel); border-radius:12px; padding:10px; min-height:48px }
 .ref-team-row { display:flex; align-items:center; gap:13px; flex-wrap:wrap; padding-top:13px; border-top:1px solid var(--line) }
+.ref-team-row small { flex-basis:100%; color:var(--muted) }
+.ref-permissions { grid-column:1/-1; padding:8px 16px 12px; margin:4px 0; min-width:0; border:1px solid var(--line); border-radius:14px }
+.ref-permissions legend { font-size:var(--detail); font-weight:600; padding-inline:6px }
+.ref-permissions > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); column-gap:21px }
+.ref-permissions input { margin:0; accent-color:var(--accent); cursor:pointer }
+.ref-permissions label:has(:disabled) { opacity:.7; cursor:default }
+.ref-permissions label:has(:checked) { color:var(--ink) }
 .ref-team-row button { margin-inline-start:auto; color:var(--danger) }
 .ref-control-body :is([role=status],p):empty { display:none }
 .ref-control-body label { display:flex; gap:8px; align-items:center; cursor:pointer; min-height:44px }
 .ref-control-body input[type=checkbox] { flex:none }
 @container (min-width:44rem) {
   .ref-control-body form { grid-template-columns:minmax(0,1.618fr) minmax(0,1fr) minmax(0,1fr); gap:13px }
+  .ref-control-body .ref-picker { grid-column:2/4 }
+  .ref-control-body form > button { grid-column:3 }
   .ref-control-body select { min-width:0; max-width:100% }
   .ref-control-body > button { justify-self:end; min-width:38.2% }
 }
@@ -118,7 +127,7 @@ function keyControls(panel,request,l) {
   });
 }
 
-function teamControls(panel,request,text,isOwner) {
+function teamControls(panel,request,text,isOwner,available) {
   referralControls(panel,"team",text.team,text.again,async(root,run)=>{
     const draw=({staff})=>{
       const email=el("input");
@@ -131,21 +140,55 @@ function teamControls(panel,request,text,isOwner) {
       email.setAttribute("aria-label",text.email);
       const role=el("select");
       role.setAttribute("aria-label",text.level);
-      for (const name of ["mod","admin"]) {
+      for (const name of available.includes("totals") ? ["admin","mod"] : ["admin"]) {
         const option=el("option",text[name]);
         option.value=name;
         role.append(option);
       }
       const submit=el("button",text.grant,"primary");
       submit.type="submit";
-      const form=add(el("form"),email,add(el("div",undefined,"ref-picker"),role),submit);
+      const choices=el("fieldset",undefined,"ref-permissions");
+      const selected=()=>[...choices.querySelectorAll("input:checked")].map(input=>input.value);
+      let saved=available;
+      const renderPermissions=()=>{
+        if (role.value==="mod") saved=selected();
+        const options=role.value==="mod" ? ["totals"] : available;
+        const grid=el("div");
+        const inputs=new Map();
+        const sync=()=>{
+          const enabled=selected();
+          for (const [name,input] of inputs) {
+            const permitted=permissionRules[name].every(required=>enabled.includes(required));
+            input.disabled=!permitted || role.value==="mod";
+            if (!permitted) input.checked=false;
+          }
+          submit.disabled=!selected().length;
+        };
+        for (const name of options) {
+          const box=el("input");
+          box.type="checkbox";
+          box.value=name;
+          box.checked=role.value==="mod" || saved.includes(name);
+          box.onchange=sync;
+          inputs.set(name,box);
+          grid.append(add(el("label"),box,document.createTextNode(text[name])));
+        }
+        choices.replaceChildren(el("legend",text.permissions),grid);
+        sync();
+      };
+      role.onchange=renderPermissions;
+      renderPermissions();
+      const form=add(el("form"),email,add(el("div",undefined,"ref-picker"),role),choices,submit);
       const rules=text.rules;
       const note=text.note.replace("@startupbot.ai","\u2066@startupbot.ai\u2069");
       form.onsubmit=e=>{
         e.preventDefault();
         if (!/^[^@\s]+@startupbot\.ai$/i.test(email.value)) { email.focus(); email.setCustomValidity(note); email.reportValidity(); return; }
-        if (window.confirm(text[role.value]+" · "+email.value+"\n"+note)) void run(async()=>{
-          try { draw(await request({action:"grant",email:email.value,role:role.value})); }
+        const permissions=selected();
+        if (!permissions.length) return;
+        const summary=permissions.map(name=>text[name]).join(" · ");
+        if (window.confirm(text[role.value]+" · "+email.value+"\n"+summary+"\n"+note)) void run(async()=>{
+          try { draw(await request({action:"grant",email:email.value,role:role.value,permissions})); }
           catch(e) {
             if (e===staleOperation || e.reauthenticate) throw e;
             throw Error(text.check);
@@ -160,8 +203,9 @@ function teamControls(panel,request,text,isOwner) {
             draw(await request({action:"remove",grantId:item.grantId}));
           });
         });
+        const scope=el("small",item.permissions.map(name=>text[name]).join(" · "));
         root.append(add(el("div",undefined,"ref-team-row"),el("bdi",item.email),
-          el("strong",text[item.role]),...(isOwner || item.role==="mod" ? [remove] : [])));
+          el("strong",text[item.role]),...(isOwner || item.role==="mod" ? [remove] : []),scope));
       }
     };
     draw(await request({action:"team"}));

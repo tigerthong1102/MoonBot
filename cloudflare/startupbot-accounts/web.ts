@@ -1,3 +1,4 @@
+import permissionRules from "./referral-permissions.json" with { type:"json" };
 import { browserSignIn } from "./browser-signin.ts";
 import brandMark from "../control-plane/src/inbox-logo.json" with { type: "json" };
 import invitations from "../../shared/friend-invites/invitations.json" with { type: "json" };
@@ -349,6 +350,7 @@ let page = "login",
 const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
 const refCopy = ${refCopy};
+const permissionRules = ${JSON.stringify(permissionRules)};
 const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
 let referralLocale = invitation.get("referrals");
 if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";

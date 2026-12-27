@@ -74,12 +74,12 @@ function showLeaderboard(panel, request, l, epoch, identified=false) {
           row.dataset.mine = String(mine);
           const place = el("span",String(rank),"ref-rank");
           place.dataset.rank = String(rank);
-          const name = el("bdi",identified ? email : mine ? l.you : "••• "+alias.slice(-4));
+          const name = el("bdi",email || (mine ? l.you : "••• "+alias.slice(-4)));
           if (!mine) name.dir = "ltr";
-          const key = identified ? source : alias;
+          const key = source || alias;
           next.set(key,amount);
           if (previous.size && previous.get(key)!==amount) row.classList.add("ref-changed");
-          const display=identified ? add(el("div",undefined,"ref-identity"),name,el("bdi",source)) :
+          const display=source ? add(el("div",undefined,"ref-identity"),name,el("bdi",source)) :
             add(el("div",undefined,"ref-alias"),refIcon("user"),name);
           return add(row,place,display,el("strong",amount));
         });

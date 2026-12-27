@@ -8,7 +8,7 @@ import { friendLink, inviteEdition } from "../../shared/friend-invite";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
 import { errorResponse, json, readBoundedJSON } from "../control-plane/src/http";
 import { limit } from "./challenge";
-import { productionIssuer, referralProfile, type InviteEnv } from "./referrals";
+import { maskedMailbox, productionIssuer, referralProfile, type InviteEnv } from "./referrals";
 import copy from "../../shared/friend-invites/referral-dashboard.json";
 
 const valid = (s: unknown): s is string => typeof s === "string" && /^(?:[A-Z][A-Z0-9]{8}[0-9]|[a-f0-9]{24})$/.test(s);
@@ -35,7 +35,7 @@ async function billingRequest(env: InviteEnv, body: object) {
   } catch { return null; }
 }
 
-async function ranking(env: InviteEnv, code: string, tag: string, ownerView=false) {
+async function ranking(env: InviteEnv, code: string, tag: string, ownerView=false, identify=false, codes=false) {
   try {
     const response = await billingRequest(env, { action:ownerView ? "ownerLeaders" : "leaders", code });
     const data = await response?.json<{leaders: Leader[]}>();
@@ -46,7 +46,7 @@ async function ranking(env: InviteEnv, code: string, tag: string, ownerView=fals
       typeof row.mine !== "boolean" || typeof row.alias !== "string" || !/^[A-F0-9]{8}$/.test(row.alias)) ||
       rows.filter(row=>row.mine).length>1) return null;
     const amounts = referralAmounts(tag,rows.map(row=>row.cents));
-    if (ownerView && rows.length) {
+    if (ownerView && codes && rows.length) {
       if (rows.some(row=>!valid(row.source))) return null;
       const result=await env.DB.prepare(`SELECT c.code,u.email FROM sb_friend_codes c
         JOIN "user" u ON u.id=c.owner WHERE c.code IN (${rows.map(()=>"?").join(",")})`)
@@ -54,7 +54,7 @@ async function ranking(env: InviteEnv, code: string, tag: string, ownerView=fals
       const names=new Map(result.results.map(row=>[row.code,row.email]));
       return rows.flatMap(({rank,cents,source})=>{
         const email=source && names.get(source);
-        return email ? [{rank,source,email,amount:amounts[cents]}] : [];
+        return email ? [{rank,source,email:identify ? email : maskedMailbox(email),amount:amounts[cents]}] : [];
       });
     }
     return rows.map(({rank,alias,mine,cents}) => ({rank,alias:alias.slice(-4),mine,amount:amounts[cents]}));
@@ -98,22 +98,23 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   if (body.account !== owner) return errorResponse(409,"account_changed");
   await limit(env,"friend-dashboard",owner,60);
   const {code:own} = await referralProfile(env,owner);
-  const role = await referralAccess(env,session.user,session.session);
+  const access = await referralAccess(env,session.user,session.session);
+  const {role,permissions}=access;
   const principal=env.STARTUPBOT_REFERRAL_ADMIN_ID;
   const admin=role==="owner" || role==="admin";
   const denied=()=>owner===env.STARTUPBOT_REFERRAL_ADMIN_ID
     ? errorResponse(403,"reauth_required") : errorResponse(403,"forbidden");
-  if (body.code!==undefined && !admin) return errorResponse(403,"forbidden");
+  if (body.code!==undefined && !permissions.includes("details")) return errorResponse(403,"forbidden");
   if (body.action==="team" || body.action==="grant" || body.action==="remove") {
-    if (!admin || !principal) return denied();
-    return manageStaff(env.DB,principal,body,role==="owner");
+    if (!permissions.includes("teamGrant") || !principal) return denied();
+    return manageStaff(env.DB,principal,body,access);
   }
   if (body.action==="key" || body.action==="issueKey" || body.action==="revokeKey") {
-    if (!admin || !principal || body.scope!=="aggregate") return denied();
-    return manageKey(env,principal,owner,body);
+    if (!permissions.includes("apiGrant") || !principal || body.scope!=="aggregate") return denied();
+    return manageKey(env,principal,access,body);
   }
   if (body.search!==undefined) {
-    if (!admin || body.action!=="directory") return denied();
+    if (!permissions.includes("directory") || body.action!=="directory") return denied();
     if (typeof body.search!=="string" || body.search.length>254 || /\p{Cc}/u.test(body.search))
       return errorResponse(400,"invalid_request");
   }
@@ -121,20 +122,20 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset<0) return errorResponse(400,"invalid_request");
   const {id,dir,strings,tag} = inviteEdition(body.lang);
   const privilegedMs=Math.max(0,session.session.createdAt.getTime()+600000-Date.now());
-  const edition = {dir,tag,...(role!=="member" && {privilegedMs}),labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed,
+  const edition = {dir,tag,...(role!=="member" && {privilegedMs,permissions}),labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed,
     ...(role!=="member" && {staff:teamText[id as keyof typeof teamText] ?? teamText.en})}};
   if (body.action==="directory") {
     if (role==="mod") return json({...edition,totals:await referralTotals(env.DB),rows:[],role});
     if (!admin) return errorResponse(403,"forbidden");
     return directory(env.DB,offset,role,{...edition,
-      ranking:!!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),
-    },typeof body.search==="string" ? body.search.trim().toLowerCase() : "");
+      ranking:permissions.includes("commissions") && !!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),
+    },permissions,typeof body.search==="string" ? body.search.trim().toLowerCase() : "");
   }
   const link = env.BETTER_AUTH_URL===productionIssuer ? friendLink(own)
     : env.BETTER_AUTH_URL + "/account#ref=" + own + "&lang=" + id;
   if (body.action==="ownerLeaders") {
-    if (!admin || body.code!==undefined) return denied();
-    return json({leaders:await ranking(env,own,tag,true)});
+    if (!permissions.includes("commissions") || body.code!==undefined) return denied();
+    return json({leaders:await ranking(env,own,tag,true,permissions.includes("emails"),permissions.includes("directory"))});
   }
   if (body.action==="leaders" && body.code===undefined) {
     return json({leaders:await ranking(env,own,tag)});
@@ -168,11 +169,12 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
     .bind(code,pageSize+1,offset).all<Member>();
   const members = page.results.slice(0,pageSize);
   const report = stats.joins ? await billing(env, code, members.map(r=>r.member)) : {paid:0,rows:[],rewards:null};
+  const showMoney=body.code===undefined || permissions.includes("commissions");
   const rows = members.map(({masked,joined},i) => ({
-    amountCents:report?.rows[i]?.amountCents ?? null,
-    masked:masked || "•••", joined, plan:report?.rows[i]?.plan ?? null, commission:report?.rows[i]?.commission ?? null,
+    amountCents:showMoney ? report?.rows[i]?.amountCents ?? null : null,
+    masked:masked || "•••", joined, plan:report?.rows[i]?.plan ?? null, commission:showMoney ? report?.rows[i]?.commission ?? null : null,
   }));
-  const rewards = report?.rewards ?? null;
+  const rewards = showMoney ? report?.rewards ?? null : null;
   const amounts = referralAmounts(tag, [...rows.map(r=>r.amountCents), ...Object.values(rewards ?? {})]);
   return json({ rows, more:page.results.length>pageSize, admin, role, ...edition, rewards, amounts,
     totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},

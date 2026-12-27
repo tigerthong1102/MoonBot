@@ -146,9 +146,12 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     }
     const labels = data.labels;
     const l = { ...labels, mail:labels.staff?.mail };
+    const permissions=data.permissions ?? [];
+    const can=key=>permissions.includes(key);
+    const showMoney=!code || can("commissions");
     const metrics = el("div",undefined,"ref-metrics");
     for (const key of ["visits","joins", directory ? "mail" : "paid"]) {
-      const amount = data.totals[key]?.toLocaleString(data.tag);
+      const amount = data.totals?.[key]?.toLocaleString(data.tag);
       metrics.append(add(el("div"),refIcon(key),el("span",l[key]),el("strong",amount ?? "—")));
     }
     const codeLabel=refLabels[language][1];
@@ -187,7 +190,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       const target=directory ? l.dashboard : l.staff.all;
       heading.parentElement.append(button(target,()=>navigate(directory ? "report":"directory",undefined,code ? directoryState.page : 0,code ? directoryState.query : ""),"secondary ref-switch"));
     }
-    panel.append(metrics);
+    if (data.totals) panel.append(metrics);
     const upper=el("div",undefined,"ref-pair");
     const lower=el("div",undefined,"ref-pair");
     if (data.link) {
@@ -249,25 +252,25 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     }
     const ranked = data.ranking && !code && !directory;
     if (upper.childElementCount) panel.append(upper);
-    if (data.role!=="mod" || !directory) lower.append(list);
+    if (!directory || can("directory")) lower.append(list);
     const staffReport=directory && (data.role==="owner" || data.role==="admin");
-    if (staffReport) {
+    if (staffReport && can("directory")) {
       list.classList.add("ref-top");
-      list.append(directoryHeader(l,directoryState,value=>navigate("directory",undefined,0,value)));
+      list.append(directoryHeader(l,directoryState,can("emails"),value=>navigate("directory",undefined,0,value)));
     }
     const side=el("div",undefined,"ref-side");
-    if (staffReport && data.countries) {
-      side.append(countryList(data.countries,l,panel.lang));
+    if (staffReport && (data.countries || data.ranking)) {
+      if (data.countries) side.append(countryList(data.countries,l,panel.lang));
       lower.append(side);
     }
     if (lower.childElementCount) panel.append(lower);
     if (ranked) showLeaderboard(lower,request,l,epoch);
     if (staffReport && data.ranking && side.isConnected) showLeaderboard(side,request,l,epoch,true);
-    if (staffReport && l.staff && !offset) {
+    if (staffReport && l.staff && (can("teamGrant") || can("apiGrant")) && !offset) {
       const tools=el("div",undefined,"ref-tools");
       tools.lang=panel.lang;
-      teamControls(tools,request,l.staff,data.role==="owner");
-      keyControls(tools,request,l);
+      if (can("teamGrant")) teamControls(tools,request,l.staff,data.role==="owner",permissions);
+      if (can("apiGrant")) keyControls(tools,request,l);
       panel.append(tools);
     }
     if (directory && data.rows.length) {
@@ -278,7 +281,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     }
     if (!data.rows.length && (!directory || data.role!=="mod")) list.append(el("p",directory ? l.staff.noResults : l.empty,"ref-empty muted"));
     else if (!directory) {
-      const head = add(el("div",undefined,"ref-head"),...["who","plan","commission"].map(k=>el("span",l[k])));
+      const head = add(el("div",undefined,"ref-head"),...(showMoney ? ["who","plan","commission"] : ["who","plan"]).map(k=>el("span",l[k])));
       head.setAttribute("aria-hidden","true");
       list.append(head);
     }
@@ -286,7 +289,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       const item = el("article",undefined,directory ? "ref-row ref-directory" : "ref-row");
       const cell = (key, value) => add(el("div"),el("span",l[key]),el("bdi",value));
       if (directory) {
-        const identity=button("",()=>navigate("report",r.code),"quiet");
+        const identity=can("details") ? button("",()=>navigate("report",r.code),"quiet") : el("div",undefined,"quiet");
         const position=el("span",r.position ? r.position.toLocaleString(panel.lang) : "–","ref-rank");
         if (r.position) {
           position.dataset.rank=String(r.position);
@@ -299,14 +302,15 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
         item.dataset.state = r.commission;
         const date = new Date(r.joined).toLocaleDateString(data.tag);
         item.append(add(cell("who",r.masked),el("small",l.date+" · "+date)),
-          cell("plan",r.plan ? r.plan[0].toUpperCase()+r.plan.slice(1) : l.unavailable),
-          cell("commission",r.amountCents > 0 ? usd(r.amountCents) : l[r.commission] || l.unavailable));
+          cell("plan",r.plan ? r.plan[0].toUpperCase()+r.plan.slice(1) : l.unavailable));
+        if (showMoney) item.append(cell("commission",r.amountCents > 0 ? usd(r.amountCents) : l[r.commission] || l.unavailable));
         if (r.commission === "settled") item.lastElementChild.append(el("small",l.settled));
       }
       list.append(item);
     }
     const nav=el("div",undefined,"ref-nav");
     panel.append(nav);
+    if (directory && !lower.childElementCount && !panel.querySelector(".ref-tools") && !data.totals) nav.append(el("p",l.unavailable));
     if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length)));
     if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));

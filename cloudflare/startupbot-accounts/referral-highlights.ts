@@ -9,6 +9,9 @@ export const highlightStyles = `
 .ref-leaders ol[data-expanded=false] li:nth-child(n+4) { display:none }
 .ref-leaders button { font-size:var(--detail); min-height:44px; margin-top:10px; width:100%; color:var(--accent) }
 .ref-leaders button[hidden],.ref-leaders p:empty { display:none }
+.ref-leaders .ref-alias { display:flex; gap:6px; align-items:center }
+.ref-leaders .ref-identity { display:grid; flex:1 1 8rem; min-width:0; overflow-wrap:anywhere }
+.ref-leaders .ref-identity bdi:last-child { font-size:.8125rem; color:var(--accent) }
 .ref-leaders li strong { margin-inline-start:auto; font-variant-numeric:tabular-nums; font-size:var(--content) }
 .ref-leaders li[data-mine=true] :is(strong,bdi) { color:var(--accent); font-weight:700 }
 .ref-leaders li bdi { font-size:var(--detail); letter-spacing:.03em; color:var(--muted) }
@@ -39,7 +42,7 @@ export const highlightStyles = `
 `;
 
 export const referralHighlights = String.raw`
-function showLeaderboard(panel, request, l, epoch) {
+function showLeaderboard(panel, request, l, epoch, identified=false) {
   const block = el("section",undefined,"ref-leaders");
   const table = el("ol");
   const notice = el("p","…");
@@ -52,7 +55,9 @@ function showLeaderboard(panel, request, l, epoch) {
   expand.hidden=true;
   expand.setAttribute("aria-expanded","false");
   table.dataset.expanded="false";
-  block.append(add(el("h2",l.leaderboard),refIcon("rank")), el("p",l.anonymous),notice,table,expand);
+  block.append(add(el("h2",identified ? l.earned : l.leaderboard),refIcon("rank")));
+  if (!identified) block.append(el("p",l.anonymous));
+  block.append(notice,table,expand);
   panel.append(block);
   let previous = new Map();
   const active = () => epoch===viewEpoch && block.isConnected;
@@ -60,20 +65,23 @@ function showLeaderboard(panel, request, l, epoch) {
     if (!active()) return;
     if (!document.hidden) {
       try {
-        const {leaders} = await request({action:"leaders"});
+        const {leaders} = await request({action:identified ? "ownerLeaders":"leaders"});
         if (!active()) return;
         notice.textContent = !leaders ? l.unavailable : leaders.length ? "" : l.noLeaders;
         const next = new Map();
-        const rows = (leaders || []).map(({rank, alias, mine, amount}) => {
+        const rows = (leaders || []).map(({rank, alias, mine, amount, email, source}) => {
           const row = el("li");
           row.dataset.mine = String(mine);
           const place = el("span",String(rank),"ref-rank");
           place.dataset.rank = String(rank);
-          const name = el("bdi",mine ? l.you : "••• "+alias);
+          const name = el("bdi",identified ? email : mine ? l.you : "••• "+alias.slice(-4));
           if (!mine) name.dir = "ltr";
-          next.set(alias,amount);
-          if (previous.size && previous.get(alias)!==amount) row.classList.add("ref-changed");
-          return add(row,place,name,el("strong",amount));
+          const key = identified ? source : alias;
+          next.set(key,amount);
+          if (previous.size && previous.get(key)!==amount) row.classList.add("ref-changed");
+          const display=identified ? add(el("div",undefined,"ref-identity"),name,el("bdi",source)) :
+            add(el("div",undefined,"ref-alias"),refIcon("user"),name);
+          return add(row,place,display,el("strong",amount));
         });
         expand.hidden=rows.length<=3;
         table.replaceChildren(...rows);

@@ -1,6 +1,7 @@
 export const layoutScript = String.raw`
 function refIcon(name) {
   const paths={
+    search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
     visits:"M10 14l4-4 M9 7l2-2a5 5 0 0 1 7 7l-2 2 M15 17l-2 2a5 5 0 0 1-7-7l2-2",
     joins:"M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M2 20v-2c0-5 11-6 13-1v3 M16 10l2 2 4-5",
     mail:"M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2Z M3 6l9 7 9-7",
@@ -20,10 +21,35 @@ function refIcon(name) {
   svg.append(path);
   return add(el("span",undefined,"ref-icon ref-icon-"+name),svg);
 }
+function directoryHeader(l,query,submit) {
+  const header=el("div",undefined,"ref-find");
+  const search=el("input");
+  search.type="search";
+  search.value=query;
+  search.maxLength=254;
+  search.autocomplete="off";
+  search.spellcheck=false;
+  search.placeholder=l.staff.search;
+  search.setAttribute("aria-label",l.staff.search);
+  const form=el("form");
+  const run=el("button");
+  run.type="submit";
+  run.setAttribute("aria-label",l.staff.search);
+  run.append(refIcon("search"));
+  form.onsubmit=e=>{e.preventDefault();submit(search.value.trim());};
+  form.append(search,run);
+  if (query) {
+    const reset=button("×",()=>submit(""),"quiet ref-clear");
+    reset.setAttribute("aria-label",l.back);
+    form.append(reset);
+  }
+  header.append(add(el("h2",l.leaderboard),refIcon("rank")),form);
+  return header;
+}
 function countryList(rows,l,tag) {
   const section=el("section",undefined,"ref-regions");
   section.append(add(el("h2",l.staff.countries),refIcon("globe")));
-  if (!rows.length) return add(section,el("p",l.empty,"muted ref-empty"));
+  if (!rows.length) return add(section,el("p",l.staff.noResults,"muted ref-empty"));
   const total=rows.reduce((sum,row)=>sum+row.joins,0);
   const names=typeof Intl.DisplayNames==="function" ? new Intl.DisplayNames([tag,"en"],{type:"region"}) : null;
   const percent=new Intl.NumberFormat(tag,{style:"percent",maximumFractionDigits:1});
@@ -88,6 +114,7 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-pair { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space); align-items:start }
 .ref-pair:empty,.ref-nav:empty { display:none }
 @container (width < 52rem) {
+  .ref-side { display:contents }
   .ref-regions { order:-1 }
 }
 @container (min-width:52rem) {
@@ -113,8 +140,23 @@ main:has(.referrals) #subtitle { grid-column:1; display:flex; gap:8px; align-ite
 .ref-directory .quiet bdi:first-child { color:var(--ink); font-weight:600; font-size:var(--detail) }
 .ref-directory .quiet bdi:last-child { color:var(--accent); font-size:.8125rem; letter-spacing:.03em }
 .ref-directory > div { align-items:end; font-variant-numeric:tabular-nums }
+.ref-directory > div bdi { flex-shrink:0; max-width:100% }
 .ref-directory > div span { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
 .ref-directory .quiet:hover bdi:first-child { color:var(--accent); text-decoration:underline }
+.ref-side { display:grid; gap:var(--space); min-width:0 }
+.ref-find { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:16px 0 0 }
+.ref-find form { display:flex; flex:1 1 18rem; max-width:24rem; gap:0; align-items:center; background:var(--bg);
+  border:1px solid var(--line); border-radius:12px; min-width:0 }
+.ref-find form:focus-within { border-color:var(--accent) }
+.ref-find input { min-width:0; font-size:1rem; flex:1; background:none; border:none; padding:8px 0; min-height:42px }
+.ref-find input::-webkit-search-cancel-button { display:none }
+.ref-find input::placeholder { color:var(--muted); font-size:var(--detail) }
+.ref-find button { color:var(--accent); display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:0; background:none }
+.ref-find button[type=submit] { order:-1 }
+.ref-find .ref-clear { font-size:1.4rem }
+.ref-directory .ref-rank { min-width:32px; height:32px; border-radius:16px; display:grid; place-items:center;
+  background:var(--soft); color:var(--accent); padding-inline:5px; font-weight:600; font-variant-numeric:tabular-nums }
+.ref-top .ref-dir-head { padding-top:13px }
 .ref-regions { padding:var(--gutter) }
 .ref-regions ul { margin:16px 0 0; list-style:none; padding:0; max-height:28rem; overflow-y:auto }
 .ref-regions li { display:grid; align-items:center; gap:6px 10px; grid-template-columns:24px minmax(0,1fr) auto minmax(3.5rem,auto); font-size:var(--detail) }

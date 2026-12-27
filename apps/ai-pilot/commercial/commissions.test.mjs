@@ -412,6 +412,8 @@ test("only real friend earnings rank, with viewer-specific markers, ties and rot
     assert.deepEqual(read(other),[]);
     pay("a");
     pay("b");
+    const identified = referralReport(s,{action:"ownerLeaders",code:inviter.code},now+15000,key).leaders;
+    assert.deepEqual(identified.map(row=>row.source),[inviter.code,other]);
     const tie = read(inviter.code,15000);
     assert.deepEqual(tie.map(row=>[row.rank,row.cents,row.mine]),[[1,190,true],[1,190,false]]);
     assert.deepEqual(read(other,15000).map(r=>r.mine),[false,true]);

@@ -15,7 +15,7 @@ export function checkReportKey(headers, key) {
 // The cache contains only private grouping keys and totals. Never cache the
 // viewer-specific response. Rotate the unlinked display aliases each month.
 const snapshots = new WeakMap();
-function leaders(s, code, now, key) {
+function leaders(s, code, now, key, forOwner) {
   if (!valid(code) || typeof key !== "string" || key.length < 32) throw new Fault(400, "invalid_request");
   let snapshot = snapshots.get(s.db);
   if (!snapshot || now < snapshot.at || now - snapshot.at >= 15000) {
@@ -33,12 +33,13 @@ function leaders(s, code, now, key) {
     if (cents !== snapshot.totals[index-1]?.cents) rank = index+1;
     const alias = createHmac("sha256",key).update("friend-rank/"+month+"/"+source)
       .digest("hex").slice(0,8).toUpperCase();
-    return {rank, alias, cents, mine:source===code};
+    return {rank, alias, cents, mine:source===code, ...(forOwner && {source})};
   }) };
 }
 
 export function referralReport(s, body, now = Date.now(), reportKey) {
-  if (body?.action === "leaders") return leaders(s, body.code, now, reportKey);
+  if (body?.action === "leaders" || body?.action === "ownerLeaders")
+    return leaders(s, body.code, now, reportKey, body.action === "ownerLeaders");
   const { code, members } = body ?? {};
   if (!valid(code) || !Array.isArray(members) || members.length > 20 || !members.every(valid))
     throw new Fault(400, "invalid_request");

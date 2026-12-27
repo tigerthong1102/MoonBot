@@ -28,7 +28,7 @@ export async function referralAccess(env:InviteEnv, user:{id:string;email:string
   return staff?.role ?? "member";
 }
 
-export async function manageStaff(db:D1Database, principal:string, body:Body) {
+export async function manageStaff(db:D1Database, principal:string, body:Body, isOwner:boolean) {
   if (body.action==="grant") {
     const email=typeof body.email==="string" ? body.email.toLowerCase().trim() : "";
     if (email.length>254 || !company.test(email) || (body.role!=="admin" && body.role!=="mod"))
@@ -49,8 +49,10 @@ export async function manageStaff(db:D1Database, principal:string, body:Body) {
     if (!grants[1].meta.changes) return errorResponse(409,"ineligible");
   } else if (body.action==="remove") {
     if (typeof body.grantId!=="string") return errorResponse(400,"invalid_request");
-    await db.prepare("DELETE FROM sb_referral_staff WHERE principal=? AND grantId=?")
-      .bind(principal,body.grantId).run();
+    const removed=await db.prepare(`DELETE FROM sb_referral_staff
+      WHERE principal=? AND grantId=? AND (role='mod' OR ?=1)`)
+      .bind(principal,body.grantId,Number(isOwner)).run();
+    if (!removed.meta.changes) return errorResponse(403,"forbidden");
   }
   const staff=await db.prepare(`SELECT u.email, r.role, r.grantId FROM sb_referral_staff r
     JOIN "user" u ON r.member=u.id WHERE r.principal=? ORDER BY u.email`)
@@ -60,31 +62,38 @@ export async function manageStaff(db:D1Database, principal:string, body:Body) {
 
 export async function manageKey(env:InviteEnv, principal:string, body:Body) {
   if (body.action==="revokeKey") {
-    await env.DB.prepare("DELETE FROM sb_referral_keys WHERE principal=?").bind(principal).run();
+    if (typeof body.keyId!=="string") return errorResponse(400,"invalid_request");
+    const removed=await env.DB.prepare("DELETE FROM sb_referral_keys WHERE principal=? AND keyId=?")
+      .bind(principal,body.keyId).run();
+    if (!removed.meta.changes) return errorResponse(409,"key_changed");
     return json({active:false});
   }
   const now=Date.now();
   if (body.action==="issueKey") {
+    const keyId=crypto.randomUUID();
     const key="sbr_"+generateRandomString(48,"a-z","A-Z","0-9");
     const expires=body.permanent===true ? null : now+month;
-    const saved=await env.DB.prepare(`INSERT INTO sb_referral_keys(principal,fingerprint,created,expires)
-      VALUES(?,?,?,?) ON CONFLICT(principal) DO UPDATE SET fingerprint=excluded.fingerprint,
+    const saved=await env.DB.prepare(`INSERT INTO sb_referral_keys(principal,keyId,fingerprint,created,expires)
+      VALUES(?,?,?,?,?) ON CONFLICT(principal) DO UPDATE SET keyId=excluded.keyId,fingerprint=excluded.fingerprint,
         created=excluded.created, expires=excluded.expires WHERE sb_referral_keys.expires<=?`)
-      .bind(principal,await digest(env,"referral-api",key),now,expires,now).run();
+      .bind(principal,keyId,await digest(env,"referral-api",key),now,expires,now).run();
     if (!saved.meta.changes) return errorResponse(409,"key_exists");
-    return json({active:true,key,expires});
+    return json({active:true,keyId,key,expires});
   }
-  const info=await env.DB.prepare(`SELECT expires FROM sb_referral_keys WHERE principal=?
-    AND (expires IS NULL OR expires>?)`).bind(principal,now).first<{expires:number|null}>();
-  return json(info ? {active:true,expires:info.expires} : {active:false});
+  const info=await env.DB.prepare(`SELECT keyId,expires FROM sb_referral_keys WHERE principal=?
+    AND (expires IS NULL OR expires>?)`).bind(principal,now).first<{keyId:string;expires:number|null}>();
+  return json(info ? {active:true,keyId:info.keyId,expires:info.expires} : {active:false});
 }
 
-export function referralTotals(db:D1Database) {
+export function referralTotalsQuery(db:D1Database) {
   return db.prepare(`SELECT
     (SELECT coalesce(sum(visits),0) FROM sb_friend_activity) visits,
     (SELECT count(*) FROM sb_friend_joins j JOIN sb_friend_codes c ON j.code=c.code WHERE c.owner IS NOT NULL) joins,
-    (SELECT count(*) FROM sb_friend_mail m JOIN sb_friend_codes c ON m.code=c.code WHERE c.owner IS NOT NULL) mail`)
-    .first<{visits:number; joins:number; mail:number}>();
+    (SELECT count(*) FROM sb_friend_mail m JOIN sb_friend_codes c ON m.code=c.code WHERE c.owner IS NOT NULL) mail`);
+}
+
+export function referralTotals(db:D1Database) {
+  return referralTotalsQuery(db).first<{visits:number; joins:number; mail:number}>();
 }
 
 export async function referralSummary(req:Request, env:InviteEnv) {

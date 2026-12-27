@@ -608,7 +608,10 @@ test("leaderboard displays only the current snapshot, expands, refreshes and sto
     const list=doc.querySelector(".ref-leaders ol")!;
     assert.equal(list.children.length,4);
     assert.equal(list.querySelector("[data-mine=true] bdi")?.textContent,labels.en.you);
-    assert.doesNotMatch(list.textContent,/ABCD0002|@/);
+    assert.doesNotMatch(list.textContent,/ABCD|@/);
+    assert.equal(list.querySelector(".ref-alias bdi")?.textContent,"••• 0001");
+    assert.ok(list.querySelector(".ref-alias svg"));
+    assert.equal(doc.querySelector(".ref-find"),null);
     assert.equal(list.getAttribute("data-expanded"),"false");
     await f.click(labels.en.more);
     assert.equal(list.getAttribute("data-expanded"),"true");
@@ -634,7 +637,7 @@ test("team access and read-only reporting support every dashboard language",()=>
   }
 });
 
-test("only the referral owner sees organization controls",async()=>{
+test("only owners and admins see search, countries and organization controls",async()=>{
   for (const role of ["member","mod","admin","owner"]) {
     const f=await fixture((path,body)=>{
       if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
@@ -643,7 +646,7 @@ test("only the referral owner sees organization controls",async()=>{
       assert.equal(body.account,"self");
       if (body.action==="directory") return {data:{
         role,labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",totals:{visits:1,joins:4,mail:0},rows:[],
-        ...(role==="owner" && {countries:[{country:"VN",joins:3},{country:null,joins:1}]}),
+        ...(["owner","admin"].includes(role) && {countries:[{country:"VN",joins:3},{country:null,joins:1}]}),
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
         labels:{...labels.en,staff:role==="member" ? undefined : teamText.en},totals:{visits:1,joins:0,paid:0},rows:[],tag:"en",dir:"ltr"}};
@@ -656,11 +659,13 @@ test("only the referral owner sees organization controls",async()=>{
       assert.ok(!root.textContent.includes("Organization API"));
       if (role==="member") continue;
       await f.click("All referrals");
-      assert.equal(root.textContent.includes("Team access"),role==="owner");
-      assert.equal(root.textContent.includes("Organization API"),role==="owner");
+      const elevated=role==="owner" || role==="admin";
+      assert.equal(!!root.querySelector(".ref-find"),elevated);
+      assert.equal(root.textContent.includes("Team access"),elevated);
+      assert.equal(root.textContent.includes("Organization API"),elevated);
       assert.ok(!root.textContent.includes("Personal API"));
       assert.equal(!!root.querySelector(".ref-list"),role!=="mod");
-      assert.equal(!!root.querySelector(".ref-regions"),role==="owner");
+      assert.equal(!!root.querySelector(".ref-regions"),elevated);
       if (role==="owner") {
         const locations=root.querySelectorAll(".ref-regions li");
         assert.equal(locations.length,2);
@@ -670,4 +675,25 @@ test("only the referral owner sees organization controls",async()=>{
       }
     } finally { await f.close(); }
   }
+});
+
+test("an account switch clears the previous owner's report and controls",async()=>{
+  const f=await fixture((path,body)=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"owner@startupbot.ai"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:true}};
+    if (body.action==="team") return {status:409,data:{error:"account_changed"}};
+    return {data:{role:"owner",labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
+      totals:{visits:1,joins:0,mail:0},rows:[]}};
+  },"#referrals=en");
+  try {
+    await f.click("All referrals");
+    const root=f.window.document.body;
+    const team=root.querySelector(".ref-controls")!;
+    team.setAttribute("open","");
+    team.dispatchEvent(new f.window.Event("toggle"));
+    await f.window.happyDOM.waitUntilComplete();
+    assert.ok(root.textContent.includes("Your session ended"));
+    assert.ok(!root.textContent.includes("owner@startupbot.ai"));
+    assert.equal(root.querySelector(".referrals, .ref-controls, #ref-locale"),null);
+  } finally { await f.close(); }
 });

@@ -217,20 +217,25 @@ remove staff before transferring ownership.
 Every privileged request checks for the exact startupbot.ai email domain,
 verified email, mandatory authenticator policy, an active Owner and a web
 session less than ten minutes old. Sign in again to refresh access.
-Open **My referrals → All referrals → Team access**. Only the Owner
-can grant or revoke access. The recipient must already have verified
+Open **My referrals → All referrals → Team access**. The Owner and Admins
+can add Admins and Moderators. Only the Owner can remove an Admin.
+The Owner cannot be removed through this interface. The recipient must already have verified
 their corporate account and enrolled an authenticator. Enforcing the
 policy clears prior sessions and remembered browser trust. Removing a
 role leaves MFA protection in place. To change roles remove the previous
-grant first. Moderators see organization totals only. Admins also see
-masked per-code reports. Neither can grant privileges or manage API keys.
+grant first. Moderators see organization totals only. Both the Owner and Admins
+can search by code or full referrer email and see the verified signup ranking.
+Ties keep the same rank. Searching does not change ranks or country totals.
+Commission leaders show the full referrer email and code to these roles.
+Members see only a rotating four-character alias and cannot search.
+Individual referred buyers remain masked in each per-code report.
 
 **Organization API** provides one read-only credential for an automated
-consumer such as a reporting agent. There is no personal API. Only the
-Owner can create a key. The key is shown once. Store it in the agent's
+consumer such as a reporting agent. There is no personal API. The Owner and
+Admins can manage this shared key. The key is shown once. Store it in the agent's
 secret manager and send it only as a Bearer credential over HTTPS to
 the configured account issuer. Keep it out of prompts, URLs and logs.
-It expires after 30 days unless the Owner selects **No expiration**.
+It expires after 30 days unless the creator selects **No expiration**.
 Revoke it before issuing a replacement. Revocation takes effect on the
 next request. Removing the MFA policy invalidates the key.
 
@@ -247,7 +252,7 @@ email addresses, referral codes, payment details or write operations.
 Send no query string, Origin or cookies. Stop on 401 and wait at least
 one minute on 429. The limit is 12 authorized reads per minute.
 
-Only the Owner sees the overall distribution of verified referred signups
+The Owner and Admins see the overall distribution of verified referred signups
 by country. The issuer records the region supplied by Cloudflare at signup.
 This approximates the network location, which can differ from residence.
 Missing and pre-migration regions are grouped as Unknown. No raw IP address,

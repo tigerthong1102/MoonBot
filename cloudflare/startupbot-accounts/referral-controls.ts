@@ -63,7 +63,14 @@ function referralControls(panel,icon,title,again,renderControls) {
 function keyControls(panel,request,l) {
   const text=l.staff;
   referralControls(panel,"key",text.api,text.again,async(root,run,result)=>{
-    const act=(action,permanent=false)=>request({action,scope:"aggregate",permanent});
+    const act=async(action,options={})=>{
+      const scope="aggregate";
+      try { return await request({action,scope,...options}); }
+      catch (e) {
+        if (!e.refreshKey) throw e;
+        return request({action:"key",scope});
+      }
+    };
     const draw=info=>{
       const hint=text.summary;
       const example=el("code","GET "+location.origin+"/v1/referrals/summary\nAuthorization: Bearer <API_KEY>");
@@ -91,7 +98,7 @@ function keyControls(panel,request,l) {
           window.addEventListener("pagehide",clear,{once:true});
         }
         root.append(button(text.revoke,()=>{
-          if (window.confirm(text.confirm)) void run(async()=>draw(await act("revokeKey")));
+          if (window.confirm(text.confirm)) void run(async()=>draw(await act("revokeKey",{keyId:info.keyId})));
         }));
       } else {
         const never=el("input");
@@ -103,7 +110,7 @@ function keyControls(panel,request,l) {
         never.onchange=update;
         update();
         root.append(expiry,button(text.create,()=>run(async()=>{
-          draw(await act("issueKey",never.checked));
+          draw(await act("issueKey",{permanent:never.checked}));
         }),"primary"));
       }
     };
@@ -111,7 +118,7 @@ function keyControls(panel,request,l) {
   });
 }
 
-function teamControls(panel,request,text) {
+function teamControls(panel,request,text,isOwner) {
   referralControls(panel,"team",text.team,text.again,async(root,run)=>{
     const draw=({staff})=>{
       const email=el("input");
@@ -154,7 +161,7 @@ function teamControls(panel,request,text) {
           });
         });
         root.append(add(el("div",undefined,"ref-team-row"),el("bdi",item.email),
-          el("strong",text[item.role]),remove));
+          el("strong",text[item.role]),...(isOwner || item.role==="mod" ? [remove] : [])));
       }
     };
     draw(await request({action:"team"}));

@@ -595,7 +595,7 @@ async function api(path, body, guard = true) {
       throw Error(t("Use a unique password of at least 15 characters. Common or exposed passwords are rejected.", "Hãy chọn mật khẩu riêng dài ít nhất 15 ký tự. Không dùng mật khẩu phổ biến hoặc đã bị lộ."));
     if (data.error === "password_check_unavailable")
       throw Error(t("Security checks are temporarily unavailable. Try again later.", "Chưa thể kiểm tra bảo mật. Vui lòng thử lại sau."));
-    if (data.error === "unauthorized" && user) {
+    if (user && (data.error === "unauthorized" || (path === "/v1/referrals" && data.error === "account_changed"))) {
       user = null;
       security = {};
       setup = null;
@@ -603,6 +603,11 @@ async function api(path, body, guard = true) {
       go("login");
       showError(Error(t("Your session ended. Sign in again.", "Phiên đã kết thúc. Hãy đăng nhập lại.")));
       throw staleOperation;
+    }
+    if (path === "/v1/referrals" && ["key_changed","key_exists"].includes(data.error)) {
+      const error = Error(data.error);
+      error.refreshKey = true;
+      throw error;
     }
     if (data.error === "reauthenticate" || data.error === "reauth_required") {
       const error = Error(t("Sign in again to make this change.", "Hãy đăng nhập lại để thực hiện thay đổi này."));

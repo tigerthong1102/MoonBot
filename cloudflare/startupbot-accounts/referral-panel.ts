@@ -119,7 +119,7 @@ function mailInvite(invite, l, language, sender, draft, picker) {
   };
   invite.append(add(form,label,add(el("div",undefined,"ref-link"),address,send),result));
 }
-async function referrals(panel, mode="report", code, offset=0, draft="") {
+async function referrals(panel, mode="report", code, offset=0, draft="", directoryState={query:"",page:0}) {
   const epoch = viewEpoch;
   const language = referralLocale || lang;
   const account=user.id;
@@ -128,16 +128,18 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
     return api("/v1/referrals", {account, lang:language, ...body});
   };
   heading.parentElement.querySelector(".ref-switch")?.remove();
+  document.getElementById("ref-locale")?.remove();
   panel.classList.add("referrals");
   panel.replaceChildren(el("p", "…", "muted"));
   const directory = mode === "directory";
   const home = () => go("account");
-  const navigate = (mode, code, offset) => {
+  const navigate = (target, nextCode, nextOffset, query=directoryState.query) => {
+    const page=target==="directory" ? nextOffset ?? directoryState.page : directoryState.page;
     viewEpoch++;
-    referrals(panel,mode,code,offset);
+    referrals(panel,target,nextCode,target==="directory" ? page : nextOffset,"",{query,page});
   };
   try {
-    const data = await request({action:mode,code,offset});
+    const data = await request({action:mode,code,offset,...(directory && directoryState.query && {search:directoryState.query})});
     current(epoch);
     const labels = data.labels;
     const l = { ...labels, mail:labels.staff?.mail };
@@ -148,7 +150,6 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
     }
     const codeLabel=refLabels[language][1];
     heading.textContent = code ? codeLabel : directory ? l.staff.all : l.dashboard;
-    document.getElementById("ref-locale")?.remove();
     const picker=el("select");
     const locale=add(el("label",undefined,"ref-locale"),refIcon("globe"),picker);
     locale.id="ref-locale";
@@ -164,7 +165,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
       referralLocale=picker.value;
       if (["en","vi"].includes(referralLocale)) lang=referralLocale;
       viewEpoch++;
-      referrals(panel,mode,code,offset,panel.querySelector("#friend-email")?.value);
+      referrals(panel,mode,code,offset,panel.querySelector("#friend-email")?.value,directoryState);
     };
     langButton.after(locale);
     if (data.tag) {
@@ -180,7 +181,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
     if (l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
       const target=directory ? l.dashboard : l.staff.all;
-      heading.parentElement.append(button(target,()=>navigate(directory ? "report":"directory"),"secondary ref-switch"));
+      heading.parentElement.append(button(target,()=>navigate(directory ? "report":"directory",undefined,code ? directoryState.page : 0,code ? directoryState.query : ""),"secondary ref-switch"));
     }
     panel.append(metrics);
     const upper=el("div",undefined,"ref-pair");
@@ -245,13 +246,23 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
     const ranked = data.ranking && !code && !directory;
     if (upper.childElementCount) panel.append(upper);
     if (data.role!=="mod" || !directory) lower.append(list);
-    if (directory && data.role==="owner" && data.countries) lower.append(countryList(data.countries,l,panel.lang));
+    const staffReport=directory && (data.role==="owner" || data.role==="admin");
+    if (staffReport) {
+      list.classList.add("ref-top");
+      list.append(directoryHeader(l,directoryState.query,value=>navigate("directory",undefined,0,value)));
+    }
+    const side=el("div",undefined,"ref-side");
+    if (staffReport && data.countries) {
+      side.append(countryList(data.countries,l,panel.lang));
+      lower.append(side);
+    }
     if (lower.childElementCount) panel.append(lower);
     if (ranked) showLeaderboard(lower,request,l,epoch);
-    if (directory && data.role==="owner" && l.staff && !offset) {
+    if (staffReport && data.ranking && side.isConnected) showLeaderboard(side,request,l,epoch,true);
+    if (staffReport && l.staff && !offset) {
       const tools=el("div",undefined,"ref-tools");
       tools.lang=panel.lang;
-      teamControls(tools,request,l.staff);
+      teamControls(tools,request,l.staff,data.role==="owner");
       keyControls(tools,request,l);
       panel.append(tools);
     }
@@ -261,7 +272,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
       for (const text of [codeLabel,l.visits,l.joins,l.mail]) head.append(el("span",text));
       list.append(head);
     }
-    if (!data.rows.length && (!directory || data.role!=="mod")) list.append(el("p",l.empty,"ref-empty muted"));
+    if (!data.rows.length && (!directory || data.role!=="mod")) list.append(el("p",directory ? l.staff.noResults : l.empty,"ref-empty muted"));
     else if (!directory) {
       const head = add(el("div",undefined,"ref-head"),...["who","plan","commission"].map(k=>el("span",l[k])));
       head.setAttribute("aria-hidden","true");
@@ -272,7 +283,12 @@ async function referrals(panel, mode="report", code, offset=0, draft="") {
       const cell = (key, value) => add(el("div"),el("span",l[key]),el("bdi",value));
       if (directory) {
         const identity=button("",()=>navigate("report",r.code),"quiet");
-        identity.append(refIcon("user"),add(el("span"),el("bdi",r.masked),el("bdi",r.code)));
+        const position=el("span",r.position ? r.position.toLocaleString(panel.lang) : "–","ref-rank");
+        if (r.position) {
+          position.dataset.rank=String(r.position);
+          position.setAttribute("aria-label",l.staff.rank+" "+position.textContent);
+        }
+        identity.append(position,add(el("span"),el("bdi",r.email),el("bdi",r.code)));
         item.append(identity,cell("visits",r.visits.toLocaleString(panel.lang)),
           cell("joins",r.joins.toLocaleString(panel.lang)),cell("mail",r.mail.toLocaleString(panel.lang)));
       } else {

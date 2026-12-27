@@ -10,7 +10,7 @@
     "level": "Access level",
     "grant": "Grant access",
     "remove": "Remove access",
-    "rules": "Moderators see totals. Admins also see masked reports. Only the owner can manage access.",
+    "rules": "Moderators see totals only. Admins can view full referrer emails and manage access. Only the owner can remove admins.",
     "note": "Use a verified @startupbot.ai account with an authenticator. Enforcing 2FA signs the member out. Removing access keeps 2FA required.",
     "check": "Check the email, authenticator and existing access, then reopen this panel.",
     "api": "Organization API",
@@ -24,7 +24,10 @@
     "confirm": "Revoke this key? Connected apps will lose access.",
     "again": "Sign in again to manage access.",
     "countries": "Verified signups by country",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "search": "Search by code or email",
+    "noResults": "No matching referrers",
+    "rank": "Rank"
   },
   "de": {
     "all": "Alle Empfehlungen",
@@ -37,7 +40,7 @@
     "level": "Zugriffsstufe",
     "grant": "Zugriff gewähren",
     "remove": "Zugriff entziehen",
-    "rules": "Moderatoren sehen die Gesamtzahlen. Administratoren sehen zusätzlich Berichte mit teilweise verdeckten Daten. Nur der Inhaber kann Zugriffsrechte verwalten.",
+    "rules": "Moderatoren sehen nur die Gesamtzahlen. Administratoren können die vollständigen E-Mail-Adressen der Empfehlungsgeber einsehen und Zugriffsrechte verwalten. Nur der Inhaber kann Administratoren entfernen.",
     "note": "Verwenden Sie ein verifiziertes @startupbot.ai-Konto mit einer Authentifizierungs-App. Wenn Sie 2FA verpflichtend machen, wird das Mitglied abgemeldet. Auch nach dem Entzug des Zugriffs bleibt 2FA erforderlich.",
     "check": "Überprüfen Sie die E-Mail-Adresse, die Authentifizierungs-App und die bestehenden Zugriffsrechte. Öffnen Sie dann diesen Bereich erneut.",
     "api": "API der Organisation",
@@ -51,7 +54,10 @@
     "confirm": "Diesen Schlüssel widerrufen? Verbundene Apps verlieren den Zugriff.",
     "again": "Melden Sie sich erneut an, um die Zugriffsrechte zu verwalten.",
     "countries": "Bestätigte Registrierungen nach Land",
-    "unknown": "Unbekannt"
+    "unknown": "Unbekannt",
+    "search": "Nach Code oder E-Mail-Adresse suchen",
+    "noResults": "Keine passenden Empfehlungsgeber gefunden",
+    "rank": "Rang"
   },
   "es": {
     "all": "Todos los referidos",
@@ -64,7 +70,7 @@
     "level": "Nivel de acceso",
     "grant": "Conceder acceso",
     "remove": "Retirar acceso",
-    "rules": "Los moderadores ven los totales. Los administradores también ven informes con datos parcialmente ocultos. Solo el propietario puede gestionar el acceso.",
+    "rules": "Los moderadores solo ven los totales. Los administradores pueden ver las direcciones de correo completas de quienes enviaron invitaciones y gestionar el acceso. Solo el propietario puede retirar el acceso a los administradores.",
     "note": "Usa una cuenta verificada de @startupbot.ai con una aplicación de autenticación. Al exigir la 2FA, se cierra la sesión del miembro. La 2FA sigue siendo obligatoria aunque se le retire el acceso.",
     "check": "Comprueba la dirección de correo, la aplicación de autenticación y los permisos actuales. Luego vuelve a abrir este panel.",
     "api": "API de la organización",
@@ -78,7 +84,10 @@
     "confirm": "¿Revocar esta clave? Las aplicaciones conectadas perderán el acceso.",
     "again": "Vuelve a iniciar sesión para gestionar el acceso.",
     "countries": "Registros verificados por país",
-    "unknown": "Desconocido"
+    "unknown": "Desconocido",
+    "search": "Buscar por código o correo electrónico",
+    "noResults": "Sin coincidencias entre quienes invitaron a otros",
+    "rank": "Puesto"
   },
   "fr": {
     "all": "Tous les parrainages",
@@ -91,7 +100,7 @@
     "level": "Niveau d’accès",
     "grant": "Accorder l’accès",
     "remove": "Retirer l’accès",
-    "rules": "Les modérateurs voient les totaux. Les administrateurs voient aussi des rapports dont les données sont partiellement masquées. Seul le propriétaire peut gérer les accès.",
+    "rules": "Les modérateurs ne voient que les totaux. Les administrateurs peuvent consulter les adresses e-mail complètes des parrains et gérer les accès. Seul le propriétaire peut retirer des administrateurs.",
     "note": "Utilisez un compte @startupbot.ai vérifié avec une application d’authentification. Rendre la 2FA obligatoire déconnecte le membre. La 2FA reste obligatoire après le retrait de l’accès.",
     "check": "Vérifiez l’adresse e-mail, l’application d’authentification et les droits d’accès actuels, puis rouvrez ce panneau.",
     "api": "API de l’organisation",
@@ -105,7 +114,10 @@
     "confirm": "Révoquer cette clé ? Les applications connectées perdront l’accès.",
     "again": "Reconnectez-vous pour gérer les accès.",
     "countries": "Inscriptions vérifiées par pays",
-    "unknown": "Inconnu"
+    "unknown": "Inconnu",
+    "search": "Rechercher par code ou adresse e-mail",
+    "noResults": "Aucun parrain correspondant",
+    "rank": "Rang"
   },
   "hi": {
     "all": "सभी रेफ़रल",
@@ -118,7 +130,7 @@
     "level": "पहुँच का स्तर",
     "grant": "पहुँच दें",
     "remove": "पहुँच हटाएँ",
-    "rules": "मॉडरेटर कुल आँकड़े देख सकते हैं। एडमिन वे रिपोर्ट भी देख सकते हैं जिनमें कुछ जानकारी छिपी होती है। सिर्फ़ मालिक ही पहुँच प्रबंधित कर सकते हैं।",
+    "rules": "मॉडरेटर सिर्फ़ कुल आँकड़े देख सकते हैं। एडमिन आमंत्रकों के पूरे ईमेल पते देख सकते हैं और पहुँच प्रबंधित कर सकते हैं। सिर्फ़ मालिक ही एडमिन हटा सकते हैं।",
     "note": "ऐसा सत्यापित @startupbot.ai खाता इस्तेमाल करें जिससे ऑथेंटिकेटर ऐप जुड़ा हो। 2FA अनिवार्य करने पर सदस्य साइन आउट हो जाएगा। पहुँच हटाने के बाद भी 2FA अनिवार्य रहेगा।",
     "check": "ईमेल पता, ऑथेंटिकेटर ऐप और मौजूदा अनुमतियाँ जाँचें, फिर यह पैनल दोबारा खोलें।",
     "api": "संगठन का API",
@@ -132,7 +144,10 @@
     "confirm": "इस कुंजी को रद्द करें? जुड़े हुए ऐप्स की पहुँच खत्म हो जाएगी।",
     "again": "पहुँच प्रबंधित करने के लिए फिर से साइन इन करें।",
     "countries": "देश के अनुसार सत्यापित साइनअप",
-    "unknown": "अज्ञात"
+    "unknown": "अज्ञात",
+    "search": "कोड या ईमेल से खोजें",
+    "noResults": "कोई मेल खाता आमंत्रक नहीं मिला",
+    "rank": "रैंक"
   },
   "ja": {
     "all": "すべての紹介",
@@ -145,7 +160,7 @@
     "level": "アクセスレベル",
     "grant": "アクセス権を付与",
     "remove": "アクセス権を削除",
-    "rules": "モデレーターは合計値を確認できます。管理者はデータの一部が伏せられたレポートも閲覧できます。アクセス権を管理できるのはオーナーのみです。",
+    "rules": "モデレーターが確認できるのは合計値のみです。管理者は紹介者のメールアドレス全体を確認し、アクセス権を管理できます。管理者のアクセス権を取り消せるのはオーナーのみです。",
     "note": "認証アプリを設定した確認済みの @startupbot.ai アカウントを使用してください。2FA を必須にすると、対象のメンバーはサインアウトされます。アクセス権を削除しても、引き続き 2FA が必要です。",
     "check": "メールアドレス、認証アプリ、現在のアクセス権を確認してから、このパネルを開き直してください。",
     "api": "組織の API",
@@ -159,7 +174,10 @@
     "confirm": "このキーを無効にしますか？ 接続中のアプリはアクセスできなくなります。",
     "again": "アクセス権を管理するには、もう一度サインインしてください。",
     "countries": "国別の確認済み登録数",
-    "unknown": "不明"
+    "unknown": "不明",
+    "search": "コードまたはメールアドレスで検索",
+    "noResults": "該当する紹介者がいません",
+    "rank": "順位"
   },
   "pt-br": {
     "all": "Todas as indicações",
@@ -172,7 +190,7 @@
     "level": "Nível de acesso",
     "grant": "Conceder acesso",
     "remove": "Remover acesso",
-    "rules": "Os moderadores veem os totais. Os administradores também veem relatórios com dados parcialmente ocultos. Somente o proprietário pode gerenciar o acesso.",
+    "rules": "Os moderadores veem apenas os totais. Os administradores podem ver os endereços de e-mail completos de quem fez indicações e gerenciar o acesso. Somente o proprietário pode remover administradores.",
     "note": "Use uma conta verificada do domínio @startupbot.ai com um aplicativo de autenticação. Ao tornar a 2FA obrigatória, a sessão do membro é encerrada. A 2FA continua obrigatória mesmo após a remoção do acesso.",
     "check": "Confira o endereço de e-mail, o aplicativo de autenticação e as permissões atuais. Depois, reabra este painel.",
     "api": "API da organização",
@@ -186,7 +204,10 @@
     "confirm": "Revogar esta chave? Os aplicativos conectados perderão o acesso.",
     "again": "Entre novamente para gerenciar o acesso.",
     "countries": "Cadastros verificados por país",
-    "unknown": "Desconhecido"
+    "unknown": "Desconhecido",
+    "search": "Buscar por código ou e-mail",
+    "noResults": "Sem resultados entre quem fez indicações",
+    "rank": "Posição"
   },
   "zh": {
     "all": "所有推荐记录",
@@ -199,7 +220,7 @@
     "level": "权限级别",
     "grant": "授予访问权限",
     "remove": "移除访问权限",
-    "rules": "版主可以查看汇总数据。管理员还可以查看部分信息已隐藏的报表。只有所有者可以管理访问权限。",
+    "rules": "版主只能查看汇总数据。管理员可以查看邀请人的完整邮箱地址并管理访问权限。只有所有者可以移除管理员。",
     "note": "请使用已通过验证并绑定身份验证器应用的 @startupbot.ai 账号。强制启用 2FA 后，该成员会退出登录。移除访问权限后，仍须使用 2FA。",
     "check": "请检查邮箱地址、身份验证器应用和现有访问权限，然后重新打开此面板。",
     "api": "组织 API",
@@ -213,7 +234,10 @@
     "confirm": "确定要撤销此密钥吗？已连接的应用将失去访问权限。",
     "again": "请重新登录以管理访问权限。",
     "countries": "按国家统计的已验证注册数",
-    "unknown": "未知"
+    "unknown": "未知",
+    "search": "按邀请码或邮箱搜索",
+    "noResults": "未找到匹配的邀请人",
+    "rank": "排名"
   },
   "zh-tw": {
     "all": "所有推薦紀錄",
@@ -226,7 +250,7 @@
     "level": "存取層級",
     "grant": "授予存取權",
     "remove": "移除存取權",
-    "rules": "版主可以查看統計總數。管理員還可以查看部分資料已遮蔽的報表。只有擁有者可以管理存取權。",
+    "rules": "版主只能查看統計總數。管理員可以查看邀請人的完整電子郵件地址並管理存取權。只有擁有者可以移除管理員。",
     "note": "請使用已通過驗證並設定驗證器應用程式的 @startupbot.ai 帳號。強制啟用 2FA 時，系統會將該成員登出。移除存取權後，仍須使用 2FA。",
     "check": "請檢查電子郵件地址、驗證器應用程式和現有的存取權，然後重新開啟此面板。",
     "api": "組織 API",
@@ -240,7 +264,10 @@
     "confirm": "確定要撤銷這組金鑰嗎？已連線的應用程式將失去存取權。",
     "again": "請重新登入以管理存取權。",
     "countries": "依國家統計的已驗證註冊數",
-    "unknown": "未知"
+    "unknown": "未知",
+    "search": "依邀請碼或電子郵件地址搜尋",
+    "noResults": "找不到相符的邀請人",
+    "rank": "排名"
   },
   "uk": {
     "all": "Усі реферали",
@@ -253,7 +280,7 @@
     "level": "Рівень доступу",
     "grant": "Надати доступ",
     "remove": "Скасувати доступ",
-    "rules": "Модератори бачать загальні показники. Адміністратори також бачать звіти з частково прихованими даними. Лише власник може керувати доступом.",
+    "rules": "Модератори бачать лише загальні показники. Адміністратори можуть переглядати повні електронні адреси тих, хто надіслав запрошення, і керувати доступом. Лише власник може скасувати доступ адміністраторів.",
     "note": "Використовуйте підтверджений обліковий запис @startupbot.ai з підключеним застосунком для автентифікації. Коли ви зробите 2FA обов’язковою, сеанс учасника завершиться. Після скасування доступу 2FA залишиться обов’язковою.",
     "check": "Перевірте електронну адресу, застосунок для автентифікації та поточні права доступу, а потім знову відкрийте цю панель.",
     "api": "API організації",
@@ -267,7 +294,10 @@
     "confirm": "Відкликати цей ключ? Підключені застосунки втратять доступ.",
     "again": "Увійдіть знову, щоб керувати доступом.",
     "countries": "Підтверджені реєстрації за країнами",
-    "unknown": "Невідомо"
+    "unknown": "Невідомо",
+    "search": "Пошук за кодом або електронною адресою",
+    "noResults": "Збігів серед відправників запрошень немає",
+    "rank": "Місце"
   },
   "vi": {
     "all": "Tất cả lượt giới thiệu",
@@ -280,7 +310,7 @@
     "level": "Mức truy cập",
     "grant": "Cấp quyền truy cập",
     "remove": "Thu hồi quyền truy cập",
-    "rules": "Điều hành viên xem được số liệu tổng hợp. Quản trị viên còn xem được báo cáo đã che một phần thông tin. Chỉ chủ sở hữu mới có thể quản lý quyền truy cập.",
+    "rules": "Điều hành viên chỉ xem số liệu tổng hợp. Quản trị viên có thể xem đầy đủ email người giới thiệu và quản lý quyền truy cập. Chỉ chủ sở hữu mới có thể gỡ quản trị viên.",
     "note": "Dùng tài khoản @startupbot.ai đã xác minh và liên kết với ứng dụng xác thực. Khi bạn yêu cầu dùng 2FA, hệ thống sẽ đăng xuất thành viên đó. Sau khi bị thu hồi quyền truy cập, thành viên vẫn phải dùng 2FA.",
     "check": "Kiểm tra địa chỉ email, ứng dụng xác thực và quyền truy cập hiện có, rồi mở lại bảng này.",
     "api": "API của tổ chức",
@@ -294,7 +324,10 @@
     "confirm": "Thu hồi khóa này? Các ứng dụng đã kết nối sẽ mất quyền truy cập.",
     "again": "Đăng nhập lại để quản lý quyền truy cập.",
     "countries": "Số lượt đăng ký đã xác minh theo quốc gia",
-    "unknown": "Không xác định"
+    "unknown": "Không xác định",
+    "search": "Tìm theo mã hoặc email",
+    "noResults": "Không tìm thấy người giới thiệu phù hợp",
+    "rank": "Hạng"
   },
   "tr": {
     "all": "Tüm yönlendirmeler",
@@ -307,7 +340,7 @@
     "level": "Erişim düzeyi",
     "grant": "Erişim ver",
     "remove": "Erişimi kaldır",
-    "rules": "Moderatörler toplamları görür. Yöneticiler ayrıca verilerin kısmen gizlendiği raporları da görür. Erişimi yalnızca hesap sahibi yönetebilir.",
+    "rules": "Moderatörler yalnızca toplamları görür. Yöneticiler, davet gönderenlerin e-posta adreslerinin tamamını görebilir ve erişimi yönetebilir. Yöneticileri yalnızca hesap sahibi kaldırabilir.",
     "note": "Kimlik doğrulama uygulaması bağlı olan doğrulanmış bir @startupbot.ai hesabı kullanın. 2FA zorunlu hâle getirildiğinde üyenin oturumu kapatılır. Erişim kaldırılsa bile 2FA zorunlu kalır.",
     "check": "E-posta adresini, kimlik doğrulama uygulamasını ve mevcut erişim izinlerini kontrol edin, ardından bu paneli yeniden açın.",
     "api": "Kuruluş API’si",
@@ -321,7 +354,10 @@
     "confirm": "Bu anahtar iptal edilsin mi? Bağlı uygulamalar erişimi kaybedecek.",
     "again": "Erişimi yönetmek için yeniden oturum açın.",
     "countries": "Ülkeye göre doğrulanmış kayıtlar",
-    "unknown": "Bilinmiyor"
+    "unknown": "Bilinmiyor",
+    "search": "Kod veya e-posta adresiyle ara",
+    "noResults": "Davet gönderenler arasında eşleşme yok",
+    "rank": "Sıra"
   },
   "pl": {
     "all": "Wszystkie polecenia",
@@ -334,7 +370,7 @@
     "level": "Poziom dostępu",
     "grant": "Przyznaj dostęp",
     "remove": "Odbierz dostęp",
-    "rules": "Moderatorzy widzą dane zbiorcze. Administratorzy widzą też raporty z częściowo ukrytymi danymi. Tylko właściciel może zarządzać dostępem.",
+    "rules": "Moderatorzy widzą tylko dane zbiorcze. Administratorzy mogą wyświetlać pełne adresy e-mail osób polecających i zarządzać dostępem. Tylko właściciel może usuwać administratorów.",
     "note": "Użyj zweryfikowanego konta @startupbot.ai z połączoną aplikacją uwierzytelniającą. Włączenie obowiązkowego 2FA spowoduje wylogowanie członka zespołu. Po odebraniu dostępu 2FA nadal będzie wymagane.",
     "check": "Sprawdź adres e-mail, aplikację uwierzytelniającą i obecne uprawnienia, a następnie ponownie otwórz ten panel.",
     "api": "API organizacji",
@@ -348,7 +384,10 @@
     "confirm": "Unieważnić ten klucz? Połączone aplikacje utracą dostęp.",
     "again": "Zaloguj się ponownie, aby zarządzać dostępem.",
     "countries": "Zweryfikowane rejestracje według kraju",
-    "unknown": "Nieznany"
+    "unknown": "Nieznany",
+    "search": "Szukaj po kodzie lub adresie e-mail",
+    "noResults": "Brak pasujących osób polecających",
+    "rank": "Miejsce"
   },
   "ru": {
     "all": "Все рефералы",
@@ -361,7 +400,7 @@
     "level": "Уровень доступа",
     "grant": "Предоставить доступ",
     "remove": "Отозвать доступ",
-    "rules": "Модераторы видят общие показатели. Администраторы также видят отчёты с частично скрытыми данными. Управлять доступом может только владелец.",
+    "rules": "Модераторы видят только общие показатели. Администраторы могут просматривать полные адреса электронной почты тех, кто отправил приглашения, и управлять доступом. Только владелец может отозвать доступ у администраторов.",
     "note": "Используйте подтверждённый аккаунт @startupbot.ai с подключённым приложением для аутентификации. Когда вы сделаете 2FA обязательной, сеанс участника завершится. После отзыва доступа 2FA останется обязательной.",
     "check": "Проверьте адрес электронной почты, приложение для аутентификации и текущие права доступа, затем снова откройте эту панель.",
     "api": "API организации",
@@ -375,7 +414,10 @@
     "confirm": "Отозвать этот ключ? Подключённые приложения потеряют доступ.",
     "again": "Чтобы управлять доступом, войдите снова.",
     "countries": "Подтверждённые регистрации по странам",
-    "unknown": "Неизвестно"
+    "unknown": "Неизвестно",
+    "search": "Поиск по коду или электронной почте",
+    "noResults": "Среди пригласивших нет совпадений",
+    "rank": "Место"
   },
   "it": {
     "all": "Tutti i referral",
@@ -388,7 +430,7 @@
     "level": "Livello di accesso",
     "grant": "Concedi accesso",
     "remove": "Rimuovi accesso",
-    "rules": "I moderatori vedono i totali. Gli amministratori vedono anche i report con dati parzialmente oscurati. Solo il proprietario può gestire gli accessi.",
+    "rules": "I moderatori vedono solo i totali. Gli amministratori possono vedere gli indirizzi email completi di chi ha invitato altri e gestire gli accessi. Solo il proprietario può rimuovere gli amministratori.",
     "note": "Usa un account @startupbot.ai verificato con un’app di autenticazione associata. Quando rendi obbligatoria la 2FA, la sessione del membro viene chiusa. La 2FA resta obbligatoria anche dopo la rimozione dell’accesso.",
     "check": "Controlla l’indirizzo email, l’app di autenticazione e le autorizzazioni attuali, poi riapri questo pannello.",
     "api": "API dell’organizzazione",
@@ -402,7 +444,10 @@
     "confirm": "Revocare questa chiave? Le app collegate perderanno l’accesso.",
     "again": "Accedi di nuovo per gestire gli accessi.",
     "countries": "Registrazioni verificate per Paese",
-    "unknown": "Sconosciuto"
+    "unknown": "Sconosciuto",
+    "search": "Cerca per codice o email",
+    "noResults": "Nessuna corrispondenza tra chi ha invitato altri",
+    "rank": "Posizione"
   },
   "ko": {
     "all": "전체 추천 내역",
@@ -415,7 +460,7 @@
     "level": "액세스 수준",
     "grant": "액세스 권한 부여",
     "remove": "액세스 권한 회수",
-    "rules": "운영자는 합계를 볼 수 있습니다. 관리자는 일부 정보가 가려진 보고서도 볼 수 있습니다. 소유자만 액세스 권한을 관리할 수 있습니다.",
+    "rules": "운영자는 합계만 볼 수 있습니다. 관리자는 추천인의 전체 이메일 주소를 확인하고 액세스 권한을 관리할 수 있습니다. 관리자의 액세스 권한은 소유자만 회수할 수 있습니다.",
     "note": "인증을 마치고 인증 앱을 연결한 @startupbot.ai 계정을 사용하세요. 2FA를 필수로 설정하면 해당 팀원이 로그아웃됩니다. 액세스 권한을 회수해도 2FA는 계속 필수입니다.",
     "check": "이메일 주소, 인증 앱, 현재 액세스 권한을 확인한 후 이 패널을 다시 여세요.",
     "api": "조직 API",
@@ -429,7 +474,10 @@
     "confirm": "이 키를 폐기할까요? 연결된 앱에서 더 이상 액세스할 수 없게 됩니다.",
     "again": "액세스 권한을 관리하려면 다시 로그인하세요.",
     "countries": "국가별 인증된 가입 수",
-    "unknown": "알 수 없음"
+    "unknown": "알 수 없음",
+    "search": "코드 또는 이메일로 검색",
+    "noResults": "일치하는 추천인이 없습니다",
+    "rank": "순위"
   },
   "id": {
     "all": "Semua referral",
@@ -442,7 +490,7 @@
     "level": "Tingkat akses",
     "grant": "Berikan akses",
     "remove": "Cabut akses",
-    "rules": "Moderator dapat melihat angka total. Admin juga dapat melihat laporan dengan sebagian data disamarkan. Hanya pemilik yang dapat mengelola akses.",
+    "rules": "Moderator hanya dapat melihat angka total. Admin dapat melihat alamat email lengkap pengundang dan mengelola akses. Hanya pemilik yang dapat mencabut akses admin.",
     "note": "Gunakan akun @startupbot.ai terverifikasi yang terhubung ke aplikasi autentikator. Saat 2FA diwajibkan, sesi anggota akan berakhir. Setelah akses dicabut, 2FA tetap wajib digunakan.",
     "check": "Periksa alamat email, aplikasi autentikator, dan hak akses saat ini, lalu buka kembali panel ini.",
     "api": "API organisasi",
@@ -456,7 +504,10 @@
     "confirm": "Cabut kunci ini? Aplikasi yang terhubung akan kehilangan akses.",
     "again": "Masuk lagi untuk mengelola akses.",
     "countries": "Pendaftaran terverifikasi menurut negara",
-    "unknown": "Tidak diketahui"
+    "unknown": "Tidak diketahui",
+    "search": "Cari berdasarkan kode atau email",
+    "noResults": "Tidak ada pengundang yang cocok",
+    "rank": "Peringkat"
   },
   "th": {
     "all": "การแนะนำทั้งหมด",
@@ -469,7 +520,7 @@
     "level": "ระดับการเข้าถึง",
     "grant": "ให้สิทธิ์เข้าถึง",
     "remove": "ถอนสิทธิ์เข้าถึง",
-    "rules": "ผู้ดูแลดูยอดรวมได้ ผู้ดูแลระบบดูรายงานที่ปิดบังข้อมูลบางส่วนได้ด้วย เฉพาะเจ้าของเท่านั้นที่จัดการสิทธิ์เข้าถึงได้",
+    "rules": "ผู้ดูแลดูได้เฉพาะยอดรวม ผู้ดูแลระบบดูที่อยู่อีเมลแบบเต็มของผู้แนะนำและจัดการสิทธิ์เข้าถึงได้ เฉพาะเจ้าของเท่านั้นที่นำผู้ดูแลระบบออกได้",
     "note": "ใช้บัญชี @startupbot.ai ที่ยืนยันแล้วและเชื่อมกับแอปยืนยันตัวตน เมื่อบังคับใช้ 2FA ระบบจะนำสมาชิกคนนั้นออกจากระบบ แม้จะถอนสิทธิ์เข้าถึงแล้ว สมาชิกก็ยังต้องใช้ 2FA",
     "check": "ตรวจสอบที่อยู่อีเมล แอปยืนยันตัวตน และสิทธิ์เข้าถึงที่มีอยู่ แล้วเปิดแผงนี้อีกครั้ง",
     "api": "API ขององค์กร",
@@ -483,7 +534,10 @@
     "confirm": "เพิกถอนคีย์นี้ไหม แอปที่เชื่อมต่ออยู่จะเสียสิทธิ์เข้าถึง",
     "again": "ลงชื่อเข้าใช้อีกครั้งเพื่อจัดการสิทธิ์เข้าถึง",
     "countries": "จำนวนการสมัครที่ยืนยันแล้วแยกตามประเทศ",
-    "unknown": "ไม่ทราบ"
+    "unknown": "ไม่ทราบ",
+    "search": "ค้นหาด้วยรหัสหรืออีเมล",
+    "noResults": "ไม่พบผู้แนะนำที่ตรงกัน",
+    "rank": "อันดับ"
   },
   "fa": {
     "all": "همهٔ معرفی‌ها",
@@ -496,7 +550,7 @@
     "level": "سطح دسترسی",
     "grant": "اعطای دسترسی",
     "remove": "لغو دسترسی",
-    "rules": "ناظران آمار کلی را می‌بینند. مدیران گزارش‌هایی را هم می‌بینند که بخشی از اطلاعات آن‌ها پنهان شده است. فقط مالک می‌تواند دسترسی‌ها را مدیریت کند.",
+    "rules": "ناظران فقط آمار کلی را می‌بینند. مدیران می‌توانند نشانی کامل ایمیل معرفی‌کنندگان را ببینند و دسترسی‌ها را مدیریت کنند. فقط مالک می‌تواند دسترسی مدیران را لغو کند.",
     "note": "از یک حساب تأییدشدهٔ @startupbot.ai متصل به برنامهٔ احراز هویت استفاده کنید. با اجباری کردن 2FA، عضو از حسابش خارج می‌شود. پس از لغو دسترسی نیز 2FA اجباری می‌ماند.",
     "check": "نشانی ایمیل، برنامهٔ احراز هویت و دسترسی‌های فعلی را بررسی کنید و سپس این پنل را دوباره باز کنید.",
     "api": "API سازمان",
@@ -510,7 +564,10 @@
     "confirm": "این کلید لغو شود؟ برنامه‌های متصل دسترسی خود را از دست می‌دهند.",
     "again": "برای مدیریت دسترسی‌ها دوباره وارد شوید.",
     "countries": "ثبت‌نام‌های تأییدشده به تفکیک کشور",
-    "unknown": "نامشخص"
+    "unknown": "نامشخص",
+    "search": "جست‌وجو با کد یا ایمیل",
+    "noResults": "معرفی‌کننده‌ای با این مشخصات پیدا نشد",
+    "rank": "رتبه"
   },
   "ar": {
     "all": "جميع الإحالات",
@@ -523,7 +580,7 @@
     "level": "مستوى الوصول",
     "grant": "منح صلاحية الوصول",
     "remove": "إلغاء صلاحية الوصول",
-    "rules": "يرى المشرفون الإجماليات. ويرى المسؤولون أيضًا تقارير أُخفي جزء من بياناتها. يمكن للمالك وحده إدارة صلاحيات الوصول.",
+    "rules": "يرى المشرفون الإجماليات فقط. يمكن للمسؤولين الاطّلاع على عناوين البريد الإلكتروني الكاملة للمُحيلين وإدارة صلاحيات الوصول. يمكن للمالك وحده إزالة المسؤولين.",
     "note": "استخدم حسابًا موثّقًا على نطاق @startupbot.ai مرتبطًا بتطبيق مصادقة. عند فرض 2FA، يُسجَّل خروج العضو. ويظل استخدام 2FA إلزاميًا بعد إلغاء صلاحية الوصول.",
     "check": "تحقّق من عنوان البريد الإلكتروني وتطبيق المصادقة وصلاحيات الوصول الحالية، ثم افتح هذه اللوحة مجددًا.",
     "api": "واجهة API للمؤسسة",
@@ -537,7 +594,10 @@
     "confirm": "هل تريد إبطال هذا المفتاح؟ ستفقد التطبيقات المتصلة صلاحية الوصول.",
     "again": "سجّل الدخول مجددًا لإدارة صلاحيات الوصول.",
     "countries": "التسجيلات التي تم التحقق منها حسب البلد",
-    "unknown": "غير معروف"
+    "unknown": "غير معروف",
+    "search": "البحث بالرمز أو البريد الإلكتروني",
+    "noResults": "لا يوجد مُحيلون مطابقون",
+    "rank": "الترتيب"
   },
   "ms": {
     "all": "Semua rujukan",
@@ -550,7 +610,7 @@
     "level": "Tahap akses",
     "grant": "Berikan akses",
     "remove": "Tarik balik akses",
-    "rules": "Moderator boleh melihat jumlah keseluruhan. Pentadbir juga boleh melihat laporan yang sebahagian datanya disembunyikan. Hanya pemilik boleh mengurus akses.",
+    "rules": "Moderator hanya boleh melihat jumlah keseluruhan. Pentadbir boleh melihat alamat e-mel penuh perujuk dan mengurus akses. Hanya pemilik boleh mengalih keluar pentadbir.",
     "note": "Gunakan akaun @startupbot.ai yang telah disahkan dan dipautkan kepada aplikasi pengesah. Apabila 2FA diwajibkan, ahli akan dilog keluar. 2FA tetap diwajibkan selepas akses ditarik balik.",
     "check": "Semak alamat e-mel, aplikasi pengesah dan hak akses sedia ada, kemudian buka semula panel ini.",
     "api": "API organisasi",
@@ -564,7 +624,10 @@
     "confirm": "Batalkan kunci ini? Aplikasi yang disambungkan akan kehilangan akses.",
     "again": "Log masuk semula untuk mengurus akses.",
     "countries": "Pendaftaran yang disahkan mengikut negara",
-    "unknown": "Tidak diketahui"
+    "unknown": "Tidak diketahui",
+    "search": "Cari mengikut kod atau e-mel",
+    "noResults": "Tiada perujuk yang sepadan",
+    "rank": "Kedudukan"
   },
   "fil": {
     "all": "Lahat ng referral",
@@ -577,7 +640,7 @@
     "level": "Antas ng access",
     "grant": "Magbigay ng access",
     "remove": "Alisin ang access",
-    "rules": "Nakikita ng mga moderator ang mga kabuuang bilang. Nakikita rin ng mga admin ang mga ulat na may ilang detalyeng nakatago. Ang may-ari lang ang puwedeng mamahala ng access.",
+    "rules": "Mga kabuuang bilang lang ang nakikita ng mga moderator. Puwedeng tingnan ng mga admin ang buong email address ng mga nag-refer at pamahalaan ang access. Ang may-ari lang ang puwedeng mag-alis ng mga admin.",
     "note": "Gumamit ng na-verify na @startupbot.ai account na nakakonekta sa isang authenticator app. Kapag ginawang mandatoryo ang 2FA, awtomatikong masa-sign out ang miyembro. Kailangan pa rin ang 2FA kahit alisin ang access.",
     "check": "Suriin ang email address, authenticator app at kasalukuyang mga pahintulot, pagkatapos ay buksang muli ang panel na ito.",
     "api": "API ng organisasyon",
@@ -591,7 +654,10 @@
     "confirm": "Bawiin ang key na ito? Mawawalan ng access ang mga nakakonektang app.",
     "again": "Mag-sign in ulit para pamahalaan ang access.",
     "countries": "Mga na-verify na pagpaparehistro ayon sa bansa",
-    "unknown": "Hindi alam"
+    "unknown": "Hindi alam",
+    "search": "Maghanap gamit ang code o email",
+    "noResults": "Walang nag-refer na tugma sa paghahanap",
+    "rank": "Ranggo"
   },
   "bn": {
     "all": "সব রেফারেল",
@@ -604,7 +670,7 @@
     "level": "অ্যাক্সেসের স্তর",
     "grant": "অ্যাক্সেস দিন",
     "remove": "অ্যাক্সেস সরান",
-    "rules": "মডারেটররা মোট সংখ্যা দেখতে পান। অ্যাডমিনরা এমন রিপোর্টও দেখতে পান যেগুলোর কিছু তথ্য আংশিকভাবে লুকানো থাকে। শুধু মালিকই অ্যাক্সেস পরিচালনা করতে পারেন।",
+    "rules": "মডারেটররা শুধু মোট সংখ্যা দেখতে পান। অ্যাডমিনরা রেফারকারীদের সম্পূর্ণ ইমেল ঠিকানা দেখতে এবং অ্যাক্সেস পরিচালনা করতে পারেন। শুধু মালিকই অ্যাডমিনদের সরাতে পারেন।",
     "note": "অথেনটিকেটর অ্যাপের সঙ্গে যুক্ত একটি যাচাইকৃত @startupbot.ai অ্যাকাউন্ট ব্যবহার করুন। 2FA বাধ্যতামূলক করলে সদস্যের অ্যাকাউন্ট থেকে তাঁকে সাইন আউট করা হবে। অ্যাক্সেস সরিয়ে নিলেও 2FA বাধ্যতামূলক থাকবে।",
     "check": "ইমেল ঠিকানা, অথেনটিকেটর অ্যাপ ও বর্তমান অ্যাক্সেসের অনুমতিগুলো পরীক্ষা করে এই প্যানেলটি আবার খুলুন।",
     "api": "প্রতিষ্ঠানের API",
@@ -618,7 +684,10 @@
     "confirm": "এই কী বাতিল করবেন? সংযুক্ত অ্যাপগুলো অ্যাক্সেস হারাবে।",
     "again": "অ্যাক্সেস পরিচালনা করতে আবার সাইন ইন করুন।",
     "countries": "দেশ অনুযায়ী যাচাইকৃত নিবন্ধন",
-    "unknown": "অজানা"
+    "unknown": "অজানা",
+    "search": "কোড বা ইমেল দিয়ে খুঁজুন",
+    "noResults": "এই কোড বা ইমেলে কোনো রেফারার পাওয়া যায়নি",
+    "rank": "স্থান"
   },
   "ur": {
     "all": "تمام ریفرلز",
@@ -631,7 +700,7 @@
     "level": "رسائی کی سطح",
     "grant": "رسائی دیں",
     "remove": "رسائی ختم کریں",
-    "rules": "ماڈریٹرز مجموعی اعداد دیکھ سکتے ہیں۔ ایڈمنز وہ رپورٹس بھی دیکھ سکتے ہیں جن میں کچھ معلومات چھپائی گئی ہیں۔ صرف مالک رسائی کا انتظام کر سکتا ہے۔",
+    "rules": "ماڈریٹرز صرف مجموعی اعداد دیکھ سکتے ہیں۔ ایڈمنز ریفر کرنے والوں کے مکمل ای میل پتے دیکھ سکتے ہیں اور رسائی کا انتظام کر سکتے ہیں۔ صرف مالک ہی ایڈمنز کو ہٹا سکتا ہے۔",
     "note": "ایسا تصدیق شدہ @startupbot.ai اکاؤنٹ استعمال کریں جس پر تصدیقی ایپ سیٹ ہو۔ 2FA لازمی کرنے پر رکن سائن آؤٹ ہو جائے گا۔ رسائی ختم کرنے کے بعد بھی 2FA لازمی رہے گا۔",
     "check": "ای میل، تصدیقی ایپ اور موجودہ رسائی چیک کریں، پھر یہ پینل دوبارہ کھولیں۔",
     "api": "تنظیم کی API",
@@ -645,7 +714,10 @@
     "confirm": "یہ کلید منسوخ کریں؟ منسلک ایپس کی رسائی ختم ہو جائے گی۔",
     "again": "رسائی کا انتظام کرنے کے لیے دوبارہ سائن ان کریں۔",
     "countries": "ملک کے لحاظ سے تصدیق شدہ رجسٹریشنز",
-    "unknown": "نامعلوم"
+    "unknown": "نامعلوم",
+    "search": "کوڈ یا ای میل سے تلاش کریں",
+    "noResults": "اس کوڈ یا ای میل سے کوئی ریفر کرنے والا نہیں ملا",
+    "rank": "درجہ"
   },
   "nl": {
     "all": "Alle doorverwijzingen",
@@ -658,7 +730,7 @@
     "level": "Toegangsniveau",
     "grant": "Toegang verlenen",
     "remove": "Toegang intrekken",
-    "rules": "Moderators zien de totalen. Beheerders zien ook rapporten waarin gegevens deels zijn afgeschermd. Alleen de eigenaar kan de toegang beheren.",
+    "rules": "Moderators zien alleen de totalen. Beheerders kunnen de volledige e-mailadressen van de uitnodigers bekijken en de toegang beheren. Alleen de eigenaar kan beheerders verwijderen.",
     "note": "Gebruik een geverifieerd @startupbot.ai-account met een authenticatie-app. Als je 2FA verplicht stelt, wordt het teamlid uitgelogd. Ook na het intrekken van de toegang blijft 2FA verplicht.",
     "check": "Controleer het e-mailadres, de authenticatie-app en de huidige toegangsrechten. Open daarna dit paneel opnieuw.",
     "api": "API van de organisatie",
@@ -672,7 +744,10 @@
     "confirm": "Deze sleutel intrekken? Gekoppelde apps verliezen hun toegang.",
     "again": "Log opnieuw in om de toegang te beheren.",
     "countries": "Geverifieerde aanmeldingen per land",
-    "unknown": "Onbekend"
+    "unknown": "Onbekend",
+    "search": "Zoeken op code of e-mailadres",
+    "noResults": "Geen overeenkomende uitnodigers gevonden",
+    "rank": "Rang"
   },
   "he": {
     "all": "כל ההפניות",
@@ -685,7 +760,7 @@
     "level": "רמת גישה",
     "grant": "מתן גישה",
     "remove": "הסרת גישה",
-    "rules": "מנחים רואים נתונים מצטברים. מנהלי מערכת רואים גם דוחות שחלק מהנתונים בהם מוסתרים. רק הבעלים יכול לנהל את הגישה.",
+    "rules": "מנחים רואים נתונים מצטברים בלבד. מנהלי מערכת יכולים לראות את כתובות הדוא״ל המלאות של המפנים ולנהל את הגישה. רק הבעלים יכול להסיר מנהלי מערכת.",
     "note": "יש להשתמש בחשבון מאומת בדומיין @startupbot.ai שמוגדרת בו אפליקציית אימות. הפעלת חובת 2FA תנתק את חבר הצוות מהחשבון. החובה להשתמש ב־2FA תישאר בתוקף גם לאחר הסרת הגישה.",
     "check": "יש לבדוק את כתובת הדוא״ל, את אפליקציית האימות ואת הרשאות הגישה הקיימות, ואז לפתוח שוב את הלוח הזה.",
     "api": "API של הארגון",
@@ -699,7 +774,10 @@
     "confirm": "לבטל את המפתח הזה? אפליקציות מחוברות יאבדו את הגישה.",
     "again": "יש להתחבר שוב כדי לנהל את הגישה.",
     "countries": "הרשמות מאומתות לפי מדינה",
-    "unknown": "לא ידועה"
+    "unknown": "לא ידועה",
+    "search": "חיפוש לפי קוד או כתובת דוא״ל",
+    "noResults": "לא נמצאו מפנים מתאימים",
+    "rank": "דירוג"
   },
   "ro": {
     "all": "Toate recomandările",
@@ -712,7 +790,7 @@
     "level": "Nivel de acces",
     "grant": "Acordă acces",
     "remove": "Retrage accesul",
-    "rules": "Moderatorii văd totalurile. Administratorii văd și rapoarte cu date parțial mascate. Doar proprietarul poate gestiona accesul.",
+    "rules": "Moderatorii văd doar totalurile. Administratorii pot vedea adresele de e-mail complete ale celor care au trimis invitații și pot gestiona accesul. Doar proprietarul poate elimina administratori.",
     "note": "Folosește un cont verificat din domeniul @startupbot.ai cu o aplicație de autentificare configurată. Când impui 2FA, membrul echipei este deconectat. 2FA rămâne obligatorie și după retragerea accesului.",
     "check": "Verifică adresa de e-mail, aplicația de autentificare și drepturile de acces actuale, apoi redeschide acest panou.",
     "api": "API-ul organizației",
@@ -726,7 +804,10 @@
     "confirm": "Revoci această cheie? Aplicațiile conectate vor pierde accesul.",
     "again": "Autentifică-te din nou pentru a gestiona accesul.",
     "countries": "Înscrieri verificate pe țări",
-    "unknown": "Necunoscută"
+    "unknown": "Necunoscută",
+    "search": "Caută după cod sau e-mail",
+    "noResults": "Nicio potrivire printre expeditorii de invitații",
+    "rank": "Poziție"
   },
   "cs": {
     "all": "Všechna doporučení",
@@ -739,7 +820,7 @@
     "level": "Úroveň přístupu",
     "grant": "Udělit přístup",
     "remove": "Odebrat přístup",
-    "rules": "Moderátoři vidí celkové počty. Správci vidí také přehledy s částečně skrytými údaji. Přístup může spravovat pouze vlastník.",
+    "rules": "Moderátoři vidí pouze celkové počty. Správci mohou zobrazit úplné e-mailové adresy odesílatelů pozvánek a spravovat přístup. Pouze vlastník může odebrat správce.",
     "note": "Použijte ověřený účet s adresou končící na @startupbot.ai a nastavenou ověřovací aplikací. Jakmile zapnete povinné 2FA, člen týmu bude odhlášen. I po odebrání přístupu zůstane 2FA povinné.",
     "check": "Zkontrolujte e-mailovou adresu, ověřovací aplikaci a stávající přístupová práva. Pak tento panel znovu otevřete.",
     "api": "API organizace",
@@ -753,7 +834,10 @@
     "confirm": "Zneplatnit tento klíč? Připojené aplikace ztratí přístup.",
     "again": "Pokud chcete spravovat přístup, přihlaste se znovu.",
     "countries": "Ověřené registrace podle země",
-    "unknown": "Neznámá"
+    "unknown": "Neznámá",
+    "search": "Hledat podle kódu nebo e-mailu",
+    "noResults": "Žádná shoda mezi odesílateli pozvánek",
+    "rank": "Pořadí"
   },
   "sv": {
     "all": "Alla värvningar",
@@ -766,7 +850,7 @@
     "level": "Åtkomstnivå",
     "grant": "Ge åtkomst",
     "remove": "Ta bort åtkomst",
-    "rules": "Moderatorer ser totalsiffror. Administratörer ser även rapporter där vissa uppgifter är delvis dolda. Bara ägaren kan hantera åtkomsten.",
+    "rules": "Moderatorer ser bara totalsiffror. Administratörer kan se värvarnas fullständiga e-postadresser och hantera åtkomsten. Bara ägaren kan ta bort administratörer.",
     "note": "Använd ett verifierat konto på @startupbot.ai med en autentiseringsapp. När du gör 2FA obligatoriskt loggas teammedlemmen ut. Kravet på 2FA gäller även efter att åtkomsten tagits bort.",
     "check": "Kontrollera e-postadressen, autentiseringsappen och de befintliga behörigheterna. Öppna sedan den här panelen igen.",
     "api": "Organisationens API",
@@ -780,7 +864,10 @@
     "confirm": "Återkalla den här nyckeln? Anslutna appar förlorar åtkomsten.",
     "again": "Logga in igen för att hantera åtkomsten.",
     "countries": "Verifierade registreringar per land",
-    "unknown": "Okänt"
+    "unknown": "Okänt",
+    "search": "Sök på kod eller e-postadress",
+    "noResults": "Inga matchande värvare hittades",
+    "rank": "Placering"
   },
   "km": {
     "all": "ការណែនាំមិត្តភក្តិទាំងអស់",
@@ -793,7 +880,7 @@
     "level": "កម្រិតសិទ្ធិចូលប្រើ",
     "grant": "ផ្តល់សិទ្ធិចូលប្រើ",
     "remove": "ដកសិទ្ធិចូលប្រើ",
-    "rules": "អ្នកសម្របសម្រួលអាចមើលចំនួនសរុប។ អ្នកគ្រប់គ្រងក៏អាចមើលរបាយការណ៍ដែលមានទិន្នន័យលាក់មួយផ្នែកផងដែរ។ មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចគ្រប់គ្រងសិទ្ធិចូលប្រើបាន។",
+    "rules": "អ្នកសម្របសម្រួលអាចមើលបានតែចំនួនសរុបប៉ុណ្ណោះ។ អ្នកគ្រប់គ្រងអាចមើលអាសយដ្ឋានអ៊ីមែលពេញលេញរបស់អ្នកណែនាំ និងគ្រប់គ្រងសិទ្ធិចូលប្រើបាន។ មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចដកអ្នកគ្រប់គ្រងចេញបាន។",
     "note": "ប្រើគណនី @startupbot.ai ដែលបានផ្ទៀងផ្ទាត់ និងបានដំឡើងកម្មវិធីផ្ទៀងផ្ទាត់អត្តសញ្ញាណរួច។ នៅពេលកំណត់ឱ្យប្រើ 2FA ជាកាតព្វកិច្ច ប្រព័ន្ធនឹងធ្វើឱ្យសមាជិកចាកចេញពីគណនី។ ក្រោយពីដកសិទ្ធិចូលប្រើ សមាជិកនៅតែត្រូវប្រើ 2FA។",
     "check": "ពិនិត្យអាសយដ្ឋានអ៊ីមែល កម្មវិធីផ្ទៀងផ្ទាត់អត្តសញ្ញាណ និងសិទ្ធិចូលប្រើបច្ចុប្បន្ន រួចបើកផ្ទាំងនេះម្តងទៀត។",
     "api": "API របស់អង្គការ",
@@ -807,7 +894,10 @@
     "confirm": "ដកហូតសោនេះឬ? កម្មវិធីដែលបានភ្ជាប់នឹងបាត់បង់សិទ្ធិចូលប្រើ។",
     "again": "ចូលគណនីម្តងទៀត ដើម្បីគ្រប់គ្រងសិទ្ធិចូលប្រើ។",
     "countries": "ការចុះឈ្មោះដែលបានផ្ទៀងផ្ទាត់ បែងចែកតាមប្រទេស",
-    "unknown": "មិនស្គាល់"
+    "unknown": "មិនស្គាល់",
+    "search": "ស្វែងរកតាមលេខកូដ ឬអ៊ីមែល",
+    "noResults": "រកមិនឃើញអ្នកណែនាំដែលត្រូវគ្នា",
+    "rank": "ចំណាត់ថ្នាក់"
   },
   "lo": {
     "all": "ການແນະນຳເພື່ອນທັງໝົດ",
@@ -820,7 +910,7 @@
     "level": "ລະດັບສິດເຂົ້າເຖິງ",
     "grant": "ໃຫ້ສິດເຂົ້າເຖິງ",
     "remove": "ຖອນສິດເຂົ້າເຖິງ",
-    "rules": "ຜູ້ຄຸ້ມຄອງເນື້ອຫາເບິ່ງຍອດລວມໄດ້. ຜູ້ບໍລິຫານລະບົບຍັງເບິ່ງລາຍງານທີ່ເຊື່ອງຂໍ້ມູນບາງສ່ວນໄດ້. ມີພຽງເຈົ້າຂອງເທົ່ານັ້ນທີ່ຈັດການສິດເຂົ້າເຖິງໄດ້.",
+    "rules": "ຜູ້ຄຸ້ມຄອງເນື້ອຫາເບິ່ງໄດ້ສະເພາະຍອດລວມ. ຜູ້ບໍລິຫານລະບົບສາມາດເບິ່ງທີ່ຢູ່ອີເມວເຕັມຂອງຜູ້ແນະນຳ ແລະ ຈັດການສິດເຂົ້າເຖິງໄດ້. ມີພຽງເຈົ້າຂອງເທົ່ານັ້ນທີ່ສາມາດເອົາຜູ້ບໍລິຫານລະບົບອອກໄດ້.",
     "note": "ໃຊ້ບັນຊີ @startupbot.ai ທີ່ຢືນຢັນແລ້ວ ແລະ ຕັ້ງຄ່າແອັບຢືນຢັນຕົວຕົນແລ້ວ. ເມື່ອບັງຄັບໃຊ້ 2FA ລະບົບຈະໃຫ້ສະມາຊິກອອກຈາກບັນຊີ. ຫຼັງຈາກຖອນສິດເຂົ້າເຖິງແລ້ວ ກໍຍັງຕ້ອງໃຊ້ 2FA.",
     "check": "ກວດສອບອີເມວ, ແອັບຢືນຢັນຕົວຕົນ ແລະ ສິດເຂົ້າເຖິງປັດຈຸບັນ ແລ້ວເປີດແຜງນີ້ອີກຄັ້ງ.",
     "api": "API ຂອງອົງກອນ",
@@ -834,7 +924,10 @@
     "confirm": "ຍົກເລີກຄີນີ້ບໍ? ແອັບທີ່ເຊື່ອມຕໍ່ໄວ້ຈະເສຍສິດເຂົ້າເຖິງ.",
     "again": "ເຂົ້າສູ່ລະບົບອີກຄັ້ງເພື່ອຈັດການສິດເຂົ້າເຖິງ.",
     "countries": "ການລົງທະບຽນທີ່ຢືນຢັນແລ້ວແຍກຕາມປະເທດ",
-    "unknown": "ບໍ່ຊາບ"
+    "unknown": "ບໍ່ຊາບ",
+    "search": "ຄົ້ນຫາດ້ວຍລະຫັດ ຫຼືອີເມວ",
+    "noResults": "ບໍ່ພົບຜູ້ແນະນຳທີ່ກົງກັນ",
+    "rank": "ອັນດັບ"
   },
   "my": {
     "all": "မိတ်ဆက်ပေးမှုအားလုံး",
@@ -847,7 +940,7 @@
     "level": "အသုံးပြုခွင့်အဆင့်",
     "grant": "အသုံးပြုခွင့်ပေးရန်",
     "remove": "အသုံးပြုခွင့် ရုပ်သိမ်းရန်",
-    "rules": "ကြီးကြပ်သူများသည် စုစုပေါင်းအရေအတွက်များကို ကြည့်နိုင်သည်။ စီမံခန့်ခွဲသူများသည် အချက်အလက်အချို့ကို ဖုံးကွယ်ထားသော အစီရင်ခံစာများကိုလည်း ကြည့်နိုင်သည်။ ပိုင်ရှင်သာ အသုံးပြုခွင့်ကို စီမံနိုင်သည်။",
+    "rules": "ကြီးကြပ်သူများသည် စုစုပေါင်းအရေအတွက်များကိုသာ ကြည့်နိုင်သည်။ စီမံခန့်ခွဲသူများသည် ဖိတ်ခေါ်သူများ၏ အီးမေးလ်လိပ်စာအပြည့်အစုံကို ကြည့်နိုင်ပြီး အသုံးပြုခွင့်ကို စီမံနိုင်သည်။ ပိုင်ရှင်သာ စီမံခန့်ခွဲသူများကို ဖယ်ရှားနိုင်သည်။",
     "note": "အထောက်အထားစိစစ်ရေးအက်ပ် ချိတ်ဆက်ထားသည့် အတည်ပြုပြီးသော @startupbot.ai အကောင့်ကို သုံးပါ။ 2FA ကို မဖြစ်မနေသုံးရန် သတ်မှတ်လိုက်လျှင် အဖွဲ့ဝင်ကို အကောင့်မှ အလိုအလျောက် ထွက်စေမည်။ အသုံးပြုခွင့် ရုပ်သိမ်းပြီးနောက်တွင်လည်း 2FA ကို မဖြစ်မနေ သုံးရမည်။",
     "check": "အီးမေးလ်လိပ်စာ၊ အထောက်အထားစိစစ်ရေးအက်ပ်နှင့် လက်ရှိအသုံးပြုခွင့်တို့ကို စစ်ဆေးပြီး ဤအကန့်ကို ပြန်ဖွင့်ပါ။",
     "api": "အဖွဲ့အစည်း၏ API",
@@ -861,7 +954,10 @@
     "confirm": "ဤကီးကို ရုပ်သိမ်းမလား။ ချိတ်ဆက်ထားသော အက်ပ်များ အသုံးပြုခွင့် ဆုံးရှုံးပါမည်။",
     "again": "အသုံးပြုခွင့်ကို စီမံရန် ထပ်မံဝင်ရောက်ပါ။",
     "countries": "နိုင်ငံအလိုက် အတည်ပြုပြီးသော စာရင်းသွင်းမှုများ",
-    "unknown": "မသိရပါ"
+    "unknown": "မသိရပါ",
+    "search": "ကုဒ် သို့မဟုတ် အီးမေးလ်ဖြင့် ရှာပါ",
+    "noResults": "ကိုက်ညီသော ဖိတ်ခေါ်သူ မတွေ့ပါ",
+    "rank": "အဆင့်"
   },
   "ta": {
     "all": "அனைத்துப் பரிந்துரைகளும்",
@@ -874,7 +970,7 @@
     "level": "அணுகல் நிலை",
     "grant": "அணுகல் வழங்கு",
     "remove": "அணுகலை நீக்கு",
-    "rules": "நெறியாளர்கள் மொத்த எண்ணிக்கைகளைப் பார்க்கலாம். நிர்வாகிகள் சில விவரங்கள் மறைக்கப்பட்ட அறிக்கைகளையும் பார்க்கலாம். உரிமையாளர் மட்டுமே அணுகலை நிர்வகிக்க முடியும்.",
+    "rules": "நெறியாளர்கள் மொத்த எண்ணிக்கைகளை மட்டுமே பார்க்கலாம். நிர்வாகிகள் பரிந்துரைத்தவர்களின் முழு மின்னஞ்சல் முகவரிகளைப் பார்க்கவும் அணுகலை நிர்வகிக்கவும் முடியும். உரிமையாளர் மட்டுமே நிர்வாகிகளை அகற்ற முடியும்.",
     "note": "அங்கீகாரச் செயலி அமைக்கப்பட்ட, சரிபார்க்கப்பட்ட @startupbot.ai கணக்கைப் பயன்படுத்தவும். 2FA கட்டாயமாக்கப்படும்போது உறுப்பினர் கணக்கிலிருந்து தானாக வெளியேற்றப்படுவார். அணுகலை நீக்கிய பிறகும் 2FA கட்டாயம்.",
     "check": "மின்னஞ்சல் முகவரி, அங்கீகாரச் செயலி மற்றும் தற்போதைய அணுகல் அனுமதிகளைச் சரிபார்த்து, இந்தப் பலகையை மீண்டும் திறக்கவும்.",
     "api": "நிறுவனத்தின் API",
@@ -888,7 +984,10 @@
     "confirm": "இந்த விசையை ரத்துசெய்யவா? இணைக்கப்பட்ட செயலிகள் அணுகலை இழக்கும்.",
     "again": "அணுகலை நிர்வகிக்க மீண்டும் உள்நுழையவும்.",
     "countries": "நாடு வாரியாகச் சரிபார்க்கப்பட்ட பதிவுகள்",
-    "unknown": "தெரியவில்லை"
+    "unknown": "தெரியவில்லை",
+    "search": "குறியீடு அல்லது மின்னஞ்சல் மூலம் தேடவும்",
+    "noResults": "பொருந்தும் பரிந்துரையாளர்கள் இல்லை",
+    "rank": "தரவரிசை"
   },
   "te": {
     "all": "అన్ని రెఫరల్‌లు",
@@ -901,7 +1000,7 @@
     "level": "యాక్సెస్ స్థాయి",
     "grant": "యాక్సెస్ ఇవ్వండి",
     "remove": "యాక్సెస్ తొలగించండి",
-    "rules": "మోడరేటర్లు మొత్తం సంఖ్యలను చూడగలరు. అడ్మిన్‌లు కొన్ని వివరాలు దాచిన నివేదికలను కూడా చూడగలరు. యజమాని మాత్రమే యాక్సెస్‌ను నిర్వహించగలరు.",
+    "rules": "మోడరేటర్లు మొత్తం సంఖ్యలను మాత్రమే చూడగలరు. అడ్మిన్‌లు ఆహ్వానకుల పూర్తి ఇమెయిల్ చిరునామాలను చూడవచ్చు, అలాగే యాక్సెస్‌ను నిర్వహించవచ్చు. యజమాని మాత్రమే అడ్మిన్‌లను తొలగించగలరు.",
     "note": "ప్రామాణీకరణ యాప్‌ను సెటప్ చేసిన, ధృవీకరించిన @startupbot.ai ఖాతాను ఉపయోగించండి. 2FA తప్పనిసరి చేస్తే ఆ సభ్యుడు తన ఖాతా నుంచి ఆటోమేటిక్‌గా సైన్ అవుట్ అవుతాడు. యాక్సెస్ తొలగించిన తర్వాత కూడా 2FA తప్పనిసరి.",
     "check": "ఇమెయిల్ చిరునామా, ప్రామాణీకరణ యాప్, ప్రస్తుత యాక్సెస్ అనుమతులను తనిఖీ చేసి, ఈ ప్యానెల్‌ను మళ్లీ తెరవండి.",
     "api": "సంస్థ API",
@@ -915,7 +1014,10 @@
     "confirm": "ఈ కీని రద్దు చేయాలా? కనెక్ట్ చేసిన యాప్‌లు యాక్సెస్ కోల్పోతాయి.",
     "again": "యాక్సెస్ నిర్వహించడానికి మళ్లీ సైన్ ఇన్ చేయండి.",
     "countries": "దేశాల వారీగా ధృవీకరించిన సైనప్‌లు",
-    "unknown": "తెలియదు"
+    "unknown": "తెలియదు",
+    "search": "కోడ్ లేదా ఇమెయిల్‌తో వెతకండి",
+    "noResults": "సరిపోలే ఆహ్వానకులు లేరు",
+    "rank": "ర్యాంక్"
   },
   "mr": {
     "all": "सर्व रेफरल",
@@ -928,7 +1030,7 @@
     "level": "प्रवेशाची पातळी",
     "grant": "प्रवेश द्या",
     "remove": "प्रवेश काढून घ्या",
-    "rules": "नियंत्रकांना एकूण आकडे दिसतात. प्रशासकांना काही तपशील लपवलेले अहवालही दिसतात. फक्त मालकच प्रवेशाचे व्यवस्थापन करू शकतो.",
+    "rules": "नियंत्रकांना फक्त एकूण आकडे दिसतात. प्रशासक आमंत्रकांचे संपूर्ण ईमेल पत्ते पाहू शकतात आणि प्रवेशाचे व्यवस्थापन करू शकतात. फक्त मालकच प्रशासकांना काढू शकतो.",
     "note": "प्रमाणीकरण अ‍ॅप सेट केलेले, पडताळणी झालेले @startupbot.ai खाते वापरा. 2FA अनिवार्य केल्यावर सदस्य त्याच्या खात्यातून आपोआप साइन आउट होतो. प्रवेश काढून घेतल्यानंतरही 2FA अनिवार्य राहते.",
     "check": "ईमेल पत्ता, प्रमाणीकरण अ‍ॅप आणि सध्याचे प्रवेशाधिकार तपासा, त्यानंतर हे पॅनल पुन्हा उघडा.",
     "api": "संस्थेचे API",
@@ -942,7 +1044,10 @@
     "confirm": "ही की रद्द करायची? जोडलेल्या अ‍ॅप्सचा प्रवेश बंद होईल.",
     "again": "प्रवेशाचे व्यवस्थापन करण्यासाठी पुन्हा साइन इन करा.",
     "countries": "देशानुसार पडताळणी झालेल्या नोंदण्या",
-    "unknown": "अज्ञात"
+    "unknown": "अज्ञात",
+    "search": "कोड किंवा ईमेलवरून शोधा",
+    "noResults": "शोधाशी जुळणारा आमंत्रक सापडला नाही",
+    "rank": "स्थान"
   },
   "gu": {
     "all": "બધા રેફરલ",
@@ -955,7 +1060,7 @@
     "level": "ઍક્સેસનું સ્તર",
     "grant": "ઍક્સેસ આપો",
     "remove": "ઍક્સેસ દૂર કરો",
-    "rules": "મૉડરેટર કુલ આંકડા જોઈ શકે છે. ઍડમિન એવા અહેવાલો પણ જોઈ શકે છે જેમાં કેટલીક વિગતો છુપાવેલી હોય. ફક્ત માલિક જ ઍક્સેસનું સંચાલન કરી શકે છે.",
+    "rules": "મૉડરેટર માત્ર કુલ આંકડા જોઈ શકે છે. ઍડમિન આમંત્રકોનાં સંપૂર્ણ ઈમેઇલ સરનામાં જોઈ શકે છે અને ઍક્સેસનું સંચાલન કરી શકે છે. ફક્ત માલિક જ ઍડમિનને દૂર કરી શકે છે.",
     "note": "જેમાં પ્રમાણક ઍપ સેટ કરેલી હોય એવું ચકાસાયેલું @startupbot.ai એકાઉન્ટ વાપરો. 2FA ફરજિયાત કરવાથી સભ્ય આપમેળે સાઇન આઉટ થઈ જશે. ઍક્સેસ દૂર કર્યા પછી પણ 2FA ફરજિયાત રહેશે.",
     "check": "ઈમેઇલ સરનામું, પ્રમાણક ઍપ અને હાલની ઍક્સેસ પરવાનગીઓ તપાસો, પછી આ પૅનલ ફરીથી ખોલો.",
     "api": "સંસ્થાનું API",
@@ -969,7 +1074,10 @@
     "confirm": "આ કી રદ કરવી છે? કનેક્ટ કરેલી ઍપનો ઍક્સેસ બંધ થઈ જશે.",
     "again": "ઍક્સેસનું સંચાલન કરવા માટે ફરીથી સાઇન ઇન કરો.",
     "countries": "દેશ પ્રમાણે ચકાસાયેલી નોંધણીઓ",
-    "unknown": "અજ્ઞાત"
+    "unknown": "અજ્ઞાત",
+    "search": "કોડ અથવા ઇમેઇલથી શોધો",
+    "noResults": "મેળ ખાતા કોઈ આમંત્રક મળ્યા નથી",
+    "rank": "સ્થાન"
   },
   "pa": {
     "all": "ਸਾਰੇ ਰੈਫ਼ਰਲ",
@@ -982,7 +1090,7 @@
     "level": "ਪਹੁੰਚ ਦਾ ਪੱਧਰ",
     "grant": "ਪਹੁੰਚ ਦਿਓ",
     "remove": "ਪਹੁੰਚ ਹਟਾਓ",
-    "rules": "ਸੰਚਾਲਕ ਕੁੱਲ ਅੰਕੜੇ ਦੇਖ ਸਕਦੇ ਹਨ। ਐਡਮਿਨ ਉਹ ਰਿਪੋਰਟਾਂ ਵੀ ਦੇਖ ਸਕਦੇ ਹਨ ਜਿਨ੍ਹਾਂ ਵਿੱਚ ਕੁਝ ਵੇਰਵੇ ਲੁਕਾਏ ਗਏ ਹਨ। ਸਿਰਫ਼ ਮਾਲਕ ਹੀ ਪਹੁੰਚ ਦਾ ਪ੍ਰਬੰਧ ਕਰ ਸਕਦਾ ਹੈ।",
+    "rules": "ਸੰਚਾਲਕ ਸਿਰਫ਼ ਕੁੱਲ ਅੰਕੜੇ ਦੇਖ ਸਕਦੇ ਹਨ। ਐਡਮਿਨ ਰੈਫ਼ਰ ਕਰਨ ਵਾਲਿਆਂ ਦੇ ਪੂਰੇ ਈਮੇਲ ਪਤੇ ਦੇਖ ਸਕਦੇ ਹਨ ਅਤੇ ਪਹੁੰਚ ਦਾ ਪ੍ਰਬੰਧ ਕਰ ਸਕਦੇ ਹਨ। ਸਿਰਫ਼ ਮਾਲਕ ਹੀ ਐਡਮਿਨ ਹਟਾ ਸਕਦਾ ਹੈ।",
     "note": "ਅਜਿਹਾ ਪੁਸ਼ਟੀ ਕੀਤਾ ਹੋਇਆ @startupbot.ai ਖਾਤਾ ਵਰਤੋ ਜਿਸ ਵਿੱਚ ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਸੈੱਟ ਕੀਤੀ ਹੋਵੇ। 2FA ਲਾਜ਼ਮੀ ਕਰਨ ਨਾਲ ਮੈਂਬਰ ਆਪਣੇ ਖਾਤੇ ਤੋਂ ਸਾਈਨ ਆਊਟ ਹੋ ਜਾਵੇਗਾ। ਪਹੁੰਚ ਹਟਾਉਣ ਤੋਂ ਬਾਅਦ ਵੀ 2FA ਲਾਜ਼ਮੀ ਰਹੇਗਾ।",
     "check": "ਈਮੇਲ ਪਤਾ, ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਅਤੇ ਮੌਜੂਦਾ ਪਹੁੰਚ ਅਧਿਕਾਰਾਂ ਦੀ ਜਾਂਚ ਕਰੋ, ਫਿਰ ਇਹ ਪੈਨਲ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
     "api": "ਸੰਸਥਾ ਦਾ API",
@@ -996,7 +1104,10 @@
     "confirm": "ਇਹ ਕੁੰਜੀ ਰੱਦ ਕਰਨੀ ਹੈ? ਕਨੈਕਟ ਕੀਤੀਆਂ ਐਪਾਂ ਦੀ ਪਹੁੰਚ ਖ਼ਤਮ ਹੋ ਜਾਵੇਗੀ।",
     "again": "ਪਹੁੰਚ ਦਾ ਪ੍ਰਬੰਧ ਕਰਨ ਲਈ ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ।",
     "countries": "ਦੇਸ਼ ਅਨੁਸਾਰ ਪੁਸ਼ਟੀ ਕੀਤੀਆਂ ਰਜਿਸਟ੍ਰੇਸ਼ਨਾਂ",
-    "unknown": "ਅਣਜਾਣ"
+    "unknown": "ਅਣਜਾਣ",
+    "search": "ਕੋਡ ਜਾਂ ਈਮੇਲ ਨਾਲ ਖੋਜੋ",
+    "noResults": "ਇਸ ਕੋਡ ਜਾਂ ਈਮੇਲ ਨਾਲ ਕੋਈ ਰੈਫ਼ਰ ਕਰਨ ਵਾਲਾ ਨਹੀਂ ਮਿਲਿਆ",
+    "rank": "ਸਥਾਨ"
   },
   "ne": {
     "all": "सबै रेफरलहरू",
@@ -1009,7 +1120,7 @@
     "level": "पहुँचको स्तर",
     "grant": "पहुँच दिनुहोस्",
     "remove": "पहुँच हटाउनुहोस्",
-    "rules": "मोडरेटरहरूले कुल सङ्ख्याहरू हेर्न सक्छन्। प्रशासकहरूले केही विवरण लुकाइएका रिपोर्टहरू पनि हेर्न सक्छन्। मालिकले मात्र पहुँच व्यवस्थापन गर्न सक्छन्।",
+    "rules": "मोडरेटरहरूले कुल सङ्ख्याहरू मात्र हेर्न सक्छन्। प्रशासकहरूले सिफारिसकर्ताहरूका पूरा इमेल ठेगानाहरू हेर्न र पहुँच व्यवस्थापन गर्न सक्छन्। मालिकले मात्र प्रशासकहरू हटाउन सक्छन्।",
     "note": "प्रमाणीकरण एप सेटअप गरिएको प्रमाणित @startupbot.ai खाता प्रयोग गर्नुहोस्। 2FA अनिवार्य बनाउँदा सदस्य आफ्नो खाताबाट स्वतः साइन आउट हुन्छन्। पहुँच हटाएपछि पनि 2FA अनिवार्य रहन्छ।",
     "check": "इमेल ठेगाना, प्रमाणीकरण एप र हालका पहुँच अधिकारहरू जाँच्नुहोस्, त्यसपछि यो प्यानल फेरि खोल्नुहोस्।",
     "api": "संस्थाको API",
@@ -1023,7 +1134,10 @@
     "confirm": "यो कुञ्जी रद्द गर्ने हो? जोडिएका एपहरूले पहुँच गुमाउनेछन्।",
     "again": "पहुँच व्यवस्थापन गर्न फेरि साइन इन गर्नुहोस्।",
     "countries": "देशअनुसार प्रमाणित दर्ताहरू",
-    "unknown": "अज्ञात"
+    "unknown": "अज्ञात",
+    "search": "कोड वा इमेलबाट खोज्नुहोस्",
+    "noResults": "मिल्दो सिफारिसकर्ता भेटिएन",
+    "rank": "स्थान"
   },
   "si": {
     "all": "සියලුම යොමු කිරීම්",
@@ -1036,7 +1150,7 @@
     "level": "ප්‍රවේශ මට්ටම",
     "grant": "ප්‍රවේශය දෙන්න",
     "remove": "ප්‍රවේශය ඉවත් කරන්න",
-    "rules": "මෙහෙයවන්නන්ට මුළු සංඛ්‍යා දැකිය හැකිය. පරිපාලකයන්ට ඇතැම් විස්තර සඟවා ඇති වාර්තා ද දැකිය හැකිය. ප්‍රවේශය කළමනාකරණය කළ හැක්කේ හිමිකරුට පමණි.",
+    "rules": "මෙහෙයවන්නන්ට දැකිය හැක්කේ මුළු සංඛ්‍යා පමණි. පරිපාලකයන්ට ආරාධනා කළ අයගේ සම්පූර්ණ ඊමේල් ලිපින බැලීමට සහ ප්‍රවේශය කළමනාකරණය කිරීමට හැකිය. පරිපාලකයන් ඉවත් කළ හැක්කේ හිමිකරුට පමණි.",
     "note": "සත්‍යාපන යෙදුමක් සකසා ඇති, තහවුරු කළ @startupbot.ai ගිණුමක් භාවිත කරන්න. 2FA අනිවාර්ය කළ විට සාමාජිකයාගේ වත්මන් සැසිය ස්වයංක්‍රීයව අවසන් වේ. ප්‍රවේශය ඉවත් කළ පසුවත් 2FA අනිවාර්ය වේ.",
     "check": "ඊමේල් ලිපිනය, සත්‍යාපන යෙදුම සහ දැනට ඇති ප්‍රවේශ අවසර පරීක්ෂා කර මෙම පැනලය නැවත විවෘත කරන්න.",
     "api": "සංවිධානයේ API",
@@ -1050,7 +1164,10 @@
     "confirm": "මෙම යතුර අවලංගු කරන්නද? සම්බන්ධිත යෙදුම්වලට ප්‍රවේශය අහිමි වේ.",
     "again": "ප්‍රවේශය කළමනාකරණය කිරීමට නැවත පුරනය වන්න.",
     "countries": "රට අනුව තහවුරු කළ ලියාපදිංචි වීම්",
-    "unknown": "හඳුනාගත නොහැක"
+    "unknown": "හඳුනාගත නොහැක",
+    "search": "කේතය හෝ ඊමේල් ලිපිනය මඟින් සොයන්න",
+    "noResults": "ගැළපෙන ආරාධනාකරුවන් හමු නොවීය",
+    "rank": "ස්ථානය"
   },
   "da": {
     "all": "Alle henvisninger",
@@ -1063,7 +1180,7 @@
     "level": "Adgangsniveau",
     "grant": "Giv adgang",
     "remove": "Fjern adgang",
-    "rules": "Moderatorer kan se de samlede tal. Administratorer kan også se rapporter, hvor nogle oplysninger er delvist skjult. Kun ejeren kan administrere adgangen.",
+    "rules": "Moderatorer kan kun se de samlede tal. Administratorer kan se de fulde mailadresser på dem, der har sendt invitationer, og administrere adgangen. Kun ejeren kan fjerne administratorer.",
     "note": "Brug en bekræftet konto på @startupbot.ai med en godkendelsesapp. Når du gør 2FA obligatorisk, bliver teammedlemmet logget ud. Kravet om 2FA gælder også, efter at adgangen er fjernet.",
     "check": "Tjek mailadressen, godkendelsesappen og de nuværende adgangsrettigheder. Åbn derefter dette panel igen.",
     "api": "Organisationens API",
@@ -1077,7 +1194,10 @@
     "confirm": "Vil du tilbagekalde denne nøgle? Tilsluttede apps mister adgangen.",
     "again": "Log ind igen for at administrere adgangen.",
     "countries": "Bekræftede tilmeldinger efter land",
-    "unknown": "Ukendt"
+    "unknown": "Ukendt",
+    "search": "Søg efter kode eller mailadresse",
+    "noResults": "Ingen matchende afsendere af invitationer",
+    "rank": "Placering"
   },
   "nb": {
     "all": "Alle vervinger",
@@ -1090,7 +1210,7 @@
     "level": "Tilgangsnivå",
     "grant": "Gi tilgang",
     "remove": "Fjern tilgang",
-    "rules": "Moderatorer ser totaltall. Administratorer ser også rapporter der enkelte opplysninger er delvis skjult. Bare eieren kan administrere tilgangen.",
+    "rules": "Moderatorer ser bare totaltall. Administratorer kan se ververnes fullstendige e-postadresser og administrere tilgangen. Bare eieren kan fjerne administratorer.",
     "note": "Bruk en bekreftet konto på @startupbot.ai med en autentiseringsapp. Når du gjør 2FA obligatorisk, blir teammedlemmet logget ut. Kravet om 2FA gjelder også etter at tilgangen er fjernet.",
     "check": "Sjekk e-postadressen, autentiseringsappen og gjeldende tilgangsrettigheter. Åpne deretter dette panelet på nytt.",
     "api": "Organisasjonens API",
@@ -1104,7 +1224,10 @@
     "confirm": "Vil du tilbakekalle denne nøkkelen? Tilkoblede apper mister tilgangen.",
     "again": "Logg inn på nytt for å administrere tilgangen.",
     "countries": "Bekreftede registreringer per land",
-    "unknown": "Ukjent"
+    "unknown": "Ukjent",
+    "search": "Søk etter kode eller e-postadresse",
+    "noResults": "Ingen treff blant ververne",
+    "rank": "Plassering"
   },
   "fi": {
     "all": "Kaikki suosittelut",
@@ -1117,7 +1240,7 @@
     "level": "Käyttöoikeustaso",
     "grant": "Myönnä käyttöoikeus",
     "remove": "Poista käyttöoikeus",
-    "rules": "Moderaattorit näkevät kokonaismäärät. Ylläpitäjät näkevät myös raportit, joiden tiedoista osa on peitetty. Vain omistaja voi hallita käyttöoikeuksia.",
+    "rules": "Moderaattorit näkevät vain kokonaismäärät. Ylläpitäjät voivat nähdä suosittelijoiden täydelliset sähköpostiosoitteet ja hallita käyttöoikeuksia. Vain omistaja voi poistaa ylläpitäjiä.",
     "note": "Käytä vahvistettua @startupbot.ai-tiliä, johon on liitetty todennussovellus. Kun otat 2FA-vaatimuksen käyttöön, tiimin jäsen kirjataan ulos. 2FA on pakollinen myös käyttöoikeuden poistamisen jälkeen.",
     "check": "Tarkista sähköpostiosoite, todennussovellus ja nykyiset käyttöoikeudet. Avaa sitten tämä paneeli uudelleen.",
     "api": "Organisaation API",
@@ -1131,7 +1254,10 @@
     "confirm": "Mitätöidäänkö tämä avain? Yhdistetyt sovellukset menettävät käyttöoikeutensa.",
     "again": "Kirjaudu uudelleen sisään, jotta voit hallita käyttöoikeuksia.",
     "countries": "Vahvistetut rekisteröitymiset maittain",
-    "unknown": "Tuntematon"
+    "unknown": "Tuntematon",
+    "search": "Hae koodilla tai sähköpostiosoitteella",
+    "noResults": "Hakua vastaavia suosittelijoita ei löytynyt",
+    "rank": "Sija"
   },
   "el": {
     "all": "Όλες οι παραπομπές",
@@ -1144,7 +1270,7 @@
     "level": "Επίπεδο πρόσβασης",
     "grant": "Παραχώρηση πρόσβασης",
     "remove": "Αφαίρεση πρόσβασης",
-    "rules": "Οι συντονιστές βλέπουν τα σύνολα. Οι διαχειριστές βλέπουν επίσης αναφορές στις οποίες ορισμένα στοιχεία είναι μερικώς κρυμμένα. Μόνο ο κάτοχος μπορεί να διαχειρίζεται την πρόσβαση.",
+    "rules": "Οι συντονιστές βλέπουν μόνο τα σύνολα. Οι διαχειριστές μπορούν να βλέπουν τις πλήρεις διευθύνσεις email όσων έστειλαν προσκλήσεις και να διαχειρίζονται την πρόσβαση. Μόνο ο κάτοχος μπορεί να αφαιρεί διαχειριστές.",
     "note": "Χρησιμοποιήστε έναν επαληθευμένο λογαριασμό @startupbot.ai με ρυθμισμένη εφαρμογή ελέγχου ταυτότητας. Όταν ορίσετε το 2FA ως υποχρεωτικό, το μέλος θα αποσυνδεθεί. Το 2FA παραμένει υποχρεωτικό και μετά την αφαίρεση της πρόσβασης.",
     "check": "Ελέγξτε τη διεύθυνση email, την εφαρμογή ελέγχου ταυτότητας και τα τρέχοντα δικαιώματα πρόσβασης. Στη συνέχεια ανοίξτε ξανά αυτό το πλαίσιο.",
     "api": "API οργανισμού",
@@ -1158,7 +1284,10 @@
     "confirm": "Να ανακληθεί αυτό το κλειδί; Οι συνδεδεμένες εφαρμογές θα χάσουν την πρόσβαση.",
     "again": "Συνδεθείτε ξανά για να διαχειριστείτε την πρόσβαση.",
     "countries": "Επαληθευμένες εγγραφές ανά χώρα",
-    "unknown": "Άγνωστη"
+    "unknown": "Άγνωστη",
+    "search": "Αναζήτηση με κωδικό ή email",
+    "noResults": "Καμία αντιστοιχία στους αποστολείς προσκλήσεων",
+    "rank": "Θέση"
   },
   "hu": {
     "all": "Összes ajánlás",
@@ -1171,7 +1300,7 @@
     "level": "Hozzáférési szint",
     "grant": "Hozzáférés megadása",
     "remove": "Hozzáférés visszavonása",
-    "rules": "A moderátorok az összesített adatokat látják. Az adminisztrátorok a részben kitakart adatokat tartalmazó jelentéseket is láthatják. Csak a tulajdonos kezelheti a hozzáférést.",
+    "rules": "A moderátorok csak az összesített adatokat látják. Az adminisztrátorok láthatják a meghívót küldők teljes e-mail-címét, és kezelhetik a hozzáférést. Csak a tulajdonos távolíthat el adminisztrátorokat.",
     "note": "Használj olyan megerősített @startupbot.ai-fiókot, amelyhez hitelesítő alkalmazás van beállítva. A 2FA kötelezővé tételekor a rendszer kijelentkezteti a csapattagot. A 2FA a hozzáférés visszavonása után is kötelező marad.",
     "check": "Ellenőrizd az e-mail-címet, a hitelesítő alkalmazást és a jelenlegi jogosultságokat, majd nyisd meg újra ezt a panelt.",
     "api": "A szervezet API-ja",
@@ -1185,7 +1314,10 @@
     "confirm": "Visszavonod ezt a kulcsot? A csatlakoztatott alkalmazások elveszítik a hozzáférésüket.",
     "again": "A hozzáférés kezeléséhez jelentkezz be újra.",
     "countries": "Megerősített regisztrációk országonként",
-    "unknown": "Ismeretlen"
+    "unknown": "Ismeretlen",
+    "search": "Keresés kód vagy e-mail-cím alapján",
+    "noResults": "Nincs találat a meghívók küldői között",
+    "rank": "Helyezés"
   },
   "bg": {
     "all": "Всички препоръки",
@@ -1198,7 +1330,7 @@
     "level": "Ниво на достъп",
     "grant": "Даване на достъп",
     "remove": "Отнемане на достъп",
-    "rules": "Модераторите виждат общия брой за всеки показател. Администраторите виждат и отчети с частично скрити данни. Само собственикът може да управлява достъпа.",
+    "rules": "Модераторите виждат само общия брой за всеки показател. Администраторите могат да виждат пълните имейл адреси на изпращачите на покани и да управляват достъпа. Само собственикът може да премахва администратори.",
     "note": "Използвайте потвърден акаунт с адрес, завършващ на @startupbot.ai, и настроено приложение за удостоверяване. Когато въведете изискване за 2FA, текущата сесия на члена на екипа ще приключи. Изискването за 2FA остава в сила и след отнемането на достъпа.",
     "check": "Проверете имейл адреса, приложението за удостоверяване и текущите права за достъп, след което отворете този панел отново.",
     "api": "API на организацията",
@@ -1212,7 +1344,10 @@
     "confirm": "Да се отмени ли този ключ? Свързаните приложения ще загубят достъп.",
     "again": "Влезте отново, за да управлявате достъпа.",
     "countries": "Потвърдени регистрации по държави",
-    "unknown": "Неизвестна"
+    "unknown": "Неизвестна",
+    "search": "Търсене по код или имейл",
+    "noResults": "Няма съвпадения сред изпращачите на покани",
+    "rank": "Място"
   },
   "hr": {
     "all": "Sve preporuke",
@@ -1225,7 +1360,7 @@
     "level": "Razina pristupa",
     "grant": "Odobri pristup",
     "remove": "Ukloni pristup",
-    "rules": "Moderatori vide ukupne brojke. Administratori vide i izvješća s djelomično skrivenim podacima. Samo vlasnik može upravljati pristupom.",
+    "rules": "Moderatori vide samo ukupne brojke. Administratori mogu vidjeti pune e-adrese pošiljatelja pozivnica i upravljati pristupom. Samo vlasnik može ukloniti administratore.",
     "note": "Upotrijebite potvrđeni račun na domeni @startupbot.ai s postavljenom aplikacijom za autentifikaciju. Kad uvedete obveznu upotrebu 2FA, sustav će odjaviti člana tima. Upotreba 2FA ostaje obvezna i nakon uklanjanja pristupa.",
     "check": "Provjerite adresu e-pošte, aplikaciju za autentifikaciju i postojeća prava pristupa pa ponovno otvorite ovu ploču.",
     "api": "API organizacije",
@@ -1239,7 +1374,10 @@
     "confirm": "Opozvati ovaj ključ? Povezane aplikacije izgubit će pristup.",
     "again": "Ponovno se prijavite za upravljanje pristupom.",
     "countries": "Potvrđene registracije po državama",
-    "unknown": "Nepoznato"
+    "unknown": "Nepoznato",
+    "search": "Pretraži po kodu ili e-adresi",
+    "noResults": "Nema odgovarajućih pošiljatelja pozivnica",
+    "rank": "Mjesto"
   },
   "sr": {
     "all": "Све препоруке",
@@ -1252,7 +1390,7 @@
     "level": "Ниво приступа",
     "grant": "Одобри приступ",
     "remove": "Укини приступ",
-    "rules": "Модератори виде збирне податке. Администратори виде и извештаје са делимично скривеним подацима. Само власник може да управља приступом.",
+    "rules": "Модератори виде само збирне податке. Администратори могу да виде пуне имејл адресе пошиљалаца позивница и да управљају приступом. Само власник може да уклони администраторе.",
     "note": "Користите верификовани налог на домену @startupbot.ai са апликацијом за потврду идентитета. Када 2FA постане обавезна, члан ће бити одјављен. И након укидања приступа 2FA остаје обавезна.",
     "check": "Проверите имејл адресу, апликацију за потврду идентитета и постојећа права приступа, па поново отворите овај панел.",
     "api": "API организације",
@@ -1266,7 +1404,10 @@
     "confirm": "Опозвати овај кључ? Повезане апликације ће изгубити приступ.",
     "again": "Поново се пријавите да бисте управљали приступом.",
     "countries": "Потврђене регистрације по земљама",
-    "unknown": "Непознато"
+    "unknown": "Непознато",
+    "search": "Претражи по коду или имејл адреси",
+    "noResults": "Нема одговарајућих пошиљалаца позивница",
+    "rank": "Место"
   },
   "sk": {
     "all": "Všetky odporúčania",
@@ -1279,7 +1420,7 @@
     "level": "Úroveň prístupu",
     "grant": "Udeliť prístup",
     "remove": "Odobrať prístup",
-    "rules": "Moderátori vidia súhrnné počty. Správcovia vidia aj prehľady s čiastočne skrytými údajmi. Prístup môže spravovať iba vlastník.",
+    "rules": "Moderátori vidia iba súhrnné počty. Správcovia môžu vidieť celé e-mailové adresy odosielateľov pozvánok a spravovať prístup. Iba vlastník môže odstrániť správcov.",
     "note": "Použite overený účet @startupbot.ai s overovacou aplikáciou. Po zavedení povinného 2FA sa člen automaticky odhlási. Aj po odobratí prístupu zostane 2FA povinné.",
     "check": "Skontrolujte e-mailovú adresu, overovaciu aplikáciu a aktuálne prístupové práva a potom znova otvorte tento panel.",
     "api": "API organizácie",
@@ -1293,7 +1434,10 @@
     "confirm": "Zrušiť platnosť tohto kľúča? Pripojené aplikácie stratia prístup.",
     "again": "Ak chcete spravovať prístup, znova sa prihláste.",
     "countries": "Overené registrácie podľa krajiny",
-    "unknown": "Neznáma"
+    "unknown": "Neznáma",
+    "search": "Hľadať podľa kódu alebo e-mailu",
+    "noResults": "Nenašla sa zhoda medzi odosielateľmi pozvánok",
+    "rank": "Poradie"
   },
   "sl": {
     "all": "Vsa priporočila",
@@ -1306,7 +1450,7 @@
     "level": "Raven dostopa",
     "grant": "Dodeli dostop",
     "remove": "Odvzemi dostop",
-    "rules": "Moderatorji vidijo zbirne podatke. Skrbniki vidijo tudi poročila z delno skritimi podatki. Dostop lahko upravlja le lastnik.",
+    "rules": "Moderatorji vidijo samo zbirne podatke. Skrbniki lahko vidijo celotne e-naslove pošiljateljev vabil in upravljajo dostop. Samo lastnik lahko odstrani skrbnike.",
     "note": "Uporabite preverjen račun @startupbot.ai z aplikacijo za preverjanje pristnosti. Ko uvedete obvezno preverjanje 2FA, se član samodejno odjavi. Preverjanje 2FA ostane obvezno tudi po odvzemu dostopa.",
     "check": "Preverite e-poštni naslov, aplikacijo za preverjanje pristnosti in obstoječe pravice dostopa, nato znova odprite to podokno.",
     "api": "API organizacije",
@@ -1320,7 +1464,10 @@
     "confirm": "Želite preklicati ta ključ? Povezane aplikacije bodo izgubile dostop.",
     "again": "Če želite upravljati dostop, se znova prijavite.",
     "countries": "Potrjene registracije po državah",
-    "unknown": "Neznano"
+    "unknown": "Neznano",
+    "search": "Išči po kodi ali e-naslovu",
+    "noResults": "Ni ustreznih pošiljateljev vabil",
+    "rank": "Mesto"
   },
   "sw": {
     "all": "Mialiko yote kutoka kwa watumiaji",
@@ -1333,7 +1480,7 @@
     "level": "Kiwango cha ufikiaji",
     "grant": "Ruhusu ufikiaji",
     "remove": "Ondoa ruhusa ya ufikiaji",
-    "rules": "Wasimamizi wa maudhui huona jumla pekee. Wasimamizi pia huona ripoti zenye taarifa zilizofichwa kwa sehemu. Mmiliki pekee ndiye anayeweza kudhibiti ruhusa za ufikiaji.",
+    "rules": "Wasimamizi wa maudhui huona jumla pekee. Wasimamizi wanaweza kuona anwani kamili za barua pepe za waalikaji na kudhibiti ruhusa za ufikiaji. Mmiliki pekee ndiye anayeweza kuwaondoa wasimamizi.",
     "note": "Tumia akaunti iliyothibitishwa ya @startupbot.ai yenye programu ya kuthibitisha utambulisho. Ukifanya 2FA iwe ya lazima, mfumo utamtoa mwanatimu kwenye akaunti yake. Hata ukiondoa ruhusa ya ufikiaji, 2FA itaendelea kuwa ya lazima.",
     "check": "Kagua anwani ya barua pepe, programu ya kuthibitisha utambulisho na ruhusa zilizopo, kisha ufungue tena kidirisha hiki.",
     "api": "API ya shirika",
@@ -1347,7 +1494,10 @@
     "confirm": "Ungependa kubatilisha ufunguo huu? Programu zilizounganishwa zitapoteza ruhusa ya ufikiaji.",
     "again": "Ingia tena ili udhibiti ruhusa za ufikiaji.",
     "countries": "Usajili uliothibitishwa kwa kila nchi",
-    "unknown": "Haijulikani"
+    "unknown": "Haijulikani",
+    "search": "Tafuta kwa msimbo au barua pepe",
+    "noResults": "Hakuna waalikaji wanaolingana",
+    "rank": "Nafasi"
   },
   "ha": {
     "all": "Duk gayyatar da mambobi suka yi",
@@ -1360,7 +1510,7 @@
     "level": "Matakin izini",
     "grant": "Ba da izinin shiga",
     "remove": "Cire izinin shiga",
-    "rules": "Masu sa ido suna ganin jimilla. Masu gudanarwa kuma suna ganin rahotannin da aka ɓoye wani ɓangare na bayanansu. Mai asusu kaɗai zai iya sarrafa izini.",
+    "rules": "Masu sa ido suna ganin jimilla kawai. Masu gudanarwa za su iya ganin cikakkun adiresoshin imel na masu gayyata da kuma sarrafa izini. Mai asusu kaɗai zai iya cire masu gudanarwa.",
     "note": "Yi amfani da tabbataccen asusun @startupbot.ai da ke da manhajar tabbatar da shaidar mai amfani. Idan aka wajabta 2FA, tsarin zai fitar da mamban daga asusunsa. Ko bayan an cire izinin shiga, 2FA zai ci gaba da zama wajibi.",
     "check": "Duba adireshin imel da manhajar tabbatar da shaidar mai amfani da kuma izinin da ake da shi, sannan a sake buɗe wannan ɓangaren.",
     "api": "API na ƙungiya",
@@ -1374,7 +1524,10 @@
     "confirm": "A soke wannan maɓalli? Manhajojin da aka haɗa za su rasa izinin shiga.",
     "again": "Sake shiga don sarrafa izini.",
     "countries": "Rajistar da aka tabbatar a kowace ƙasa",
-    "unknown": "Ba a sani ba"
+    "unknown": "Ba a sani ba",
+    "search": "Nema da lambar gayyata ko imel",
+    "noResults": "Ba a sami mai gayyata da ya dace ba",
+    "rank": "Matsayi"
   },
   "yo": {
     "all": "Gbogbo ìkésíni láti ọ̀dọ̀ àwọn ọmọ ẹgbẹ́",
@@ -1387,7 +1540,7 @@
     "level": "Ìpele àṣẹ ìwọlé",
     "grant": "Fún ní àṣẹ ìwọlé",
     "remove": "Gba àṣẹ ìwọlé padà",
-    "rules": "Àwọn alábòójútó àkóónú rí àpapọ̀ iye. Àwọn alábòójútó tún rí àwọn ìròyìn tí a fi apá kan àwọn àlàyé wọn pamọ́. Ẹni tó ni àkọọ́lẹ̀ nìkan ló lè ṣàkóso àṣẹ ìwọlé.",
+    "rules": "Àwọn alábòójútó àkóónú rí àpapọ̀ iye nìkan. Àwọn alábòójútó lè rí ẹ̀kúnrẹ́rẹ́ àdírẹ́sì ímeèlì àwọn tó fi ìkésíni ránṣẹ́, kí wọ́n sì ṣàkóso àṣẹ ìwọlé. Ẹni tó ni àkọọ́lẹ̀ nìkan ló lè yọ àwọn alábòójútó kúrò.",
     "note": "Lo àkọọ́lẹ̀ @startupbot.ai tí a ti fìdí rẹ̀ múlẹ̀ tí ó sì ní ohun èlò ìmúdájú ìdánimọ̀. Tí o bá sọ 2FA di dandan, ètò náà yóò mú ọmọ ẹgbẹ́ náà jáde kúrò nínú àkọọ́lẹ̀ rẹ̀. 2FA ṣì jẹ́ dandan lẹ́yìn tí o bá gba àṣẹ ìwọlé padà.",
     "check": "Ṣàyẹ̀wò àdírẹ́sì ímeèlì, ohun èlò ìmúdájú ìdánimọ̀ àti àṣẹ ìwọlé tó wà, lẹ́yìn náà ṣí pánẹ́ẹ̀lì yìí lẹ́ẹ̀kan sí i.",
     "api": "API àjọ",
@@ -1401,7 +1554,10 @@
     "confirm": "Ṣé o fẹ́ fagilé kọ́kọ́rọ́ yìí? Àwọn ohun èlò tí a so pọ̀ yóò pàdánù àṣẹ ìwọlé.",
     "again": "Wọlé lẹ́ẹ̀kan sí i láti ṣàkóso àṣẹ ìwọlé.",
     "countries": "Àwọn ìforúkọsílẹ̀ tí a ti fìdí wọn múlẹ̀ ní orílẹ̀-èdè kọ̀ọ̀kan",
-    "unknown": "A kò mọ̀"
+    "unknown": "A kò mọ̀",
+    "search": "Ṣàwárí pẹ̀lú kóòdù tàbí ímeèlì",
+    "noResults": "Kò sí ẹni tó fi ìkésíni ránṣẹ́ tó bá ìṣàwárí mu",
+    "rank": "Ipò"
   },
   "ig": {
     "all": "Òkù niile ndị otu kpọrọ",
@@ -1414,7 +1570,7 @@
     "level": "Ọkwa ikike",
     "grant": "Nye ikike",
     "remove": "Wepụ ikike",
-    "rules": "Ndị nlekọta na-ahụ ngụkọta ọnụ ọgụgụ. Ndị nchịkwa na-ahụkwa akụkọ e zoro akụkụ ụfọdụ nke ozi dị na ha. Naanị onye nwe akaụntụ nwere ike ijikwa ikike.",
+    "rules": "Ndị nlekọta na-ahụ naanị ngụkọta ọnụ ọgụgụ. Ndị nchịkwa nwere ike ịhụ adreesị ozi-e zuru ezu nke ndị kpọrọ òkù ma jikwaa ikike. Naanị onye nwe akaụntụ nwere ike iwepụ ndị nchịkwa.",
     "note": "Jiri akaụntụ @startupbot.ai a kwadoro nke ejikọrọ na ngwa nkwenye njirimara. Ịmanye iji 2FA ga-eme ka usoro ahụ wepụta onye otu ahụ na akaụntụ ya. A ka ga-achọ 2FA ọbụlagodi mgbe ewepụchara ikike.",
     "check": "Lelee adreesị ozi ịntanetị, ngwa nkwenye njirimara na ikike dị ugbu a, wee mepee ngalaba a ọzọ.",
     "api": "API nke ụlọ ọrụ",
@@ -1428,7 +1584,10 @@
     "confirm": "Ị chọrọ ịkagbu igodo a? Ngwa ndị ejikọrọ ga-atụfu ikike ha.",
     "again": "Banye ọzọ ka ị nwee ike ijikwa ikike.",
     "countries": "Ndebanye aha a kwadoro na mba ọ bụla",
-    "unknown": "A maghị"
+    "unknown": "A maghị",
+    "search": "Chọọ site na koodu ma ọ bụ adreesị ozi-e",
+    "noResults": "Ọ dịghị onye kpọrọ òkù dabara na nchọ ahụ",
+    "rank": "Ọkwa"
   },
   "am": {
     "all": "ሁሉም አባላት የላኳቸው ግብዣዎች",
@@ -1441,7 +1600,7 @@
     "level": "የመዳረሻ ደረጃ",
     "grant": "መዳረሻ ይስጡ",
     "remove": "መዳረሻ ያስወግዱ",
-    "rules": "አወያዮች ድምር ቁጥሮችን ያያሉ። አስተዳዳሪዎች በተጨማሪ ከፊል መረጃቸው የተደበቀ ሪፖርቶችን ያያሉ። መዳረሻን ማስተዳደር የሚችለው ባለቤቱ ብቻ ነው።",
+    "rules": "አወያዮች የሚያዩት ድምር ቁጥሮችን ብቻ ነው። አስተዳዳሪዎች የጋባዦችን ሙሉ የኢሜይል አድራሻዎች ማየትና መዳረሻን ማስተዳደር ይችላሉ። አስተዳዳሪዎችን ማስወገድ የሚችለው ባለቤቱ ብቻ ነው።",
     "note": "የማንነት ማረጋገጫ መተግበሪያ የተያያዘበትን የተረጋገጠ የ@startupbot.ai መለያ ይጠቀሙ። 2FA ግዴታ ሲሆን አባሉ ከመለያው ይወጣል። መዳረሻው ከተወገደም በኋላ 2FA ግዴታ ሆኖ ይቀጥላል።",
     "check": "የኢሜይል አድራሻውን፣ የማንነት ማረጋገጫ መተግበሪያውንና ያለውን የመዳረሻ ፈቃድ ያረጋግጡ። ከዚያ ይህን ፓነል እንደገና ይክፈቱ።",
     "api": "የድርጅቱ API",
@@ -1455,7 +1614,10 @@
     "confirm": "ይህን ቁልፍ ማሰናከል ይፈልጋሉ? የተገናኙ መተግበሪያዎች መዳረሻቸውን ያጣሉ።",
     "again": "መዳረሻን ለማስተዳደር እንደገና ይግቡ።",
     "countries": "በአገር የተከፋፈሉ የተረጋገጡ ምዝገባዎች",
-    "unknown": "ያልታወቀ"
+    "unknown": "ያልታወቀ",
+    "search": "በኮድ ወይም በኢሜይል ይፈልጉ",
+    "noResults": "ከፍለጋው ጋር የሚዛመድ ጋባዥ አልተገኘም",
+    "rank": "ደረጃ"
   },
   "zu": {
     "all": "Zonke izimemo ezivela kumalungu",
@@ -1468,7 +1630,7 @@
     "level": "Izinga lokufinyelela",
     "grant": "Nikeza imvume yokufinyelela",
     "remove": "Susa imvume yokufinyelela",
-    "rules": "Abaqondisi bokuqukethwe babona izibalo ezihlanganisiwe. Abalawuli babona nemibiko efihlwe eminye imininingwane kuyo. Umnikazi kuphela ongaphatha izimvume zokufinyelela.",
+    "rules": "Abaqondisi bokuqukethwe babona izibalo ezihlanganisiwe kuphela. Abalawuli bangabona amakheli e-imeyili aphelele alabo abameme abanye futhi baphathe izimvume zokufinyelela. Umnikazi kuphela ongasusa abalawuli.",
     "note": "Sebenzisa i-akhawunti eqinisekisiwe ye-@startupbot.ai enohlelo lokusebenza lokuqinisekisa ubuwena. Uma wenza i-2FA ibe yimpoqo, isistimu izokhipha ilungu ku-akhawunti yalo. I-2FA ihlala iyimpoqo ngisho nangemva kokususwa kwemvume yokufinyelela.",
     "check": "Hlola ikheli le-imeyili, uhlelo lokusebenza lokuqinisekisa ubuwena nezimvume ezikhona, bese uphinda uvule leli phaneli.",
     "api": "I-API yenhlangano",
@@ -1482,7 +1644,10 @@
     "confirm": "Uyafuna ukuhoxisa lo khiye? Izinhlelo zokusebenza ezixhunyiwe zizolahlekelwa imvume yokufinyelela.",
     "again": "Ngena ngemvume futhi ukuze uphathe izimvume zokufinyelela.",
     "countries": "Ukubhalisa okuqinisekisiwe ngezwe ngalinye",
-    "unknown": "Akwaziwa"
+    "unknown": "Akwaziwa",
+    "search": "Sesha ngekhodi noma nge-imeyili",
+    "noResults": "Akekho ummemi ohambisana nosesho",
+    "rank": "Indawo"
   },
   "af": {
     "all": "Alle verwysings",
@@ -1495,7 +1660,7 @@
     "level": "Toegangsvlak",
     "grant": "Verleen toegang",
     "remove": "Verwyder toegang",
-    "rules": "Moderators sien die totale. Administrateurs sien ook verslae waarin sommige besonderhede versteek is. Slegs die eienaar kan toegang bestuur.",
+    "rules": "Moderators sien net die totale. Administrateurs kan verwysers se volledige e-posadresse sien en toegang bestuur. Slegs die eienaar kan administrateurs verwyder.",
     "note": "Gebruik ’n geverifieerde @startupbot.ai-rekening met ’n stawingsprogram. Wanneer jy 2FA verpligtend maak, word die lid afgemeld. Selfs nadat toegang verwyder is, bly 2FA verpligtend.",
     "check": "Kontroleer die e-posadres, stawingsprogram en bestaande toegangsregte en maak dan hierdie paneel weer oop.",
     "api": "Organisasie se API",
@@ -1509,7 +1674,10 @@
     "confirm": "Wil jy hierdie sleutel herroep? Gekoppelde programme sal toegang verloor.",
     "again": "Meld weer aan om toegang te bestuur.",
     "countries": "Geverifieerde registrasies per land",
-    "unknown": "Onbekend"
+    "unknown": "Onbekend",
+    "search": "Soek volgens kode of e-posadres",
+    "noResults": "Geen verwysers pas by die soektog nie",
+    "rank": "Rang"
   },
   "so": {
     "all": "Dhammaan casuumadaha xubnuhu direen",
@@ -1522,7 +1690,7 @@
     "level": "Heerka gelitaanka",
     "grant": "Sii rukhsad gelitaan",
     "remove": "Ka qaad rukhsadda gelitaanka",
-    "rules": "Kormeerayaashu waxay arkaan wadarta tirooyinka. Maamulayaashu waxay sidoo kale arkaan warbixinno xogtooda qayb ahaan la qariyey. Milkiilaha keliya ayaa maamuli kara rukhsadaha gelitaanka.",
+    "rules": "Kormeerayaashu waxay arkaan oo keliya wadarta tirooyinka. Maamulayaashu waxay arki karaan cinwaannada iimaylka oo buuxa ee dadka martiqaadka diray, waxayna maamuli karaan rukhsadaha gelitaanka. Milkiilaha keliya ayaa ka saari kara maamulayaasha.",
     "note": "Isticmaal akoon @startupbot.ai oo la xaqiijiyey oo ku xiran abka xaqiijinta aqoonsiga. Marka 2FA qasab laga dhigo, xubinta ayaa si toos ah looga saarayaa akoonkeeda. 2FA weli waa qasab xitaa marka rukhsadda gelitaanka laga qaado.",
     "check": "Hubi cinwaanka iimaylka, abka xaqiijinta aqoonsiga iyo rukhsadaha hadda jira, dabadeed dib u fur qaybtan.",
     "api": "API-ga ururka",
@@ -1536,7 +1704,10 @@
     "confirm": "Ma doonaysaa inaad laasho furahan? Ababka ku xiran ayaa lumin doona rukhsadda gelitaanka.",
     "again": "Mar kale gal si aad u maamusho rukhsadaha gelitaanka.",
     "countries": "Isdiiwaangelinta la xaqiijiyey ee dal kasta",
-    "unknown": "Lama yaqaan"
+    "unknown": "Lama yaqaan",
+    "search": "Ku raadi koodh ama iimayl",
+    "noResults": "Lama helin cid martiqaadday oo ku habboon raadinta",
+    "rank": "Kaalinta"
   },
   "rw": {
     "all": "Ubutumire bwose bwatanzwe n’abanyamuryango",
@@ -1549,7 +1720,7 @@
     "level": "Urwego rw'uburenganzira",
     "grant": "Tanga uburenganzira",
     "remove": "Kuraho uburenganzira",
-    "rules": "Abagenzuzi babona imibare rusange. Abayobozi babona na raporo zirimo amakuru amwe ahishwe. Nyirubwite ni we wenyine ushobora gucunga uburenganzira.",
+    "rules": "Abagenzuzi babona imibare rusange gusa. Abayobozi bashobora kubona aderesi zuzuye za imeyili z’abatumiye abandi no gucunga uburenganzira bwo kwinjira. Nyirubwite ni we wenyine ushobora gukuraho abayobozi.",
     "note": "Koresha konti ya @startupbot.ai yemejwe kandi ihujwe na porogaramu igenzura umwirondoro. Iyo 2FA ibaye itegeko, sisitemu isohora umunyamuryango muri konti ye. Na nyuma yo gukuraho uburenganzira, 2FA ikomeza kuba itegeko.",
     "check": "Genzura aderesi ya imeyili, porogaramu igenzura umwirondoro n'uburenganzira busanzweho, hanyuma wongere ufungure iki gice.",
     "api": "API y'umuryango",
@@ -1563,7 +1734,10 @@
     "confirm": "Urashaka gutesha uru rufunguzo agaciro? Porogaramu zihujwe na rwo zizatakaza uburenganzira.",
     "again": "Ongera winjire kugira ngo ucunge uburenganzira.",
     "countries": "Umubare w’abiyandikishije bemejwe muri buri gihugu",
-    "unknown": "Ntikizwi"
+    "unknown": "Ntikizwi",
+    "search": "Shakisha ukoresheje kode cyangwa imeyili",
+    "noResults": "Nta watumiye abandi uhuye n’ibyo washakishije",
+    "rank": "Umwanya"
   },
   "om": {
     "all": "Afeerraa miseensonni ergan hunda",
@@ -1576,7 +1750,7 @@
     "level": "Sadarkaa hayyamaa",
     "grant": "Hayyama kenni",
     "remove": "Hayyama haqi",
-    "rules": "To'attoonni ida'ama lakkoofsotaa argu. Bulchitoonni gabaasota odeeffannoon isaanii gartokkoon dhokates ni argu. Hayyama bulchuu kan danda'u abbaa herregaa qofa.",
+    "rules": "To'attoonni ida'ama lakkoofsotaa qofa argu. Bulchitoonni teessoo imeelii guutuu namoota affeerraa ergan ilaaluu fi hayyama bulchuu danda'u. Bulchitoota haquu kan danda'u abbaa herregaa qofa.",
     "note": "Herrega @startupbot.ai mirkanaa'ee fi appii eenyummaa mirkaneessu waliin walqabate fayyadami. Yeroo 2FA dirqama ta'u, sirnichi miseensicha herrega isaa keessaa baasa. Hayyamni erga haqamee boodas 2FA dirqama ta'ee itti fufa.",
     "check": "Teessoo imeelii, appii eenyummaa mirkaneessuu fi hayyama amma jiru sakatta'i, achiis gabatee kana irra deebi'ii bani.",
     "api": "API dhaabbataa",
@@ -1590,7 +1764,10 @@
     "confirm": "Furtuu kana hojii ala gochuu barbaaddaa? Appiiwwan walqabatan hayyama isaanii ni dhabu.",
     "again": "Hayyama bulchuuf irra deebi'ii seeni.",
     "countries": "Galmeewwan mirkanaa’an akka biyyaatti",
-    "unknown": "Hin beekamu"
+    "unknown": "Hin beekamu",
+    "search": "Koodii ykn imeeliin barbaadi",
+    "noResults": "Namni affeere kan barbaacha kanaan wal simu hin argamne",
+    "rank": "Sadarkaa"
   },
   "kk": {
     "all": "Барлық рефералдар",
@@ -1603,7 +1780,7 @@
     "level": "Рұқсат деңгейі",
     "grant": "Рұқсат беру",
     "remove": "Рұқсатты алып тастау",
-    "rules": "Модераторлар жиынтық көрсеткіштерді көреді. Әкімшілер деректері ішінара жасырылған есептерді де көреді. Рұқсаттарды тек иесі басқара алады.",
+    "rules": "Модераторлар тек жиынтық көрсеткіштерді көреді. Әкімшілер шақыру жібергендердің толық электрондық пошта мекенжайларын көріп, рұқсаттарды басқара алады. Әкімшілерді тек иесі алып тастай алады.",
     "note": "Жеке басты растау қолданбасы қосылған, расталған @startupbot.ai есептік жазбасын пайдаланыңыз. 2FA міндетті болғанда, жүйе топ мүшесін есептік жазбасынан шығарады. Рұқсатты алып тастағаннан кейін де 2FA міндетті болып қалады.",
     "check": "Электрондық пошта мекенжайын, жеке басты растау қолданбасын және қолданыстағы рұқсаттарды тексеріп, осы панельді қайта ашыңыз.",
     "api": "Ұйымның API интерфейсі",
@@ -1617,7 +1794,10 @@
     "confirm": "Бұл кілтті жарамсыз етесіз бе? Қосылған қолданбалар кіру құқығынан айырылады.",
     "again": "Рұқсаттарды басқару үшін жүйеге қайта кіріңіз.",
     "countries": "Елдер бойынша расталған тіркелулер",
-    "unknown": "Белгісіз"
+    "unknown": "Белгісіз",
+    "search": "Код немесе электрондық пошта бойынша іздеу",
+    "noResults": "Сәйкес шақырушы табылмады",
+    "rank": "Орын"
   },
   "uz": {
     "all": "Barcha referallar",
@@ -1630,7 +1810,7 @@
     "level": "Ruxsat darajasi",
     "grant": "Ruxsat berish",
     "remove": "Ruxsatni olib tashlash",
-    "rules": "Moderatorlar umumiy sonlarni koʻradi. Administratorlar maʼlumotlari qisman yashirilgan hisobotlarni ham koʻradi. Ruxsatlarni faqat egasi boshqara oladi.",
+    "rules": "Moderatorlar faqat umumiy sonlarni koʻradi. Administratorlar taklif yuborganlarning toʻliq elektron pochta manzillarini koʻrishi va ruxsatlarni boshqarishi mumkin. Administratorlarni faqat egasi olib tashlashi mumkin.",
     "note": "Shaxsni tasdiqlash ilovasiga ulangan, tasdiqlangan @startupbot.ai hisobidan foydalaning. 2FA majburiy qilinganda jamoa aʼzosi avtomatik ravishda tizimdan chiqariladi. Ruxsat olib tashlanganidan keyin ham 2FA majburiy boʻlib qoladi.",
     "check": "Elektron pochta manzili, shaxsni tasdiqlash ilovasi va mavjud ruxsatlarni tekshiring, soʻng bu panelni qayta oching.",
     "api": "Tashkilot API interfeysi",
@@ -1644,7 +1824,10 @@
     "confirm": "Bu kalit bekor qilinsinmi? Ulangan ilovalar kirish huquqidan mahrum boʻladi.",
     "again": "Ruxsatlarni boshqarish uchun tizimga qayta kiring.",
     "countries": "Mamlakatlar boʻyicha tasdiqlangan roʻyxatdan oʻtishlar",
-    "unknown": "Nomaʼlum"
+    "unknown": "Nomaʼlum",
+    "search": "Kod yoki e-pochta orqali qidirish",
+    "noResults": "Mos taklif qiluvchilar topilmadi",
+    "rank": "Oʻrin"
   },
   "az": {
     "all": "Bütün referallar",
@@ -1657,7 +1840,7 @@
     "level": "Giriş səviyyəsi",
     "grant": "Giriş icazəsi ver",
     "remove": "Giriş icazəsini ləğv et",
-    "rules": "Moderatorlar ümumi göstəriciləri görür. İnzibatçılar məlumatları qismən gizlədilmiş hesabatları da görür. Giriş icazələrini yalnız sahib idarə edə bilər.",
+    "rules": "Moderatorlar yalnız ümumi göstəriciləri görür. İnzibatçılar dəvət göndərənlərin tam e-poçt ünvanlarını görə və giriş icazələrini idarə edə bilərlər. Yalnız sahib inzibatçıların giriş icazəsini ləğv edə bilər.",
     "note": "Kimlik doğrulama tətbiqinə qoşulmuş, təsdiqlənmiş @startupbot.ai hesabından istifadə edin. 2FA məcburi edildikdə komanda üzvünün sessiyası başa çatır. Giriş icazəsi ləğv edildikdən sonra da 2FA məcburi olaraq qalır.",
     "check": "E-poçt ünvanını, kimlik doğrulama tətbiqini və mövcud giriş icazələrini yoxlayın, sonra bu paneli yenidən açın.",
     "api": "Təşkilatın API-si",
@@ -1671,7 +1854,10 @@
     "confirm": "Bu açar ləğv edilsin? Qoşulmuş tətbiqlər giriş hüququnu itirəcək.",
     "again": "Giriş icazələrini idarə etmək üçün yenidən daxil olun.",
     "countries": "Ölkələr üzrə təsdiqlənmiş qeydiyyatlar",
-    "unknown": "Naməlum"
+    "unknown": "Naməlum",
+    "search": "Kod və ya e-poçtla axtar",
+    "noResults": "Uyğun dəvət edən şəxs tapılmadı",
+    "rank": "Yer"
   },
   "ka": {
     "all": "ყველა რეფერალი",
@@ -1684,7 +1870,7 @@
     "level": "წვდომის დონე",
     "grant": "წვდომის მინიჭება",
     "remove": "წვდომის გაუქმება",
-    "rules": "მოდერატორები ხედავენ ჯამურ მაჩვენებლებს. ადმინისტრატორები ხედავენ იმ ანგარიშებსაც, რომლებშიც მონაცემების ნაწილი დაფარულია. წვდომის მართვა მხოლოდ მფლობელს შეუძლია.",
+    "rules": "მოდერატორები მხოლოდ ჯამურ მაჩვენებლებს ხედავენ. ადმინისტრატორებს შეუძლიათ ნახონ მომწვევების ელფოსტის სრული მისამართები და მართონ წვდომა. მხოლოდ მფლობელს შეუძლია ადმინისტრატორებს წვდომა გაუუქმოს.",
     "note": "გამოიყენეთ დადასტურებული @startupbot.ai ანგარიში, რომელსაც უკავშირდება ავთენტიფიკაციის აპი. როცა 2FA სავალდებულო გახდება, სისტემა გუნდის წევრს ანგარიშიდან გამოიყვანს. წვდომის გაუქმების შემდეგაც 2FA სავალდებულო დარჩება.",
     "check": "შეამოწმეთ ელფოსტის მისამართი, ავთენტიფიკაციის აპი და არსებული წვდომის უფლებები, შემდეგ ხელახლა გახსენით ეს პანელი.",
     "api": "ორგანიზაციის API",
@@ -1698,7 +1884,10 @@
     "confirm": "გსურთ ამ გასაღების გაუქმება? დაკავშირებული აპები წვდომას დაკარგავენ.",
     "again": "წვდომის სამართავად ხელახლა შედით ანგარიშში.",
     "countries": "დადასტურებული რეგისტრაციები ქვეყნების მიხედვით",
-    "unknown": "უცნობია"
+    "unknown": "უცნობია",
+    "search": "ძიება კოდით ან ელფოსტით",
+    "noResults": "შესაბამისი მომწვევი ვერ მოიძებნა",
+    "rank": "ადგილი"
   },
   "hy": {
     "all": "Բոլոր ուղղորդումները",
@@ -1711,7 +1900,7 @@
     "level": "Մուտքի մակարդակ",
     "grant": "Տրամադրել մուտքի իրավունք",
     "remove": "Հետ կանչել մուտքի իրավունքը",
-    "rules": "Մոդերատորները տեսնում են ամփոփ թվերը։ Ադմինիստրատորները տեսնում են նաև հաշվետվությունները, որոնցում տվյալների մի մասը թաքցված է։ Մուտքի իրավունքները կարող է կառավարել միայն սեփականատերը։",
+    "rules": "Մոդերատորները տեսնում են միայն ամփոփ թվերը։ Ադմինիստրատորները կարող են տեսնել հրավիրողների էլեկտրոնային փոստի ամբողջական հասցեները և կառավարել մուտքի իրավունքները։ Միայն սեփականատերը կարող է հեռացնել ադմինիստրատորներին։",
     "note": "Օգտագործեք հաստատված @startupbot.ai հաշիվ, որին կցված է ինքնությունը հաստատող հավելված։ Երբ 2FA-ն դառնում է պարտադիր, համակարգն ավարտում է թիմի անդամի աշխատաշրջանը։ Մուտքի իրավունքը հետ կանչելուց հետո էլ 2FA-ն մնում է պարտադիր։",
     "check": "Ստուգեք էլ․ հասցեն, ինքնությունը հաստատող հավելվածը և մուտքի գործող իրավունքները, ապա կրկին բացեք այս վահանակը։",
     "api": "Կազմակերպության API",
@@ -1725,7 +1914,10 @@
     "confirm": "Հե՞տ կանչել այս բանալին։ Կապակցված հավելվածները կկորցնեն մուտքի իրավունքը։",
     "again": "Մուտքի իրավունքները կառավարելու համար կրկին մուտք գործեք։",
     "countries": "Հաստատված գրանցումներն ըստ երկրների",
-    "unknown": "Անհայտ"
+    "unknown": "Անհայտ",
+    "search": "Որոնել կոդով կամ էլ․ հասցեով",
+    "noResults": "Համապատասխան հրավիրողներ չեն գտնվել",
+    "rank": "Տեղ"
   },
   "mn": {
     "all": "Хэрэглэгчдийн илгээсэн бүх урилга",
@@ -1738,7 +1930,7 @@
     "level": "Хандалтын түвшин",
     "grant": "Хандах эрх олгох",
     "remove": "Хандах эрх цуцлах",
-    "rules": "Модераторууд нийт тоон үзүүлэлтийг харна. Админууд мөн мэдээллийн зарим хэсгийг нуусан тайланг харна. Зөвхөн эзэмшигч хандалтын эрхийг удирдаж болно.",
+    "rules": "Модераторууд зөвхөн нийт тоон үзүүлэлтийг харна. Админууд урилга илгээсэн хүмүүсийн имэйл хаягийг бүтнээр нь харж, хандалтын эрхийг удирдах боломжтой. Зөвхөн эзэмшигч админыг хасах боломжтой.",
     "note": "Баталгаажуулагч апптай холбосон, баталгаажсан @startupbot.ai бүртгэл ашиглана уу. 2FA-г заавал ашиглахаар тохируулахад систем тухайн гишүүнийг бүртгэлээс нь гаргана. Хандах эрхийг цуцалсан ч 2FA ашиглах шаардлага хэвээр үлдэнэ.",
     "check": "Имэйл хаяг, баталгаажуулагч апп болон одоогийн хандалтын эрхийг шалгаад энэ самбарыг дахин нээнэ үү.",
     "api": "Байгууллагын API",
@@ -1752,7 +1944,10 @@
     "confirm": "Энэ түлхүүрийг хүчингүй болгох уу? Холбогдсон аппууд хандах эрхгүй болно.",
     "again": "Хандалтын эрхийг удирдахын тулд дахин нэвтэрнэ үү.",
     "countries": "Улс бүрийн баталгаажсан бүртгэлийн тоо",
-    "unknown": "Тодорхойгүй"
+    "unknown": "Тодорхойгүй",
+    "search": "Код эсвэл имэйлээр хайх",
+    "noResults": "Хайлтад тохирох урилга илгээгч олдсонгүй",
+    "rank": "Байр"
   },
   "kn": {
     "all": "ಎಲ್ಲ ರೆಫರಲ್‌ಗಳು",
@@ -1765,7 +1960,7 @@
     "level": "ಪ್ರವೇಶ ಮಟ್ಟ",
     "grant": "ಪ್ರವೇಶ ನೀಡಿ",
     "remove": "ಪ್ರವೇಶ ತೆಗೆದುಹಾಕಿ",
-    "rules": "ಮಾಡರೇಟರ್‌ಗಳಿಗೆ ಒಟ್ಟು ಸಂಖ್ಯೆಗಳು ಕಾಣಿಸುತ್ತವೆ. ನಿರ್ವಾಹಕರಿಗೆ ಕೆಲವು ವಿವರಗಳನ್ನು ಮರೆಮಾಡಿರುವ ವರದಿಗಳೂ ಕಾಣಿಸುತ್ತವೆ. ಮಾಲೀಕರು ಮಾತ್ರ ಪ್ರವೇಶ ಹಕ್ಕುಗಳನ್ನು ನಿರ್ವಹಿಸಬಹುದು.",
+    "rules": "ಮಾಡರೇಟರ್‌ಗಳಿಗೆ ಒಟ್ಟು ಸಂಖ್ಯೆಗಳು ಮಾತ್ರ ಕಾಣಿಸುತ್ತವೆ. ನಿರ್ವಾಹಕರು ಆಹ್ವಾನಿಸಿದವರ ಪೂರ್ಣ ಇಮೇಲ್ ವಿಳಾಸಗಳನ್ನು ನೋಡಬಹುದು ಮತ್ತು ಪ್ರವೇಶ ಹಕ್ಕುಗಳನ್ನು ನಿರ್ವಹಿಸಬಹುದು. ಮಾಲೀಕರು ಮಾತ್ರ ನಿರ್ವಾಹಕರನ್ನು ತೆಗೆದುಹಾಕಬಹುದು.",
     "note": "ದೃಢೀಕರಣ ಆ್ಯಪ್‌ಗೆ ಲಿಂಕ್ ಮಾಡಿರುವ, ಪರಿಶೀಲಿಸಿದ @startupbot.ai ಖಾತೆಯನ್ನು ಬಳಸಿ. 2FA ಕಡ್ಡಾಯಗೊಳಿಸಿದಾಗ ಸದಸ್ಯರು ಖಾತೆಯಿಂದ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸೈನ್ ಔಟ್ ಆಗುತ್ತಾರೆ. ಪ್ರವೇಶ ತೆಗೆದುಹಾಕಿದ ನಂತರವೂ 2FA ಕಡ್ಡಾಯವಾಗಿರುತ್ತದೆ.",
     "check": "ಇಮೇಲ್ ವಿಳಾಸ, ದೃಢೀಕರಣ ಆ್ಯಪ್ ಮತ್ತು ಈಗಿರುವ ಪ್ರವೇಶ ಹಕ್ಕುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಈ ಫಲಕವನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ.",
     "api": "ಸಂಸ್ಥೆಯ API",
@@ -1779,7 +1974,10 @@
     "confirm": "ಈ ಕೀಯನ್ನು ಹಿಂಪಡೆಯಬೇಕೇ? ಸಂಪರ್ಕಿತ ಆ್ಯಪ್‌ಗಳು ಪ್ರವೇಶ ಕಳೆದುಕೊಳ್ಳುತ್ತವೆ.",
     "again": "ಪ್ರವೇಶ ಹಕ್ಕುಗಳನ್ನು ನಿರ್ವಹಿಸಲು ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
     "countries": "ದೇಶವಾರು ಪರಿಶೀಲಿಸಿದ ನೋಂದಣಿಗಳು",
-    "unknown": "ತಿಳಿದಿಲ್ಲ"
+    "unknown": "ತಿಳಿದಿಲ್ಲ",
+    "search": "ಕೋಡ್ ಅಥವಾ ಇಮೇಲ್ ಮೂಲಕ ಹುಡುಕಿ",
+    "noResults": "ಹೊಂದುವ ಆಹ್ವಾನಕರು ಕಂಡುಬಂದಿಲ್ಲ",
+    "rank": "ಸ್ಥಾನ"
   },
   "ml": {
     "all": "എല്ലാ റഫറലുകളും",
@@ -1792,7 +1990,7 @@
     "level": "ആക്‌സസ് നില",
     "grant": "ആക്‌സസ് നൽകുക",
     "remove": "ആക്‌സസ് നീക്കുക",
-    "rules": "മോഡറേറ്റർമാർക്ക് ആകെ കണക്കുകൾ കാണാം. അഡ്‌മിൻമാർക്ക് ചില വിവരങ്ങൾ മറച്ച റിപ്പോർട്ടുകളും കാണാം. ഉടമയ്ക്ക് മാത്രമേ ആക്‌സസ് നിയന്ത്രിക്കാനാകൂ.",
+    "rules": "മോഡറേറ്റർമാർക്ക് ആകെ കണക്കുകൾ മാത്രമേ കാണാനാകൂ. അഡ്‌മിൻമാർക്ക് ക്ഷണിച്ചവരുടെ പൂർണമായ ഇമെയിൽ വിലാസങ്ങൾ കാണാനും ആക്‌സസ് നിയന്ത്രിക്കാനും കഴിയും. ഉടമയ്ക്ക് മാത്രമേ അഡ്‌മിൻമാരെ നീക്കം ചെയ്യാനാകൂ.",
     "note": "ഓതന്റിക്കേറ്റർ ആപ്പുമായി ബന്ധിപ്പിച്ച, സ്ഥിരീകരിച്ച @startupbot.ai അക്കൗണ്ട് ഉപയോഗിക്കുക. 2FA നിർബന്ധമാക്കുമ്പോൾ അംഗം അക്കൗണ്ടിൽ നിന്ന് സ്വയമേവ സൈൻ ഔട്ടാകും. ആക്‌സസ് നീക്കിയാലും 2FA നിർബന്ധമായി തുടരും.",
     "check": "ഇമെയിൽ വിലാസം, ഓതന്റിക്കേറ്റർ ആപ്പ്, നിലവിലെ ആക്‌സസ് അനുമതികൾ എന്നിവ പരിശോധിച്ച ശേഷം ഈ പാനൽ വീണ്ടും തുറക്കുക.",
     "api": "സ്ഥാപനത്തിന്റെ API",
@@ -1806,7 +2004,10 @@
     "confirm": "ഈ കീ അസാധുവാക്കണോ? ബന്ധിപ്പിച്ച ആപ്പുകൾക്ക് ആക്‌സസ് നഷ്ടമാകും.",
     "again": "ആക്‌സസ് നിയന്ത്രിക്കാൻ വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.",
     "countries": "രാജ്യം തിരിച്ചുള്ള സ്ഥിരീകരിച്ച രജിസ്ട്രേഷനുകൾ",
-    "unknown": "അജ്ഞാതം"
+    "unknown": "അജ്ഞാതം",
+    "search": "കോഡോ ഇമെയിലോ ഉപയോഗിച്ച് തിരയുക",
+    "noResults": "ക്ഷണിച്ചവരിൽ ആരും തിരച്ചിലുമായി പൊരുത്തപ്പെടുന്നില്ല",
+    "rank": "സ്ഥാനം"
   },
   "ca": {
     "all": "Totes les recomanacions",
@@ -1819,7 +2020,7 @@
     "level": "Nivell d’accés",
     "grant": "Concedeix accés",
     "remove": "Retira l’accés",
-    "rules": "Els moderadors veuen les xifres totals. Els administradors també veuen informes amb dades parcialment ocultes. Només el propietari pot gestionar l’accés.",
+    "rules": "Els moderadors només veuen les xifres totals. Els administradors poden veure les adreces de correu electrònic completes de les persones que han enviat invitacions i gestionar l’accés. Només el propietari pot retirar l’accés als administradors.",
     "note": "Fes servir un compte verificat del domini @startupbot.ai amb una aplicació d’autenticació. Si fas obligatòria l’autenticació de dos factors (2FA), es tancarà la sessió del membre. Encara que li retiris l’accés, la 2FA continuarà sent obligatòria.",
     "check": "Comprova l’adreça electrònica, l’aplicació d’autenticació i els permisos d’accés actuals. Després, torna a obrir aquest tauler.",
     "api": "API de l’organització",
@@ -1833,7 +2034,10 @@
     "confirm": "Vols revocar aquesta clau? Les aplicacions connectades perdran l’accés.",
     "again": "Torna a iniciar la sessió per gestionar l’accés.",
     "countries": "Registres verificats per país",
-    "unknown": "Desconegut"
+    "unknown": "Desconegut",
+    "search": "Cerca per codi o correu electrònic",
+    "noResults": "Cap coincidència entre els remitents d’invitacions",
+    "rank": "Posició"
   },
   "ps": {
     "all": "ټولې معرفۍ",
@@ -1846,7 +2050,7 @@
     "level": "د لاسرسي کچه",
     "grant": "لاسرسی ورکړئ",
     "remove": "لاسرسی لرې کړئ",
-    "rules": "څارونکي ټولیزې شمېرې ویني. پازوالان هغه راپورونه هم ویني چې ځینې معلومات یې پټ شوي دي. یوازې خاوند د لاسرسي واکونه اداره کولی شي.",
+    "rules": "څارونکي یوازې ټولیزې شمېرې ویني. پازوالان د بلونکو بشپړې برېښنالیک پتې لیدلی شي او د لاسرسي واکونه اداره کولی شي. یوازې خاوند پازوالان لرې کولی شي.",
     "note": "د @startupbot.ai یو تایید شوی حساب وکاروئ چې د هویت تاییدولو له اپلېکېشن سره تړلی وي. کله چې 2FA لازمي شي، سیسټم غړی له خپل حساب څخه وباسي. د لاسرسي له لرې کولو وروسته هم 2FA لازمي پاتې کېږي.",
     "check": "د برېښنالیک پته، د هویت تاییدولو اپلېکېشن او د لاسرسي اوسني واکونه وګورئ، بیا دا پینل بېرته پرانیزئ.",
     "api": "د ادارې API",
@@ -1860,6 +2064,9 @@
     "confirm": "دا کیلي لغوه کوئ؟ تړلي اپلېکېشنونه به خپل لاسرسی له لاسه ورکړي.",
     "again": "د لاسرسي د واکونو د ادارې لپاره بیا ننوځئ.",
     "countries": "د هېواد له مخې تایید شوې نوم‌لیکنې",
-    "unknown": "نامعلوم"
+    "unknown": "نامعلوم",
+    "search": "د کوډ یا برېښنالیک له مخې ولټوئ",
+    "noResults": "هېڅ سمون لرونکی بلونکی ونه موندل شو",
+    "rank": "ځای"
   }
 }

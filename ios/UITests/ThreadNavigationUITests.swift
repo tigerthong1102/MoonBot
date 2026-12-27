@@ -38,6 +38,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].exists)
         recordScreenshot("Quick switch in the Bots header", in: app)
         shortcut.tap()
+        XCTAssertTrue(app.buttons["review-shelf"].waitForExistence(timeout: 5))
         if app.buttons["switch.more"].waitForExistence(timeout: 2) { app.buttons["switch.more"].tap() }
         let favorite = app.buttons["switch.star.preview-icloud"]
         XCTAssertTrue(favorite.waitForExistence(timeout: 5))
@@ -435,6 +436,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(welcome.waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Ken"].exists)
         XCTAssertTrue(app.staticTexts["Build your team of AI Agents"].exists)
+        XCTAssertFalse(app.buttons["review-shelf"].exists)
         XCTAssertFalse(app.staticTexts["StartupBot"].exists)
         XCTAssertFalse(app.buttons["home-thread.fixture-chief"].exists)
         let input = app.textFields["home-chat-input"]

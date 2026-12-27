@@ -385,13 +385,7 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                VStack(alignment: .leading, spacing: 0) {
-                    if (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) && session.status != .unauthorized {
-                        ReviewShelfButton(connectionID: connection.id) { path.append($0) }
-                            .id(session.clientRevision)
-                    }
-                    HomeChats(store: ThreadShortcuts(connection), activity: activity)
-                }
+                HomeChats(store: ThreadShortcuts(connection), activity: activity)
             } else {
                 GeometryReader { geometry in
                     ScrollView {

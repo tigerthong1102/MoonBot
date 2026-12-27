@@ -13,7 +13,7 @@ export function isNonLocalFilePath(path: string): boolean {
     try {
       const url = new URL(path);
       return Boolean(url.hostname && url.hostname !== "localhost");
-    } catch { /* the file-link parser separately refuses malformed URLs */ }
+    } catch { /* Malformed URLs are not local file grants. */ }
   }
   return false;
 }

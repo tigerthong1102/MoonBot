@@ -1,4 +1,3 @@
-// A read-only provider health/usage cache projection for paired owners/admins.
 import type { LimitWindowUsage } from "../../shared/limit-reset.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -29,7 +28,7 @@ function timestamp(value: unknown, now: number): number | null {
 export function createProviderDiagnosticsRoutes(deps: DiagnosticDeps): RouteHandler {
   return async ({ auth, path, method, res, json }) => {
     if (path !== "/api/provider-diagnostics" || method !== "GET") return PASS;
-    // Default admin scope gates this path before the route. An unpaired loopback browser or service shell is not a phone.
+    // Neither an unpaired loopback browser nor a service shell has paired admin authority.
     if (!ownerOrAdmin(auth) || (auth.kind === "loopback" ? !auth.companionDevice : auth.via !== "bearer")) {
       return json(res, 403, { error: "forbidden" });
     }

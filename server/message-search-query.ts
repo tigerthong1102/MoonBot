@@ -38,8 +38,7 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   database.function("omb_search_lower", { deterministic: true }, (value) => typeof value === "string" ? value.toLowerCase() : null);
   const pattern = `%${needle.replace(/([\\%_])/g, "\\$1")}%`;
   const scope = threadId ? "thread_id = ? AND " : "";
-  // Filter on the same projection we display, before sorting and limiting results. Otherwise a
-  // query can discover a private URL or displace an unrelated, genuine match from the result set.
+  // A search match must not reveal a private URL absent from the displayed result.
   database.function("omb_page_title", { deterministic: true }, pageTranscriptTitle);
   const statement = database.prepare(
     // A separate scope prevents SQLite resolving the filter to the raw CJK index column messages.search_text.

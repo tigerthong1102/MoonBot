@@ -26,8 +26,7 @@ const request = z.object({
 }).strict();
 export type NativeFileCommentRequest = z.infer<typeof request>;
 
-// Pin the pairing before reading the request. The same device ID can be paired again
-// while we wait for the file snapshot or for the send sequencer.
+// The same device ID can be paired with a new credential during a file review.
 export function fileCommentPairing(device: string, closed: () => boolean): () => boolean {
   const identity = pairedTwinIdentities().get(device);
   return () => !!identity && !closed() && pairedTwinIdentities().get(device) === identity;
@@ -126,8 +125,7 @@ export async function nativeFileCommentSnapshot(body: NativeFileCommentRequest, 
     if (JSON.stringify(beforeRoots) !== JSON.stringify(afterRoots) ||
       JSON.stringify(beforeExcluded) !== JSON.stringify(afterExcluded) ||
       !afterRoots.some(root => root !== null && inside(root, file!.path)) || blocked(file.path, afterExcluded)) return false;
-    // An editor can replace the file while the old handle still yields the exact
-    // signed bytes. Resolve the original link again, including relative-root order.
+    // An open handle can still read the original bytes after the linked file has been replaced.
     const current = await openMessageFile(c.path, roots, NATIVE_FILE_COMMENT_MAX_BYTES);
     try {
       if (current.path !== file.path) return false;

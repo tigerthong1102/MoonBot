@@ -167,7 +167,7 @@ export async function nativeReadColdDatabase(folder: string, botId: string, requ
   let redeliver: ReturnType<typeof setInterval> | undefined;
   let interrupted = signal?.aborted === true;
   let result: NativeDataResult;
-  const interruptOnce = () => { try { connection?.interrupt(); } catch { /* The statement/close result decides whether the handle is held. */ } };
+  const interruptOnce = () => { try { connection?.interrupt(); } catch { /* An interrupt cannot prove that a native handle is safe to reuse. */ } };
   const interrupt = () => {
     interrupted = true;
     interruptOnce();

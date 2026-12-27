@@ -12,14 +12,13 @@ export function exportTranscriptMessage(message: Message, format: "json" | "mark
   if (!Object.hasOwn(message, "publishedPage")) return message;
   const { id, at, role, publishedPage: page } = message;
   const plain = pageTranscriptTitle(page?.title);
-  // GFM autolinks www and email even after Markdown escapes are resolved. A literal code span
-  // cannot contain links. Choose a longer delimiter than any run of backticks in the label.
+  // GFM autolinks www and email even after Markdown escapes are resolved.
   let title = plain;
   if (format === "markdown" && plain) {
     const fence = "`".repeat(1 + Math.max(0, ...(plain.match(/`+/g) ?? []).map((run) => run.length)));
     title = [fence, plain.replace(/[\r\n\t]+/g, " "), fence].join(" ");
   }
-  // Project the whole row. Never export a raw fallback, receipt or unexpected extra keys.
+  // Raw fallback text and extra receipt fields may contain private grants.
   const safe: Message = { id, at, role, kind: "text", text: title };
   if (role !== "bot" || (message.kind !== "text" && message.kind !== "app") || page?.state !== "live" ||
       (Object.hasOwn(page, "visibility") && page.visibility !== "public") ||

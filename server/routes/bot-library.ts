@@ -37,7 +37,6 @@ export function createBotLibraryRoutes(deps: BotLibraryRouteDeps): RouteHandler 
       return json(res, 200, collectBotFileInventory({ threadIds, ...(deps.rows ? { rows: deps.rows } : {}) }));
     }
     const folder = deps.folder ?? ((botId: string, threadId: string) => join(TASK_WORKSPACES_DIR, botId, threadId));
-    // Match the owner page route before sorting, deduplication and the per-library limit.
     // A visible source conversation alone does not grant access to its private publication.
     const pages = deps.pages();
     const visiblePages = ownerOrAdmin(auth) ? pages : pages.filter(page => page.visibility === undefined || page.visibility === "public");

@@ -184,11 +184,9 @@ export class LimitResetClock {
     return this.report().engines.find((candidate) => candidate.engine === engine);
   }
 
-  /** Measured windows only: report() can synthesize 100% for a refusal, not an upstream measurement.
-   * No refresh, release, automation, or credential reading takes place here. */
+  // Diagnostics must not read credentials or trigger provider activity.
   cachedDiagnosticUsage(engine: string, authority: { driverKind: string; notBefore: number } | null): { checkedAt: number; stale: boolean; windows: NonNullable<EngineLimit["windows"]> } | null {
     const reading = this.reading(engine), checkedAt = this.diagnosticFetchedAt.get(engine);
-    // A different driver or changed instance/config/sign-in may reuse an id. No old reading is attributed to that authority.
     const expectedDriver = authority?.driverKind === "claudeAgent" ? "claude" : authority?.driverKind === "codex" ? "codex"
       : authority?.driverKind === "opencodeGo" ? "opencode" : null;
     if (!authority || !Number.isFinite(authority.notBefore) || !reading || reading.driver !== expectedDriver ||

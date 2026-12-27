@@ -381,9 +381,6 @@ export const IMPORTED_CHANGED_WARNING = "its files changed after it was brought 
 
 export type ImportedSkillListing = SkillListing & { origin: "imported"; listed: boolean; file?: string; sourceGone: boolean };
 
-/** Bot Settings → Skills: every imported skill not shadowed by one of the bot's own or removed from it, with its switch
- * for this bot, the ones in its list (`about` is what the bot is for) first. An enabled one names its SKILL.md, so a
- * search finds it. */
 // Status reads must not probe original source paths.
 export function importedInstalledSkillFacts(botId: string, shadowed: ReadonlySet<string>): Array<{ name: string; enabled: boolean }> {
   const index = readImportedSkills(), choices = readChoices(botId), removed = new Set(readRemoved(botId));
@@ -393,6 +390,9 @@ export function importedInstalledSkillFacts(botId: string, shadowed: ReadonlySet
   });
 }
 
+/** Bot Settings → Skills: every imported skill not shadowed by one of the bot's own or removed from it, with its switch
+ * for this bot, the ones in its list (`about` is what the bot is for) first. An enabled one names its SKILL.md, so a
+ * search finds it. */
 export function importedSkillListings(botId: string, shadowed: ReadonlySet<string>, about = ""): ImportedSkillListing[] {
   const index = readImportedSkills();
   const choices = readChoices(botId);

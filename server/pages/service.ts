@@ -46,8 +46,7 @@ export function createPublishedPages(options: {
     ...(options.fetch ? { fetch: options.fetch } : {}) });
   const apps = options.apps;
   const pageRow = (threadId: string, messageId: string) => apps?.store.messagesFor(threadId).find((message) => message.id === messageId && message.kind === "app");
-  // A request-created private receipt omits the stable URL on the transcript. Keep it omitted on later
-  // normal owner-only patches; only the actual desktop renderer derives the authenticated owner route.
+  // A private publication URL must remain absent from the transcript after later edits.
   const forApp=(thread:string,message:string,card:PublishedPageCard):PublishedPageCard=>{
     const old=pageRow(thread,message)?.publishedPage;if(old?.visibility==="owner"&&!old.url&&card.visibility==="owner"){const {url:_url,...safe}=card;return safe;}return card;
   };

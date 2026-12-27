@@ -111,7 +111,7 @@ describe("native review UTF-16 snapshot contract", () => {
     writeFileSync(path, source);
     writeFileSync(next, source.replace("Last", "Next"));
     await changeAfterRead("replace.md", [workspace], () => {
-      // Windows cannot rename over an open destination. Move it aside first.
+      // Windows cannot rename over an open destination.
       if (process.platform === "win32") renameSync(path, join(workspace, "previous.md"));
       renameSync(next, path);
     });

@@ -35,7 +35,6 @@ export function createNativeSkillsSummaryRoutes(deps: NativeSkillsSummaryDeps): 
     if (!deps.localAvailable || auth.kind !== "loopback" || !auth.companionDevice || !auth.scopes.includes("admin") || !ownerOrAdmin(auth)) {
       return json(res, 403, { error: "Installed skills require a paired desktop" });
     }
-    // No thread, project, folder or capability parameters.
     if (url.search !== "") return json(res, 400, { error: "Choose one bot" });
     const bot = deps.store.bot(match[1]!);
     if (!bot || bot.hidden || bot.movedTo || !deps.visibleBot(auth, bot.id)) return json(res, 404, { error: "no such bot" });

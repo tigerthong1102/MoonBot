@@ -141,7 +141,6 @@ describe("nonlocal file refusal is terminal for public bot attachment APIs", () 
   const inbox = { taskWorkspaces: workspace, botId: "bot", threadId: "thread" };
   const denied = { status: 403, code: "nonlocal_file_path" };
 
-  // Unlike transcript links, bot attachment paths are literal filenames; percent escapes are not decoded.
   it.each(networkPaths.filter((path) => !path.startsWith("%")))("does not fall back for %s", async (path) => {
     const attached = vi.fn(() => []);
     const results: PromiseSettledResult<unknown>[] = [];

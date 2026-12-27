@@ -314,8 +314,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (answered === "refused") return json(res, 403, userError("serverError.chat.ownerOrAdmin"));
       const refused = directSendRefusal(bot.id, threadId);
       if (refused) return json(res, refused.status, refused.body);
-      // Check the original linked message and complete byte snapshot for every attempt, including exact retries.
-      // A changed file makes even a retry uncertain: do not acknowledge a different payload or send it.
+      // Even an exact retry cannot authorize a different file snapshot.
       if (nativeReview && !await deps.nativeFileCommentAllowed!(auth, bot.id, nativeReview)) {
         return json(res, 409, { error: "This file or conversation changed; open the linked file again." });
       }

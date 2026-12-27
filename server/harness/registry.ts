@@ -166,7 +166,7 @@ export class ProviderRegistry {
   /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
   private readsOf = new WeakMap<ProviderInstance, { snapshot: ProviderSnapshot; at: number; generation: number }>();
   private readonly diagnosticsReads = new WeakMap<ProviderInstance, { state: ProviderSnapshot["state"]; at: number; generation: number }>();
-  /** Any usage from before this instance/config/auth identity took effect is not a reading of the current provider. */
+  // Cached usage is private to the provider and authentication context that produced it.
   private readonly diagnosticUsageSince = new WeakMap<ProviderInstance, number>();
   private driversByKind: Map<string, AnyProviderDriver>;
   private readonly enginesBaseDir: string | undefined;
@@ -458,7 +458,7 @@ export class ProviderRegistry {
     return reading && reading.generation === this.snapshotGeneration ? { state: reading.state, checkedAt: reading.at } : null;
   }
 
-  /** Local authority fence, not a probe. A cached plan report predating this provider/config/sign-in change is unavailable. */
+  // Reports from a previous sign-in cannot authorize access to plan data.
   cachedDiagnosticUsageAuthority(instanceId: InstanceId): { driverKind: string; notBefore: number } | null {
     const instance = this.byId.get(instanceId)?.live;
     const since = instance && this.diagnosticUsageSince.get(instance);

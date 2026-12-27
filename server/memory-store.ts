@@ -189,7 +189,6 @@ function listMarkdown(dir: string, prefix: string): MemoryFileInfo[] {
   return files.sort((a, b) => b.modifiedAt - a.modifiedAt || a.name.localeCompare(b.name));
 }
 
-/** Phone capacity can inspect 16 times the normal 256 KiB write limit, never an unbounded file. */
 export const PHONE_MEMORY_CAPACITY_MAX_BYTES = 4 * 1024 * 1024;
 
 // Only the fixed index is authorized for phone capacity reads.
@@ -233,12 +232,11 @@ export function memoryIndexCapacity(botId: string, { bounded = false, strictDire
     if (!bounded && !strictDirectory && before.isDirectory()) return memoryCapacity("");
     if (!before.isFile()) throw invalid();
     if (bounded && before.size > cap) throw tooLarge();
-    // O_NOFOLLOW and O_NONBLOCK where supported; verify exact bigint file identity on every host.
     fd = openSync(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     const actual = fstatSync(fd, { bigint: true });
     if (!actual.isFile() || !same(before, actual)) throw invalid();
     if (!bounded) return memoryCapacity(readFileSync(fd, "utf8"));
-    // Reject a root or fixed-file directory-entry replacement before and after the bounded read.
+    // A replaced directory entry invalidates the identity of the authorized file.
     if (!fileStable(actual)) throw invalid();
     if (actual.size > cap) throw tooLarge();
     const data = Buffer.allocUnsafe(PHONE_MEMORY_CAPACITY_MAX_BYTES + 1);

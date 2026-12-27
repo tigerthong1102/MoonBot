@@ -110,7 +110,7 @@ export function createPagePublisher(deps: {
   };
 
   const pages = {
-    /** Create-only, local-private. Same source queue as manual Share but no PagesClient, account access or fallback. */
+    // Local creation grants no authority to publish externally.
     async publishPrivateNew(input:{id:string;botId:string;threadId:string;messageId:string;prepare:()=>Promise<{title:string;manifest:string;file:Uint8Array;stillAuthorized:()=>boolean}|undefined>;post:(card:PublishedPageCard)=>boolean}):Promise<"published"|"stale"|"failed"|"uncertain">{
       const source="app:"+input.threadId+"/"+input.messageId,journal=deps.privateJournal;
       if(!journal)return "failed";

@@ -1,0 +1,167 @@
+package com.openmausbot.companion.ui
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.openmausbot.companion.R
+import com.openmausbot.companion.core.DeviceSource
+import com.openmausbot.companion.storage.DeviceMemory
+import com.openmausbot.companion.storage.PhoneTwinChat
+import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+
+internal class MemoryPicker {
+    var target by mutableStateOf("twin")
+    var skill by mutableStateOf(false)
+    var selected by mutableStateOf<Uri?>(null)
+    var outgoing by mutableStateOf<DeviceMemory.Item?>(null)
+    var expanded by mutableStateOf(false)
+    var awaiting = false
+}
+
+@Composable
+internal fun rememberMemoryPicker(current: () -> Boolean): Triple<MemoryPicker, () -> Unit, (DeviceMemory.Item) -> Unit> {
+    val state = remember { MemoryPicker() }
+    fun result(uri: Uri?) {
+        if (current() && state.awaiting) state.selected = uri
+        state.awaiting = false
+        if (uri==null) state.outgoing = null
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(),::result)
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"),::result)
+    return Triple(state, {
+        state.outgoing = null
+        state.awaiting = true
+        pick.launch(arrayOf("text/*","application/json","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/octet-stream"))
+    }, { item ->
+        state.outgoing = item
+        state.awaiting = true
+        export.launch(item.name+".sbmemory.json")
+    })
+}
+
+private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill: Boolean): DeviceSource {
+    val name = resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    } ?: error("Missing document")
+    val bytes = requireNotNull(resolver.openInputStream(uri)).use { input ->
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val n = input.read(buffer)
+            if (n<0) break
+            require(out.size()+n<=PhoneTwinDocument.maxFile)
+            out.write(buffer,0,n)
+        }
+        out.toByteArray()
+    }
+    if (name.endsWith(".sbmemory.json",true)) {
+        val json = JSONObject(bytes.decodeToString(throwOnInvalidSequence=true))
+        require(json.getString("format")==DeviceSource.FORMAT && json.getString("scope")==scope)
+        return DeviceSource(scope,json.getString("name"),json.getString("kind"),json.getString("text"))
+    }
+    val text=PhoneTwinDocument.read(bytes,name.substringAfterLast('.').lowercase(),forMemory=true)
+    return DeviceSource(scope,name,if (skill || name.equals("skill.md",true)) "skill" else "document",text)
+}
+
+@Composable
+internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker, () -> Unit, (DeviceMemory.Item) -> Unit>,
+                              paused: Boolean, access: () -> Boolean, changed: () -> Unit) {
+    val (state,pick,export)=picker
+    val context=LocalContext.current
+    var count by remember { mutableIntStateOf(10) }
+    var rows by remember { mutableStateOf(emptyList<DeviceMemory.Item>()) }
+    var draft by remember { mutableStateOf("") }
+    var usage by remember { mutableLongStateOf(0L) }
+    var preview by remember { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf<DeviceMemory.Item?>(null) }
+    var error by remember { mutableIntStateOf(0) }
+    fun refresh() {
+        rows=store.memory.list(state.target,count+1)
+        usage=store.memory.usage()
+    }
+    fun act(work: () -> Unit) {
+        if (!access()) return
+        error=0
+        try { work(); refresh() }
+        catch (_: PhoneTwinSensitiveContent) { error=R.string.phone_twin_sensitive }
+        catch (_: Exception) { error=R.string.device_memory_error }
+    }
+    fun save(row: DeviceSource) = act {
+        store.memory.add(state.target,row)
+        state.skill=false
+        draft=""
+        changed()
+    }
+    LaunchedEffect(store,state.target,count) { act {} }
+    LaunchedEffect(store,state.selected) {
+        if (!access()) return@LaunchedEffect
+        val uri=state.selected ?: return@LaunchedEffect
+        if (state.outgoing!=null) return@LaunchedEffect
+        val target=state.target
+        val skill=state.skill
+        try {
+            val source=withContext(Dispatchers.IO) { readSource(context.contentResolver,uri,target,skill) }
+            if (target==state.target && access()) save(source)
+        } catch (cancel:kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_:Exception) { error=R.string.device_memory_error }
+        if (access()) state.selected=null
+    }
+    Column {
+        TextButton(onClick={ state.expanded=!state.expanded }) { Text(stringResource(R.string.workspace_resource_memory)) }
+        if (!state.expanded) return@Column
+        for ((key,label) in listOf("twin" to "AI Twin","ken" to "Ken CEO","personal" to stringResource(R.string.device_memory_personal))) {
+            TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ state.target=key; rows=emptyList(); count=10; state.skill=false }) {
+                Text((if (key==state.target) "✓ " else "")+label)
+            }
+        }
+        Text(stringResource(R.string.device_memory_notice))
+        Text(android.text.format.Formatter.formatFileSize(context,usage)+" / 2 GB")
+        if (error!=0) Text(stringResource(error))
+        if (state.selected==null && !(paused && state.target=="twin")) {
+            Row { Checkbox(state.skill,{state.skill=it}); Text("Skill · SKILL.md") }
+            TextButton(onClick={ if (access()) pick() }) { Text(stringResource(R.string.twin_import_choose)) }
+            OutlinedTextField(draft,{ if (it.length<=DeviceSource.MAX_BYTES) draft=it },maxLines=5,label={Text(stringResource(R.string.device_memory_text))})
+            Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+System.currentTimeMillis(),
+                if (state.skill) "skill" else "text",draft)) }) { Text(stringResource(R.string.device_memory_save)) }
+        }
+        val uri=state.selected
+        val destination=state.outgoing
+        if (uri!=null && destination!=null) {
+            Text(destination.name)
+            Button(onClick={ act {
+                val bytes=store.memory.export(destination)
+                requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { it.write(bytes) }
+                state.selected=null; state.outgoing=null
+            } }) { Text(stringResource(R.string.device_memory_export)) }
+            TextButton(onClick={ state.selected=null;state.outgoing=null }) { Text(stringResource(R.string.twin_profile_cancel)) }
+        }
+        for (row in rows.take(count)) {
+            TextButton(onClick={ act { preview=store.memory.read(row).text } }) { Text(row.name+" · "+android.text.format.Formatter.formatFileSize(context,row.bytes.toLong())) }
+            Row {
+                TextButton(enabled=state.selected==null,onClick={ if (access()) export(row) }) { Text(stringResource(R.string.device_memory_export)) }
+                TextButton(onClick={ deleting=row }) { Text(stringResource(R.string.device_memory_delete)) }
+            }
+        }
+        if (rows.size>count) TextButton(onClick={count+=10}) { Text(stringResource(R.string.device_memory_more)) }
+    }
+    preview?.let { text -> AlertDialog(onDismissRequest={preview=null},text={Text(text,Modifier.verticalScroll(rememberScrollState()))},
+        confirmButton={TextButton(onClick={preview=null}) {Text(stringResource(android.R.string.ok))}}) }
+    deleting?.let { row -> AlertDialog(onDismissRequest={deleting=null},text={Text(row.name)},confirmButton={
+        TextButton(onClick={ act {store.memory.forget(row); changed()}; deleting=null }) {Text(stringResource(R.string.device_memory_delete))}
+    },dismissButton={TextButton(onClick={deleting=null}) {Text(stringResource(R.string.twin_profile_cancel))}}) }
+}

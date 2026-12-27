@@ -1,14 +1,16 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
 } from "../../shared/ai-twin";
+import { LocalMemory } from "./LocalMemory";
+import { forPrivateTurn, memoryOwner, removeMemory } from "@/lib/local-memory";
 import { useEffect, useState } from "react";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { SETTINGS_INPUT, SettingsGroup } from "./SettingsPrimitives";
 
 type Lesson = {id:string;question:string;answer:string};
 type View = {
-  version:string; temporary:boolean;
+  version:string; temporary:boolean; allowReferences?:boolean;
   selection:{instanceId:string;model:string};
   twin:null|{name:string;style:string;paused:boolean;lessons:Lesson[]};
 };
@@ -49,12 +51,15 @@ export function BrowserTwin() {
     find(false);
     show("");
     try {
-      const options={method:"POST",body:JSON.stringify({action,version:view.version,...fields}),timeoutMs:120000};
+      const localMemory=action==="preview" && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
+      const owner=action==="delete" ? await memoryOwner() : undefined;
+      const options={method:"POST",body:JSON.stringify({action,version:view.version,localMemory,...fields}),timeoutMs:120000};
       if(action==="preview"){
         show((await api<{draft:string}>(path,options)).draft);
       }else{
         const next=await api<View>(path,options);
         setView(next);
+        if(owner) await removeMemory(owner,"twin");
         edit(false);
         select(undefined);
         remove(false);
@@ -84,6 +89,7 @@ export function BrowserTwin() {
         <label className={field}>{t("settings.aiTwin.style")}
           <textarea name="style" className={area} dir="auto" maxLength={AI_TWIN_STYLE_MAX} defaultValue={twin?.style}/>
         </label>
+        <LocalMemory expanded paused={twin?.paused} onChange={()=>show("")}/>
         <div className={row}><button className={primary}>{t("common.save")}</button>
           <button type="button" className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>
       </form> : !twin ? <button className={primary+" justify-self-start"} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
@@ -99,6 +105,9 @@ export function BrowserTwin() {
           <label className={field}>{t("settings.aiTwin.sampleQuestion")}
             <textarea className={area} maxLength={AI_TWIN_QUESTION_MAX} dir="auto" value={sample} onChange={e=>{ask(e.target.value);find(false);show("");}}/>
           </label>
+          {view.allowReferences===false && <p className="text-ink-secondary">{activeLocale()==="vi"
+            ? "Cài đặt quyền riêng tư đang tắt việc dùng tài liệu trên máy."
+            : "Your privacy settings prevent use of local sources."}</p>}
           <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
           <div className={row}>
             <button disabled={!sample.trim()} className={secondary} onClick={()=>{find(true);show("");}}>{t("settings.aiTwin.lookupLesson")}</button>
@@ -145,6 +154,7 @@ export function BrowserTwin() {
           </div>
         </div>}
       </>)}
+      {view && !editing && <LocalMemory key={view.version} paused={twin?.paused} onChange={()=>show("")}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
         <button className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>

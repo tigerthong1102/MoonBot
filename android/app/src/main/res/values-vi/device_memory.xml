@@ -1,0 +1,10 @@
+<resources>
+    <string name="device_memory_personal">Cá nhân</string>
+    <string name="device_memory_text">Dán văn bản</string>
+    <string name="device_memory_save">Lưu</string>
+    <string name="device_memory_delete">Xoá</string>
+    <string name="device_memory_more">Xem thêm</string>
+    <string name="device_memory_export">Xuất tệp</string>
+    <string name="device_memory_notice">Lưu trên máy này. AI Twin tra cứu tại chỗ. Ken và các bot trong trò chuyện riêng nhận đoạn liên quan khi bạn hỏi. Để đổi máy, xuất từng nguồn rồi nhập tệp ở cùng mục trên máy mới. Ai có tệp cũng đọc được. TXT, MD, DOCX, .sbmemory.json · 512 KiB văn bản mỗi nguồn.</string>
+    <string name="device_memory_error">Không lưu được. Kiểm tra định dạng, dung lượng, nguồn trùng và nơi nhập tệp.</string>
+</resources>

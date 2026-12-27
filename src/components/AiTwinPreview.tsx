@@ -4,6 +4,7 @@ import { AI_TWIN_LOOKUP_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX, type T
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
+import { forPrivateTurn } from "@/lib/local-memory";
 import { TwinReferenceAnswer } from "./knowledge/TwinReferenceAnswer";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
@@ -45,9 +46,10 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
     try {
       const base = { id: twin.id, revision: twin.revision, question };
       if (generate && provider) {
+        const localMemory = !zaloRecipe && !zaloSource ? await forPrivateTurn("twin",question) : undefined;
         const answer = await api<{ draft: string; lesson?: AiTwinLesson; match?: string }>(AI_TWIN_PREVIEW_PATH, {
           method: "POST", timeoutMs: TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, signal: request.signal,
-          body: JSON.stringify({ ...base, key: provider.key, useProvider: true, ...(zaloRecipe ? { zaloRecipe, zaloSource } : {}), ...(action === "grounded" ? { useMemory: true } : {}) }),
+          body: JSON.stringify({ ...base, localMemory, key: provider.key, useProvider: true, ...(zaloRecipe ? { zaloRecipe, zaloSource } : {}), ...(action === "grounded" ? { useMemory: true } : {}) }),
         });
         if (!request.signal.aborted) {
           setDraft(answer.draft);

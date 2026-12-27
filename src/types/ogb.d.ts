@@ -165,6 +165,7 @@ const __APP_VERSION__: string;
         friendCode?(sender: string, locale: string): Promise<string | null>;
         inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
         zaloShop?(body: unknown): Promise<{status:number;data?:unknown}>;
+        localOwner?(): Promise<string | null>;
         discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;

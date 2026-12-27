@@ -33,6 +33,7 @@ import { withWorkBotUploadSend } from "../work-bot-upload-context.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
+import { localReferenceSend } from "../host/local-memory.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
 import { cancelSteeredMessage, holdSteeredQueue, needsLessonTurn, queuedSteerSender, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import { routeRunOwners, type Actor, type RouteRunOwners } from "../host/run-owner.ts";
@@ -447,7 +448,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(apps?.length && !press && !appSent ? { apps } : {}),
         }, guardedStart));
         const receipt = !retried && !guarded && !pressed && !app && !appSent && !relayed && !pointing && !pageOpen && !mentions?.length && !apps?.length && !browserPageSent && !dataContext && sendId && deps.captureDesktopTwinSend
-          ? await deps.captureDesktopTwinSend(auth, threadId, sendId, text, send) : await send();
+          ? await deps.captureDesktopTwinSend(auth, threadId, sendId, text,
+            localReferenceSend(auth, !!ownWindowSend, threadId, sendId, body.localMemory, send)) : await send();
         ownWindowSettled?.(true);
         press?.settle("queueId" in receipt ? receipt.queueId : undefined);
         appContext?.deliver();

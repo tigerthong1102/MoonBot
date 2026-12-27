@@ -1,3 +1,6 @@
+import { currentTaskBot } from "./current-task-bot";
+export { currentTaskBot };
+import { forDirectSend } from "./direct-memory";
 import type { WebFileParts } from "../../shared/browser-documents";
 import { threadApprovalModes } from "./thread-approval-modes"; export { threadApprovalModes };
 import { used, acceptedModel } from "@/lib/update-events";
@@ -360,26 +363,6 @@ export interface BotProject {
 }
 
 export type ProjectUpdatePatch = { name?: string; emoji?: string | null };
-
-
-export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
-  const task = bot.tasks?.find((candidate) => candidate.threadId === threadId);
-  if (!task) return bot;
-  return {
-    ...bot,
-    threadId,
-    modelSelection: task.modelSelection ?? bot.modelSelection,
-    approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
-    autoApprove: task.autoApprove ?? bot.autoApprove,
-    alwaysAllow: task.alwaysAllow ?? bot.alwaysAllow,
-    activity: task.activity ?? bot.activity,
-    busy: task.busy ?? (task.activity ? task.activity === "working" || task.activity === "waiting-on-you" : bot.busy),
-    unread: task.unread ?? bot.unread,
-    pinnedMessageId: task.pinnedMessageId,
-    turnStartedAt: task.turnStartedAt ?? null,
-    waitingForTeammates: task.waitingForTeammates ?? false,
-  };
-}
 
 
 function openedUnreadDivider(state: AppState, threadId: string, unread: boolean, messages: readonly Message[], lastReadMessageId?: string, hasMore?: boolean): AppState["unreadDivider"] {
@@ -2299,11 +2282,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           };
           const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId,sendId) : undefined;
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
-            .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
+            .then(() => forDirectSend(action, botBeforeSend, stateRef.current.config))
+            .then(localMemory => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
                 body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly, webBackupModel: botBeforeSend.webBackupModel,
                   webSelection: (action.webImage && botBeforeSend.imageModelSelection) || currentTaskBot(botBeforeSend, threadId).modelSelection }),
-                  text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
+                  localMemory, text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
               }), arrived))
             .then((sent) => {
               const choice = botBeforeSend?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? botBeforeSend?.modelSelection;

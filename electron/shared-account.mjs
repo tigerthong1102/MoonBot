@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { cleanEmail } from "./cloud-signin.mjs";
 import { personalInboxOrigin } from "./startupbot-identity.mjs";
@@ -26,7 +26,7 @@ export function sharedAccount(issuer, partition) {
     });
   }
 
-  async function readSession() {
+  async function readSession(identity = false) {
     if (!(await partition().cookies.get({ url: origin })).length) return null;
     const response = await request("get-session");
     if (response.status === 401) return null;
@@ -36,7 +36,8 @@ export function sharedAccount(issuer, partition) {
     const user = data?.user;
     const email = cleanEmail(user?.email);
     if (!email || user.emailVerified !== true || typeof user.id !== "string" ||
-      !user.id || data.session?.userId !== user.id) return null;
+      !user.id || data.session?.userId !== user.id) return identity ? false : null;
+    if (identity) return createHash("sha256").update(JSON.stringify([origin,user.id])).digest("hex");
     return { email, username: null, usernameRequired: false };
   }
 
@@ -171,5 +172,11 @@ export function sharedAccount(issuer, partition) {
     return { status:response.status, data:await response.json() };
   }
 
-  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode, zaloShop };
+  async function localOwner() {
+    if (busy || pending) return null;
+    const key = await readSession(true);
+    return busy || pending || key === false ? null : key ?? "device";
+  }
+
+  return { localOwner, profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode, zaloShop };
 }

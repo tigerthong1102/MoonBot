@@ -18,6 +18,34 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun memoryRetrievalTransferAndErasure() {
+        val file=File(temp.root,"sources.sqlite")
+        val body="Áo xanh ".repeat(500)+"Horizon sales 43"
+        val source=com.openmausbot.companion.core.DeviceSource("twin","FAQ.md","document",body)
+        PhoneTwinChat(file).use { chat ->
+            chat.memory.add("twin",source)
+            assertFails { chat.memory.add("twin",source) }
+            assertFails { chat.memory.add("ken",source) }
+            assertFails { chat.memory.add("twin",source.copy(text="OTP 413523")) }
+            assertEquals(body.toByteArray().size.toLong(),chat.memory.usage())
+            assertTrue(chat.memory.recall("ken","Horizon").isEmpty())
+            assertTrue(chat.memory.recall("twin","Horizon").first().text.contains("43"))
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertEquals(source,chat.memory.read(chat.memory.list("twin",1).single()))
+            chat.memory.add("ken",source.copy(scope="ken"))
+            assertTrue(chat.memory.recall("ken","unrelated").isEmpty())
+            assertTrue(chat.memory.recall("ken","Horizon").isNotEmpty())
+            chat.memory.add("ken",source.copy(scope="ken",kind="skill",text="Short paragraphs"))
+            chat.memory.add("personal",source.copy(scope="personal",kind="text",text="Plain text"))
+            assertEquals(2,chat.memory.recall("ken","hello").size)
+            assertEquals(1,chat.memory.recall("personal","hello").size)
+            chat.deleteTwin()
+            assertTrue(chat.memory.recall("twin","Horizon").isEmpty())
+            assertEquals(2,chat.memory.recall("ken","hello").size)
+        }
+    }
+
     @Test fun sensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() {
         val file = File(temp.root, "safe.sqlite")
         PhoneTwinChat(file).use { chat ->

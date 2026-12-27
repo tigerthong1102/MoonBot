@@ -2227,7 +2227,8 @@ public struct CompanionClient: Sendable {
         to destination: MessageDestination,
         sendId: String,
         draftScope: DraftScope? = nil,
-        requireAcknowledgement: Bool = false
+        requireAcknowledgement: Bool = false,
+        localMemory: [DeviceSource] = []
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
@@ -2244,6 +2245,9 @@ public struct CompanionClient: Sendable {
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
         var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if case .bot = destination, requireAcknowledgement, !localMemory.isEmpty {
+            body["localMemory"] = localMemory.filter { $0.scope == "ken" || $0.scope == "personal" }.map(\.wire)
+        }
         if let draftScope {
             body["account"] = draftScope.account
             body["historyGeneration"] = draftScope.historyGeneration

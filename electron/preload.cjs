@@ -215,6 +215,7 @@ const bridge = {
       state: () => ipcRenderer.invoke("personal-account:state"),
       friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
       inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
+      localOwner: () => ipcRenderer.invoke("personal-account:local-owner"),
       discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
       zaloShop: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:zalo-shop", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),

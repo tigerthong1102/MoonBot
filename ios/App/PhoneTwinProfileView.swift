@@ -2,7 +2,7 @@ import CompanionCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct PhoneTwinExportDocument: FileDocument {
+struct PhoneTwinExportDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.json]
     let data: Data
     init(data: Data) { self.data = data }

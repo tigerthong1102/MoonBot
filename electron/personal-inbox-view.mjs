@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
 import { registerPrivateTwin } from "./inbox-private-twin.mjs";
@@ -669,6 +670,12 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       return updates(enabled);
     });
     handle("personal-account:open", () => open(true));
+    handle("personal-account:local-owner", async () => {
+      if (shared) return shared.localOwner();
+      const base = origin();
+      const email = await personalAccountEmail(base);
+      return email ? createHash("sha256").update(JSON.stringify([base,email])).digest("hex") : "device";
+    });
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
     handle("personal-account:friend-code", (_event, sender, locale) => shared ? shared.friendCode(sender, locale) : null);
     handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang) : 401);

@@ -1,3 +1,4 @@
+import { allowedMemory, withMemory } from "../../shared/account-memory.ts";
 import { createShop } from "./zalo-hub.mjs";
 import { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } from "../../shared/zalo-command.mjs";
 import { saveTrialTurn, trialAnswer } from "./zalo-trial.mjs";
@@ -372,6 +373,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
     let owner, session, initialGeneration, groupRun;
+    const localMemory = companion && !personalApp && /^\/api\/bots\/[\da-f-]+\/messages$/i.test(path) ? body?.localMemory : undefined;
     async function verifyIssuer() {
       const current = await accounts.me(session.token,{requireVerifiedEmail:true});
       if (current.id !== owner) throw new Fault(401,"signed_out");
@@ -1190,7 +1192,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             "You are a StartupBot AI Agent on a phone, not the Chief.")
         : instructions;
       const groupInstructions = groupRun ? "This is a group conversation. Previous assistant responses may have been written by other group members; do not imply that you authored them." : "";
-      const messages = [{ role: "system", content: [agentInstructions, groupInstructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
+      const excerpts=groupRun || !body.memoryScope || skill!=="chat" ? [] : allowedMemory(localMemory,body.memoryScope);
+      const messages = [{ role: "system", content: [agentInstructions, groupInstructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: withMemory(body.prompt,excerpts) }];
       const bounded=boundedRequest({model:policy.model,messages},policy,owner);
       const fingerprint=groupRun?native.groupFingerprint(bounded,groupRun):digest(JSON.stringify(bounded));
       if (ownKey) ledger.assertPersonalRetry(owner,body.id,provider,expectedKeyHash,fingerprint);

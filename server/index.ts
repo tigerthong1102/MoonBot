@@ -140,6 +140,7 @@ import * as composio from "./composio.ts"; import { createConnectorListingRoutes
 import { appSandboxRule, connectorCallFromFrame, connectorRefusalText, connectorScopeRefusalText, connectorUnrecognizedText, evaluateConnectorTools } from "./connector-verdict.ts";
 import { signInCardText } from "./connector-card-text.ts";
 import { BOT_HELD_CODE, BOT_PAUSED_CODE } from "../shared/bot-limit.ts"; import { createBotHolds } from "./host/bot-holds.ts"; import { createBotHoldRoutes } from "./routes/bot-holds.ts"; import { createCliLogin } from "./routes/cli-login.ts"; import { createExtensionLogin } from "./routes/extension-login.ts"; import { extensionOrigins } from "../shared/mausbot-protocol.ts"; import { createStarterAwake } from "./host/starter-awake.ts"; import { useCloudTurnCap } from "./host/cloud-turn-cap.ts"; import { heldKind } from "./perf/turn-record.ts"; import { createStarterCaps } from "./host/starter-caps.ts"; import { createStarterRoutineWake, workInFlight, type StarterRoutineWake } from "./host/starter-routine-wake.ts"; import { createStarterAwakeRoutes } from "./routes/starter-awake.ts"; import { chiefOfStaffPrompt, chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { coordinateMessageMax, coordinateTooLong, reportBackTooLong } from "./too-long.ts"; import { chiefAbsentFrom, createChiefRooms } from "./host/chief-rooms.ts"; import { chiefLevel, readTeamRolesWith } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot } from "./default-bot.ts";
+import { privateTurnText, recallLabel } from "./host/local-memory.ts";
 import { CEO_TITLE, isDefaultCeo } from "../shared/default-bot.ts";
 import { buildRecall, recallRooms, recallThreadIds, withRecalled } from "./recall.ts";
 import { hostTimeZone, takesTurnClock, turnClockLine, withTurnClock } from "./turn-clock.ts";
@@ -1314,13 +1315,7 @@ function autoRecallPrompt(bot: BotRecord, threadId: string, message: string, opt
     const recalled = buildRecall({
       botId: bot.id, memoryIds: teamHost.memoryIds(bot.id, threadId), message, threadIds,
       includeConversation: hit => !routedWorkMarker(store.messagesFor(hit.threadId).find(line => line.id === hit.messageId) ?? {}),
-      label: (id) => {
-        const room = roomByThread.get(id);
-        if (room) return `room ${JSON.stringify(room.name)}`;
-        const task = store.taskByThread(bot.id, id);
-        if (task) return `chat ${JSON.stringify(task.title)}`;
-        return id === bot.threadId ? "your main chat" : "an earlier chat";
-      },
+      label: id => recallLabel(id === bot.threadId, roomByThread.get(id), () => store.taskByThread(bot.id, id)),
       author: (hit) => (hit.role === "user" ? hit.peer ?? personOf(opts.userName, typeof opts.userName === "string" ? {} : store.messagesFor(hit.threadId).find((line) => line.id === hit.messageId) ?? {}) : hit.from ?? bot.name),
     });
     if (recalled) console.log(`auto-recall: ${bot.name} (${bot.id}) got ${recalled.notes} note and ${recalled.conversations} conversation passage(s) in ${threadId}`);
@@ -7705,7 +7700,9 @@ async function beginTurn(
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind)
         ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), cloudGuestOpened(threadId) || botApiThread(threadId), { generation: dispatchClaimId, message: userMessage.id })
         : providerText;
-      const setupText = agentsMounted && !privateLesson ? expandBurstTurnText(expandSetupTurnText(skillCommandText)) : skillCommandText;
+      const expandedText = agentsMounted && !privateLesson ? expandBurstTurnText(expandSetupTurnText(skillCommandText)) : skillCommandText;
+      const setupText = ownerLine && !privateLesson && !automated && !notesRefused && !workspaceTeam() && !conversationShares.readers(threadId) && !cloudGuestDriven(threadId) && bot.memoryEnabled !== false && autoRecallEnabled(cfg)
+        ? privateTurnText(threadId,ownerLine.sendId,isDefaultCeo(bot),expandedText) : expandedText;
       const userTurnText = (opts?.app?.context ?? "") + appMentionPrompt(opts?.apps) + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
         lesson?.text ?? (skillAuthoring ? expandLearnTurnText(setupText) : setupText), opts?.replyTo,
         userNameFor(threadId),

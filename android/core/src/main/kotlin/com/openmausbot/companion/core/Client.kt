@@ -908,6 +908,7 @@ class CompanionClient(
 
     suspend fun send(
         text: String, to: MessageDestination, sendId: String, beforeDispatch: (suspend () -> Unit)? = null,
+        localMemory: List<DeviceSource> = emptyList(),
     ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
@@ -921,6 +922,11 @@ class CompanionClient(
                 put("text", text)
                 put("threadId", to.threadId)
                 put("sendId", sendId)
+                if (connection.isMobileAccount && to is MessageDestination.Bot && localMemory.isNotEmpty()) {
+                    put("localMemory", kotlinx.serialization.json.JsonArray(localMemory.filter { it.scope=="ken" || it.scope=="personal" }.map {
+                        jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
+                    }))
+                }
             },
         ), beforeDispatch)
     }

@@ -65,6 +65,7 @@ class Session(
     },
     val mobileSharing: MobileChatSharing = MobileChatSharing(),
     private val afterAttachmentDownload: suspend () -> Unit = {},
+    private val deviceReferences: suspend (PhoneTwinOwner, Boolean, String) -> List<DeviceSource> = { _,_,_ -> emptyList() },
 ) {
     sealed interface Status {
         data object Unpaired : Status
@@ -1996,7 +1997,13 @@ class Session(
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val hintRevision = questionConsent?.profile?.revision
-            val receipt = activeClient.send(message, destination, sendId, confirm)
+            val memoryScope=phoneTwinScope
+            val references=if (memoryScope!=null && activeClient.connection.isMobileAccount && to is Chat.BotChat && attachments.isEmpty()) {
+                deviceReferences(memoryScope.owner,to.bot.chiefOfStaff==true,message)
+            } else emptyList()
+            currentCoroutineContext().ensureActive()
+            if (memoryScope!=phoneTwinScope || activeClient!==client || !mobileSharing.permits(activeClient.connection)) return false
+            val receipt = activeClient.send(message, destination, sendId, confirm, references)
             currentCoroutineContext().ensureActive()
             if (home != null) {
                 val reportedThread = when (receipt) {

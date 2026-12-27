@@ -10,6 +10,19 @@ function fixture() {
 }
 
 describe("StartupBot shared email account", () => {
+  it("separates verified memory owners, including users who share a display email", async () => {
+    const { account, storage } = fixture();
+    expect(await account.localOwner()).toBe("device");
+    storage.cookies.get.mockResolvedValue([{}]);
+    for (const id of ["first","first","second"]) storage.fetch.mockResolvedValueOnce(Response.json({user:{...user,id},session:{userId:id}}));
+    const first = await account.localOwner();
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(await account.localOwner()).toBe(first);
+    expect(await account.localOwner()).not.toBe(first);
+    storage.fetch.mockResolvedValueOnce(Response.json({user,session:{userId:"different"}}));
+    expect(await account.localOwner()).toBeNull();
+  });
+
   it("binds the invitation to the displayed account and never retries or forwards private responses", async () => {
     const { account, storage } = fixture();
     const send = () => account.inviteFriend(email, "friend@example.test", "vi");

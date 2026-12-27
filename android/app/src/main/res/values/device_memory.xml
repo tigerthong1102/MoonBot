@@ -1,0 +1,10 @@
+<resources>
+    <string name="device_memory_personal">Personal</string>
+    <string name="device_memory_text">Paste text</string>
+    <string name="device_memory_save">Save</string>
+    <string name="device_memory_delete">Delete</string>
+    <string name="device_memory_more">Show more</string>
+    <string name="device_memory_export">Export</string>
+    <string name="device_memory_notice">Saved on this device. AI Twin looks up text locally. Ken and private bot chats receive relevant excerpts when you ask. To change devices, export each source and import it under the same destination. Anyone with the file can read it. TXT, MD, DOCX, .sbmemory.json · 512 KiB text per source.</string>
+    <string name="device_memory_error">Could not save. Check format, size, duplicates and import destination.</string>
+</resources>

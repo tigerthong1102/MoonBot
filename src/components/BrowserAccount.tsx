@@ -1,3 +1,5 @@
+import { SignOutConfirm } from "./settings/SignOutConfirm";
+import { hasBrowserSources } from "@/lib/local-memory";
 import { scopePictures } from "@/lib/browser-sent-pictures";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
@@ -109,6 +111,12 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
 
 function AccountActions() {
   const [error,setError] = useState(false);
+  const [confirm,setConfirm] = useState(false);
+  async function signOut() {
+    const response = await post("/api/auth/logout", {}).catch(()=>null);
+    if (response?.ok) { scopePictures(); localStorage.clear(); location.replace("/"); }
+    else setError(true);
+  }
   return <div className="mt-3 grid gap-2 text-sm">
     {location.pathname === "/connect" && <>
       <a href="/">{t("common.cancel")}</a>
@@ -119,10 +127,10 @@ function AccountActions() {
       }}>{t("keys.removeKey")}</button>
     </>}
     <button className={LINK} type="button" onClick={async ()=>{
-      const response = await post("/api/auth/logout", {}).catch(()=>null);
-      if (response?.ok) { scopePictures(); localStorage.clear(); location.replace("/"); }
-      else setError(true);
+      if (await hasBrowserSources()) setConfirm(true);
+      else await signOut();
     }}>{t("settings.account.signOutShort")}</button>
+    {confirm && <SignOutConfirm browser here={location.host} onConfirm={signOut} onClose={()=>setConfirm(false)}/>}
     {error && <p role="alert">{t("settings.account.connectionFailed")}</p>}
   </div>;
 }

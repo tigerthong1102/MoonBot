@@ -85,6 +85,8 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
     var legacyData by remember { mutableStateOf(false) }
     fun isCurrent() = alive && currentScope() == scope
     fun access() = isCurrent() && unlocked && chat != null
+    var memoryRevision by remember { mutableStateOf(0) }
+    val memoryPicker=rememberMemoryPicker { isCurrent() }
     DisposableEffect(scope) {
         onDispose { alive = false }
     }
@@ -200,6 +202,9 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     if (paused) Text(stringResource(R.string.twin_profile_paused))
                 }
             } }
+            item { chat?.let { store ->
+                DeviceMemoryPanel(store,memoryPicker,paused,{access() && chat===store}) { memoryRevision++; load(cursors) }
+            } }
             item { chat?.let { store -> PhoneTwinImport(store, pendingFile, {
                 if (access() && chat === store) {
                     importRequested = true
@@ -229,6 +234,10 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     } else entry.recalled?.let { answer ->
                         Text(stringResource(R.string.ai_twin_title))
                         Text(answer)
+                    }
+                    if (!paused && entry.id==page.entries.lastOrNull()?.id && !entry.candidate && entry.recalled==null && entry.prompt==null) {
+                        val rows = remember(page.entries,entry.id,chat,memoryRevision) { runCatching { chat?.memory?.recall("twin",entry.text) }.getOrNull().orEmpty() }
+                        for (row in rows) { Text(row.name); Text(row.text) }
                     }
                     TextButton(onClick = { if (update { it.remove(entry.id) } && replyTo == entry.id) setDraft(draft, null, null) }) { Text(stringResource(R.string.phone_twin_delete)) }
                 }

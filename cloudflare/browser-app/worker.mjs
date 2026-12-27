@@ -272,7 +272,7 @@ async function route(request,env,ctx) {
       // No credentials on reads, model choices, notes, exports or unrelated routes.
       // The workspace checks the expected selection again against its saved state.
       if(path==="/api/web/twin" && request.method==="POST"){
-        const data=await readBody(request,16384);
+        const data=await readBody(request,32768);
         if(!data)return fail(400,"Invalid request");
         if(data.action==="preview")headers.set("x-model-keys",JSON.stringify([[connection.id,connection.key]]));
         body=JSON.stringify(data);

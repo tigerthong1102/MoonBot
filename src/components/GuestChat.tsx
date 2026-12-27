@@ -74,7 +74,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   const complete = async () => {
     const session = await readSessionState(fetchApprovedBrowserSession, true);
     if (session.kind !== "session") throw Error("Sign-in expired");
-    bindBrowserSession(session.id);
+    bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);
     setUser(session);
   };

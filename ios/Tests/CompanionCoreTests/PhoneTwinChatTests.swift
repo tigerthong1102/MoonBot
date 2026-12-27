@@ -2,6 +2,31 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testScopedReferencesAndTransfer() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        let body=String(repeating:"Áo xanh ",count:500)+"Horizon sales 43"
+        let source=DeviceSource(scope:"twin",name:"FAQ.md",kind:"document",text:body)
+        try chat.saveDeviceSource(source,scope:"twin")
+        XCTAssertThrowsError(try chat.saveDeviceSource(source,scope:"twin"))
+        XCTAssertThrowsError(try chat.saveDeviceSource(source,scope:"personal"))
+        XCTAssertThrowsError(try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"secret",kind:"text",text:"OTP 413523"),scope:"twin"))
+        XCTAssertEqual(try chat.deviceUsage(),body.utf8.count)
+        XCTAssertTrue(try chat.references(for:"Horizon",scope:"twin").first?.text.contains("43")==true)
+        XCTAssertTrue(try chat.references(for:"Horizon",scope:"ken").isEmpty)
+        let item=try XCTUnwrap(chat.deviceSources("twin").first)
+        XCTAssertEqual(try JSONDecoder().decode(DeviceSource.self,from:JSONEncoder().encode(chat.deviceSource(item))),source)
+        try chat.saveDeviceSource(DeviceSource(scope:"ken",name:"FAQ.md",kind:"document",text:body),scope:"ken")
+        XCTAssertTrue(try chat.references(for:"unrelated",scope:"ken").isEmpty)
+        XCTAssertFalse(try chat.references(for:"Horizon",scope:"ken").isEmpty)
+        try chat.saveDeviceSource(DeviceSource(scope:"ken",name:"SKILL.md",kind:"skill",text:"Short paragraphs"),scope:"ken")
+        try chat.saveDeviceSource(DeviceSource(scope:"personal",name:"Note",kind:"text",text:"Plain text"),scope:"personal")
+        XCTAssertEqual(try chat.references(for:"hello",scope:"ken").count,2)
+        XCTAssertEqual(try chat.references(for:"hello",scope:"personal").count,1)
+        try chat.deleteTwin()
+        XCTAssertTrue(try chat.references(for:"Horizon",scope:"twin").isEmpty)
+        XCTAssertEqual(try chat.references(for:"hello",scope:"ken").count,2)
+    }
+
     func testSensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: path) }

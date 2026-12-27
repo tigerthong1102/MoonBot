@@ -228,6 +228,20 @@ it("continues a web OpenRouter conversation natively only after its owner select
   expect((await (await post("/history",{thread})).json()).turns.map(t=>t.prompt)).toEqual(["Translate a greeting",send.text]);
 });
 
+it("sends local Ken references to the model on this phone without attaching them to history",async()=>{
+  const token=await signIn("alice");
+  fixture.grant("alice");
+  const [bot]=(await (await request(token,"/api/bots")).json()).bots;
+  expect(bot.chiefOfStaff).toBe(true);
+  const send=scope=>request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"Hello",
+    localMemory:[{scope,name:"SKILL.md",text:"LocalOrchidMarker",kind:"skill"}]});
+  expect((await send("ken")).status).toBe(200);
+  expect(fixture.generations[0].messages.at(-1).content).toContain("LocalOrchidMarker");
+  expect((await send("twin")).status).toBe(200);
+  expect(JSON.stringify(fixture.generations[1])).not.toContain("LocalOrchidMarker");
+  expect(await (await request(token,"/api/bots")).text()).not.toContain("LocalOrchidMarker");
+});
+
 it("hydrates the original companion roster, sends without a paired computer, and restores the reply on another phone", async () => {
   const token = await signIn("alice");
   fixture.grant("alice");

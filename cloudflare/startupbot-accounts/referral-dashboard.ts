@@ -1,6 +1,6 @@
 import { directory, pageSize } from "./referral-directory";
 import teamText from "./referral-team.json";
-import { manageKey, manageStaff, referralAccess, referralTotals } from "./referral-access";
+import { manageKey, manageStaff, referralAccess, referralTotals, member, type Access } from "./referral-access";
 import { Buffer } from "node:buffer";
 import { invitationQR } from "./invite-qr";
 import { referralAmounts } from "../../shared/friend-invites/currency.mjs";
@@ -94,11 +94,32 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   }
   const session = await auth.api.getSession({ headers:req.headers,query:{disableCookieCache:true,disableRefresh:true} });
   if (!session?.user.emailVerified || session.session.expiresAt.getTime()<=Date.now()) return errorResponse(401,"unauthorized");
+  // The public issuer never resolves a staff role, even for the pinned owner.
+  if (body.code!==undefined || body.search!==undefined ||
+      typeof body.action!=="string" || !["report","leaders","notify","card"].includes(body.action)) return errorResponse(403,"forbidden");
+  return report(env,body,session,member);
+}
+
+export type DashboardSession={
+  user:{id:string;email:string;emailVerified:boolean};
+  session:{id:string;createdAt:Date;expiresAt:Date};
+};
+
+// Called only by the Mac process with a fresh session from the issuer.
+// Never derive the access mode from an HTTP header, host, body or cookie.
+export async function localReport(env:InviteEnv, body:Record<string,unknown>, session:DashboardSession|null,grant?:string) {
+  if (!session?.user.emailVerified || !(session.session.expiresAt.getTime()>Date.now()))
+    return errorResponse(401,"unauthorized");
+  const access=await referralAccess(env,session.user,session.session);
+  if (access.role==="member" || (grant && (access.grantId ?? access.role)!==grant)) return errorResponse(403,"forbidden");
+  return report(env,body,session,access);
+}
+
+async function report(env:InviteEnv, body:Record<string,unknown>, session:DashboardSession, access:Access) {
   const owner = session.user.id;
   if (body.account !== owner) return errorResponse(409,"account_changed");
   await limit(env,"friend-dashboard",owner,60);
   const {code:own} = await referralProfile(env,owner);
-  const access = await referralAccess(env,session.user,session.session);
   const {role,permissions}=access;
   const principal=env.STARTUPBOT_REFERRAL_ADMIN_ID;
   const admin=role==="owner" || role==="admin";
@@ -123,7 +144,7 @@ export async function referralDashboard(req: Request, env: InviteEnv, auth: Cont
   const {id,dir,strings,tag} = inviteEdition(body.lang);
   const privilegedMs=Math.max(0,session.session.createdAt.getTime()+600000-Date.now());
   const edition = {dir,tag,...(role!=="member" && {privilegedMs,permissions}),labels:{...copy[id as keyof typeof copy],copy:strings.copy,copied:strings.copied,copyFailed:strings.copyFailed,
-    ...(role!=="member" && {staff:teamText[id as keyof typeof teamText] ?? teamText.en})}};
+    ...(role!=="member" && {staff:teamText[id as keyof typeof teamText] ?? teamText.en,close:strings.close})}};
   if (body.action==="directory") {
     if (role==="mod") return json({...edition,totals:await referralTotals(env.DB),rows:[],role});
     if (!admin) return errorResponse(403,"forbidden");

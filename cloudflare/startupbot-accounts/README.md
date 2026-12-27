@@ -206,18 +206,18 @@ The app passes a supported language using `?lang=`. Public invitation codes
 stay on their own short paths. Reading a personal report requires an active
 session for the same verified account. The public visit action returns no report.
 
-Apply migration 0032 before deploying the account Worker. New signups use the country column even if staff access is disabled. The private Worker
-setting `STARTUPBOT_REFERRAL_ADMIN_ID` pins the sole **Owner** by immutable
-issuer ID. Verify ownership of the exact corporate mailbox and the account
-ID privately. Follow the mandatory MFA procedure above before setting the
-ID. Never grant privileges from an email match alone. Changing this setting
-does not transfer the prior owner's staff or API key. Revoke the key and
-remove staff before transferring ownership.
+Apply migration 0032 before deploying the account Worker. New signups use
+the country column even if staff access is disabled. The public issuer
+always returns a personal view, including for the Owner. Staff operations
+and organization reports require the [local Mac console](local-console/README.md).
+The Owner is pinned by immutable account ID on the Mac alone. Changing
+this pin does not transfer the prior owner's staff or API key. Revoke the
+key and remove staff before transferring ownership.
 
 Every privileged request checks for the exact startupbot.ai email domain,
 verified email, mandatory authenticator policy, an active Owner and a web
 session less than ten minutes old. Sign in again to refresh access.
-Open **My referrals → All referrals → Team access**. The Owner and Admins with team access
+Open **All referrals → Team access** on the Mac. The Owner and Admins with team access
 can add Admins and Moderators. Only the Owner can remove an Admin.
 The Owner cannot be removed through this interface. The recipient must already have verified
 their corporate account and enrolled an authenticator. Enforcing the
@@ -244,8 +244,9 @@ Individual referred buyers remain masked in each per-code report.
 **Organization API** provides one read-only credential for an automated
 consumer such as a reporting agent. There is no personal API. The Owner and
 Admins with API permission can manage this shared key. The key is shown once. Store it in the agent's
-secret manager and send it only as a Bearer credential over HTTPS to
-the configured account issuer. Keep it out of prompts, URLs and logs.
+secret manager. Use a Bearer credential only at the current loopback origin
+while the Mac console has a live session with API permission. There is no
+public endpoint. Keep it out of prompts, URLs and logs.
 It expires after 30 days unless the creator selects **No expiration**.
 Revoke it before issuing a replacement. Revocation takes effect on the
 next request. An Admin-issued key is also revoked when that Admin loses

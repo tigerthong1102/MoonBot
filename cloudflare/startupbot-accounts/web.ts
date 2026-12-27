@@ -1,4 +1,3 @@
-import permissionRules from "./referral-permissions.json" with { type:"json" };
 import { browserSignIn } from "./browser-signin.ts";
 import brandMark from "../control-plane/src/inbox-logo.json" with { type: "json" };
 import invitations from "../../shared/friend-invites/invitations.json" with { type: "json" };
@@ -332,7 +331,8 @@ const refCopy = JSON.stringify(Object.fromEntries(Object.entries(dashboardText)
   .map(([id, text]) => [id, [text.dashboard, text.notice]]))).replaceAll("<", "\\u003c");
 const refLabels = JSON.stringify(Object.fromEntries(Object.entries(referralText)
   .map(([id, text]) => [id, [text.refLabel, text.lockedLabel]]))).replaceAll("<", "\\u003c");
-const script = String.raw`
+type ConsolePage = {script:string;styles:string};
+const script = (local?:ConsolePage) => String.raw`
 const root = document.getElementById("content"),
   status = document.getElementById("status"),
   heading = document.getElementById("heading"),
@@ -350,9 +350,9 @@ let page = "login",
 const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
 const refCopy = ${refCopy};
-const permissionRules = ${JSON.stringify(permissionRules)};
+${local?.script ?? "const localConsole = null;"}
 const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
-let referralLocale = invitation.get("referrals");
+let referralLocale = invitation.get("referrals") || (localConsole ? "en" : "");
 if (!Object.hasOwn(refCopy,referralLocale) || invitation.has("code") || invitation.has("ref")) referralLocale = "";
 if (referralLocale) {
   returnPage = "referrals";
@@ -527,14 +527,14 @@ function codeField(f, kind) {
     f,
     kind === "otp"
       ? t("Email code", "Mã email")
-      : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
+      : localConsole ? t("Authenticator code","Mã xác thực") : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
     "code",
     "text",
     {
       autocomplete: "one-time-code",
       ...(kind === "otp"
         ? { inputmode: "numeric", pattern: "[0-9]{8}", maxlength: "8" }
-        : { maxlength: "64" }),
+        : localConsole ? { inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6" } : { maxlength: "64" }),
     },
   );
 }
@@ -568,13 +568,15 @@ async function api(path, body, guard = true) {
   try {
     r = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
-      credentials: "same-origin",
-      headers: { "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      credentials: localConsole ? "omit" : "same-origin",
+      redirect:"error",
+      headers: { ...localConsole?.headers(), "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
   } catch {
     if (guard) current(epoch);
+    if (localConsole && user) localConsole.exit();
     throw Error(
       t(
         "Could not connect. Check your connection and try again.",
@@ -582,6 +584,7 @@ async function api(path, body, guard = true) {
       ),
     );
   }
+  localConsole?.received(r);
   let data = {};
   try {
     data = await r.json();
@@ -654,7 +657,7 @@ async function signed() {
   user = me.user;
   security = accountSecurity;
   setup = null;
-  const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
+  const next = localConsole ? "referrals" : !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
   if (next === "deviceExpired") deviceExpired = false;
   returnPage = "";
   go(next);
@@ -711,7 +714,7 @@ function render() {
   root.append(p);
   if (page === "login") {
     p.append(el("h2", t("Sign in", "Đăng nhập")));
-    p.append(
+    if (!localConsole) p.append(
       actionButton(
         t("Sign in with a passkey", "Đăng nhập bằng khóa truy cập"),
         () => passkeyAction("login"), "primary",
@@ -728,6 +731,7 @@ function render() {
     emailField(f);
     passwordField(f);
     finish(p, f, end);
+    if (localConsole) return;
     f.querySelector("button").className = "secondary";
     links(p, [
       [t("Create account", "Tạo tài khoản"), () => go("signup")],
@@ -893,7 +897,7 @@ function render() {
             "Enter the code sent to your email.",
             "Nhập mã đã gửi đến email của bạn.",
           )
-        : t(
+        : localConsole ? t("Enter the six-digit code from your authenticator.","Nhập mã 6 chữ số từ ứng dụng xác thực.") : t(
             "Enter a code from your authenticator or a recovery code.",
             "Nhập mã từ ứng dụng xác thực hoặc mã khôi phục.",
           ),
@@ -975,7 +979,7 @@ function render() {
     note(p, t("Return to StartupBot and start a new device request.", "Quay lại StartupBot và tạo yêu cầu thiết bị mới."));
     back(p);
   } else if (page === "referrals") {
-    void referrals(p);
+    void referrals(p,localConsole ? "directory":"report");
   } else if (page === "account") {
     p.append(
       el("h2", t("Account", "Tài khoản")),
@@ -1380,15 +1384,15 @@ async function init() {
 webReady.then(init, init);
 `;
 
-const html = (nonce: string) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
+const html = (nonce: string,local?:ConsolePage) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}${local?.styles ?? ""}</style></head>
 <body><header><div class="brand"><img class="mark" alt="" width="42" height="42" src="data:image/png;base64,${brandMark.png}">StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
 <main><div class="intro"><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div></main>
-<script nonce="${nonce}">${script}</script></body></html>`;
+<script nonce="${nonce}">${script(local)}</script></body></html>`;
 
-export function accountPage(): Response {
+export function accountPage(local?:ConsolePage): Response {
   const nonce = crypto.randomUUID();
-  return new Response(html(nonce), {
+  return new Response(html(nonce,local), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",

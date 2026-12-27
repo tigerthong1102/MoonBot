@@ -5,8 +5,8 @@ import { limit } from "./challenge";
 import type { InviteEnv } from "./referrals";
 
 export type Permission=keyof typeof dependencies;
-type Access={role:"owner"|"admin"|"mod"|"member";permissions:Permission[];grantId?:string};
-const member:Access={role:"member",permissions:[]};
+export type Access={role:"owner"|"admin"|"mod"|"member";permissions:Permission[];grantId?:string};
+export const member:Access={role:"member",permissions:[]};
 const full=Object.keys(dependencies) as Permission[];
 
 function allowed(value:unknown, role:string):value is Permission[] {

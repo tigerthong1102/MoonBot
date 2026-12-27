@@ -49,7 +49,7 @@ function directoryHeader(l,{query,draft},identify,submit) {
 function countryList(rows,l,tag) {
   const section=el("section",undefined,"ref-regions");
   section.append(add(el("h2",l.staff.countries),refIcon("globe")));
-  if (!rows.length) return add(section,el("p",l.staff.noResults,"muted ref-empty"));
+  if (!rows.length) return add(section,el("p",l.joins+" · "+(0).toLocaleString(tag),"muted ref-empty"));
   const total=rows.reduce((sum,row)=>sum+row.joins,0);
   const names=typeof Intl.DisplayNames==="function" ? new Intl.DisplayNames([tag,"en"],{type:"region"}) : null;
   const percent=new Intl.NumberFormat(tag,{style:"percent",maximumFractionDigits:1});

@@ -1,5 +1,4 @@
 import { layoutScript, layoutStyles } from "./referral-layout.ts";
-import { controlScript, controlStyles } from "./referral-controls.ts";
 import { highlightStyles, referralHighlights } from "./referral-highlights.ts";
 
 export const referralStyles = `
@@ -74,9 +73,9 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
   .ref-invite,.ref-balance,.ref-pair .ref-leaders { padding:16px }
   .ref-link code { font-size:var(--detail); padding-inline:10px }
 }
-` + highlightStyles + controlStyles + layoutStyles;
+` + highlightStyles + layoutStyles;
 
-export const referralPanel = layoutScript + referralHighlights + controlScript + String.raw`
+export const referralPanel = layoutScript + referralHighlights + String.raw`
 function mailInvite(invite, l, language, sender, draft, picker) {
   const form = el("form",undefined,"ref-mail");
   const address = el("input");
@@ -132,7 +131,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
   panel.classList.add("referrals");
   panel.replaceChildren(el("p", "…", "muted"));
   const directory = mode === "directory";
-  const home = () => go("account");
+  const home = () => localConsole ? localConsole.exit() : go("account");
   const navigate = (target, nextCode, nextOffset, query=directoryState.query) => {
     const page=target==="directory" ? nextOffset ?? directoryState.page : directoryState.page;
     viewEpoch++;
@@ -185,10 +184,10 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     subtitle.replaceChildren(el("bdi",code || user.email));
     document.title=heading.textContent+" · StartupBot";
     panel.replaceChildren();
-    if (l.staff) {
+    if (localConsole && l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
-      const target=directory ? l.dashboard : l.staff.all;
-      heading.parentElement.append(button(target,()=>navigate(directory ? "report":"directory",undefined,code ? directoryState.page : 0,code ? directoryState.query : ""),"secondary ref-switch"));
+      const target=directory ? l.close : l.staff.all;
+      heading.parentElement.append(button(target,directory ? home : ()=>navigate("directory",undefined,directoryState.page,directoryState.query),"secondary ref-switch"));
     }
     if (data.totals) panel.append(metrics);
     const upper=el("div",undefined,"ref-pair");

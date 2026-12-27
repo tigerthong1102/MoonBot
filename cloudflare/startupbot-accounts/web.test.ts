@@ -1,3 +1,4 @@
+import { consolePage } from "./local-console/page.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
 import teamText from "./referral-team.json" with { type: "json" };
 import assert from "node:assert/strict";
@@ -75,7 +76,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { local?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -96,7 +97,7 @@ async function fixture(
       headers: { "content-type": "application/json" },
     });
   }) as typeof window.fetch;
-  const html = await accountPage().text();
+  const html = await (options.local ? consolePage() : accountPage()).text();
   if (options.web) {
     const {address, replies} = options.web;
     const port = { onmessage:null as null | ((event:object)=>void), postMessage:(value:string)=>replies.push(value), close(){} };
@@ -639,6 +640,12 @@ test("team access and read-only reporting support every dashboard language",()=>
   }
 });
 
+test("public account pages do not ship console controls or bootstrap code",async()=>{
+  const html=await accountPage().text();
+  assert.doesNotMatch(html,/X-Console-Session|function teamControls|function keyControls|v1\/referrals\/summary/);
+  assert.match(await consolePage().text(),/X-Console-Session/);
+});
+
 test("only owners and admins see search, countries and organization controls",async()=>{
   for (const role of ["member","mod","admin","owner"]) {
     const f=await fixture((path,body)=>{
@@ -652,15 +659,16 @@ test("only owners and admins see search, countries and organization controls",as
       }};
       return {data:{role,admin:role==="owner" || role==="admin",link:"https://app.startupbot.ai/K7N3Q8TX52",
         labels:{...labels.en,staff:role==="member" ? undefined : teamText.en},totals:{visits:1,joins:0,paid:0},rows:[],tag:"en",dir:"ltr"}};
-    },"#referrals=en");
+    },"#referrals=en",{local:role!=="member"});
     try {
       const root=f.window.document.body;
       assert.ok(!root.textContent.includes("Personal API"));
       assert.equal(root.querySelectorAll("#ref-locale option").length,Object.keys(labels).length);
       assert.equal(root.textContent.includes("All referrals"),role!=="member");
-      assert.ok(!root.textContent.includes("Organization API"));
-      if (role==="member") continue;
-      await f.click("All referrals");
+      if (role==="member") {
+        assert.ok(!root.textContent.includes("Organization API"));
+        continue;
+      }
       const elevated=role==="owner" || role==="admin";
       assert.equal(!!root.querySelector(".ref-find"),elevated);
       assert.equal(root.textContent.includes("Team access"),elevated);
@@ -687,9 +695,8 @@ test(`a ${error} response clears the previous staff report and controls`,async()
     if (body.action==="team") return {status,data:{error}};
     return {data:{role:"owner",permissions:Object.keys(rules),labels:{...labels.en,staff:teamText.en},tag:"en",dir:"ltr",
       totals:{visits:1,joins:0,mail:0},rows:[]}};
-  },"#referrals=en");
+  },"#referrals=en",{local:true});
   try {
-    await f.click("All referrals");
     const root=f.window.document.body;
     const team=root.querySelector(".ref-controls")!;
     team.setAttribute("open","");

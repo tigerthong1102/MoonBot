@@ -1,4 +1,5 @@
-import { manageKey, manageStaff } from "../../startupbot-accounts/referral-access";
+import { localReport } from "../../startupbot-accounts/referral-dashboard";
+import { manageKey, manageStaff, referralSummary } from "../../startupbot-accounts/referral-access";
 import rules from "../../startupbot-accounts/referral-permissions.json";
 import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -334,15 +335,37 @@ it("counts a landing separately, masks the signup and claims a single invitation
   expect((await post(staff,"directory",{search:"x".repeat(255)})).status).toBe(400);
 });
 
-async function adminReport(user: {id:string; cookie:string}, configured = user.id, code?:string) {
-  const ctx = createExecutionContext();
-  const result = await worker.fetch(new Request(origin + "/v1/referrals",{
-    method:"POST",headers:{cookie:user.cookie,"x-startupbot-web":"1",origin,"content-type":"application/json"},
-    body:JSON.stringify({action:code ? "report" : "directory",code,account:user.id}),
-  }),{...fixtureEnv,EMAIL,STARTUPBOT_REFERRAL_ADMIN_ID:configured},ctx);
+async function localSession(user:Account) {
+  const ctx=createExecutionContext();
+  const auth=createAuth(fixtureEnv,ctx,{authBaseURL:origin,allowedOrigins:new Set([origin]),emailFrom:env.EMAIL_FROM},"test","StartupBot");
+  const session=await auth.api.getSession({headers:new Headers({cookie:user.cookie}),query:{disableCookieCache:true,disableRefresh:true}});
   await waitOnExecutionContext(ctx);
-  return result;
+  return session;
 }
+
+async function adminReport(user:Account,configured=user.id,code?:string) {
+  return localReport({...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:configured},
+    {action:code ? "report":"directory",code,account:user.id},await localSession(user));
+}
+
+it("keeps the public issuer personal even with a valid owner session and local configuration",async()=>{
+  const user=await login("owner@startupbot.ai","Owner","required");
+  const ctx=createExecutionContext();
+  const scoped={...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:user.id};
+  const headers={origin,cookie:user.cookie,"content-type":"application/json","x-startupbot-web":"1","x-startupbot-staff":"1"};
+  const post=(action:string,extra={})=>worker.fetch(new Request(origin+"/v1/referrals",{
+    headers,method:"POST",body:JSON.stringify({account:user.id,action,...extra})}),scoped,ctx);
+  for (const action of ["directory","team","grant","remove","key","issueKey","revokeKey","ownerLeaders"])
+    expect((await post(action)).status).toBe(403);
+  expect((await post("report",{code:"K7N3Q8TX52"})).status).toBe(403);
+  expect((await post("report",{search:"mail"})).status).toBe(403);
+  const report=await (await post("report")).json<{labels:object}>();
+  expect(report).toMatchObject({role:"member",admin:false});
+  expect(report.labels).not.toHaveProperty("staff");
+  for (const path of ["/admin/referrals","/v1/referrals/summary"])
+    expect((await worker.fetch(new Request(origin+path,{headers}),scoped,ctx)).status).toBe(404);
+  await waitOnExecutionContext(ctx);
+});
 
 it("limits referral administration to the pinned company identity with mandatory MFA",async()=>{
   const member = await login("member@startupbot.ai","Member","required");
@@ -362,21 +385,19 @@ type Account = Awaited<ReturnType<typeof login>>;
 function management(owner:Account, enableBilling=false) {
   const scoped={...fixtureEnv,STARTUPBOT_REFERRAL_ADMIN_ID:owner.id,
     ...(enableBilling && {STARTUPBOT_FRIEND_REPORT_KEY:"r".repeat(40),STARTUPBOT_FRIEND_REPORT_ORIGIN:"https://test.startupbot.ai"})};
-  const dispatch=async (req:Request)=>{
-    const ctx=createExecutionContext();
-    const response=await worker.fetch(req,scoped,ctx);
-    await waitOnExecutionContext(ctx);
-    return response;
-  };
   return {
-    post:(account:Account,action:string,details:object={})=>dispatch(new Request(origin+"/v1/referrals",{
-      method:"POST",headers:{origin,cookie:account.cookie,"x-startupbot-web":"1","content-type":"application/json"},
-      body:JSON.stringify({account:account.id,action,
-        ...(action==="grant" && {permissions:"role" in details && details.role==="mod" ? ["totals"] : allPermissions}),...details}),
-    })),
-    read:(key:string,search="",extra:Record<string,string>={})=>dispatch(new Request(origin+"/v1/referrals/summary"+search,{
+    post:async(account:Account,action:string,details:object={})=>{
+      const body={account:account.id,action,
+        ...(action==="grant" && {permissions:"role" in details && details.role==="mod" ? ["totals"] : allPermissions}),...details};
+      if (["visit","report","leaders"].includes(action) && !("code" in details && action==="report"))
+        return worker.fetch(new Request(origin+"/v1/referrals",{method:"POST",
+          headers:{origin,cookie:account.cookie,"x-startupbot-web":"1","content-type":"application/json"},
+          body:JSON.stringify(body)}),scoped,createExecutionContext());
+      return localReport(scoped,body,await localSession(account));
+    },
+    read:(key:string,search="",extra:Record<string,string>={})=>referralSummary(new Request(origin+"/v1/referrals/summary"+search,{
       headers:{authorization:"Bearer "+key,...extra},
-    })),
+    }),scoped),
   };
 }
 

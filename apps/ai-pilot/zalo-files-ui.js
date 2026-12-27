@@ -153,7 +153,7 @@ export function fileTools({api,owner,request,announce,active}) {
         if (!/\.xlsx$/i.test(file.name) || file.size>524288) throw Error();
         const bytes=await file.arrayBuffer();
         if (!current()) return;
-        const {products}=await convert({kind:"read",bytes});
+        const {products}=await convert({kind:"read",bytes,existing:s?.shop?.products});
         if (!current()) return;
         add(preview,"strong",products.length+tr(" mặt hàng · Kiểm tra trước khi thay bảng giá"," items · Review before replacing prices"));
         for (const p of products) add(preview,"p",p.name+" · "+p.price.toLocaleString(tr("vi-VN","en-US"))+" ₫"+(p.unit?"/"+unitLabel(p.unit):"")+tr(" · Tồn đầu ca "," · Opening stock ")+p.limit);

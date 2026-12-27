@@ -25,7 +25,7 @@ function checkWorkbook(bytes) {
   }
   if (cursor!==end) invalid();
 }
-export function readPriceList(X,bytes) {
+export function readPriceList(X,bytes,existing=[]) {
   checkWorkbook(bytes);
   const book=X.read(bytes,{type:"array",cellFormula:true,cellStyles:true,bookVBA:true,sheetRows:52});
   if (book.SheetNames.length!==1 || book.vbaraw || book.Workbook?.Sheets?.[0]?.Hidden) invalid();
@@ -59,8 +59,12 @@ export function readPriceList(X,bytes) {
     const quantity=cell(r,columns[2]);
     const stock=String(quantity).trim();
     const unit=columns[3]===undefined?"":catalogUnit(String(cell(r,columns[3])).trim().toLowerCase());
+    const retained=typeof quantity==="number" && quantity>100000 &&
+      existing.some(p=>p.name===name && (p.unit??"")===unit && p.limit===quantity);
+    const validOpening=Number(stock)<=100000 && (/^\d{1,6}$/.test(stock) ||
+      (typeof quantity==="number" && ["kg","lít","m"].includes(unit) && /^\d{1,6}\.\d{1,3}$/.test(stock)));
     if (!/^[\p{L}0-9][\p{L}0-9 .'-]{0,47}$/u.test(name) || names.has(key(name)) || !Number.isSafeInteger(price) ||
-        price<1 || price>1e9 || (!/^\d{1,6}$/.test(stock) && !(typeof quantity==="number" && ["kg","lít","m"].includes(unit) && /^\d{1,6}\.\d{1,3}$/.test(stock))) || Number(stock)>100000 || unit.length>16) invalid();
+        price<1 || price>1e9 || (!retained && !validOpening) || unit.length>16) invalid();
     names.add(key(name));products.push({name,price,limit:Number(stock),...(unit?{unit}:{})});
   }
   return products;
@@ -94,8 +98,10 @@ function excel(X,tables,design,tr) {
 }
 export function exportPrices(X,shop,language="vi") {
   const tr=documentText({language});
-  const header=[tr("Tên hàng","Item"),tr("Đơn giá","Unit price"),shop?.products?.some(p=>p.onHand!==undefined)?tr("Tồn kho","Stock"):tr("Tồn đầu ca","Opening stock"),tr("Đơn vị","Unit")];
-  return excel(X,[[tr("Bang gia","Prices"),[header,...(shop?(shop.products??[]).map(p=>[p.name,p.price,p.onHand??p.limit,unitLabel(p.unit,1,tr)||""]): [[tr("Cơm chiên","Fried rice"),50000,100,tr("suất","portion")],[tr("Xoài cát","Mango"),48000,50,"kg"]])]]],null,tr);
+  // The next shift starts with physical stock. Reimporting this shift must not deduct sales twice.
+  const tracked=shop?.inventoryEnabled!==false && shop?.products?.some(p=>p.onHand!==undefined);
+  const header=[tr("Tên hàng","Item"),tr("Đơn giá","Unit price"),tracked?tr("Tồn kho","Stock"):tr("Tồn đầu ca","Opening stock"),tr("Đơn vị","Unit")];
+  return excel(X,[[tr("Bang gia","Prices"),[header,...(shop?(shop.products??[]).map(p=>[p.name,p.price,tracked?(p.onHand??p.limit):p.limit,unitLabel(p.unit,1,tr)||""]): [[tr("Cơm chiên","Fried rice"),50000,100,tr("suất","portion")],[tr("Xoài cát","Mango"),48000,50,"kg"]])]]],null,tr);
 }
 const escape=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 function slipWord(rows,tr){

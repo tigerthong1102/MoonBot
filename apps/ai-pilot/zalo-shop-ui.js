@@ -289,7 +289,19 @@ export function installZaloShop({el,api,owner}) {
     const keepStock=state?.thread===next.thread && content.querySelector(".zalo-stock[open]");
     state=next;content.inert=false;announce();draw(previousQuery);
     const stock=keepStock && content.querySelector(".zalo-stock");
-    if(stock)stock.open=true;
+    if(stock){
+      stock.open=true;
+      const filter=stock.querySelector("input[type=search]");
+      if(filter){
+        filter.value=keepStock.querySelector("input[type=search]")?.value??"";
+        const toggle=stock.querySelector(".zalo-stock-tools button");
+        if(!toggle.hidden && keepStock.querySelector('.zalo-stock-tools [aria-pressed="true"]'))toggle.setAttribute("aria-pressed","true");
+        filter.oninput();
+        for(const item of stock.querySelectorAll("[data-stock-item]")){
+          item.open=!item.hidden && [...keepStock.querySelectorAll("[data-stock-item][open]")].some(old=>old.dataset.stockItem===item.dataset.stockItem);
+        }
+      }
+    }
   }
   async function request(action,extra={},background=false) {
     if (!enabled || !panel.open) return;
@@ -337,6 +349,7 @@ export function installZaloShop({el,api,owner}) {
       if (next.slot!==state?.slot || next.phase==="overview") {conversations=showInbox===true;search="";filter="work";limit=20;}
       if (background && next.phase==="overview" && (editing() || JSON.stringify(next)===JSON.stringify(state))) return;
       apply(next);
+      if(action==="inventory")announce(tr("Đã cập nhật kho.","Inventory updated."));
     } catch (error) {
       if (!current()) return;
       // Starting a new check invalidates the previous approval, even if this request failed.
@@ -562,6 +575,7 @@ export function installZaloShop({el,api,owner}) {
     }
     node(right,"h3",tr("Sổ ca","Shift"));
     const debt=shiftSummary(right,s);
+    if (s.phase==="active")inventoryPanel(right,s,request,{node,group,field,button});
     const links=node(right,"div","","controls");
     button(links,tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
     button(links,tr("Kiểm tra nhật ký","View activity"),()=>request("audit"));
@@ -579,7 +593,6 @@ export function installZaloShop({el,api,owner}) {
     actionIcon(button(controls,tr("Làm mới","Refresh"),()=>request("sync")),"refresh");
     if (s.phase==="active") {
       team(right,s,request,roleCode);
-      inventoryPanel(right,s,request,{node,group,field,button});
       const extra=group(right,tr("Thêm mặt hàng trong ca","Add item during shift"));
       const name=field(extra,tr("Tên mặt hàng","Item name")),price=field(extra,tr("Đơn giá (₫)","Unit price (₫)"),"","number"),stock=field(extra,tr("Số lượng bán","Stock for sale"),"","number");
       stock.step="any";stock.inputMode="decimal";

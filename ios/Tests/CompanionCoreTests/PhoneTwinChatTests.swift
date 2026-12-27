@@ -2,6 +2,20 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testDraftIncludesGuidanceAndSpecificHitsBeforeCommonMatches() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        for index in 1...6 {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"calendar",kind:"document",text:"Lịch văn phòng "+String(index)),scope:"twin")
+        }
+        let skill=DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:"End with an apricot.")
+        try chat.saveDeviceSource(skill,scope:"twin")
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"rail",kind:"document",text:"Lịch họp Monorail là ngày mai"),scope:"twin")
+        let result=try chat.references(for:"Lịch họp Monorail",scope:"twin",drafting:true)
+        XCTAssertEqual(result.first,skill)
+        XCTAssertEqual(result.dropFirst().first?.name,"rail")
+        XCTAssertEqual(try chat.references(for:"Lịch họp Monorail",scope:"twin").first?.name,"rail")
+    }
+
     func testScopedReferencesAndTransfer() throws {
         let chat=try PhoneTwinChat(path:":memory:")
         let body=String(repeating:"Áo xanh ",count:500)+"Horizon sales 43"

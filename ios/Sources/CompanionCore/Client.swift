@@ -837,6 +837,19 @@ public struct CompanionClient: Sendable {
             self.prompt=prompt; self.time=time; self.timeZone=timeZone; self.runs=runs
         }
     }
+    public func deviceTwinDraft(id: UUID, question: String, sources: [DeviceSource],
+                                beforeDispatch: @Sendable () async throws -> Void) async throws -> String {
+        struct Reply: Decodable { let draft: String }
+        guard token?.hasPrefix("sb_mobile_") == true, !sources.isEmpty,
+              sources.allSatisfy({ $0.scope == "twin" }) else { throw APIError.badURL }
+        var request = try makeRequest("POST", "/api/device-twin/preview", body: [
+            "connection":connection.id, "consent":"one-managed-twin-draft",
+            "id":id.uuidString.lowercased(), "question":question, "localMemory":sources.map(\.wire)
+        ])
+        request.timeoutInterval = 120
+        return try await send(request, as:Reply.self, beforeDispatch:beforeDispatch).draft
+    }
+
     private func aiScheduleRequest<T: Decodable>(_ op: String, _ account: String, _ input: AiInstruction? = nil,
                                                  _ fields: [String: Any] = [:], as type: T.Type) async throws -> T {
         var body = fields

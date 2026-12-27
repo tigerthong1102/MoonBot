@@ -144,6 +144,102 @@
           }
         }
       }
+    },
+    "Online draft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft with AI online"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soạn nháp với AI trực tuyến"
+          }
+        }
+      }
+    },
+    "Draft notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review before sending. Only the question below, source names and displayed excerpts go to the default AI model through StartupBot. This uses your AI balance. The draft stays out of chat history."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy xem lại trước khi gửi. Chỉ câu hỏi bên dưới, tên nguồn và các đoạn hiển thị được gửi qua StartupBot đến model AI mặc định. Lượt này dùng số dư AI của bạn. Bản nháp không lưu vào lịch sử chat."
+          }
+        }
+      }
+    },
+    "Sample question": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample question"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câu hỏi mẫu"
+          }
+        }
+      }
+    },
+    "Review excerpts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review excerpts"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem đoạn sẽ gửi"
+          }
+        }
+      }
+    },
+    "Generate once": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send once and draft"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi một lần và soạn nháp"
+          }
+        }
+      }
+    },
+    "Draft error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check matching sources, AI sharing, connection and balance. If a request was sent, it may have used your balance."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra nguồn phù hợp, quyền chia sẻ với AI, kết nối và số dư. Nếu đã gửi, lượt này có thể đã tính phí."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

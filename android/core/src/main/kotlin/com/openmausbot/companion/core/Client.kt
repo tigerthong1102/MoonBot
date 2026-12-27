@@ -1169,6 +1169,20 @@ class CompanionClient(
         input?.let { put("prompt", it.prompt); put("time", it.time); put("timeZone", it.timeZone); put("runs", it.runs) }
         fields()
     })
+    @Serializable private data class DeviceDraft(val draft: String)
+    internal suspend fun deviceTwinDraft(id: String, question: String, sources: List<DeviceSource>, confirm: suspend () -> Unit): String {
+        require(connection.isMobileAccount && sources.isNotEmpty() && sources.all { it.scope=="twin" })
+        return accountRequest<DeviceDraft>(makeRequest("POST","/api/device-twin/preview",body=buildJsonObject {
+            put("connection",connection.id)
+            put("id",id)
+            put("question",question)
+            put("consent","one-managed-twin-draft")
+            put("localMemory",kotlinx.serialization.json.JsonArray(sources.map {
+                jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
+            }))
+        }),confirm).draft
+    }
+
     suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
     suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
     suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input) { put("afterLogout",true) })

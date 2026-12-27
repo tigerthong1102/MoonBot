@@ -33,6 +33,13 @@ class PhoneTwinChatTest {
         }
         PhoneTwinChat(file).use { chat ->
             assertEquals(source,chat.memory.read(chat.memory.list("twin",1).single()))
+            repeat(6) { chat.memory.add("twin",source.copy(text="Lịch văn phòng $it")) }
+            chat.memory.add("twin",source.copy(name="rail",text="Lịch họp Monorail là ngày mai"))
+            chat.memory.add("twin",source.copy(kind="skill",text="End with an apricot."))
+            val draft=chat.memory.recall("twin","Lịch họp Monorail",drafting=true)
+            assertEquals("skill",draft.first().kind)
+            assertEquals("rail",draft[1].name)
+            assertEquals("rail",chat.memory.recall("twin","Lịch họp Monorail").first().name)
             chat.memory.add("ken",source.copy(scope="ken"))
             assertTrue(chat.memory.recall("ken","unrelated").isEmpty())
             assertTrue(chat.memory.recall("ken","Horizon").isNotEmpty())

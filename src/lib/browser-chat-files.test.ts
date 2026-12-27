@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {readChatFiles} from "./browser-chat-files";
+import {readChatFiles, readMemoryText} from "./browser-chat-files";
 
 it("keeps filenames, UTF-8 content and document order",async()=>{
   expect(await readChatFiles([new File(["Đơn hàng"],"A.txt"),new File(["1,2"],"B.csv")],0))
@@ -25,4 +25,10 @@ it("cancels before reading and counts UTF-8 bytes across the batch",async()=>{
   await expect(readChatFiles([file],0,undefined,controller.signal)).rejects.toThrow();
   expect(await readChatFiles([file],524280)).toEqual(["a.csv\nđ"]);
   await expect(readChatFiles([file,file],524273)).rejects.toThrow("length");
+});
+
+it("counts only the extracted UTF-8 content for a memory source",async()=>{
+  const text="đ".repeat(262144);
+  await expect(readMemoryText(new File([text],"Hướng dẫn.txt"))).resolves.toEqual(text);
+  await expect(readMemoryText(new File([text,"a"],"SKILL.md"))).rejects.toThrow("length");
 });

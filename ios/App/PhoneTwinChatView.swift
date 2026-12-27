@@ -55,7 +55,7 @@ private struct ScopedPhoneTwinChatView: View {
                     draft = ""; replyTo = nil; prompt = nil; self.store = nil; entries = []; cursors = []
                 })
                 if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
-                DeviceMemoryView(store: store, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
+                DeviceMemoryView(store: store, owner: scope, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
                 PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess }) { load(cursors) }
                 if hasOlder, let first = entries.first {
                     Button { load(cursors + [first.id]) } label: { Text("Older messages", tableName: "PhoneTwin") }

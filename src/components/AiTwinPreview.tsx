@@ -4,6 +4,7 @@ import { AI_TWIN_LOOKUP_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX, type T
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
+import { draftMemoryNotice } from "./LocalMemory";
 import { forPrivateTurn } from "@/lib/local-memory";
 import { TwinReferenceAnswer } from "./knowledge/TwinReferenceAnswer";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
@@ -120,6 +121,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
           </div>
           {localReferences && <TwinReferenceAnswer lookupLesson={lesson === null && trySourceLesson} key={JSON.stringify([twin.id, twin.revision, question, pending])} twin={twin} question={question} disabled={pending !== null} />}
           {provider && zaloRecipe && zaloSource && <p className="text-[12px] text-ink-secondary">{t("zalo.sendSource", { source: zaloSource.source, line: zaloSource.line })}</p>}
+          {provider && !zaloRecipe && !zaloSource && <p className="text-[12px] text-ink-secondary">{draftMemoryNotice(provider.name)}</p>}
           {provider && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.memoryDisclosure", { provider: provider.name, model: provider.model })}</p>}
           {provider && !allowSemantic && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.semanticNeedsLessons")}</p>}
           {verification && <p role="status" className="text-[13px] text-ink-secondary">{t(verification === "incomplete" ? "settings.aiTwin.incompleteSources" : verification === "workspace_changed" ? "settings.aiTwin.scanChanged" : "settings.aiTwin.lookupVerification")}</p>}

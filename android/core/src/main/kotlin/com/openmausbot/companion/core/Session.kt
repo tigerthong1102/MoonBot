@@ -977,6 +977,20 @@ class Session(
             write(id, title, time, timeZone, updating)
     }
 
+    suspend fun deviceTwinDraft(scope: PhoneTwinScope, id: String, question: String, sources: List<DeviceSource>,
+                                stillApproved: () -> Boolean): String {
+        val active = client ?: throw kotlinx.coroutines.CancellationException()
+        fun checkAccess() {
+            if (client !== active || phoneTwinScope != scope || _status.value != Status.Live ||
+                !mobileSharing.permits(active.connection) || !stillApproved()) throw kotlinx.coroutines.CancellationException()
+        }
+        checkAccess()
+        val result = active.deviceTwinDraft(id,question,sources) { checkAccess() }
+        currentCoroutineContext().ensureActive()
+        checkAccess()
+        return result
+    }
+
     suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true, request = operation)

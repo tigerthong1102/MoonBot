@@ -30,16 +30,23 @@ type Info = MemoryItem & { hash: string };
 
 async function access<T>(owner: string, write: boolean, work: (files: IDBObjectStore, parts: IDBObjectStore, state: IDBObjectStore) => Promise<T>) {
   if (!owner) throw Error("owner");
-  const open = indexedDB.open("startupbot-references-v1/" + owner,1);
-  open.onupgradeneeded = () => {
+  const open = indexedDB.open("startupbot-references-v1/" + owner,2);
+  open.onupgradeneeded = event => {
     const db = open.result;
+    const keys=["scope","kind","part","id"];
+    if (event.oldVersion===1) {
+      const parts=open.transaction!.objectStore("parts");
+      parts.deleteIndex("heads");
+      parts.createIndex("guidance",keys);
+      return;
+    }
     db.createObjectStore("state");
     const files = db.createObjectStore("files",{keyPath:"id"});
     files.createIndex("scope","scope");
     files.createIndex("unique",["scope","kind","hash"],{unique:true});
     const parts = db.createObjectStore("parts",{keyPath:["id","part"]});
     parts.createIndex("tokens","terms",{multiEntry:true});
-    parts.createIndex("heads",["scope","part","id"]);
+    parts.createIndex("guidance",keys);
   };
   const db = await result(open);
   try {
@@ -155,8 +162,11 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
       scores.set(key,{row,score:score+(scores.get(key)?.score??0)});
     }
     for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
-      const heads = await recent(parts.index("heads"),IDBKeyRange.bound([audience,0,""],[audience,0,"\uffff"]),6);
-      for (const row of heads) if (row.kind!=="document") add(row,row.kind==="skill" ? 5 : 3);
+      for (const kind of ["skill","text"]) {
+        const range=IDBKeyRange.bound([audience,kind,0,""],[audience,kind,0,"\uffff"]);
+        const heads=await recent(parts.index("guidance"),range,3);
+        heads.forEach((row,index)=>add(row,kind==="skill" ? (index===0 ? 100 : 5) : 3));
+      }
       for (const word of words) {
         for (const row of await recent(parts.index("tokens"),audience+"/"+word,8)) add(row,6);
       }
@@ -165,7 +175,7 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
     let available=MEMORY_CONTEXT_BYTES;
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {
       if (available<160 || output.length===5) break;
-      const text = new TextDecoder().decode(new TextEncoder().encode(row.text).slice(0,available)).replace(/\ufffd$/u,"");
+      const text = new TextDecoder().decode(new TextEncoder().encode(row.text).slice(0,Math.min(available,1600))).replace(/\ufffd$/u,"");
       const item={scope:row.scope,name:row.name,kind:row.kind,text};
       if (checkSource(item)) continue;
       output.push(item);

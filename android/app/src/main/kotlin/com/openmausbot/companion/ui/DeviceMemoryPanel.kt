@@ -50,7 +50,7 @@ internal fun rememberMemoryPicker(current: () -> Boolean): Triple<MemoryPicker, 
     }, { item ->
         state.outgoing = item
         state.awaiting = true
-        export.launch(item.name+".sbmemory.json")
+        export.launch(item.scope+"-"+item.id+".sbmemory.json")
     })
 }
 
@@ -69,9 +69,11 @@ private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill
         }
         out.toByteArray()
     }
-    if (name.endsWith(".sbmemory.json",true)) {
-        val json = JSONObject(bytes.decodeToString(throwOnInvalidSequence=true))
-        require(json.getString("format")==DeviceSource.FORMAT && json.getString("scope")==scope)
+    val candidate = bytes.firstOrNull { it.toInt() > 32 } == '{'.code.toByte()
+    val json = if (candidate || name.endsWith(".json",true))
+        runCatching { JSONObject(bytes.decodeToString(throwOnInvalidSequence=true)) }.getOrNull() else null
+    if (name.endsWith(".json",true) || json?.optString("format")?.startsWith("startupbot-memory-")==true) {
+        require(json!=null && json.getString("format")==DeviceSource.FORMAT && json.getString("scope")==scope)
         return DeviceSource(scope,json.getString("name"),json.getString("kind"),json.getString("text"))
     }
     val text=PhoneTwinDocument.read(bytes,name.substringAfterLast('.').lowercase(),forMemory=true)
@@ -80,7 +82,9 @@ private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill
 
 @Composable
 internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker, () -> Unit, (DeviceMemory.Item) -> Unit>,
-                              paused: Boolean, access: () -> Boolean, changed: () -> Unit) {
+                              paused: Boolean, session: com.openmausbot.companion.core.Session?,
+                              owner: com.openmausbot.companion.core.PhoneTwinScope, revision: Int,
+                              access: () -> Boolean, changed: () -> Unit) {
     val (state,pick,export)=picker
     val context=LocalContext.current
     var count by remember { mutableIntStateOf(10) }
@@ -136,8 +140,11 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
             Row { Checkbox(state.skill,{state.skill=it}); Text("Skill · SKILL.md") }
             TextButton(onClick={ if (access()) pick() }) { Text(stringResource(R.string.twin_import_choose)) }
             OutlinedTextField(draft,{ if (it.length<=DeviceSource.MAX_BYTES) draft=it },maxLines=5,label={Text(stringResource(R.string.device_memory_text))})
-            Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+System.currentTimeMillis(),
+            Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+java.util.UUID.randomUUID().toString().take(8),
                 if (state.skill) "skill" else "text",draft)) }) { Text(stringResource(R.string.device_memory_save)) }
+        }
+        if (session!=null && state.target=="twin" && !paused && rows.isNotEmpty()) {
+            key(revision) { DeviceTwinDraftPanel(session,owner,store,access) }
         }
         val uri=state.selected
         val destination=state.outgoing

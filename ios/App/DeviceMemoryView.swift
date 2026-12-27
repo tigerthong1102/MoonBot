@@ -4,6 +4,7 @@ import CompanionCore
 
 struct DeviceMemoryView: View {
     let store: PhoneTwinChat
+    let owner: PhoneTwinScope
     let paused: Bool
     let canAccess: () -> Bool
     let changed: () -> Void
@@ -49,6 +50,10 @@ struct DeviceMemoryView: View {
                     save(DeviceSource(scope:scope,name:"Note-"+String(Int(Date().timeIntervalSince1970)),kind:skill ? "skill" : "text",text:draft))
                 } label: { Text("Save") }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
+            if scope=="twin" && !paused && !items.isEmpty {
+                DeviceTwinDraftView(store:store,owner:owner,canAccess:canAccess)
+                    .id(used)
+            }
             if sensitive { Text("Remove credentials or payment details before saving. The blocked content was not saved.",tableName:"PhoneTwin") }
             if failed { Text("Source error",tableName:"DeviceMemory") }
             ForEach(items.prefix(count)) { item in
@@ -63,7 +68,7 @@ struct DeviceMemoryView: View {
                         guard canAccess() else { return }
                         do {
                             file = PhoneTwinExportDocument(data:try JSONEncoder().encode(store.deviceSource(item)))
-                            filename = item.name + ".sbmemory.json"
+                            filename = item.scope + "-" + String(item.id) + ".sbmemory.json"
                             exporting = true
                         } catch { failed = true }
                     } label: { Text("Export",tableName:"DeviceMemory") }
@@ -127,7 +132,14 @@ struct DeviceMemoryView: View {
             data.append(chunk)
         }
         guard data.count <= PhoneTwinDocument.maxFile else { throw DeviceMemoryError.invalid }
-        if url.lastPathComponent.lowercased().hasSuffix(".sbmemory.json") {
+        // A file picker may change the name of an exported source.
+        var isEnvelope = url.pathExtension.lowercased() == "json"
+        if !isEnvelope, data.first(where: { $0 > 32 }) == 0x7b,
+           let dictionary = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+           let format = dictionary["format"] as? String {
+            isEnvelope = format.hasPrefix("startupbot-memory-")
+        }
+        if isEnvelope {
             return try JSONDecoder().decode(DeviceSource.self,from:data)
         }
         let body = try PhoneTwinDocument.read(data,extension:url.pathExtension.lowercased(),forMemory:true)

@@ -41,7 +41,7 @@ import com.openmausbot.companion.core.PhoneTwinOwner
 import com.openmausbot.companion.core.PhoneTwinScope
 
 @Composable
-internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> PhoneTwinScope?, onBack: () -> Unit) {
+internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> PhoneTwinScope?, session: com.openmausbot.companion.core.Session? = null, onBack: () -> Unit) {
     if (scope == null) {
         BackHandler(onBack = onBack)
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -51,11 +51,11 @@ internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> Pho
         }
         return
     }
-    key(scope) { ScopedPhoneTwinChatScreen(scope, currentScope, onBack) }
+    key(scope) { ScopedPhoneTwinChatScreen(scope, currentScope, session, onBack) }
 }
 
 @Composable
-private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () -> PhoneTwinScope?, onBack: () -> Unit) {
+private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () -> PhoneTwinScope?, session: com.openmausbot.companion.core.Session?, onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.LocalTwin) }
     BackHandler(onBack = onBack)
     val window = LocalActivity.current?.window
@@ -203,7 +203,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                 }
             } }
             item { chat?.let { store ->
-                DeviceMemoryPanel(store,memoryPicker,paused,{access() && chat===store}) { memoryRevision++; load(cursors) }
+                DeviceMemoryPanel(store,memoryPicker,paused,session,scope,memoryRevision,{access() && chat===store}) { memoryRevision++; load(cursors) }
             } }
             item { chat?.let { store -> PhoneTwinImport(store, pendingFile, {
                 if (access() && chat === store) {

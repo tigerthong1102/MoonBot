@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {activeLocale, intlLocale, t} from "@/lib/i18n";
-import {readChatFiles} from "@/lib/browser-chat-files";
+import {readMemoryText} from "@/lib/browser-chat-files";
 import {addMemory, listMemory, memoryOwner, memoryText, removeMemory} from "@/lib/local-memory";
 import {memoryScopes, MEMORY_BODY_BYTES, type MemoryExcerpt, type MemoryItem, type MemoryScope} from "../../shared/account-memory";
 import {SETTINGS_INPUT} from "./SettingsPrimitives";
@@ -22,15 +22,26 @@ function memoryNotice() {
   );
 }
 
+export function draftMemoryNotice(provider:string) {
+  return choose(
+    "Drafting also sends the names and relevant excerpts of local Twin files, notes and skills to "+provider+" for this request. This can use extra tokens.",
+    "Khi soạn nháp, "+provider+" cũng nhận tên nguồn và các đoạn trích từ tệp, ghi chú và Skill của Twin trên máy cho lượt này. Có thể tốn thêm token."
+  );
+}
+
 async function sourceFrom(file:File, scope:MemoryScope, skill:boolean):Promise<MemoryExcerpt> {
-  if (/\.sbmemory\.json$/iu.test(file.name)) {
-    if (file.size>MEMORY_BODY_BYTES) throw Error("size");
-    const record=JSON.parse(await file.text());
-    if (record.format!=="startupbot-memory-v1" || record.scope!==scope) throw Error("scope");
-    return {name:record.name,kind:record.kind,text:record.text,scope};
+  const json=/\.json$/iu.test(file.name) || file.type==="application/json";
+  if (json && file.size>MEMORY_BODY_BYTES) throw Error("size");
+  const text=json ? await file.text() : await readMemoryText(file);
+  if (json || text.trimStart().startsWith("{")) {
+    let record;
+    try { record=JSON.parse(text); } catch { /* A regular text reference may contain partial JSON. */ }
+    if (String(record?.format).startsWith("startupbot-memory-") || /\.sbmemory\b.*\.json$/iu.test(file.name)) {
+      if (record?.format!=="startupbot-memory-v1" || record.scope!==scope) throw Error("scope");
+      return {name:record.name,kind:record.kind,text:record.text,scope};
+    }
   }
-  const [doc]=await readChatFiles([file],0);
-  return {scope,name:file.name,kind:skill || /^skill\.md$/iu.test(file.name)?"skill":"document",text:doc!.slice(file.name.length+1)};
+  return {scope,name:file.name,kind:skill || /^skill\.md$/iu.test(file.name)?"skill":"document",text};
 }
 
 export function LocalMemory({expanded=false, paused=false, onChange, onPickerChange}:{
@@ -134,7 +145,7 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
       const data=JSON.stringify({format:"startupbot-memory-v1",scope,kind:item.kind,name:item.name,text});
       const link=document.createElement("a");
       link.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
-      link.download=item.name+".sbmemory.json";
+      link.download=scope+"-"+item.id+".sbmemory.json";
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     });

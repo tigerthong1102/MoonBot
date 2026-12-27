@@ -123,10 +123,10 @@ extension PhoneTwinChat {
         }
     }
 
-    public func references(for question: String, scope: String) throws -> [DeviceSource] {
+    public func references(for question: String, scope: String, drafting: Bool = false) throws -> [DeviceSource] {
         if scope == "twin", try profile().paused { return [] }
         let words = question.prefix(2048).split { !$0.isLetter && !$0.isNumber }.filter { $0.count>1 }
-            .sorted { $0.count>$1.count }.prefix(12).map { "\""+String($0.prefix(48))+"\"" }.joined(separator:" OR ")
+            .sorted { $0.count>$1.count }.prefix(12).map { "\""+String($0.prefix(48))+"\"" }
         let query = "SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         var found = [DeviceSource]()
         func collect(_ condition: String, _ match: String? = nil) throws {
@@ -140,9 +140,13 @@ extension PhoneTwinChat {
                 }
             }
         }
-        if scope != "twin" { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 1") }
-        if !words.isEmpty { try collect("device_text MATCH ? LIMIT 4",words) }
-        if scope != "twin" { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4") }
+        let guidance = scope != "twin" || drafting
+        if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
+        if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joined(separator:" AND ")) }
+        for word in words where found.count < 4 {
+            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+        }
+        if guidance { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4") }
         return found
     }
 }

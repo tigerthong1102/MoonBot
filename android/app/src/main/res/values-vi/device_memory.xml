@@ -7,4 +7,10 @@
     <string name="device_memory_export">Xuất tệp</string>
     <string name="device_memory_notice">Lưu trên máy này. AI Twin tra cứu tại chỗ. Ken và các bot trong trò chuyện riêng nhận đoạn liên quan khi bạn hỏi. Để đổi máy, xuất từng nguồn rồi nhập tệp ở cùng mục trên máy mới. Ai có tệp cũng đọc được. TXT, MD, DOCX, .sbmemory.json · 512 KiB văn bản mỗi nguồn.</string>
     <string name="device_memory_error">Không lưu được. Kiểm tra định dạng, dung lượng, nguồn trùng và nơi nhập tệp.</string>
+    <string name="device_online_draft">Soạn nháp với AI trực tuyến</string>
+    <string name="device_draft_notice">Hãy xem lại trước khi gửi. Chỉ câu hỏi bên dưới, tên nguồn và các đoạn hiển thị được gửi qua StartupBot đến model AI mặc định. Lượt này dùng số dư AI của bạn. Bản nháp không lưu vào lịch sử chat.</string>
+    <string name="device_draft_question">Câu hỏi mẫu</string>
+    <string name="device_draft_review">Xem đoạn sẽ gửi</string>
+    <string name="device_draft_send">Gửi một lần và soạn nháp</string>
+    <string name="device_draft_error">Kiểm tra nguồn phù hợp, quyền chia sẻ với AI, kết nối và số dư. Nếu đã gửi, lượt này có thể đã tính phí.</string>
 </resources>

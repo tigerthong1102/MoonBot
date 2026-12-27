@@ -4,9 +4,11 @@ Vào **Cài đặt → AI Twin → Bộ nhớ**. Trên iOS và Android, mở AI 
 
 | Nơi lưu | Khi nào ứng dụng dùng nguồn |
 | --- | --- |
-| AI Twin | Soạn bản nháp riêng trên desktop và web. Trên điện thoại, Twin ngoại tuyến ưu tiên câu trả lời đã duyệt và có thể hiển thị đoạn tài liệu khớp với câu hỏi. |
+| AI Twin | Soạn bản nháp riêng trên web, desktop và điện thoại. Khi tra cứu ngoại tuyến trên điện thoại, Twin ưu tiên câu trả lời đã duyệt và có thể hiển thị đoạn tài liệu khớp với câu hỏi. |
 | Ken CEO | Cuộc trò chuyện riêng với Ken. |
 | Cá nhân | Trò chuyện riêng với các bot, bao gồm Ken. |
+
+Trên điện thoại, mở mục soạn nháp trực tuyến trong bộ nhớ AI Twin, nhập câu hỏi thử rồi xem lại các đoạn trích. Chỉ khi xác nhận tạo một bản nháp, ứng dụng mới gửi câu hỏi và những đoạn đã xem tới AI. Tính năng này cần tài khoản có quyền dùng dịch vụ AI trên di động và dùng số dư AI của tài khoản. Bản nháp thử không được lưu vào lịch sử trò chuyện.
 
 Chọn **Skill** nếu tệp chứa giọng văn hoặc quy trình muốn AI làm theo. Ứng dụng tự nhận diện `SKILL.md`. Ghi chú và Skill có thể đi kèm mỗi lượt hỏi trong phạm vi tương ứng. Tài liệu thông thường được tra theo từ khoá. Với nguồn dài, đặt hướng dẫn quan trọng ở đầu. Không thực thi mã, cài tiện ích hay cấp quyền từ tệp.
 

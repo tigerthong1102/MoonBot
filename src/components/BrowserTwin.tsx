@@ -1,7 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
 } from "../../shared/ai-twin";
-import { LocalMemory } from "./LocalMemory";
+import { LocalMemory, draftMemoryNotice } from "./LocalMemory";
 import { forPrivateTurn, memoryOwner, removeMemory } from "@/lib/local-memory";
 import { useEffect, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
@@ -108,6 +108,7 @@ export function BrowserTwin() {
           {view.allowReferences===false && <p className="text-ink-secondary">{activeLocale()==="vi"
             ? "Cài đặt quyền riêng tư đang tắt việc dùng tài liệu trên máy."
             : "Your privacy settings prevent use of local sources."}</p>}
+          {view.allowReferences!==false && <p className="text-xs text-ink-secondary">{draftMemoryNotice(view.selection.instanceId)}</p>}
           <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
           <div className={row}>
             <button disabled={!sample.trim()} className={secondary} onClick={()=>{find(true);show("");}}>{t("settings.aiTwin.lookupLesson")}</button>

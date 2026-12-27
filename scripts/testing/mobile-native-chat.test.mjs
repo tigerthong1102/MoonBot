@@ -228,6 +228,32 @@ it("continues a web OpenRouter conversation natively only after its owner select
   expect((await (await post("/history",{thread})).json()).turns.map(t=>t.prompt)).toEqual(["Translate a greeting",send.text]);
 });
 
+it("generates an explicitly approved mobile Twin draft with no saved conversation or duplicate charge",async()=>{
+  fixture.settings.mobileAccountChat=true;
+  const email="alice@example.test";
+  await fixture.call("/code",null,{email});
+  const {token,connectionId}=await (await fixture.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  fixture.grant("alice");
+  const source={name:"SKILL.md",text:"Use OrchidExample salutations",kind:"skill",scope:"twin"};
+  const input={question:"How should I say hello?",connection:connectionId,id:randomUUID(),localMemory:[source],consent:"one-managed-twin-draft"};
+  const preview=change=>request(token,"/api/device-twin/preview",{...input,...change});
+  expect((await preview({consent:""})).status).toBe(400);
+  expect((await preview({connection:"other"})).status).toBe(409);
+  expect((await preview({localMemory:[{...source,scope:"personal"}]})).status).toBe(400);
+  expect(fixture.generations).toHaveLength(0);
+  const reply=await preview({});
+  expect(reply.status).toBe(200);
+  expect(await reply.json()).toEqual({draft:"Xin chào"});
+  expect((await preview({})).status).toBe(409);
+  expect(fixture.generations).toHaveLength(1);
+  expect(fixture.generations[0].messages.at(-1).content).toContain("OrchidExample");
+  expect(fixture.generations[0].tools).toBeUndefined();
+  const history=await (await request(token,"/api/bots")).text();
+  expect(history).not.toContain("OrchidExample");
+  expect(history).not.toContain(input.question);
+  expect(history).not.toContain("Xin chào");
+});
+
 it("sends local Ken references to the model on this phone without attaching them to history",async()=>{
   const token=await signIn("alice");
   fixture.grant("alice");

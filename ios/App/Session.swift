@@ -985,6 +985,21 @@ final class Session: ObservableObject {
         state.apply(.bot(bot))
     }
 
+    func deviceTwinDraft(scope: PhoneTwinScope, id: UUID, question: String, sources: [DeviceSource],
+                         stillApproved: @escaping @MainActor @Sendable () -> Bool) async throws -> String {
+        guard let client, status == .live, allowsAI, phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
+        let generation = runtimeGeneration, revision = clientRevision
+        let draft = try await client.deviceTwinDraft(id:id,question:question,sources:sources) { [weak self] in
+            try await MainActor.run {
+                guard let self, self.status == .live, self.runtimeGeneration == generation, self.clientRevision == revision,
+                      self.allowsAI, self.phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
+            }
+        }
+        guard !Task.isCancelled, status == .live, runtimeGeneration == generation, clientRevision == revision,
+              allowsAI, phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
+        return draft
+    }
+
     func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration

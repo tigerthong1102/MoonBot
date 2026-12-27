@@ -79,10 +79,11 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     fun export(item: Item): ByteArray = JSONObject().put("format",DeviceSource.FORMAT).put("name",item.name)
         .put("scope",item.scope).put("kind",item.kind).put("text",read(item).text).toString().toByteArray()
 
-    fun recall(scope: String, question: String): List<DeviceSource> {
+    fun recall(scope: String, question: String, drafting: Boolean = false): List<DeviceSource> {
         if (scope=="twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { if (it.moveToFirst() && it.getInt(0)!=0) return emptyList() }
         val words=Regex("[\\p{L}\\p{N}]{2,48}").findAll(question.take(2048)).map { it.value }.sortedByDescending { it.length }
-            .take(12).joinToString(" OR ") { "\"$it\"" }
+            .distinct().take(12).map { "\"$it\"" }
+            .toList()
         val query="SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         val found=linkedSetOf<DeviceSource>()
         fun collect(condition: String, vararg params: String) {
@@ -93,9 +94,14 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 }
             }
         }
-        if (scope!="twin") collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 1")
-        if (words.isNotEmpty()) collect("device_text MATCH ? LIMIT 4",words)
-        if (scope!="twin") collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
+        val guidance = scope!="twin" || drafting
+        if (guidance) collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1")
+        if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joinToString(" AND "))
+        for (word in words) {
+            if (found.size>=4) break
+            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+        }
+        if (guidance) collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
         return found.toList()
     }
 }

@@ -1,38 +1,48 @@
 import { highlightStyles, referralHighlights } from "./referral-highlights.ts";
 
 export const referralStyles = `
-main:has(.referrals) { max-width: 840px; margin-top:clamp(24px,5vh,55px) }
+body:has(.referrals) {
+  --detail:.875rem; --content:1rem; --title:1.125rem;
+  font:400 var(--content)/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+}
+main:has(.referrals) { max-width: 956px; margin-top:clamp(21px,4vh,34px) }
 main:has(.referrals) .intro { margin-inline: 0 }
-main:has(.referrals) h1 { font-size:clamp(1.45rem,4vw,2rem); text-wrap:balance; overflow-wrap:anywhere }
+main:has(.referrals) h1 { font-size:clamp(1.5rem,4vw,2rem); text-wrap:balance; overflow-wrap:anywhere }
 main:has(.referrals) .intro p { overflow-wrap:anywhere }
 .stack.referrals { container-type:inline-size; padding:0; background:none; border:0; box-shadow:none; gap:21px; grid-template-columns:minmax(0,1fr) }
 .referrals :where(span,small,.muted) { font-size:var(--detail) }
 .referrals :where(span,small) { color:var(--muted) }
-.referrals :where(.ref-list,.ref-invite,.ref-metrics) {
+.referrals :where(.ref-list,.ref-invite,.ref-metrics,.ref-balance,.ref-leaders) {
   border-radius:18px; border:1px solid var(--line); background:var(--panel);
-  box-shadow:0 4px 20px #17245406; min-width:0
+  box-shadow:0 8px 34px #12285b08; min-width:0; overflow-wrap:anywhere
 }
 .ref-invite { padding:21px; display:grid; grid-template-columns:minmax(0,1fr); gap:13px }
 .ref-invite strong { font-weight:600 }
-.ref-link { display:flex; align-items:center; gap:13px; flex-wrap:wrap }
+.ref-link { display:grid; gap:13px; grid-template-columns:minmax(0,1fr) }
+@container (min-width:42rem) {
+  .ref-link { grid-template-columns:minmax(0,1.618fr) minmax(0,1fr) }
+}
 .ref-link code {
-  flex:1 1 310px; min-width:0; display:block; user-select:all; font:0.875rem/1.5 ui-monospace,monospace;
-  text-align:left; padding:12px 14px; border-radius:12px; background:var(--bg); color:var(--muted);
+  min-width:0; display:block; align-content:center; user-select:all; font-size:var(--content); font-variant-numeric:tabular-nums; font-family:inherit;
+  text-align:left; padding:10px 14px; border-radius:12px; background:var(--bg); color:var(--muted);
   border:1px solid var(--line); overflow-wrap:anywhere
 }
 .ref-link code strong { color:var(--accent); white-space:nowrap; font-weight:700 }
 .ref-link code:focus-visible { outline:3px solid var(--focus); outline-offset:2px }
-.ref-link button { flex:0 1 auto; max-width:100%; min-width:min(34%,100%); min-height:47px; padding-inline:21px; border-radius:13px }
+.ref-link button { min-width:0; min-height:var(--control); font-weight:600; padding:10px 21px; border-radius:2rem }
+.ref-link .primary { border:1px solid #8381fc; box-shadow:0 6px 25px #4146ca35 }
 .ref-mail { margin:0; display:grid; gap:8px; min-width:0 }
-.ref-mail input { flex:1 1 310px; min-width:0; min-height:47px; border-radius:12px }
+.ref-mail input { min-width:0; min-height:var(--control) }
 .ref-mail [role=status] { font-size:var(--detail); margin:0; overflow-wrap:anywhere }
 .ref-mail [role=status]:empty { display:none }
 .ref-mail button { color:var(--accent); background:var(--soft); border:1px solid var(--line) }
-.ref-mail button:disabled { opacity:0.65 }
-.ref-balance { padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); display:grid; gap:10px }
+.ref-mail button:disabled { opacity:0.65; cursor:not-allowed }
+.ref-balance { padding:21px; display:grid; gap:10px }
 .ref-balance div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 18px }
 .ref-balance bdi { font-variant-numeric:tabular-nums; font-weight:600 }
-.ref-balance div:first-child bdi { color:var(--confirmed); font-size:var(--title) }
+.ref-balance div:first-child { padding-bottom:10px; border-bottom:1px solid var(--line) }
+.ref-balance div:first-child span { color:var(--ink); font-size:var(--title); font-weight:600 }
+.ref-balance div:first-child bdi { color:var(--confirmed); font-size:1.5rem }
 .ref-balance p { font-size:var(--detail); line-height:1.55 }
 .ref-toggle { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:44px; margin-block:-8px }
 .ref-toggle input { margin:0; width:19px; min-height:19px; height:19px; flex-shrink:0; accent-color:var(--action) }
@@ -75,13 +85,12 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
   .ref-row > div:first-child { grid-column:1/-1 }
   .ref-head + .ref-row { border:0 }
   .ref-list { padding-inline:16px }
-  .ref-invite { padding:16px }
-  .ref-link code { font-size:0.8125rem; padding-inline:10px }
+  .ref-invite,.ref-balance,.ref-summary .ref-leaders { padding:16px }
+  .ref-link code { font-size:var(--detail); padding-inline:10px }
   .ref-directory { grid-template-columns:1fr 1fr }
   .ref-directory > div:last-child { grid-column:1/-1 }
 }
 @container (max-width:42rem) {
-  .ref-link button { flex-basis:100% }
   .ref-metrics { display:flex; flex-direction:column; padding:3px 16px }
   .ref-metrics > div { flex-direction:row; flex-wrap:wrap; align-items:center; padding:10px 0 }
   .ref-metrics span { flex:1 1 7em }

@@ -1,10 +1,12 @@
 export const highlightStyles = `
-.ref-summary { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); align-items:start }
-@container (min-width:44rem) {
-  .ref-summary:has(.ref-leaders):has(.ref-balance) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) }
+.ref-summary { display:grid; gap:21px; grid-template-columns:minmax(0,1fr); align-items:start }
+@container (min-width:48rem) {
+  .ref-summary:has(.ref-leaders):has(.ref-balance) { grid-template-columns:minmax(0,1.618fr) minmax(19rem,1fr) }
+  .ref-leaders:has(ol[data-expanded=false] li:nth-child(3)) { align-self:stretch; display:flex; flex-direction:column }
+  .ref-leaders ol[data-expanded=false] { flex:1; display:grid; grid-auto-rows:1fr }
 }
-.ref-summary .ref-balance { min-width:0; overflow-wrap:anywhere }
-.ref-leaders { min-width:0; overflow-wrap:anywhere; padding:19px 21px; border:1px solid var(--line); border-radius:18px; background:var(--panel) }
+@container (max-width:38rem) { .ref-summary { gap:13px } }
+.ref-leaders { padding:21px }
 .ref-leaders h2 { margin:0; font-weight:650; font-size:var(--title); overflow-wrap:anywhere }
 .ref-leaders p { font-size:var(--detail); color:var(--muted); margin:5px 0 0 }
 .ref-leaders ol { padding:0; margin:13px 0 0; list-style:none }
@@ -12,7 +14,7 @@ export const highlightStyles = `
 .ref-leaders li+li { border-top:1px solid var(--line) }
 .ref-leaders li:last-child { padding-bottom:0 }
 .ref-leaders ol[data-expanded=false] li:nth-child(n+4) { display:none }
-.ref-leaders button { font-size:var(--detail); min-height:42px; margin-top:10px; width:100%; color:var(--accent) }
+.ref-leaders button { font-size:var(--detail); min-height:44px; margin-top:10px; width:100%; color:var(--accent) }
 .ref-leaders button[hidden],.ref-leaders p:empty { display:none }
 .ref-leaders li strong { margin-inline-start:auto; font-variant-numeric:tabular-nums; font-size:var(--content) }
 .ref-leaders li[data-mine=true] :is(strong,bdi) { color:var(--accent); font-weight:700 }
@@ -27,8 +29,8 @@ export const highlightStyles = `
   @keyframes ref-earned { from { background-color:var(--confirmed-bg); transform:translateY(3px) } }
 }
 .ref-invite .ref-title { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
-.ref-invite .ref-title button { color:var(--accent); font-weight:600; min-height:44px; margin-block:-6px; padding:6px 10px }
-.referrals .ref-rule { display:block; color:var(--accent); font-size:var(--content); line-height:1.55; margin:0 }
+.ref-invite .ref-title button { color:var(--accent); font-weight:600; min-height:44px; margin-block:-3px; padding:6px 13px; border-radius:2rem; background:var(--soft) }
+.referrals .ref-rule { display:block; color:var(--muted); font-size:var(--content); line-height:1.6; margin:0 }
 .ref-balance .ref-results { border-color:var(--line); background:var(--soft); color:var(--accent); min-height:44px }
 .ref-card { color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:24px;
   width:min(424px,calc(100vw - 24px)); max-width:none; max-height:92dvh; padding:16px;

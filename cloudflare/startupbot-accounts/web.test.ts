@@ -831,7 +831,7 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:false}};
     if (path==="/api/auth/two-factor/prepare") return {data:{secret:"FIXTURESECRET",qr:"iVBORw0KGgo=",challengeId:"bound"}};
     assert.equal(path,"/api/auth/two-factor/confirm");
-    assert.deepEqual(body,{password:"fixture pass",code:"123456",challengeId:"bound"});
+    assert.deepEqual(body,{password:"fixture pass",code:"123456",challengeId:"bound",saved:true});
     return {data:{success:true,backupCodes:["fixture-recovery"]}};
   });
   try {
@@ -840,12 +840,29 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     const qr=doc.querySelector<HTMLImageElement>("img.auth-qr");
     assert.equal(qr?.getAttribute("src"),"data:image/png;base64,iVBORw0KGgo=");
     assert.equal(doc.querySelector("details .secret")?.textContent,"FIXTURESECRET");
+    const download=doc.querySelector("a[download]");
+    assert.equal(download?.getAttribute("download"),"StartupBot-2FA.png");
+    assert.equal(download?.getAttribute("href"),qr?.getAttribute("src"));
+    assert.match(doc.body.textContent,/Anyone with a copy can generate your codes/);
+    const saved=()=>doc.querySelector<HTMLInputElement>("input[name=saved]")!;
+    const submit=()=>doc.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    assert.ok(saved().required && !saved().checked && submit().disabled);
+    await f.submit({password:"fixture pass",code:"123456"});
+    assert.equal(f.calls.filter(row=>row.path.endsWith("/confirm")).length,0);
+    saved().click();
+    assert.equal(submit().disabled,false);
+    saved().click();
+    assert.equal(submit().disabled,true);
+    saved().click();
     assert.ok(!doc.body.textContent.includes("fixture-recovery"));
     await f.click("Tiếng Việt");
+    assert.ok(saved().checked && !submit().disabled);
+    assert.match(doc.body.textContent,/Bạn đã lưu mã QR hoặc khóa thiết lập chưa/);
+    assert.equal(doc.querySelector("a[download]")?.textContent,"Tải ảnh QR");
     assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,1);
     assert.ok(doc.querySelector('input[name="code"][maxlength="6"]'));
     await f.submit({password:"fixture pass",code:"123456"});
-    assert.equal(doc.querySelector(".auth-qr"),null);
+    assert.equal(doc.querySelector(".auth-qr, a[download], .save-check"),null);
     assert.ok(!doc.body.textContent.includes("FIXTURESECRET"));
     assert.ok(doc.body.textContent.includes("fixture-recovery"));
     await f.click("Quay lại tài khoản");
@@ -853,6 +870,36 @@ test("the first authenticator visit shows the QR directly and only reveals recov
     assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,1);
     assert.ok(doc.body.textContent.includes("Ứng dụng xác thực đang bật"));
     assert.ok(!doc.body.textContent.includes("fixture-recovery"));
+  } finally { await f.close(); }
+});
+
+test("saving a key manually works without downloading and a new QR needs a new acknowledgment",async()=>{
+  let preview=0;
+  const f=await fixture((path,body)=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"owner",email:"staff@startupbot.ai"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:false}};
+    if (path==="/api/auth/two-factor/prepare") return {data:{
+      secret:"TESTKEY"+(++preview),qr:"iVBORw0KGgo=",challengeId:"challenge"+preview,
+    }};
+    assert.equal(path,"/api/auth/two-factor/confirm");
+    assert.deepEqual(body,{password:"fixture pass",code:"123456",challengeId:"challenge2",saved:true});
+    return {data:{success:true,backupCodes:["fixture-recovery"]}};
+  });
+  try {
+    const doc=f.window.document;
+    const check=()=>doc.querySelector<HTMLInputElement>("input[name=saved]")!;
+    await f.click("Authenticator");
+    check().click();
+    await f.click("Back to account");
+    await f.click("Authenticator");
+    assert.ok(!check().checked);
+    assert.equal(doc.querySelector("details .secret")?.textContent,"TESTKEY2");
+    assert.ok(doc.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled);
+    doc.querySelector("summary")!.click();
+    check().click();
+    await f.submit({password:"fixture pass",code:"123456"});
+    assert.ok(doc.body.textContent.includes("fixture-recovery"));
+    assert.ok(!doc.body.textContent.includes("TESTKEY"));
   } finally { await f.close(); }
 });
 

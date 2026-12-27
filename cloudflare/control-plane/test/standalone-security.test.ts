@@ -791,9 +791,12 @@ it("web enrollment previews a QR but requires this session, password and a fresh
   expect(JSON.stringify(state)).not.toContain(data.secret);
   const token=createOTP(new TextDecoder().decode(base32.decode(data.secret)));
   const code=await token.totp();
-  const input={challengeId:data.challengeId,code};
+  const input={challengeId:data.challengeId,code,saved:true};
   const confirm=(payload:object)=>call("two-factor/confirm",payload,cookie,web);
   expect((await call("two-factor/verify-totp",{code},cookie,web)).status).toBe(401);
+  expect((await confirm({challengeId:data.challengeId,password,code})).status).toBe(400);
+  expect((await confirm({...input,password,saved:false})).status).toBe(400);
+  expect((await confirm({...input,password,saved:"true"})).status).toBe(400);
   expect((await confirm(input)).ok).toBe(false);
   expect((await confirm({...input,password:"incorrect"})).ok).toBe(false);
   expect((await confirm({...input,password,challengeId:"a".repeat(40)})).ok).toBe(false);

@@ -41,6 +41,7 @@ const requestSchema = z.object({
   otp: z.string().regex(/^\d{8}$/).optional(),
   code: z.string().trim().max(64).optional(),
   challengeId: z.string().length(40).optional(),
+  saved: z.boolean().optional(),
   viewId: z.string().max(128).optional(),
   password: z.string().max(128).optional(),
   currentPassword: z.string().max(128).optional(),
@@ -287,7 +288,7 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
   if (prepare || confirm) {
     if (req.headers.get("origin")!==env.BETTER_AUTH_URL || req.headers.get("x-startupbot-web")!=="1" ||
         req.headers.has("authorization") || !req.headers.has("cookie")) throw new HTTPError(403,"origin_denied");
-    if (account.totp) badRequest();
+    if (account.totp || (confirm && body.saved!==true)) badRequest();
     if (prepare) {
       if (body.viewId!==await digest(env,"account-view",userId,sessionId))
         throw new HTTPError(409,"account_changed");

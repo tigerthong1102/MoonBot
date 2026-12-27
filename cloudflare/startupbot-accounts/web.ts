@@ -299,8 +299,16 @@ a.secondary:hover { background: var(--soft); }
   image-rendering:pixelated;
   user-select:none;
 }
+.auth-qr[hidden] { display:none }
+.qr-save { display:grid; gap:7px; font-size:var(--detail); line-height:1.5 }
+.qr-save a.secondary { justify-self:center; color:var(--accent) }
+.save-check { border:0; padding:0; margin:0; min-width:0 }
+.save-check legend { font-size:var(--content); padding:0; font-weight:600 }
+.save-check .terms input { accent-color:#14804a }
+.save-check .terms:has(input:checked) { color:var(--confirmed); font-weight:600 }
+.save-check:has(input:not(:checked)) + button:disabled { cursor:not-allowed }
 .manual-setup { font-size:var(--detail); color:var(--muted) }
-.manual-setup summary { cursor:pointer; font-weight:550; color:var(--action); padding-block:6px }
+.manual-setup summary { cursor:pointer; font-weight:550; color:var(--accent); padding-block:10px; min-height:44px }
 .manual-setup .secret { font-size:1rem; margin-top:8px; color:var(--ink) }
 .recovery-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)); gap:10px }
 .recovery-list .mono { font-size:1rem; text-align:center; padding:8px; border:1px solid var(--line); border-radius:10px }
@@ -564,7 +572,7 @@ let factorPending=false;
 function lockFactor(pending) {
   factorPending=pending;
   langButton.disabled=pending;
-  if (page==="factor") for (const b of root.querySelectorAll("button")) b.disabled=pending;
+  if (page==="factor") for (const control of root.querySelectorAll("button, .save-check input")) control.disabled=pending;
 }
 function form(label, fn) {
   const f = el("form");
@@ -588,7 +596,7 @@ function form(label, fn) {
     } finally {
       if (factor) lockFactor(false);
       if (invitationField) invitationField.disabled = false;
-      submit.disabled = false;
+      submit.disabled = f.querySelector(".save-check input")?.checked===false;
     }
   };
   return [f, () => f.append(submit)];
@@ -1102,8 +1110,8 @@ function render() {
     p.append(el("h2", t("Authenticator", "Ứng dụng xác thực")));
     if (setup && !security.twoFactorEnabled) {
       const active=setup;
-      note(p,t("Scan this QR code with your authenticator app. Then enter your account password and the six-digit code.",
-        "Quét mã QR bằng ứng dụng xác thực. Sau đó nhập mật khẩu tài khoản và mã 6 số trong ứng dụng."));
+      p.append(el("p",t("Scan this QR code with your authenticator app.",
+        "Quét mã QR bằng ứng dụng xác thực."),"muted"));
       const image=el("img",undefined,"auth-qr");
       image.alt=t("Authenticator setup QR code","Mã QR thiết lập ứng dụng xác thực");
       image.draggable=false;
@@ -1111,11 +1119,28 @@ function render() {
       const manual=el("details",undefined,"manual-setup");
       const key=el("p",active.secret,"mono secret");
       key.dir="ltr";
-      manual.append(el("summary",t("Can’t scan? Enter the key manually","Không quét được? Nhập khóa thủ công")),key);
-      image.onerror=()=>{image.hidden=true;manual.open=true;};
-      p.append(image,manual);
+      manual.append(el("summary",t("Show setup key","Hiện khóa thiết lập")),key);
+      const download=el("a",t("Download QR code","Tải ảnh QR"),"secondary");
+      download.href=image.src;
+      download.download="StartupBot-2FA.png";
+      download.rel="noreferrer";
+      image.onerror=()=>{image.hidden=true;download.remove();manual.open=true;};
+      const warning=el("p",t(
+        "Save the QR code or setup key in a password manager. Anyone with a copy can generate your codes. Never share it.",
+        "Hãy lưu mã QR hoặc khóa thiết lập trong trình quản lý mật khẩu. Ai có bản sao cũng tạo được mã xác thực. Đừng chia sẻ với ai."
+      ),"notice");
+      p.append(image,add(el("div",undefined,"qr-save"),download,manual,warning));
+      const saved=el("input");
+      saved.type="checkbox";
+      saved.name="saved";
+      saved.required=true;
+      saved.autocomplete="off";
+      saved.checked=active.saved===true;
       const [f,end]=form(t("Enable two-step verification","Bật xác thực hai bước"),async d=>{
-        const result=await api("/api/auth/two-factor/confirm",{...d,challengeId:active.challengeId});
+        if (!saved.checked || setup!==active) return;
+        const result=await api("/api/auth/two-factor/confirm",{
+          password:d.password,code:d.code,challengeId:active.challengeId,saved:saved.checked,
+        });
         setup=null;
         security.viewId=result.viewId;
         security.twoFactorEnabled=true;
@@ -1126,7 +1151,16 @@ function render() {
       field(f,t("6-digit code","Mã xác thực 6 số"),"code","text",{
         inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",autocomplete:"one-time-code",dir:"ltr",
       });
+      f.append(add(el("fieldset",undefined,"save-check"),
+        el("legend",t("Have you saved the QR code or setup key?","Bạn đã lưu mã QR hoặc khóa thiết lập chưa?")),
+        add(el("label",undefined,"terms"),saved,el("span",t("Yes, I’ve saved it securely.","Tôi đã lưu ở nơi an toàn.")))));
       finish(p,f,end);
+      const submit=f.querySelector("button[type=submit]");
+      saved.onchange=()=>{
+        active.saved=saved.checked;
+        submit.disabled=!saved.checked || factorPending;
+      };
+      submit.disabled=!saved.checked;
     } else if (security.twoFactorEnabled) {
       note(
         p,

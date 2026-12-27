@@ -27,12 +27,16 @@ async function fixture(paid = false, pool?: ReadonlySet<string>) {
   const line: PhotonLine = { number, kind: "dedicated", resourceId: "line", revision: "a" };
   const items: PhotonIncoming[] = [];
   const client = {
-    incoming: vi.fn(async () => items.slice()), isAssigned: vi.fn(async () => true),
+    incoming: vi.fn<PhotonClient["incoming"]>(async () => items.map(item => ({ ...item }))), isAssigned: vi.fn(async () => true),
     assignShared: vi.fn(async () => shared), listLines: vi.fn(async () => [line]),
     provisionDedicated: vi.fn(async () => ({ state: "pending" as const, id: "op" })),
     getOperation: vi.fn(async () => ({ state: "succeeded" as const, id: "op", line })),
     delivery: vi.fn<PhotonClient["delivery"]>(async () => "delivered"),
-    reply: vi.fn<PhotonClient["reply"]>(async () => ({ status: "accepted", messageId: "receipt" })),
+    reply: vi.fn<PhotonClient["reply"]>(async (_line, _message, _text, _key, signal, _fallback, beforeSend) => {
+      signal?.throwIfAborted();
+      beforeSend?.();
+      return { status: "accepted", messageId: "receipt" };
+    }),
     watch: vi.fn<PhotonClient["watch"]>((_, _peer, _space, fn, signal) => {
       wake = fn;
       signal.addEventListener("abort", () => { ended = true; });

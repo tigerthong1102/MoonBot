@@ -8,21 +8,61 @@ function conversation() {
   const messages: PhotonIncoming[] = [];
   const sent: string[] = [];
   const client = {
-    watch: () => {},
-    incoming: async () => messages.map(m => ({ ...m })),
-    reply: async (_line: unknown, message: PhotonIncoming) => {
+    watch: vi.fn<PhotonClient["watch"]>(),
+    incoming: vi.fn<PhotonClient["incoming"]>(async () => messages.map(m => ({ ...m }))),
+    delivery: vi.fn<PhotonClient["delivery"]>(async () => "delivered"),
+    reply: vi.fn<PhotonClient["reply"]>(async (_line, message, _text, _key, signal, _fallback, beforeSend) => {
+      signal?.throwIfAborted();
+      beforeSend?.();
       sent.push(message.id);
-      return { status: "delivered", messageId: message.id };
-    },
-  } as unknown as PhotonClient;
+      return { status: "accepted", messageId: "receipt-" + message.id };
+    }),
+  };
   const generate = vi.fn(async () => "Short reply");
   const ended = vi.fn();
   const session = lineSession(client, { peer, line, space: "direct", fallback: false }, "local", "fake", () => true, generate, ended);
   function add(id: string, text: string, at = Date.now()) {
     messages.push({ id, from: peer, spaceId: "direct", at, text });
   }
-  return { add, messages, session, sent, generate, ended };
+  return { add, messages, session, sent, generate, ended, client };
 }
+
+it("never replays an ambiguous send when the response is lost after dispatch", async () => {
+  const f = conversation();
+  try {
+    f.client.reply.mockImplementationOnce(async (_line, item, _text, _key, _signal, _fallback, beforeSend) => {
+      beforeSend?.();
+      f.sent.push(item.id);
+      throw new Error("Lost response");
+    });
+    f.add("one", "Hello");
+    await f.session.poll();
+    await f.session.poll();
+    expect(f.sent).toEqual(["one"]);
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("uncertain");
+    expect(f.client.reply).toHaveBeenCalledOnce();
+    expect(f.generate).toHaveBeenCalledOnce();
+  } finally { f.session.stop(); }
+});
+
+it("reports an unconfirmed receipt when the delivery lookup fails without repeating a send", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    f.client.delivery.mockRejectedValueOnce(new Error("Receipt unavailable"));
+    f.add("one", "Hello");
+    await f.session.poll();
+    expect(f.session.status.lastReply).toBe("accepted");
+    vi.setSystemTime(Date.now() + 3100);
+    await f.session.poll();
+    await f.session.poll();
+    expect(f.client.delivery).toHaveBeenCalledOnce();
+    expect(f.client.delivery.mock.calls[0]!.slice(1, 4)).toEqual(["test@example.test", "direct", "receipt-one"]);
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("uncertain");
+    expect(f.sent).toEqual(["one"]);
+    expect(f.client.reply).toHaveBeenCalledOnce();
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
 
 it("retains a burst across two slow replies without reviving a late old message or sending twice", async () => {
   vi.useFakeTimers();

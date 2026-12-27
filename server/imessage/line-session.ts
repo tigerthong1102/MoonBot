@@ -11,7 +11,8 @@ export function belongsTo(item: PhotonIncoming, peer: string, since: number) {
   return normalizeIMessageAddress(item.from) === peer && Number.isFinite(item.at) && item.at >= since && item.at <= Date.now() + 30_000;
 }
 
-export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: string, provider: string,
+export function lineSession(client: Pick<PhotonClient, "watch" | "incoming" | "reply" | "delivery">,
+    binding: VerifiedPeer, model: string, provider: string,
     valid: () => boolean, reply: Reply, finished: (reason: NonNullable<LineState["stopped"]>) => void) {
   const { line, peer, space, fallback } = binding;
   const since = Date.now(), until = since + IMESSAGE_MINUTES * 60_000;
@@ -120,7 +121,7 @@ export function lineSession(client: PhotonClient, binding: VerifiedPeer, model: 
       if (--status.remaining === 0) stop();
       if (waiting.size) requested = true;
     } catch {
-      stop("changed");
+      stop(pending ? "uncertain" : "changed");
     } finally {
       if (ownsTurn) generating = false;
       else reading = false;

@@ -192,8 +192,6 @@ public struct CompanionState: Sendable {
         return true
     }
 
-    // A same-greeting notification refresh can finish after a successful HTTP edit,
-    // before its stream event moves the cursor. Only reconcile rows the host still shows.
     private mutating func retainNewerDrafts(from previous: Self) {
         for (thread, fresh) in messages where fresh.contains(where: { $0.draftBlock != nil }) {
             guard let owner = bot(forThread: thread), owner.hidden != true,
@@ -312,8 +310,6 @@ public struct CompanionState: Sendable {
     }
 
 
-    // Accept row metadata from the server, but an older edit must not replace a later
-    // receipt in this thread. Missing rows, removed cards and changed authors still win.
     private static func updatedRow(_ incoming: Message, over previous: Message?) -> Message {
         guard let previous, incoming.id == previous.id,
               incoming.role == .bot, previous.role == .bot,

@@ -72,7 +72,7 @@ enum ConnectorDirectory {
     }
 
     static func groups(_ cards: [ConnectorCard], query: String, locale: Locale = AppLanguage.currentLocale,
-                       includeAccounting: Bool = false, namesOnly: Bool = false) -> [(name: String, cards: [ConnectorCard])] {
+                       includeAccounting: Bool = false, exactShop: Bool = false) -> [(name: String, cards: [ConnectorCard])] {
         let tokens = query.split(whereSeparator: \.isWhitespace)
         let curated = Dictionary(uniqueKeysWithValues: featured.map { ($0.slug, $0.categories ?? []) })
         let labels = tokens.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: order.map { name in
@@ -87,9 +87,16 @@ enum ConnectorDirectory {
             guard seen.insert(card.slug).inserted else { return false }
             let tags = categories(card)
             let names = tags.isEmpty ? ["Other apps"] : tags
-            let keywords = namesOnly ? [card.label, card.slug] :
-                [card.label, card.slug, card.blurb] + names + names.compactMap { labels[$0] }
-            return tokens.allSatisfy { token in keywords.contains { $0.localizedStandardContains(String(token)) } }
+            let details = [card.blurb] + names + names.compactMap { labels[$0] }
+            return tokens.allSatisfy { token in
+                let term = String(token)
+                if card.label.localizedStandardContains(term) || card.slug.localizedStandardContains(term) { return true }
+                if !exactShop { return details.contains { $0.localizedStandardContains(term) } }
+                // Match "POS receipts" without including "Post updates".
+                return details.contains { detail in
+                    detail.split { !$0.isLetter && !$0.isNumber }.contains { $0.lowercased() == term.lowercased() }
+                }
+            }
         }
         var grouped = Dictionary(grouping: filtered) { card in
             let tags = categories(card)
@@ -259,8 +266,8 @@ private struct ConnectorDiscoveryView: View {
             ShopShortcuts(services: shortcuts)
             let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
             let accountingFirst = ConnectorDirectory.accountingFirst()
-            let namesOnly = shortcuts.contains { $0.id == query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil && accountingFirst, namesOnly: namesOnly)
+            let exactShop = shortcuts.contains { $0.id == query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil && accountingFirst, exactShop: exactShop)
             let shopSearch = groups.isEmpty && !shortcuts.isEmpty && query.contains { !$0.isWhitespace }
             if session.isMobileAccount && !shopSearch {
                 Section {
@@ -470,8 +477,8 @@ private struct ScopedConnectedAppsView: View {
             } : candidates
             let accounting = !linkedOnly && ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
             let accountingFirst = ConnectorDirectory.accountingFirst()
-            let namesOnly = shortcuts.contains { $0.id == query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil && accountingFirst, namesOnly: namesOnly)
+            let exactShop = shortcuts.contains { $0.id == query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil && accountingFirst, exactShop: exactShop)
             let shopSearch = groups.isEmpty && !shortcuts.isEmpty && query.contains { !$0.isWhitespace }
             if !shopSearch, !loading, catalog == nil {
                 VStack(alignment: .leading, spacing: CompanionSpacing.small) {

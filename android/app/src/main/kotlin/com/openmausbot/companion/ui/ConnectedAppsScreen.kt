@@ -234,8 +234,8 @@ private fun ScopedConnectDirectory(
     val shops = remember(query, vi) { shopShortcuts(query, vi) }
     val groups = remember(catalog, featured, query, labels, shops) {
         // A search for POS should still find named apps, but not every mention of "post".
-        val namesOnly = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
-        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels, namesOnly)
+        val exactShop = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
+        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels, exactShop)
     }
     val known = bound != null && bound == session.workspaceResourceScope &&
         ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing)

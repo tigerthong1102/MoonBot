@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.ConnectorCard
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.StreamFrame
 import kotlinx.coroutines.awaitCancellation
@@ -357,6 +358,20 @@ class ConnectedAppsForegroundWiringTest {
         assertEquals("kiotviet", shopShortcuts("kiotviet retail", true).single().first)
         assertEquals("sapo", shopShortcuts("sapo web", false).single().first)
         assertEquals(true, shopShortcuts("Google Sheets", true).isEmpty())
+    }
+
+    @Test
+    fun posKeepsNamedAndDescribedRegistersWithoutMatchingPost() {
+        val cards = listOf(
+            ConnectorCard("cashier", "Quầy A", "POS receipts"),
+            ConnectorCard("square", "Square POS", "Receipts"),
+            ConnectorCard("slack", "Slack", "Post updates"),
+        )
+        fun results(query: String, exactShop: Boolean) =
+            MobileConnectorDirectory.grouped(cards, emptyList(), query, emptyMap(), exactShop)
+                .values.flatten().map { it.slug }.toSet()
+        assertEquals(setOf("cashier", "square"), results("PoS", true))
+        assertEquals(setOf("slack"), results("Post", false))
     }
 
     @Test

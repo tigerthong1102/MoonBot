@@ -761,3 +761,23 @@ it("starts with a writable composer when only an inactive shop history remains",
   expect(el("threads").value).toBe("");
   expect(el("prompt").disabled).toBe(false);
 });
+
+it("offers reconciliation on a closed shift in a connected shop only for the current receipt",async()=>{
+  mountPage("vi");
+  const {drawStatement}=await import("../../apps/ai-pilot/zalo-statement-ui.js");
+  const root=document.body.appendChild(document.createElement("div")),request=vi.fn();
+  const totals=Object.fromEntries("finished goods fees gross received returned net opening issued recovered advances cod refund unsettled".split(" ").map(k=>[k,0]));
+  const handoffs=[
+    {id:"DH123",version:3,closed:true,printState:"changed"},
+    {id:"DH123",version:2,closed:true,historical:true,printState:"changed"},
+    {id:"DH456",version:4,printState:"changed"},
+    {id:"DH789",version:5,closed:true,transfer:{provider:"sapo",state:"unknown"}},
+  ];
+  const account={name:"Bếp Mây",slot:"main",book:"active-book",orders:[],handoffs};
+  drawStatement(root,{period:"all",today:"2026-12-27",current:true,accounts:[account],sources:[account],totals},request,()=>{});
+  const controls=[...root.querySelectorAll("button")].filter(b=>b.textContent.includes("DH"));
+  expect(controls).toHaveLength(2);
+  controls.forEach(button=>button.click());
+  expect(request).toHaveBeenNthCalledWith(1,"reconcileOffline",expect.objectContaining({book:"active-book",id:"DH123",version:3,resolution:"checkPrint"}));
+  expect(request).toHaveBeenNthCalledWith(2,"reconcileOffline",expect.objectContaining({book:"active-book",id:"DH789",version:5,resolution:"checkTransfer"}));
+});

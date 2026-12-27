@@ -1,0 +1,358 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { Copy, Plus, Printer, RefreshCw, Store, ReceiptText, X } from "lucide-react";
+import { intlLocale, t } from "@/lib/i18n";
+import { useActiveLocale } from "@/lib/use-active-locale";
+import type { LocaleKey } from "@/locales";
+import { businessRequest, type AppKey, type Catalog, type Counter, type Inventory, type Proof, type Provider } from "@/lib/business-client";
+import { copyText } from "@/lib/copy-text";
+import { Select } from "./Select";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { matchesCatalogSearch } from "../../shared/app-suggestions";
+
+const keys:AppKey[]=["printer","pos","kiotviet","sapo"];
+function title(key:AppKey){
+  return {printer:t("business.printer.title"),pos:"POS",kiotviet:"KiotViet Retail",sapo:"Sapo Web"}[key];
+}
+const field="block w-full min-w-0 min-h-12 mt-1 rounded-xl border border-ink-secondary bg-app px-3 py-2 text-base text-ink";
+const picker="mt-1 min-h-12 w-full";
+const button="ui-button min-h-12 max-w-full whitespace-normal";
+const blank:Inventory={links:[],sources:[]};
+type Props={web:boolean;enabled:boolean;search:string;category:string|null;connected:boolean;initial?:string};
+export function useBusinessApps({web,enabled,search,category,connected,initial}:Props){
+  useActiveLocale();
+  const [open,setOpen]=useState<AppKey|undefined>(()=>keys.find(k=>initial==="@counter-"+k));
+  const [inventory,setInventory]=useState<Inventory>(blank);
+  const [version,setVersion]=useState(0);
+  const available=enabled && (web || !!window.ogb?.personalAccount?.businessApi);
+  useEffect(()=>{
+    if(!available)return;
+    const c=new AbortController();
+    const reset=()=>{c.abort();setOpen(undefined);setInventory(blank);setVersion(n=>n+1);};
+    const off=window.ogb?.personalAccount?.onChange?.(reset);
+    void businessRequest<{binding:string}>(web,"identity",{},c.signal)
+      .then(({binding})=>businessRequest<Inventory>(web,"list",{binding},c.signal))
+      .then(data=>{if(!c.signal.aborted)setInventory(data);}).catch(()=>{if(!c.signal.aborted)setInventory(blank);});
+    return ()=>{c.abort();off?.();};
+  },[available,version,web]);
+  const linked=(key:AppKey)=>key==="printer"?inventory.sources.some(s=>s.printing):
+    key==="pos"?inventory.links.length>0:inventory.links.some(s=>s.provider===key);
+  const shown=available && (!category || ["sales and crm","productivity","business","finance"].includes(category.toLowerCase()))?
+    keys.filter(key=>(!connected || linked(key)) && matchesCatalogSearch(title(key)+" "+(key==="printer"?"máy in printer phiếu receipt":"POS bán hàng sales"),search)):[];
+  const close=useCallback(()=>{setOpen(undefined);setVersion(n=>n+1);},[]);
+  return {count:available?keys.filter(linked).length:0,visible:shown.length>0,
+    cards:available && <>
+      {shown.length>0 && <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{shown.map(key=>{
+        const Icon=key==="printer"?Printer:key==="pos"?ReceiptText:Store;
+        return <button key={key} type="button" data-native-card={key} aria-haspopup="dialog" onClick={()=>setOpen(key)}
+          className="flex min-h-[64px] w-full min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
+          <Icon size={24} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
+            <span className="block text-ink-secondary">{t("business.beta")}</span></span>
+          <span className="flex min-h-12 max-w-[46%] items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
+            {!linked(key) && <Plus size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
+        </button>;
+      })}</div>}
+      {open && <BusinessDialog web={web} initial={open} close={close}/>}
+    </>};
+}
+
+export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()=>void}){
+  const locale=useActiveLocale();
+  const numberLocale=intlLocale();
+  const money=useMemo(()=>new Intl.NumberFormat(numberLocale,{style:"currency",currency:"VND"}).format,[numberLocale]);
+  const ref=useRef<HTMLDivElement>(null);
+  useModalDialog(ref,close,{cycleTab:true});
+  const lifetime=useRef<AbortController|null>(null);
+  const startup=useRef<Promise<void>|null>(null);
+  const working=useRef(false),binding=useRef("");
+  const [panel,setPanel]=useState(initial);
+  const [data,setData]=useState<Inventory>(blank),[s,setShop]=useState<Counter>();
+  const [provider,setProvider]=useState<Provider>(initial==="sapo"?"sapo":"kiotviet");
+  const [catalog,setCatalog]=useState<Catalog>(),[proof,setProof]=useState<Proof>();
+  const [canRemember,setCanRemember]=useState(false),[remember,setRemember]=useState(true);
+  const [devices,setDevices]=useState<string[]>([]),[device,setDevice]=useState(""),[width,setWidth]=useState(80);
+  const [order,setOrder]=useState(""),[branch,setBranch]=useState(0),[busy,setBusy]=useState(false);
+  const [issued,setIssued]=useState<{id:string;text:string}>();
+  const [entry,setEntry]=useState<{id:string;pin:string}>();
+  const [expiredThrough,setExpiredThrough]=useState(0);
+  const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>}>();
+  const showNotice=(key:LocaleKey,values?:Record<string,string|number>)=>setNotice({key,values});
+  const until=s?.cashier?.until;
+  const invitation=until && until>Math.max(Date.now(),expiredThrough) ? s?.cashier?.invitation : undefined;
+  const code=issued && issued.id===invitation ? issued.text : undefined;
+  const pin=entry && entry.id===invitation ? entry.pin : "";
+  const currentCode=useRef(code);
+  currentCode.current=code;
+  useEffect(()=>{
+    setIssued(previous=>previous?.id===invitation ? previous : undefined);
+    setEntry(previous=>previous?.id===invitation ? previous : undefined);
+    if(!invitation || !until)return;
+    const timer=window.setTimeout(()=>setExpiredThrough(until),Math.max(0,until-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[invitation,until]);
+  const [ready,setReady]=useState(false);
+  const link=data.links.find(l=>l.provider===provider);
+  const api=<T,>(action:string,params:Record<string,unknown>={})=>businessRequest<T>(web,action,{...params,binding:binding.current},lifetime.current?.signal);
+  const scope={slot:s?.slot,thread:s?.thread,revision:s?.revision,authority:s?.authority};
+  const destination={...scope,provider,...(provider==="kiotviet"?{branch}:{}),order,link:link?.id};
+  const clear=()=>{setProof(undefined);setOrder("");setEntry(undefined);setIssued(undefined);};
+  async function run(work:()=>Promise<void>){
+    if(working.current)return;
+    working.current=true;setBusy(true);setNotice(undefined);
+    try{await work();}catch(e){
+      setProof(undefined);
+      const reason=e instanceof Error?e.message:"";
+      if(["account_changed","sign_in","unauthorized"].includes(reason)){
+        binding.current="";setData(blank);setShop(undefined);setCatalog(undefined);clear();setReady(false);
+        showNotice("business.status.signIn");
+      }else showNotice(["check_item","check_order"].includes(reason)?
+        "business.status.checkItems":
+        "business.status.unconfirmed");
+    }finally{working.current=false;setBusy(false);}
+  }
+  async function refresh(thread=s?.thread){
+    const list=await api<Inventory>("list");
+    const source=list.sources.find(x=>x.thread===thread)??list.sources.find(x=>!x.inboxOnly)??list.sources[0];
+    setData(list);
+    if(!list.links.some(l=>l.provider===provider) && panel==="pos" && list.links[0])setProvider(list.links[0].provider);
+    setCatalog(undefined);setProof(undefined);setOrder("");setBranch(0);
+    if(source?.thread!==s?.thread){clear();setShop(undefined);}
+    if(source){
+      try{
+        setShop(await api<Counter>("details",{slot:source.slot,thread:source.thread}));
+      }catch(error){
+        setShop(undefined);clear();throw error;
+      }
+    }
+    if(!web && panel==="printer"){
+      const {devices,canRemember}=await api<{devices:string[];canRemember:boolean}>("devices");
+      setCanRemember(canRemember);
+      setDevices(devices);setDevice(old=>devices.includes(old)?old:devices.length===1?devices[0]!:"");
+    }
+  }
+  async function initialize(){
+    const identity=await api<{binding:string}>("identity");
+    if(!identity.binding || binding.current && identity.binding!==binding.current)throw Error("account_changed");
+    binding.current=identity.binding;await refresh();setReady(true);
+  }
+  useEffect(()=>{
+    const c=new AbortController();lifetime.current=c;
+    startup.current=Promise.resolve().then(async()=>{
+      if(!c.signal.aborted)await run(initialize);
+    });
+    return ()=>c.abort();
+  },[]);
+  useEffect(()=>{
+    if(!web)return;
+    let sequence=0;
+    const recheck=async()=>{
+      const epoch=++sequence;
+      const container=ref.current;
+      if(!container)return;
+      container.inert=true;container.style.visibility="hidden";
+      if(document.hidden)return;
+      try{
+        // pageshow can arrive before the first identity response on a cold launch.
+        if(!binding.current)await startup.current;
+        if(epoch!==sequence || document.hidden)return;
+        const expected=binding.current;
+        const next=await api<{binding:string}>("identity");
+        if(epoch!==sequence)return;
+        if(!expected || next.binding!==expected || binding.current!==expected){close();return;}
+        container.inert=false;container.style.visibility="";
+      }catch{if(epoch===sequence)close();}
+    };
+    document.addEventListener("visibilitychange",recheck);
+    window.addEventListener("pageshow",recheck);
+    if(document.hidden)void recheck();
+    return ()=>{
+      sequence++;
+      document.removeEventListener("visibilitychange",recheck);
+      window.removeEventListener("pageshow",recheck);
+    };
+  },[web,close]);
+  useEffect(()=>{
+    if(!s || !ready || !["printer","pos"].includes(panel))return;
+    const timer=setInterval(()=>{
+      if(working.current || document.hidden || proof)return;
+      const current=lifetime.current;
+      void api<Counter>("details",{slot:s.slot,thread:s.thread}).then(next=>{
+        if(!working.current && current && !current.signal.aborted)setShop(old=>old?.thread===next.thread && old.revision<=next.revision?next:old);
+      }).catch(()=>{if(current && !current.signal.aborted && !working.current){binding.current="";setReady(false);setData(blank);setShop(undefined);setCatalog(undefined);clear();showNotice("business.status.lost");}});
+    },6000);
+    return ()=>clearInterval(timer);
+  },[s?.thread,panel,ready,!!proof]);
+  function command(action:string,extra:Record<string,unknown>={}){
+    void run(async()=>{
+      const next=await api<Counter & {cancelled?:boolean}>(action,{...scope,...extra,consent:true});
+      if(next.cancelled)return;
+      setShop(next);
+      if(next.code && next.cashier?.invitation)setIssued({id:next.cashier.invitation,text:next.code});
+      setEntry(undefined);
+      showNotice(action==="posPrint"?"business.status.printQueued":action==="cashierPair" && !next.cashier?.paired?"business.status.invalidCode":"business.status.updated");
+    });
+  }
+  const openCatalog=async()=>{
+    const next=await api<Catalog>("catalog",{provider,link:link?.id});
+    setCatalog(next);setBranch(next.branches.length===1?next.branches[0]!.id:0);setProof(undefined);
+  };
+  function connect(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const form=e.currentTarget;
+    const values=new FormData(form);
+    form.reset();
+    void run(async()=>{
+      await api("connect",{store:String(values.get("store")).toLowerCase().trim(),provider,key:String(values.get("key")).trim(),
+        secret:String(values.get("secret")).trim(),consent:true});
+      await refresh();
+      showNotice("business.retail.connected");
+    });
+  }
+  const printer=s?.printer;
+  const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
+  const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
+  const previous=s?.orders.filter(o=>o.printState==="submitted" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
+  const [replacement,setReplacement]=useState("");
+  useEffect(()=>setReplacement(""),[s?.thread]);
+  const selection=(items:Counter["orders"])=><label>{t("business.order.label")}
+    <Select size="lg" className={picker} aria-label={t("business.order.label")} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
+      <option value="">{t("business.order.choose")}</option>
+      {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select></label>;
+  return createPortal(<div ref={ref} role="dialog" aria-modal="true" aria-labelledby="counter-title" tabIndex={-1}
+    className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
+    <div className="ui-modal flex max-h-[90dvh] w-full max-w-lg flex-col gap-3 p-4 text-base text-ink [overflow-wrap:anywhere]">
+      <div className="flex shrink-0 items-center gap-2">
+        <h2 id="counter-title" className="min-w-0 flex-1 font-semibold">{title(panel)} <span className="inline-block font-normal text-ink-secondary">{t("business.beta")}</span></h2>
+        <button type="button" className={button} aria-label={t("organization.refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
+        <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
+      </div>
+      <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && t(notice.key,notice.values)}</div>
+      {ready && <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1 pb-3">
+        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
+        {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
+          <Select size="lg" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
+            {data.sources.map((a,i)=><option value={a.thread} key={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</Select></label>:
+          <p>{t("business.order.connectZalo")}</p>)}
+        {s && !s.automatic && <p>{t("business.order.enableOrdering")}</p>}
+        {panel==="printer" ? <>
+          <p>{t("business.printer.desktopGuide")}</p>
+          {printer?.enabled?<><p>{t("business.printer.waiting",{count:printer.waiting.toLocaleString(numberLocale)})} · {printer.remembered?t("business.printer.remembered"):t("business.printer.until",{time:new Date(printer.until).toLocaleString(numberLocale)})}</p>
+            {printer.online===false && <p role="alert">{t("business.printer.offline")}</p>}
+            {printer.last && <p>{printer.last.order} · {printer.last.state==="submitted"?t("business.printer.submitted"):t("business.printer.checkCounter")}</p>}
+            <button type="button" className={button} onClick={()=>command("posMode",{automatic:!printer.automatic})}>
+              {printer.automatic?t("business.printer.turnOffAuto"):t("business.printer.turnOnAuto")}</button>
+            {printable.some(o=>o.printState==="missed") && <p>{t("business.printer.missed")}</p>}
+            {previous.length>0 && <details><summary className="min-h-12 cursor-pointer">{t("business.printer.damaged")}</summary>
+              <label>{t("business.printer.beforeReprint")}
+                <Select size="lg" className={picker} aria-label={t("business.printer.beforeReprint")} value={replacement} onChange={e=>setReplacement(e.target.value)}>
+                  <option value="">{t("business.printer.chooseSubmitted")}</option>
+                  {previous.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}
+                </Select>
+              </label>
+              <button className={button} disabled={!previous.some(o=>o.id===replacement)} onClick={()=>{
+                command("checkHandoff",{order:replacement,kind:"print"});setReplacement("");
+              }}>{t("business.printer.needReplacement")}</button>
+            </details>}
+            {s?.orders.filter(o=>o.printState==="checked" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase)).map(o=>
+              <details key={o.id}><summary className="min-h-12 cursor-pointer">{t("business.printer.reprint",{order:o.id})} · {money(o.total)}</summary>
+                <p>{t("business.printer.reprintGuide")}</p>
+                <button className={button} onClick={()=>command("posPrint",{order:o.id,copy:true})}>{t("business.printer.confirmReprint",{order:o.id})}</button>
+              </details>)}
+            {printable.length>0 && <>{selection(printable)}<button className={button} disabled={!order || !printable.some(o=>o.id===order)} onClick={()=>command("posPrint",{order})}>{t("business.printer.printSlip")}</button></>}
+            <button className={button} onClick={()=>command("posStop")}>{t("business.printer.stop")}</button></>:
+            web?<p>{t("business.printer.pairOnDesktop")}</p>:
+            devices.length?<><label>{t("business.printer.device")}<Select size="lg" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
+              <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select></label>
+              <label>{t("business.printer.paperWidth")}<Select size="lg" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
+                {[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
+              <button className={button} disabled={!device} onClick={()=>void run(async()=>{
+                const r=await api<{cancelled?:boolean;submitted:boolean}>("printTest",{device,width,language:locale==="vi"?"vi":"en"});
+                if(!r.cancelled)showNotice(r.submitted?"business.printer.testSubmitted":"business.printer.testUnconfirmed");
+              })}>{t("business.printer.test")}</button>
+              {canRemember && <label className="flex min-h-12 items-center gap-2"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} className="size-5 shrink-0"/>{t("business.printer.remember")}</label>}
+              <button className={button} disabled={!s?.automatic || !device} onClick={()=>command("pairPrinter",{device,width,remember:canRemember && remember,language:locale==="vi"?"vi":"en"})}>{canRemember && remember?t("business.printer.pair"):t("business.printer.pairTemporary")}</button></>:
+              <p>{t("business.printer.install")}</p>}
+          {printer?.uncertain.map(id=><div key={id}>{id} · {t("business.printer.reviewBeforeClose")}
+            <button className={button} onClick={()=>command("checkHandoff",{kind:"print",order:id})}>{t("business.order.checked")}</button></div>)}
+          {s?.automatic && <details><summary className="min-h-12 cursor-pointer">{t("business.cashier.title")}</summary>
+            {s.cashier?.paired?<><p>{t("business.cashier.commandGuide")}</p>
+              <button className={button} onClick={()=>command("cashierForget")}>{t("business.cashier.remove")}</button></>:
+              invitation && s.cashier?.challenge?<><label>{t("business.cashier.pin")}<input className={field} inputMode="numeric" maxLength={6} value={pin} onChange={e=>setEntry({id:invitation,pin:e.target.value})}/></label>
+                <button className={button} disabled={!/^\d{6}$/.test(pin)} onClick={()=>command("cashierPair",{candidate:pin})}>{t("approval.action.confirm")}</button></>:
+              code?<p>{t("business.cashier.inviteGuide")} <code className="select-all">{code}</code>
+                <button type="button" className={button} aria-label={t("business.cashier.copyCommand")} onClick={async()=>{
+                  if(!until || Date.now()>=until)return;
+                  const result=await copyText(code);
+                  if(currentCode.current!==code || Date.now()>=until || lifetime.current?.signal.aborted)return;
+                  showNotice(result==="copied"?"business.cashier.copied":
+                    "business.cashier.copyManually");
+                }}><Copy size={18}/></button></p>:
+              <button className={button} onClick={()=>command("cashierInvite")}>{t("business.cashier.invite")}</button>}
+          </details>}
+        </>:null}
+        {panel==="pos" && <>
+          <p>{t("business.transfer.intro")}</p>
+          <label>{t("business.transfer.destination")}<Select size="lg" className={picker} aria-label={t("business.transfer.destination")} value={provider} onChange={e=>{
+            setProvider(e.target.value as Provider);setCatalog(undefined);setBranch(0);clear();
+          }}><option value="kiotviet">KiotViet Retail</option><option value="sapo">Sapo Web</option></Select></label>
+          {!link?<button className={button} onClick={()=>setPanel(provider)}>{t("connectors.action.connect")} {title(provider)}</button>:<>
+            <p>{title(provider)} · {link.store}</p>
+            {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{t("business.transfer.loadCatalog")}</button>:<>
+              {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="lg" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
+                <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select></label>:<p>{t("business.transfer.sapoDestination")}</p>}
+              {eligible.length?<>{selection(eligible)}
+                <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{t("business.transfer.preview")}</button></>:
+                <p>{t("business.transfer.eligible")}</p>}
+              {proof?.lines && <div className="grid gap-2">
+                <strong>{order} · {proof.branch} · {money(proof.total!)}</strong>
+                {proof.lines.map(l=><p key={l.productCode}>{l.productName} · {l.productCode} · {l.quantity.toLocaleString(numberLocale)} × {money(l.price)}</p>)}
+                <p>{t("business.transfer.stockConsent")}</p>
+                <button className={button} onClick={()=>void run(async()=>{
+                  const r=await api<{result:string;remote?:string}>("transfer",{...destination,token:proof.token,consent:true});
+                  await refresh();showNotice(r.result==="submitted"?"business.transfer.sent":"business.transfer.checkDestination",{order:r.remote??""});
+                })}>{t("business.transfer.approve")}</button></div>}
+            </>}
+          </>}
+          {s?.orders.filter(o=>o.transfer).map(o=>{
+            const l=o.transfer!,d=l.destination;
+            return <div key={o.id}>{o.id} · {title(l.provider)} · {d?.store}{l.provider==="kiotviet" && d?" / "+d.name+" #"+d.branch:""}
+              {l.remote && <strong> · #{l.remote}</strong>}
+              {l.state==="checked" || l.state==="submitted"?<> · {t(l.state==="checked"?"business.transfer.checked":"business.transfer.submitted")}</>:
+                <><p>{l.state==="changed"?t("business.transfer.orderChanged"):
+                  t("business.transfer.wait")}</p>
+                  <button className={button} onClick={()=>command("checkHandoff",{order:o.id,kind:"transfer"})}>{t("business.order.checked")}</button></>}</div>;
+          })}
+        </>}
+        {(panel==="kiotviet" || panel==="sapo") && (!link?
+          <form className="grid min-w-0 gap-3" onSubmit={connect} autoComplete="off">
+            <p>{t("business.retail.permissions")}</p>
+            <label>{provider==="kiotviet"?t("business.retail.kiotvietStore"):t("business.retail.sapoStore")}
+              <input className={field} required name="store" spellCheck={false} autoCapitalize="none" maxLength={63}/></label>
+            <label>{provider==="kiotviet"?t("mcp.oauth.clientId"):t("model.simple.apiKey")}<input required className={field} name="key" type="password" autoComplete="new-password" maxLength={256}/></label>
+            <label>{provider==="kiotviet"?t("mcp.oauth.clientSecret"):t("business.retail.apiSecret")}<input required className={field} name="secret" type="password" autoComplete="new-password" maxLength={512}/></label>
+            <p>{t("business.retail.storeConsent")}</p>
+            <button type="submit" className={button}>{t("business.retail.connect")}</button>
+          </form>:<>
+            <strong>{title(provider)} · {link.store}</strong>
+            <button className={button} onClick={()=>void run(openCatalog)}>{t("business.retail.view")}</button>
+            {catalog && <details open><summary>{t("business.retail.items",{count:catalog.products.length.toLocaleString(numberLocale)})}</summary>
+              {catalog.products.slice(0,50).map(p=><p key={p.code}>{p.name} · {p.code} · {money(p.price)}</p>)}
+              {catalog.products.length>50 && <p>{t("business.retail.firstFifty")}</p>}</details>}
+            {s && <><label>{t("business.retail.priceDestination")}<Select size="lg" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
+              {data.sources.map((a,i)=><option key={a.thread} value={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</Select></label>
+              <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{t("business.retail.compare")}</button></>}
+            {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}
+              <button className={button} onClick={()=>void run(async()=>{
+                await api("applyPrices",{...destination,token:proof.token,consent:true});await refresh();showNotice("business.retail.savedPrices");
+              })}>{t("business.retail.apply")}</button></>:<p>{t("business.retail.noChanges")}</p>)}
+            <button className={button} onClick={()=>{setPanel("pos");setProof(undefined);}}>{t("business.retail.openPos")}</button>
+            <button className={button} onClick={()=>void run(async()=>{
+              await api("disconnect",{provider,link:link.id,consent:true});await refresh();showNotice("business.retail.removed");
+            })}>{t("business.retail.disconnect")}</button>
+          </>)}
+        </fieldset>
+      </div>}
+    </div>
+  </div>,document.body);
+}

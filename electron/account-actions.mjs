@@ -14,6 +14,7 @@ export async function accountTask(request, view, args) {
   if (action === "select") {
     const target = view.threads.find(item => item.id === args.target);
     requireValue(id(target?.id) && id(target.bot));
+    if (view.zaloThreads?.includes(target.id)) return {id:target.id};
     const {bot} = await request("/api/bots/" + target.bot + "/tasks/" + target.id, undefined, 15000, "POST");
     requireValue(bot.id === target.bot && bot.threadId === target.id);
     return {id: target.id};

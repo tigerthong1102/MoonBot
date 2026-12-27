@@ -1,3 +1,4 @@
+import {businessRequest} from "../../business-api/service.mjs";
 import {DurableObject,WorkerEntrypoint} from "cloudflare:workers";
 import {Buffer} from "node:buffer";
 import {pathMatch,read,reply,storeFor} from "./store.mjs";
@@ -87,18 +88,24 @@ export class Shop extends DurableObject{
     return this.service;
   }
   provider(){return fetch;}
-  async action(tenant,session,body,account){
+  async action(tenant,session,body,account,business=false){
     if(typeof session!=="string"||!session||!body||typeof body!=="object")return reply(400);
     if(!account || tag(this.env,"owner",account)!==tenant)return reply(403);
     this.validate(tenant);
     const kv=this.ctx.storage.kv;
     if(kv.get("retired"))return reply(403);
+    if(business && body.action==="list" && body.version===1 && !kv.get("issuer"))
+      return reply(200,{links:[],sources:[]});
     // Even a first report or template can create durable data before bot enrollment.
     const valid=kv.get("issuer")?await this.active(tenant):await this.env.OWNER_STATUS.enroll(account);
     if(valid!==true || kv.get("retired"))return reply(403);
     const store=this.start(tenant);
     if(!kv.get("issuer"))kv.put("issuer",seal(this.key(tenant),tenant,account));
     if(!this.ctx.storage.kv.get("scope"))this.ctx.storage.kv.put("scope",tenant);
+    if(business){
+      const key=Buffer.from(tag(this.env,"retail",tenant),"hex");
+      return businessRequest({kv,key,authorize:()=>this.active(tenant),fetcher:this.provider(),command:b=>store.command(session,b)},body);
+    }
     return store.command(session,body);
   }
   async webhook(tenant,req,receivedAt=Date.now()){
@@ -115,6 +122,10 @@ export class ZaloAccounts extends WorkerEntrypoint {
     if(typeof account!=="string"||!account)return false;
     const tenant=tag(this.env,"owner",account);
     return this.env.SHOPS.getByName(tenant).retire(tenant);
+  }
+  async business(account,session,body,email){
+    try{return await shopCommand(this.env,account,session,body,email,true);}
+    catch{return unavailable();}
   }
   async command(account,session,body,email){
     try{return await shopCommand(this.env,account,session,body,email);}

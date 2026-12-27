@@ -1,3 +1,5 @@
+import {stationMemory} from "./business-api/station-memory.mjs";
+import {businessCounter} from "./business-api/counter.mjs";
 import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
 import { humanCheck } from "./account-human-check.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
@@ -18,7 +20,7 @@ import { createRequire } from "node:module";
 import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
 import { watchMessageAlerts } from "./inbox-notifications.mjs";
-import { app, dialog, Notification, session, shell, systemPreferences, WebContentsView } from "electron";
+import { app, BrowserWindow, dialog, Notification, session, shell, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
 import { registerInboxFiles } from "./personal-inbox-files.mjs";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
@@ -673,6 +675,10 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
     handle("personal-account:friend-code", (_event, sender, locale) => shared ? shared.friendCode(sender, locale) : null);
     handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang) : 401);
+    const counter=shared && businessCounter({api:shared.business,dialog,BrowserWindow,
+      memory:stationMemory(jsonFile(path.join(app.getPath("userData"),"receipt-stations.json")),safeStorage)});
+    if(counter)void counter.resume();
+    if(counter)handle("business:request", (event, body)=>counter.request(event.sender,body));
     if (shared) handle("personal-account:zalo-shop", (_event, body) => shared.zaloShop(body));
     handle("personal-account:discovery", (_event, body) => shared ? shared.discovery(body) : null);
     handle("personal-account:profile", () => shared ? shared.profile() : personalAccountProfile(origin()));
@@ -718,6 +724,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       return result;
     });
     handle("personal-account:sign-out", async event => {
+      await counter?.close();
       if (shared) await shared.signOut();
       else await signOutPersonalAccount(origin());
       panels.get(window())?.close();

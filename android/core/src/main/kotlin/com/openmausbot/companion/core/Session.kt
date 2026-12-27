@@ -1226,6 +1226,13 @@ class Session(
             }
         } == true
 
+    suspend fun zaloConnection(epoch: Long, action: ZaloRequest): ZaloConnection? {
+        val origin = mobileClient(_connection.value?.id ?: return null) ?: return null
+        return requestCurrent(origin, quietly = true) {
+            it.zaloConnection(action) { checkReportClient(origin, epoch) }
+        }
+    }
+
     suspend fun workspaceReview(connectionId: String, change: WorkspaceReview? = null): WorkspaceReview? {
         val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
         return requestCurrent(origin, quietly = true) { it.workspaceReview(change) }

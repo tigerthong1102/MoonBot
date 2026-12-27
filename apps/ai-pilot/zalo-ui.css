@@ -148,7 +148,8 @@
 #zaloPanel .zalo-api label{font-weight:500}
 #zaloPanel #zaloContent .zalo-api input{height:48px;margin:5px 0 0;font-size:var(--zalo-text);padding-inline:13px}
 #zaloPanel #zaloContent .zalo-api button{min-height:55px;margin:5px 0;width:100%}
-#zaloPanel #zaloContent .zalo-api+a{display:flex;width:fit-content;align-items:center;color:var(--color-ink);box-sizing:border-box;padding-inline:0;min-height:48px;text-decoration:underline;text-underline-offset:3px}
+#zaloPanel #zaloContent .zalo-api summary{cursor:pointer;min-height:48px;padding-block:12px}
+#zaloPanel #zaloContent .zalo-api details p{margin:0 0 8px;line-height:1.5}
 #zaloPanel .zalo-tasks{margin-block:0 8px;padding:0 13px;background:var(--color-panel,var(--color-app));border:1px solid var(--color-hairline);border-radius:13px}
 #zaloPanel .zalo-tasks>summary{font-weight:600;min-height:48px;box-sizing:border-box}
 #zaloPanel .zalo-tasks[open]{padding-bottom:13px}

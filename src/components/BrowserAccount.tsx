@@ -67,8 +67,8 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
 
 type WebAccount = {id: string; email?: string};
 
-export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
-  offline: boolean; account?: WebAccount;
+export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false }: {
+  offline: boolean; emailOnly?: boolean; account?: WebAccount;
   onSignedIn(account: WebAccount): void; beforeOpen(id: string): void;
 }) {
   const [choice,setChoice] = useState<Provider>();
@@ -79,18 +79,18 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen }: {
       <h1 className="text-[28px] font-normal leading-[34px] tracking-tight">{productName()}</h1>
       <p className="mt-1 text-[17px] font-semibold leading-6">{t("brand.slogan")}</p>
     </header>
-    {choice ? <ConnectModel key={choice.id} choice={choice} account={account}
+    {choice && !emailOnly ? <ConnectModel key={choice.id} choice={choice} account={account}
       beforeOpen={beforeOpen} cancel={()=>setChoice(undefined)} /> : <>
     {!account ? <div className="w-full min-w-0 text-start">
     {offline && <p role="alert" className="mb-4 text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
     <BrowserEmail onSignedIn={onSignedIn} />
-      <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
+      {!emailOnly && <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>}
     </div> : <>
       {account.email && <AccountAppearance />}
       {account.email && <p className="break-all text-sm text-ink-secondary">{account.email}</p>}
       <h2 className="mt-2 text-base font-medium">{t("cloudSetup.engine.title")}</h2>
     </>}
-    <ProviderOptions select={setChoice}/>
+    {!emailOnly && <ProviderOptions select={setChoice}/>}
     {account && <AccountActions/>}
     </>}
   </section>;

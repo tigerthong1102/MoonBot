@@ -28,6 +28,7 @@ const warnings={
   invalid_shop:tr("Kiểm tra lại tên hàng, giá nguyên dương, số lượng và phí giao. Tên hàng không được trùng nhau.","Check item names, whole VND prices, stock and delivery fees. Item names must be unique."),
   shop_changed:tr("Đơn hoặc hàng đợi vừa thay đổi. Tải lại để kiểm tra trước khi thao tác.","The order or queue has changed. Refresh before continuing."),
   shop_prices_locked:tr("Xử lý hết báo giá còn mở, giữ mặt hàng và đơn vị đã bán. Tồn đầu ca phải đủ cho các đơn đã chốt. Đơn đã chốt giữ nguyên giá.","Finish open quotes and keep sold items and their units. Opening stock must cover confirmed orders. Confirmed prices stay unchanged."),
+  handoff_unfinished:tr("Kiểm tra phiếu chờ in và đơn đã chuyển trong mục Máy in hoặc POS trước khi chốt ca.","Check pending slips and transferred orders in Printer or POS before closing the shift."),
   shop_unfinished:tr("Hãy xử lý hết đơn, đối soát tiền và kiểm tra các tin còn chờ trước khi mở ca mới.","Finish outstanding orders, reconcile payments and check queued messages before opening a shift."),
   shop_already_bound:tr("Bot đã có kết nối. Hãy kiểm tra tài khoản và chọn bot khác.","This bot is already connected. Check your account or choose another bot."),
   shop_mismatch:tr("Bot này không thuộc cấu hình cửa hàng. Hãy chọn đúng bot.","Choose the bot assigned to this shop."),
@@ -128,6 +129,16 @@ function ticket(list,o,data,request,files,requestedRole) {
   if (o.phase==="done") node(card,"p",balance?tr("Chờ đối soát ","Awaiting reconciliation ")+money(balance):tr("Đã thu đủ","Paid in full"));
   const controls=node(card,"div","","controls");
   const options=node(card,"div",undefined,"zalo-ticket-options");
+  if(o.printState && !["skipped","missed"].includes(o.printState)){
+    const sent=o.printState==="submitted",queued=o.printState==="queued",checked=o.printState==="checked";
+    node(card,"small",sent?tr("Đã gửi tới máy in","Sent to printer"):queued?tr("Đang chờ in","Queued for printing"):
+      checked?tr("Đã kiểm tra phiếu","Slip checked"):
+      tr("Kiểm tra phiếu tại quầy","Check slip at counter"),sent||queued||checked?"quiet":"danger");
+  }else if(data.printer?.enabled && data.phase==="active" && data.canManage!==false &&
+    !o.hold && !o.paymentReview && !o.sample && ["kitchen","shipping","done"].includes(o.phase)){
+    if(o.printState==="missed")node(card,"small",tr("Phiếu chờ quá lâu, chưa in.","Queue expired. Not printed."),"danger");
+    actionIcon(button(options,tr("In phiếu","Print slip"),()=>act("posPrint",{order:o.id,consent:true})),"print",o.id);
+  }
   if(data.phase==="active")editTicket(head,options,o,data,act,{group,node,field,button});
   if (!o.hold && !o.contactExpired && !o.paymentReview && ["quote","kitchen","shipping","done"].includes(o.phase)) {
     const share=group(options,tr("Chia sẻ phiếu","Share slip"));actionIcon(share.firstChild,"share",o.id);
@@ -227,7 +238,7 @@ export function invalidateSlips(content,previous,next){
   for(const card of content.querySelectorAll(".zalo-ticket[data-order]")){
     const id=card.dataset.order,o=fresh.get(id),before=old.get(id);
     if(o && before && o.at===before.at && o.revision===before.revision && o.contactExpired===before.contactExpired &&
-      o.paid===before.paid && o.settled===before.settled && o.phase===before.phase && o.hold===before.hold)continue;
+      o.paid===before.paid && o.settled===before.settled && o.phase===before.phase && o.printState===before.printState && o.hold===before.hold)continue;
     if(card.dataset.stale){stale=true;continue;}
     card.dataset.stale="true";
     for(const button of card.querySelectorAll("button:not(.zalo-pencil)"))button.disabled=true;
@@ -269,8 +280,8 @@ export function installZaloShop({el,api,owner}) {
       if (state.phase==="statement") {
         if (editing() || content.querySelector("input:focus,select:focus")) return schedule();
         if (deferred) {apply(deferred);return schedule();}
-        const {book,period,watermark}=state;
-        void request("statement",{book,period,watermark},true);
+        const {book,period,watermark,handoffBefore}=state;
+        void request("statement",{book,period,watermark,handoffBefore},true);
         return;
       }
       if (deferred && !editing()) {apply(deferred);return schedule();}

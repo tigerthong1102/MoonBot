@@ -27,6 +27,75 @@ final class UtilityHubUITests: XCTestCase {
         add(image)
     }
 
+    func testVietnameseZaloOpensInAppBeforeOtherProviders() {
+        let app = launch(standalone: true, language: "vi", locale: "vi_VN")
+        let tab = app.tabBars.buttons["Kết nối"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let zalo = app.buttons["shop-open-zalo"].firstMatch
+        XCTAssertTrue(zalo.waitForExistence(timeout: 5))
+        XCTAssertTrue(zalo.isHittable)
+        XCTAssertGreaterThanOrEqual(zalo.frame.height, 44)
+        let misa = app.buttons["catalog-misa-api"].firstMatch
+        if misa.exists { XCTAssertLessThan(zalo.frame.minY, misa.frame.minY) }
+        capture("Vietnamese Zalo first", app)
+        zalo.tap()
+        let close = app.buttons["zalo-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        capture("Vietnamese Zalo approval required", app)
+        let guide = app.buttons["zalo-token-guide"].firstMatch
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        XCTAssertTrue(guide.isHittable)
+        guide.tap()
+        let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Zalo Bot Manager")).firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        capture("Vietnamese Zalo token guide", app)
+        guide.tap()
+        XCTAssertTrue(step.waitForNonExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(zalo.waitForExistence(timeout: 5))
+    }
+
+    func testVietnamesePrinterSearchDoesNotRequireComputerPairingToOpenSetup() {
+        let app = launch(standalone: true, language: "vi", locale: "vi_VN")
+        let tab = app.tabBars.buttons["Kết nối"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let search = app.textFields["connector-catalog-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("POS")
+        let results = app.descendants(matching: .any)
+        XCTAssertTrue(results.matching(identifier: "shop-open-pos").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(results.matching(identifier: "catalog-card-slack").firstMatch.exists)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        let clear = app.buttons["Xóa"]
+        XCTAssertTrue(clear.isHittable)
+        clear.tap()
+        search.tap()
+        search.typeText("may in")
+        XCTAssertEqual(search.value as? String, "may in")
+        let printer = app.descendants(matching: .any).matching(identifier: "shop-open-printer").firstMatch
+        XCTAssertTrue(printer.waitForExistence(timeout: 5))
+        XCTAssertTrue(printer.label.contains("Máy in (Thử nghiệm)"))
+        XCTAssertTrue(printer.isHittable)
+        XCTAssertGreaterThanOrEqual(printer.frame.height, 44)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        XCTAssertFalse(app.buttons["retry-connected-apps"].exists)
+        capture("Vietnamese printer search", app)
+    }
+
     func testPhoneAccountAppPathAndSearchReturnToTheHub() {
         let app = launch(standalone: true)
         let tabs = app.tabBars.firstMatch

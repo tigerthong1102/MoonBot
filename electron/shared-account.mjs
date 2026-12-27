@@ -17,8 +17,10 @@ export function sharedAccount(issuer, partition) {
   if (!origin) throw Error("Missing StartupBot account origin");
   let busy = false, pending;
   async function request(path, body, idempotencyKey, signal) {
+    const timeout = AbortSignal.timeout(path === "/v1/connections/business" ? 60000 : 20000);
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
-      credentials: "include", redirect: "error", cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
+      credentials: "include", redirect: "error", cache: "no-store",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       ...(body && {
         method: "POST",
         headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },
@@ -174,6 +176,11 @@ export function sharedAccount(issuer, partition) {
       busy = false;
     }
   }
+  async function business(body){
+    if(busy || !body || typeof body.action!=="string" || Buffer.byteLength(JSON.stringify(body))>65536)return {status:400};
+    const response=await request("/v1/connections/business",body);
+    return {status:response.status,data:await response.json()};
+  }
   async function zaloShop(body) {
     if (busy || !body || typeof body.action !== "string" || Buffer.byteLength(JSON.stringify(body))>65536)
       return { status:400 };
@@ -185,5 +192,5 @@ export function sharedAccount(issuer, partition) {
     begin: (email, signal) => device(email, undefined, true, signal),
     exchange: (email, code, signal) => device(email, code, true, signal),
   });
-  return { direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop };
+  return { direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop, business };
 }

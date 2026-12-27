@@ -10,7 +10,7 @@ import { GuestChat } from "./GuestChat";
 vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
 vi.mock("@/lib/relay-server", async load => ({ ...await load<object>(), bindBrowserSession: vi.fn() }));
 vi.mock("./BrowserProfileMenu", () => ({ default: () => null }));
-vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null }));
+vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null, DesktopInstallers: () => null }));
 vi.mock("./BrowserLanguage", () => ({ BrowserLanguage: () => null }));
 
 const session = {
@@ -228,4 +228,27 @@ it("keeps both Ken icons on the account choice when the signed-in setup dialog c
   mascot = "animal-cat";
   await act(async () => { window.dispatchEvent(new Event("focus")); });
   expect(selected()).toEqual([animalArt("animal-cat").src, animalArt("animal-cat").src]);
+});
+
+it("switches an open provider form to sign-in when a shop link arrives in the same tab", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  setLocale("en");
+  enterGuestMode();
+  history.replaceState(null, "", "/sign-in");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat)));
+  await act(async () => host.querySelector<HTMLButtonElement>('dialog button[data-provider="openai"]')!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("dialog button[data-api-choice]")!.click());
+  expect(host.querySelector('dialog input[name=apiKey]')).not.toBeNull();
+  expect(host.querySelector('input[type=email]')).toBeNull();
+  await act(async () => {
+    history.replaceState(null, "", "/#counter-pos");
+    window.dispatchEvent(new Event("hashchange"));
+  });
+  expect(host.querySelector('dialog input[type=email]')).not.toBeNull();
+  expect(host.querySelector('dialog [data-provider-grid]')).toBeNull();
+  expect(host.querySelector('dialog input[name=apiKey]')).toBeNull();
+  expect(location.hash).toBe("#counter-pos");
 });

@@ -99,6 +99,28 @@ it("runs Twin and Zalo macOS pull request checks on Intel", () => {
   }
 });
 
+it("reuses only pinned Swift dependencies and limits cache writes to the main schedule", () => {
+  const { jobs: { ios, simulator } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  const caches = ios.steps.filter(step => step.uses?.startsWith("actions/cache/"));
+  expect(caches).toHaveLength(2);
+  const [restore, save] = caches;
+  expect(restore.uses).toMatch(/^actions\/cache\/restore@[a-f0-9]{40}$/);
+  expect(save.uses).toBe(restore.uses.replace("/restore@", "/save@"));
+  expect(restore.with).toEqual({
+    path: "${{ runner.temp }}/DerivedData/SourcePackages",
+    key: "ios-spm-17C52-v1-${{ hashFiles('ios/Package.resolved', 'ios/Package.swift', 'ios/project.yml') }}",
+  });
+  expect(save.with).toEqual({ path: restore.with.path, key: "${{ steps.packages.outputs.cache-primary-key }}" });
+  expect(save.if).toBe("github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' && steps.packages.outputs.cache-primary-key != ''");
+  const build = ios.steps.find(step => step.run?.includes("build_for_testing.py"));
+  expect(ios.steps.indexOf(restore)).toBeLessThan(ios.steps.findIndex(step => step.run === "swift test"));
+  expect(ios.steps.indexOf(save)).toBeGreaterThan(ios.steps.indexOf(build));
+  expect(build.if).toBeUndefined();
+  expect(build.run).toContain("-skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile");
+  expect(build.run).toContain("settings+=(-jobs 4)");
+  expect(simulator.steps.some(step => step.uses?.startsWith("actions/cache"))).toBe(false);
+});
+
 it("keeps every PR and merge group iOS attempt on Intel with the validated simulator", () => {
   const { jobs: { ios, simulator, swift } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
   const fullSwift = ios.steps.find(step => step.run === "swift test");

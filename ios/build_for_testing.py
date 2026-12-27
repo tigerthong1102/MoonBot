@@ -23,13 +23,19 @@ def retryable(status, tail):
 
 
 def build(settings):
-    command = ["xcodebuild", "build-for-testing", "-jobs", "2", *settings]
+    defaults = [] if "-jobs" in settings else ["-jobs", "2"]
+    command = ["xcodebuild", "build-for-testing", *defaults, *settings]
+    started = time.monotonic()
+    resolved = False
     tail = deque(maxlen=24)
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
         for line in child.stdout:
             sys.stdout.buffer.write(line)
             if line.strip():
                 tail.append(line.decode("utf-8", errors="replace").strip())
+                if not resolved and tail[-1] == "Resolved source packages:":
+                    resolved = True
+                    print(f"::notice::Xcode startup and package resolution: {time.monotonic() - started:.1f} seconds", flush=True)
     if not retryable(child.returncode, list(tail)):
         return child.returncode
     print("::notice::SwiftPM binary transfer timed out. Retrying build-for-testing once with the same pins.", flush=True)

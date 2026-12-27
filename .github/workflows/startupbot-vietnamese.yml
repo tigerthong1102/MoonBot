@@ -125,6 +125,12 @@ jobs:
         run: |
           python3 -B -m unittest test_build_for_testing test_run_simulator
           python3 verify_pdf_sandbox.py
+      - name: Restore locked Swift packages
+        id: packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/DerivedData/SourcePackages
+          key: ios-spm-17C52-v1-${{ hashFiles('ios/Package.resolved', 'ios/Package.swift', 'ios/project.yml') }}
       - name: Test native stop and stream replay
         if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         working-directory: ios
@@ -159,6 +165,9 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
           echo "::notice::iOS project preparation: $((SECONDS - phase_started)) seconds"
           phase_started=$SECONDS
+          if [[ "$EXPECTED_ARCH" == x86_64 ]]; then
+            settings+=(-jobs 4)
+          fi
           python3 -u -B build_for_testing.py "${settings[@]}" -showBuildTimingSummary
           echo "::notice::iOS build-for-testing: $((SECONDS - phase_started)) seconds"
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
@@ -167,6 +176,12 @@ jobs:
             xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
             echo "::notice::iOS full simulator tests: $((SECONDS - phase_started)) seconds"
           fi
+      - name: Save public Swift packages from the scheduled main build
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' && steps.packages.outputs.cache-primary-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/DerivedData/SourcePackages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
       - id: plan
         name: Balance the discovered tests and package one build
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
@@ -174,7 +189,8 @@ jobs:
         run: |
           build="$RUNNER_TEMP/DerivedData/Build"
           python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
-          COPYFILE_DISABLE=1 tar -C "$build" -czf "$RUNNER_TEMP/ios.tar.gz" Products plan.json
+          set -o pipefail
+          COPYFILE_DISABLE=1 tar -C "$build" -cf - Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"
           echo "artifact=ios-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "digest=$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - if: steps.plan.outcome == 'success'

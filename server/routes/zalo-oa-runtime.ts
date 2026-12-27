@@ -28,9 +28,12 @@ export function createZaloOaRuntimeRoutes(local: boolean, runtime: ReturnType<ty
     const controller = new AbortController(), cancel = () => controller.abort();
     res.once("close", cancel);
     try {
-      const parsed = input.safeParse(await readBody(req, 16384));
+      const body: unknown = await readBody(req, 16384);
+      const parsed = input.safeParse(body);
+      if (body && typeof body === "object") for (const field of Object.keys(body)) delete (body as Record<string, unknown>)[field];
       if (!parsed.success) return json(res, 400, { error: "invalid-action" });
-      if (!enabled() || res.destroyed) return;
+      if (res.destroyed) return;
+      if (!enabled()) return json(res, 403, { error: "pilot-unavailable" });
       const action = parsed.data, { appId, accountId } = action;
       if (action.action === "activate") {
         const result = await runtime.activate(appId, accountId, controller.signal);

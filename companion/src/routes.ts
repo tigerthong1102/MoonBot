@@ -88,6 +88,8 @@ const VAULT_ITEM = (collection: string) =>
 
 // Keep these bounded, paired JSON responses private until the caller is checked again.
 const PAIRED_REPLIES: ReadonlyArray<{ method: string; path: RegExp }> = [
+  { method: "GET", path: /^\/api\/workspace-review$/ },
+  { method: "POST", path: /^\/api\/workspace-review$/ },
   // Search hits contain conversation text. Recheck the device before releasing the response.
   { method: "GET", path: /^\/api\/search$/ },
   // Cached-only, sanitized diagnostics. The harness requires a paired owner/admin.

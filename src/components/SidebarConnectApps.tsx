@@ -3,6 +3,7 @@ import { Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { preferZalo } from "@/lib/zalo-market";
 import { t } from "@/lib/i18n";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
@@ -25,7 +26,10 @@ export const APP_FACES = 3;
 
 export function appFaces(connected: readonly string[], cards: ReadonlyMap<string, AppFace>): AppFace[] {
   const own = connected.map((slug) => cards.get(slug)).filter((card): card is AppFace => Boolean(card));
-  return [...own, ...POPULAR_APPS.filter((app) => !own.some((card) => card.slug === app.slug))].slice(0, APP_FACES);
+  const ordered = [...own, ...POPULAR_APPS.filter(app => !own.some(card => card.slug === app.slug))];
+  if (preferZalo()) return [{ slug: "zalo", label: "Zalo", domain: "zalo.me", logo: null },
+    ...ordered.filter(card => card.slug !== "zalo")].slice(0, APP_FACES);
+  return ordered.slice(0, APP_FACES);
 }
 
 interface SidebarApps {

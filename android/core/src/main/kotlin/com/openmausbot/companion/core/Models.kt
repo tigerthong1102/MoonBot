@@ -489,6 +489,7 @@ data class BotTask(
     val kenPulse: String? = null,
     val working: Boolean? = null,
     val closedAt: Double? = null,
+    val shopReadOnly: Boolean? = null,
 )
 
 /** The time the thread list sorts and stamps by. */

@@ -1024,6 +1024,15 @@ final class Session: ObservableObject {
         return result
     }
 
+    func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
+        guard connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await client.workspaceReview(change)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func mobileToday(connectionID: String, since: Int64) async throws -> (CompanionClient.TodayActivity, CompanionClient.ReminderList) {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration
@@ -1590,7 +1599,7 @@ final class Session: ObservableObject {
         sendUnadmitted: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
-        guard allowsAI else { return false }
+        guard allowsAI, !chat.shopReadOnly else { return false }
         let hintRevision = questionConsent?.profile.revision
         let mobileSend = isMobileAccount || draftScope != nil
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
@@ -3502,6 +3511,11 @@ final class Session: ObservableObject {
 enum Chat: Identifiable, Hashable {
     case bot(Bot)
     case room(Room)
+
+    var shopReadOnly: Bool {
+        guard case let .bot(bot) = self else { return false }
+        return bot.tasks?.contains { $0.threadId == bot.threadId && $0.shopReadOnly == true } == true
+    }
 
     var id: String {
         switch self {

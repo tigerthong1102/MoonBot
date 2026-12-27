@@ -507,6 +507,7 @@ private fun TaskRow(
             now = now,
             queued = queued,
         )
+        if (task.shopReadOnly == true) return@Column
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,

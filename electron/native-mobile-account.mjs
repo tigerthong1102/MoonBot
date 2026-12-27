@@ -4,6 +4,8 @@ import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
 
+const { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } = await import(import.meta.url.includes("/app.asar/")
+  ? "../../ui/zalo/zalo-command.mjs" : "../shared/zalo-command.mjs");
 export const MAX_MESSAGE_BYTES = 8192;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const invalid = () => {
@@ -177,9 +179,12 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   }
   async function snapshot(threadId, before) {
     if (before && (!view || view.threadId !== threadId || !view.binding.cursors.has(before))) invalid();
+    const roster = before ? view : await request("/api/bots?messages=1");
+    const ids=Array.isArray(roster.zaloThreads)?roster.zaloThreads.filter(id=>uuid.test(id)):[];
+    const shop = roster.zaloShop===true ? {zaloShop:true,zaloThreads:ids,...(ids.length?{zaloThread:ids[0]}:{})} : ids.length ? {zaloThreads:ids} : {};
     const threads = before
       ? view.threads
-      : (await request("/api/bots?messages=1")).bots.flatMap((bot) =>
+      : roster.bots.flatMap((bot) =>
           bot.tasks.map((t) => ({
             id: t.threadId,
             bot: bot.id,
@@ -239,8 +244,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     if (cursor) binding.cursors.add(cursor);
     failures = 0;
     const stop = current.busy && uuid.test(current.turnId) ? {id:current.turnId,handle:randomUUID()} : undefined;
-    view = { key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly, stop };
+    view = { ...shop,key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly, stop };
     return {
+      ...shop,
       id: current.id,
       delivered,
       phoneOnly: current.phoneOnly,
@@ -331,7 +337,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         void listen();
       } else if (!token) invalid();
-      else if (op === "resumeTranscript") {
+      else if (op === "zaloShop") {
+        if (!view?.zaloShop || args.viewId!==view.binding.id || args.threadId!==view.threadId) invalid();
+        await openBrowser(origin+"/mobile#zalo");
+        return {ok:true};
+      } else if (op === "resumeTranscript") {
         if (typeof args.thread !== "string" || !uuid.test(args.thread)) invalid();
         await openBrowser("https://app.startupbot.ai/#conversation=" + args.thread.toLowerCase());
         return {ok:true};
@@ -430,6 +440,17 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (args.model !== undefined && args.model !== thread?.model) invalid();
         if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
+        const finance=view.zaloShop && !binding.pending && zaloFinanceCommand(args.text);
+        if (finance) {
+          await openBrowser(origin+"/mobile#zalo-books-"+finance.period+(finance.format?"-export-"+finance.format:""));
+          return {ok:true};
+        }
+        const report=view.zaloShop && !binding.pending && zaloReportCommand(args.text);
+        if (view.zaloShop && !binding.pending && (report || zaloSetupCommand(args.text) || zaloOrdersCommand(args.text))) {
+          await openBrowser(origin+"/mobile#zalo"+(report?"-export-"+report:""));
+          return {ok:true};
+        }
+        if (view.zaloThreads?.includes(view.threadId)) throw Error("conflict");
         const reconciling = binding.pending?.dispatched === true;
         binding.pending ??= { sendId: randomUUID(), text: args.text, ...(args.model ? {model:args.model} : {}) };
         sending = {id:binding.pending.sendId,handle:randomUUID()};

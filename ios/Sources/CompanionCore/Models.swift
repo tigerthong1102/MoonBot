@@ -451,6 +451,7 @@ public struct KenBrief: Codable, Hashable, Sendable {
 }
 
 public struct BotTask: Codable, Hashable, Sendable {
+    public var shopReadOnly: Bool?
     public var kenBrief: KenBrief?
     public var kenPulse: String?
     public var working: Bool?

@@ -74,7 +74,8 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
 const inboxEnabled = isLocalPage && process.argv.includes("--startupbot-personal-inbox");
-const personalAccountEnabled = inboxEnabled || (isLocalPage && process.argv.includes("--startupbot-shared-account"));
+const sharedAccountEnabled = isLocalPage && process.argv.includes("--startupbot-shared-account");
+const personalAccountEnabled = inboxEnabled || sharedAccountEnabled;
 let pendingAccountPrompt = null;
 let accountPromptListener = null;
 if (personalAccountEnabled) ipcRenderer.on("personal-account:prompt", (_event, inbox) => {
@@ -212,8 +213,10 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
-      discovery: isLocalPage && process.argv.includes("--startupbot-shared-account")
-        ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
+      inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
+      discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      zaloShop: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:zalo-shop", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: inboxEnabled ? {
@@ -263,9 +266,7 @@ const bridge = {
       create: draft => ipcRenderer.invoke("personal-inbox:create", draft),
       close: () => ipcRenderer.invoke("personal-inbox:close"),
       bounds: rect => ipcRenderer.invoke("personal-inbox:bounds", rect),
-      onVisibility: callback => {
-        return listen("personal-inbox:visibility", (_event, shown) => callback(shown));
-      },
+      onVisibility: callback => listen("personal-inbox:visibility", (_event, shown) => callback(shown)),
     },
   } : {}),
   /** Linux without a GPU (electron/linux-gpu.mjs): the page drops its backdrop blurs. */
@@ -489,7 +490,6 @@ const bridge = {
   permRequestMic: () => ipcRenderer.invoke("perm:request-mic"),
   permOpenSettings: (pane) => ipcRenderer.invoke("perm:open-settings", pane),
   relaunch: () => ipcRenderer.invoke("desktop:relaunch"),
-
   localSimulator: {
     list: () => ipcRenderer.invoke("simulator:inspect", "list"),
     capture: (id) => ipcRenderer.invoke("simulator:inspect", "capture", id),
@@ -498,6 +498,7 @@ const bridge = {
     list: () => ipcRenderer.invoke("terminal:pane", "list"),
     read: (pane) => ipcRenderer.invoke("terminal:pane", "read", pane),
     send: (pane, text) => ipcRenderer.invoke("terminal:pane", "send", pane, text),
+    annotation: (pane, text) => ipcRenderer.invoke("terminal:pane", "annotation", pane, text),
   },
   readClaudeTerminalAccount: () => ipcRenderer.invoke("engine:claude-native-account"),
   openClaudeTerminal: (action) => ipcRenderer.invoke("engine:claude-native-terminal", action),

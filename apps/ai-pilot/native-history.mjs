@@ -75,8 +75,9 @@ export function nativeHistory(db) {
     return { messages:messages.slice(start,end), activeLeafId, hasMore:start > 0 };
   }
   db.exec("CREATE INDEX IF NOT EXISTS mobile_native_search_order ON mobile_turns(owner,created,id)");
+  // Native chat hits switch writable tasks. Shop records have their own read-only history.
   const searchRows = db.prepare(`SELECT id,thread,prompt,answer,created FROM mobile_turns
-    WHERE owner=? AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 16`);
+    WHERE owner=? AND state<>'zalo_shop' AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 16`);
   function search(owner, query, limit, groups) {
     const term = query?.trim() ?? "";
     if (term.length < 2) return [];

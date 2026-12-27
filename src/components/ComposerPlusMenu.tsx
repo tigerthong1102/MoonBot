@@ -1,5 +1,7 @@
 import { DesktopMenuEntry } from "./BrowserDesktopButton";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { AppMark } from "./ServiceIcon";
+import { zaloMark } from "../../shared/zalo-mark.mjs";
 import { Globe, ScanLine, Image, Video, AudioLines, Check, GraduationCap, ListChecks, Paperclip, Phone, Plus, Target, X } from "lucide-react";
 import { approvalModeFor } from "../../shared/approval-mode";
 import {
@@ -19,6 +21,7 @@ import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import { useStoreSelector } from "@/state/store-select";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { preferZalo } from "@/lib/zalo-market";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { liveLineHeldElsewhere } from "./LiveCallBar";
 import { useMenuMotion } from "./MenuMotion";
@@ -138,8 +141,9 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
  * Advanced mode's also hold the thread's approval level, the call mode and where the bot works.
  * With attaching the only choice, the + opens the file picker.
  */
-export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
+export function ComposerPlusMenu({ onAttach, onConnectZalo, onMedia, onVoice, webFind, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
   onAttach: () => void;
+  onConnectZalo?: () => void;
   onVoice?: (mode:import("@/lib/browser-voice").VoiceMode)=>void;
   onMedia?: (type:"image"|"video"|"screen")=>void;
   /** Starts a /learn draft in the field, where the composer offers /learn. */
@@ -169,8 +173,12 @@ export function ComposerPlusMenu({ onAttach, onMedia, onVoice, webFind, goal, te
   const lineHeldElsewhere = callMode === "live" && liveLineHeldElsewhere(media, liveCall);
   const calling = callBotId !== undefined && (onCall === callBotId || isLiveCallRunning(media.phase) || lineHeldElsewhere);
   const simple = !useAdvancedMode();
+  const firstZalo = preferZalo();
+  const connector: SidebarMenuItem[] = onConnectZalo ? [{ key: "zalo", label: t("zaloConnect.title"), icon: <AppMark logo={zaloMark} className="size-5" />, onSelect: onConnectZalo }] : [];
   const items: SidebarMenuItem[] = [
+    ...(firstZalo ? connector : []),
     { key: "attach", label: t("composer.attachFiles"), icon: <Paperclip size={16} />, onSelect: onAttach },
+    ...(!firstZalo ? connector : []),
     ...(onMedia ? [
       ...(window.isSecureContext && typeof navigator.mediaDevices?.getDisplayMedia==="function" ?
         [{key:"screen",label:t("chat.file.screen"),icon:<ScanLine size={16}/>,onSelect:()=>onMedia("screen")}] : []),

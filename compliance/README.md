@@ -10,6 +10,10 @@ exclusions remain in force by blob.
 The two locally replaced geometry tools retain their original paths. Their
 excluded upstream blobs remain denied. Do not assume a path establishes origin.
 
+## Scope of a feature PR
+
+Implementation, tests, documentation and cross-platform clients can share one PR when the trusted base already covers every required input and notice. Check the full history and final tree against both policies. For example, the [Orca workbench](../docs/orca-workbench-sources.md) retains the existing desktop and server notices and uses StartupBot's own mobile roster views. A new import, notice destination or other unreviewed input still requires the separate prior approval described below. A feature PR cannot approve its own exceptions.
+
 ## Import
 
 1. Use a separate bare store and fetch both original commits. Resolve a

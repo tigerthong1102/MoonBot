@@ -1,3 +1,8 @@
+import { retireShops } from "./zalo-lifecycle";
+import { referralDashboard } from "./referral-dashboard";
+import { drainNotices } from "./referral-notices";
+import { expireReferrals, referralProfile, serviceKey, type InviteEnv } from "./referrals";
+import { inviteFriend, stopFriendInvites } from "./friend-invites";
 import { renewBrowserGrant } from "./browser-lifetime";
 import { accountSession, createAuth } from "../control-plane/src/auth";
 import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
@@ -10,12 +15,13 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
+  ["/v1/referrals","POST"], ["/v1/connections/zalo","POST"],
+  ["/v1/friend-referral","POST"], ["/v1/friend-invites","POST"], ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
 
 export default {
-  async scheduled(_event: ScheduledController, env: Env) { await expireDiscovery(env.DB); await refreshBrief(env.DB); },
-  async fetch(input: Request, env: Env & { NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
+  async scheduled(_event: ScheduledController, env: Env & {ZALO?:{retire(account:string):Promise<boolean>}}) { await Promise.all([retireShops(env),drainNotices(env)]); await expireReferrals(env.DB); await expireDiscovery(env.DB); await refreshBrief(env.DB); },
+  async fetch(input: Request, env: InviteEnv & { ZALO?: {command(account:string, session:string, body:unknown, email:string):Promise<Response>}; NEWS_PUBLIC?: Fetcher; BLOG_PUBLIC?: Fetcher }, ctx: ExecutionContext): Promise<Response> {
     try {
       if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) return errorResponse(503,"account_unavailable");
       const url = new URL(input.url);
@@ -27,12 +33,16 @@ export default {
           headers: { "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" },
         });
       }
+      if (url.pathname === "/friend-invites/stop" && ["GET", "POST"].includes(input.method)) return await stopFriendInvites(input, env);
       if (methods.get(url.pathname) !== input.method &&
           !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
         return errorResponse(404, "not_found");
       const req = await withBoundedRequestBody(input);
       const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
+      if (url.pathname === "/v1/referrals") return await referralDashboard(req,env,auth);
+      if (url.pathname === "/v1/friend-invites" || url.pathname === "/v1/friend-referral")
+        return await inviteFriend(req, env, auth, ctx, url.pathname === "/v1/friend-referral");
       const extension = await handleExtension(req,env,auth);
       if (extension) return extension;
       const security = await handleSecurity(req,env,auth,ctx);
@@ -40,7 +50,7 @@ export default {
       if (methods.get(url.pathname) !== input.method) return errorResponse(404,"not_found");
       if (url.pathname === "/v1/mobile-schedule-proof") return await issueScheduleProof(req,env,auth);
       if (url.pathname === "/v1/mobile-schedule-proof/check") return await checkScheduleProof(req,env);
-      if (url.pathname === "/v1/discovery") {
+      if (url.pathname === "/v1/discovery" || url.pathname === "/v1/connections/zalo") {
         if (req.headers.get("origin") !== url.origin && !req.headers.get("authorization")?.startsWith("Bearer "))
           return errorResponse(403,"origin_denied");
         // Never fall back to a cookie when a supplied bearer failed verification.
@@ -48,6 +58,14 @@ export default {
           ? await accountSession(req, auth)
           : await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true, disableRefresh: true } });
         if (!session?.user.emailVerified || session.session.expiresAt.getTime() <= Date.now()) return errorResponse(401,"unauthorized");
+        if (url.pathname === "/v1/connections/zalo") {
+          if (url.search || !session.session.id || !env.ZALO) return errorResponse(503,"unavailable");
+          const body = await readBoundedJSON(req,65536);
+          const result = await env.ZALO.command(session.user.id,session.session.id,body,session.user.email);
+          return new Response(result.body, { status: result.status, headers: {
+            "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
+          } });
+        }
         return await accountDiscovery(env, session.user.id, await readBoundedJSON(req,2048),input.cf?.country);
       }
       if (url.pathname === "/v1/me") {
@@ -55,7 +73,9 @@ export default {
         if (!session) return errorResponse(401,"unauthorized");
         await renewBrowserGrant(req, env.DB, auth, session);
         const {id,email,name,emailVerified} = session.user;
-        return json({user:{id,email,name,emailVerified}});
+        const referral = emailVerified && serviceKey(env.STARTUPBOT_REFERRAL_SERVICE_KEY, req.headers.get("x-startupbot-referral"))
+          ? await referralProfile(env, id) : undefined;
+        return json({user:{id,email,name,emailVerified}, ...(referral && {referral})});
       }
       const response = await handleAccountAuth(req,env,auth);
       if (req.method === "GET" && response.ok && (req.headers.has("cookie") || !req.headers.has("authorization") || req.headers.get("x-startupbot-web") === "1")) {
@@ -74,4 +94,5 @@ export default {
     }
   }
 };
+export { ZaloOwnerStatus } from "./zalo-owner";
 export { LegacySignIn } from "./legacy";

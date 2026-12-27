@@ -162,6 +162,9 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        friendCode?(sender: string, locale: string): Promise<string | null>;
+        inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
+        zaloShop?(body: unknown): Promise<{status:number;data?:unknown}>;
         discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;
@@ -495,6 +498,7 @@ const __APP_VERSION__: string;
         list(): Promise<{ id: string; name: string }[]>;
         read(pane: string): Promise<string>;
         send(pane: string, text: string): Promise<void>;
+        annotation?(pane: string, text: string): Promise<void>;
       };
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */

@@ -109,6 +109,30 @@ final class LocalChatDraftTests: XCTestCase {
     }
 
     @MainActor
+    func testShopReadOnlyFollowsOnlyTheSelectedTask() throws {
+        let json = """
+        {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,
+         "color":"blue","unread":false,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0,
+         "tasks":[{"threadId":"root","title":"Ken","createdAt":0},
+                  {"threadId":"shop","title":"Orders","createdAt":0,"shopReadOnly":true}]}
+        """
+        let bot = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        let rows = try XCTUnwrap(bot.tasks)
+        let root = try XCTUnwrap(rows.first)
+        let orders = try XCTUnwrap(rows.last)
+        XCTAssertFalse(TaskManagerView.hasWritableSibling(root, in: rows))
+        XCTAssertFalse(TaskManagerView.hasWritableSibling(orders, in: rows))
+        let extra = try JSONDecoder().decode(BotTask.self, from: Data(
+            #"{"threadId":"extra","title":"New","createdAt":1}"#.utf8
+        ))
+        XCTAssertTrue(TaskManagerView.hasWritableSibling(root, in: rows + [extra]))
+        XCTAssertFalse(Chat.bot(bot).shopReadOnly)
+        let shop = try XCTUnwrap(bot.projected(forThread: "shop"))
+        XCTAssertTrue(Chat.bot(shop).shopReadOnly)
+        XCTAssertFalse(Chat.bot(try XCTUnwrap(shop.projected(forThread: "root"))).shopReadOnly)
+    }
+
+    @MainActor
     func testChatHeaderUsesSameCanonicalTitleWithoutChangingRoutes() throws {
         let json = """
         {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,"color":"blue","unread":false,"chiefOfStaff":true,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0,"tasks":[{"threadId":"root","title":"StartupBot","createdAt":0},{"threadId":"child","title":"StartupBot","createdAt":0},{"threadId":"custom","title":"Custom project","createdAt":0}]}

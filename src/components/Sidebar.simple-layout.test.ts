@@ -222,7 +222,11 @@ describe("Simple-mode sidebar layout", () => {
     expect(work().props.menuOpen).toBe(true);
     const menu = tree.find((node) => node.props.role === "menu")!;
     expect(menu.props["aria-label"]).toBe("Work");
-    expect(menu.props.style).toEqual({ left: 24, top: 304 });
+    // The desired anchor remains (24, 304). Let layout fit the actual menu, including pin actions.
+    expect(menu.props.style).toEqual({
+      left: 0, top: 0, maxWidth: "calc(100dvw - 16px)", maxHeight: "calc(100dvh - 16px)", overflowY: "auto",
+      translate: "clamp(8px, 24px, 100dvw - 100% - 8px) clamp(8px, 304px, 100dvh - 100% - 8px)",
+    });
     const items = tree.find((node) => node.type === TeamMenuItems)!.props as Parameters<typeof TeamMenuItems>[0];
     for (const action of ["onAddBots", "onRename", "onShare", "onDelete"] as const) expect(items[action]).toBeTypeOf("function");
   });

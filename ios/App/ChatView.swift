@@ -394,7 +394,10 @@ struct ChatView: View {
                     Text("Discard copies", tableName: "StartupBotMobile")
                 }
             }
-            if draftRequest.store != nil && verifiedDraft != draftRequest {
+            if current.shopReadOnly {
+                Label("Messages", systemImage: "lock.fill").foregroundStyle(.secondary).padding(.vertical, 12)
+                if !draft.isEmpty { Text(verbatim: draft).textSelection(.enabled).lineLimit(4) }
+            } else if draftRequest.store != nil && verifiedDraft != draftRequest {
                 if draftRequest.active {
                     temporaryComposer
                     if draftUnavailable || temporaryText.blocked.contains(draftRequest.key) {
@@ -905,6 +908,7 @@ struct ChatView: View {
     }
 
     private var canSend: Bool {
+        guard !current.shopReadOnly else { return false }
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let acceptsAttachmentsOnly = !supportsCouncil || council == .off
         return (acceptsAttachmentsOnly || attachments.isEmpty) && (hasText || !attachments.isEmpty) && !preparingAttachments && !sendingMessage && !(session.isMobileAccount && current.busy)
@@ -1038,6 +1042,7 @@ struct ChatView: View {
     }
 
     private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil, personalApproved: Bool = false) {
+        guard !current.shopReadOnly else { return }
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()

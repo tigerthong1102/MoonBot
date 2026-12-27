@@ -39,6 +39,7 @@ struct ChatListView: View {
     private var currentScope: RosterSearchScope {
         RosterSearchScope(revision: session.clientRevision, history: session.accountWorkspaceHistoryRevision)
     }
+    @State private var expandWork = false
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
     @StateObject private var accountDirectory = AccountAgentDirectory()
@@ -381,7 +382,13 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                HomeChats(store: ThreadShortcuts(connection), activity: activity)
+                VStack(alignment: .leading, spacing: 0) {
+                    if (session.isMobileAccount || session.canAdminister) && session.status != .unauthorized {
+                        ReviewShelfButton(connectionID: connection.id) { path.append($0) }
+                            .id(session.clientRevision)
+                    }
+                    HomeChats(store: ThreadShortcuts(connection), activity: activity)
+                }
             } else {
                 GeometryReader { geometry in
                     ScrollView {
@@ -517,8 +524,15 @@ struct ChatListView: View {
     private var rosterSections: some View {
         if !session.isMobileAccount {
             let work = session.state.updates.filter { $0.kind != .toReview }
+            let overview = reviewOverview(work) { update -> String? in
+                if update.kind == .needsYou { return nil }
+                switch update.chat {
+                case let .bot(bot): return "bot:\(bot.id)"
+                case let .room(room): return "room:\(room.id)"
+                }
+            }
             ForEach([ChatUpdate.Kind.needsYou, .working], id: \.rawValue) { kind in
-                let items = work.filter { $0.kind == kind }
+                let items = (expandWork ? work : overview).filter { $0.kind == kind }
                 if !items.isEmpty {
                     sectionLabel(kind == .needsYou ? Text("Needs you") : Text("Working"))
                         .padding(.vertical, 6)
@@ -552,6 +566,11 @@ struct ChatListView: View {
                         .padding(.horizontal, CompanionSpacing.section)
                     }
                 }
+            }
+            if overview.count < work.count {
+                Button { expandWork.toggle() } label: {
+                    Label("More", systemImage: expandWork ? "chevron.up" : "chevron.down")
+                }.padding(.horizontal, CompanionSpacing.section)
             }
         }
         if let chief = session.state.unsectionedChief {

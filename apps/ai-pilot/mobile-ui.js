@@ -1,3 +1,5 @@
+import {shopText as tr} from "./zalo-language.js";
+import { installZaloShop } from "./zalo-shop-ui.js";
 import { showAccountUsage } from "./usage-view.js";
 import { commercialUsage, showConfirmedResults } from "./mobile-commercial-ui.js";
 import { personalPicker } from "./mobile-model-picker.js";
@@ -28,7 +30,7 @@ if (catalog) {
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
 }
-let transferFromHistory = false, device;
+let zaloOnly=false, transferFromHistory = false, device, trialAvailable = false, shopThreads=[];
 let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 let usageVersion = 0;
@@ -40,6 +42,7 @@ window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); }
 let pageClosed = false;
 window.addEventListener("pagehide", () => {
   pageClosed = true;
+  shop.available(false);
   viewVersion++;
   clearTimeout(syncTimer);
   active?.abort();
@@ -53,12 +56,14 @@ function status(message = "", announcement = message) {
   const live = el("announcement");
   if (live.textContent !== announcement) live.textContent = announcement;
 }
+const shop=installZaloShop({el,api,owner:()=>account});
 const picker = personalPicker({el,t,api,status});
 const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
 const company = installCompany({el,api,owner:()=>account,locale,languageNames:catalog?.languageNames});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
+  shop.available(false);
   picker.clear();
   clearDeletion();
   el("deletionOwner").textContent="";
@@ -77,6 +82,8 @@ function signedOut() {
   status();
   historyGeneration = undefined;
   transferFromHistory = false;
+  trialAvailable = false;
+  el("zaloTrial").hidden = true;
   account = undefined;
   thread = undefined;
   conversations = [];
@@ -136,7 +143,12 @@ function applyList(data) {
   if (historyGeneration !== undefined && historyGeneration !== data.historyGeneration) { location.reload(); return []; }
   historyGeneration = data.historyGeneration;
   transferFromHistory = data.transferFromHistory === true;
+  trialAvailable = data.zaloTrial === true && !data.zaloShop;
   account = data.account;
+  zaloOnly=data.zaloOnly===true;
+  el("tools").hidden=zaloOnly;
+  shopThreads=data.zaloThreads || [];
+  shop.available(data.zaloShop===true,true);
   company(data.opc);
   el("deletionOwner").textContent=data.accountDeletionReview===true ? account : "";
   el("deletionPanel").hidden=data.accountDeletionReview!==true;
@@ -159,12 +171,18 @@ function applyList(data) {
   return data.threads;
 }
 function payer(force = false) {
+  const shopSelected=shopThreads.includes(thread);
+  el("prompt").disabled=shopSelected && !zaloOnly;
+  el("prompt").placeholder=zaloOnly?tr("Hỏi Ken về đơn hàng hoặc doanh thu","Ask Ken about orders or sales"):shopSelected?tr("Mở ＋ Zalo để xử lý đơn","Open ＋ Zalo to manage orders"):t("message");
+  el("send").hidden=shopSelected && !zaloOnly;
+  el("remove").hidden=shopSelected;
   const saved = conversations.find(item => item.id === thread);
   el("billing").hidden = !connection?.connected && saved?.provider !== "openrouter" && el("provider").value !== "openrouter";
   if (el("useWallet")) el("useWallet").hidden = saved?.provider !== "openrouter";
   el("provider").disabled = Boolean(saved);
   if (saved) el("provider").value = saved.provider;
   el("provider").options[1].disabled = !connection?.connected;
+  el("zaloTrial").hidden = !trialAvailable || el("provider").value !== "managed";
   void picker.show({account,thread,connected:connection?.connected,model:drafts.get(thread)?.model ?? saved?.model},force);
 }
 el("provider").onchange = () => payer();
@@ -357,7 +375,7 @@ el("otp").addEventListener("input", updateLoginButton);
 el("otp").addEventListener("compositionend", updateLoginButton);
 function lock(value) {
   busy = value;
-  for (const id of ["threads","new","older","rename","remove","send","logout","logoutAll","legacyCode","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
+  for (const id of ["threads","new","older","rename","remove","send","zaloTrial","logout","logoutAll","legacyCode","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
   updateLoginButton();
 }
 async function action(work) {
@@ -395,7 +413,9 @@ async function refreshAccountChat() {
       payer();
       el("skill").value = skill;
     } else if (!known && !pending && !el("prompt").value && !explicitNew && (selected || conversations.length)) {
-      await show(conversations[0]?.id || "");
+      // A read-only shop feed must never take over an ordinary composer.
+      const nextChat=zaloOnly ? conversations.find(item=>shopThreads.includes(item.id)) : conversations.find(item=>!shopThreads.includes(item.id));
+      if(selected || nextChat)await show(nextChat?.id || "");
     } else if (known && data.turns) {
       const history = el("history"), following = history.scrollHeight - history.clientHeight - history.scrollTop < 64;
       const transcript = el("transcript");
@@ -430,7 +450,7 @@ async function openChat() {
   el("retry").hidden = true;
   let threads;
   try { threads = await list(); } catch (error) { el("retry").hidden = !el("login").hidden; throw error; }
-  el("prompt").placeholder = t("message");
+  el("prompt").placeholder = zaloOnly ? tr("Kết nối Zalo hoặc xem doanh thu","Connect Zalo or check sales") : t("message");
   el("chat").hidden = el("logout").hidden = false;
   el("login").hidden = true;
   if (callback) {
@@ -446,7 +466,7 @@ async function openChat() {
       status(error.message);
     }
   }
-  const existing = threads.some(item => item.id === thread) ? thread : threads[0]?.id;
+  const existing = threads.some(item => item.id === thread) ? thread : (zaloOnly ? shopThreads[0] : threads.find(item=>!shopThreads.includes(item.id))?.id);
   try { await show(thread && newThread === thread ? "" : existing || ""); scheduleSync(); }
   catch (error) { el("retry").hidden = !account; throw error; }
 }
@@ -623,6 +643,20 @@ el("remove").onclick = () => action(async () => {
     el("tools").open = false;
   }
 });
+el("zaloTrial").onclick = () => action(async () => {
+  if (!trialAvailable || !thread || !account || el("provider").value !== "managed") return;
+  if (!navigator.onLine) { status(t("offline")); return; }
+  const owner = account, selected = thread;
+  const response = await api("zalo-trial", { thread, id:crypto.randomUUID(), save:true, language:locale });
+  await response.text();
+  if (owner !== account || selected !== thread || pageClosed) return;
+  if (newThread === thread) { newThread = undefined; explicitNew = false; }
+  await list();
+  if (owner !== account || selected !== thread || pageClosed) return;
+  await loadHistory(true);
+  el("history").scrollTop = el("history").scrollHeight;
+  el("prompt").focus();
+});
 el("stop").onclick = () => active?.abort();
 el("compose").onsubmit = event => {
   event.preventDefault();
@@ -632,6 +666,14 @@ el("compose").onsubmit = event => {
     const submitted = el("prompt").value;
     const prompt = submitted.trim();
     if (!prompt) return;
+    if (shop.command(prompt)) {
+      if(newThread===thread)explicitNew=true;
+      el("prompt").value="";
+      drafts.delete(thread);
+      pending=undefined;
+      return;
+    }
+    if(zaloOnly){ status(tr("Thử “Kết nối Zalo”, “Xem đơn Zalo” hoặc “Doanh thu tháng này”.","Try “Connect Zalo”, “Show Zalo orders” or “Zalo revenue this month”.")); return; }
     const skill = el("skill").value;
     const provider = el("provider").value;
     const choice = provider === "openrouter" && skill !== "desktop" ? picker.choice() : {};

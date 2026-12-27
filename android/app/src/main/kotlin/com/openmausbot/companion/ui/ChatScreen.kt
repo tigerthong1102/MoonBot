@@ -693,6 +693,7 @@ internal fun LoadedChat(
     }
     val needsSharing = !desktopControls && (sharing?.connectionId != connection?.id || sharing?.allowed != true)
     fun submit(explicitText: String? = null, allowAndSend: Boolean = false) {
+        if (chat.shopReadOnly) return
         if (home != null && (!home.current() || session.workspaceLiveEpoch.value != homeEpoch)) return
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
@@ -970,7 +971,9 @@ internal fun LoadedChat(
                 }
             }
 
-            Composer(
+            if (chat.shopReadOnly) {
+                Text(stringResource(R.string.company_index_review_only), modifier = Modifier.padding(16.dp))
+            } else Composer(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),

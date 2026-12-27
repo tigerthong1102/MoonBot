@@ -134,6 +134,8 @@ describe("preparing a harness response for a device", () => {
     ["POST", "/api/bots/b/data-preview"],
     ["POST", "/api/bots/b/messages/file-comment"],
     ["GET", "/api/search?q=zebra"],
+    ["GET", "/api/workspace-review"],
+    ["POST", "/api/workspace-review"],
   ] as const)("cancels a pending %s %s on unpair, including the upstream read", async (method, path) => {
     let start!: () => void;
     let finish!: () => void;
@@ -156,6 +158,8 @@ describe("preparing a harness response for a device", () => {
   it.each([
     ["POST", "/api/bots/b/data-preview"],
     ["GET", "/api/search?q=zebra"],
+    ["GET", "/api/workspace-review"],
+    ["POST", "/api/workspace-review"],
   ] as const)("withholds a buffered %s %s if the pairing changes during the read", async (method, path) => {
     // The bearer is valid at admission and at response headers, but not at the final JSON check.
     let checks = 0;

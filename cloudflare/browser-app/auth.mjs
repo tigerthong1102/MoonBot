@@ -1,3 +1,4 @@
+import {REVIEW_PATH, validReview} from "../../shared/workspace-review.ts";
 import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
 import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
@@ -10,6 +11,17 @@ export const json = (data, status = 200, extra = {}) => Response.json(data, {
   status, headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff", ...extra }
 });
 export const fail = (status, error) => json({ error }, status);
+export function invitationRedirect(path) {
+  const compact = /^\/([A-Z][A-Z0-9]{8}[0-9])\/?$/.exec(path);
+  const legacy = /^\/invite\/([a-f0-9]{24})\/([a-z-]{2,10})\/?$/.exec(path);
+  if (!compact && !legacy) return fail(404, "Invalid invitation");
+  const fragment = compact ? compact[1] : legacy[1] + "&lang=" + legacy[2];
+  return new Response(null, { status: 302, headers: {
+    location: issuer + "/account#ref=" + fragment,
+    "referrer-policy":"no-referrer", "cache-control":"private, no-store",
+  } });
+}
+
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
   return res;
@@ -151,6 +163,29 @@ export async function authorize(request, env, dispatch) {
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+  if (path === REVIEW_PATH) {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    if (write && !post) return fail(405,"Method not allowed");
+    if (url.search) return fail(400,"Invalid request");
+    const change = post ? await readBody(request) : undefined;
+    if (post && !validReview(change)) return fail(422,"invalid_review");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const workspace = env.WORKSPACES.get(env.WORKSPACES.idFromName(owner));
+      const result = await workspace.workspaceReview(owner, change);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return result.status === 200 ? json(result.review) : fail(result.status,result.error);
+    } catch { return fail(503,"review_unavailable"); }
+  }
+  if (path==="/api/connections/zalo") {
+    if (!post || auth.temporary || !sid || url.search) return fail(403,"Sign in with your account");
+    const command = await readBody(request,65536);
+    if (typeof command?.action!=="string") return fail(400,"Invalid request");
+    const result = await account("/v1/connections/zalo",command,auth.token);
+    return new Response(result.body,{status:result.status,headers:{
+      "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
+    }});
+  }
   if (post && path==="/api/account-history") {
     if (auth.temporary || !sid) return fail(403,"Sign in with your account");
     if (!env.MOBILE_HISTORY) return fail(503,"History unavailable");
@@ -173,6 +208,25 @@ export async function authorize(request, env, dispatch) {
       if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
       return page ? json(page) : fail(404,"Conversation unavailable");
     } catch { return fail(503,"History unavailable"); }
+  }
+  if (!write && path === "/api/web/friend-invites") {
+    if (auth.temporary || !sid) return fail(403, "Sign in with your account");
+    const res = await account("/v1/friend-referral", { locale: request.headers.get("x-startupbot-invite-locale") ?? undefined }, auth.token);
+    if (!res.ok) return fail(503, "Invitation unavailable");
+    const profile = await res.json();
+    if (profile.sender !== user.email || !await browserBinding(env, auth, auth.id)) return ended();
+    return json({sender:user.email,code:profile.code});
+  }
+  if (post && path === "/api/web/friend-invites") {
+    if (auth.temporary || !sid) return fail(403, "Sign in with your account");
+    const data = await readBody(request, 1024);
+    if (!data) return fail(400, "Invalid request");
+    try {
+      if (!await browserBinding(env, auth, auth.id)) return ended();
+      const res = await account("/v1/friend-invites", data, auth.token);
+      if (res.status === 202 && (await res.json())?.accepted === true) return json({accepted:true}, 202);
+      return fail([400,401,403,429].includes(res.status) ? res.status : 503, "Invitation unavailable");
+    } catch { return fail(503, "Invitation unavailable"); }
   }
   if(post && path==="/api/web/discovery")return proxyDiscovery(account,auth,await readBody(request,16384),json);
 

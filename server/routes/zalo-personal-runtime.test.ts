@@ -139,8 +139,12 @@ it.skipIf(process.platform === "win32")("keeps receiving and exposes a manual re
   try {
     const db = open(); const grantId = createZaloInbox(db).enroll({ adapter: "personal", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", retentionDays: 1 }); db.close();
     await runtime.start("123", grantId, true);
-    const full = open(); const add = full.prepare("INSERT INTO zalo_personal_auto_queue VALUES(?,?)");
-    for (let i = 0; i < 1000; i++) add.run(grantId, `fixture-${i}`); full.close();
+    const full = open();
+    try {
+      const result = full.prepare(`WITH RECURSIVE slots(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM slots WHERE n<999)
+        INSERT INTO zalo_personal_auto_queue SELECT ?, 'fixture-' || n FROM slots`).run(grantId);
+      expect(result.changes).toBe(1000);
+    } finally { full.close(); }
     listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(Date.now()), content: "new fixture" } });
     expect(runtime.status("123")).toBe("listening");
     const response = await fetch(`http://127.0.0.1:${address.port}/api/zalo-personal/runtime`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "read", accountId: "123", grantId }) });

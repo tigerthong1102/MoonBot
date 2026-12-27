@@ -1247,6 +1247,11 @@ class Session(
             }
         } == true
 
+    suspend fun workspaceReview(connectionId: String, change: WorkspaceReview? = null): WorkspaceReview? {
+        val origin = client?.takeIf { it.connection.id == connectionId } ?: return null
+        return requestCurrent(origin, quietly = true) { it.workspaceReview(change) }
+    }
+
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
         val origin = mobileClient(connectionId) ?: return null
         // Capture the transport as well as the client. The same client survives a reconnect.
@@ -1955,6 +1960,7 @@ class Session(
         text: String, attachments: List<PendingMessageAttachment>, to: Chat,
         originConnectionId: String? = _connection.value?.id, home: HomeDispatch? = null,
     ): Boolean {
+        if (to.shopReadOnly) return false
         val activeClient = client ?: run {
             _actionError.value = "This computer is offline."
             return false

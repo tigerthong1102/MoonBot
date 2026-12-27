@@ -414,3 +414,5 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
   max-height: 320px;
   border-radius: 12px;
 }
+#zaloShop:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:44px; }
+#zaloShop .zalo-symbol { flex:none; }

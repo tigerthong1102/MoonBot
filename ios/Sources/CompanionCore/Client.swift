@@ -869,6 +869,12 @@ public struct CompanionClient: Sendable {
         public let canEdit: Bool?
     }
 
+    public func workspaceReview(_ change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
+        let path = "/api/workspace-review"
+        let request = try change.map { try makeRequest("POST", path, encodedBody: $0) } ?? makeRequest("GET", path)
+        return try await send(request, as: WorkspaceReview.self)
+    }
+
     public func mobileToday(since: Int64) async throws -> TodayActivity {
         try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]), as: TodayActivity.self)
     }
@@ -1130,6 +1136,25 @@ public struct CompanionClient: Sendable {
         }
         let result = try await send(makeRequest("POST", "/api/discovery", body: body), as: Result.self)
         guard result.ok else { throw URLError(.cannotParseResponse) }
+    }
+
+    public struct InvitationProfile: Decodable, Sendable {
+        public let sender: String
+        public let code: String?
+    }
+
+    public func invitationProfile(locale: String) async throws -> InvitationProfile {
+        guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
+        var request = try makeRequest("GET", "/api/friend-invites")
+        request.setValue(locale, forHTTPHeaderField: "X-StartupBot-Invite-Locale")
+        return try await send(request, as: InvitationProfile.self)
+    }
+
+    public func inviteFriend(sender: String, email: String, lang: String) async throws {
+        struct Response: Decodable { let accepted: Bool }
+        guard token?.hasPrefix("sb_mobile_") == true else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/friend-invites", body: ["sender": sender, "email": email, "lang": lang])
+        guard try await send(request, as: Response.self).accepted else { throw URLError(.cannotParseResponse) }
     }
 
     public func accountUsage(_ account: String) async throws -> AccountUsage {

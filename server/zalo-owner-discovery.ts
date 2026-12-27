@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createZaloClawbotAuth } from "./zalo-clawbot-auth.ts";
-import { identifyZaloOfficialToken } from "./zalo-official.ts";
+import { identifyZaloOfficialToken, verifyZaloWebhookAbsent, ZaloOfficialError } from "./zalo-official.ts";
 
 type Pending = { id: string; expires: number; session: string; state: "pending" };
 type Candidate = { id: string; expires: number; token: string; accountId: string; accountName?: string; state: "candidate" | "verified" };
@@ -23,7 +23,39 @@ export function createZaloOwnerDiscovery(options: { allowed: () => boolean; requ
     if (current && (now() >= current.expires || !options.allowed())) clear();
     return current?.id === id ? current : undefined;
   }
+  function remember(session: Pending | Candidate) {
+    const { id, expires } = session;
+    current = session;
+    lifetime = new AbortController();
+    timer = setTimeout(() => { if (current?.id === id) clear(); }, Math.max(0, expires - now()));
+    timer.unref();
+  }
   return {
+    async connect(token: string, signal: AbortSignal) {
+      if (!options.allowed() || signal.aborted || operation) return { state: "unavailable" } as const;
+      const version = generation, controller = new AbortController();
+      operation = controller;
+      const combined = AbortSignal.any([signal, controller.signal]);
+      try {
+        const info = await identifyZaloOfficialToken(token, combined, options.request);
+        if (generation !== version || combined.aborted || !options.allowed()) return { state: "unavailable" } as const;
+        if (!await verifyZaloWebhookAbsent(token, combined, options.request)) return { state: "webhook-managed" } as const;
+        if (generation !== version || combined.aborted || !options.allowed()) return { state: "unavailable" } as const;
+        const id = randomUUID(), expires = now() + 300_000;
+        if (info.accountId.includes(token)) return { state: "unavailable" } as const;
+        const accountName = info.accountName && !info.accountName.includes(token) && !/[\p{C}]/u.test(info.accountName) ? info.accountName : undefined;
+        clear();
+        const result = { state: "candidate", id, accountId: info.accountId, ...(accountName ? { accountName } : {}), expires } as const;
+        remember({ ...result, token });
+        return result;
+      } catch (error) {
+        if (error instanceof ZaloOfficialError) {
+          if (error.code === "webhook-not-found") return { state: "webhook-unknown" } as const;
+          if (error.code === "authentication" || error.code === "configuration") return { state: "invalid-token" } as const;
+        }
+        return { state: "unavailable" } as const;
+      } finally { if (operation === controller) operation = undefined; }
+    },
     async begin(signal: AbortSignal) {
       if (!options.allowed() || signal.aborted) return { state: "unavailable" } as const;
       clear();
@@ -31,9 +63,8 @@ export function createZaloOwnerDiscovery(options: { allowed: () => boolean; requ
       try {
         const result = await client.begin(AbortSignal.any([signal, controller.signal]));
         if (generation !== version || signal.aborted || !options.allowed() || now() >= result.expires) return { state: "unavailable" } as const;
-        const id = randomUUID(); current = { id, expires: result.expires, session: result.session, state: "pending" };
-        lifetime = new AbortController();
-        timer = setTimeout(() => { if (current?.id === id) clear(); }, Math.max(0, result.expires - now())); timer.unref();
+        const id = randomUUID();
+        remember({ id, expires: result.expires, session: result.session, state: "pending" });
         return { state: "pending", id, loginUrl: result.loginUrl, expires: result.expires } as const;
       } catch { return { state: "unavailable" } as const; }
       finally { if (operation === controller) operation = undefined; }
@@ -82,5 +113,6 @@ export function createZaloOwnerDiscovery(options: { allowed: () => boolean; requ
       return session?.state === "verified" && session.accountId === accountId ? session.expires : undefined;
     },
     cancel(id: string) { if (valid(id)) clear(); },
+    shutdown: clear,
   };
 }

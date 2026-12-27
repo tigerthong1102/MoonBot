@@ -150,6 +150,10 @@ class AndroidThreadNavigationTest {
                     request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
                     request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
                     request.path == "/api/mobile-history" -> json("""{"account":"alice","historyGeneration":1}""")
+                    request.path == "/api/workspace-review" -> json(
+                        """{"revision":"b1899fc7-6893-4819-a05c-719a2d587abd","folded":false,"notes":[],
+                           "pins":[{"key":"bot:${fixture.id}","label":"Review fixture"}]}""",
+                    )
                     request.path == "/api/account-usage" -> answerAction(request)
                     request.path == "/api/reminders" -> json(reminderListing)
                     request.path == "/api/instances" -> json(instanceCatalog)
@@ -959,6 +963,21 @@ class AndroidThreadNavigationTest {
         store.forget()
         assertTrue(store.saved.isEmpty() && store.recent.isEmpty())
         assertEquals(1, other.recent.size)
+    }
+
+    @Test
+    fun `quick switch loads workspace pins only on demand and opens the current bot`() {
+        val navigator = CompanionNavigator()
+        mount { RosterScreen(navigator) }
+        compose.onNodeWithText(fixture.name).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quick switch").performClick()
+        compose.onNodeWithText("Pinned · Notes").assertIsDisplayed()
+        assertTrue(requests.none { it.path == "/api/workspace-review" })
+        compose.onNodeWithText("Pinned · Notes").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Review fixture").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Review fixture").performClick()
+        compose.waitUntil(5_000) { navigator.current == Destination.Chat(ChatTarget.Bot(fixture.id, "first")) }
+        assertEquals(listOf("GET"), requests.filter { it.path == "/api/workspace-review" }.map { it.method })
     }
 
     @Test

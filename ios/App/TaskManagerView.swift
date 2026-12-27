@@ -198,7 +198,15 @@ struct TaskManagerView: View {
         ContentUnavailableView.search(text: search)
     }
 
-    private func threadButton(_ task: BotTask) -> some View {
+    @ViewBuilder private func threadButton(_ task: BotTask) -> some View {
+        if task.shopReadOnly == true {
+            threadLink(task)
+        } else {
+            editableThread(task)
+        }
+    }
+
+    private func threadLink(_ task: BotTask) -> some View {
         Button {
             perform { await switchTo(task) }
         } label: {
@@ -206,6 +214,10 @@ struct TaskManagerView: View {
         }
         .disabled(isMutating || (!current.isBot && current.busy && task.threadId != current.threadId))
         .accessibilityIdentifier("thread-\(task.threadId)")
+    }
+
+    private func editableThread(_ task: BotTask) -> some View {
+        threadLink(task)
         .contextMenu {
             if session.isMobileAccount, case let .bot(bot) = current {
                 preferenceButtons(task, bot)
@@ -286,8 +298,17 @@ struct TaskManagerView: View {
         }
     }
 
+    static func hasWritableSibling(_ task: BotTask, in tasks: [BotTask]) -> Bool {
+        task.shopReadOnly != true && tasks.contains { $0.threadId != task.threadId && $0.shopReadOnly != true }
+    }
+
+    private func permitsDeletion(_ task: BotTask) -> Bool {
+        if current.isBot { return task.busy != true && Self.hasWritableSibling(task, in: tasks) }
+        return tasks.count > 1 && !current.busy
+    }
+
     private func canDelete(_ task: BotTask) -> Bool {
-        !isMutating && tasks.count > 1 && (current.isBot ? task.busy != true : !current.busy)
+        !isMutating && permitsDeletion(task)
     }
 
     private func moveToFolder(_ task: BotTask, bot: Bot, projectId: String?, scope: ThreadFolderMoveScope) {
@@ -380,9 +401,8 @@ struct TaskManagerView: View {
     }
 
     private func delete(_ task: BotTask) async {
-        guard tasks.count > 1,
-              let liveTask = tasks.first(where: { $0.threadId == task.threadId }),
-              current.isBot ? liveTask.busy != true : !current.busy else {
+        guard let liveTask = tasks.first(where: { $0.threadId == task.threadId }),
+              permitsDeletion(liveTask) else {
             showError("This thread can't be deleted while it's working or if it's the last thread.")
             return
         }

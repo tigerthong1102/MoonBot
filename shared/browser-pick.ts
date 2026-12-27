@@ -9,6 +9,7 @@ export const BROWSER_PICK_LIMITS = {
   text: 200,
   selector: 300,
   html: 600,
+  style: 400,
   picture: 200,
   /** Page CSS px either way; larger is not a real view. */
   coordinate: 1_000_000,
@@ -37,9 +38,11 @@ export interface BrowserPick {
   scroll?: { x: number; y: number };
   /** Where in the view, in page CSS px; absent for a drawing, which covers the whole view. */
   rect?: BrowserPickRect;
-  element?: { tag: string; role: string; text: string; selector: string; html: string };
+  element?: { tag: string; role: string; text: string; selector: string; html: string; style?: string; source?: string; path?: string; component?: string };
   /** The file name of the picture attached to the same message: the crop, or the drawn-on view. */
   picture?: string;
+  references?: string[];
+  intent?: "change" | "question";
   /** What the person wrote about this pick; absent when they wrote nothing. */
   note?: string;
 }

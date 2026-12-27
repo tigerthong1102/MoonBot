@@ -131,6 +131,17 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)) throw new Fault(400,"invalid_name");
     return value.trim();
   }
+  // A hidden pilot can still own an active webhook. Never infer ownership from UI capabilities.
+  function shopThreads(owner) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_shops'").get()) return new Set();
+    return new Set(db.prepare("SELECT thread FROM zalo_shops WHERE owner=?").all(owner).map(row=>row.thread));
+  }
+  function shopRoster(owner,shop) {
+    const enabled = shop?.capability(owner) ?? {};
+    // Read-only IDs also survive configuration changes. They grant no shop controls.
+    const ids = new Set([...(enabled.zaloThreads ?? []),...shopThreads(owner)]);
+    return ids.size ? {...enabled,zaloThreads:[...ids]} : enabled;
+  }
   function roster(owner) {
     const groups = new Map();
     const parent = new Map(db.prepare(`SELECT thread,bot FROM mobile_native_task_groups WHERE owner=? AND NOT EXISTS(
@@ -140,16 +151,27 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     // Group threads have their own authority, never assign them to a bot or expose
     // them as a normal agent conversation.
     const threads = lists.all(owner).filter(t=>!groupForThread(owner,t.id));
-    const knownBots = new Set(parent.values());
-    const home = chief(owner)?.id ?? parent.values().next().value ?? threads.at(-1)?.id;
-    for (const thread of threads) {
+    function attach(thread, id) {
+      const saved = parent.get(thread.id);
+      if (!saved) assign.run(owner,thread.id,id);
+      else if (saved !== id) db.prepare("UPDATE mobile_native_task_groups SET bot=? WHERE owner=? AND thread=?").run(id,owner,thread.id);
       thread.preferences = preferences.get(thread.id) ?? {};
       const until = thread.preferences.snoozedUntil;
       if (until > 0 && until <= Date.now()) delete thread.preferences.snoozedUntil;
-      const id = parent.get(thread.id) ?? (knownBots.has(thread.id) ? thread.id : home);
-      if (!parent.has(thread.id)) assign.run(owner,thread.id,id);
       if (!groups.has(id)) groups.set(id,[]);
       groups.get(id).push(thread);
+    }
+    const shops = shopThreads(owner);
+    const readers = threads.filter(t => shops.has(t.id));
+    const writable = threads.filter(t => !shops.has(t.id));
+    const knownBots = new Set(Array.from(parent.values()).filter(id => !shops.has(id)));
+    const savedChief = chief(owner)?.id;
+    if (shops.has(savedChief)) throw new Fault(409,"chief_unverified");
+    const home = savedChief ?? knownBots.values().next().value ?? writable.at(-1)?.id;
+    for (const thread of writable) {
+      const saved = parent.get(thread.id);
+      const id = saved && !shops.has(saved) ? saved : (knownBots.has(thread.id) ? thread.id : home);
+      attach(thread,id);
     }
     // Explicit profiles survive a user's erase-conversation-history action.
     // Reopen a real empty thread for them, never promote another agent to Chief.
@@ -159,6 +181,17 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         addTask(owner,p.id,tasks,p.name);
         groups.set(p.id,tasks);
       }
+    }
+    // Keep a shop visible to explicit readers without ever electing it as the chat root.
+    if (readers.length && !groups.size) {
+      const tasks = [];
+      const root = addTask(owner,null,tasks);
+      groups.set(root.id,tasks);
+    }
+    for (const reader of readers) {
+      const saved = parent.get(reader.id);
+      const id = groups.has(saved) ? saved : savedChief ?? groups.keys().next().value;
+      attach({...reader,shopReadOnly:true},id);
     }
     return groups;
   }
@@ -284,7 +317,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     WHERE t.owner=? AND t.thread=? AND u.provider='openai-direct' ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
   function bot(owner, id, threads, limit, session, singleGroup = false) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
-    const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
+    const thread = threads.find(t => !t.shopReadOnly && t.id === selected?.thread) ?? threads.find(t => !t.shopReadOnly);
+    if (!thread) throw new Fault(409,"shop_read_only");
     const root = threads.find(t => t.id === id) ?? thread;
     const config = models.readCatalog();
     const saved = profile(owner,id);
@@ -297,7 +331,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
           ? {provider:t.provider,payer:"personal",modelReadOnly:true,
               modelSelection:{instanceId:t.provider,model:latestDirect.get(owner,t.id)?.model ?? ""}}
           : {modelSelection:models.selection(owner,t.id,config)});
-        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,...selection,busy:Boolean(turn),mobileTurnId:turn?.id};
+        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,...selection,...(t.shopReadOnly ? {shopReadOnly:true} : {}),busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
       modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
       ...threadPage(owner,thread.id,session,limit) };
@@ -323,7 +357,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         .run(owner,task.id,JSON.stringify(task.preferences));
     });
   }
-  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages }) {
+  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages,shop }) {
     const query = new URL(req.url,origin).searchParams;
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
@@ -466,7 +500,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         groups.set(id,threads);
         if (post) { changed(owner); json(201,{bot:bot(owner,id,threads,limit,session,groups.size === 1)}); return; }
       }
-      json(200,{ bots:Array.from(groups, ([id,threads]) => bot(owner,id,threads,limit,session,groups.size === 1)), groups:[] });
+      json(200,{ ...shopRoster(owner,shop),bots:Array.from(groups, ([id,threads]) => bot(owner,id,threads,limit,session,groups.size === 1)), groups:[] });
       return;
     }
     const match = threadRoute.exec(path);
@@ -535,8 +569,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     if (action === "tasks" && taskId && ["DELETE","PATCH"].includes(req.method)) {
       const task = threads.find(t => t.id === taskId);
       if (!task) throw new Fault(404,"not_found");
+      if (task.shopReadOnly) throw new Fault(409,"shop_read_only");
       if (req.method === "DELETE") {
-        if (threads.length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,taskId))
+        if (threads.filter(t=>!t.shopReadOnly).length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,taskId))
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
         threads.splice(threads.indexOf(task),1);
@@ -555,7 +590,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     if (!post) throw new Fault(404,"not_found");
     if (action === "tasks") {
       if (taskId) {
-        if (!threads.some(t => t.id === taskId)) throw new Fault(404,"not_found");
+        const task = threads.find(t=>t.id===taskId);
+        if (!task) throw new Fault(404,"not_found");
+        if (task.shopReadOnly) throw new Fault(409,"shop_read_only");
         select.run(owner,id,taskId);
       } else {
         const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0,100) : MOBILE_ASSISTANT;
@@ -581,6 +618,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       json(200,{ok:true});
       return;
     }
+    if (thread?.shopReadOnly) throw new Fault(409,"shop_read_only");
     if (thread && action === "messages") {
       if (personalBinding?.matches(owner,thread.id) || thread.provider === "openai-direct") throw new Fault(409,"provider_conflict");
       const previous = db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.sendId ?? "");
@@ -589,7 +627,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         if (previous.thread !== thread.id || typeof body.text !== "string" || receipt?.fingerprint !== session.draftFingerprint(body.sendId,body.text)) throw new Fault(409,"request_exists");
         json(200,{ok:true,threadId:thread.id}); return;
       }
-      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
+      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped","zalo_trial"].includes(previous.state)) {
         if (body.model !== undefined && models.turn.get(owner,body.sendId)?.model !== body.model)
           throw new Fault(409,"request_conflict");
         if (previous.state === "computer_needed" && allowsDrafts(session.hash,true)) {
@@ -673,5 +711,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     });
     changed(owner);
   }
-  return { environment, route, roster, identityForThread, groupForThread, requireGroupRun, requireGroupDispatch, groupGuard:groupAuthority.guard, groupFingerprint:groupAuthority.fingerprint, recordGroupTurn, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
+  return { environment, route, roster, shopThreads, shopRoster, identityForThread, groupForThread, requireGroupRun, requireGroupDispatch, groupGuard:groupAuthority.guard, groupFingerprint:groupAuthority.fingerprint, recordGroupTurn, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

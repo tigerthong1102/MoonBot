@@ -1,0 +1,78 @@
+import { existsSync, readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import registry from "../../shared/localization/registry.json";
+import { friendDownloadUrl, inviteEdition, inviteLanguages } from "../../shared/friend-invite";
+
+it("keeps the invitation pack aligned with all editions, including the unshipped app languages", () => {
+  const en = inviteEdition("en").strings;
+  const tokens = (s: string) => s.match(/\{\w+\}/g)?.sort() ?? [];
+  expect(inviteLanguages.map(row => row.id)).toEqual(registry.map(row => row.id));
+  expect(inviteLanguages).toHaveLength(69);
+  for (const { id, tag, dir, aliases, native } of registry) {
+    const row = inviteEdition(tag);
+    expect(row).toMatchObject({ id, tag, native, dir, aliases });
+    expect(Object.keys(row.strings)).toEqual(Object.keys(en));
+    expect(row.apps.length).toBeGreaterThan(0);
+    expect(row.strings).not.toHaveProperty("disclosure");
+    expect(row.strings.lookupFailed).not.toBe(row.strings.failed);
+    expect(friendDownloadUrl(id)).toBe(`https://startupbot.ai/${id === "zh" ? "zh-cn" : id}/download/`);
+    for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      const text = row.strings[key];
+      expect(text.trim(), id + "." + key).toBeTruthy();
+      expect(text).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
+      expect(tokens(text)).toEqual(tokens(en[key]));
+      if (en[key].includes("StartupBot")) expect(text).toContain("StartupBot");
+    }
+    if (id !== "en") expect(row.strings.body).not.toBe(en.body);
+  }
+});
+
+it("bundles the exact reviewed invitation catalog in Android", () => {
+  const source = readFileSync(new URL("../../shared/friend-invites/invitations.json", import.meta.url));
+  const bundled = readFileSync(new URL("../../android/app/src/main/assets/invitations.json", import.meta.url));
+  expect(bundled.equals(source)).toBe(true);
+});
+
+it("uses the Messages recipient language label in all active and staged editions", () => {
+  for (const { id, strings } of inviteLanguages) {
+    const active = new URL(`./${id}.json`, import.meta.url);
+    const staged = new URL(`../../localization/messages/${id}.json`, import.meta.url);
+    const messages = existsSync(active)
+      ? JSON.parse(readFileSync(active, "utf8"))
+      : JSON.parse(readFileSync(staged, "utf8")).desktop;
+    expect(strings.language, id).toBe(messages["personalInbox.recipientLanguage"]);
+  }
+});
+
+it("uses all 69 Messages descriptions, signup actions and optional code labels", async () => {
+  const {default: copy} = await import("../../cloudflare/control-plane/src/inbox-invitation-copy.json");
+  const {default: labels} = await import("../../cloudflare/startupbot-accounts/referral-text.json");
+  expect(Object.keys(labels)).toEqual(registry.map(row => row.id));
+  for (const row of inviteLanguages) {
+    const id = row.id as keyof typeof labels;
+    expect(row.strings.body).toBe(copy[id].about);
+    expect(labels[id].join).toContain("StartupBot");
+    expect(Object.keys(labels[id]).sort()).toEqual(["hint", "join", "refLabel"]);
+    for (const text of Object.values(labels[id])) {
+      expect(text.trim()).toBeTruthy();
+      expect(text).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
+    }
+  }
+});
+
+it("uses the same dashboard labels and safe receipt placeholders across every edition", async () => {
+  const {default: reports} = await import("../../cloudflare/startupbot-accounts/referral-dashboard.json");
+  expect(Object.keys(reports)).toEqual(registry.map(row => row.id));
+  for (const {id,strings} of inviteLanguages) {
+    const report = reports[id as keyof typeof reports];
+    expect(report.dashboard, id).toEqual(strings.dashboard);
+    expect(Object.keys(report).sort(), id).toEqual(Object.keys(reports.en).sort());
+    for (const [key, value] of Object.entries(report)) {
+      expect(value.trim(), id).not.toBe("");
+      expect(value, id).not.toMatch(/[<>\p{Cc}\p{Bidi_Control}]/u);
+      expect(value.match(/\{\w+\}/g) ?? [], id).toEqual(key==="subject" ? ["{friend}"] : []);
+    }
+    expect(report.subject, id).toContain("StartupBot");
+    expect(report.freeNote, id).toContain("Free");
+  }
+});

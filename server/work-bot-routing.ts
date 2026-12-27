@@ -8,6 +8,7 @@ type Offer = { requestId: string } | { interrupted: true };
 export type WorkBotChoiceResult = "accepted" | "interrupted" | "not_claimed";
 
 export interface WorkBotRoutingDependencies {
+  choiceKey?(threadId: string, messageId: string): object | undefined;
   message(threadId: string, messageId: string): Message | undefined;
   patch(threadId: string, messageId: string, expected: RoutingState, routing: Routing): boolean;
   offer(threadId: string, messageId: string, signal: AbortSignal): Promise<Offer | null>;
@@ -65,8 +66,8 @@ export class WorkBotRouter {
       }
       if (offer && !controller.signal.aborted) {
         const waiting: Routing = { ...route, state: "waiting_choice", requestId: offer.requestId };
-        retainLocalReferences(waiting, threadId, source?.sendId);
         if (this.deps.patch(threadId, messageId, "classifying", waiting)) {
+          retainLocalReferences(this.deps.choiceKey?.(threadId, messageId) ?? waiting, threadId, source?.sendId);
           await this.reconcileChoice(threadId, messageId);
         }
         return;
@@ -87,7 +88,8 @@ export class WorkBotRouter {
     const route = this.deps.message(threadId, messageId)?.workBotRouting;
     if (route?.state !== "waiting_choice" || route.requestId !== requestId) return "not_claimed";
     const original = target.botId === route.sourceBotId && target.threadId === threadId;
-    return dispatchWithReferences(original ? route : undefined, () => this.dispatch(threadId, messageId, "waiting_choice", target));
+    const key = this.deps.choiceKey?.(threadId, messageId) ?? route;
+    return dispatchWithReferences(original ? key : undefined, () => this.dispatch(threadId, messageId, "waiting_choice", target));
   }
 
   cancel(threadId: string, messageId: string): boolean {

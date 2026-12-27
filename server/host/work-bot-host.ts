@@ -32,8 +32,16 @@ export function cleanupWorkBotSetup(steps: readonly (() => void)[]): boolean {
   return clean;
 }
 
+// A pending choice can outlive the cached transcript. Its key lasts only as long as the live routing index.
+const choiceKeys = new WeakMap<Set<string>, Map<string, object>>();
+
 export function updateWorkBotRoutingIndex(idsByThread: Map<string, Set<string>>, threadId: string, messageId: string, state: NonNullable<Message["workBotRouting"]>["state"]): void {
   const ids = idsByThread.get(threadId) ?? new Set<string>();
+  if (state === "waiting_choice") {
+    const keys = choiceKeys.get(ids) ?? new Map<string, object>();
+    if (!keys.has(messageId)) keys.set(messageId, {});
+    choiceKeys.set(ids, keys);
+  } else choiceKeys.get(ids)?.delete(messageId);
   if (state === "classifying" || state === "waiting_choice" || state === "dispatching") { ids.add(messageId); idsByThread.set(threadId, ids); }
   else { ids.delete(messageId); if (!ids.size) idsByThread.delete(threadId); }
 }
@@ -180,6 +188,10 @@ function reconcileWorkBotBranch(threadId: string): void {
 }
 
 const workBotRouter = new WorkBotRouter({
+  choiceKey: (threadId, messageId) => {
+    const ids = pendingWorkBotIds.get(threadId);
+    return ids && choiceKeys.get(ids)?.get(messageId);
+  },
   message: (threadId, messageId) => store.messagesFor(threadId).find(message => message.id === messageId),
   blockCleanupFailure: (threadId, messageId, route, heldCommitted) => {
     if (route.targetThreadId) workBotTargetLocks.set(route.targetThreadId, { sourceThreadId: threadId, messageId, cleanupFailed: true });

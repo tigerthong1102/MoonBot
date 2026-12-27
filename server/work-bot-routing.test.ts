@@ -49,6 +49,24 @@ describe("work bot request routing", () => {
     expect(JSON.stringify(f.message())).not.toContain(source.text);
   });
 
+  it("keeps a delayed choice through transcript eviction but not a fresh routing index", async () => {
+    for (const restart of [false, true]) {
+      const f = fixture();
+      f.message().sendId = "local-send";
+      f.message().workBotRouting!.sourceBotId = "main";
+      let key = {};
+      f.deps.choiceKey = () => key;
+      const source = { scope: "ken", kind: "text", name: "notes", text: "Private reminder" };
+      await withLocalReferences("main-thread", "local-send", [source], () => f.router.classify("main-thread", "source"));
+      f.message().workBotRouting = structuredClone(f.message().workBotRouting);
+      if (restart) key = {};
+      let prompt: string | undefined;
+      f.deps.dispatch = async () => { prompt = privateTurnText("main-thread", "local-send", true, "Inventory"); };
+      await f.router.choose("main-thread", "source", "offer", { botId: "main", threadId: "main-thread" });
+      expect(prompt).toEqual(restart ? "Inventory" : expect.stringContaining(source.text));
+    }
+  });
+
   it("does not mark staged work dispatched or retry it after a second choice", async () => {
     const f = fixture();
     await f.router.classify("main-thread", "source");

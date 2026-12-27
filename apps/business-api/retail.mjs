@@ -28,8 +28,6 @@ async function json(fetcher,deadline,url,headers,body){
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 async function connect(input,fetcher){
-  // Share one budget across authentication, pagination and submission.
-  // The browser and desktop allow another 15 s to persist and deliver the receipt.
   const deadline=Date.now()+45000;
   const base=destination(input);
   const {provider,store,key,secret}=input;

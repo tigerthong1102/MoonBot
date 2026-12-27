@@ -92,7 +92,6 @@ enum ConnectorDirectory {
                 let term = String(token)
                 if card.label.localizedStandardContains(term) || card.slug.localizedStandardContains(term) { return true }
                 if !exactShop { return details.contains { $0.localizedStandardContains(term) } }
-                // Match "POS receipts" without including "Post updates".
                 return details.contains { detail in
                     detail.split { !$0.isLetter && !$0.isNumber }.contains { $0.lowercased() == term.lowercased() }
                 }

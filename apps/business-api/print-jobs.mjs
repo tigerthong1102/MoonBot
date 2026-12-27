@@ -1,12 +1,10 @@
 import {createHash,randomUUID} from "node:crypto";
 
-// Channel-neutral handoff. Persist the claim in the same transaction as the shop.
 // An unacknowledged claim must be reconciled at the counter, never sent twice.
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const valid=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
 const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !o.hold && !o.paymentReview;
 const snapshot=(o,print=false)=>hash(JSON.stringify([sale(o),o.phase==="cancelled",...(print && o.instruction?[o.instruction]:[])]));
-// Moving a ticket from the kitchen to pickup does not alter a printed slip.
 const paperVersion=o=>hash(JSON.stringify([snapshot(o,true),o.paid??0,o.settled??0]));
 function status(o,job){
   if(!job)return;
@@ -83,8 +81,6 @@ export function station(data,cmd,now,thread){
   const renewed=p.remembered && p.until-now<23*86400000;
   if(renewed)p.until=now+30*86400000;
   const queued=orders.filter(o=>o.pos?.station===p.id && o.pos.state==="queued" && ready(o));
-  // Retire the stale backlog in one transaction. Never make a live slip wait
-  // for a separate desktop polling interval per expired order.
   const skipped=[];
   let o;
   for(const item of queued){

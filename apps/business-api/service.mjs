@@ -75,8 +75,6 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
       return reply(200,{...catalog,store:link.store,provider});
     }
     if(!slot || !thread || typeof slot!=="string" || typeof thread!=="string")invalid();
-    // A separate heartbeat avoids rewriting every order just to show that the
-    // counter is online. A stale or revoked proof never renews presence.
     const heartbeat="counter/live/"+proof([slot,thread]);
     if(action==="posClaim" || action==="posReceipt"){
       if(!b.proof)invalid();

@@ -97,10 +97,8 @@ async function chooseRoot(): Promise<React.ReactNode> {
       if (!status.ok) throw Error("Provider status unavailable");
       connected = (await status.json()).connected;
     }
-    // Shop operations require a verified account but do not require an AI provider.
     const shop = location.pathname === "/" && shopLinkTarget(location.hash);
     if (shop && !connected && !session.personalBotControls && session.scopes.includes("admin")) {
-      // This signed-in shortcut has no app router. Revalidate the session for a new destination.
       window.addEventListener("hashchange", () => {
         if (shopLinkTarget(location.hash) !== shop) location.reload();
       });

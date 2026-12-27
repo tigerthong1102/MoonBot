@@ -211,7 +211,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       const search = shopSearchFromLink(window.location.hash);
       if (!search) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      // A new phone link may arrive while a different account form is still open.
       setShopLinkVersion(version=>version+1);
       dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
     };

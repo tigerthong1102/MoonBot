@@ -93,7 +93,6 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     if (session.kind !== "session") throw Error("Sign-in expired");
     bindBrowserSession(session.id);
     watchSession(session.id);
-    // Use the current destination. The owner may have switched apps during sign-in.
     if (location.pathname === "/" && shopLinkTarget(location.hash)) {
       location.reload();
       return;

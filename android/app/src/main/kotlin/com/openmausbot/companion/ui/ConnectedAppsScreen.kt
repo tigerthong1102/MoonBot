@@ -233,7 +233,6 @@ private fun ScopedConnectDirectory(
     val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
     val shops = remember(query, vi) { shopShortcuts(query, vi) }
     val groups = remember(catalog, featured, query, labels, shops) {
-        // A search for POS should still find named apps, but not every mention of "post".
         val exactShop = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
         MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels, exactShop)
     }

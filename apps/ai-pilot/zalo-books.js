@@ -94,8 +94,8 @@ function excel(X,tables,design,tr) {
 }
 export function exportPrices(X,shop,language="vi") {
   const tr=documentText({language});
-  const header=[tr("Tên hàng","Item"),tr("Đơn giá","Unit price"),tr("Tồn đầu ca","Opening stock"),tr("Đơn vị","Unit")];
-  return excel(X,[[tr("Bang gia","Prices"),[header,...(shop?(shop.products??[]).map(p=>[p.name,p.price,p.limit,unitLabel(p.unit,1,tr)||""]): [[tr("Cơm chiên","Fried rice"),50000,100,tr("suất","portion")],[tr("Xoài cát","Mango"),48000,50,"kg"]])]]],null,tr);
+  const header=[tr("Tên hàng","Item"),tr("Đơn giá","Unit price"),shop?.products?.some(p=>p.onHand!==undefined)?tr("Tồn kho","Stock"):tr("Tồn đầu ca","Opening stock"),tr("Đơn vị","Unit")];
+  return excel(X,[[tr("Bang gia","Prices"),[header,...(shop?(shop.products??[]).map(p=>[p.name,p.price,p.onHand??p.limit,unitLabel(p.unit,1,tr)||""]): [[tr("Cơm chiên","Fried rice"),50000,100,tr("suất","portion")],[tr("Xoài cát","Mango"),48000,50,"kg"]])]]],null,tr);
 }
 const escape=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 function slipWord(rows,tr){

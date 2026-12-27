@@ -152,9 +152,10 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   }
   function watermark(owner) {
     const latest=db.prepare("SELECT max(seq) stamp FROM zalo_entries WHERE book=?");
+    const moves=db.prepare("SELECT max(seq) stamp FROM zalo_stock_moves WHERE book=?");
     const sources=db.prepare("SELECT book FROM zalo_ledgers WHERE owner=? ORDER BY rowid").all(owner);
     const active=db.prepare("SELECT endpoint FROM zalo_shops WHERE owner=? ORDER BY slot").all(owner);
-    return createHmac("sha256",key).update(JSON.stringify([owner,date(clock()),active,sources.map(({book})=>[book,latest.get(book).stamp])])).digest("hex");
+    return createHmac("sha256",key).update(JSON.stringify([owner,date(clock()),active,sources.map(({book})=>[book,latest.get(book).stamp,moves.get(book).stamp])])).digest("hex");
   }
   function reconcileOffline(owner,b,current) {
     const a=accounts(owner).find(x=>x.book===b.book);

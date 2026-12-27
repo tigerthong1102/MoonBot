@@ -92,6 +92,7 @@ export function inventoryStore(db,key,clock){
       if(cost!==undefined && (!Number.isSafeInteger(cost)||cost<0||cost>1e9))invalid();
       let policy=inventory.settings.find(p=>p.name===name);
       if(!policy){policy={name,unit,minimum:0};inventory.settings.push(policy);}
+      if(policy.unit!==unit){policy.unit=unit;policy.minimum=0;}
       if(operation==="settings")policy.minimum=minimum;
       policy.cost=cost;
     }

@@ -68,7 +68,7 @@ function catalogFields(parent,shop,files) {
   node(parent,"p",tr("Mỗi dòng gồm tên hàng, giá bằng đồng, số lượng và đơn vị nếu có. Ví dụ “Xoài cát, 48000, 50, kg”.","Enter the product, VND price, stock and optional unit per line. Example “Mango, 48000, 50, kg”."));
   const text=node(node(parent,"label",tr("Bảng hàng","Price list")),"textarea");
   text.rows=4;
-  text.value=shop?.products.map(p=>[p.name,p.price,p.limit,...(p.unit?[unitLabel(p.unit)]:[])].join(", ")).join("\n") || "";
+  text.value=shop?.products.map(p=>[p.name,p.price,p.onHand??p.limit,...(p.unit?[unitLabel(p.unit)]:[])].join(", ")).join("\n") || "";
   text.placeholder=tr("Cơm gà, 45000, 80\nCơm chay, 35000, 30","Chicken rice, 45000, 80\nVegetarian rice, 35000, 30");
   if (files) files(parent,null,products=>{text.value=products.map(p=>[p.name,p.price,p.limit,...(p.unit?[unitLabel(p.unit)]:[])].join(", ")).join("\n");});
   const fee=field(parent,tr("Phí giao mỗi đơn (₫)","Delivery per order (₫)"),shop?.fee ?? 0,"number");

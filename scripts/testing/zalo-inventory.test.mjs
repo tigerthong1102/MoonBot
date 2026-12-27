@@ -107,6 +107,14 @@ it("applies the stock ceiling to current physical units after a restock",async()
   await expect(stock("in",{amount:1})).rejects.toThrow("invalid_inventory");
   const added=await fixture.command("addProduct",{product:{name:"Trà",price:20000,limit:10},consent:true},await sync());
   expect(first(added).available).toBe(100000);
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const products=readPriceList(X,exportPrices(X,added.shop));
+  expect(products[0].limit).toBe(100000);
+  expect(added.shop.products[0].limit).toBe(100002);
+  const refreshed=await fixture.command("importCatalog",{products,consent:true},await sync());
+  expect(first(refreshed).onHand).toBe(100000);
+  expect((await stock("disable")).shop.products[0].onHand).toBe(100000);
 });
 
 it("retains the disconnected book and journals a verified offline delivery exactly once",async()=>{

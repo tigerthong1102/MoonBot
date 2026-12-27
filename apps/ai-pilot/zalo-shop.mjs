@@ -1,3 +1,4 @@
+import {stockRows} from "./zalo-inventory.mjs";
 import {updateTicket} from "./zalo-tickets.mjs";
 import { shopIngress } from "./zalo-shop-ingress.mjs";
 import {termsVersion} from "./zalo-authorization.js";
@@ -75,7 +76,11 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0,before) {
     const data=store.view(row,page);
-    if(row.data.inventory)data.inventory=store.inventory.view(row,before);
+    if(row.data.inventory){
+      data.inventory=store.inventory.view(row,before);
+      const physical=data.inventory.enabled?data.inventory.rows:stockRows(row.data);
+      data.shop={...data.shop,products:data.shop.products.map((p,i)=>({...p,onHand:physical[i].onHand}))};
+    }
     const cfg=configFor(row.owner);
     if(cfg.ownerPlan || (cfg.allowPlan && data.authorization?.providerPlan===true))data.providerPlan=true;
     data.limit=Math.min(data.limit,cfg.limit);

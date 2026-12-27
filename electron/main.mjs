@@ -7,6 +7,7 @@ import { launchRecord } from "./launch-record-main.mjs";
 import { createBrowserPanes, fromAppWindow } from "./browser-pane-main.mjs";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
+import { createPublicationReviewOwner } from "./publication-review-owner.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { receiveTwinReview } from "./twin-owner-review.mjs";
 import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
@@ -465,8 +466,9 @@ const DESKTOP_CRASH_LOG_MAX_BYTES = 512 * 1024;
 let logStream = null;
 let desktopShutdownStarted = false;
 import { companionAdvertisedHostedUrl, companionEnabledAtRest, companionOriginTarget, companionPairing, companionPairingRenew, companionDeviceRoutes, companionStartsAtLaunch, companionCloudDesktopAccess, companionRouteOn, dismissCompanionNotice, rememberCompanionRoute, setCompanionMigrationFacts,
-  companionBrowserControlAccess, companionRevoke, companionRunning, companionSettings, companionState, rememberCompanionKeepAwake, setCompanionHostedUrl, setCompanionLifecycleListener, setCompanionProviderKeySaver, startCompanion, stopCompanion } from "./companion.mjs";
-import { createDesktopCompanionE2E, deviceCounts } from "./companion-e2e-desktop.mjs"; import { startCheckedManagedConnection } from "./managed-companion-start.mjs";
+  companionPublicationReviewStreams, companionBrowserControlAccess, companionRevoke, companionRunning, companionSettings, companionState, rememberCompanionKeepAwake, setCompanionHostedUrl, setCompanionLifecycleListener, setCompanionProviderKeySaver, startCompanion, stopCompanion } from "./companion.mjs";
+import { createDesktopCompanionE2E, deviceCounts } from "./companion-e2e-desktop.mjs";
+import { createManagedCompanionLink, managedConnectionSummary, startCheckedManagedConnection } from "./managed-companion-start.mjs";
 import { autoStartCompanion } from "./companion-autostart.mjs";
 import { createPhoneLinkRoutes } from "./phone-link-routes.mjs"; import { createCompanionKeepAwake, createKeepAwakeBlocker, reachableForKeepAwake } from "./keep-awake.mjs";
 import { createRoutineWakeHold, rememberRoutineWake, routineWakeSettings } from "./routine-wake.mjs";
@@ -475,6 +477,32 @@ import { CREDENTIAL_PATCH, credentialSaveError, serveCredentialSaves } from "./c
 /** Second wall after preload's reduced bridge: computer-controlling IPC answers only the local server's UI.
  * Declared before any handler registration (temporal dead zone). */
 const { isLocalSender: senderIsLocal, localOnly, localOnlySync, setLocalOrigin } = localOriginModule;
+let reviewAccountState = "";
+const publicationReview = createPublicationReviewOwner({
+  current(proc) {
+    if (!app.isPackaged || process.platform !== "darwin" || !serverReady || !serverSupervisor.isCurrent(proc) || desktopShutdownStarted) return null;
+    if (!secureCredentialState || credentialStoreUnavailable || desktopRemoteAccess || activeRemote(environmentsState)) return null;
+    if (!mainWindow || mainWindow.isDestroyed() || !senderIsLocal({ sender: mainWindow.webContents })) return null;
+    if (secureCredentialState.read()?.companionAccountCleanupPending === true) return null;
+    const state = cloudAccount?.state();
+    if (state?.checking || state?.status === "connecting" || state?.status === "reauth-required") return null;
+    const key = JSON.stringify([desktopLaunchId, proc.pid, runningDataDir ?? desktopDataDir(), reviewAccountState]);
+    return { window: mainWindow, key };
+  },
+  streams: companionPublicationReviewStreams,
+  onInvalidate() {
+    if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) {
+      mainWindow.webContents.send("page-review:invalidated");
+    }
+  },
+  show: (win, options) => showInboxReview(win, options, inbox.skin(win)),
+  t: nativeT,
+});
+app.whenReady().then(() => {
+  powerMonitor.on("lock-screen", publicationReview.invalidate);
+  powerMonitor.on("suspend", publicationReview.invalidate);
+});
+
 /** This computer's page, or My Cloud's own page once it is home (home-window.mjs). */
 const localOrHome = (channel, handler) => (event, ...args) => (homeWindow.homePage(event) ? handler : localOnly(channel, handler))(event, ...args);
 
@@ -520,7 +548,19 @@ let managedCompanionConnector = null;
 let companionAccountService = null;
 let companionDesiredThisLaunch = false;
 let companionLaunchGeneration = 0;
-let advertisementTransition = Promise.resolve();
+const managedLink = createManagedCompanionLink({
+  generation: () => companionLaunchGeneration,
+  desired: () => companionDesiredThisLaunch,
+  access: () => !companionAccountCleanupPending(secureCredentials) && companionRouteOn("https")
+    ? managedCompanionTunnelAccess(secureCredentials) : null,
+  target: companionOriginTarget,
+  connector: ensureManagedCompanionConnector,
+  running: companionRunning,
+  advertised: companionAdvertisedHostedUrl,
+  update: setCompanionHostedUrl,
+  state: desktopCompanionState,
+  managed: publicManagedCompanionState,
+});
 
 /** Every credential writer goes through this one serialized hook, so concurrent saves never overwrite each other. */
 export async function updateSecureCredentialDocument(derive, afterPersist) {
@@ -529,7 +569,11 @@ export async function updateSecureCredentialDocument(derive, afterPersist) {
     return await secureCredentialState.update(derive, afterPersist);
   } finally {
     const previousCredentials = secureCredentials;
-    secureCredentials = secureCredentialState.read(); openLocalCompany.credentials(previousCredentials,secureCredentials); phonePushAccess.sync(); accountChat.sync(secureCredentials);
+    secureCredentials = secureCredentialState.read();
+    publicationReview.invalidate();
+    openLocalCompany.credentials(previousCredentials, secureCredentials);
+    phonePushAccess.sync();
+    accountChat.sync(secureCredentials);
   }
 }
 
@@ -545,22 +589,7 @@ async function provisionPhoneSecretIdentity() {
 }
 
 function publicManagedCompanionState() {
-  const access = managedCompanionTunnelAccess(secureCredentials);
-  const status = managedCompanionConnector?.getStatus();
-  if (status) {
-    const publicState = {
-      status: status.status,
-      configured: status.configured,
-      ready: status.ready,
-    };
-    if (status.endpoint) publicState.url = status.endpoint;
-    if (status.retryInMs) publicState.retryInMs = status.retryInMs;
-    if (status.error) publicState.error = status.error;
-    return publicState;
-  }
-  return access
-    ? { status: "stopped", configured: true, ready: false, url: access.endpoint }
-    : { status: "unconfigured", configured: false, ready: false };
+  return managedConnectionSummary(managedCompanionTunnelAccess(secureCredentials), managedCompanionConnector?.getStatus());
 }
 
 function decorateDesktopCompanionState(state) {
@@ -605,47 +634,11 @@ function ensureManagedCompanionConnector() {
   return managedCompanionConnector;
 }
 
-function reconcileCompanionAdvertisement(
-  endpoint,
-  ownedGeneration = companionLaunchGeneration,
-) {
-  const normalizedEndpoint = endpoint || null;
-  const work = advertisementTransition.then(async () => {
-    if (
-      ownedGeneration !== companionLaunchGeneration ||
-      !companionDesiredThisLaunch ||
-      !companionRunning() ||
-      companionAdvertisedHostedUrl() === normalizedEndpoint
-    ) {
-      return desktopCompanionState();
-    }
-    const updated = await setCompanionHostedUrl(normalizedEndpoint);
-    return { ...updated, managedConnection: publicManagedCompanionState() };
-  });
-  advertisementTransition = work.then(
-    () => {},
-    () => {},
-  );
-  return work;
+function reconcileCompanionAdvertisement(endpoint, ownedGeneration = companionLaunchGeneration) {
+  return managedLink.reconcile(endpoint, ownedGeneration);
 }
 
-async function startManagedCompanionConnection({ waitForVerification = true } = {}) {
-  if (companionAccountCleanupPending(secureCredentials)) {
-    return publicManagedCompanionState();
-  }
-  const access = companionRouteOn("https") ? managedCompanionTunnelAccess(secureCredentials) : null;
-  if (!access) return publicManagedCompanionState();
-  const target = companionOriginTarget();
-  if (!target) return publicManagedCompanionState();
-  const operation = ensureManagedCompanionConnector().start({ ...access, originTarget: target });
-  if (!waitForVerification) {
-    void operation.catch(() => {});
-    return publicManagedCompanionState();
-  }
-  const status = await operation;
-  await reconcileCompanionAdvertisement(status.ready ? status.endpoint : null);
-  return publicManagedCompanionState();
-}
+const startManagedCompanionConnection = managedLink.start;
 
 async function startDesktopCompanion({ waitForHosted = true, remember = true, routes = ["wifi", "relay"] } = {}) {
   if (desktopShutdownStarted) return desktopCompanionState();
@@ -782,6 +775,11 @@ function ensureCloudAccount() {
     platform: process.platform, deviceName: os.hostname().slice(0, 100) || "My computer", appVersion: app.getVersion(), origin: cloudTarget(process.env).origin,
     openBrowser: unavailableStartupBotCloud, awaitingWake: () => cloudPower.awaiting(), fetch: unavailableStartupBotCloud, warn: slog, attended: () => { try { const win = mainWindow; return BrowserWindow.getFocusedWindow() !== null || Boolean(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()) || oneHome.underWay(); } catch { return true; } }, // in front or visible (an inactive app's window too), or a move under way
     onState: state => {
+      const nextReview = JSON.stringify([state.status, state.account?.id ?? null, state.deviceId ?? null]);
+      if (reviewAccountState !== nextReview) {
+        publicationReview.invalidate();
+        reviewAccountState = nextReview;
+      }
       openLocalCompany.account(state.account?.id ?? null); cloudSync.accountChanged(state.account?.id ?? null); rememberCloudHome(state);
       rememberedHome = rememberedCloudHome(rememberedHome, state);
       sendUpdaterState();
@@ -1117,6 +1115,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
       if (message?.type === "startupbot:ai-turn") return void sendAnalytics("ai_turn", 0, message.metrics);
+      if (publicationReview.receive(proc, message)) return;
       if (receiveTwinReview(proc, message, mainWindow, win => serverSupervisor.isCurrent(proc) && win === mainWindow && senderIsLocal({ sender: win.webContents }), nativeT,
         (win, options) => showInboxReview(win, options, inbox.skin(win)))) return;
       if (browserPanes.receive(proc, message) || trustedApprovalMode.receive(proc, message)) return;

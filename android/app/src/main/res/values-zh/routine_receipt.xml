@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">取消运行</string>
+    <string name="routine_receipt_seen">标记为已查看</string>
+    <string name="routine_receipt_cancel_title">取消此运行？</string>
+    <string name="routine_receipt_cancel_message">仅请求取消选中的运行。未来的计划运行不变；已经完成的工作不会撤销。</string>
+    <string name="routine_receipt_uncertain">无法确认操作结果。请先刷新并核对来源，再决定是否重试。</string>
+</resources>

@@ -20,7 +20,7 @@ import { latestWebPanels, setWebPanels, useWebPanels } from "@/lib/web-panel-pre
 import { findPinnedPage, MAX_WEB_PANELS, togglePinnedPage, type PinnedChatPage } from "@/lib/web-panels";
 import type { AppDocument, AppPayload } from "../../../shared/app";
 import { marksMessage, POINT_LIMITS, pointMessage, readPointEvent, type PointMark, type PointSelectionState } from "../../../shared/app-frame/point";
-import type { PublishedPageCard, PublishedPageVisibility } from "../../../shared/published-page";
+import { PAGE_ID,type PublishedPageCard,type PublishedPageVisibility } from "../../../shared/published-page";
 import { canonicalDownloadFilename } from "../AttachmentPreview";
 import { appDocumentPath, appDownloadPath, fetchReportShareOrigins, publishAppPage, unpublishPage } from "./app-api";
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
@@ -103,7 +103,8 @@ export function usePageShare(threadId: string, messageId: string, published: Pub
   };
   const [visibility, setVisibility] = useState<PublishedPageVisibility>(published?.visibility ?? "public");
   useEffect(() => { setVisibility(published?.visibility ?? "public"); }, [published?.visibility]);
-  const live = published?.state === "live" && published.url ? published : null;
+  const privateLink=published?.visibility==="owner"&&!published.url&&published.pageId&&PAGE_ID.test(published.pageId)&&window.ogb?.app?.ownPage===true&&!window.ogb.remoteClient?.active?new URL("/api/published-pages/"+published.pageId+"/",window.location.origin).href:undefined;
+  const live=published?.state==="live"&&(published.url||privateLink)?{...published,url:published.url??privateLink}:null;
   const run = async (rev: number, next: PublishedPageVisibility = visibility) => {
     const sameLink = next === (published?.visibility ?? "public");
     setShare({ kind: "busy" });

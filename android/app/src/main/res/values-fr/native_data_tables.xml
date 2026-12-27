@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Tables de données</string>
+    <string name="native_data_scope">Aperçu en lecture seule des tables enregistrées sur cet ordinateur.</string>
+    <string name="native_data_changed">La connexion a changé. Rouvre les tables de données.</string>
+    <string name="native_data_unavailable">Tables de données indisponibles. Attends la fin des opérations sur les données du bureau, puis actualise.</string>
+    <string name="native_data_refresh">Actualiser</string>
+    <string name="native_data_back">Retour à la liste des tables</string>
+    <string name="native_data_partial">Certaines colonnes ou tables ne sont pas affichées.</string>
+    <string name="native_data_no_rows">Aucune ligne à prévisualiser.</string>
+    <string name="native_data_omitted">Non affiché</string>
+    <string name="native_data_null">Valeur vide</string>
+    <string name="native_data_more_rows">D’autres lignes ne sont pas affichées dans cet aperçu.</string>
+    <string name="native_data_empty">Aucune table enregistrée.</string>
+    <string name="native_data_type_text">Texte</string>
+    <string name="native_data_type_integer">Entier</string>
+    <string name="native_data_type_decimal">Décimal</string>
+    <string name="native_data_type_number">Nombre</string>
+    <string name="native_data_type_boolean">Booléen</string>
+    <string name="native_data_type_date">Date</string>
+    <string name="native_data_type_datetime">Date et heure</string>
+</resources>

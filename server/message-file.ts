@@ -11,6 +11,7 @@ import { windowsPathDestinations } from "../shared/markdown-windows-paths.ts";
 import { linkPlainPaths } from "../shared/markdown-plain-paths.ts";
 import { PREVIEW_MAX_BYTES } from "../shared/upload-limits.ts";
 import { downloadsAsCode } from "./code-files.ts";
+import { isNonLocalFilePath } from "./nonlocal-file-path.ts";
 import { outsideFileRefused } from "./outside-file-guard.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
 import { userErrorThrown } from "./user-errors.ts";
@@ -127,6 +128,24 @@ function referencedPath(
   }
 
   return decodePathWithSuffixRemoved(href);
+}
+
+/** Nonlocal paths are terminal refusals, not an invitation to try the ordinary outside-workspace fallback. */
+const nonLocalFileRefused = () =>
+  statusError(403, "network and device file paths cannot be opened from a message", "nonlocal_file_path");
+const protectedRootsUnavailable = () =>
+  statusError(403, "the protected file locations could not be checked", "protected_roots_unavailable");
+
+export function assertLocalFilePath(path: string): void {
+  if (isNonLocalFilePath(path)) throw nonLocalFileRefused();
+}
+
+function localMessagePath(href: string, allowForwardSlashUNC = true): string {
+  // Device prefixes can contain "?", which the link decoder otherwise removes.
+  assertLocalFilePath(href);
+  const requested = referencedPath(href, false, allowForwardSlashUNC);
+  assertLocalFilePath(requested);
+  return requested;
 }
 
 export function referencedFileName(href: string): string | null {
@@ -388,6 +407,7 @@ async function openCanonicalMessageFile(
   maxBytes: number,
   isAllowedAfter: (canonicalAfter: string) => boolean,
 ): Promise<OpenedMessageFile> {
+  assertLocalFilePath(canonicalBefore);
   if (inSecretFolder(canonicalBefore)) throw statusError(403, SECRET_FILE_REFUSAL, "secret_file");
 
   let handle: FileHandle | undefined;
@@ -401,6 +421,7 @@ async function openCanonicalMessageFile(
     if (opened.size > maxBytes) throw fileTooLarge(opened.size, maxBytes, canonicalBefore);
 
     const canonicalAfter = await realpath(candidate);
+    assertLocalFilePath(canonicalAfter);
     if (!isAllowedAfter(canonicalAfter)) throw outsideWorkspace();
     if (inSecretFolder(canonicalAfter)) throw statusError(403, SECRET_FILE_REFUSAL, "secret_file");
     const after = await stat(canonicalAfter);
@@ -421,24 +442,40 @@ async function openCanonicalMessageFile(
   }
 }
 
-async function resolveCanonicalRoots(roots: readonly string[], directoriesOnly: boolean): Promise<string[]> {
+/** Allowed roots may be configured; unavailable roots give no grant. Never stat a nonlocal result. */
+async function localMessageRoots(roots: readonly string[]): Promise<string[]> {
   return (await Promise.all(roots.map(async (root) => {
-    if (!root) return null;
+    if (!root || isNonLocalFilePath(root)) return null;
     try {
       const canonical = await realpath(root);
-      return !directoriesOnly || (await stat(canonical)).isDirectory() ? canonical : null;
+      return !isNonLocalFilePath(canonical) && (await stat(canonical)).isDirectory() ? canonical : null;
     } catch {
       return null;
     }
   }))).filter((root): root is string => Boolean(root));
 }
 
-function resolveAbsoluteLocalHref(href: string): string {
-  const requested = referencedPath(href, false, false);
-  if (!isAbsolute(requested) || requested.startsWith("\\\\") || requested.startsWith("//")) {
-    throw outsideWorkspace();
+/** Denied roots are different: inability to resolve even one must never silently widen an outside-file grant. */
+async function protectedMessageRoots(roots: readonly string[]): Promise<string[]> {
+  for (const root of roots) {
+    if (!root) throw protectedRootsUnavailable();
+    assertLocalFilePath(root);
   }
-  return resolve(requested);
+  return Promise.all(roots.map(async (root) => {
+    let canonical: string;
+    try { canonical = await realpath(root); }
+    catch { throw protectedRootsUnavailable(); }
+    assertLocalFilePath(canonical);
+    return canonical;
+  }));
+}
+
+function resolveAbsoluteLocalHref(href: string): string {
+  const requested = localMessagePath(href, false);
+  if (!isAbsolute(requested)) throw outsideWorkspace();
+  const candidate = resolve(requested);
+  assertLocalFilePath(candidate);
+  return candidate;
 }
 
 /** Canonicalised before and after opening, and the handle compared with the post-open path, to reject symlink escapes and directory swaps. */
@@ -447,8 +484,8 @@ export async function openMessageFile(
   roots: readonly string[],
   maxBytes = MESSAGE_FILE_MAX_BYTES,
 ): Promise<OpenedMessageFile> {
-  const requested = referencedPath(href);
-  const canonicalRoots = await resolveCanonicalRoots(roots, true);
+  const requested = localMessagePath(href);
+  const canonicalRoots = await localMessageRoots(roots);
 
   if (canonicalRoots.length === 0) throw statusError(404, "the linked file is unavailable");
   const candidates = isAbsolute(requested)
@@ -457,12 +494,14 @@ export async function openMessageFile(
 
   let sawOutsideRoot = false;
   for (const candidate of new Set(candidates)) {
+    assertLocalFilePath(candidate);
     let canonicalBefore: string;
     try {
       canonicalBefore = await realpath(candidate);
     } catch {
       continue;
     }
+    assertLocalFilePath(canonicalBefore);
     const root = canonicalRoots.find((allowed) => containedBy(allowed, canonicalBefore));
     if (!root) {
       sawOutsideRoot = true;
@@ -489,16 +528,15 @@ export async function canOpenOutsideWorkspaceMessageFile(href: string, refusedRo
   } catch {
     return false;
   }
-  let canonical: string;
   try {
-    canonical = await realpath(candidate);
-    if (!(await stat(canonical)).isFile()) return false;
+    const canonicalRefused = await protectedMessageRoots(refusedRoots);
+    const canonical = await realpath(candidate);
+    if (isNonLocalFilePath(canonical) || !(await stat(canonical)).isFile()) return false;
+    if (inSecretFolder(canonical) || outsideFileRefused(candidate) || outsideFileRefused(canonical)) return false;
+    return !canonicalRefused.some((dir) => containedBy(dir, canonical));
   } catch {
     return false;
   }
-  if (inSecretFolder(canonical) || outsideFileRefused(candidate) || outsideFileRefused(canonical)) return false;
-  const canonicalRefused = await resolveCanonicalRoots(refusedRoots, false);
-  return !canonicalRefused.some((dir) => containedBy(dir, canonical));
 }
 
 /** Opens a single linked regular file outside the workspace for a self-hosted owner, refusing folders, secrets, and app data. */
@@ -508,13 +546,14 @@ export async function openOutsideWorkspaceMessageFile(
   maxBytes = MESSAGE_FILE_MAX_BYTES,
 ): Promise<OpenedMessageFile> {
   const candidate = resolveAbsoluteLocalHref(href);
-  const canonicalRefused = await resolveCanonicalRoots(refusedRoots, false);
+  const canonicalRefused = await protectedMessageRoots(refusedRoots);
   let canonicalBefore: string;
   try {
     canonicalBefore = await realpath(candidate);
   } catch {
     throw statusError(404, "the linked file is unavailable");
   }
+  assertLocalFilePath(canonicalBefore);
   if (outsideFileRefused(candidate) || outsideFileRefused(canonicalBefore) || canonicalRefused.some((dir) => containedBy(dir, canonicalBefore))) {
     throw outsideWorkspace();
   }
@@ -540,16 +579,15 @@ export async function openFileSavedSince(
   options: { since: number; refuse: readonly string[] },
   maxBytes = MESSAGE_FILE_MAX_BYTES,
 ): Promise<OpenedMessageFile> {
-  const requested = referencedPath(href, false, false);
-  if (!isAbsolute(requested) || requested.startsWith("\\\\") || requested.startsWith("//")) throw outsideWorkspace();
+  const requested = resolveAbsoluteLocalHref(href);
+  const refused = await protectedMessageRoots(options.refuse);
   let canonical: string;
   try {
     canonical = await realpath(requested);
   } catch {
     throw statusError(404, "the linked file is unavailable");
   }
-  const refused = (await Promise.all(options.refuse.map((root) => realpath(root).catch(() => null))))
-    .filter((root): root is string => Boolean(root));
+  assertLocalFilePath(canonical);
   const hidden = canonical.split(/[\\/]/).some((part) => part.startsWith("."));
   if (hidden || refused.some((root) => containedBy(root, canonical))) {
     throw statusError(403, "files in hidden folders or in the app's own data can't be attached", "outside_workspace");
@@ -602,15 +640,8 @@ async function readMessageFolder(
   href: string,
   roots: readonly string[],
 ): Promise<MessageFolderListing & { path: string }> {
-  const requested = referencedPath(href);
-  const canonicalRoots = (await Promise.all(roots.map(async (root) => {
-    try {
-      const canonical = await realpath(root);
-      return (await stat(canonical)).isDirectory() ? canonical : null;
-    } catch {
-      return null;
-    }
-  }))).filter((root): root is string => Boolean(root));
+  const requested = localMessagePath(href);
+  const canonicalRoots = await localMessageRoots(roots);
   if (canonicalRoots.length === 0) throw statusError(404, "the linked folder is unavailable");
   const candidates = isAbsolute(requested)
     ? [resolve(requested)]
@@ -618,12 +649,14 @@ async function readMessageFolder(
 
   let sawOutsideRoot = false;
   for (const candidate of new Set(candidates)) {
+    assertLocalFilePath(candidate);
     let folder: string;
     try {
       folder = await realpath(candidate);
     } catch {
       continue;
     }
+    assertLocalFilePath(folder);
     const root = canonicalRoots.find((allowed) => containedBy(allowed, folder));
     if (!root) {
       sawOutsideRoot = true;
@@ -641,7 +674,7 @@ async function readMessageFolder(
         const own = await lstat(child);
         if (!own.isFile() && !own.isSymbolicLink()) continue;
         const target = await realpath(child);
-        if (!containedBy(root, target) || inSecretFolder(target)) continue;
+        if (isNonLocalFilePath(target) || !containedBy(root, target) || inSecretFolder(target)) continue;
         const info = await stat(target);
         if (!info.isFile()) continue;
         if (entries.length >= MESSAGE_FOLDER_MAX_ENTRIES) {

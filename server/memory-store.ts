@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, unlinkSync, type BigIntStats } from "node:fs";
 import { dirname, join, sep } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
@@ -189,22 +189,80 @@ function listMarkdown(dir: string, prefix: string): MemoryFileInfo[] {
   return files.sort((a, b) => b.modifiedAt - a.modifiedAt || a.name.localeCompare(b.name));
 }
 
-export function memoryOverview(botId: string): MemoryOverview {
+export const PHONE_MEMORY_CAPACITY_MAX_BYTES = 4 * 1024 * 1024;
+
+// Only the fixed index is authorized for phone capacity reads.
+export function memoryIndexCapacity(botId: string, { bounded = false, strictDirectory = false }: { bounded?: boolean; strictDirectory?: boolean } = {}): MemoryCapacity {
   assertBotId(botId);
+  const invalid = () => new MemoryStoreError("path", 400, "Memory usage needs a regular memory index.");
+  const tooLarge = () => new MemoryStoreError("too-large", 413, "Memory usage exceeds the phone's read limit. Use your computer.");
+  let absolute: string;
+  try { absolute = resolveMemoryPath(botId, MEMORY_INDEX); }
+  catch (error) { if (bounded) throw invalid(); throw error; }
+  let fd: number | undefined;
+  let found = false;
   const root = workspaceDir(botId);
-  let raw = "";
+  let rootIdentity: BigIntStats | undefined;
+  let canonicalRoot: string | undefined;
+  const same = (a: BigIntStats, b: BigIntStats) => a.dev === b.dev && a.ino === b.ino;
+  const rootStable = () => {
+    try {
+      const current = lstatSync(root, { bigint: true });
+      return rootIdentity !== undefined && canonicalRoot !== undefined && current.isDirectory() &&
+        same(current, rootIdentity) && realpathSync(root) === canonicalRoot;
+    } catch { return false; }
+  };
+  const fileStable = (actual: BigIntStats) => {
+    try {
+      const current = lstatSync(absolute, { bigint: true });
+      return rootStable() && current.isFile() && same(current, actual) && realpathSync(absolute) === absolute;
+    } catch { return false; }
+  };
+  const cap = BigInt(PHONE_MEMORY_CAPACITY_MAX_BYTES);
   try {
-    raw = readFileSync(resolveMemoryPath(botId, MEMORY_INDEX), "utf8");
+    if (bounded) {
+      rootIdentity = lstatSync(root, { bigint: true });
+      if (!rootIdentity.isDirectory()) throw invalid();
+      canonicalRoot = realpathSync(root);
+      if (!rootStable()) throw invalid();
+      absolute = join(canonicalRoot, MEMORY_INDEX);
+    }
+    const before = lstatSync(absolute, { bigint: true });
+    found = true;
+    if (!bounded && !strictDirectory && before.isDirectory()) return memoryCapacity("");
+    if (!before.isFile()) throw invalid();
+    if (bounded && before.size > cap) throw tooLarge();
+    fd = openSync(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    const actual = fstatSync(fd, { bigint: true });
+    if (!actual.isFile() || !same(before, actual)) throw invalid();
+    if (!bounded) return memoryCapacity(readFileSync(fd, "utf8"));
+    // A replaced directory entry invalidates the identity of the authorized file.
+    if (!fileStable(actual)) throw invalid();
+    if (actual.size > cap) throw tooLarge();
+    const data = Buffer.allocUnsafe(PHONE_MEMORY_CAPACITY_MAX_BYTES + 1);
+    let total = 0;
+    while (total < data.length) {
+      const count = readSync(fd, data, total, data.length - total, null);
+      if (!count) break;
+      total += count;
+    }
+    if (total > PHONE_MEMORY_CAPACITY_MAX_BYTES) throw tooLarge();
+    if (!fileStable(actual)) throw invalid();
+    return memoryCapacity(data.subarray(0, total).toString("utf8"));
   } catch (error) {
     if (error instanceof MemoryStoreError) throw error;
-    raw = "";
-  }
+    if (bounded && (found || (error as NodeJS.ErrnoException).code !== "ENOENT" || (rootIdentity !== undefined && !rootStable()))) throw invalid();
+    return memoryCapacity("");
+  } finally { if (fd !== undefined) closeSync(fd); }
+
+}
+
+export function memoryOverview(botId: string, { requireRegularIndex = false }: { requireRegularIndex?: boolean } = {}): MemoryOverview {
+  assertBotId(botId);
+  const root = workspaceDir(botId);
   return {
-    botId,
-    workspacePath: root,
-    index: memoryCapacity(raw),
-    topics: listMarkdown(join(root, "memory"), "memory"),
-    logs: listMarkdown(join(root, "memory", "log"), "memory/log"),
+    botId, workspacePath: root, index: memoryIndexCapacity(botId, { strictDirectory: requireRegularIndex }),
+    topics: listMarkdown(join(root, "memory"), "memory"), logs: listMarkdown(join(root, "memory", "log"), "memory/log"),
   };
 }
 

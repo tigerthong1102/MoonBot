@@ -1,7 +1,9 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.core
 
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.decodeFromString
@@ -155,7 +157,10 @@ class ConnectedAppsClientTest {
             listOf("GET /api/connectors/catalog", "GET /api/connectors/connected"),
             requests.map { "${it.method} ${it.path}" },
         )
-        requests.forEach { assertEquals("Bearer paired-token", it.getHeader("Authorization")) }
+        requests.forEach {
+            assertEquals("Bearer paired-token", it.getHeader("Authorization"))
+            assertEquals("no-cache", it.getHeader("Cache-Control"))
+        }
     }
 
     @Test
@@ -201,6 +206,7 @@ class ConnectedAppsClientTest {
         listOf(
             "http://auth.example/connect",
             "https:///path",
+            "https://user@auth.example/path",
             "https:auth.example/connect",
             "javascript:alert(1)",
         ).forEach { url ->
@@ -224,9 +230,24 @@ class ConnectedAppsClientTest {
             tokenStore = tokenStore,
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
-            eventsFn = { _, _, _ -> emptyFlow() },
+            eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            } },
+            hydrateFn = { _, _ -> Fleet(emptyList(),emptyList()) },
+            instancesFn = { emptyList() },
+            metadataFn = { error("Fixture has no route updates") },
         )
         session.awaitRestored()
+        assertNull(session.loadConnectorCatalog())
+        assertNull(session.authorizeConnector("gmail", null))
+        assertEquals(0, server.requestCount)
+        session.connect()
+        session.status.first { it == Session.Status.Live }
+        val bound = requireNotNull(session.workspaceResourceScope)
+        assertNull(session.authorizeConnector("gmail", null, bound) { false })
+        assertFalse(session.disconnectConnectorAccount(mail, work, bound) { false })
+        assertEquals(0, server.requestCount)
         server.enqueue(json(
             """{"configured":true,"cards":[{"slug":"gmail","label":"Gmail","blurb":"Mail"}]}""",
         ))
@@ -254,6 +275,150 @@ class ConnectedAppsClientTest {
             ),
             List(4) { server.takeRequest().path },
         )
+        session.disconnect()
+        assertNull(session.loadAllConnectorStatuses(bound))
+        assertNull(session.authorizeConnector("gmail", null, bound))
+        assertFalse(session.disconnectConnectorAccount(mail, work, bound) { true })
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun unauthorizedConnectorsNeverReachTheServer() = runBlocking<Unit> {
+        val cloud = CompanionClient(connection.copy(serverEnvironmentId = "startupbot-mobile:https://account.invalid"), "sb_mobile_fixture")
+        val member = CompanionClient(connection.copy(serverEnvironmentId = "server", serverScopes = listOf("client")), "omb_sess_fixture")
+        for (restricted in listOf(cloud, member)) {
+            assertFailsWith<APIError.BadUrl> { restricted.connectorCatalog() }
+            assertFailsWith<APIError.BadUrl> { restricted.allConnectorStatuses() }
+            assertFailsWith<APIError.BadUrl> { restricted.authorizeConnector("gmail", null) }
+            assertFailsWith<APIError.BadUrl> { restricted.disconnectConnectorAccount(mail, work) {} }
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun stalePresentationAndRedirectCannotStartASecondAuthorization() = runBlocking<Unit> {
+        assertFailsWith<kotlinx.coroutines.CancellationException> {
+            client.authorizeConnector("gmail",null) { throw kotlinx.coroutines.CancellationException("Paused") }
+        }
+        assertEquals(0, server.requestCount)
+        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", server.url("/unexpected")))
+        server.enqueue(json("""{"url":"https://auth.example/unexpected"}"""))
+        assertFailsWith<APIError.Status> { client.authorizeConnector("gmail",null) }
+        assertEquals(1,server.requestCount)
+    }
+
+    private val mail = ConnectorCard("gmail", "Gmail", "Mail")
+    private val work = ConnectorAccount("ca_work", "Work", "ACTIVE")
+    private val offered = """{"configured":true,"cards":[{"slug":"gmail","label":"Gmail","blurb":"Mail"}]}"""
+    private val linked = """{"configured":true,"credentialStore":"ok","inventoryComplete":true,
+        "accountDisconnectScope":"account-v1","services":{"gmail":{"connected":true,"accounts":[
+        {"id":"ca_work","alias":"Work","status":"ACTIVE"},{"id":"ca_other","status":"ACTIVE"}]}}}"""
+
+    @Test
+    fun removeExactlyOneAccountAfterCheckingTheLatestOfferAndInventory() = runBlocking {
+        server.enqueue(json(offered))
+        server.enqueue(json(linked))
+        server.enqueue(json("""{"removed":1,"kept":true}"""))
+        var checks = 0
+        assertTrue(client.disconnectConnectorAccount(mail, work) { checks++ })
+        assertEquals(3, checks)
+        val requests = List(3) { server.takeRequest() }
+        assertEquals(listOf("GET /api/connectors/catalog", "GET /api/connectors/connected",
+            "DELETE /api/connectors/gmail/accounts/ca_work"), requests.map { "${it.method} ${it.path}" })
+        requests.forEach { assertEquals("Bearer paired-token", it.getHeader("Authorization")) }
+        assertEquals("no-cache", requests[1].getHeader("Cache-Control"))
+        assertEquals(0L, requests.last().bodySize)
+    }
+
+    @Test
+    fun removalRejectsInvalidTargetsOldHostsAndAccountChangesWithoutDeleting() = runBlocking {
+        for (id in listOf("", "-bad", "../service", "ca?work", "a".repeat(129))) {
+            assertFailsWith<APIError.BadUrl> { client.disconnectConnectorAccount(mail, work.copy(id = id)) {} }
+        }
+        assertFailsWith<APIError.BadUrl> { client.disconnectConnectorAccount(mail.copy(slug = "../gmail"), work) {} }
+        assertEquals(0, server.requestCount)
+        server.enqueue(json(offered.replace("Gmail", "Other")))
+        assertFalse(client.disconnectConnectorAccount(mail, work) {})
+        assertEquals(1, server.requestCount)
+        for (state in listOf(linked.replace("account-v1", "service"), linked.replace("Work", "Changed"),
+            linked.replace("ca_work", "ca_other"), linked.replace("ACTIVE", "PENDING"),
+            linked.replaceFirst("{", """{"ownApps":true,"""))) {
+            server.enqueue(json(offered))
+            server.enqueue(json(state))
+            assertFalse(client.disconnectConnectorAccount(mail, work) {})
+        }
+        assertEquals(11, server.requestCount)
+        repeat(11) { assertEquals("GET", server.takeRequest().method) }
+    }
+
+    @Test
+    fun pendingServiceWithoutPendingFlagCannotDispatchDelete() = runBlocking {
+        server.enqueue(json(offered))
+        server.enqueue(json(linked.replaceFirst("\"connected\":true", "\"connected\":true,\"status\":\" initiated \"")))
+        assertFalse(client.disconnectConnectorAccount(mail, work) {})
+        assertEquals(2, server.requestCount)
+        repeat(2) { assertEquals("GET", server.takeRequest().method) }
+    }
+
+    @Test
+    fun removalRequiresAnAuthoritativeRereadWithNoMatchingIdInAnyService() {
+        val remaining = work.copy(id = "ca_other")
+        val service = ConnectorStatus(connected = true, accounts = listOf(remaining))
+        val fresh = ConnectorStatuses(true, mapOf(mail.slug to service), "ok", true, "account-v1")
+        fun confirms(response: ConnectorStatuses) = response.confirmsDisconnect(mail.slug, work)
+        fun row(state: ConnectorStatus) = confirms(fresh.copy(services = mapOf(mail.slug to state)))
+        assertTrue(confirms(fresh))
+        assertTrue(confirms(fresh.copy(services = emptyMap())))
+        assertTrue(row(ConnectorStatus(connected = false, accounts = emptyList())))
+        assertFalse(confirms(fresh.copy(configured = false)))
+        assertFalse(confirms(fresh.copy(credentialStore = "unavailable")))
+        assertFalse(confirms(fresh.copy(inventoryComplete = false)))
+        assertFalse(confirms(fresh.copy(accountDisconnectScope = null)))
+        assertFalse(confirms(fresh.copy(ownApps = true)))
+        assertFalse(confirms(fresh.copy(services = mapOf("other" to service.copy(accounts = listOf(work))))))
+        assertFalse(row(service.copy(own = true)))
+        assertFalse(row(service.copy(accounts = listOf(work))))
+        assertFalse(row(service.copy(accounts = null)))
+        assertFalse(row(service.copy(accounts = emptyList())))
+        assertFalse(row(service.copy(connected = false)))
+        assertFalse(row(service.copy(pending = true)))
+        assertFalse(row(service.copy(status = " Initializing ")))
+        assertFalse(row(service.copy(accounts = listOf(remaining.copy(status = "PENDING")))))
+    }
+
+    @Test
+    fun removalRechecksPresentationBeforeDeleteAndNeverReplaysOnRetryAfter() = runBlocking {
+        server.enqueue(json(offered))
+        server.enqueue(json(linked))
+        var checks = 0
+        assertFailsWith<kotlinx.coroutines.CancellationException> {
+            client.disconnectConnectorAccount(mail, work) {
+                if (++checks == 3) throw kotlinx.coroutines.CancellationException("Expired presentation")
+            }
+        }
+        assertEquals(2, server.requestCount)
+        server.enqueue(json(offered))
+        server.enqueue(json(linked))
+        server.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "0"))
+        server.enqueue(json("""{"removed":1}"""))
+        assertFailsWith<APIError.Status> { client.disconnectConnectorAccount(mail, work) {} }
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test
+    fun removalRejectsNonExactReceiptsAndDoesNotFollowRedirects() = runBlocking {
+        for (receipt in listOf("""{"removed":0}""", """{"removed":2}""", """{"removed":"1"}""", """{"ok":true}""")) {
+            server.enqueue(json(offered))
+            server.enqueue(json(linked))
+            server.enqueue(json(receipt))
+            assertFalse(client.disconnectConnectorAccount(mail, work) {})
+        }
+        server.enqueue(json(offered))
+        server.enqueue(json(linked))
+        server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", server.url("/unexpected")))
+        server.enqueue(json("""{"removed":1}"""))
+        assertFailsWith<APIError.Status> { client.disconnectConnectorAccount(mail, work) {} }
+        assertEquals(15, server.requestCount)
     }
 
     private fun accounts(count: Int): List<ConnectorAccount> =

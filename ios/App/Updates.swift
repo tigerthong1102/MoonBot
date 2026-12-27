@@ -87,8 +87,9 @@ extension CompanionState {
 
     private func lastLine(threadId: String) -> String {
         guard let last = visibleTranscript(forThread: threadId).last(where: { $0.kind != .digest }) else { return "" }
+        if let receipt = last.publishedPage { return receipt.title }
         switch last.kind {
-        case .text, .unknown: return last.text ?? ""
+        case .text, .app, .unknown: return last.text ?? ""
         case .options: return last.card?.title ?? ""
         case .secret: return last.secret?.label ?? last.text ?? AppLanguage.message("Credential required")
         case .activity: return last.tool?.name ?? ""

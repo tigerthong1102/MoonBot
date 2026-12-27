@@ -11,6 +11,39 @@ import kotlin.test.assertTrue
 
 class ThreadNavigationTest {
     @Test
+    fun folderMovePolicyUsesCurrentSameBotVisibleThreadOnly() {
+        val regular = task("t1")
+        val main = task("main")
+        val routine = task("routine").copy(routineRunId = "r1")
+        val host = bot.copy(tasks = listOf(regular, main, routine), projects = listOf(BotProject("folder", "Reports")),
+            mainThreadId = "main")
+        assertEquals(true, ThreadFolderMovePolicy.accepts(host, regular, "folder"))
+        assertEquals(false, ThreadFolderMovePolicy.accepts(host, regular, null))
+        assertEquals(false, ThreadFolderMovePolicy.accepts(host, regular, "foreign"))
+        assertEquals(false, ThreadFolderMovePolicy.canOffer(host, main))
+        assertEquals(false, ThreadFolderMovePolicy.canOffer(host, routine))
+        assertEquals(false, ThreadFolderMovePolicy.canOffer(host, task("missing")))
+        val moved = regular.copy(projectId = "folder")
+        val updated = host.copy(tasks = listOf(moved, main, routine))
+        assertTrue(ThreadFolderMovePolicy.confirms(host, "t1", null))
+        assertFalse(ThreadFolderMovePolicy.confirms(host, "t1", "folder"))
+        assertTrue(ThreadFolderMovePolicy.confirms(updated, "t1", "folder"))
+        assertFalse(ThreadFolderMovePolicy.confirms(updated, "t1", null))
+        for (id in listOf("missing", "main", "routine")) assertFalse(ThreadFolderMovePolicy.confirms(host, id, null))
+        assertFalse(ThreadFolderMovePolicy.confirms(host.copy(tasks = listOf(regular, regular)), "t1", null))
+        assertEquals(false, ThreadFolderMovePolicy.accepts(updated, regular, "folder"))
+        assertEquals(true, ThreadFolderMovePolicy.accepts(updated, moved, null))
+        val scope = ThreadFolderMoveScope("paired", 1L, 1L)
+        assertEquals(true, scope.authorizes(scope))
+        assertEquals(false, scope.authorizes(ThreadFolderMoveScope("other", 1L, 1L)))
+        assertEquals(false, scope.authorizes(ThreadFolderMoveScope("paired", 2L, 1L)))
+        assertEquals(false, scope.authorizes(ThreadFolderMoveScope("paired", 1L, 2L)))
+        val unpaired = ThreadFolderMoveScope(null, 1L, 1L)
+        assertEquals(false, unpaired.authorizes(unpaired))
+        assertEquals(false, ThreadFolderMovePolicy.canOffer(updated.copy(mainThreadId = null), moved))
+    }
+
+    @Test
     fun statusUsesTheViewedTaskWhenAnotherDeviceChangesTheRoomThread() {
         val first = BotTask(threadId = "a", title = "Orders", createdAt = 1.0,
             kenBrief = KenBrief(1.0, "Packed", "", "Dispatch"))

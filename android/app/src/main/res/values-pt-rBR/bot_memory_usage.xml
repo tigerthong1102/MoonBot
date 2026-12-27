@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Uso da memória</string>
+    <string name="bot_memory_usage_show">Mostrar uso da memória</string>
+    <string name="bot_memory_usage_refresh">Atualizar</string>
+    <string name="bot_memory_usage_error">Não foi possível carregar o uso da memória.</string>
+    <string name="bot_memory_usage_read_only">Somente dados de uso. Use seu computador para ler ou alterar a memória.</string>
+    <string name="bot_memory_usage_stored_lines">Linhas salvas</string>
+    <string name="bot_memory_usage_loaded_lines">Linhas carregadas</string>
+    <string name="bot_memory_usage_line_limit">Limite de linhas</string>
+    <string name="bot_memory_usage_stored_size">Tamanho salvo</string>
+    <string name="bot_memory_usage_loaded_size">Tamanho carregado</string>
+    <string name="bot_memory_usage_size_limit">Limite de tamanho</string>
+    <string name="bot_memory_usage_truncated">Parte da memória não é carregada a cada turno.</string>
+</resources>

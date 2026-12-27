@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thread_folder_move">Sposta in una cartella</string>
+    <string name="thread_folder_none">Nessuna cartella</string>
+</resources>

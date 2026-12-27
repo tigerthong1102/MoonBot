@@ -12,6 +12,9 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,6 +26,7 @@ import com.openmausbot.companion.ui.PersonalInboxScreen
 import com.openmausbot.companion.ui.personalInboxOrigin
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.openmausbot.companion.dictation.SpeechDictation
 import com.openmausbot.companion.lifecycle.AlwaysOnConnectionService
 import com.openmausbot.companion.notifications.notificationTarget
@@ -36,6 +40,9 @@ import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
 import com.openmausbot.companion.ui.ResumeInboxTransfers
 import com.openmausbot.companion.ui.ReadingProvider
+import com.openmausbot.companion.ui.AppearanceProvider
+import com.openmausbot.companion.ui.CompanionTheme
+import com.openmausbot.companion.ui.appearanceDarkTheme
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MicPermissionController
 import com.openmausbot.companion.ui.NotificationAccess
@@ -188,22 +195,41 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
-            ResumeInboxTransfers()
-            val pendingTarget by notificationNavigation.pending.collectAsState()
-            CompositionLocalProvider(LocalCompanion provides environment) {
-                ReadingProvider {
-                    inboxDestination.value?.let { origin ->
-                        key(origin) {
-                            val close = { inboxDestination.value = null }
-                            Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                                PersonalInboxScreen(origin = origin, onBack = close)
-                            }
+            AppearanceProvider {
+                val dark = appearanceDarkTheme()
+                CompanionTheme {
+                    val surface = MaterialTheme.colorScheme.surface.toArgb()
+                    SideEffect {
+                        WindowCompat.getInsetsController(window, window.decorView).apply {
+                            isAppearanceLightStatusBars = !dark
+                            isAppearanceLightNavigationBars = !dark
+                        }
+                        // Android 15+ enforces edge-to-edge; older windows need the matching bar surface.
+                        if (Build.VERSION.SDK_INT < 35) {
+                            @Suppress("DEPRECATION")
+                            window.statusBarColor = surface
+                            @Suppress("DEPRECATION")
+                            window.navigationBarColor = surface
                         }
                     }
-                    CompanionRoot(
-                        pendingNotification = pendingTarget,
-                        onPendingTargetConsumed = notificationNavigation::consume,
-                    )
+                    ResumeInboxTransfers()
+                    val pendingTarget by notificationNavigation.pending.collectAsState()
+                    CompositionLocalProvider(LocalCompanion provides environment) {
+                        ReadingProvider {
+                            inboxDestination.value?.let { origin ->
+                                key(origin) {
+                                    val close = { inboxDestination.value = null }
+                                    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                                        PersonalInboxScreen(origin = origin, onBack = close)
+                                    }
+                                }
+                            }
+                            CompanionRoot(
+                                pendingNotification = pendingTarget,
+                                onPendingTargetConsumed = notificationNavigation::consume,
+                            )
+                        }
+                    }
                 }
             }
         }

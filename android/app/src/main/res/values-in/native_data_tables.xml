@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Tabel data</string>
+    <string name="native_data_scope">Pratinjau hanya-baca tabel yang tersimpan di komputer ini.</string>
+    <string name="native_data_changed">Koneksi berubah. Buka kembali Tabel data.</string>
+    <string name="native_data_unavailable">Tabel data tidak tersedia. Tunggu pemrosesan data di komputer berhenti, lalu segarkan.</string>
+    <string name="native_data_refresh">Segarkan</string>
+    <string name="native_data_back">Kembali ke daftar tabel</string>
+    <string name="native_data_partial">Sebagian kolom atau tabel tidak ditampilkan.</string>
+    <string name="native_data_no_rows">Tidak ada baris pratinjau.</string>
+    <string name="native_data_omitted">Tidak ditampilkan</string>
+    <string name="native_data_null">Nilai kosong</string>
+    <string name="native_data_more_rows">Ada baris lain yang tidak ditampilkan dalam pratinjau ini.</string>
+    <string name="native_data_empty">Tidak ada tabel tersimpan.</string>
+    <string name="native_data_type_text">Teks</string>
+    <string name="native_data_type_integer">Bilangan bulat</string>
+    <string name="native_data_type_decimal">Desimal</string>
+    <string name="native_data_type_number">Angka</string>
+    <string name="native_data_type_boolean">Boolean</string>
+    <string name="native_data_type_date">Tanggal</string>
+    <string name="native_data_type_datetime">Tanggal dan waktu</string>
+</resources>

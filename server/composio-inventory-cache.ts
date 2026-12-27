@@ -4,6 +4,8 @@
 export interface KeptInventory<Service> {
   services: Record<string, Service>;
   complete: boolean;
+  // Incomplete inventories cannot authorize account changes.
+  accountProof?: boolean;
 }
 
 interface ComparedService {

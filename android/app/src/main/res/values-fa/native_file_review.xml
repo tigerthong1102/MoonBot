@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">نظر روی فایل</string>
+    <string name="native_file_review_select">متنی را در فایل اصلی انتخاب کنید و سپس نظر بنویسید.</string>
+    <string name="native_file_review_note">نظر شما</string>
+    <string name="native_file_review_send">ارسال نظر به هوش مصنوعی</string>
+    <string name="native_file_review_retry">تلاش دوباره برای همان نظر</string>
+    <string name="native_file_review_unknown">ارسال نظر تأیید نشد. پیش از تلاش دوباره گفتگو را بررسی کنید.</string>
+    <string name="native_file_review_unavailable">این فایل قابل بررسی نیست. یک فایل متنی یا مارک‌داون پیوندشده را از رایانه به‌روز باز کنید.</string>
+    <string name="native_file_review_scope_changed">اتصال تغییر کرد. پیش از تلاش دوباره گفتگوی اصلی را بررسی کنید.</string>
+    <string name="native_file_review_queued">مورد در صف</string>
+    <string name="native_file_review_privacy">ابتدا اشتراک‌گذاری با هوش مصنوعی را در حریم خصوصی مجاز کنید.</string>
+</resources>

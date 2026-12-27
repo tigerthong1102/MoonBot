@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">ทักษะที่ติดตั้งไว้</string>
+    <string name="installed_skills_scope">ทักษะที่จัดการและติดตั้งสำหรับบอทนี้ ไม่รวมทักษะของเอนจิน โปรเจกต์ และโฟลเดอร์ที่เชื่อมโยง</string>
+    <string name="installed_skills_changed">การเชื่อมต่อเปลี่ยนไป เปิดรายการนี้อีกครั้ง</string>
+    <string name="installed_skills_empty">ไม่มีทักษะที่ติดตั้งไว้</string>
+    <string name="installed_skills_enabled">เปิดใช้งาน</string>
+    <string name="installed_skills_disabled">ปิดใช้งาน</string>
+    <string name="installed_skills_truncated">แสดงทักษะที่ติดตั้งไว้ 500 รายการแรก</string>
+    <string name="installed_skills_unavailable">ไม่สามารถดูทักษะที่ติดตั้งไว้ได้ อัปเดตหรือเชื่อมต่อเดสก์ท็อปอีกครั้ง</string>
+    <string name="installed_skills_retry">ลองอีกครั้ง</string>
+    <string name="installed_skills_refresh">รีเฟรช</string>
+</resources>

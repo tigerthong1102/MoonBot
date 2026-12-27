@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">主頁圖示</string>
+    <string name="hub_home_neutral">中性</string>
+    <string name="hub_home_region">選擇國家或地區</string>
+    <string name="hub_home_local">主頁圖示外觀僅儲存在此裝置上。</string>
+    <string name="hub_home_style">建築風格</string>
+    <string name="hub_home_auto_style">自動選擇風格</string>
+    <string name="hub_home_title">首頁</string>
+    <string name="hub_home_slogan">打造你的 AI Agents 團隊</string>
+    <string name="hub_home_ask">詢問 Ken</string>
+    <string name="hub_home_connect">連線</string>
+</resources>

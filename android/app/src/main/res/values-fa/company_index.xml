@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">شرکت من</string>
+    <string name="company_index_note">فهرست فقط‌خواندنی شرکت‌های شما. هیچ کاری برای شرکت اینجا آغاز نمی‌شود.</string>
+    <string name="company_index_unavailable">فهرست بار نشد. حساب را بررسی یا فهرست را تازه کنید.</string>
+    <string name="company_index_review_only">دسترسی فقط برای بررسی.</string>
+    <string name="company_index_empty">شما شرکتی ندارید.</string>
+    <string name="company_index_refresh">تازه‌سازی فهرست</string>
+    <string name="company_index_close">بستن</string>
+</resources>

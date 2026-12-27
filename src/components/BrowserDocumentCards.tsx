@@ -26,7 +26,11 @@ export function DocumentCard({ name, preview, remove }: { name: string; preview:
   return (
     <div data-browser-document="" className="relative w-52 max-w-full min-w-0 shrink-0 rounded-2xl border border-ink/10 bg-panel sm:w-60">
       <button type="button" className="flex w-full items-center gap-2.5 rounded-2xl py-3 ps-3 pe-10 text-start hover:bg-ink/5 focus-visible:ring-2 focus-visible:ring-accent"
-        aria-label={t("markdown.preview", { name })} aria-description={t("chat.file.preview")} title={name} onClick={preview}>
+        aria-label={t("markdown.preview", { name })} aria-description={t("chat.file.preview")} title={name} onClick={event => {
+          // WebKit does not focus a button on pointer activation. Give the modal a reliable return target.
+          event.currentTarget.focus({ preventScroll: true });
+          preview();
+        }}>
         <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-white", color)}>
           <FileTypeIcon name={name} size={22} />
         </span>

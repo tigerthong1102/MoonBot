@@ -339,6 +339,49 @@ class AvatarImageStoreTest {
         assertEquals(3, fetches.get(), "holder, cancelled leader, and the retry — nothing else")
     }
 
+    @Test
+    fun identicalPathAcrossAccountsAndBotsCannotJoinAnOldRequest() = runTest {
+        var revision = 1
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val actor = bot(id = "ken", avatarUrl = "/api/attachments/shared.png")
+        var reads = 0
+        val store = AvatarImageStore(
+            fetch = {
+                val started = revision
+                reads++
+                if (started == 1) release.await()
+                byteArrayOf(started.toByte())
+            },
+            cacheKey = { "$revision:${it.id}:${it.avatarUrl}" },
+        )
+        val first = async(start = CoroutineStart.UNDISPATCHED) { store.bytesFor(actor) }
+        revision = 2
+        assertContentEquals(byteArrayOf(2), store.bytesFor(actor))
+        release.complete(Unit)
+        assertNull(first.await())
+        assertContentEquals(byteArrayOf(2), store.bytesFor(actor))
+        assertEquals(2,reads)
+        assertContentEquals(byteArrayOf(2), store.bytesFor(actor.copy(id = "other")))
+        assertEquals(3,reads)
+    }
+
+    @Test
+    fun decodedImagesAreBoundToTheSameScopeAsTheirBytes() = runBlocking {
+        var revision = 1
+        val actor = bot(avatarUrl = "/api/attachments/same.png")
+        val frames = mutableListOf<Byte>()
+        val store = AvatarImageStore(
+            fetch = { byteArrayOf(revision.toByte()) },
+            decode = { frames.add(it.single()); DecodedAvatar.forTest(byteCost = 16) },
+            cacheKey = { "$revision:${it.id}:${it.avatarUrl}" },
+        )
+        store.bitmapFor(actor)
+        revision = 2
+        store.bitmapFor(actor)
+        store.bitmapFor(actor)
+        assertEquals(listOf(1.toByte(),2.toByte()), frames)
+    }
+
     private fun bot(
         id: String = "avatar-bot",
         avatarUrl: String?,

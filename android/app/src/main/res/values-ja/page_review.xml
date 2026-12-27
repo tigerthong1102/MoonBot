@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Macでの確認を依頼</string>
+    <string name="page_review_note">ページの版と対象者を確認してください。共有はMacで別に操作します。</string>
+    <string name="page_review_owner">自分のみ</string>
+    <string name="page_review_public">公開リンク</string>
+    <string name="page_review_version">バージョン %1$d</string>
+    <string name="page_review_check">状態を確認</string>
+    <string name="page_review_pending">確認の依頼を送信しました。公開していません。</string>
+    <string name="page_review_reviewed">Macで確認済みです。公開していません。</string>
+    <string name="page_review_closed">確認を終了しました。公開していません。</string>
+    <string name="page_review_unavailable">利用できません。Macの接続と権限を確認してください。</string>
+    <string name="private_publish_request">「自分のみ」での公開を依頼</string>
+    <string name="private_publish_published">Macで「自分のみ」に公開しました。</string>
+    <string name="private_publish_uncertain">公開結果が不明です。再試行前にMacを確認してください。</string>
+    <string name="private_publish_check">「自分のみ」での公開状況を確認</string>
+    <string name="private_publish_pending">Macの確認または結果を待っています。</string>
+    <string name="private_publish_closed">「自分のみ」での公開依頼は終了しました。Macで状況を確認してください。</string>
+    <string name="private_publish_note">Macで確認した後、このバージョンだけを「自分のみ」で公開できます。</string>
+</resources>

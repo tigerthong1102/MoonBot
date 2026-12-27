@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">मेमोरी का उपयोग</string>
+    <string name="bot_memory_usage_show">मेमोरी का उपयोग दिखाएँ</string>
+    <string name="bot_memory_usage_refresh">रीफ़्रेश करें</string>
+    <string name="bot_memory_usage_error">मेमोरी का उपयोग लोड नहीं हो सका।</string>
+    <string name="bot_memory_usage_read_only">केवल उपयोग की गणना। मेमोरी पढ़ने या बदलने के लिए अपने कंप्यूटर का उपयोग करें।</string>
+    <string name="bot_memory_usage_stored_lines">सहेजी गई पंक्तियाँ</string>
+    <string name="bot_memory_usage_loaded_lines">लोड की गई पंक्तियाँ</string>
+    <string name="bot_memory_usage_line_limit">पंक्तियों की सीमा</string>
+    <string name="bot_memory_usage_stored_size">सहेजा गया आकार</string>
+    <string name="bot_memory_usage_loaded_size">लोड किया गया आकार</string>
+    <string name="bot_memory_usage_size_limit">आकार सीमा</string>
+    <string name="bot_memory_usage_truncated">मेमोरी का कुछ भाग हर चरण में लोड नहीं होता।</string>
+</resources>

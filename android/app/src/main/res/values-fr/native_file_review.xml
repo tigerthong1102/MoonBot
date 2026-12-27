@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Commenter le fichier</string>
+    <string name="native_file_review_select">Sélectionnez du texte dans le fichier original, puis rédigez un commentaire.</string>
+    <string name="native_file_review_note">Votre commentaire</string>
+    <string name="native_file_review_send">Envoyer le commentaire à l’IA</string>
+    <string name="native_file_review_retry">Renvoyer le même commentaire</string>
+    <string name="native_file_review_unknown">Commentaire non confirmé. Vérifiez la conversation avant de réessayer.</string>
+    <string name="native_file_review_unavailable">Ce fichier ne peut pas être commenté. Ouvrez un fichier Markdown ou texte lié depuis un ordinateur à jour.</string>
+    <string name="native_file_review_scope_changed">Connexion modifiée. Vérifiez la conversation originale avant de réessayer.</string>
+    <string name="native_file_review_queued">Élément en attente</string>
+    <string name="native_file_review_privacy">Autorisez d’abord le partage avec l’IA dans Confidentialité.</string>
+</resources>

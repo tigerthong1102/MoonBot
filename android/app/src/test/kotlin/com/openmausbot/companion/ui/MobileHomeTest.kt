@@ -1,0 +1,131 @@
+package com.openmausbot.companion.ui
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import com.openmausbot.companion.core.PendingMessageAttachment
+import androidx.compose.ui.graphics.vector.PathParser
+import com.openmausbot.companion.core.Bot
+import com.openmausbot.companion.core.CompanionState
+import com.openmausbot.companion.core.ModelSelection
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class MobileHomeTest {
+    private val chief = Bot("bot", "thread", "My chief", "CEO", "", false, "", false,
+        ModelSelection("startupbot-text", "fixture"), 0.0, chiefOfStaff = true)
+
+    @Test fun chiefIsARoleAndDraftCannotMoveToAnotherAccountOrHistory() {
+        val namedKen = chief.copy(name = "Ken", chiefOfStaff = false, id = "other")
+        assertNull(listOf(namedKen).homeChief())
+        assertNull(listOf(chief, chief.copy(id = "another")).homeChief())
+        assertNull(listOf(chief.copy(threadId = " ")).homeChief())
+        assertNull(listOf(chief.copy(hidden = true)).homeChief())
+        assertNull(listOf(chief.copy(section = "Team")).homeChief())
+        val state = CompanionState(bots = listOf(namedKen, chief))
+        assertEquals(chief, state.bots.homeChief())
+        val owner = state.homeOwner("original", 4)
+        assertNotNull(owner)
+        assertNull(state.homeOwner(null, 4))
+        assertNotEquals(owner, state.homeOwner("changed", 4))
+        assertNotEquals(owner, state.homeOwner("original", 5))
+        assertNotEquals(owner, state.copy(clearRevisions = mapOf("thread" to 1L)).homeOwner("original", 4))
+        assertNotEquals(owner, state.copy(bots = listOf(chief.copy(threadId = "new"))).homeOwner("original", 4))
+    }
+
+    @Test fun tasksAndActivityRecreationRetainSeparateVolatileDrafts() {
+        val first = HomeOwner("account", 7L, "chief", "first", null)
+        val second = first.copy(thread = "second")
+        val file = PendingMessageAttachment(data = byteArrayOf(1), name = "example.txt",
+            mime = "text/plain", kind = PendingMessageAttachment.Kind.FILE)
+        ActivityScenario.launch(ComponentActivity::class.java).use { activity ->
+            activity.onActivity {
+                val model = ViewModelProvider(it)[HomeDraftModel::class.java]
+                val a = model.forOwner(1, first, emptyMap())
+                a.composer(first.thread).onTypedChange("First message")
+                a.attachments(first.thread).items.add(file)
+                val b = model.forOwner(1, second, emptyMap())
+                assertTrue(b.attachments(second.thread).items.isEmpty())
+                b.composer(second.thread).onTypedChange("Second message")
+                assertEquals("First message", model.forOwner(1, first, emptyMap()).composer(first.thread).text)
+            }
+            activity.recreate()
+            activity.onActivity {
+                val model = ViewModelProvider(it)[HomeDraftModel::class.java]
+                val restored = model.forOwner(1, first, emptyMap())
+                assertEquals("First message", restored.composer(first.thread).text)
+                assertSame(file, restored.attachments(first.thread).items.single())
+                val cleared = mapOf(first.thread to 1L)
+                assertEquals("Second message", model.forOwner(1, second, cleared).composer(second.thread).text)
+                val fresh = model.forOwner(1, first.copy(cleared = 1L), cleared)
+                assertTrue(fresh.composer(first.thread).text.isEmpty())
+                assertTrue(fresh.attachments(first.thread).items.isEmpty())
+                model.forOwner(1, second.copy(connection = "another account"), emptyMap())
+                assertTrue(model.forOwner(1, second, emptyMap()).composer(second.thread).text.isEmpty())
+            }
+        }
+    }
+
+    @Test fun lateReceiptCannotClearAnEditedDraftOrRestoreItAcrossABond() {
+        val model = HomeDraftModel()
+        val owner = HomeOwner("account", 1L, "chief", "thread", null)
+        val draft = model.forOwner(1, owner, emptyMap()).composer(owner.thread)
+        draft.onTypedChange("Question")
+        val revision = draft.editRevision
+        draft.onTypedChange("Next draft")
+        assertFalse(draft.onSendResult(true, "Question", revision))
+        assertEquals("Next draft", draft.text)
+        draft.onTypedChange("Question")
+        assertFalse(draft.onSendResult(true, "Question", revision))
+        assertFalse(draft.onSendResult(false, "Question", draft.editRevision))
+        assertEquals("Question", draft.text)
+        assertTrue(draft.onSendResult(true, "Question", draft.editRevision))
+        draft.onDictation("Private audio")
+        assertTrue(model.forOwner(2, owner, emptyMap()).composer(owner.thread).text.isEmpty())
+        model.forOwner(2, owner, emptyMap()).composer(owner.thread).onTypedChange("A")
+        assertTrue(model.forOwner(2, owner.copy(epoch = 2L), emptyMap()).composer(owner.thread).text.isEmpty())
+    }
+
+    @Test fun packagedCatalogRetainsDistinctVectorsAndPrivateSelection() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val settings = HomePreferences(context)
+        settings.prepare()
+        val catalog = requireNotNull(settings.catalog)
+        assertEquals(69, catalog.regions.count { it.value.size == 3 })
+        val paths = mutableSetOf<String>()
+        for ((code, choices) in catalog.regions) {
+            for (house in choices) {
+                assertEquals(house.id, catalog.select(code, house.id, "seed").id)
+                val layers = house.vector.getJSONArray("paths")
+                assertTrue(paths.add(layers.toString()))
+                repeat(layers.length()) {
+                    assertFalse(PathParser().parsePathString(layers.getJSONObject(it).getString("path")).toPath().isEmpty)
+                }
+                for (mode in listOf("light", "dark")) {
+                    val palette = house.vector.getJSONObject("colors").getJSONObject(mode)
+                    for (name in listOf("stroke", "roof", "wall", "accent")) {
+                        assertTrue(palette.getString(name).matches(Regex("[a-fA-F0-9]{6}")))
+                    }
+                }
+            }
+        }
+        assertEquals(208, paths.size)
+        assertEquals("001", catalog.select("ZZ", "VN:ignored", "seed").region)
+        assertEquals("JP", catalog.select("jp", catalog.regions.getValue("VN").first().id, "seed").region)
+        val villa = catalog.regions.getValue("VN").first()
+        settings.choose("VN", villa.id)
+        val restored = HomePreferences(context)
+        assertEquals(settings.seed, restored.seed)
+        assertEquals(villa, catalog.select(restored.region, restored.style, restored.seed))
+        restored.choose("")
+        assertEquals("", restored.style)
+    }
+}

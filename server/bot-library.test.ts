@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { APPS_BY_THREAD_MAX, collectBotLibrary, LIBRARY_APPS_BY_THREAD_SQL, LIBRARY_APPS_SQL, LIBRARY_FILE_REPLIES_SQL, messageRows, replyFileLinks } from "./bot-library.ts";
+import { APPS_BY_THREAD_MAX, collectBotLibrary, collectBotFileInventory, LIBRARY_FILE_INVENTORY_SQL, LIBRARY_APPS_BY_THREAD_SQL, LIBRARY_APPS_SQL, LIBRARY_FILE_REPLIES_SQL, messageRows, replyFileLinks } from "./bot-library.ts";
 import { DATA_DIR } from "./config.ts";
 import { closeMessageDb, deleteThread, importThread, prepared, updateMessage } from "./message-db.ts";
 import type { PublishedPageRecord } from "./pages/store.ts";
@@ -87,6 +87,22 @@ describe("Library file replies", () => {
     expect(messageRows.fileReplies(threadIds, 2).map((row) => row.messageId)).toEqual(["draft", "link"]);
     deleteThread("file-index-a");
     expect(messageRows.fileReplies(threadIds, 600).map((row) => row.messageId)).toEqual(["attached"]);
+  });
+});
+
+describe("Read-only file inventory query", () => {
+  it("selects only persisted attachments in allowed bot replies without reading text", () => {
+    const attachment = { kind: "file" as const, path: "/fixture/report.pdf", mime: "application/pdf", name: "report.pdf" };
+    importThread("inventory-visible", [reply("markdown", 100, "[not an attachment](/fixture/notes.md)"),
+      reply("user-file", 99, "User", { role: "user", attachments: [attachment] }),
+      reply("bot-file", 98, "Bot", { attachments: [attachment] })], "bot-file");
+    importThread("inventory-private", [reply("private-bot-file", 200, "Bot", { attachments: [{ ...attachment, name: "other-account.pdf" }] })], "private-bot-file");
+    const plan = prepared(`EXPLAIN QUERY PLAN ${LIBRARY_FILE_INVENTORY_SQL}`).all(JSON.stringify(["inventory-visible"]), 600);
+    expect(plan.map((row) => row.detail).join("\n")).toContain("USING INDEX messages_library_file_replies");
+    const rows = messageRows.inventoryReplies(["inventory-visible"], 600);
+    expect(rows.map((row) => row.messageId)).toEqual(["bot-file"]);
+    expect(rows[0]).not.toHaveProperty("text");
+    expect(collectBotFileInventory({ threadIds: ["inventory-visible"] })).toEqual({ files: [{ name: "report.pdf", sharedAt: 98 }], limited: false });
   });
 });
 

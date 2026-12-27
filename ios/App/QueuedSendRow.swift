@@ -14,7 +14,10 @@ struct QueuedSendRow: View {
                 .font(CompanionType.detail.weight(.semibold))
                 .foregroundStyle(Color.secondary)
 
-            Text(send.text)
+            Group {
+                if send.text.isEmpty { Text("Queued item", tableName: "NativeFileReview") }
+                else { Text(verbatim: send.text) }
+            }
                 .font(CompanionType.content)
                 .foregroundStyle(Color.primary)
                 .lineLimit(2)

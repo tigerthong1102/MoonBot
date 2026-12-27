@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">मेरी कंपनी</string>
+    <string name="company_index_note">आपकी कंपनियों की केवल-पठन सूची। यहाँ कोई कंपनी कार्य शुरू नहीं होता।</string>
+    <string name="company_index_unavailable">कंपनी सूची लोड नहीं हुई। खाता जाँचें या रीफ़्रेश करें।</string>
+    <string name="company_index_review_only">केवल समीक्षा की पहुँच।</string>
+    <string name="company_index_empty">आपकी कोई कंपनी नहीं है।</string>
+    <string name="company_index_refresh">सूची रीफ़्रेश करें</string>
+    <string name="company_index_close">बंद करें</string>
+</resources>

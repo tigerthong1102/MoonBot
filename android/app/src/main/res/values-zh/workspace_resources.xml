@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">工作区资源</string>
+    <string name="workspace_resource_skills">技能</string>
+    <string name="workspace_resource_enabled">已启用</string>
+    <string name="workspace_resource_disabled">已停用</string>
+    <string name="workspace_resource_loading">加载中…</string>
+    <string name="workspace_resource_unavailable">无法加载</string>
+    <string name="workspace_resource_no_skills">暂无技能</string>
+    <string name="workspace_resource_memory">记忆</string>
+    <string name="workspace_resource_vault">保险库</string>
+    <string name="workspace_resource_files_help">在此设备上使用聊天附件。在已连接的电脑上管理工作区文件。</string>
+    <string name="workspace_resource_line_count">行数: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">字节: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">已保存的密钥: %1$d</string>
+    <string name="workspace_resource_login_count">已保存的登录信息: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

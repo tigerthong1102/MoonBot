@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">ไฟล์ในพื้นที่ทำงาน</string>
+    <string name="workspace_inventory_shared">ไฟล์ที่บอทแชร์</string>
+    <string name="workspace_inventory_team">ไฟล์ของทีม</string>
+    <string name="workspace_inventory_no_bots">ไม่มีบอทที่พร้อมใช้งาน</string>
+    <string name="workspace_inventory_bot">บอท</string>
+    <string name="workspace_inventory_shared_hint">แสดงเฉพาะไฟล์ที่แนบมากับข้อความของบอทเท่านั้น</string>
+    <string name="workspace_inventory_team_hint">ไฟล์ของทีมใช้ได้เฉพาะสมาชิก Team Cloud ที่ลงชื่อเข้าใช้แล้ว</string>
+    <string name="workspace_inventory_error">โหลดไฟล์ไม่ได้</string>
+    <string name="workspace_inventory_back">กลับไปยังไฟล์</string>
+    <string name="workspace_inventory_empty_shared">ยังไม่มีไฟล์ที่แชร์</string>
+    <string name="workspace_inventory_file">ไฟล์ที่แชร์</string>
+    <string name="workspace_inventory_limited">บางรายการไม่ได้แสดงไว้</string>
+    <string name="workspace_inventory_computer_hint">ใช้คอมพิวเตอร์ของคุณเพื่อเปิดหรือแก้ไขไฟล์</string>
+    <string name="workspace_inventory_empty_folder">ไม่มีไฟล์ในโฟลเดอร์นี้</string>
+    <string name="workspace_inventory_refresh">รีเฟรช</string>
+</resources>

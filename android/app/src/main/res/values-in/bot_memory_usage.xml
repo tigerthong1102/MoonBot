@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Penggunaan memori</string>
+    <string name="bot_memory_usage_show">Tampilkan penggunaan memori</string>
+    <string name="bot_memory_usage_refresh">Muat ulang</string>
+    <string name="bot_memory_usage_error">Penggunaan memori tidak dapat dimuat.</string>
+    <string name="bot_memory_usage_read_only">Hanya statistik penggunaan. Gunakan komputer untuk membaca atau mengubah memori.</string>
+    <string name="bot_memory_usage_stored_lines">Baris tersimpan</string>
+    <string name="bot_memory_usage_loaded_lines">Baris dimuat</string>
+    <string name="bot_memory_usage_line_limit">Batas baris</string>
+    <string name="bot_memory_usage_stored_size">Ukuran tersimpan</string>
+    <string name="bot_memory_usage_loaded_size">Ukuran dimuat</string>
+    <string name="bot_memory_usage_size_limit">Batas ukuran</string>
+    <string name="bot_memory_usage_truncated">Sebagian memori tidak dimuat pada setiap giliran.</string>
+</resources>

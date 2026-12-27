@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Kalender jadwal</string>
+    <string name="routine_calendar_timezone">Zona waktu perangkat saat dibuka</string>
+    <string name="routine_calendar_explanation">Hanya catatan eksekusi aktual dan eksekusi berikutnya yang dilaporkan host yang ditampilkan. Eksekusi berulang setelahnya tidak diprediksi.</string>
+    <string name="routine_calendar_refresh">Segarkan kalender</string>
+    <string name="routine_calendar_unavailable">Kalender tidak tersedia. Hubungkan ke ruang kerja yang dipasangkan dan segarkan.</string>
+    <string name="routine_calendar_snapshot">Snapshot dibaca pada</string>
+    <string name="routine_calendar_truncated">Beberapa catatan kalender tidak ditampilkan.</string>
+    <string name="routine_calendar_empty">Tidak ada item yang dilaporkan</string>
+    <string name="routine_calendar_reported_next">Eksekusi berikutnya yang dilaporkan</string>
+    <string name="routine_calendar_manual">Catatan eksekusi manual</string>
+    <string name="routine_calendar_receipt">Catatan eksekusi</string>
+    <string name="routine_calendar_view">Tampilan jadwal</string>
+    <string name="routine_calendar_week">Minggu</string>
+    <string name="routine_calendar_day">Hari</string>
+    <string name="routine_calendar_previous">Tanggal sebelumnya</string>
+    <string name="routine_calendar_next">Tanggal berikutnya</string>
+    <string name="routine_calendar_today">Hari ini</string>
+    <string name="routine_calendar_queued">Dalam antrean</string>
+    <string name="routine_calendar_unknown">Tidak diketahui</string>
+</resources>

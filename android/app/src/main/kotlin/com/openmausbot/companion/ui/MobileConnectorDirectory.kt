@@ -27,7 +27,7 @@ internal object MobileConnectorDirectory {
 
     fun grouped(
         cards: List<ConnectorCard>, featured: List<ConnectorCard>, query: String,
-        labels: Map<String, String>,
+        labels: Map<String, String>, namesOnly: Boolean = false,
     ): Map<String, List<ConnectorCard>> {
         val terms = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val curated = featured.associateBy { it.slug }
@@ -38,7 +38,8 @@ internal object MobileConnectorDirectory {
             if (unique[card.slug] != 1) continue
             val tags = card.categories.orEmpty().ifEmpty { curated[card.slug]?.categories.orEmpty() }
             val category = categories.keys.firstOrNull { it in tags } ?: "Other apps"
-            val words = listOf(card.label, card.slug, card.blurb, category, labels[category].orEmpty()) +
+            val words = if (namesOnly) listOf(card.label, card.slug)
+            else listOf(card.label, card.slug, card.blurb, category, labels[category].orEmpty()) +
                 tags + tags.mapNotNull(labels::get)
             if (terms.all { term -> words.any { it.contains(term, ignoreCase = true) } }) {
                 grouped.getOrPut(category) { mutableListOf() }.add(card)

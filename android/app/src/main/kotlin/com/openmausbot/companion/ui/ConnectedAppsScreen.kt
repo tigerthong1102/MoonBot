@@ -230,8 +230,12 @@ private fun ScopedConnectDirectory(
 
     val labels = mutableMapOf<String, String>()
     for ((name, resource) in MobileConnectorDirectory.categories) labels[name] = stringResource(resource)
-    val groups = remember(catalog, featured, query, labels) {
-        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels)
+    val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
+    val shops = remember(query, vi) { shopShortcuts(query, vi) }
+    val groups = remember(catalog, featured, query, labels, shops) {
+        // A search for POS should still find named apps, but not every mention of "post".
+        val namesOnly = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
+        MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels, namesOnly)
     }
     val known = bound != null && bound == session.workspaceResourceScope &&
         ConnectedAppsPolicy.canAuthorize(inventory, catalog, refreshing)
@@ -241,8 +245,6 @@ private fun ScopedConnectDirectory(
         android.content.res.Resources.getSystem().configuration.locales[0]?.country,
     )
     val sections = MobileConnectorDirectory.sectionOrder(groups.keys, api != null && accountingFirst)
-    val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
-    val shops = remember(query, vi) { shopShortcuts(query, vi) }
     val shopsFirst = accountingFirst || vi || query.isNotBlank() || sections.isEmpty()
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -297,13 +299,17 @@ private fun ScopedConnectDirectory(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.small),
             ) {
+                if (inventory.credentialStoreUnreadable) {
+                    item(key = "account-warning") {
+                        CredentialStoreWarning(hasLastKnownInventory = inventory.statuses != null)
+                    }
+                }
                 if (shopsFirst) shopRows(shops)
                 item(key = "notice") {
-                    if ((api != null || shops.isNotEmpty()) && groups.isEmpty()) return@item
+                    if (inventory.credentialStoreUnreadable || ((api != null || shops.isNotEmpty()) && groups.isEmpty())) return@item
                     when {
                         canPair -> Text(stringResource(R.string.mobile_connect_computer_only), color = secondaryTint)
                         refreshing -> Text(stringResource(R.string.ui_refreshing), color = secondaryTint)
-                        inventory.credentialStoreUnreadable -> CredentialStoreWarning(hasLastKnownInventory = false)
                         ConnectedAppsPolicy.showSetupNotice(catalog, false) -> {
                             Text(stringResource(R.string.ui_connected_apps_need_setup), fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.ui_configure_composio_on_your_computer_first_provider_credentials_a),

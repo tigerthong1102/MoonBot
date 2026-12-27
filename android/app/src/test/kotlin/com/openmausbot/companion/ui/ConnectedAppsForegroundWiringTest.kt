@@ -339,6 +339,10 @@ class ConnectedAppsForegroundWiringTest {
         compose.waitForIdle()
         compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertIsDisplayed()
         compose.onNodeWithText("Google Calendar").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("POS")
+        compose.onNodeWithTag("shop-open-pos").assertIsDisplayed()
+        compose.onNodeWithText("Slack").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertDoesNotExist()
         assertEquals(0, asked("/api/connectors/catalog"))
         assertEquals(0, asked("/api/connectors/connected"))
         assertEquals(false, scene.session.pairingRequested.value)
@@ -353,6 +357,34 @@ class ConnectedAppsForegroundWiringTest {
         assertEquals("kiotviet", shopShortcuts("kiotviet retail", true).single().first)
         assertEquals("sapo", shopShortcuts("sapo web", false).single().first)
         assertEquals(true, shopShortcuts("Google Sheets", true).isEmpty())
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "vi-w390dp-h844dp")
+    fun printerSearchDoesNotHideAnUnavailableAccountStore() {
+        connected = emptyInventory.replace("ok", "unavailable")
+        val scene = WiringScene(connection = requireNotNull(Connection.parse(server.url("/").toString()))) {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
+                awaitCancellation()
+            }
+        }
+        val owner = ResumableOwner()
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment, LocalLifecycleOwner provides owner) {
+                CompanionTheme(darkTheme = false) { ConnectedAppsScreen(onBack = {}) }
+            }
+        }
+        try {
+            compose.runOnIdle { scene.session.connect() }
+            val label = compose.activity.getString(R.string.ui_accounts_could_not_be_re_checked)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasSetTextAction()).performTextInput("may in")
+            compose.onNodeWithTag("shop-open-printer").assertIsDisplayed()
+            compose.onNodeWithText(label).assertIsDisplayed()
+        } finally {
+            compose.runOnUiThread { scene.session.disconnect() }
+        }
     }
 
     private fun asked(path: String): Int = hits[path]?.get() ?: 0

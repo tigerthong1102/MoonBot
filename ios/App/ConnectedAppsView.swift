@@ -137,7 +137,10 @@ private struct ShopShortcut: Identifiable {
         ]
         let words = query.split(whereSeparator: { $0.isWhitespace })
         return services.filter { app in
-            words.allSatisfy { (app.label + " " + app.id).localizedStandardContains(String($0)) }
+            let terms = app.label + " " + app.id
+            return words.allSatisfy {
+                terms.range(of: String($0), options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
         }
     }
 }
@@ -152,7 +155,16 @@ private struct ShopShortcuts: View {
                     if let url = URL(string: "https://app.startupbot.ai/#counter-" + service.id) {
                         Link(destination: url) {
                             HStack(spacing: CompanionSpacing.row) {
-                                Image(systemName: service.symbol).frame(width: 36).accessibilityHidden(true)
+                                Group {
+                                    if service.id == "zalo" {
+                                        Image("shop-zalo").renderingMode(.original).resizable().scaledToFit()
+                                            .frame(width: 28, height: 28)
+                                    } else {
+                                        Image(systemName: service.symbol).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .frame(width: 36)
+                                .accessibilityHidden(true)
                                 Text(verbatim: service.label).font(CompanionType.content).foregroundStyle(.primary)
                                 Spacer(minLength: 0)
                                 Image(systemName: "arrow.up.right").accessibilityHidden(true)
@@ -160,6 +172,7 @@ private struct ShopShortcuts: View {
                             .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
                             .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("shop-open-" + service.id)
                         .listRowInsets(ConnectorListStyle.rowInsets)
                     }
@@ -243,7 +256,11 @@ private struct ConnectorDiscoveryView: View {
             if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             ShopShortcuts(services: shortcuts)
-            if session.isMobileAccount {
+            let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
+            let accountingFirst = ConnectorDirectory.accountingFirst()
+            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil && accountingFirst)
+            let shopSearch = groups.isEmpty && !shortcuts.isEmpty && query.contains { !$0.isWhitespace }
+            if session.isMobileAccount && !shopSearch {
                 Section {
                     NavigationLink { ConnectedComputersView() } label: {
                         HStack(spacing: CompanionSpacing.row) {
@@ -259,7 +276,7 @@ private struct ConnectorDiscoveryView: View {
                 } header: {
                     Text("Computer only").font(CompanionType.detail.weight(.semibold)).textCase(nil)
                 }
-            } else {
+            } else if !shopSearch {
                 Section {
                     Label("Connection unknown", systemImage: "questionmark.circle")
                         .font(CompanionType.content.weight(.semibold))
@@ -274,9 +291,6 @@ private struct ConnectorDiscoveryView: View {
                 }
             }
             if !linkedOnly {
-            let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
-            let accountingFirst = ConnectorDirectory.accountingFirst()
-            let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil && accountingFirst)
             ForEach(groups, id: \.name) { group in
                 Section {
                     if group.name == "Finance", accountingFirst, let accounting {
@@ -447,7 +461,16 @@ private struct ScopedConnectedAppsView: View {
             if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             ShopShortcuts(services: shortcuts)
-            if !loading, catalog == nil {
+            let candidates = catalog?.cards ?? ConnectorDirectory.featured
+            let cards = linkedOnly ? candidates.filter { card in
+                guard let status = statuses?[card.slug] else { return false }
+                return status.connected || status.pending == true || !(status.accounts ?? []).isEmpty
+            } : candidates
+            let accounting = !linkedOnly && ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
+            let accountingFirst = ConnectorDirectory.accountingFirst()
+            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil && accountingFirst)
+            let shopSearch = groups.isEmpty && !shortcuts.isEmpty && query.contains { !$0.isWhitespace }
+            if !shopSearch, !loading, catalog == nil {
                 VStack(alignment: .leading, spacing: CompanionSpacing.small) {
                     Label("Couldn't load", systemImage: "link").font(CompanionType.title)
                     if let name = session.connection?.name, !name.isEmpty {
@@ -478,7 +501,7 @@ private struct ScopedConnectedAppsView: View {
                 }
             }
 
-            if catalog?.configured == false, !credentialStoreUnreadable {
+            if !shopSearch, catalog?.configured == false, !credentialStoreUnreadable {
                 Section {
                     VStack(alignment: .leading, spacing: CompanionSpacing.small) {
                         Label("App connections need setup", systemImage: "link.badge.plus").font(CompanionType.title)
@@ -488,14 +511,6 @@ private struct ScopedConnectedAppsView: View {
                 }
             }
 
-            let candidates = catalog?.cards ?? ConnectorDirectory.featured
-            let cards = linkedOnly ? candidates.filter { card in
-                guard let status = statuses?[card.slug] else { return false }
-                return status.connected || status.pending == true || !(status.accounts ?? []).isEmpty
-            } : candidates
-            let accounting = !linkedOnly && ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
-            let accountingFirst = ConnectorDirectory.accountingFirst()
-            let groups = ConnectorDirectory.groups(cards, query: query, includeAccounting: accounting != nil && accountingFirst)
             ForEach(groups, id: \.name) { group in
                 Section {
                     if group.name == "Finance", accountingFirst, let accounting {

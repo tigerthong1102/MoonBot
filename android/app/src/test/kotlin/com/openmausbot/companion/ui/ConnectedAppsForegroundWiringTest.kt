@@ -344,6 +344,17 @@ class ConnectedAppsForegroundWiringTest {
         assertEquals(false, scene.session.pairingRequested.value)
     }
 
+    @Test
+    fun retailSearchSupportsVietnameseWithOrWithoutAccentsAndKeepsZaloFirst() {
+        assertEquals(listOf("zalo", "printer", "pos", "kiotviet", "sapo"), shopShortcuts("", true).map { it.first })
+        assertEquals("Máy in (Thử nghiệm)", shopShortcuts("may in", true).single().second)
+        assertEquals("printer", shopShortcuts("MÁY IN", true).single().first)
+        assertEquals("Printer (Beta)", shopShortcuts("printer", false).single().second)
+        assertEquals("kiotviet", shopShortcuts("kiotviet retail", true).single().first)
+        assertEquals("sapo", shopShortcuts("sapo web", false).single().first)
+        assertEquals(true, shopShortcuts("Google Sheets", true).isEmpty())
+    }
+
     private fun asked(path: String): Int = hits[path]?.get() ?: 0
 
     private class ResumableOwner : LifecycleOwner {

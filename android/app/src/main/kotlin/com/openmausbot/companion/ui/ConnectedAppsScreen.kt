@@ -297,6 +297,7 @@ private fun ScopedConnectDirectory(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.small),
             ) {
+                if (shopsFirst) shopRows(shops)
                 item(key = "notice") {
                     if ((api != null || shops.isNotEmpty()) && groups.isEmpty()) return@item
                     when {
@@ -317,7 +318,6 @@ private fun ScopedConnectDirectory(
                         color = secondaryTint,
                     )
                 }
-                if (shopsFirst) shopRows(shops)
                 for (category in sections) {
                     val cards = groups[category].orEmpty()
                     item(key = "category-$category") {
@@ -621,7 +621,9 @@ object ConnectedAppsPolicy {
 
 internal fun shopShortcuts(query: String, vi: Boolean): List<Pair<String, String>> {
     val beta = if (vi) " (Thử nghiệm)" else " (Beta)"
-    val words = query.trim().split(Regex("\\s+"))
+    fun searchable(value: String) = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .filterNot { it.category == CharCategory.NON_SPACING_MARK }
+    val words = searchable(query).trim().split(Regex("\\s+"))
     return listOf(
         "zalo" to "Zalo",
         "printer" to (if (vi) "Máy in" else "Printer") + beta,
@@ -629,7 +631,8 @@ internal fun shopShortcuts(query: String, vi: Boolean): List<Pair<String, String
         "kiotviet" to "KiotViet Retail$beta",
         "sapo" to "Sapo Web$beta",
     ).filter { (id, title) ->
-        words.all { word -> "$title $id".contains(word, ignoreCase = true) }
+        val text = searchable("$title $id")
+        words.all { word -> text.contains(word, ignoreCase = true) }
     }
 }
 
@@ -653,7 +656,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: Li
                 Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label.take(1), color = secondaryTint, fontWeight = FontWeight.SemiBold)
+                if (id == "zalo") Image(painterResource(R.drawable.shop_zalo), null, modifier = Modifier.size(28.dp))
+                else Text(label.take(1), color = secondaryTint, fontWeight = FontWeight.SemiBold)
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text("↗", color = secondaryTint)

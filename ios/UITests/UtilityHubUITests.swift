@@ -27,6 +27,28 @@ final class UtilityHubUITests: XCTestCase {
         add(image)
     }
 
+    func testVietnamesePrinterSearchDoesNotRequireComputerPairingToOpenSetup() {
+        let app = launch(standalone: true, language: "vi", locale: "vi_VN")
+        let tab = app.tabBars.buttons["utility-hub-tab"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let search = app.textFields["connector-catalog-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("may in")
+        let printer = app.descendants(matching: .any).matching(identifier: "shop-open-printer").firstMatch
+        XCTAssertTrue(printer.waitForExistence(timeout: 5))
+        XCTAssertTrue(printer.label.contains("Máy in (Thử nghiệm)"))
+        XCTAssertTrue(printer.isHittable)
+        XCTAssertGreaterThanOrEqual(printer.frame.height, 44)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        XCTAssertFalse(app.buttons["retry-connected-apps"].exists)
+        capture("Vietnamese printer search", app)
+    }
+
     func testPhoneAccountAppPathAndSearchReturnToTheHub() {
         let app = launch(standalone: true)
         let tabs = app.tabBars.firstMatch

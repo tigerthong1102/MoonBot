@@ -164,8 +164,13 @@ const publicPriceGuide=createGuidancePriceStore();
 const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
-  if (path==="/referrals" || path==="/referrals/" || path==="/admin/referrals" || path.startsWith("/admin/referrals/"))
-    return referralGateway(request,env);
+  if (path==="/referrals" || path==="/referrals/" || path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
+    const result=await referralGateway(request,env);
+    if (result) return result;
+    if ((path!=="/referrals" && path!=="/referrals/") || !["GET","HEAD"].includes(request.method))
+      return fail(404,"Not found");
+    return appShell(request,env,new URL("/",url.origin));
+  }
   if (path === "/api/web/guest-mascot" && request.method==="GET") {
     const asset=await guestArtwork(request.headers.get("cf-connecting-ip"),url.searchParams.get("lang")?.slice(0,24),env.WEB_SECRET);
     const response=await env.ASSETS.fetch(new Request(new URL(asset,url.origin)));
@@ -314,6 +319,9 @@ async function route(request,env,ctx) {
   const discovery = searchFile(request, path);
   if (discovery) return discovery;
   if (["/pair","/connect","/sign-in","/home"].includes(path)) url.pathname="/";
+  return appShell(request,env,url);
+}
+async function appShell(request,env,url) {
   const source = await env.ASSETS.fetch(new Request(url,{method:request.method}));
   const res = new Response(source.body,source);
   res.headers.set("x-content-type-options","nosniff");

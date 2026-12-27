@@ -32,7 +32,7 @@ const fixture=async()=>{
 
 test("routes only bound, signed-in app accounts to the private referral service",async()=>{
   const {env,calls,cookie,id,seal,request,write}=await fixture();
-  assert.equal((await request(personal)).status,302);
+  assert.equal(await request(personal),null);
   assert.equal((await request(staff)).status,404);
   for (const invalid of [cookie.slice(0,-5),await seal({temporary:true})])
     assert.equal((await request(staff,{cookie:invalid})).status,404);
@@ -65,4 +65,28 @@ test("the agent route rejects browser sessions and query credentials",async()=>{
   assert.equal(calls.length,0);
   assert.equal((await request(path,headers)).status,200);
   assert.equal(calls[0].url,"https://referrals.internal/summary");
+});
+
+test("only the personal page can fall back to the in-app sign-in screen",async()=>{
+  const {env,cookie,calls,request}=await fixture();
+  for (const headers of [{},{cookie:cookie.slice(0,-5)}]) {
+    assert.equal(await request(personal,headers),null);
+    assert.equal((await request(staff,headers)).status,404);
+  }
+  assert.equal((await request(personal,{origin,"x-startupbot-web":"1"},{action:"report"})).status,401);
+  assert.equal(calls.length,0);
+  for (const [query,locale] of [["","en"],["?lang=vi","vi"],["?lang=zh-Hant-HK","zh-tw"],
+    ["?lang=ja&ref=OTHER&code=1","ja"],["?lang=vi%26ref%3DOTHER&next=https://external.example","en"]]) {
+    const response=await referralGateway(new Request(origin+personal+query,{
+      method:"HEAD",headers:{cookie,"accept-language":"vi-VN, en;q=0.8"},
+    }),env);
+    assert.equal(calls.at(-1).url,"https://referrals.internal/personal");
+    assert.equal(calls.at(-1).headers.get("x-edition"),locale);
+    assert.equal(response.headers.get("x-startupbot-referrals"),"authenticated");
+    assert.equal(response.headers.get("location"),null);
+    assert.equal(response.body,null);
+  }
+  env.REFERRAL_PORTAL.fetch=async()=>new Response(null,{status:401});
+  assert.equal(await request(personal,{cookie}),null);
+  assert.equal((await request(staff,{cookie})).status,401);
 });

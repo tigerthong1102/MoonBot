@@ -1,4 +1,4 @@
-import {vault,fail,referralDashboardRedirect,readBody} from "./auth.mjs";
+import {vault,fail,readBody} from "./auth.mjs";
 import {browserBinding} from "./browser-session.mjs";
 import {edition} from "../../shared/browser-edition.mjs";
 
@@ -25,7 +25,9 @@ export async function referralGateway(request,env) {
   if (!post && !["GET","HEAD"].includes(request.method)) return admin ? missing() : fail(405,"Method not allowed");
   if (post && (request.headers.get("origin")!==url.origin || request.headers.get("x-startupbot-web")!=="1" ||
       request.headers.get("sec-fetch-site")==="cross-site")) return missing();
-  const unavailable=()=>admin ? missing() : post ? fail(401,"unauthorized") : referralDashboardRedirect(request);
+  // Only the public sign-in shell can be rendered without a verified session.
+  // An empty result is never returned for a staff path, write or unknown URL.
+  const unavailable=()=>admin ? missing() : post ? fail(401,"unauthorized") : null;
   if (!env.WEB_SECRET || !request.headers.has("cookie")) return unavailable();
   const auth=await vault(env,request).get("__Host-sb-web");
   if (!auth || auth.temporary || !auth.token || !auth.userId || (post && request.headers.get("x-startupbot-session")!==auth.id))
@@ -42,6 +44,10 @@ export async function referralGateway(request,env) {
     ...(post && {body:JSON.stringify(data)}),
   }));
   if (!await browserBinding(env,auth) || (!admin && result.status===401)) return unavailable();
-  if (request.method==="HEAD") return new Response(null,result);
+  if (request.method==="HEAD") {
+    const response=new Response(null,result);
+    if (!admin && result.ok) response.headers.set("x-startupbot-referrals","authenticated");
+    return response;
+  }
   return result;
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {randomBytes} from "node:crypto";
 import {sqlite} from "./sqlite.mjs";
-import {authorize, invitationRedirect, referralDashboardRedirect} from "./auth.mjs";
+import {authorize, invitationRedirect} from "./auth.mjs";
 
 const url = path=>new URL(path,"https://app.startupbot.ai");
 test("Only a live personal thread in this workspace can recover a session-bound file review",async t=>{
@@ -211,17 +211,4 @@ test("the public web invite only redirects to signup on the canonical issuer", (
   assert.equal(compact.headers.get("cache-control"), "private, no-store");
   for (const path of ["/K7N3Q8TX52/vi","/k7n3q8tx52","/K7N3Q8TX5","/K7N3Q8TX52&code=x","/invite//other", "/invite/" + code + "/vi/extra", "/invite/" + code + "/vi%26code=1"])
     assert.equal(invitationRedirect(path).status, 404);
-});
-
-test("the private dashboard defaults to English and honors an explicit app language",()=>{
-  for (const [query,locale] of [["","en"],["?lang=vi","vi"],["?lang=zh-Hant-HK","zh-tw"],["?lang=ja&ref=OTHER&code=1","ja"],
-    ["?lang=vi%26ref%3DOTHER&next=https://external.example","en"]]) {
-    const request = new Request(url("/referrals"+query), { headers:{"accept-language":"vi-VN, en;q=0.8"} });
-    const result = referralDashboardRedirect(request);
-    assert.equal(result.status,302);
-    assert.equal(result.headers.get("location"),
-      "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals="+locale);
-    assert.match(result.headers.get("cache-control"),/no-store/);
-    assert.equal(result.headers.get("referrer-policy"),"no-referrer");
-  }
 });

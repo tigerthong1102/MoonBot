@@ -77,6 +77,12 @@ async function chooseRoot(): Promise<React.ReactNode> {
     return <PairPage initialCode={takePairingCodeFromLocation()} initialEmail={takeInvitedEmailFromLocation()} />;
   }
 
+  if (hosted && (location.pathname === "/referrals" || location.pathname === "/referrals/")) {
+    enterGuestMode();
+    const { referralSignIn } = await import("./components/ReferralSignIn");
+    return referralSignIn();
+  }
+
   const session = await readSessionState();
   if (hosted) {
     if (session.kind !== "session") {

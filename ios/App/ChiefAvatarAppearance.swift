@@ -63,20 +63,21 @@ final class ChiefAvatarPreferences: ObservableObject {
         revision += 1
     }
 
-    func home(for connection: Connection) -> String {
-        let key = ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey + ".home"
-        return defaults.string(forKey: key) ?? ""
+    private func homeKey(for connection: Connection) -> String {
+        ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey + ".home"
+    }
+
+    func home(for connection: Connection) -> String? {
+        defaults.string(forKey: homeKey(for: connection))
     }
 
     func chooseHome(_ id: String, for connection: Connection) {
         guard id.isEmpty || RegionalHomeCatalog.bundled.designs.contains(where: { $0.id == id }) else { return }
-        let key = ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey + ".home"
-        if id.isEmpty { defaults.removeObject(forKey: key) }
-        else { defaults.set(id, forKey: key) }
+        defaults.set(id, forKey: homeKey(for: connection))
     }
 
     func forget(_ connection: Connection) {
-        chooseHome("", for: connection)
+        defaults.removeObject(forKey: homeKey(for: connection))
         defaults.removeObject(forKey: ChiefAvatarIdentity(connection: connection, botID: "").preferenceKey)
         revision += 1
     }
@@ -230,9 +231,13 @@ extension Session {
         return AnimalCatalog.ids.contains(snapshot.mascot) ? snapshot.mascot : nil
     }
 
-    var accountHome: String {
-        guard isMobileAccount, status != .unauthorized, let connection else { return "" }
+    var accountHome: String? {
+        guard isMobileAccount, status != .unauthorized, let connection else { return nil }
         return iconSync.home ?? ChiefAvatarPreferences.shared.home(for: connection)
+    }
+
+    var accountHomeRegion: String? {
+        accountHome.map { id in String(id.prefix { $0 != ":" }) }
     }
 
     private func cacheHome(_ id: String) {

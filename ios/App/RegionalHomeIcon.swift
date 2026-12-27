@@ -33,10 +33,8 @@ struct RegionalHomeIconSettingsRow: View {
     @EnvironmentObject private var session: Session
     @AppStorage(RegionalHomeCatalog.regionKey) private var localRegion = RegionalHomeCatalog.automatic
     @AppStorage(RegionalHomeCatalog.variantKey) private var localVariant = RegionalHomeCatalog.automatic
-    private var variantID: String { session.isMobileAccount ? session.accountHome : localVariant }
-    private var overrideRegion: String {
-        session.isMobileAccount ? String(variantID.prefix { $0 != ":" }) : localRegion
-    }
+    private var variantID: String { session.accountHome ?? localVariant }
+    private var overrideRegion: String { session.accountHomeRegion ?? localRegion }
     @State private var deviceRegion = Locale.current.region?.identifier
 
     private var current: RegionalHomeDesign {
@@ -82,10 +80,8 @@ struct RegionalHomeIconPicker: View {
     @EnvironmentObject private var session: Session
     @AppStorage(RegionalHomeCatalog.regionKey) private var localRegion = RegionalHomeCatalog.automatic
     @AppStorage(RegionalHomeCatalog.variantKey) private var localVariant = RegionalHomeCatalog.automatic
-    private var variantID: String { session.isMobileAccount ? session.accountHome : localVariant }
-    private var overrideRegion: String {
-        session.isMobileAccount ? String(variantID.prefix { $0 != ":" }) : localRegion
-    }
+    private var variantID: String { session.accountHome ?? localVariant }
+    private var overrideRegion: String { session.accountHomeRegion ?? localRegion }
     @State private var deviceRegion = Locale.current.region?.identifier
     @State private var search = ""
     @State private var searchPresented = false

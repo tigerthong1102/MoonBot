@@ -254,8 +254,8 @@ struct ChatListView: View {
 
     private var regionalHomeTabImage: UIImage {
         let catalog = RegionalHomeCatalog.bundled
-        let variant = session.isMobileAccount ? session.accountHome : homeIconVariant
-        let region = session.isMobileAccount ? String(variant.prefix { $0 != ":" }) : homeIconRegion
+        let variant = session.accountHome ?? homeIconVariant
+        let region = session.accountHomeRegion ?? homeIconRegion
         return RegionalHomeIconRenderer.home(catalog.design(override: region, deviceRegion: deviceRegion,
                                                               variant: variant),
                                              dark: colorScheme == .dark)

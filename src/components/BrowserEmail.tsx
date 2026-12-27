@@ -1,0 +1,91 @@
+import { useRef } from "react";
+import { t } from "@/lib/i18n";
+import { fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
+import { readSessionState } from "@/lib/session";
+import { checkHuman } from "@/lib/account-human-check";
+import { AccountLoginForm, type AccountLogin } from "./AccountLoginForm";
+
+type WebAccount = { id: string; email?: string };
+type Approval = {
+  attempt: string; email: string; code: string; method: "password" | "confirm";
+  controller: AbortController; polling?: boolean; receipt?: { sessionId?: string };
+};
+
+export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): void }) {
+  const current = useRef<Approval | null>(null);
+  const verified = useRef<WebAccount | null>(null);
+  const widget = useRef<HTMLDivElement>(null);
+  const direct: AccountLogin = async input => {
+    const { action, attempt } = input;
+    if (action === "cancel") {
+      if (current.current?.attempt === attempt) {
+        current.current.controller.abort();
+        current.current = null;
+      }
+      return "cancelled";
+    }
+    if (action !== "confirm") {
+      current.current?.controller.abort();
+      current.current = { attempt, email: input.email!.trim().toLowerCase(), code: "",
+        method: action === "password" ? "password" : "confirm", controller: new AbortController() };
+    }
+    const flow = current.current;
+    if (!flow || flow.attempt !== attempt) return "deviceExpired";
+    const { signal } = flow.controller;
+    const post = (path: string, data: object) => serverFetch("/api/web/" + path, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+      redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+    });
+    if (action !== "confirm") {
+      const response = await post("start", { email: flow.email });
+      if (response.status === 429) return "signInLimited";
+      if (response.status !== 200 || response.redirected) return "verification";
+      const code = (await response.json())?.code;
+      if (typeof code !== "string" || !/^[A-F0-9]{10}$/.test(code)) return "verification";
+      flow.code = code;
+      if (action === "password") return "password";
+    }
+    const { code, email } = flow;
+    if (!flow.polling) {
+      const method = action === "email" ? "send-code" : flow.method;
+      const proof = method === "confirm" ? undefined : await checkHuman(widget.current!, signal, t("native.accountChat.sign"));
+      signal.throwIfAborted();
+      const result = await post("approve", { code, method, proof, value: input.value, factor: input.factor,
+        language: document.documentElement.lang.startsWith("vi") ? "vi" : "en" }).catch(() => null);
+      if (result?.status === 410) return "deviceExpired";
+      if (result?.status === 429) return "signInLimited";
+      if (result?.status === 401 || result?.status === 400)
+        return method === "password" && !input.factor ? "credentials" : "code";
+      if (result && result.status !== 200 && result.status < 500) return "verification";
+      const data = result?.status === 200 ? await result.json().catch(() => null) : null;
+      if (method === "send-code") return data?.sent === true ? "email" : "uncertain";
+      if (data?.factor === true) return "factor";
+      if (data && data.approved !== true) return "verification";
+      flow.polling = true;
+    }
+    // Keep the receipt if a later read failed. Don't consume the approved grant twice.
+    if (!flow.receipt) {
+      const response = await post("poll", { code }).catch(() => null);
+      if (response && [400, 401, 410].includes(response.status)) return "deviceExpired";
+      if (!response || response.status !== 200 || response.redirected) return "pending";
+      const result = await response.json().catch(() => null);
+      if (result?.ok !== true || (result.sessionId !== undefined &&
+          (typeof result.sessionId !== "string" || !result.sessionId))) return "deviceExpired";
+      flow.receipt = {sessionId: result.sessionId};
+    }
+    signal.throwIfAborted();
+    const session = await readSessionState(fetchApprovedBrowserSession, true);
+    if (session.kind === "unreachable") return "pending";
+    const expected = flow.receipt.sessionId;
+    if (session.kind !== "session" || session.personalBotControls ||
+        (expected && session.id !== expected) ||
+        ((!expected || session.email?.trim()) && session.email?.trim().toLowerCase() !== email)) return "deviceExpired";
+    if (current.current !== flow) return "cancelled";
+    verified.current = { id: session.id, email: session.email?.trim() || undefined };
+    return "ok";
+  };
+  return <div className="web-email-signin">
+    <AccountLoginForm direct={direct} inline complete={() => { if (verified.current) onSignedIn(verified.current); }} />
+    <div ref={widget} />
+  </div>;
+}

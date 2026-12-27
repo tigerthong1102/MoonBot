@@ -6,6 +6,7 @@ import { setLocale, t } from "@/lib/i18n";
 import { bindBrowserSession, enterGuestMode } from "@/lib/relay-server";
 import { GuestChat } from "./GuestChat";
 
+vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
 vi.mock("@/lib/relay-server", async load => ({ ...await load<object>(), bindBrowserSession: vi.fn() }));
 vi.mock("./BrowserProfileMenu", () => ({ default: () => null }));
 vi.mock("./BrowserDownloads", () => ({ BrowserDownloads: () => null }));
@@ -16,7 +17,7 @@ const session = {
   expiresAt: Date.now() + 60000, environmentId: "fixture", scopes: ["client"],
 };
 const address = "person@example.test";
-const start = "/api/web/start", poll = "/api/web/poll", probe = "/api/auth/session";
+const start = "/api/web/start", approve = "/api/web/approve", poll = "/api/web/poll", probe = "/api/auth/session";
 let root: ReturnType<typeof createRoot>;
 
 afterEach(() => {
@@ -35,6 +36,7 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
     if (path === "/api/web/featured-model") return Response.json({});
     paths.push(path);
     if (path === start) return Response.json({code: "ABCDE00000"});
+    if (path === approve) return Response.json({ approved:true });
     if (path === poll) {
       if (firstPending) {
         firstPending = false;
@@ -57,12 +59,12 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
     input.dispatchEvent(new Event("input", { bubbles:true }));
   });
   await act(async () => host.querySelector("form")!.requestSubmit());
-  const signIn = () => act(async () => {
-    const button = Array.from(host.querySelectorAll("dialog button"))
-      .find(b => b.textContent === t("personalInbox.signIn"));
-    expect(button).toBeDefined();
-    (button as HTMLButtonElement).click();
-  });
+  expect(paths).toEqual([]);
+  expect(host.textContent).not.toContain(t("native.accountChat.deviceMatch"));
+  const password = Array.from(host.querySelectorAll("button")).find(b => b.textContent === t("native.accountChat.passwordLabel"))!;
+  await act(async () => password.click());
+  host.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test only";
+  const signIn = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
   return { host, signIn, paths };
 }
 
@@ -71,13 +73,13 @@ it("retries the session read after approval without using the device code twice"
     .mockReturnValueOnce(Response.json({...session, email:address}));
   const { host, signIn, paths } = await startSignIn(read, true);
   await signIn();
-  expect(paths).toEqual([start, poll]);
+  expect(paths).toEqual([start, approve, poll]);
   expect(bindBrowserSession).not.toHaveBeenCalled();
   await signIn();
   expect(host.querySelector('[role="alert"]')).toBeTruthy();
   expect(bindBrowserSession).not.toHaveBeenCalled();
   await signIn();
-  expect(paths).toEqual([start, poll, poll, probe, probe]);
+  expect(paths).toEqual([start, approve, poll, poll, probe, probe]);
   expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
   expect(host.querySelector("dialog")?.textContent).toContain(address);
 });
@@ -110,7 +112,7 @@ it("ignores a session read completed after the sign-in dialog was dismissed", as
   const pending = new Promise<Response>(resolve => { finish = resolve; });
   const {host, signIn, paths} = await startSignIn(() => pending);
   await signIn();
-  expect(paths).toEqual([start, poll, probe]);
+  expect(paths).toEqual([start, approve, poll, probe]);
   act(() => host.querySelector<HTMLButtonElement>('dialog button[aria-label]')!.click());
   expect(host.querySelector("dialog")).toBeNull();
   await act(async () => finish(Response.json({...session, email:address})));

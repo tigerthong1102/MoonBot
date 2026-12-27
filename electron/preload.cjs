@@ -211,6 +211,8 @@ const bridge = {
   platform: process.platform,
   ...(personalAccountEnabled ? {
     personalAccount: {
+      direct: sharedAccountEnabled && process.argv.includes("--startupbot-direct-account")
+        ? input => ipcRenderer.invoke("personal-account:direct", input) : undefined,
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
       friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,

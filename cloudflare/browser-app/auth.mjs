@@ -1,6 +1,7 @@
 import {REVIEW_PATH, validReview} from "../../shared/workspace-review.ts";
 import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
 import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
+import {approveEmail} from "./email-approval.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
 import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
 import {provider as getProvider} from "./providers.mjs";
@@ -105,7 +106,7 @@ export async function authorize(request, env, dispatch) {
     const {user} = await res.json();
     return user?.emailVerified === true && typeof user.id === "string" && user.id && user.email ? user : null;
   }
-  if (post && (path === "/api/web/start" || path === "/api/web/poll")) {
+  if (post && (path === "/api/web/start" || path === "/api/web/poll" || path === "/api/web/approve")) {
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429, "Try again later");
     const data = await readBody(request);
     if (path.endsWith("/start")) {
@@ -119,6 +120,7 @@ export async function authorize(request, env, dispatch) {
     }
     const pending = await vaultForRequest.get(login);
     if (!pending || pending.code !== data?.code) return fail(410, "Start again");
+    if (path === "/api/web/approve") return approveEmail(account, pending, data, json, fail);
     const response = await account("/v1/device/poll",{code:pending.code,secret:pending.secret},null,{"idempotency-key":pending.retry});
     if (response.status === 202) return json({pending:true},202);
     const token = response.headers.get("set-auth-token");

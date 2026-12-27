@@ -1,10 +1,10 @@
 // The native app owns all credential fields. This page serves only the issuer's
 // Turnstile widget. No credentials, session tokens or device grants enter it.
-export function mobileCheck(key: string): Response {
+export function mobileCheck(key: string, web = false): Response {
   const nonce = crypto.randomUUID().replaceAll("-", "");
   const host = "https://challenges.cloudflare.com";
   const policy = [
-    "default-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+    "default-src 'none'", "base-uri 'none'", "form-action 'none'", web ? "frame-ancestors https://app.startupbot.ai" : "frame-ancestors 'none'",
     `style-src 'nonce-${nonce}'`, `script-src 'nonce-${nonce}' ${host}`,
     `frame-src ${host}`, `connect-src ${host}`,
   ].join("; ");
@@ -17,7 +17,7 @@ function ready() {
   window.turnstile.render("#check", {
     sitekey: ${JSON.stringify(key)}, action: "account", size: "flexible",
     "response-field": false, "refresh-expired": "auto",
-    callback: value => { window.accountCheck = value; },
+    callback: value => { ${web ? 'window.parent.postMessage({accountCheck:value}, "https://app.startupbot.ai");' : "window.accountCheck = value;"} },
     "expired-callback": () => { window.accountCheck = ""; },
     "error-callback": () => { window.accountCheck = ""; }
   });
@@ -28,6 +28,6 @@ function ready() {
   return new Response(html, { headers: {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
     "Content-Security-Policy": policy, "Referrer-Policy": "no-referrer",
-    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff", ...(web ? {} : { "X-Frame-Options": "DENY" }),
   } });
 }

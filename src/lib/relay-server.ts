@@ -92,7 +92,7 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
     const invitation = browserSession && url.pathname === "/api/web/friend-invites" &&
       ["GET", "POST"].includes(init?.method ?? (input instanceof Request ? input.method : "GET"));
     if (url.origin === location.origin && url.pathname.startsWith("/api/") && !invitation &&
-        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
+        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/approve", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
       return Response.json({ error: "Sign in to continue" }, { status: 428 });
     }
   }

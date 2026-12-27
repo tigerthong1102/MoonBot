@@ -1,3 +1,4 @@
+import { desktopEmailLogin } from "./desktop-email-login.mjs";
 import { randomUUID } from "node:crypto";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { cleanEmail } from "./cloud-signin.mjs";
@@ -54,9 +55,10 @@ export function sharedAccount(issuer, partition) {
     return matches ? "ok" : "invalid";
   }
 
-  async function device(raw, code) {
+  async function device(raw, code, internal = false) {
     const email = cleanEmail(raw);
     if (!email || (code !== undefined && (!pending || pending.email !== email || pending.code !== code))) return "invalid";
+    if (code !== undefined && !!pending.direct !== internal) return "invalid";
     if (busy) return "limited";
     busy = true;
     try {
@@ -82,10 +84,10 @@ export function sharedAccount(issuer, partition) {
       if (code === undefined) {
         const grant = await response.json();
         if (!validDeviceGrant(grant)) return "unavailable";
-        pending = { code: grant.code, secret: grant.secret, email, key: randomUUID() };
-        return { code: grant.code };
+        pending = { code: grant.code, secret: grant.secret, email, key: randomUUID(), direct: internal };
+        return internal ? grant : { code: grant.code };
       }
-      pending = { code, email, issued: true };
+      pending = { code, email, issued: true, direct: internal };
       return await verifySession();
     } catch {
       return "unavailable";
@@ -171,5 +173,9 @@ export function sharedAccount(issuer, partition) {
     return { status:response.status, data:await response.json() };
   }
 
-  return { profile, auth, signOut, device, browserURL, discovery, inviteFriend, friendCode, zaloShop };
+  const direct = desktopEmailLogin(origin, {
+    begin: email => device(email, undefined, true),
+    exchange: (email, code) => device(email, code, true),
+  });
+  return { direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop };
 }

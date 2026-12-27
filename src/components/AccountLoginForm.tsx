@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from "react";
+import { decimalDigits } from "@/lib/decimal-digits";
+import { t, isolateLtr } from "@/lib/i18n";
+import type { LocaleKey } from "@/locales";
+import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
+
+type Account = NonNullable<NonNullable<Window["ogb"]>["personalAccount"]>;
+export type AccountLogin = NonNullable<Account["direct"]>;
+type Stage = "address" | "method" | "email" | "password" | "factor" | "pending";
+
+export function AccountLoginForm({ direct, complete, inline = false }: {
+  direct: AccountLogin; complete(): void; inline?: boolean;
+}) {
+  const [stage, setStage] = useState<Stage>("address");
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<LocaleKey | null>(null);
+  const [cooldown, setCooldown] = useState(false);
+  const current = useRef<string | null>(null);
+  const running = useRef(false);
+  const credential = useRef("");
+  const field = useRef<HTMLInputElement>(null);
+  const email = address.trim();
+  const cancel = useRef(direct);
+  cancel.current = direct;
+  function reset() {
+    const attempt = current.current;
+    current.current = null;
+    credential.current = "";
+    if (attempt) void cancel.current({ action: "cancel", attempt }).catch(() => {});
+  }
+  useEffect(() => () => reset(), []);
+  useEffect(() => {
+    if (!cooldown) return;
+    const id = setTimeout(() => setCooldown(false), 60_000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+  async function submit(method?: "password" | "email") {
+    if (running.current) return;
+    setError(null);
+    if (stage === "address") {
+      setAddress(email);
+      setStage("method");
+      return;
+    }
+    if (method) {
+      reset();
+      current.current = crypto.randomUUID();
+    }
+    const attempt = current.current;
+    if (!attempt) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      const text = field.current?.value ?? "";
+      if (!method && (stage === "email" || stage === "password")) credential.current = text;
+      const result = await direct(method ? { action: method, attempt, email } : {
+        action: "confirm", attempt, value: credential.current, factor: stage === "factor" ? text.trim() : undefined,
+      });
+      if (current.current !== attempt) return;
+      if (result !== "factor" && stage !== "factor") credential.current = "";
+      switch (result) {
+        case "ok":
+          credential.current = "";
+          current.current = null;
+          complete();
+          break;
+        case "password": case "factor": setStage(result); break;
+        case "uncertain": case "email":
+          setCooldown(true);
+          setStage("email");
+          if (result === "uncertain") setError("native.accountChat.deliveryUnconfirmed");
+          break;
+        case "pending":
+          credential.current = "";
+          setStage("pending");
+          setError("settings.account.connectionFailed");
+          break;
+        case "cancelled": case "deviceExpired":
+          reset();
+          setStage("address");
+          setError("native.accountChat.deviceExpired");
+          break;
+        default:
+          if (field.current && (result === "code" || result === "credentials")) field.current.value = "";
+          setError(`native.accountChat.${result}`);
+      }
+    } catch {
+      if (current.current === attempt) setError("settings.account.connectionFailed");
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  const code = stage === "email", password = stage === "password";
+  return <form className="grid w-full min-w-0 gap-3 text-sm" onSubmit={event => {
+    event.preventDefault();
+    if (stage !== "method") void submit();
+  }}>
+    {stage === "address" ? <label className="grid gap-2">
+      {t(inline ? "onboarding.meet.emailSignup" : "personalInbox.yourEmail")}
+      <input className={FIELD} autoFocus={!inline} type="email" name="email" dir="ltr" maxLength={254}
+        autoComplete="email" required value={address} onChange={event => { setAddress(event.target.value); setError(null); }} />
+    </label> : <div className="flex flex-wrap items-center justify-between gap-2">
+      <bdi className="min-w-0 [overflow-wrap:anywhere]">{email}</bdi>
+      <button type="button" disabled={busy} className={LINK} onClick={() => {
+        reset(); setError(null); setStage("address");
+      }}>{t("native.accountChat.change")}</button>
+    </div>}
+    {stage === "method" ? <>
+      <button type="button" className={PRIMARY_WIDE} data-primary="" disabled={busy || cooldown}
+        onClick={() => void submit("email")}>{t(cooldown ? "personalInbox.resendWait" : "native.accountChat.loginButton")}</button>
+      <button type="button" className="ui-button" disabled={busy}
+        onClick={() => void submit("password")}>{t("native.accountChat.passwordLabel")}</button>
+    </> : <>
+      {(code || password || stage === "factor") && <label key={stage} className="grid min-w-0 gap-2">
+        {code ? t("cloudBuy.signIn.codeLabel", { email: isolateLtr(email) })
+          : t(password ? "native.accountChat.passwordLabel" : "native.accountChat.factorLabel")}
+        <input ref={field} className={FIELD} required autoFocus dir="ltr" readOnly={busy}
+          name={code ? "otp" : stage} type={code ? "text" : "password"} autoComplete={password ? "current-password" : "one-time-code"}
+          inputMode={code ? "numeric" : undefined} pattern={code ? "[0-9]{8}" : undefined}
+          maxLength={code ? undefined : 128} onInput={event => {
+            if (code) event.currentTarget.value = decimalDigits(event.currentTarget.value, 8);
+            setError(null);
+          }} />
+      </label>}
+      {code && <p className="text-[13px] leading-5 text-ink-secondary">{t("personalInbox.codeHelp")}</p>}
+      <button type="submit" data-primary="" className={PRIMARY_WIDE} disabled={busy || (stage === "address" && !email)}>
+        {t(stage === "address" ? "native.accountChat.deviceLogin" : stage === "pending" ? "common.tryAgain" : "native.accountChat.sign")}
+      </button>
+      {code && <button type="button" className={LINK} disabled={busy || cooldown} onClick={() => void submit("email")}>
+        {t(cooldown ? "personalInbox.resendWait" : "cloudBuy.signIn.resend")}
+      </button>}
+    </>}
+    {busy && <p role="status">{t("native.accountChat.waiting")}</p>}
+    {error && <p role="alert" className="text-danger">{t(error)}</p>}
+  </form>;
+}

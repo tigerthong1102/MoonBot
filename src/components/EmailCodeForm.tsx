@@ -5,14 +5,25 @@ import type { LocaleKey } from "@/locales";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
 type Result = "ok" | "invalid" | "limited" | "unavailable";
-export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = false, browser, browserOnly = false }: {
+import { AccountLoginForm, type AccountLogin } from "./AccountLoginForm";
+
+type EmailProps = {
+  direct?: AccountLogin;
   browser?: NonNullable<NonNullable<Window["ogb"]>["personalAccount"]>["browser"];
   inlineSignup?: boolean;
   browserOnly?: boolean;
   sendCode(email: string): Promise<Result>;
   verifyCode(email: string, code: string): Promise<Result>;
   complete(): void;
-}) {
+};
+
+export function EmailCodeForm(props: EmailProps) {
+  return props.direct
+    ? <AccountLoginForm direct={props.direct} inline={props.inlineSignup} complete={props.complete} />
+    : <LegacyEmailForm {...props} />;
+}
+
+function LegacyEmailForm({ sendCode, verifyCode, complete, inlineSignup = false, browser, browserOnly = false }: EmailProps) {
   const emailId = useId();
   const codeHelpId = useId();
   const codeField = useRef<HTMLInputElement>(null);

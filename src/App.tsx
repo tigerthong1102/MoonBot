@@ -62,6 +62,7 @@ import { newChatBot } from "@/state/new-chat";
 import { useTeamPresence } from "@/state/team-presence";
 import { closeInbox, inboxVersion, useInboxLoader, useInboxPanel, useInboxReady } from "@/state/inbox";
 import { PlacesRail } from "@/components/PlacesRail";
+import { AccountIconsProvider } from "@/lib/account-icons";
 import { ArticleAlerts } from "@/components/ArticleAlerts";
 import { RailFootRelay } from "@/components/RailFoot";
 import { NewLocalFromMenu } from "@/components/PlaceAddSheet";
@@ -684,7 +685,7 @@ function Application() {
         <AppLoadSignal />
         <ServerPrivacy />
         <ThreadRefsProvider>
-          <Shell viewer={viewer} />
+          <AccountIconsProvider><Shell viewer={viewer} /></AccountIconsProvider>
         </ThreadRefsProvider>
         <LazyWelcomeGate viewer={viewer} />
         <LazyMausBotWelcome viewer={viewer} />

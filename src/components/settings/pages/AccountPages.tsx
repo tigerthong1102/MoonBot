@@ -13,6 +13,7 @@ import { InertRow, useSwitchToComputer } from "../inert";
 import { PlaceBadge, YouAvatar } from "../SettingsNav";
 import { SignOutConfirm } from "../SignOutConfirm";
 import { CloudAccountSettings } from "../../CloudAccountSettings";
+import { AccountAppearance } from "../../AccountAppearance";
 import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
@@ -88,6 +89,8 @@ export function AccountPage() {
       </SettingRow></SettingsRows></SettingsGroup>
     )}
     {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? <BrowserTwin/> : aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
+    {((personal?.browser && summary.email) || (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" &&
+      session?.kind === "session" && session.email)) && <AccountAppearance />}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
       <SettingsRows><SettingRow title={summary.username ?? summary.email ?? t("cloudBuy.signIn.email")}
         subtitle={summary.username ? summary.email : undefined} leading={<YouAvatar size={32} />}>

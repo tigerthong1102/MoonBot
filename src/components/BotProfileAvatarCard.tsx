@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { useAccountIcons } from "@/lib/account-icons";
 import { useState } from "react";
 import { BrowserMediaDialog } from "./BrowserMedia";
 import { AnimalGallery } from "./AnimalGallery";
@@ -36,9 +37,21 @@ export function BotProfileAvatarCard({
   mascotMotion: { kind: Exclude<MausMotion, "none">; nonce: number } | null;
   onPatch: (patch: AvatarPatch) => void;
 }) {
+  const sync = useAccountIcons();
+  const syncedChief = bot.chiefOfStaff === true && !!sync?.icons;
   const [media,showMedia]=useState(false);
   const { fileRef, crop, uploading, generating, busy, error, upload, removeImage, generate } = useAvatarImage(bot, onPatch);
 
+  if (syncedChief && sync?.icons) {
+    return <div className="min-w-0 rounded-xl border border-hairline/40 p-3">
+      <BotAvatar bot={bot} size={88} animated={false} />
+      <button type="button" className="ui-button" disabled={sync.busy}
+        onClick={() => void sync.choose("mascot", "")}>{t("botIdentity.resetMascot")}</button>
+      <AnimalGallery selected={sync.icons.mascot || bot.mascotBody} disabled={sync.busy}
+        onSelect={id => void sync.choose("mascot", id)} />
+      {sync.failed && <p role="alert">{t("settings.account.connectionFailed")}</p>}
+    </div>;
+  }
   return (
     <div className="overflow-hidden rounded-xl border border-hairline/40 bg-card">
       <div className="flex items-center justify-between border-b border-hairline/40 px-3 py-2.5">

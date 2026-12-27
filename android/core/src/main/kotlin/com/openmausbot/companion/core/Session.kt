@@ -1330,6 +1330,20 @@ class Session(
         return { _connection.value?.id == connectionId && origin === mobileClient(connectionId) }
     }
 
+    suspend fun accountAppearance(connectionId: String, epoch: Long,
+                                  snapshot: CompanionClient.AccountAppearance? = null,
+                                  field: String = "", value: String = ""): CompanionClient.AccountAppearance {
+        val origin = checkNotNull(mobileClient(connectionId))
+        fun checkCurrent() {
+            check(origin === mobileClient(connectionId) && _clientEpoch.value == epoch && _status.value == Status.Live)
+        }
+        checkCurrent()
+        val result = origin.accountAppearance(snapshot, field, value)
+        checkCurrent()
+        check(snapshot == null || snapshot.owner == result.owner)
+        return result
+    }
+
     private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {
         it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     }

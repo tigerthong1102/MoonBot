@@ -92,7 +92,9 @@ internal class HomePreferences(
 
     @Composable fun selected(): House? {
         val device = deviceRegion()
-        return catalog?.select(region.ifBlank { device }, style, seed)
+        val synced = LocalAccountIcons.current?.home
+        val code = synced?.substringBefore(":") ?: region
+        return catalog?.select(code.ifBlank { device }, synced ?: style, seed)
     }
 }
 
@@ -152,6 +154,17 @@ private fun HouseOption(label: String, house: House, selected: Boolean, onClick:
 @Composable
 internal fun HomeIconSettings(prefs: HomePreferences) {
     val catalog = prefs.catalog ?: return
+    val icons = LocalAccountIcons.current
+    val region = icons?.home?.substringBefore(":") ?: prefs.region
+    val style = icons?.home ?: prefs.style
+    fun choose(code: String, variant: String = "") {
+        if (icons == null) prefs.choose(code, variant)
+        else icons.choose("home", when {
+            variant.isNotEmpty() -> variant
+            code.isEmpty() -> ""
+            else -> catalog.select(code, "", prefs.seed).id
+        })
+    }
     val selected = prefs.selected() ?: return
     val locale = LocalConfiguration.current.locales[0]
     val description = if (selected.region == "001") {
@@ -160,8 +173,8 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
         val name = Locale.Builder().setRegion(selected.region).build().getDisplayCountry(locale)
         name + " · " + selected.name
     }
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = description }) {
+    var open by remember(icons) { mutableStateOf(false) }
+    TextButton(enabled = icons == null || icons.snapshot != null, onClick = { open = true }, modifier = Modifier.semantics { stateDescription = description }) {
         HouseIcon(selected)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.hub_home_icon))
@@ -180,29 +193,29 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
         text = {
             LazyColumn(Modifier.selectableGroup()) {
                 item {
-                    Text(stringResource(R.string.hub_home_local))
+                    if (icons == null) Text(stringResource(R.string.hub_home_local))
                     if (selected.region != "001") {
                         Text(stringResource(R.string.hub_home_style), style = MaterialTheme.typography.titleSmall)
                         Column(Modifier.selectableGroup()) {
                             HouseOption(stringResource(R.string.hub_home_auto_style),
-                                catalog.select(selected.region, "", prefs.seed), prefs.style != selected.id) { prefs.choose(prefs.region) }
+                                catalog.select(selected.region, "", prefs.seed), style != selected.id) { choose(region) }
                             catalog.regions.getValue(selected.region).forEach { house ->
-                                HouseOption(house.name, house, prefs.style == house.id) { prefs.choose(prefs.region, house.id) }
+                                HouseOption(house.name, house, style == house.id) { choose(region, house.id) }
                             }
                         }
                     }
                     OutlinedTextField(query, { query = it }, singleLine = true,
                         label = { Text(stringResource(R.string.hub_home_region)) })
                     HouseOption(stringResource(R.string.share_automatic), catalog.select(device, "", prefs.seed),
-                        prefs.region.isEmpty()) { prefs.choose("") }
+                        region.isEmpty()) { choose("") }
                     HouseOption(stringResource(R.string.hub_home_neutral), catalog.select("001", "", prefs.seed),
-                        prefs.region == "001") { prefs.choose("001") }
+                        region == "001") { choose("001") }
                 }
                 items(options.filter { (code, name) ->
                     code.contains(query.trim(), true) || name.contains(query.trim(), true)
                 }, key = { it.first }) { (code, name) ->
-                    HouseOption(name, catalog.select(code, "", prefs.seed), prefs.region == code) {
-                        prefs.choose(code)
+                    HouseOption(name, catalog.select(code, "", prefs.seed), region == code) {
+                        choose(code)
                         query = ""
                     }
                 }

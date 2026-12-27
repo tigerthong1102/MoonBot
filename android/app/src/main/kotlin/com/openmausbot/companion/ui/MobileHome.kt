@@ -129,7 +129,8 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
             }
             HubButton(active == HubTab.AGENTS, null, { select(HubTab.AGENTS) }) {
                 if (chief != null) {
-                    BotAvatar(chief, 28.dp, animated = false)
+                    BotAvatar(chief.copy(avatarUrl = null, avatarCrop = com.openmausbot.companion.core.AvatarCrop.MASCOT),
+                        28.dp, animated = false)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text("AI Agents", fontWeight = FontWeight.SemiBold)

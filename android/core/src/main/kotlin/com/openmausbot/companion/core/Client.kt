@@ -1397,6 +1397,27 @@ class CompanionClient(
             get() = (stories ?: (0..4).flatMap { listOfNotNull(news.getOrNull(it), blog.getOrNull(it)) }).take(5)
     }
 
+    @Serializable
+    data class AccountAppearance(
+        val owner: String, val home: String, val mascot: String,
+        val homeRevision: String, val mascotRevision: String
+    )
+
+    suspend fun accountAppearance(snapshot: AccountAppearance?, field: String, value: String): AccountAppearance {
+        val body = buildJsonObject {
+            if (snapshot == null) put("action", "appearance.read")
+            else {
+                require(field == "home" || field == "mascot")
+                put("action", "appearance.save")
+                put("owner", snapshot.owner)
+                put("field", field)
+                put("value", value)
+                put("revision", if (field == "home") snapshot.homeRevision else snapshot.mascotRevision)
+            }
+        }
+        return send(makeRequest("POST", "/api/discovery", body = body))
+    }
+
     suspend fun updates(language: String): Updates {
         val body = buildJsonObject {
             put("action", "read")

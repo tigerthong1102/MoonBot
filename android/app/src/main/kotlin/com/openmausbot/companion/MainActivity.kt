@@ -39,7 +39,7 @@ import com.openmausbot.companion.ui.ChatDraftHolder
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
 import com.openmausbot.companion.ui.ResumeInboxTransfers
-import com.openmausbot.companion.ui.ReadingProvider
+import com.openmausbot.companion.ui.AccountReadingProvider
 import com.openmausbot.companion.ui.AppearanceProvider
 import com.openmausbot.companion.ui.CompanionTheme
 import com.openmausbot.companion.ui.appearanceDarkTheme
@@ -215,7 +215,7 @@ class MainActivity : ComponentActivity() {
                     ResumeInboxTransfers()
                     val pendingTarget by notificationNavigation.pending.collectAsState()
                     CompositionLocalProvider(LocalCompanion provides environment) {
-                        ReadingProvider {
+                        AccountReadingProvider {
                             inboxDestination.value?.let { origin ->
                                 key(origin) {
                                     val close = { inboxDestination.value = null }

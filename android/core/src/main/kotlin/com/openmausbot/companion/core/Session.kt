@@ -2364,8 +2364,8 @@ class Session(
         if (epoch != clientEpoch.value || connection.value?.isMobileAccount != false ||
             state.value.pendingQueued[bot.threadId].orEmpty().none { it.queueId == queueId }) return
         perform {
-            if (!it.steerQueued(queueId, bot.id, bot.threadId) && epoch == clientEpoch.value &&
-                state.value.pendingQueued[bot.threadId].orEmpty().any { item -> item.queueId == queueId }) {
+            // The server temporarily removes the queue while it attempts delivery.
+            if (!it.steerQueued(queueId, bot.id, bot.threadId) && epoch == clientEpoch.value) {
                 actionError = queuedNotice
             }
         }

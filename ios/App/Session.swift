@@ -2329,8 +2329,8 @@ final class Session: ObservableObject {
               state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true else { return }
         await perform { client in
             let steered = try await client.steerQueued(send.queueId, botId: bot.id, threadId: bot.threadId)
-            if !steered, revision == self.clientRevision,
-               self.state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true {
+            // The queue may still be absent until the server's restoration event arrives.
+            if !steered, revision == self.clientRevision {
                 self.actionError = AppLanguage.message("Steer") + " · " + AppLanguage.message("Queued")
             }
         }

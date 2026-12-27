@@ -2378,20 +2378,31 @@ class SessionTest {
 
     @Test
     fun emptyPlanOnlyFleetIsInstalledWhileWaitingForStreamGreeting() = runTest {
-        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
-            id = "account", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
-        )
-        val session = session(
-            connectionStore = FakeConnectionStore(mobile),
-            tokenStore = FakeTokenStore().apply { saved[mobile.id] = "sb_mobile_fixture" },
-            events = { _, _ -> flow { awaitCancellation() } },
-            hydrate = { Fleet(emptyList(), emptyList(), planOnly = true) },
-        )
-        session.awaitRestored()
-        session.connect()
-        advanceTimeBy(2_001)
-        runCurrent()
-        assertTrue(session.state.value.planOnly)
+        MockWebServer().use { server ->
+            server.start()
+            val environment = "startupbot-mobile:fixture"
+            val mobile = requireNotNull(Connection.parse(server.url("/").toString())).copy(
+                id = "account", serverEnvironmentId = environment,
+            )
+            server.enqueue(MockResponse().setBody("""{"environmentId":"$environment","label":"QA"}"""))
+            server.enqueue(MockResponse().setResponseCode(404))
+            val opened = CompletableDeferred<Unit>()
+            val session = session(
+                connectionStore = FakeConnectionStore(mobile),
+                tokenStore = FakeTokenStore().apply { saved[mobile.id] = "sb_mobile_fixture" },
+                events = { _, _ -> flow { opened.complete(Unit); awaitCancellation() } },
+                hydrate = { Fleet(emptyList(), emptyList(), planOnly = true) },
+            )
+            session.awaitRestored()
+            session.connect()
+            opened.await()
+            assertEquals("/.well-known/openmausbot/environment", server.takeRequest().path)
+            assertFalse(session.state.value.planOnly)
+            advanceTimeBy(2_001)
+            runCurrent()
+            assertTrue(session.state.value.planOnly)
+            session.disconnect()
+        }
     }
 
     @Test

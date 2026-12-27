@@ -9,8 +9,9 @@ export function checkHuman(host: HTMLElement, signal: AbortSignal, title: string
     frame.title = title;
     frame.src = issuer + "/account/web-check";
     frame.referrerPolicy = "no-referrer";
-    frame.className = "w-full h-24 border-0";
-    const timer = setTimeout(stop, 90_000);
+    frame.hidden = true;
+    frame.tabIndex = -1;
+    const timer = setTimeout(stop, 25_000);
     function remove() {
       clearTimeout(timer);
       signal.removeEventListener("abort", stop);
@@ -20,6 +21,7 @@ export function checkHuman(host: HTMLElement, signal: AbortSignal, title: string
     function stop() { remove(); reject(new Error("verification")); }
     function receive(event: MessageEvent) {
       if (!frame.contentWindow || event.source !== frame.contentWindow || event.origin !== issuer) return;
+      if (event.data?.accountCheckFailed === true) return stop();
       const proof = event.data?.accountCheck;
       if (typeof proof !== "string" || !/^[!-~]{1,2048}$/.test(proof)) return;
       remove();

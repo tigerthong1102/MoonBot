@@ -285,10 +285,20 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
 
     @ViewBuilder private var actions: some View {
         if checking {
-            AccountHumanCheck(answer: $answer, failed: $checkFailed)
-                .frame(height: 84)
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background {
+                    AccountHumanCheck(answer: $answer, failed: $checkFailed)
+                        .frame(width: 1, height: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .task {
+                    do { try await Task.sleep(for: .seconds(25)) } catch { return }
+                    if checking && answer.isEmpty { checkFailed = true }
+                }
                 .onChange(of: answer) { _, token in
-                    guard !token.isEmpty && !submitting else { return }
+                    guard checking && !checkFailed && !token.isEmpty && !submitting else { return }
                     checking = false
                     submitting = true
                 }

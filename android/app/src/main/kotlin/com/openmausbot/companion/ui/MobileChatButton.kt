@@ -334,11 +334,10 @@ internal fun MobileEmailLogin(
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
                     }
                 }
-                if (device != null && (!nativeSent || passwordMode) && account.confirmation == null) {
-                    if (account.failed) {
-                        TextButton(onClick = { account.resetCheck() }) { Text(stringResource(R.string.mobile_native_retry)) }
-                    } else if (account.answer.isEmpty()) {
-                        androidx.compose.runtime.key(account.attempt) { HumanCheck(account) }
+                account.pending?.let { result ->
+                    androidx.compose.runtime.key(result) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                        HumanCheck(result)
                     }
                 }
                 if (signingIn) {
@@ -374,8 +373,8 @@ internal fun MobileEmailLogin(
             val grant = device
             val canSubmit = when {
                 account.confirmation != null -> true
-                grant != null && !signingIn -> account.answer.isNotEmpty()
-                passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
+                grant != null && !signingIn -> true
+                passwordMode && account.password.length !in 1..128 -> false
                 account.needsFactor -> account.factor.isNotBlank()
                 passwordMode -> true
                 else -> code.trim().let { it.length == 8 && it.all { digit -> digit in '0'..'9' } }
@@ -394,24 +393,21 @@ internal fun MobileEmailLogin(
                         } else {
                             val login = NativeAccountLogin()
                             if (!signingIn) {
-                                val delivery = login.send(email.trim(), grant, account.answer)
+                                val delivery = login.send(email.trim(), grant, account.proof())
                                 if (delivery == NativeAccountLogin.Delivery.UNCONFIRMED) {
                                     error = context.getString(R.string.mobile_code_uncertain)
                                 }
                                 nativeSent = true
-                                account.resetCheck()
                                 return@launch
                             }
                             if (account.confirmation == null) {
                                 val next = login.confirm(email.trim(), grant, code.trim(), account.password, account.factor.trim(),
-                                    if (passwordMode) account.answer else null)
+                                    if (passwordMode) account.proof() else null)
                                 if (next == NativeAccountLogin.Challenge.AUTHENTICATOR) {
                                     account.needsFactor = true
-                                    account.resetCheck()
                                     return@launch
                                 }
                                 account.confirmation = next
-                                account.resetCheck()
                                 if (next == NativeAccountLogin.Challenge.APPROVED) {
                                     account.password = ""
                                     account.factor = ""

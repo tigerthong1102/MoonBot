@@ -15,7 +15,7 @@ vi.mock("electron", () => ({
       setWindowOpenHandler:vi.fn(), getURL:()=>this.url, executeJavaScript:vi.fn(async () => "fixture"),
     });
     isDestroyed() { return !!this.closed; }
-    show() {}
+    show = vi.fn();
     destroy() { this.closed = true; this.emit("closed"); }
     async loadURL(url) { this.url = url; }
   },
@@ -62,4 +62,29 @@ it("stops immediately on cancellation and ignores late widget results", async ()
   await expect(result).rejects.toThrow("verification");
   expect(windows[0].closed).toBe(true);
   expect(windows[0].webContents.executeJavaScript).not.toHaveBeenCalled();
+});
+
+it("never shows a sheet or treats a widget failure as a proof", async () => {
+  const pending = humanCheck({}, new AbortController().signal, "Sign in");
+  const child = windows[0];
+  child.webContents.executeJavaScript.mockResolvedValue(false);
+  expect(child.options.show).toBe(false);
+  expect(child.options.modal).toBeFalsy();
+  await expect(pending).rejects.toThrow("verification");
+  expect(child.show).not.toHaveBeenCalled();
+  expect(child.closed).toBe(true);
+  expect(child.options.webPreferences.session.clearStorageData).toHaveBeenCalledOnce();
+});
+
+it("closes a stalled background check after 25 seconds", async () => {
+  vi.useFakeTimers();
+  try {
+    const pending = humanCheck({}, new AbortController().signal, "Sign in");
+    const child = windows[0];
+    child.webContents.executeJavaScript.mockResolvedValue("");
+    const failed = expect(pending).rejects.toThrow("verification");
+    await vi.advanceTimersByTimeAsync(25000);
+    await failed;
+    expect(child.closed).toBe(true);
+  } finally { vi.useRealTimers(); }
 });

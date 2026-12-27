@@ -4,7 +4,7 @@ import { accountIssuer } from "./account-sign-in.mjs";
 
 const page = accountIssuer + "/account/mobile-check";
 
-// A disposable child hosts the issuer's human verification widget only.
+// A disposable background window hosts only the issuer's Invisible widget.
 // It receives no preload, email, device grant, password or account cookies.
 export function humanCheck(parent, signal, title) {
   signal.throwIfAborted();
@@ -19,8 +19,8 @@ export function humanCheck(parent, signal, title) {
     done({cancel:!allowed});
   });
   const child = new BrowserWindow({
-    parent,modal:true,show:false,width:400,height:176,title,autoHideMenuBar:true,
-    webPreferences:{session:isolated, sandbox:true, contextIsolation:true, nodeIntegration:false, devTools:false},
+    parent,show:false,focusable:false,skipTaskbar:true,title,autoHideMenuBar:true,
+    webPreferences:{session:isolated,backgroundThrottling:false,sandbox:true, contextIsolation:true, nodeIntegration:false, devTools:false},
   });
   const contents = child.webContents;
   contents.setWindowOpenHandler(() => ({action:"deny"}));
@@ -29,7 +29,7 @@ export function humanCheck(parent, signal, title) {
   return new Promise((resolve,reject) => {
     let done = false, timer;
     const cancel = () => finish();
-    const expiry = setTimeout(cancel,180000);
+    const expiry = setTimeout(cancel,25000);
     function finish(proof) {
       if (done) return;
       done = true;
@@ -45,8 +45,9 @@ export function humanCheck(parent, signal, title) {
       if (done) return;
       try {
         if (contents.getURL() !== page) return cancel();
-        const proof = await contents.executeJavaScript("typeof window.accountCheck === 'string' ? window.accountCheck : ''");
+        const proof = await contents.executeJavaScript("window.accountCheckFailed ? false : (window.accountCheck || '')");
         if (done || contents.getURL() !== page) return cancel();
+        if (typeof proof !== "string" || (proof && !/^[!-~]{1,2048}$/.test(proof))) return cancel();
         if (proof) return finish(proof);
         timer = setTimeout(read,500);
       } catch { cancel(); }
@@ -55,7 +56,6 @@ export function humanCheck(parent, signal, title) {
     child.once("closed",cancel);
     contents.once("render-process-gone",cancel);
     contents.on("page-title-updated",event => event.preventDefault());
-    child.show();
     child.loadURL(page).then(read,cancel);
   });
 }

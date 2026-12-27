@@ -27,8 +27,19 @@ final class RegionalHomeIconUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         if !search.isHittable { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        guard search.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            return XCTFail("Region search did not become interactive")
+        }
         search.tap()
-        search.typeText("Japan")
+        // iOS 26 can replace the navigation search field as the keyboard opens.
+        guard search.hasFocus || app.keyboards.firstMatch.waitForExistence(timeout: 5) || search.hasFocus else {
+            return XCTFail("Region search did not receive focus")
+        }
+        app.typeText("Japan")
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Japan"), object: search)
+        guard XCTWaiter.wait(for: [entered], timeout: 5) == .completed else {
+            return XCTFail("Japan was not entered in region search")
+        }
         let japan = app.buttons["home-region-JP"]
         XCTAssertTrue(japan.waitForExistence(timeout: 5))
         japan.tap()

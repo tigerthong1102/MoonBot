@@ -2,7 +2,7 @@ import {englishRequest,contactDeadline} from "./zalo-shop-consent.mjs";
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
-import {normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
+import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
 
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
@@ -86,7 +86,7 @@ function priceReply(text,en,raw){
   // Ignore size, SKU and format numbers such as “size 42”, “A4” and “SB27-M3”.
   const amounts=normalizeOrderText(raw.normalize("NFC").replace(/(?:^|\s)cỡ\s*[:#-]?\s*\d+(?:[.,]\d+)?\b/giu," "))
     .replace(/\b(?:size|ma|model|sku|kho)\s*[:#-]?\s*\d+(?:[.,]\d+)?\b/g," ");
-  const count=/\b\d+(?:[.,]\d+)?(?:kg|ky|g|gr|gam|gram|mg|ml|l|lit|m|cm|mm|met|cai|bo|pcs|hop|suat|ly|chai|goi|coc|cuon|ao|tui|chiec|doi)?\b|\b(?:mot|hai|ba|bon|sau|bay|tam|chin|muoi|tram|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/.test(amounts)||/(?:^|\s)năm\s/iu.test(raw);
+  const count=hasNumericQuantity(amounts)||/\b(?:mot|hai|ba|bon|sau|bay|tam|chin|muoi|tram|one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b/.test(amounts)||/(?:^|\s)năm\s/iu.test(raw);
   if(!count)
     return en?"What quantity do you need? The owner will confirm the price.":"Bạn cần số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.";
   return en?"The owner will review your request and send a quote. This is not an order confirmation.":

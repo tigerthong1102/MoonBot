@@ -40,6 +40,15 @@ describe("show_draft", () => {
     expect(store.rows[0]).toMatchObject({ role: "bot", kind: "text", text: "LinkedIn post\n\nWe shipped it.", draftBlock: { botId: "b1", title: "LinkedIn post", text: "We shipped it." } });
   });
 
+  it("checks the stored length after masking both the title and the text", () => {
+    const store = memoryStore();
+    for (const fields of [{ text: "x".repeat(99990) + " --token a" }, { text: "ok", title: "x".repeat(190) + " --token a" }]) {
+      expect(createAgentCard({ store, bot, threadId: "t1", input: { tool: "show_draft", ...fields } }))
+        .toMatchObject({ ok: false, status: 400 });
+    }
+    expect(store.rows).toHaveLength(0);
+  });
+
   it("refuses an empty or oversized draft and masks a secret", () => {
     const store = memoryStore();
     expect(createAgentCard({ store, bot, threadId: "t1", input: { tool: "show_draft", text: "  " } })).toMatchObject({ ok: false, status: 400 });
@@ -76,6 +85,19 @@ describe("saving a draft block", () => {
     }
     expect((await save("Merged", '"draft-42"')).status).toBe(200);
     expect(store.rows[0]!.draftBlock).toMatchObject({ text: "Merged", editedAt: 43 });
+  });
+
+  it("leaves the previous revision intact if masking expands a full draft beyond the limit", async () => {
+    const { store, route } = setup();
+    const before = structuredClone(store.rows);
+    const { context, sent } = request({ threadId: "t1", messageId: "m1", text: "x".repeat(99990) + " --token a" });
+    await route(context);
+    expect(sent.status).toBe(400);
+    expect(store.rows).toEqual(before);
+    const valid = request({ threadId: "t1", messageId: "m1", text: "x".repeat(100000) });
+    valid.context.req.headers = { "if-match": '"draft-0"' };
+    await route(valid.context);
+    expect(valid.sent.status).toBe(200);
   });
 
   it("accepts the last safe revision once and refuses overflow before writing", async () => {

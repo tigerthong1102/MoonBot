@@ -197,7 +197,8 @@ struct MobileChiefAvatarSection: View {
                     }
                 }
 
-                if preferences.choice(for: identity) != nil && session.iconSync.snapshot?.mascot != "" {
+                if preferences.choice(for: identity) != nil &&
+                    (session.iconSync.snapshot?.mascotRevision.isEmpty != false || session.iconSync.snapshot?.mascot != "") {
                     Button("Default") {
                         guard session.status == .live, session.chiefAvatarIdentity(for: bot) == identity else { return }
                         session.saveIcon(home: false, value: "")

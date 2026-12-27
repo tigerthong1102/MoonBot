@@ -140,3 +140,24 @@ it("rechecks a delayed approval exactly once after a lost web response",async ()
   expect(paths).toEqual([start,approve,poll,poll,probe]);
   expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
 });
+
+it("keeps both Ken icons on the account choice when the signed-in setup dialog closes", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const { animalArt } = await import("../../shared/bot-body");
+  let mascot: "animal-dog" | "animal-cat" = "animal-dog";
+  const discovery = vi.fn(async () => ({owner:"one",home:"",homeRevision:"",mascot,mascotRevision:mascot}));
+  vi.stubGlobal("ogb", { personalAccount: {discovery} });
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  history.replaceState(null, "", "/sign-in");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account:{id:"session-a",email:address} })));
+  const selected = () => Array.from(host.querySelectorAll('[data-web-guest] img[width="42"], [data-web-guest] img[width="28"]'))
+    .map(image => image.getAttribute("src"));
+  expect(selected()).toEqual([animalArt("animal-dog").src, animalArt("animal-dog").src]);
+  act(() => host.querySelector<HTMLButtonElement>('dialog button[aria-label]')!.click());
+  expect(host.querySelector("dialog")).toBeNull();
+  mascot = "animal-cat";
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(selected()).toEqual([animalArt("animal-cat").src, animalArt("animal-cat").src]);
+});

@@ -697,7 +697,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
+    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -709,6 +709,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if queue { app.launchArguments.append("-queue-preview") }
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if quietHome { app.launchArguments.append("-quiet-home-preview") }
         if emptyHome { app.launchArguments.append("-empty-home-preview") }
@@ -728,6 +729,20 @@ final class ThreadNavigationUITests: XCTestCase {
         }
         return app
     }
+
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testOneSteerActionForTwoQueuedMessages() {
+        let app = launchPreview(queue: true)
+        openGmail(in: app)
+        let action = app.buttons["steer-queue"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.label.contains("Steer"))
+        XCTAssertTrue(action.label.contains("2"))
+        XCTAssertEqual(app.buttons.matching(identifier: "steer-queue").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "Delete this queued message").count, 2)
+    }
+    #endif
 
     @MainActor
     private func openGmail(in app: XCUIApplication) {

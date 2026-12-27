@@ -93,9 +93,15 @@ struct ChatView: View {
         try? request.store?.clear(request.thread, scope: scope)
     }
 
-    private func replaceComposerText(_ text: String) {
+    @discardableResult
+    private func replaceComposerText(_ text: String) -> Bool {
+        guard draftRequest.store == nil || LocalChatDrafts.accepts(text) else {
+            oversizedPaste = true
+            return false
+        }
         draft = text
         persistDraft(text)
+        return true
     }
 
     private func persistDraft(_ text: String) {
@@ -184,13 +190,9 @@ struct ChatView: View {
               request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
               let incoming = launch.payload.take() else { return }
         let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
-        guard request.store == nil || merged.text.utf8.count <= LocalChatDrafts.maxBytes else {
-            // Home retains its text until a successful send is acknowledged.
-            oversizedPaste = true
-            return
-        }
+        // Home retains its text until a successful send is acknowledged.
+        guard replaceComposerText(merged.text) else { return }
         launch.payload.stage(merged.text)
-        replaceComposerText(merged.text)
         if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }
     }
 
@@ -954,7 +956,7 @@ struct ChatView: View {
                 submit()
                 return
             }
-            if let byteLimit, proposed.utf8.count > byteLimit, proposed.utf8.count >= text.wrappedValue.utf8.count {
+            if !LocalChatDrafts.accepts(proposed, limit: byteLimit), proposed.utf8.count >= text.wrappedValue.utf8.count {
                 onOverflow()
                 return
             }
@@ -1664,11 +1666,12 @@ struct ChatView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
+            if let first = queuedSends.first, let action = steer(first) {
+                SteerQueueButton(count: queuedSends.count, isSteering: steering, onSteer: action)
+            }
             ForEach(queuedSends) { send in
                 QueuedSendRow(
                     send: send,
-                    onSteer: steer(send),
-                    isSteering: steering,
                     onCancel: { Task { await session.cancelQueued(send, in: current) } }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))

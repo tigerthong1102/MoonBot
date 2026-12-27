@@ -126,7 +126,7 @@ struct ChatListView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                 deviceRegion = Locale.current.region?.identifier
             }
-            .task(id: iconPhase == .active && session.status == .live ? session.accountWorkspaceScope : nil) {
+            .task(id: iconPhase == .active && session.status == .live && session.isMobileAccount ? session.clientRevision : nil) {
                 guard iconPhase == .active, session.status == .live, session.isMobileAccount else { return }
                 while !Task.isCancelled {
                     await session.refreshIcons()

@@ -566,6 +566,15 @@ final class Session: ObservableObject {
                 initialFleet.groups = []
             }
             state.hydrate(initialFleet)
+#if targetEnvironment(simulator)
+            if !standalone, arguments.contains("-queue-preview"), let bot = initialFleet.bots.first {
+                steeringInstanceIds = [bot.modelSelection.instanceId]
+                state.pendingQueued[bot.threadId] = [
+                    QueuedSend(queueId: "a", text: "First queued message"),
+                    QueuedSend(queueId: "b", text: "Second queued message")
+                ]
+            }
+#endif
             status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
             workspaceAccessSuspended = status != .live
             return

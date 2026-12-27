@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">설치된 스킬</string>
+    <string name="installed_skills_scope">이 봇에 설치된 관리형 스킬입니다. 엔진, 프로젝트 및 연결된 폴더의 스킬은 포함되지 않습니다.</string>
+    <string name="installed_skills_changed">연결이 변경되었습니다. 이 목록을 다시 여세요.</string>
+    <string name="installed_skills_empty">설치된 스킬이 없습니다.</string>
+    <string name="installed_skills_enabled">활성화됨</string>
+    <string name="installed_skills_disabled">비활성화됨</string>
+    <string name="installed_skills_truncated">처음 500개의 설치된 스킬을 표시합니다.</string>
+    <string name="installed_skills_unavailable">설치된 스킬을 사용할 수 없습니다. 데스크톱을 업데이트하거나 다시 연결하세요.</string>
+    <string name="installed_skills_retry">다시 시도</string>
+    <string name="installed_skills_refresh">새로 고침</string>
+</resources>

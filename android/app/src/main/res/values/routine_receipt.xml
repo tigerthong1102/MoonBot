@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Cancel run</string>
+    <string name="routine_receipt_seen">Mark as seen</string>
+    <string name="routine_receipt_cancel_title">Cancel this run?</string>
+    <string name="routine_receipt_cancel_message">Requests cancellation of the selected run only. Future scheduled runs are unchanged; work already done is not undone.</string>
+    <string name="routine_receipt_uncertain">Could not confirm this action. Refresh and check the source before trying again.</string>
+</resources>

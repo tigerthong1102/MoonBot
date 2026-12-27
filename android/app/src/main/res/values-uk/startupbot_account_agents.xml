@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">Створити AI Agent</string>
+    <string name="account_agent_name">Ім’я AI Agent</string>
+    <string name="account_group_name">Назва групи</string>
+    <string name="account_group_member_help">Виберіть від 2 до 12 AI Agents зі свого облікового запису.</string>
+    <string name="account_group_default_responder">Хто відповідає за замовчуванням</string>
+    <string name="account_group_managed">Керована група · За один раз відповідає один вибраний AI Agent</string>
+    <string name="account_group_unavailable">Ця розмова недоступна. Поверніться до груп і спробуйте ще раз.</string>
+    <string name="account_group_earlier">Попередні повідомлення</string>
+    <string name="account_group_you">Ви</string>
+    <string name="account_group_unknown_sender">Невідомий AI Agent</string>
+    <string name="account_group_working">%1$s відповідає…</string>
+    <string name="account_group_busy">Групова відповідь готується…</string>
+    <string name="account_group_stop">Зупинити відповідь на моє повідомлення</string>
+    <string name="account_group_responder">Відповідь від</string>
+    <string name="account_group_message">Повідомлення</string>
+    <string name="account_operation_retry">Не вдалося підтвердити запит. Під час повторної спроби використовується той самий ідентифікатор запиту.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Якщо вимкнути поширення даних, у цьому сеансі буде заблоковано нові запити до ШІ для цієї групи. Інформацію, уже надіслану постачальнику ШІ, відкликати неможливо.</string>
+    <string name="account_group_consent_allow">Дозволити</string>
+    <string name="account_group_consent_revoke">Вимкнути для цієї групи</string>
+    <string name="account_group_consent_changed">Дозвіл змінився. Перевірте його ще раз перед надсиланням.</string>
+    <string name="account_group_consent_disclosure">Для отримання відповіді груповий чат надсилає ваше повідомлення та недавню історію групи до OpenRouter і його постачальника моделей. Використання може витрачати кредити. Тут можна відкликати дозвіл групи.</string>
+    <string name="account_group_consent_state_on">Обмін даними групи увімкнено.</string>
+    <string name="account_group_consent_state_off">Обмін даними групи вимкнено.</string>
+</resources>

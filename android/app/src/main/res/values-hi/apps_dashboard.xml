@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">ऐप और वेबसाइटें</string>
+    <string name="apps_dashboard_saved">सहेजे गए ऐप</string>
+    <string name="apps_dashboard_published">प्रकाशित</string>
+    <string name="apps_dashboard_empty_local">अभी तक कोई ऐप नहीं सहेजा गया</string>
+    <string name="apps_dashboard_empty_sites">अभी तक कुछ प्रकाशित नहीं हुआ</string>
+    <string name="apps_dashboard_error">ऐप लोड नहीं हो सके</string>
+    <string name="apps_dashboard_use_on_computer">सहेजे गए ऐप अपने कंप्यूटर पर इस्तेमाल करें</string>
+    <string name="apps_dashboard_open_website">वेबसाइट खोलें</string>
+    <string name="apps_dashboard_open_on_computer">अपने कंप्यूटर पर खोलें</string>
+    <string name="apps_dashboard_taken_down">हटा दिया गया</string>
+    <string name="apps_dashboard_not_live">अभी ऑनलाइन नहीं है</string>
+    <string name="apps_dashboard_refresh">रीफ़्रेश करें</string>
+    <string name="apps_dashboard_saved_item">सहेजा गया ऐप</string>
+    <string name="apps_dashboard_published_item">प्रकाशित वेबसाइट</string>
+</resources>

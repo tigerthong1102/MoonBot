@@ -237,6 +237,14 @@ class RoutineRulesTest {
     }
 
     @Test
+    fun `a paused cron report stays read only and is not completed`() {
+        val report = routine(enabled = false, schedule = RoutineSchedule(RoutineSchedule.Kind.UNKNOWN, expression = "5 8 * * 1-5"))
+        assertFalse(report.canToggle(0.0))
+        assertEquals(RoutineRules.PausedBadge.PAUSED, RoutineRules.pausedBadge(report, 0.0))
+        assertNull(RoutineRules.pausedBadge(report.copy(enabled = true), 0.0))
+    }
+
+    @Test
     fun `an unknown schedule can never be toggled`() {
         val unknown = routine(
             enabled = false,

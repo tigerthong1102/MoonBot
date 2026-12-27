@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 import { z } from "zod";
 
+import { accountRowsAgree, uniqueAccountForUser, wrongAccountOwner } from "../../../shared/connector-inventory-proof";
 import { planAccountLink } from "../../../shared/connector-account-link";
 import { appEventStats, composioWebhook, pollEvents, presentCloudGrant, queueTestEvent, runHourly } from "./app-events";
 import {
@@ -11,8 +12,10 @@ import {
   json,
   JSON_HEADERS,
   listConnectedAccounts,
+  readConnectedAccountPages,
   readBoundedBody,
   registrationKey,
+  registrationOpen,
   sha256,
   upstreamError,
   type ConnectedAccountResponse,
@@ -381,12 +384,18 @@ async function sessionRequest(
   path: (sessionId: string) => string,
   init?: RequestInit,
 ) {
+  const owner = held.session.userId;
+  if (actingUser(installation) !== owner) throw json({ error: "Connected apps changed. Try again." }, 503);
   let response = await composioRequest(env, path(held.session.sessionId), init);
   if (held.reused && (response.status === 404 || response.status === 410)) {
     forgetSession(held.session.sessionId);
     await response.body?.cancel();
     held.session = await verifySession(installation, env, ctx);
     held.reused = false;
+    // The requested link and any account selection were planned for the original owner.
+    if (held.session.userId !== owner || actingUser(installation) !== owner) {
+      throw json({ error: "Connected apps changed. Try again." }, 503);
+    }
     response = await composioRequest(env, path(held.session.sessionId), init);
   }
   if (!response.ok) forgetSession(held.session.sessionId);
@@ -440,7 +449,7 @@ async function authenticate(request: Request, env: Env) {
 }
 
 async function register(request: Request, env: Env) {
-  if (env.REGISTRATION_MODE !== "open") return json({ error: "registration is temporarily closed" }, 503);
+  if (!registrationOpen(env.REGISTRATION_MODE)) return json({ error: "registration is temporarily closed" }, 503);
   if (!(await env.REGISTRATION_LIMITER.limit({ key: await registrationKey(request) })).success) {
     return json({ error: "too many registration attempts" }, 429);
   }
@@ -573,8 +582,8 @@ async function catalog(env: Env, url: URL, ctx?: Pick<ExecutionContext, "waitUnt
 
 async function listSessionToolkits(
   request: (path: (sessionId: string) => string) => Promise<Response>,
-): Promise<ToolkitItem[]> {
-  const toolkits: ToolkitItem[] = [];
+  toolkits: ToolkitItem[],
+): Promise<void> {
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
   for (let page = 0; page < MAX_CONNECTED_ACCOUNT_PAGES; page += 1) {
@@ -585,9 +594,11 @@ async function listSessionToolkits(
     const response = await request((sessionId) => `/tool_router/session/${encodeURIComponent(sessionId)}/toolkits?${params}`);
     if (!response.ok) throw new Error(await upstreamError(response, "Toolkit inventory unavailable"));
     const body = toolkitPageSchema.parse(await response.json());
-    toolkits.push(...(body.items ?? []));
+    if (!body.items) throw new Error("Toolkit inventory omitted items");
+    toolkits.push(...body.items);
     const next = body.next_cursor || undefined;
-    if (!next || seenCursors.has(next)) return toolkits;
+    if (!next) return;
+    if (seenCursors.has(next)) throw new Error("Toolkit inventory contains a pagination cursor cycle");
     seenCursors.add(next);
     cursor = next;
   }
@@ -668,12 +679,22 @@ async function connectedServices(
   ctx: ExecutionContext,
 ) {
   const held = await heldSession(installation, env, ctx);
-  const [toolkits, accounts] = await Promise.all([
-    listSessionToolkits((path) => sessionRequest(held, installation, env, ctx, path)),
-    listConnectedAccounts(env, actingUser(installation), []).catch(() => []),
+  const user = actingUser(installation);
+  const toolkits: ToolkitItem[] = [];
+  const accounts: ConnectedAccountResponse[] = [];
+  const reads = await Promise.allSettled([
+    listSessionToolkits((path) => sessionRequest(held, installation, env, ctx, path), toolkits),
+    readConnectedAccountPages(env, user, [], accounts),
   ]);
+  // A session renewal can change the acting user. Never combine different people's data.
+  for (const read of reads) if (read.status === "rejected" && read.reason instanceof Response) throw read.reason;
+  if (actingUser(installation) !== user || held.session.userId !== user
+    || wrongAccountOwner(accounts, user)) {
+    throw json({ error: "Connected apps changed. Try again." }, 503);
+  }
   return json({
     configured: true,
+    complete: reads.every((read) => read.status === "fulfilled") && accountRowsAgree(accounts, toolkits, user),
     services: allServiceStates(summarizeAccounts(accounts, []), toolkits),
   });
 }
@@ -681,11 +702,15 @@ async function connectedServices(
 async function connectionStatus(url: URL, installation: InstallationRow, env: Env, ctx: ExecutionContext) {
   const slugs = [...new Set((url.searchParams.get("services") ?? "").split(",").map((slug) => slug.toLowerCase()).filter(Boolean))].slice(0, 50);
   const held = await heldSession(installation, env, ctx);
+  const user = actingUser(installation);
   const [response, accounts] = await Promise.all([
     sessionRequest(held, installation, env, ctx,
       (sessionId) => `/tool_router/session/${encodeURIComponent(sessionId)}/toolkits?${new URLSearchParams({ limit: "50", toolkits: slugs.join(",") })}`),
-    listConnectedAccounts(env, actingUser(installation), slugs).catch(() => []),
+    listConnectedAccounts(env, user, slugs).catch(() => []),
   ]);
+  if (actingUser(installation) !== user || held.session.userId !== user || wrongAccountOwner(accounts, user)) {
+    return json({ error: "Connected apps changed. Try again." }, 503);
+  }
   if (!response.ok) return json({ error: await upstreamError(response, "Connection status unavailable") }, 502);
   const body = toolkitPageSchema.parse(await response.json());
   const items = new Map((body.items ?? []).map((item) => [item.slug?.toLowerCase(), item]));
@@ -715,7 +740,11 @@ async function authorize(
   // work, with the alias guardrails degrading to first-account behavior.
   // The session first: it can move the installation to another user, and the listing must be that user's.
   const held = await heldSession(installation, env, ctx);
-  const accounts = await listConnectedAccounts(env, actingUser(installation), [slug]).catch(() => []);
+  const user = actingUser(installation);
+  const accounts = await listConnectedAccounts(env, user, [slug]).catch(() => []);
+  if (actingUser(installation) !== user || held.session.userId !== user || wrongAccountOwner(accounts, user)) {
+    return json({ error: "Connected apps changed. Try again." }, 503);
+  }
   const serviceAccounts = accounts.filter((account) => account.toolkit?.slug?.toLowerCase() === slug);
   const plan = planAccountLink(
     slug,
@@ -768,11 +797,10 @@ async function disconnectAccount(
 ) {
   if (!ACCOUNT_ID.test(accountId)) return json({ error: "Invalid connected-account ID" }, 400);
   await ensureSession(installation, env, ctx);
-  const accounts = await listConnectedAccounts(env, actingUser(installation), [slug]);
-  const owned = accounts.some((account) =>
-    account.id === accountId && account.toolkit?.slug?.toLowerCase() === slug
-  );
-  if (!owned) return json({ removed: 0 });
+  const user = actingUser(installation);
+  const accounts = await listConnectedAccounts(env, user, [slug]);
+  const account = uniqueAccountForUser(accounts, user, accountId);
+  if (actingUser(installation) !== user || account?.toolkit?.slug?.toLowerCase() !== slug) return json({ removed: 0 });
   const response = await composioRequest(
     env,
     `/connected_accounts/${encodeURIComponent(accountId)}?revoke_on_delete=true`,

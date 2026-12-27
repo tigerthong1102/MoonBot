@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
     "native.accountChat.deviceLogin": "Registracija ali prijava",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Sami izberete, s katerim zaupanja vrednim računalnikom povežete to napravo.",
     "ios_account_intro": "Za klepet tukaj se prijavite z e-poštnim naslovom. Z računalnikom se lahko povežete pozneje.",
     "ios_account_other": "Prijava v drug račun",
-    "ios_account_sign_in": "Prijava v svoj račun"
+    "ios_account_sign_in": "Prijava v svoj račun",
+    "mobile_connect_title": "Poveži aplikacijo ali vtičnik",
+    "mobile_connect_app_id": "ID aplikacije",
+    "mobile_connect_company_code": "Koda podjetja",
+    "mobile_connect_access_code": "Koda za povezavo",
+    "mobile_connect_test": "Preizkusi povezavo",
+    "mobile_connect_disclosure": "Te kode bomo v sistem MISA poslali samo enkrat in izključno za preverjanje dostopa. Kod in žetonov ne shranjujemo.",
+    "mobile_connect_verified": "Dostop je preverjen. Nič se ni shranilo.",
+    "mobile_connect_failed": "Dostopa ni bilo mogoče preveriti. Preverite kode in poskusite znova.",
+    "mobile_connect_productivity": "Produktivnost",
+    "mobile_connect_developer_tools": "Orodja za razvijalce",
+    "mobile_connect_communication": "Komunikacija",
+    "mobile_connect_files": "Datoteke",
+    "mobile_connect_sales_and_crm": "Prodaja in CRM",
+    "mobile_connect_design": "Oblikovanje",
+    "mobile_connect_social": "Družbena omrežja",
+    "mobile_connect_marketing": "Trženje",
+    "mobile_connect_analytics": "Analitika",
+    "mobile_connect_automation": "Avtomatizacija",
+    "mobile_connect_other_apps": "Druge aplikacije",
+    "mobile_connect_finance": "Finance",
+    "mobile_connect_computer_only": "Samo v računalniku",
+    "mobile_connect_needs_pairing": "Potrebna je seznanitev",
+    "mobile_connect_not_connected": "Ni povezano",
+    "mobile_connect_connect_to_your_computer": "Poveži se s svojim računalnikom",
+    "mobile_connect_paste_hint": "Prilepite vse tri kode hkrati v prikazanem vrstnem redu, vsako v svojo vrstico.",
+    "mobile_connect_paste_error": "Preverite, ali ste kopirali vse tri kode, vsako v svoji vrstici.",
+    "mobile_connect_help": "Kje najdem kode?"
   }
 }

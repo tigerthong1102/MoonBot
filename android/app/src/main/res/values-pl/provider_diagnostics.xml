@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Diagnostyka dostawców</string>
+    <string name="provider_diagnostics_explanation">Tylko odczyty z pamięci podręcznej. Nie uruchamia sprawdzania dostawcy, naliczania opłat ani resetowania.</string>
+    <string name="provider_diagnostics_read">Odczytaj dane z pamięci podręcznej</string>
+    <string name="provider_diagnostics_failed">Nie udało się odczytać diagnostyki. Połącz się jako administrator ze zaktualizowanym hostem.</string>
+    <string name="provider_diagnostics_snapshot">Migawkę odczytano</string>
+    <string name="provider_diagnostics_empty">Brak danych dostawców w pamięci podręcznej</string>
+    <string name="provider_diagnostics_truncated">Niektórzy dostawcy nie są wyświetlani.</string>
+    <string name="provider_diagnostics_available">Stan: dostępny</string>
+    <string name="provider_diagnostics_unavailable">Stan: niedostępny</string>
+    <string name="provider_diagnostics_health_stale">Odczyt stanu jest nieaktualny</string>
+    <string name="provider_diagnostics_health_unknown">Nie zgłoszono stanu</string>
+    <string name="provider_diagnostics_usage_stale">Odczyt wykorzystania jest nieaktualny</string>
+    <string name="provider_diagnostics_five_hour">Okno 5-godzinne</string>
+    <string name="provider_diagnostics_weekly">Okno tygodniowe</string>
+    <string name="provider_diagnostics_other_window">Inne okno</string>
+    <string name="provider_diagnostics_used">Wykorzystano</string>
+    <string name="provider_diagnostics_reset">Zgłoszony reset</string>
+    <string name="provider_diagnostics_reset_unknown">Nie zgłoszono czasu resetu</string>
+    <string name="provider_diagnostics_usage_unknown">Nie zgłoszono wykorzystania</string>
+    <string name="provider_diagnostics_recorded">Zarejestrowano</string>
+    <string name="provider_diagnostics_other_provider">Inny dostawca</string>
+</resources>

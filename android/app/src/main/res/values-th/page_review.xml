@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">ขอให้ตรวจสอบบน Mac</string>
+    <string name="page_review_note">ตรวจสอบเวอร์ชันหน้าและกลุ่มผู้ชม การแชร์เป็นการดำเนินการแยกบน Mac</string>
+    <string name="page_review_owner">เฉพาะฉัน</string>
+    <string name="page_review_public">ลิงก์สาธารณะ</string>
+    <string name="page_review_version">เวอร์ชัน %1$d</string>
+    <string name="page_review_check">ตรวจสอบสถานะ</string>
+    <string name="page_review_pending">ส่งให้ตรวจสอบแล้ว ยังไม่ได้เผยแพร่</string>
+    <string name="page_review_reviewed">ตรวจสอบบน Mac แล้ว ยังไม่ได้เผยแพร่</string>
+    <string name="page_review_closed">ปิดการตรวจสอบแล้ว ยังไม่ได้เผยแพร่</string>
+    <string name="page_review_unavailable">ไม่พร้อมใช้งาน ตรวจสอบการเชื่อมต่อและสิทธิ์บน Mac</string>
+    <string name="private_publish_request">ขอเผยแพร่แบบส่วนตัว</string>
+    <string name="private_publish_published">เผยแพร่แบบส่วนตัวบน Mac แล้ว</string>
+    <string name="private_publish_uncertain">ผลการเผยแพร่ไม่แน่นอน ตรวจสอบ Mac ก่อนลองใหม่</string>
+    <string name="private_publish_check">ตรวจสอบการเผยแพร่แบบส่วนตัว</string>
+    <string name="private_publish_pending">กำลังรอการยืนยันหรือผลจาก Mac</string>
+    <string name="private_publish_closed">ปิดคำขอเผยแพร่แบบส่วนตัวแล้ว ตรวจสอบ Mac</string>
+    <string name="private_publish_note">เผยแพร่แบบส่วนตัวได้เฉพาะเวอร์ชันนี้หลังจากยืนยันบน Mac</string>
+</resources>

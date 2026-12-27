@@ -302,6 +302,14 @@ class UpdatesTest {
     fun `an unread bot reads out its last message, by kind`() {
         val cases = listOf(
             text("m1", "the invoice is filed") to "the invoice is filed",
+            text("m1", "ordinary app").copy(kind = Message.Kind.APP) to "ordinary app",
+            text("m1", "/api/published-pages/private/?omb_page_code=fake").copy(
+                kind = Message.Kind.APP,
+                publishedPage = kotlinx.serialization.json.Json.decodeFromString(
+                    com.openmausbot.companion.core.PublishedPagePreviewCodec,
+                    """{"title":"Tin mới","visibility":"owner","state":"live"}""",
+                ),
+            ) to "Tin mới",
             options("m1", pendingCard().copy(answered = "Allow")) to "Run a command",
             activity("m1", "Bash") to "Bash",
             screen("m1") to "Screenshot",

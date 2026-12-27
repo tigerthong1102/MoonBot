@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">AI Agent baru</string>
+    <string name="account_agent_name">Nama AI Agent</string>
+    <string name="account_group_name">Nama grup</string>
+    <string name="account_group_member_help">Pilih 2–12 AI Agents dari akun Anda.</string>
+    <string name="account_group_default_responder">Penjawab default</string>
+    <string name="account_group_managed">Grup terkelola · Satu AI Agent terpilih menjawab pada setiap giliran</string>
+    <string name="account_group_unavailable">Percakapan ini tidak tersedia. Kembali ke daftar grup dan coba lagi.</string>
+    <string name="account_group_earlier">Pesan sebelumnya</string>
+    <string name="account_group_you">Anda</string>
+    <string name="account_group_unknown_sender">AI Agent tidak dikenal</string>
+    <string name="account_group_working">%1$s sedang menjawab…</string>
+    <string name="account_group_busy">Balasan grup sedang dibuat…</string>
+    <string name="account_group_stop">Hentikan balasan untuk pesan saya</string>
+    <string name="account_group_responder">Balasan dari</string>
+    <string name="account_group_message">Pesan</string>
+    <string name="account_operation_retry">Permintaan tidak dapat dikonfirmasi. Percobaan ulang menggunakan ID permintaan yang sama.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Jika Anda menonaktifkan berbagi data, permintaan AI berikutnya untuk grup ini akan diblokir selama sesi ini. Informasi yang sudah dikirim ke penyedia AI tidak dapat ditarik kembali.</string>
+    <string name="account_group_consent_allow">Izinkan</string>
+    <string name="account_group_consent_revoke">Nonaktifkan untuk grup ini</string>
+    <string name="account_group_consent_changed">Izin telah berubah. Tinjau kembali sebelum mengirim.</string>
+    <string name="account_group_consent_disclosure">Chat grup mengirim pesan Anda dan riwayat grup terbaru ke OpenRouter dan penyedia modelnya untuk mendapatkan balasan. Penggunaan dapat menghabiskan kredit. Anda dapat mencabut izin berbagi grup di sini.</string>
+    <string name="account_group_consent_state_on">Berbagi grup diaktifkan.</string>
+    <string name="account_group_consent_state_off">Berbagi grup dinonaktifkan.</string>
+</resources>

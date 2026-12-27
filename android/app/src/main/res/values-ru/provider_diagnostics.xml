@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Диагностика провайдеров</string>
+    <string name="provider_diagnostics_explanation">Только сохранённые данные. Проверка провайдера, списание средств и сброс не запускаются.</string>
+    <string name="provider_diagnostics_read">Читать сохранённые данные</string>
+    <string name="provider_diagnostics_failed">Не удалось прочитать данные диагностики. Подключитесь к обновлённому хосту как администратор.</string>
+    <string name="provider_diagnostics_snapshot">Снимок прочитан</string>
+    <string name="provider_diagnostics_empty">Нет сохранённых данных о провайдерах</string>
+    <string name="provider_diagnostics_truncated">Некоторые провайдеры не показаны.</string>
+    <string name="provider_diagnostics_available">Статус: доступен</string>
+    <string name="provider_diagnostics_unavailable">Статус: недоступен</string>
+    <string name="provider_diagnostics_health_stale">Данные о статусе устарели</string>
+    <string name="provider_diagnostics_health_unknown">Статус не сообщён</string>
+    <string name="provider_diagnostics_usage_stale">Данные об использовании устарели</string>
+    <string name="provider_diagnostics_five_hour">5-часовой период</string>
+    <string name="provider_diagnostics_weekly">Недельный период</string>
+    <string name="provider_diagnostics_other_window">Другой период</string>
+    <string name="provider_diagnostics_used">Использовано</string>
+    <string name="provider_diagnostics_reset">Сообщённое время сброса</string>
+    <string name="provider_diagnostics_reset_unknown">Время сброса не сообщено</string>
+    <string name="provider_diagnostics_usage_unknown">Использование не сообщено</string>
+    <string name="provider_diagnostics_recorded">Записано</string>
+    <string name="provider_diagnostics_other_provider">Другой провайдер</string>
+</resources>

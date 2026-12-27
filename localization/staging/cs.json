@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Je na vás, ke kterému důvěryhodnému počítači připojíte toto zařízení.",
     "ios_account_intro": "Chcete-li tu chatovat, přihlaste se e-mailovou adresou. K počítači se můžete připojit později.",
     "ios_account_other": "Přihlásit se k jinému účtu",
-    "ios_account_sign_in": "Přihlásit se ke svému účtu"
+    "ios_account_sign_in": "Přihlásit se ke svému účtu",
+    "mobile_connect_title": "Připojit aplikaci nebo zásuvný modul",
+    "mobile_connect_app_id": "ID aplikace",
+    "mobile_connect_company_code": "Kód firmy",
+    "mobile_connect_access_code": "Kód pro připojení",
+    "mobile_connect_test": "Otestovat připojení",
+    "mobile_connect_disclosure": "Tyto kódy jednorázově odešleme do systému MISA pouze pro ověření přístupu. Žádné kódy ani tokeny neukládáme.",
+    "mobile_connect_verified": "Přístup byl ověřen. Nic se neuložilo.",
+    "mobile_connect_failed": "Přístup se nepodařilo ověřit. Zkontrolujte kódy a zkuste to znovu.",
+    "mobile_connect_productivity": "Produktivita",
+    "mobile_connect_developer_tools": "Vývojářské nástroje",
+    "mobile_connect_communication": "Komunikace",
+    "mobile_connect_files": "Soubory",
+    "mobile_connect_sales_and_crm": "Prodej a CRM",
+    "mobile_connect_design": "Design",
+    "mobile_connect_social": "Sociální sítě",
+    "mobile_connect_marketing": "Marketing",
+    "mobile_connect_analytics": "Analýza dat",
+    "mobile_connect_automation": "Automatizace",
+    "mobile_connect_other_apps": "Další aplikace",
+    "mobile_connect_finance": "Finance",
+    "mobile_connect_computer_only": "Pouze na počítači",
+    "mobile_connect_needs_pairing": "Vyžaduje spárování",
+    "mobile_connect_not_connected": "Nepřipojeno",
+    "mobile_connect_connect_to_your_computer": "Připojit se k vašemu počítači",
+    "mobile_connect_paste_hint": "Vložte všechny tři kódy najednou v uvedeném pořadí, každý na samostatný řádek.",
+    "mobile_connect_paste_error": "Zkontrolujte, že jsou zkopírované všechny tři kódy, každý na samostatném řádku.",
+    "mobile_connect_help": "Kde najdu kódy?"
   }
 }

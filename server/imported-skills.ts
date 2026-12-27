@@ -381,6 +381,15 @@ export const IMPORTED_CHANGED_WARNING = "its files changed after it was brought 
 
 export type ImportedSkillListing = SkillListing & { origin: "imported"; listed: boolean; file?: string; sourceGone: boolean };
 
+// Status reads must not probe original source paths.
+export function importedInstalledSkillFacts(botId: string, shadowed: ReadonlySet<string>): Array<{ name: string; enabled: boolean }> {
+  const index = readImportedSkills(), choices = readChoices(botId), removed = new Set(readRemoved(botId));
+  return Object.keys(index).sort().filter(name => !shadowed.has(name) && !removed.has(name)).map(name => {
+    const entry = index[name]!;
+    return { name, enabled: enabledFor(name, entry, choices) && importedSkillIntact(name, entry) };
+  });
+}
+
 /** Bot Settings → Skills: every imported skill not shadowed by one of the bot's own or removed from it, with its switch
  * for this bot, the ones in its list (`about` is what the bot is for) first. An enabled one names its SKILL.md, so a
  * search finds it. */

@@ -92,8 +92,9 @@ private fun CompanionState.workingLine(threadId: String): String {
 
 private fun CompanionState.lastLine(threadId: String): String {
     val last = visibleTranscript(threadId).lastOrNull() ?: return ""
+    last.publishedPage?.let { return it.title }
     return when (last.kind) {
-        Message.Kind.TEXT, Message.Kind.UNKNOWN -> last.text.orEmpty()
+        Message.Kind.TEXT, Message.Kind.APP, Message.Kind.UNKNOWN -> last.text.orEmpty()
         Message.Kind.OPTIONS -> last.card?.title.orEmpty()
         Message.Kind.ACTIVITY -> last.tool?.name.orEmpty()
         Message.Kind.SCREEN -> "Screenshot"

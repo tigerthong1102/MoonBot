@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">Создать AI Agent</string>
+    <string name="account_agent_name">Имя AI Agent</string>
+    <string name="account_group_name">Название группы</string>
+    <string name="account_group_member_help">Выберите от 2 до 12 AI Agents из своего аккаунта.</string>
+    <string name="account_group_default_responder">Кто отвечает по умолчанию</string>
+    <string name="account_group_managed">Управляемая группа · За один раз отвечает один выбранный AI Agent</string>
+    <string name="account_group_unavailable">Этот разговор недоступен. Вернитесь к группам и повторите попытку.</string>
+    <string name="account_group_earlier">Предыдущие сообщения</string>
+    <string name="account_group_you">Вы</string>
+    <string name="account_group_unknown_sender">Неизвестный AI Agent</string>
+    <string name="account_group_working">%1$s отвечает…</string>
+    <string name="account_group_busy">Готовится ответ группы…</string>
+    <string name="account_group_stop">Остановить ответ на моё сообщение</string>
+    <string name="account_group_responder">Ответ от</string>
+    <string name="account_group_message">Сообщение</string>
+    <string name="account_operation_retry">Не удалось подтвердить запрос. При повторной попытке используется тот же идентификатор запроса.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Если отключить общий доступ, в этом сеансе будут заблокированы новые запросы к ИИ для этой группы. Нельзя отозвать информацию, уже отправленную поставщику ИИ.</string>
+    <string name="account_group_consent_allow">Разрешить</string>
+    <string name="account_group_consent_revoke">Отключить для этой группы</string>
+    <string name="account_group_consent_changed">Разрешение изменилось. Проверьте его перед отправкой.</string>
+    <string name="account_group_consent_disclosure">Для получения ответа групповой чат отправляет ваше сообщение и недавнюю историю группы в OpenRouter и поставщику модели. Использование может расходовать кредиты. Здесь можно отозвать разрешение группы.</string>
+    <string name="account_group_consent_state_on">Доступ к данным группы включён.</string>
+    <string name="account_group_consent_state_off">Доступ к данным группы отключён.</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">홈 아이콘</string>
+    <string name="hub_home_neutral">중립</string>
+    <string name="hub_home_region">지역 선택</string>
+    <string name="hub_home_local">홈 아이콘 모양은 이 기기에만 저장됩니다.</string>
+    <string name="hub_home_style">건축 양식</string>
+    <string name="hub_home_auto_style">자동 선택</string>
+    <string name="hub_home_title">홈</string>
+    <string name="hub_home_slogan">나만의 AI Agents 팀을 만드세요</string>
+    <string name="hub_home_ask">Ken에게 묻기</string>
+    <string name="hub_home_connect">연결</string>
+</resources>

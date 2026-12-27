@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Діагностика провайдерів</string>
+    <string name="provider_diagnostics_explanation">Лише кешовані дані. Перевірка провайдера, списання коштів чи скидання не запускаються.</string>
+    <string name="provider_diagnostics_read">Прочитати кешовані дані</string>
+    <string name="provider_diagnostics_failed">Не вдалося прочитати дані діагностики. Підключіться до оновленого хоста як адміністратор.</string>
+    <string name="provider_diagnostics_snapshot">Знімок прочитано</string>
+    <string name="provider_diagnostics_empty">Немає кешованих даних провайдерів</string>
+    <string name="provider_diagnostics_truncated">Деякі провайдери не відображаються.</string>
+    <string name="provider_diagnostics_available">Стан: доступний</string>
+    <string name="provider_diagnostics_unavailable">Стан: недоступний</string>
+    <string name="provider_diagnostics_health_stale">Дані про стан застаріли</string>
+    <string name="provider_diagnostics_health_unknown">Стан не повідомлено</string>
+    <string name="provider_diagnostics_usage_stale">Дані про використання застаріли</string>
+    <string name="provider_diagnostics_five_hour">5-годинний період</string>
+    <string name="provider_diagnostics_weekly">Тижневий період</string>
+    <string name="provider_diagnostics_other_window">Інший період</string>
+    <string name="provider_diagnostics_used">Використано</string>
+    <string name="provider_diagnostics_reset">Повідомлений час скидання</string>
+    <string name="provider_diagnostics_reset_unknown">Час скидання не повідомлено</string>
+    <string name="provider_diagnostics_usage_unknown">Використання не повідомлено</string>
+    <string name="provider_diagnostics_recorded">Записано</string>
+    <string name="provider_diagnostics_other_provider">Інший провайдер</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">لغو اجرا</string>
+    <string name="routine_receipt_seen">علامت‌گذاری به‌عنوان دیده‌شده</string>
+    <string name="routine_receipt_cancel_title">این اجرا لغو شود؟</string>
+    <string name="routine_receipt_cancel_message">فقط لغو اجرای انتخاب‌شده را درخواست می‌کند. اجراهای زمان‌بندی‌شدهٔ آینده تغییر نمی‌کنند و کار انجام‌شده بازگردانده نمی‌شود.</string>
+    <string name="routine_receipt_uncertain">نتیجهٔ این اقدام تأیید نشد. پیش از تلاش دوباره، صفحه را تازه‌سازی و منبع را بررسی کنید.</string>
+</resources>

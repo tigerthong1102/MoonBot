@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Veri tabloları</string>
+    <string name="native_data_scope">Bu bilgisayarda kaydedilmiş tabloların salt okunur önizlemesi.</string>
+    <string name="native_data_changed">Bağlantı değişti. Veri tablolarını yeniden açın.</string>
+    <string name="native_data_unavailable">Veri tabloları kullanılamıyor. Bilgisayardaki veri işlemleri boşta kalınca yenileyin.</string>
+    <string name="native_data_refresh">Yenile</string>
+    <string name="native_data_back">Tablo listesine dön</string>
+    <string name="native_data_partial">Bazı sütunlar veya tablolar gösterilmiyor.</string>
+    <string name="native_data_no_rows">Önizleme satırı yok.</string>
+    <string name="native_data_omitted">Gösterilmiyor</string>
+    <string name="native_data_null">Boş değer</string>
+    <string name="native_data_more_rows">Bu önizlemede başka satırlar gösterilmiyor.</string>
+    <string name="native_data_empty">Kaydedilmiş tablo yok.</string>
+    <string name="native_data_type_text">Metin</string>
+    <string name="native_data_type_integer">Tam sayı</string>
+    <string name="native_data_type_decimal">Ondalık</string>
+    <string name="native_data_type_number">Sayı</string>
+    <string name="native_data_type_boolean">Doğru/yanlış</string>
+    <string name="native_data_type_date">Tarih</string>
+    <string name="native_data_type_datetime">Tarih ve saat</string>
+</resources>

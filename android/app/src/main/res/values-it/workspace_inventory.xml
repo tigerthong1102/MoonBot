@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">File dell’area di lavoro</string>
+    <string name="workspace_inventory_shared">File condivisi dai bot</string>
+    <string name="workspace_inventory_team">File del team</string>
+    <string name="workspace_inventory_no_bots">Nessun bot disponibile</string>
+    <string name="workspace_inventory_bot">Bot</string>
+    <string name="workspace_inventory_shared_hint">Sono elencati solo i file allegati ai messaggi dei bot.</string>
+    <string name="workspace_inventory_team_hint">I file del team sono riservati ai membri di Team Cloud che hanno eseguito l’accesso.</string>
+    <string name="workspace_inventory_error">Impossibile caricare i file</string>
+    <string name="workspace_inventory_back">Torna ai file</string>
+    <string name="workspace_inventory_empty_shared">Nessun file condiviso</string>
+    <string name="workspace_inventory_file">File condiviso</string>
+    <string name="workspace_inventory_limited">Alcuni elementi non sono mostrati.</string>
+    <string name="workspace_inventory_computer_hint">Usa il computer per aprire o modificare i file.</string>
+    <string name="workspace_inventory_empty_folder">Nessun file in questa cartella</string>
+    <string name="workspace_inventory_refresh">Aggiorna</string>
+</resources>

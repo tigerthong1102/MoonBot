@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">Novo AI Agent</string>
+    <string name="account_agent_name">Nome do AI Agent</string>
+    <string name="account_group_name">Nome do grupo</string>
+    <string name="account_group_member_help">Escolha de 2 a 12 AI Agents da sua conta.</string>
+    <string name="account_group_default_responder">AI Agent que responde por padrão</string>
+    <string name="account_group_managed">Grupo gerenciado · Um AI Agent selecionado responde por vez</string>
+    <string name="account_group_unavailable">Esta conversa não está disponível. Volte aos grupos e tente novamente.</string>
+    <string name="account_group_earlier">Mensagens anteriores</string>
+    <string name="account_group_you">Você</string>
+    <string name="account_group_unknown_sender">AI Agent desconhecido</string>
+    <string name="account_group_working">%1$s está respondendo…</string>
+    <string name="account_group_busy">Uma resposta do grupo está em andamento…</string>
+    <string name="account_group_stop">Parar a resposta à minha mensagem</string>
+    <string name="account_group_responder">Resposta de</string>
+    <string name="account_group_message">Mensagem</string>
+    <string name="account_operation_retry">Não foi possível confirmar a solicitação. A nova tentativa usa o mesmo ID de solicitação.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Desativar o compartilhamento bloqueia novas solicitações de IA para este grupo nesta sessão. Não é possível recuperar informações já enviadas a um provedor de IA.</string>
+    <string name="account_group_consent_allow">Permitir</string>
+    <string name="account_group_consent_revoke">Desativar para este grupo</string>
+    <string name="account_group_consent_changed">A permissão mudou. Revise-a antes de enviar.</string>
+    <string name="account_group_consent_disclosure">O chat em grupo envia sua mensagem e o histórico recente do grupo ao OpenRouter e ao provedor do modelo para obter uma resposta. O uso pode consumir créditos. Você pode revogar o compartilhamento do grupo aqui.</string>
+    <string name="account_group_consent_state_on">O compartilhamento do grupo está ativado.</string>
+    <string name="account_group_consent_state_off">O compartilhamento do grupo está desativado.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Yêu cầu xem trên Mac</string>
+    <string name="page_review_note">Kiểm tra phiên bản trang và đối tượng. Chia sẻ là thao tác riêng trên Mac.</string>
+    <string name="page_review_owner">Chỉ mình tôi</string>
+    <string name="page_review_public">Liên kết công khai</string>
+    <string name="page_review_version">Phiên bản %1$d</string>
+    <string name="page_review_check">Kiểm tra trạng thái</string>
+    <string name="page_review_pending">Đã gửi yêu cầu xem. Chưa xuất bản.</string>
+    <string name="page_review_reviewed">Đã xem trên Mac. Chưa xuất bản.</string>
+    <string name="page_review_closed">Yêu cầu đã đóng. Chưa xuất bản.</string>
+    <string name="page_review_unavailable">Không khả dụng. Kiểm tra kết nối và quyền trên Mac.</string>
+    <string name="private_publish_request">Yêu cầu xuất bản riêng tư</string>
+    <string name="private_publish_published">Đã xuất bản riêng tư trên Mac.</string>
+    <string name="private_publish_uncertain">Chưa chắc chắn kết quả xuất bản. Kiểm tra Mac trước khi thử lại.</string>
+    <string name="private_publish_check">Kiểm tra xuất bản riêng tư</string>
+    <string name="private_publish_pending">Đang chờ xác nhận hoặc kết quả từ Mac.</string>
+    <string name="private_publish_closed">Yêu cầu xuất bản riêng tư đã đóng. Kiểm tra Mac.</string>
+    <string name="private_publish_note">Chỉ phiên bản này có thể được xuất bản riêng tư sau khi xác nhận trên Mac.</string>
+</resources>

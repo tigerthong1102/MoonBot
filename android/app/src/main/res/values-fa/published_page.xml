@@ -1,0 +1,12 @@
+<resources>
+    <string name="published_page_title">صفحهٔ منتشرشده</string>
+    <string name="published_page_private">فقط شما</string>
+    <string name="published_page_public">هر کسی که پیوند را دارد</string>
+    <string name="published_page_pending">انتشار تأیید نشده است</string>
+    <string name="published_page_removed">دیگر منتشر نیست</string>
+    <string name="published_page_limit">سقف تعداد صفحه‌ها پر شده است</string>
+    <string name="published_page_unavailable">پیوند در دسترس نیست</string>
+    <string name="published_page_copy">کپی پیوند</string>
+    <string name="published_page_open">باز کردن</string>
+    <string name="published_page_copied">کپی شد</string>
+</resources>

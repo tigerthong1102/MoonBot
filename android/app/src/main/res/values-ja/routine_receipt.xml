@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">実行をキャンセル</string>
+    <string name="routine_receipt_seen">確認済みにする</string>
+    <string name="routine_receipt_cancel_title">この実行をキャンセルしますか？</string>
+    <string name="routine_receipt_cancel_message">選択した実行のみのキャンセルを要求します。今後の予定された実行は変わらず、完了済みの作業は元に戻りません。</string>
+    <string name="routine_receipt_uncertain">操作結果を確認できませんでした。再試行する前に画面を更新し、情報源を確認してください。</string>
+</resources>

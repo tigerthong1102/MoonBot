@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">Файлы рабочего пространства</string>
+    <string name="workspace_inventory_shared">Файлы, которыми поделились боты</string>
+    <string name="workspace_inventory_team">Файлы команды</string>
+    <string name="workspace_inventory_no_bots">Нет доступных ботов</string>
+    <string name="workspace_inventory_bot">Бот</string>
+    <string name="workspace_inventory_shared_hint">Показаны только файлы, прикреплённые к сообщениям ботов.</string>
+    <string name="workspace_inventory_team_hint">Файлы команды доступны только вошедшим участникам Team Cloud.</string>
+    <string name="workspace_inventory_error">Не удалось загрузить файлы</string>
+    <string name="workspace_inventory_back">Назад к файлам</string>
+    <string name="workspace_inventory_empty_shared">Пока нет общих файлов</string>
+    <string name="workspace_inventory_file">Общий файл</string>
+    <string name="workspace_inventory_limited">Некоторые элементы не показаны.</string>
+    <string name="workspace_inventory_computer_hint">Открывайте и изменяйте файлы на компьютере.</string>
+    <string name="workspace_inventory_empty_folder">В этой папке нет файлов</string>
+    <string name="workspace_inventory_refresh">Обновить</string>
+</resources>

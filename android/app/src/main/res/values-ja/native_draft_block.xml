@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">下書き</string>
+    <string name="draft_block_edited">編集済み</string>
+    <string name="draft_block_use">メッセージに使う</string>
+    <string name="draft_block_save_failed">下書きを保存できませんでした。</string>
+</resources>

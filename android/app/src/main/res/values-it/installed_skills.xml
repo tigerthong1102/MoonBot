@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Competenze installate</string>
+    <string name="installed_skills_scope">Competenze gestite installate per questo bot. Le competenze del motore, del progetto e delle cartelle collegate non sono incluse.</string>
+    <string name="installed_skills_changed">Connessione cambiata. Riapri questo elenco.</string>
+    <string name="installed_skills_empty">Nessuna competenza installata.</string>
+    <string name="installed_skills_enabled">Attiva</string>
+    <string name="installed_skills_disabled">Disattiva</string>
+    <string name="installed_skills_truncated">Visualizzazione delle prime 500 competenze installate.</string>
+    <string name="installed_skills_unavailable">Competenze installate non disponibili. Aggiorna o riconnetti il computer.</string>
+    <string name="installed_skills_retry">Riprova</string>
+    <string name="installed_skills_refresh">Aggiorna</string>
+</resources>

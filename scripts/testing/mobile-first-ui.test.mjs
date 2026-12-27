@@ -746,3 +746,18 @@ it("filters receivables across pages without modifying the book or submitting a 
   expect(request).not.toHaveBeenCalled();
   expect(orders[0].id).toBe("DH100");
 });
+
+it("starts with a writable composer when only an inactive shop history remains",async()=>{
+  const list={account:"alice",historyGeneration:0,zaloThreads:[saved],
+    threads:[{id:saved,title:"Zalo · Bếp Mây",provider:"managed"}]};
+  vi.stubGlobal("fetch",async path=>{
+    if(path==="/mobile/threads" || path==="/mobile/sync")return Response.json(list);
+    throw Error("Unexpected route "+path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(el("chat").hidden).toBe(false));
+  await idle();
+  expect([...el("threads").options].some(option=>option.value===saved)).toBe(true);
+  expect(el("threads").value).toBe("");
+  expect(el("prompt").disabled).toBe(false);
+});

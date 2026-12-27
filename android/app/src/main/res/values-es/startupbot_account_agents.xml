@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">Nuevo AI Agent</string>
+    <string name="account_agent_name">Nombre del AI Agent</string>
+    <string name="account_group_name">Nombre del grupo</string>
+    <string name="account_group_member_help">Elige entre 2 y 12 AI Agents de tu cuenta.</string>
+    <string name="account_group_default_responder">AI Agent que responde por defecto</string>
+    <string name="account_group_managed">Grupo gestionado · Responde un AI Agent seleccionado por turno</string>
+    <string name="account_group_unavailable">Esta conversación no está disponible. Vuelve a los grupos e inténtalo de nuevo.</string>
+    <string name="account_group_earlier">Mensajes anteriores</string>
+    <string name="account_group_you">Tú</string>
+    <string name="account_group_unknown_sender">AI Agent desconocido</string>
+    <string name="account_group_working">%1$s está respondiendo…</string>
+    <string name="account_group_busy">Se está generando una respuesta del grupo…</string>
+    <string name="account_group_stop">Detener la respuesta a mi mensaje</string>
+    <string name="account_group_responder">Respuesta de</string>
+    <string name="account_group_message">Mensaje</string>
+    <string name="account_operation_retry">No se pudo confirmar la solicitud. Al reintentar se usa el mismo ID de solicitud.</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">Si desactivas el uso compartido, se bloquearán las próximas solicitudes de IA de este grupo en esta sesión. No podrás retirar la información enviada a un proveedor de IA.</string>
+    <string name="account_group_consent_allow">Permitir</string>
+    <string name="account_group_consent_revoke">Desactivar para este grupo</string>
+    <string name="account_group_consent_changed">El permiso ha cambiado. Revísalo antes de enviar.</string>
+    <string name="account_group_consent_disclosure">El chat de grupo envía tu mensaje y el historial reciente del grupo a OpenRouter y a su proveedor de modelos para obtener una respuesta. El uso puede consumir créditos. Puedes revocar aquí el permiso del grupo.</string>
+    <string name="account_group_consent_state_on">El uso compartido del grupo está activado.</string>
+    <string name="account_group_consent_state_off">El uso compartido del grupo está desactivado.</string>
+</resources>

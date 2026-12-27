@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Hủy lượt chạy</string>
+    <string name="routine_receipt_seen">Đánh dấu đã xem</string>
+    <string name="routine_receipt_cancel_title">Hủy lượt chạy này?</string>
+    <string name="routine_receipt_cancel_message">Chỉ yêu cầu hủy lượt chạy đã chọn. Các lượt chạy đã lên lịch trong tương lai không thay đổi; công việc đã hoàn thành không được hoàn tác.</string>
+    <string name="routine_receipt_uncertain">Chưa xác nhận được thao tác. Hãy tải lại và kiểm tra nguồn trước khi thử lại.</string>
+</resources>

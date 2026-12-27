@@ -181,7 +181,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     if (before && (!view || view.threadId !== threadId || !view.binding.cursors.has(before))) invalid();
     const roster = before ? view : await request("/api/bots?messages=1");
     const ids=Array.isArray(roster.zaloThreads)?roster.zaloThreads.filter(id=>uuid.test(id)):[];
-    const shop = roster.zaloShop===true ? {zaloShop:true,zaloThreads:ids,...(ids.length?{zaloThread:ids[0]}:{})} : {};
+    const shop = roster.zaloShop===true ? {zaloShop:true,zaloThreads:ids,...(ids.length?{zaloThread:ids[0]}:{})} : ids.length ? {zaloThreads:ids} : {};
     const threads = before
       ? view.threads
       : roster.bots.flatMap((bot) =>

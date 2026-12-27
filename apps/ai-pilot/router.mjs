@@ -91,10 +91,11 @@ export function router(ledger, settings, http = fetch) {
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(90000)]) : AbortSignal.timeout(90000),
     });
   }
-  async function keyFor(owner, config) {
+  async function keyFor(owner, config, existingOnly = false) {
     const encryption = master(),
       row = db.prepare("SELECT * FROM users WHERE id=?").get(owner);
-    if (row.keyState === "ready") return open(row.secret, encryption);
+    if (row?.keyState === "ready" && row.secret) return open(row.secret, encryption);
+    if(existingOnly)throw new Fault(503,"pilot_router_not_configured");
     const name = "startupbot-pilot-" + randomUUID();
     if (
       !db
@@ -125,7 +126,7 @@ export function router(ledger, settings, http = fetch) {
     if (settings.mobileOrigin && !config.managedLimits) throw new Fault(503, "managed_ai_paused");
     ledger.recoverPreparing();
     const token = randomUUID();
-    ledger.reserve(owner, id, digest(JSON.stringify(original)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, requireCurrentSession:stream?.requireCurrentSession, authorize:routine?.reserve });
+    ledger.reserve(owner, id, stream?.groupFingerprint ? stream.groupFingerprint(original) : digest(JSON.stringify(original)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, requireCurrentSession:stream?.requireCurrentSession, authorize:routine?.reserve });
     try {
       return await dispatch(owner, id, request, config, stream, token, routine);
     } finally {
@@ -138,7 +139,12 @@ export function router(ledger, settings, http = fetch) {
     try {
       stream?.signal.throwIfAborted();
       stream?.requireCurrentSession?.();
-      key = await keyFor(owner, config);
+      if(stream?.verifyGroupIssuer){
+        await stream.verifyGroupIssuer();
+        stream.requireCurrentSession?.();stream.signal.throwIfAborted();
+        key=await keyFor(owner,config,true);
+        await stream.verifyGroupIssuer();
+      }else key=await keyFor(owner, config);
       await routine?.verifyIssuer?.();
       stream?.requireCurrentSession?.();
       stream?.signal.throwIfAborted();

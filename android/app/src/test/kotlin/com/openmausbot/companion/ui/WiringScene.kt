@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import okhttp3.OkHttpClient
 import org.robolectric.RuntimeEnvironment
 
 internal class WiringScene(
@@ -46,6 +47,9 @@ internal class WiringScene(
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val http = OkHttpClient()
+    val httpIdle: Boolean get() = http.dispatcher.run { runningCallsCount() == 0 && queuedCallsCount() == 0 }
 
     val streamStarts = AtomicInteger(0)
 
@@ -63,6 +67,7 @@ internal class WiringScene(
         tokenStore = FakeTokenStore(connection?.id, token, additionalConnections.mapKeys { it.key.id }),
         onboardingStore = onboarding,
         deviceNameProvider = { "Pixel" },
+        httpClient = http,
         eventsFn = { _, _, _ -> flow { emitAll(events(streamStarts.incrementAndGet())) } },
         hydrateFn = { _, _ -> fleet },
         metadataFn = { throw APIError.Status(404) },

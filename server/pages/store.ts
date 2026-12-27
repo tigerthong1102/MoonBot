@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { PAGE_ID, type PublishedPageVisibility } from "../../shared/published-page.ts";
-import { writeFileAtomic } from "../atomic.ts";
+import { syncDirectory,writeFileAtomic } from "../atomic.ts";
 
 /** One page this server published: its link, the bot that owns it, the file or folder it came from, and the chat cards
  * that show it (patched when it is unpublished). */
@@ -48,9 +48,10 @@ export class PublishedPagesStore {
     }
   }
 
-  private save(): void {
+  private save(durableDirectory=false): void {
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, JSON.stringify({ version: 1, pages: this.records }), { mode: 0o600 });
+    if(durableDirectory)syncDirectory(dirname(this.file));
   }
 
   get(pageId: string): PublishedPageRecord | null {
@@ -71,7 +72,7 @@ export class PublishedPagesStore {
    * visibility switch leaves behind in the record this one replaces, so they stay registered with the new record too. */
   published(input: { pageId: string; url: string; title: string; botId: string; source: string; card: { threadId: string; messageId: string } | null;
     earlierCards?: PublishedPageRecord["cards"];
-    live?: boolean; signature?: string | null; uncertain?: boolean; visibility?: PublishedPageVisibility }, now = Date.now()): PublishedPageRecord {
+    live?: boolean; signature?: string | null; uncertain?: boolean; visibility?: PublishedPageVisibility }, now = Date.now(),durableDirectory=false): PublishedPageRecord {
     const existing = this.get(input.pageId);
     const cards = [...(existing?.cards ?? []), ...(input.earlierCards ?? []), ...(input.card ? [input.card] : [])].slice(-MAX_CARDS);
     const record: PublishedPageRecord = { pageId: input.pageId, url: input.url, title: input.title, botId: input.botId, source: input.source, cards,
@@ -79,7 +80,7 @@ export class PublishedPagesStore {
       ...(input.visibility === "owner" ? { visibility: "owner" as const } : {}),
       ...(input.live ? { live: true as const, ...(input.signature ? { signature: input.signature } : {}) } : {}), ...(input.uncertain ? { uncertain: true } : {}) };
     this.records = [...this.records.filter((each) => each.pageId !== input.pageId), record].slice(-MAX_RECORDS);
-    this.save();
+    this.save(durableDirectory);
     return record;
   }
 
@@ -117,8 +118,8 @@ export class PagesStore {
   }
 
   /** Records an owner-only publish; every other publish is a public page. */
-  published(input: Parameters<PublishedPagesStore["published"]>[0], now = Date.now()): PublishedPageRecord {
-    return (input.visibility === "owner" ? this.ownerPages : this.publicPages).published(input, now);
+  published(input: Parameters<PublishedPagesStore["published"]>[0], now = Date.now(),durableDirectory=false): PublishedPageRecord {
+    return (input.visibility === "owner" ? this.ownerPages : this.publicPages).published(input, now,durableDirectory);
   }
 
   forget(pageId: string): PublishedPageRecord | null {

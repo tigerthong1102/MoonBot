@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_review_request">Mac’te inceleme iste</string>
+    <string name="page_review_note">Sayfa sürümünü ve kitleyi kontrol edin. Paylaşım Mac’te ayrı bir işlemdir.</string>
+    <string name="page_review_owner">Yalnızca ben</string>
+    <string name="page_review_public">Herkese açık bağlantı</string>
+    <string name="page_review_version">Sürüm %1$d</string>
+    <string name="page_review_check">Durumu kontrol et</string>
+    <string name="page_review_pending">İncelemeye gönderildi. Yayınlanmadı.</string>
+    <string name="page_review_reviewed">Mac’te incelendi. Yayınlanmadı.</string>
+    <string name="page_review_closed">İnceleme kapandı. Yayınlanmadı.</string>
+    <string name="page_review_unavailable">Kullanılamıyor. Mac bağlantısını ve izinlerini kontrol edin.</string>
+    <string name="private_publish_request">Özel yayın iste</string>
+    <string name="private_publish_published">Mac’te özel olarak yayınlandı.</string>
+    <string name="private_publish_uncertain">Yayın sonucu belirsiz. Yeniden denemeden önce Mac’i kontrol edin.</string>
+    <string name="private_publish_check">Özel yayını kontrol et</string>
+    <string name="private_publish_pending">Mac onayı veya sonucu bekleniyor.</string>
+    <string name="private_publish_closed">Özel yayın isteği kapandı. Mac’i kontrol edin.</string>
+    <string name="private_publish_note">Yalnızca bu sürüm Mac’te onaylandıktan sonra özel yayınlanabilir.</string>
+</resources>

@@ -29,7 +29,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testVietnamesePrinterSearchDoesNotRequireComputerPairingToOpenSetup() {
         let app = launch(standalone: true, language: "vi", locale: "vi_VN")
-        let tab = app.tabBars.buttons["utility-hub-tab"]
+        let tab = app.tabBars.buttons["Kết nối"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let add = app.buttons["hub-add-app"]

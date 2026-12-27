@@ -1,0 +1,416 @@
+{
+  "en": [
+    "Enter the six-digit code from your authenticator app.",
+    "Verify",
+    "Enter a new code and try again.",
+    "Too many attempts. Try again later."
+  ],
+  "de": [
+    "Geben Sie den sechsstelligen Code aus Ihrer Authentifizierungs-App ein.",
+    "Überprüfen",
+    "Geben Sie einen neuen Code ein und versuchen Sie es erneut.",
+    "Zu viele Versuche. Versuchen Sie es später erneut."
+  ],
+  "es": [
+    "Introduce el código de seis dígitos de tu aplicación de autenticación.",
+    "Verificar",
+    "Introduce un código nuevo y vuelve a intentarlo.",
+    "Demasiados intentos. Vuelve a intentarlo más tarde."
+  ],
+  "fr": [
+    "Saisissez le code à six chiffres de votre application d’authentification.",
+    "Vérifier",
+    "Saisissez un nouveau code et réessayez.",
+    "Trop de tentatives. Réessayez plus tard."
+  ],
+  "hi": [
+    "अपने ऑथेंटिकेटर ऐप में दिख रहा छह अंकों का कोड दर्ज करें।",
+    "सत्यापित करें",
+    "नया कोड दर्ज करके फिर से प्रयास करें।",
+    "बहुत अधिक प्रयास हो चुके हैं। बाद में फिर से प्रयास करें।"
+  ],
+  "ja": [
+    "認証アプリに表示される6桁のコードを入力してください。",
+    "確認",
+    "新しいコードを入力して、もう一度お試しください。",
+    "試行回数の上限に達しました。しばらくしてからもう一度お試しください。"
+  ],
+  "pt-br": [
+    "Digite o código de seis dígitos do seu aplicativo de autenticação.",
+    "Verificar",
+    "Digite um novo código e tente novamente.",
+    "Muitas tentativas. Tente novamente mais tarde."
+  ],
+  "zh": [
+    "请输入身份验证器应用中显示的 6 位数字验证码。",
+    "验证",
+    "请输入新的验证码，然后重试。",
+    "尝试次数过多，请稍后再试。"
+  ],
+  "zh-tw": [
+    "請輸入驗證器應用程式顯示的 6 位數驗證碼。",
+    "驗證",
+    "請輸入新的驗證碼後再試一次。",
+    "嘗試次數過多，請稍後再試。"
+  ],
+  "uk": [
+    "Введіть шестизначний код із застосунку для автентифікації.",
+    "Перевірити",
+    "Введіть новий код і спробуйте ще раз.",
+    "Забагато спроб. Спробуйте пізніше."
+  ],
+  "vi": [
+    "Nhập mã gồm 6 chữ số từ ứng dụng xác thực của bạn.",
+    "Xác minh",
+    "Nhập mã mới rồi thử lại.",
+    "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau."
+  ],
+  "tr": [
+    "Kimlik doğrulama uygulamanızdaki altı haneli kodu girin.",
+    "Doğrula",
+    "Yeni bir kod girip tekrar deneyin.",
+    "Çok fazla deneme yapıldı. Daha sonra tekrar deneyin."
+  ],
+  "pl": [
+    "Wpisz sześciocyfrowy kod z aplikacji uwierzytelniającej.",
+    "Zweryfikuj",
+    "Wpisz nowy kod i spróbuj ponownie.",
+    "Zbyt wiele prób. Spróbuj ponownie później."
+  ],
+  "ru": [
+    "Введите шестизначный код из приложения для аутентификации.",
+    "Проверить",
+    "Введите новый код и повторите попытку.",
+    "Слишком много попыток. Повторите попытку позже."
+  ],
+  "it": [
+    "Inserisci il codice a sei cifre dell’app di autenticazione.",
+    "Verifica",
+    "Inserisci un nuovo codice e riprova.",
+    "Troppi tentativi. Riprova più tardi."
+  ],
+  "ko": [
+    "인증 앱에 표시된 6자리 코드를 입력하세요.",
+    "확인",
+    "새 코드를 입력하고 다시 시도하세요.",
+    "시도 횟수 제한을 초과했습니다. 나중에 다시 시도하세요."
+  ],
+  "id": [
+    "Masukkan kode enam digit dari aplikasi autentikator Anda.",
+    "Verifikasi",
+    "Masukkan kode baru dan coba lagi.",
+    "Terlalu banyak percobaan. Coba lagi nanti."
+  ],
+  "th": [
+    "กรอกรหัส 6 หลักจากแอปยืนยันตัวตน",
+    "ยืนยัน",
+    "กรอกรหัสใหม่แล้วลองอีกครั้ง",
+    "คุณลองหลายครั้งเกินไป โปรดลองอีกครั้งในภายหลัง"
+  ],
+  "fa": [
+    "کد شش‌رقمی برنامهٔ احراز هویت خود را وارد کنید.",
+    "تأیید",
+    "کد جدیدی وارد کنید و دوباره تلاش کنید.",
+    "تعداد تلاش‌ها از حد مجاز گذشته است. بعداً دوباره تلاش کنید."
+  ],
+  "ar": [
+    "أدخل الرمز المكوّن من ستة أرقام الذي يظهر في تطبيق المصادقة.",
+    "تحقّق",
+    "أدخل رمزًا جديدًا وحاول مرة أخرى.",
+    "تجاوزت عدد المحاولات المسموح به. حاول مرة أخرى لاحقًا."
+  ],
+  "ms": [
+    "Masukkan kod enam digit daripada aplikasi pengesah anda.",
+    "Sahkan",
+    "Masukkan kod baharu dan cuba lagi.",
+    "Terlalu banyak percubaan. Cuba lagi kemudian."
+  ],
+  "fil": [
+    "Ilagay ang anim na digit na code mula sa iyong authenticator app.",
+    "I-verify",
+    "Maglagay ng bagong code at subukang muli.",
+    "Masyado nang maraming pagtatangka. Subukang muli mamaya."
+  ],
+  "bn": [
+    "আপনার অথেনটিকেটর অ্যাপে দেখানো ছয় অঙ্কের কোডটি লিখুন।",
+    "যাচাই করুন",
+    "নতুন কোড লিখে আবার চেষ্টা করুন।",
+    "অনুমোদিত সংখ্যার চেয়ে বেশিবার চেষ্টা করা হয়েছে। পরে আবার চেষ্টা করুন।"
+  ],
+  "ur": [
+    "اپنی تصدیقی ایپ میں دکھایا گیا چھ ہندسوں کا کوڈ درج کریں۔",
+    "تصدیق کریں",
+    "نیا کوڈ درج کر کے دوبارہ کوشش کریں۔",
+    "بہت زیادہ کوششیں ہو چکی ہیں۔ بعد میں دوبارہ کوشش کریں۔"
+  ],
+  "nl": [
+    "Voer de zescijferige code uit je authenticatie-app in.",
+    "Verifiëren",
+    "Voer een nieuwe code in en probeer het opnieuw.",
+    "Te veel pogingen. Probeer het later opnieuw."
+  ],
+  "he": [
+    "יש להזין את הקוד בן שש הספרות מאפליקציית האימות.",
+    "אימות",
+    "יש להזין קוד חדש ולנסות שוב.",
+    "בוצעו יותר מדי ניסיונות. יש לנסות שוב מאוחר יותר."
+  ],
+  "ro": [
+    "Introdu codul de șase cifre din aplicația de autentificare.",
+    "Verifică",
+    "Introdu un cod nou și încearcă din nou.",
+    "Prea multe încercări. Încearcă din nou mai târziu."
+  ],
+  "cs": [
+    "Zadejte šestimístný kód z ověřovací aplikace.",
+    "Ověřit",
+    "Zadejte nový kód a zkuste to znovu.",
+    "Příliš mnoho pokusů. Zkuste to znovu později."
+  ],
+  "sv": [
+    "Ange den sexsiffriga koden från autentiseringsappen.",
+    "Verifiera",
+    "Ange en ny kod och försök igen.",
+    "För många försök. Försök igen senare."
+  ],
+  "km": [
+    "សូមបញ្ចូលលេខកូដ ៦ ខ្ទង់ពីកម្មវិធីផ្ទៀងផ្ទាត់អត្តសញ្ញាណរបស់អ្នក។",
+    "ផ្ទៀងផ្ទាត់",
+    "សូមបញ្ចូលលេខកូដថ្មី រួចព្យាយាមម្ដងទៀត។",
+    "អ្នកបានព្យាយាមច្រើនដងពេក។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។"
+  ],
+  "lo": [
+    "ກະລຸນາປ້ອນລະຫັດ 6 ຫຼັກຈາກແອັບຢືນຢັນຕົວຕົນຂອງທ່ານ.",
+    "ຢືນຢັນ",
+    "ກະລຸນາປ້ອນລະຫັດໃໝ່ ແລ້ວລອງອີກຄັ້ງ.",
+    "ທ່ານໄດ້ລອງຫຼາຍຄັ້ງເກີນໄປ. ກະລຸນາລອງໃໝ່ພາຍຫຼັງ."
+  ],
+  "my": [
+    "သင့်အထောက်အထားစိစစ်ရေးအက်ပ်တွင် ပြထားသော ဂဏန်း ၆ လုံးပါ ကုဒ်ကို ထည့်ပါ။",
+    "အတည်ပြုရန်",
+    "ကုဒ်အသစ် ထည့်ပြီး ထပ်စမ်းကြည့်ပါ။",
+    "ကြိုးစားမှု အကြိမ်ရေ များလွန်းနေပါသည်။ နောက်မှ ထပ်စမ်းကြည့်ပါ။"
+  ],
+  "ta": [
+    "உங்கள் அங்கீகாரச் செயலியில் உள்ள ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
+    "சரிபார்க்கவும்",
+    "புதிய குறியீட்டை உள்ளிட்டு மீண்டும் முயலவும்.",
+    "அதிக முறை முயன்றுவிட்டீர்கள். பிறகு மீண்டும் முயலவும்."
+  ],
+  "te": [
+    "మీ ప్రామాణీకరణ యాప్‌లోని ఆరు అంకెల కోడ్‌ను నమోదు చేయండి.",
+    "ధృవీకరించండి",
+    "కొత్త కోడ్‌ను నమోదు చేసి మళ్లీ ప్రయత్నించండి.",
+    "చాలా సార్లు ప్రయత్నించారు. తర్వాత మళ్లీ ప్రయత్నించండి."
+  ],
+  "mr": [
+    "तुमच्या प्रमाणीकरण अ‍ॅपमधील सहा अंकी कोड प्रविष्ट करा.",
+    "पडताळा",
+    "नवीन कोड प्रविष्ट करून पुन्हा प्रयत्न करा.",
+    "खूप वेळा प्रयत्न झाले आहेत. नंतर पुन्हा प्रयत्न करा."
+  ],
+  "gu": [
+    "તમારી પ્રમાણક ઍપમાં દેખાતો છ અંકનો કોડ દાખલ કરો.",
+    "ચકાસો",
+    "નવો કોડ દાખલ કરીને ફરી પ્રયત્ન કરો.",
+    "ઘણા બધા પ્રયત્નો થઈ ગયા છે. પછી ફરી પ્રયત્ન કરો."
+  ],
+  "pa": [
+    "ਆਪਣੀ ਪ੍ਰਮਾਣੀਕਰਨ ਐਪ ਵਿੱਚ ਦਿਖਾਇਆ ਗਿਆ ਛੇ ਅੰਕਾਂ ਦਾ ਕੋਡ ਦਰਜ ਕਰੋ।",
+    "ਤਸਦੀਕ ਕਰੋ",
+    "ਨਵਾਂ ਕੋਡ ਦਰਜ ਕਰਕੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "ਬਹੁਤ ਵਾਰ ਕੋਸ਼ਿਸ਼ ਕੀਤੀ ਗਈ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+  ],
+  "ne": [
+    "आफ्नो प्रमाणीकरण एपमा देखिने ६ अङ्कको कोड हाल्नुहोस्।",
+    "प्रमाणित गर्नुहोस्",
+    "नयाँ कोड हालेर फेरि प्रयास गर्नुहोस्।",
+    "धेरै पटक प्रयास भइसकेको छ। पछि फेरि प्रयास गर्नुहोस्।"
+  ],
+  "si": [
+    "ඔබේ සත්‍යාපන යෙදුමේ ඇති ඉලක්කම් හයක කේතය ඇතුළත් කරන්න.",
+    "සත්‍යාපනය කරන්න",
+    "නව කේතයක් ඇතුළත් කර නැවත උත්සාහ කරන්න.",
+    "උත්සාහ වාර ගණන ඉක්මවා ඇත. පසුව නැවත උත්සාහ කරන්න."
+  ],
+  "da": [
+    "Indtast den sekscifrede kode fra din godkendelsesapp.",
+    "Bekræft",
+    "Indtast en ny kode, og prøv igen.",
+    "For mange forsøg. Prøv igen senere."
+  ],
+  "nb": [
+    "Skriv inn den sekssifrede koden fra autentiseringsappen din.",
+    "Bekreft",
+    "Skriv inn en ny kode og prøv igjen.",
+    "For mange forsøk. Prøv igjen senere."
+  ],
+  "fi": [
+    "Anna todennussovelluksessa näkyvä kuusinumeroinen koodi.",
+    "Vahvista",
+    "Anna uusi koodi ja yritä uudelleen.",
+    "Liian monta yritystä. Yritä myöhemmin uudelleen."
+  ],
+  "el": [
+    "Εισαγάγετε τον εξαψήφιο κωδικό από την εφαρμογή ελέγχου ταυτότητας.",
+    "Επαλήθευση",
+    "Εισαγάγετε νέο κωδικό και δοκιμάστε ξανά.",
+    "Πάρα πολλές προσπάθειες. Δοκιμάστε ξανά αργότερα."
+  ],
+  "hu": [
+    "Add meg a hitelesítő alkalmazásban látható hatjegyű kódot.",
+    "Ellenőrzés",
+    "Adj meg egy új kódot, és próbáld újra.",
+    "Túl sok próbálkozás. Próbáld újra később."
+  ],
+  "bg": [
+    "Въведете шестцифрения код от приложението за удостоверяване.",
+    "Потвърждаване",
+    "Въведете нов код и опитайте отново.",
+    "Твърде много опити. Опитайте отново по-късно."
+  ],
+  "hr": [
+    "Unesite kod od šest znamenki iz aplikacije za autentifikaciju.",
+    "Potvrdi",
+    "Unesite novi kod i pokušajte ponovno.",
+    "Previše pokušaja. Pokušajte ponovno kasnije."
+  ],
+  "sr": [
+    "Унесите шестоцифрени код из апликације за потврду идентитета.",
+    "Потврди",
+    "Унесите нови код и покушајте поново.",
+    "Превише покушаја. Покушајте поново касније."
+  ],
+  "sk": [
+    "Zadajte šesťmiestny kód z overovacej aplikácie.",
+    "Overiť",
+    "Zadajte nový kód a skúste to znova.",
+    "Príliš veľa pokusov. Skúste to znova neskôr."
+  ],
+  "sl": [
+    "Vnesite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
+    "Preveri",
+    "Vnesite novo kodo in poskusite znova.",
+    "Preveč poskusov. Poskusite znova pozneje."
+  ],
+  "sw": [
+    "Weka msimbo wa tarakimu sita kutoka kwenye programu yako ya kuthibitisha utambulisho.",
+    "Thibitisha",
+    "Weka msimbo mpya, kisha ujaribu tena.",
+    "Umejaribu mara nyingi sana. Jaribu tena baadaye."
+  ],
+  "ha": [
+    "Shigar da lambar da ta ƙunshi lambobi shida daga manhajar tabbatar da shaidar mai amfani.",
+    "Tabbatar",
+    "Shigar da sabuwar lamba sannan ka sake gwadawa.",
+    "Ka yi ƙoƙari sau da yawa fiye da kima. Sake gwadawa daga baya."
+  ],
+  "yo": [
+    "Tẹ kóòdù tó ní díjítì mẹ́fà láti inú ohun èlò ìmúdájú ìdánimọ̀ rẹ.",
+    "Ṣe ìmúdájú",
+    "Tẹ kóòdù tuntun kí o sì tún gbìyànjú.",
+    "O ti gbìyànjú lọ́pọ̀ ìgbà jù. Tún gbìyànjú nígbà míì."
+  ],
+  "ig": [
+    "Tinye koodu nwere mkpụrụ ọnụọgụ isii sitere na ngwa nkwenye njirimara gị.",
+    "Kwenye",
+    "Tinye koodu ọhụrụ ma nwaa ọzọ.",
+    "Ị nwaala ọtụtụ ugboro karịa ka e kwere. Nwaa ọzọ ma emechaa."
+  ],
+  "am": [
+    "በማንነት ማረጋገጫ መተግበሪያዎ ላይ የሚታየውን ባለስድስት አሃዝ ኮድ ያስገቡ።",
+    "ያረጋግጡ",
+    "አዲስ ኮድ አስገብተው እንደገና ይሞክሩ።",
+    "በጣም ብዙ ጊዜ ሞክረዋል። ቆይተው እንደገና ይሞክሩ።"
+  ],
+  "zu": [
+    "Faka ikhodi enamadijithi ayisithupha evela ohlelweni lwakho lokusebenza lokuqinisekisa ubuwena.",
+    "Qinisekisa",
+    "Faka ikhodi entsha bese uzama futhi.",
+    "Usuzame izikhathi eziningi kakhulu. Zama futhi kamuva."
+  ],
+  "af": [
+    "Voer die sessyferkode uit jou stawingsprogram in.",
+    "Verifieer",
+    "Voer ’n nuwe kode in en probeer weer.",
+    "Te veel pogings. Probeer later weer."
+  ],
+  "so": [
+    "Geli koodhka lixda lambar ah ee ku jira abkaaga xaqiijinta aqoonsiga.",
+    "Xaqiiji",
+    "Geli koodh cusub oo mar kale isku day.",
+    "Waxaad isku dayday marar aad u badan. Mar kale isku day goor dambe."
+  ],
+  "rw": [
+    "Andika kode y’imibare itandatu iri muri porogaramu yawe igenzura umwirondoro.",
+    "Emeza",
+    "Andika kode nshya maze wongere ugerageze.",
+    "Wagerageje inshuro nyinshi cyane. Ongera ugerageze nyuma."
+  ],
+  "om": [
+    "Koodii dijiitii ja'aa appii eenyummaa mirkaneessu keessaa galchi.",
+    "Mirkaneessi",
+    "Koodii haaraa galchii irra deebi'ii yaali.",
+    "Daangaa yaalii darbiteetta. Booda irra deebi'ii yaali."
+  ],
+  "kk": [
+    "Жеке басты растау қолданбасындағы алты цифрдан тұратын кодты енгізіңіз.",
+    "Растау",
+    "Жаңа кодты енгізіп, әрекетті қайталаңыз.",
+    "Әрекеттер саны шектен асты. Кейінірек қайталап көріңіз."
+  ],
+  "uz": [
+    "Shaxsni tasdiqlash ilovangizdagi olti xonali kodni kiriting.",
+    "Tasdiqlash",
+    "Yangi kodni kiriting va qayta urinib koʻring.",
+    "Urinishlar soni chegaradan oshdi. Keyinroq qayta urinib koʻring."
+  ],
+  "az": [
+    "Kimlik doğrulama tətbiqinizdəki altırəqəmli kodu daxil edin.",
+    "Təsdiqlə",
+    "Yeni kodu daxil edib yenidən cəhd edin.",
+    "Cəhdlərin sayı həddi keçib. Daha sonra yenidən cəhd edin."
+  ],
+  "ka": [
+    "შეიყვანეთ ავთენტიფიკაციის აპში ნაჩვენები ექვსნიშნა კოდი.",
+    "დადასტურება",
+    "შეიყვანეთ ახალი კოდი და კვლავ სცადეთ.",
+    "მცდელობების რაოდენობამ ზღვარს გადააჭარბა. მოგვიანებით სცადეთ."
+  ],
+  "hy": [
+    "Մուտքագրեք ինքնությունը հաստատող հավելվածում ցուցադրվող վեցանիշ կոդը։",
+    "Հաստատել",
+    "Մուտքագրեք նոր կոդ և կրկին փորձեք։",
+    "Փորձերի քանակը գերազանցել է թույլատրելի սահմանը։ Ավելի ուշ կրկին փորձեք։"
+  ],
+  "mn": [
+    "Баталгаажуулагч апп дээрх зургаан оронтой кодыг оруулна уу.",
+    "Баталгаажуулах",
+    "Шинэ код оруулаад дахин оролдоно уу.",
+    "Хэт олон удаа оролдлоо. Дараа дахин оролдоно уу."
+  ],
+  "kn": [
+    "ನಿಮ್ಮ ದೃಢೀಕರಣ ಆ್ಯಪ್‌ನಲ್ಲಿರುವ ಆರು ಅಂಕಿಗಳ ಕೋಡ್ ಅನ್ನು ನಮೂದಿಸಿ.",
+    "ಪರಿಶೀಲಿಸಿ",
+    "ಹೊಸ ಕೋಡ್ ನಮೂದಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "ತುಂಬಾ ಬಾರಿ ಪ್ರಯತ್ನಿಸಿದ್ದೀರಿ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  ],
+  "ml": [
+    "നിങ്ങളുടെ ഓതന്റിക്കേറ്റർ ആപ്പിലെ ആറക്ക കോഡ് നൽകുക.",
+    "പരിശോധിക്കുക",
+    "പുതിയ കോഡ് നൽകി വീണ്ടും ശ്രമിക്കുക.",
+    "വളരെയധികം തവണ ശ്രമിച്ചു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക."
+  ],
+  "ca": [
+    "Introdueix el codi de sis dígits de l’aplicació d’autenticació.",
+    "Verifica",
+    "Introdueix un codi nou i torna-ho a provar.",
+    "Massa intents. Torna-ho a provar més tard."
+  ],
+  "ps": [
+    "د هویت تاییدولو په اپلېکېشن کې ښودل شوی شپږ رقمي کوډ ولیکئ.",
+    "تصدیق کړئ",
+    "نوی کوډ ولیکئ او بیا هڅه وکړئ.",
+    "ډېرې هڅې مو کړې دي. وروسته بیا هڅه وکړئ."
+  ]
+}

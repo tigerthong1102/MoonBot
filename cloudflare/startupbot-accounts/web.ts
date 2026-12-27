@@ -527,14 +527,14 @@ function codeField(f, kind) {
     f,
     kind === "otp"
       ? t("Email code", "Mã email")
-      : staffConsole ? t("Authenticator code","Mã xác thực") : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
+      : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
     "code",
     "text",
     {
       autocomplete: "one-time-code",
       ...(kind === "otp"
         ? { inputmode: "numeric", pattern: "[0-9]{8}", maxlength: "8" }
-        : staffConsole ? { inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6" } : { maxlength: "64" }),
+        : { maxlength: "64" }),
     },
   );
 }
@@ -595,8 +595,8 @@ async function api(path, body, guard = true) {
   if (guard) current(epoch);
   if (portal && data?.error==="account_changed") { exitPortal();throw staleOperation; }
   if (!r.ok) {
-    if (staffConsole && body?.action==="unlock" && r.status!==429)
-      throw Error(t("Enter a new code from your authenticator.","Nhập mã mới từ ứng dụng xác thực."));
+    if (staffConsole && body?.action==="unlock")
+      throw Error(portal.prompt.text[r.status===429 ? 3 : 2]);
     if (r.status === 410 && path === "/v1/device/approve") {
       const error = Error(t("This device request expired. Start a new request in StartupBot.", "Yêu cầu thiết bị này đã hết hạn. Hãy tạo yêu cầu mới trong StartupBot."));
       error.deviceExpired = true;
@@ -718,6 +718,7 @@ function render() {
   root.replaceChildren();
   const p = el("section", undefined, "panel stack");
   root.append(p);
+  if (staffConsole && page==="challengeTotp") return renderStaffPrompt(p);
   if (page === "login") {
     p.append(el("h2", t("Sign in", "Đăng nhập")));
     p.append(
@@ -902,13 +903,12 @@ function render() {
             "Enter the code sent to your email.",
             "Nhập mã đã gửi đến email của bạn.",
           )
-        : staffConsole ? t("Enter the six-digit code from your authenticator.","Nhập mã 6 chữ số từ ứng dụng xác thực.") : t(
+        : t(
             "Enter a code from your authenticator or a recovery code.",
             "Nhập mã từ ứng dụng xác thực hoặc mã khôi phục.",
           ),
     );
     const [f, end] = form(t("Verify", "Xác minh"), async (d) => {
-      if (staffConsole) return unlock(d.code);
       await api("/api/auth/two-factor/verify", {
         challengeId: challenge,
         code: d.code,
@@ -918,7 +918,6 @@ function render() {
     });
     codeField(f, isEmail ? "otp" : "totp");
     finish(p, f, end);
-    if (staffConsole) { links(p,[[t("Cancel","Hủy"),()=>exitPortal()]]);return; }
     links(p, [
       [
         t("Back to sign in", "Quay lại đăng nhập"),

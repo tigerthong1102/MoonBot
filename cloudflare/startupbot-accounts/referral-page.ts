@@ -1,3 +1,6 @@
+import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
+import factors from "./referral-factor.json" with {type:"json"};
+import teams from "./referral-team.json" with {type:"json"};
 import {accountPage} from "./web.ts";
 import {controlScript,controlStyles} from "./referral-controls.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
@@ -7,7 +10,11 @@ type Portal={id:string;user:{id:string;email:string};admin:boolean;protectedAcco
 // No credential is serialized into the response. The browser session ID binds
 // the tab to the existing HttpOnly login. Only the elevated tab holds the proof.
 export function portalPage(view:Portal) {
-  const config=JSON.stringify(view).replaceAll("<","\\u003c");
+  const edition=editions.find(row=>row.id===view.lang) ?? editions.find(row=>row.id==="en")!;
+  const language=edition.id as keyof typeof factors;
+  const prompt=view.admin ? {text:factors[language],title:teams[language].all,
+    close:edition.strings.close,tag:edition.tag,dir:edition.dir} : undefined;
+  const config=JSON.stringify({...view,lang:edition.id,prompt}).replaceAll("<","\\u003c");
   const staff=view.admin ? controlScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
   return accountPage({styles:view.admin ? controlStyles : "",script:
     "const portal="+config+";\n"+staff+portalScript});
@@ -68,9 +75,24 @@ function openPortal() {
   if (!staffConsole) return go("referrals");
   go("challengeTotp");
 }
+function renderStaffPrompt(panel) {
+  const {title,text,tag,dir,close}=portal.prompt;
+  document.documentElement.lang=tag;
+  document.title=title+" · StartupBot";
+  heading.parentElement.dir=dir;
+  heading.textContent=title;
+  subtitle.dir="ltr";
+  subtitle.textContent=user.email;
+  panel.dir=dir;
+  note(panel,text[0]);
+  const [f,end]=form(text[1],d=>unlock(d.code));
+  field(f,"2FA","code","text",{autocomplete:"one-time-code",inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",dir:"ltr"});
+  finish(panel,f,end);
+  links(panel,[[close,()=>exitPortal()]]);
+}
 async function unlock(code) {
   const response=await api("/v1/referrals",{action:"unlock",code});
-  if (!response.proof) throw Error(t("Try again.","Hãy thử lại."));
+  if (!response.proof) throw Error(portal.prompt.text[2]);
   staffProof=response.proof;
   last=Date.now();
   monitorStaff();

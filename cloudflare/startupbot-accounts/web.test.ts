@@ -1,3 +1,5 @@
+import factors from "./referral-factor.json" with {type:"json"};
+import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
 import { portalPage } from "./referral-page.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
 import teamText from "./referral-team.json" with { type: "json" };
@@ -70,7 +72,7 @@ test("a signed-in user must explicitly match and approve a device code", async (
   await window.happyDOM.close();
 });
 
-const portalFixture=(admin=true)=>portalPage({admin,protectedAccount:true,id:"fixture-id",user:{id:"self",email:"owner@startupbot.ai"},lang:"en"});
+const portalFixture=(admin=true,lang="en",protectedAccount=true)=>portalPage({admin,protectedAccount,id:"fixture-id",user:{id:"self",email:"owner@startupbot.ai"},lang});
 
 async function fixture(
   handler: (
@@ -78,7 +80,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { portal?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { portal?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -106,7 +108,7 @@ async function fixture(
     });
   }) as typeof window.fetch;
   if (options.portal) Object.defineProperty(window,"setInterval",{value:()=>0});
-  const html = await (options.portal!==undefined ? portalFixture(options.portal) : accountPage()).text();
+  const html = await (options.portal!==undefined ? portalFixture(options.portal,options.lang,options.protectedAccount) : accountPage()).text();
   if (options.web) {
     const {address, replies} = options.web;
     const port = { onmessage:null as null | ((event:object)=>void), postMessage:(value:string)=>replies.push(value), close(){} };
@@ -654,6 +656,33 @@ test("public account pages do not ship console controls or bootstrap code",async
   assert.doesNotMatch(html,/X-Console-Session|function teamControls|function keyControls|v1\/referrals\/summary/);
   assert.match(await portalFixture().text(),/function teamControls/);
   assert.doesNotMatch(await portalFixture(false).text(),/function teamControls|function keyControls|admin\/referrals\/summary/);
+});
+
+test("staff verification uses every invitation locale and only accepts a six-digit authenticator code",async()=>{
+  assert.deepEqual(Object.keys(factors).sort(),editions.map(x=>x.id).sort());
+  for (const edition of editions) {
+    const id=edition.id as keyof typeof factors;
+    const [instruction,verify,retry,blocked]=factors[id];
+    const f=await fixture((_,body)=>{
+      assert.equal(body.action,"unlock");
+      return {status:body.code==="123456" ? 403 : 429,data:{}};
+    },"",{portal:true,lang:id});
+    try {
+      const doc=f.window.document;
+      assert.equal(doc.documentElement.lang,edition.tag);
+      assert.equal(doc.querySelector("section.panel")?.dir,edition.dir);
+      assert.ok(doc.body.textContent.includes(instruction));
+      assert.ok(doc.body.textContent.includes(edition.strings.close));
+      assert.equal(doc.querySelector("button[type=submit]")?.textContent,verify);
+      assert.equal(doc.querySelector("input[name=code]")?.getAttribute("pattern"),"[0-9]{6}");
+      assert.equal(f.calls.length,0);
+      await f.submit({code:"123456"});
+      assert.ok(doc.body.textContent.includes(retry));
+      await f.submit({code:"123457"});
+      assert.ok(doc.body.textContent.includes(blocked));
+      assert.equal(doc.querySelector(".referrals"),null);
+    } finally { await f.close(); }
+  }
 });
 
 test("only owners and admins see search, countries and organization controls",async()=>{

@@ -186,10 +186,6 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     subtitle.replaceChildren(el("bdi",code || user.email));
     document.title=heading.textContent+" · StartupBot";
     panel.replaceChildren();
-    if (portal?.staffLink) {
-      const link=portal.staffLink;
-      heading.parentElement.append(button(link.label,()=>location.assign(link.path),"secondary ref-switch"));
-    }
     if (staffConsole && l.staff) {
       subtitle.append(el("span",l.staff[data.role],"ref-role"));
       const target=directory ? l.close : l.staff.all;
@@ -321,12 +317,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length)));
     if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
-    if (portal?.signOut) nav.append(button(portal.signOut,async()=>{
-      try {
-        await request({action:"logout"});
-        exitPortal();
-      } catch (error) { showError(error); }
-    },"quiet"));
+    if (portal?.signOut) nav.append(button(portal.signOut,signOutLinked,"quiet"));
   } catch (error) {
     if (epoch!==viewEpoch) return;
     panel.replaceChildren(button(t("Back","Quay lại"),home));

@@ -289,6 +289,21 @@ a.secondary:hover { background: var(--soft); }
   user-select: all;
   overflow-wrap: anywhere;
 }
+.auth-qr {
+  display:block;
+  margin-inline:auto;
+  width:min(244px,100%);
+  height:auto;
+  aspect-ratio:1;
+  background:white;
+  image-rendering:pixelated;
+  user-select:none;
+}
+.manual-setup { font-size:var(--detail); color:var(--muted) }
+.manual-setup summary { cursor:pointer; font-weight:550; color:var(--action); padding-block:6px }
+.manual-setup .secret { font-size:1rem; margin-top:8px; color:var(--ink) }
+.recovery-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)); gap:10px }
+.recovery-list .mono { font-size:1rem; text-align:center; padding:8px; border:1px solid var(--line); border-radius:10px }
 .divider {
   border-top: 1px solid var(--line);
   margin: 4px 0;
@@ -545,14 +560,22 @@ function codeField(f, kind) {
     },
   );
 }
+let factorPending=false;
+function lockFactor(pending) {
+  factorPending=pending;
+  langButton.disabled=pending;
+  if (page==="factor") for (const b of root.querySelectorAll("button")) b.disabled=pending;
+}
 function form(label, fn) {
   const f = el("form");
   const submit = el("button", label, "primary");
   submit.type = "submit";
   f.onsubmit = async (e) => {
     e.preventDefault();
+    if (submit.disabled || (page==="factor" && factorPending)) return;
     const epoch = ++viewEpoch;
-    if (submit.disabled) return;
+    const factor=page==="factor";
+    if (factor) lockFactor(true);
     const data = Object.fromEntries(new FormData(f));
     const invitationField = f.elements.namedItem("ref");
     if (invitationField) invitationField.disabled = true;
@@ -563,6 +586,7 @@ function form(label, fn) {
     } catch (err) {
       if (epoch === viewEpoch) showError(err);
     } finally {
+      if (factor) lockFactor(false);
       if (invitationField) invitationField.disabled = false;
       submit.disabled = false;
     }
@@ -711,6 +735,7 @@ function render() {
   subtitle.removeAttribute("dir");
   document.getElementById("ref-locale")?.remove();
   langButton.hidden=!!portal || page==="referrals";
+  langButton.disabled=factorPending;
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
   heading.textContent =
     page === "account"
@@ -722,6 +747,8 @@ function render() {
     page === "account"
       ? t("Manage your sign-in and security.", "Quản lý đăng nhập và bảo mật.")
       : t("Build Your AI Team", "Xây dựng đội ngũ AI của bạn");
+  if (page!=="factor" && page!=="codes") root.hidden=false;
+  else if (document.hidden) root.hidden=true;
   root.replaceChildren();
   const p = el("section", undefined, "panel stack");
   root.append(p);
@@ -999,7 +1026,9 @@ function render() {
       el("p", user?.email || "", "muted"),
     );
     const language=referralLocale || lang;
-    const report=el("a",refCopy[language][0],"secondary");
+    // Enter through the session bridge. It routes staff straight to the
+    // private gateway even on a cross-site first visit without an app cookie.
+    const report=el("a",security.referralStaff ? t("Referral overview","Tổng quan giới thiệu") : refCopy[language][0],"secondary");
     report.href="https://app.startupbot.ai/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language));
     report.rel="noreferrer";
     p.append(report);
@@ -1071,39 +1100,33 @@ function render() {
     back(p);
   } else if (page === "factor") {
     p.append(el("h2", t("Authenticator", "Ứng dụng xác thực")));
-    if (setup) {
-      note(
-        p,
-        t(
-          "Add this key to your authenticator and save your recovery codes securely.",
-          "Thêm khóa này vào ứng dụng xác thực và lưu mã khôi phục an toàn.",
-        ),
-      );
-      let secret = "";
-      try {
-        secret = new URL(setup.totpURI).searchParams.get("secret") || "";
-      } catch {}
-      if (secret)
-        p.append(
-          el("p", t("Manual setup key", "Khóa thiết lập thủ công"), "muted"),
-          el("p", secret, "mono secret"),
-        );
-      for (const c of setup.backupCodes || []) p.append(el("p", c, "mono"));
-      const [f, end] = form(
-        t("Verify authenticator", "Xác minh ứng dụng"),
-        async (d) => {
-          await api("/api/auth/two-factor/verify-totp", d);
-          setup = null;
-          security.twoFactorEnabled = true;
-          go("account");
-        },
-      );
-      field(f, t("Authenticator code", "Mã xác thực"), "code", "text", {
-        inputmode: "numeric",
-        pattern: "[0-9]{6}",
-        autocomplete: "one-time-code",
+    if (setup && !security.twoFactorEnabled) {
+      const active=setup;
+      note(p,t("Scan this QR code with your authenticator app. Then enter your account password and the six-digit code.",
+        "Quét mã QR bằng ứng dụng xác thực. Sau đó nhập mật khẩu tài khoản và mã 6 số trong ứng dụng."));
+      const image=el("img",undefined,"auth-qr");
+      image.alt=t("Authenticator setup QR code","Mã QR thiết lập ứng dụng xác thực");
+      image.draggable=false;
+      image.src="data:image/png;base64,"+active.qr;
+      const manual=el("details",undefined,"manual-setup");
+      const key=el("p",active.secret,"mono secret");
+      key.dir="ltr";
+      manual.append(el("summary",t("Can’t scan? Enter the key manually","Không quét được? Nhập khóa thủ công")),key);
+      image.onerror=()=>{image.hidden=true;manual.open=true;};
+      p.append(image,manual);
+      const [f,end]=form(t("Enable two-step verification","Bật xác thực hai bước"),async d=>{
+        const result=await api("/api/auth/two-factor/confirm",{...d,challengeId:active.challengeId});
+        setup=null;
+        security.viewId=result.viewId;
+        security.twoFactorEnabled=true;
+        recoveryCodes=result.backupCodes;
+        go("codes");
       });
-      finish(p, f, end);
+      passwordField(f);
+      field(f,t("6-digit code","Mã xác thực 6 số"),"code","text",{
+        inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",autocomplete:"one-time-code",dir:"ltr",
+      });
+      finish(p,f,end);
     } else if (security.twoFactorEnabled) {
       note(
         p,
@@ -1120,6 +1143,7 @@ function render() {
                 (action === "codes" ? "generate-backup-codes" : "disable"),
               d,
             );
+            security.viewId=r.viewId;
             if (action === "codes") {
               recoveryCodes = r.backupCodes || [];
               go("codes");
@@ -1134,15 +1158,22 @@ function render() {
         finish(p, f, end);
       }
     } else {
-      const [f, end] = form(
-        t("Set up authenticator", "Thiết lập ứng dụng xác thực"),
-        async (d) => {
-          setup = await api("/api/auth/two-factor/enable", d);
-          go("factor");
-        },
-      );
-      passwordField(f);
-      finish(p, f, end);
+      const loading=el("p",t("Preparing your QR code…","Đang tạo mã QR…"),"muted");
+      loading.setAttribute("role","status");
+      p.append(loading);
+      const epoch=viewEpoch;
+      langButton.disabled=true;
+      void api("/api/auth/two-factor/prepare",{viewId:security.viewId}).then(data=>{
+        current(epoch);
+        if (!data.qr || !data.secret || !data.challengeId) throw Error(t("Could not prepare your QR code.","Không tạo được mã QR."));
+        setup=data;
+        go("factor");
+      }).catch(error=>{
+        if (epoch!==viewEpoch) return;
+        loading.remove();
+        showError(error);
+        if (!error.reauthenticate) p.prepend(button(t("Try again","Thử lại"),()=>location.reload(),"quiet"));
+      }).finally(()=>{if (page==="factor" && !factorPending) langButton.disabled=false;});
     }
     back(p, () => {
       setup = null;
@@ -1154,7 +1185,10 @@ function render() {
       p,
       t("Save these codes in a safe place.", "Lưu các mã này ở nơi an toàn."),
     );
-    for (const c of recoveryCodes) p.append(el("p", c, "mono secret"));
+    const codes=el("div",undefined,"recovery-list");
+    codes.dir="ltr";
+    for (const c of recoveryCodes) codes.append(el("p",c,"mono secret"));
+    p.append(codes);
     back(p, () => {
       recoveryCodes = [];
       go("account");
@@ -1380,6 +1414,35 @@ langButton.onclick = () => {
 };
 async function init() {
   if (portal) return openPortal();
+  let visibilityCheck=0;
+  async function verifyVisibleAccount() {
+    const check=++visibilityCheck;
+    if (page!=="factor" && page!=="codes") return;
+    root.hidden=true;
+    if (document.hidden) return;
+    let view;
+    try { view=(await api("/api/auth/security",undefined,false)).viewId; } catch {}
+    if (check!==visibilityCheck || (page!=="factor" && page!=="codes")) return;
+    if (view && view===security.viewId) root.hidden=false;
+    else {
+      viewEpoch++;
+      setup=null;
+      recoveryCodes=[];
+      root.replaceChildren();
+      location.reload();
+    }
+  }
+  document.addEventListener("visibilitychange",verifyVisibleAccount);
+  window.addEventListener("pagehide",()=>{
+    if (page!=="factor" && page!=="codes") return;
+    viewEpoch++;
+    setup=null;
+    recoveryCodes=[];
+    root.replaceChildren();
+  });
+  window.addEventListener("pageshow",event=>{
+    if (event.persisted && (page==="factor" || page==="codes")) location.reload();
+  });
   if (ref && invitation.get("ref") === ref && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
     const code = ref;
     function visit() {

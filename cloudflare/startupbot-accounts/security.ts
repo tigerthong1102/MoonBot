@@ -1,9 +1,13 @@
+import { Buffer } from "node:buffer";
+import { invitationQR as qrPNG } from "./invite-qr";
+import { referralAccess } from "./referral-access";
 import { notifyInviter } from "./referral-notices";
 import { inviteBinding, joinWrites } from "./referrals";
 import type { ControlPlaneAuth } from "../control-plane/src/auth";
 import { HTTPError, json, readBoundedJSON } from "../control-plane/src/http";
 import {
-  constantTimeEqual, digest, enrollment, hashPassword, matchingCounter, recoveryCodes, verifyPassword, z,
+  authenticatorSetup, constantTimeEqual, digest, enrollment, generateRandomString, hashPassword,
+  matchingCounter, recoveryCodes, verifyPassword, z,
 } from "../control-plane/src/standalone-crypto";
 import { type Challenge, attempt, challenge, cleanup, commit, consume, invalid, limit, releaseValidAttempt } from "./challenge";
 import { checkMobileTurnstile } from "./mobile-turnstile";
@@ -18,6 +22,7 @@ const paths = new Set([
   "account-deletion/request-code", "account-deletion/verify-code",
   "email-otp/send-verification-otp", "sign-in/email-otp", "sign-in/email", "two-factor/verify",
   "email-otp/request-password-reset", "email-otp/reset-password", "set-password", "change-password",
+  "two-factor/prepare", "two-factor/confirm",
   "two-factor/enable", "two-factor/verify-totp", "two-factor/disable", "two-factor/generate-backup-codes",
 ]);
 export function isSecurityRoute(path: string, method: string): boolean {
@@ -36,6 +41,7 @@ const requestSchema = z.object({
   otp: z.string().regex(/^\d{8}$/).optional(),
   code: z.string().trim().max(64).optional(),
   challengeId: z.string().length(40).optional(),
+  viewId: z.string().max(128).optional(),
   password: z.string().max(128).optional(),
   currentPassword: z.string().max(128).optional(),
   newPassword: z.string().max(128).optional(),
@@ -275,7 +281,30 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
     await rotate(env, userId, [credentials(env, userId, await hashPassword(body.newPassword), revision)]);
     return login(req, env, auth, userId, revision, true);
   }
-  if (!account) invalid();
+  if (!account || account.userId!==userId) invalid();
+  const prepare=path==="two-factor/prepare";
+  const confirm=path==="two-factor/confirm";
+  if (prepare || confirm) {
+    if (req.headers.get("origin")!==env.BETTER_AUTH_URL || req.headers.get("x-startupbot-web")!=="1" ||
+        req.headers.has("authorization") || !req.headers.has("cookie")) throw new HTTPError(403,"origin_denied");
+    if (account.totp) badRequest();
+    if (prepare) {
+      if (body.viewId!==await digest(env,"account-view",userId,sessionId))
+        throw new HTTPError(409,"account_changed");
+      await limit(env,"authenticator-qr",userId,8,freshWindow);
+      const {totpURI,sealed}=await authenticatorSetup(env,userId,email);
+      const challengeId=generateRandomString(40);
+      const qr=Buffer.from(qrPNG(totpURI)).toString("base64");
+      // A preview is not a password-verified enrollment. A distinct session
+      // marker also makes it unusable by the legacy verify-totp endpoint.
+      const saved=await env.DB.prepare(`UPDATE sb_security SET pendingTotp=?,pendingBackups=NULL,
+        pendingSession=?,pendingExpiry=? WHERE userId=? AND revision=? AND totp IS NULL
+        AND EXISTS(SELECT 1 FROM session WHERE id=? AND userId=?)`)
+        .bind(sealed,"qr:"+sessionId+":"+challengeId,Date.now()+freshWindow,userId,account.revision,sessionId,userId).run();
+      if (!saved.meta.changes) invalid();
+      return json({challengeId,qr,secret:new URL(totpURI).searchParams.get("secret")});
+    }
+  }
   if (path !== "two-factor/verify-totp") {
     await passwordMatches(env, email, account, path === "change-password" ? body.currentPassword : body.password);
   }
@@ -298,21 +327,25 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
   // Persistent schedule proofs bind to the session ID. Reusing it would revive old proofs on regrant.
   function replaceSession(writes: D1PreparedStatement[], result: Record<string, unknown>) {
     return issueSession(req, auth, userId, result, async next => {
+      if (req.headers.get("x-startupbot-web")==="1")
+        result.viewId=await digest(env,"account-view",userId,next);
       await rotate(env, userId, writes, { replacement: { previous: sessionId, next } });
       return true;
     });
   }
-  if (path === "two-factor/verify-totp") {
-    if (!account.pendingTotp || account.pendingSession !== sessionId || !account.pendingExpiry ||
+  if (confirm || path === "two-factor/verify-totp") {
+    const marker=confirm ? "qr:"+sessionId+":"+body.challengeId : sessionId;
+    if (account.totp || !account.pendingTotp || account.pendingSession !== marker || !account.pendingExpiry ||
         account.pendingExpiry <= Date.now() || !body.code) invalid();
     await limit(env, "setup", userId, 5, freshWindow);
     const counter = await matchingCounter(env, userId, account.pendingTotp, body.code);
     if (counter < 0) invalid();
-    const write = env.DB.prepare(`UPDATE sb_security SET totp=pendingTotp,backups=pendingBackups,
+    const codes=confirm ? await recoveryCodes(env,userId) : null;
+    const write = env.DB.prepare(`UPDATE sb_security SET totp=pendingTotp,backups=COALESCE(?,pendingBackups),
       pendingTotp=NULL,pendingBackups=NULL,pendingSession=NULL,pendingExpiry=NULL,revision=?,lastCounter=?
-      WHERE userId=? AND revision=? AND pendingTotp=? AND pendingExpiry>?`)
-      .bind(revision, counter, userId, account.revision, account.pendingTotp, Date.now());
-    return replaceSession([write], { success: true });
+      WHERE userId=? AND revision=? AND totp IS NULL AND pendingTotp=? AND pendingSession=? AND pendingExpiry>?`)
+      .bind(codes?.backups ?? null,revision,counter,userId,account.revision,account.pendingTotp,marker,Date.now());
+    return replaceSession([write], codes ? {success:true,backupCodes:codes.backupCodes} : {success:true});
   }
   if (path === "two-factor/disable" && account.required) throw new HTTPError(403, "mfa_required");
   const factor = await prepareFactor(env, account, body.code);
@@ -342,7 +375,12 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
     const session = await current(req, auth);
     if (!session) throw new HTTPError(401, "unauthorized");
     const account = await security(env, session.user.email);
-    return json({ hasPassword: !!account, twoFactorEnabled: !!account?.totp, twoFactorRequired: !!account?.required });
+    const staff=account?.required && req.headers.get("x-startupbot-web")==="1" && !req.headers.has("authorization")
+      ? (await referralAccess(env,session.user)).role!=="member" : false;
+    return json({ hasPassword: !!account, twoFactorEnabled: !!account?.totp, twoFactorRequired: !!account?.required,
+      ...(req.headers.get("x-startupbot-web")==="1" && !req.headers.has("authorization") &&
+        {viewId:await digest(env,"account-view",session.user.id,session.session.id)}),
+      ...(staff && {referralStaff:true}) });
   }
   if (path.startsWith("account-deletion/")) {
     const session = await current(req, auth);

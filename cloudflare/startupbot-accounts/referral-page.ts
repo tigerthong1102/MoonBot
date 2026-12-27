@@ -15,9 +15,8 @@ export function portalPage(view:Portal) {
   const language=edition.id as keyof typeof factors;
   const prompt=view.admin ? {text:factors[language],title:teams[language].all,
     close:edition.strings.close,tag:edition.tag,dir:edition.dir} : undefined;
-  const staffLink=view.showStaff && !view.admin ? {label:teams[language].all,
-    path:"/admin/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
-  const signOut=view.linked && !view.admin ? logout[language] : undefined;
+  const staffLink=view.showStaff && !view.admin ? {path:"/admin/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
+  const signOut=view.linked ? logout[language] : undefined;
   const config=JSON.stringify({...view,lang:edition.id,prompt,staffLink,signOut}).replaceAll("<","\\u003c");
   const staff=view.admin ? controlScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
   return accountPage({styles:view.admin ? controlStyles : "",script:
@@ -89,6 +88,10 @@ function monitorPortal() {
   if (document.hidden) void revalidate();
 }
 function openPortal() {
+  if (portal.staffLink) {
+    location.replace(portal.staffLink.path);
+    return;
+  }
   window.addEventListener("pagehide",()=>exitPortal(false));
   window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
   user=portal.user;
@@ -109,7 +112,19 @@ function renderStaffPrompt(panel) {
   const [f,end]=form(text[1],d=>unlock(d.code));
   field(f,"2FA","code","text",{autocomplete:"one-time-code",inputmode:"numeric",pattern:"[0-9]{6}",maxlength:"6",dir:"ltr"});
   finish(panel,f,end);
-  links(panel,[[close,()=>exitPortal()]]);
+  links(panel,[[close,()=>exitPortal()],...(portal.signOut ? [[portal.signOut,signOutLinked]] : [])]);
+}
+async function signOutLinked() {
+  try {
+    const response=await fetch("/referrals",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+      headers:{"x-startupbot-session":portal.id,"x-startupbot-web":"1","content-type":"application/json"},
+      body:JSON.stringify({action:"logout",account:portal.user.id})});
+    if (!response.ok) throw Error();
+    staffProof="";
+    exitPortal();
+  } catch {
+    showError(Error(t("Could not sign out. Try again.","Không thể đăng xuất. Hãy thử lại.")));
+  }
 }
 async function unlock(code) {
   const response=await api("/v1/referrals",{action:"unlock",code});

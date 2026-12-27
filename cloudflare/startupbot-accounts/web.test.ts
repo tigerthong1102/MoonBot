@@ -72,7 +72,7 @@ test("a signed-in user must explicitly match and approve a device code", async (
   await window.happyDOM.close();
 });
 
-const portalFixture=(admin=true,lang="en",protectedAccount=true)=>portalPage({admin,protectedAccount,id:"fixture-id",user:{id:"self",email:"owner@startupbot.ai"},lang});
+const portalFixture=(admin=true,lang="en",protectedAccount=true,linked=false)=>portalPage({admin,linked,protectedAccount,id:"fixture-id",user:{id:"self",email:"owner@startupbot.ai"},lang});
 
 async function fixture(
   handler: (
@@ -80,7 +80,7 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { portal?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { portal?:boolean; linked?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -98,7 +98,7 @@ async function fixture(
     assert.equal(new Headers(options?.headers).has("X-StartupBot-Challenge"), false);
     calls.push({ path: url, body });
     if (usePortal!==undefined) {
-      assert.equal(url,usePortal ? "/admin/referrals" : "/referrals");
+      assert.equal(url,usePortal && body.action!=="logout" ? "/admin/referrals" : "/referrals");
       assert.equal(new Headers(options?.headers).get("x-startupbot-session"),"fixture-id");
     }
     const result = await handler(url, body);
@@ -108,7 +108,7 @@ async function fixture(
     });
   }) as typeof window.fetch;
   if (options.portal!==undefined) Object.defineProperty(window,"setInterval",{value:()=>0});
-  const html = await (options.portal!==undefined ? portalFixture(options.portal,options.lang,options.protectedAccount) : accountPage()).text();
+  const html = await (options.portal!==undefined ? portalFixture(options.portal,options.lang,options.protectedAccount,options.linked) : accountPage()).text();
   if (options.web) {
     const {address, replies} = options.web;
     const port = { onmessage:null as null | ((event:object)=>void), postMessage:(value:string)=>replies.push(value), close(){} };
@@ -822,5 +822,95 @@ test(`a ${error} response clears the previous staff report and controls`,async()
     assert.ok(!root.textContent || root.textContent.includes("Your session ended"));
     assert.ok(!root.textContent.includes("owner@startupbot.ai"));
     assert.equal(root.querySelector(".referrals, .ref-controls, #ref-locale"),null);
+  } finally { await f.close(); }
+});
+
+test("the first authenticator visit shows the QR directly and only reveals recovery codes after confirmation",async()=>{
+  const f=await fixture((path,body)=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true,twoFactorEnabled:false}};
+    if (path==="/api/auth/two-factor/prepare") return {data:{secret:"FIXTURESECRET",qr:"iVBORw0KGgo=",challengeId:"bound"}};
+    assert.equal(path,"/api/auth/two-factor/confirm");
+    assert.deepEqual(body,{password:"fixture pass",code:"123456",challengeId:"bound"});
+    return {data:{success:true,backupCodes:["fixture-recovery"]}};
+  });
+  try {
+    const doc=f.window.document;
+    await f.click("Authenticator");
+    const qr=doc.querySelector<HTMLImageElement>("img.auth-qr");
+    assert.equal(qr?.getAttribute("src"),"data:image/png;base64,iVBORw0KGgo=");
+    assert.equal(doc.querySelector("details .secret")?.textContent,"FIXTURESECRET");
+    assert.ok(!doc.body.textContent.includes("fixture-recovery"));
+    await f.click("Tiếng Việt");
+    assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,1);
+    assert.ok(doc.querySelector('input[name="code"][maxlength="6"]'));
+    await f.submit({password:"fixture pass",code:"123456"});
+    assert.equal(doc.querySelector(".auth-qr"),null);
+    assert.ok(!doc.body.textContent.includes("FIXTURESECRET"));
+    assert.ok(doc.body.textContent.includes("fixture-recovery"));
+    await f.click("Quay lại tài khoản");
+    await f.click("Ứng dụng xác thực");
+    assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,1);
+    assert.ok(doc.body.textContent.includes("Ứng dụng xác thực đang bật"));
+    assert.ok(!doc.body.textContent.includes("fixture-recovery"));
+  } finally { await f.close(); }
+});
+
+test("the staff account menu shows the overview instead of personal referrals",async()=>{
+  const f=await fixture(path=>({data:path==="/api/auth/get-session" ? {user:{id:"owner",email:"staff@startupbot.ai"}}
+    : {hasPassword:true,twoFactorEnabled:true,twoFactorRequired:true,referralStaff:true}}));
+  try {
+    const doc=f.window.document;
+    assert.equal(doc.querySelector("a.secondary")?.textContent,"Referral overview");
+    assert.ok(!doc.body.textContent.includes(labels.en.dashboard));
+    await f.click("Tiếng Việt");
+    assert.equal(doc.querySelector("a.secondary")?.textContent,"Tổng quan giới thiệu");
+    assert.ok(!doc.body.textContent.includes(labels.vi.dashboard));
+    await f.click("Ứng dụng xác thực");
+    assert.equal(doc.querySelector(".auth-qr"),null);
+    assert.equal(f.calls.filter(row=>row.path.endsWith("/prepare")).length,0);
+  } finally { await f.close(); }
+});
+
+test("a linked staff member can sign out before unlocking the dashboard",async()=>{
+  const f=await fixture((path,body)=>{
+    assert.equal(path,"/referrals");
+    assert.deepEqual(body,{action:"logout",account:"self"});
+    return {data:{ok:true}};
+  },"",{portal:true,linked:true});
+  try {
+    await f.click("Sign out");
+    assert.equal(f.calls.length,1);
+    assert.ok(!f.window.document.body.textContent.includes("owner@startupbot.ai"));
+  } finally { await f.close(); }
+});
+
+test("a QR is hidden while away and cleared when the active login changes",async()=>{
+  let viewId="first";
+  const f=await fixture((path,body)=>{
+    if (path==="/api/auth/get-session") return {data:{user:{id:"self",email:"member@example.test"}}};
+    if (path==="/api/auth/security") return {data:{hasPassword:true,viewId}};
+    assert.equal(path,"/api/auth/two-factor/prepare");
+    assert.equal(body.viewId,"first");
+    return {data:{secret:"FIXTURESECRET",qr:"iVBORw0KGgo=",challengeId:"bound"}};
+  });
+  try {
+    await f.click("Authenticator");
+    const doc=f.window.document;
+    const visible=async(hidden:boolean)=>{
+      Object.defineProperty(doc,"hidden",{value:hidden,configurable:true});
+      doc.dispatchEvent(new f.window.Event("visibilitychange"));
+      await f.window.happyDOM.waitUntilComplete();
+    };
+    await visible(true);
+    assert.equal(doc.getElementById("content")!.hidden,true);
+    await visible(false);
+    assert.equal(doc.getElementById("content")!.hidden,false);
+    assert.ok(doc.querySelector(".auth-qr"));
+    await visible(true);
+    viewId="second";
+    await visible(false);
+    assert.equal(doc.querySelector(".auth-qr"),null);
+    assert.ok(!doc.body.textContent.includes("FIXTURESECRET"));
   } finally { await f.close(); }
 });

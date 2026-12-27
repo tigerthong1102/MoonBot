@@ -57,12 +57,9 @@ export function PhonePageReview({device,publishing=false,presence}:{device:strin
     lastPresence.current=presence;
     // Presence can precede Hello. Only the host's proof may enable the switch.
     if (online !== (grant?.connected ?? wasOnline)) {
-      // A still-pending offline read may already have cleared the previous grant.
       reconnectProof.current = online ? "pending" : null;
       setScopeEpoch(n => n + 1);
     } else if (online && reconnectProof.current === "retry") {
-      // A failed read during reconnect must not hide a known device's controls
-      // permanently. Use one subsequent presence poll, never replay a write.
       reconnectProof.current = null;
       setScopeEpoch(n => n + 1);
     }
@@ -72,6 +69,7 @@ export function PhonePageReview({device,publishing=false,presence}:{device:strin
       if (c.signal.aborted) return;
       reconnectProof.current = null;
       if (typeof x.enabled === "boolean") setGrant({enabled:x.enabled,connected:x.connected===true,scope:c.signal});
+      else setFailed(true);
     }).catch(e => {
       if (c.signal.aborted) return;
       if (reconnectProof.current === "pending") reconnectProof.current = "retry";
@@ -81,10 +79,22 @@ export function PhonePageReview({device,publishing=false,presence}:{device:strin
   },[path,scopeEpoch]);
   async function action(job:(signal:AbortSignal)=>Promise<void>){const c=life.current;if(busy||!c||c.signal.aborted)return;setBusy(true);setFailed(false);try{await job(c.signal);}catch{if(!c.signal.aborted)setFailed(true);}finally{if(!c.signal.aborted)setBusy(false);}}
   const refresh=async(signal:AbortSignal)=>{const list=await api<{requests:Card[]}>(base,{signal,background:true});if(!signal.aborted)setCards(list.requests.filter(c=>c.device===device));};
-  if(!grant)return null;
+  const grantLabel = t(publishing ? "privatePublish.grant" : "pageReview.grant");
+  if (!grant) {
+    if (!failed) return null;
+    return <section aria-label={grantLabel} className="space-y-2 text-[13px]">
+      <div>{grantLabel}</div>
+      <p role="status">{t("pageReview.unavailable")}</p>
+      <button type="button" className="settings-quiet" onClick={() => {
+        reconnectProof.current = null;
+        setFailed(false);
+        setScopeEpoch(n => n + 1);
+      }}>{t("common.tryAgain")}</button>
+    </section>;
+  }
   const {enabled,connected,scope}=grant;
   return <section className="space-y-2 text-[13px]">
-    <div className="flex items-center justify-between gap-3"><span>{t(publishing?"privatePublish.grant":"pageReview.grant")}</span><Switch checked={enabled} disabled={busy||(!connected&&!enabled)} aria-label={t(publishing?"privatePublish.grant":"pageReview.grant")} onClick={()=>void action(async signal=>{
+    <div className="flex items-center justify-between gap-3"><span>{grantLabel}</span><Switch checked={enabled} disabled={busy||(!connected&&!enabled)} aria-label={grantLabel} onClick={()=>void action(async signal=>{
       const x=await api<{enabled:boolean}>(path,{method:"POST",signal,body:JSON.stringify({enabled:!enabled})});if(!signal.aborted){setGrant({...grant,enabled:x.enabled});setCards(null);setDone(null);setPreview(null);setResult(null);}
     })}/></div>
     {enabled&&<button type="button" className="settings-quiet" disabled={busy} onClick={()=>void action(refresh)}>{t(publishing?"privatePublish.queue":"pageReview.queue")}</button>}

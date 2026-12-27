@@ -179,3 +179,74 @@ it.each([false, true])("recovers an online proof even if the offline read is sti
   expect(api).toHaveBeenCalledTimes(4);
   for (const [, init] of calls.mock.calls) expect(init?.method ?? "GET").toBe("GET");
 });
+
+it.each([false, true])("lets an already online phone retry a failed initial grant read without writing (publishing=%s)", async publishing => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); el.remove(); };
+  const base = publishing ? "/api/local/private-page-publication" : "/api/local/page-publication-review";
+  const label = publishing ? "privatePublish.grant" : "pageReview.grant";
+  const pending = Promise.withResolvers<{enabled: boolean; connected: boolean}>();
+  const calls = vi.mocked(api).mockReset()
+    .mockRejectedValueOnce(new Error("connection lost"))
+    .mockImplementationOnce(() => pending.promise);
+  const render = () => act(async () => root.render(createElement(PhonePageReview, {device: "phone", publishing, presence: ["phone"]})));
+  await render();
+  await render();
+  expect(calls).toHaveBeenCalledTimes(1);
+  expect(el.querySelector('[role="switch"]')).toBeNull();
+  expect(el.textContent).toContain(label);
+  expect(el.querySelector('[role="status"]')?.textContent).toContain("pageReview.unavailable");
+  const retry = el.querySelector("button");
+  expect(retry?.textContent).toBe("common.tryAgain");
+  await act(async () => retry!.click());
+  expect(el.querySelector("button")).toBeNull();
+  await render();
+  expect(calls).toHaveBeenCalledTimes(2);
+  await act(async () => pending.resolve({enabled: false, connected: true}));
+  const toggle = el.querySelector<HTMLButtonElement>('[role="switch"]');
+  expect(toggle?.disabled).toBe(false);
+  expect(toggle?.getAttribute("aria-checked")).toBe("false");
+  expect(el.querySelector('[role="status"]')).toBeNull();
+  for (const [path, init] of calls.mock.calls) {
+    expect(path).toBe(base + "/devices/phone");
+    expect(init?.method ?? "GET").toBe("GET");
+  }
+});
+
+it("keeps an unsupported grant endpoint hidden", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const el = document.createElement("div");
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); };
+  vi.mocked(api).mockReset().mockRejectedValue(new ApiError("unsupported", 404));
+  await act(async () => root.render(createElement(PhonePageReview, {device: "phone", presence: ["phone"]})));
+  expect(el.childElementCount).toBe(0);
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it("discards a late manual grant retry after switching phones", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const el = document.createElement("div");
+  document.body.append(el);
+  const root = createRoot(el);
+  cleanup = () => { act(() => root.unmount()); el.remove(); };
+  const pending = Promise.withResolvers<{enabled: boolean; connected: boolean}>();
+  const calls = vi.mocked(api).mockReset()
+    .mockRejectedValueOnce(new Error("connection lost"))
+    .mockImplementationOnce(() => pending.promise)
+    .mockResolvedValueOnce({enabled: false, connected: true});
+  const presence = ["one", "two"];
+  const render = (device: string) => act(async () => root.render(createElement(PhonePageReview, {device, presence})));
+  await render("one");
+  await act(async () => el.querySelector("button")!.click());
+  await render("two");
+  expect(calls.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+  await act(async () => pending.resolve({enabled: true, connected: true}));
+  expect(el.querySelector('[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+  expect(el.textContent).not.toContain("pageReview.queue");
+  expect(calls).toHaveBeenCalledTimes(3);
+  for (const [, init] of calls.mock.calls) expect(init?.method ?? "GET").toBe("GET");
+});

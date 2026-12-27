@@ -289,7 +289,6 @@ public struct DraftBlockEditState: Equatable, Sendable {
 
     public mutating func observe(_ current: String, editedAt revision: Double? = nil) {
         if let editedAt, (revision ?? -.infinity) < editedAt { return }
-        // An unrelated desktop patch is not proof of a legacy save.
         if !isDirty { text = current }
         if text.utf8.elementsEqual(current.utf8) { awaitingConfirmation = false }
         saved = current
@@ -1486,7 +1485,6 @@ struct ThreadFolderMoveReceipt: Decodable, Sendable {
             let values = try decoder.container(keyedBy: Keys.self)
             botId = try values.decode(String.self, forKey: .botId)
             threadId = try values.decode(String.self, forKey: .threadId)
-            // A missing field cannot prove an unfile.
             projectId = try values.decode(String?.self, forKey: .projectId)
         }
     }

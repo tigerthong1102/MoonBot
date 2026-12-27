@@ -297,8 +297,6 @@ data class DraftBlockEditState(
 ) {
     fun observe(current: String, revision: Double? = null): DraftBlockEditState {
         if (editedAt != null && (revision ?: Double.NEGATIVE_INFINITY) < editedAt) return this
-        // A legacy host cannot correlate a patch with this save. A different patch updates the
-        // cancel target but must never discard an unconfirmed edit from this device.
         return copy(saved = current, text = if (text == saved) current else text, editedAt = revision,
             awaitingConfirmation = awaitingConfirmation && text != current)
     }
@@ -1438,7 +1436,6 @@ internal data class BotResponse(val bot: Bot)
 
 @Serializable
 internal data class ThreadFolderMoveReceipt(val task: Task, val bot: BotRef, val folderMove: Move? = null) {
-    // No default. An omitted key cannot prove an explicit unfile.
     @Serializable data class Move(val botId: String, val threadId: String, val projectId: String?)
     @Serializable data class Task(val threadId: String, val projectId: String? = null)
     @Serializable data class BotRef(val id: String)

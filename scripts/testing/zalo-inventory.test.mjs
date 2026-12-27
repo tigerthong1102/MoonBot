@@ -137,6 +137,22 @@ it.each([[3,2,"vi"],[7,0,"en"]])("does not debit %i sales again when tracking is
   expect(first(await stock("enable"))).toMatchObject({onHand:available,available,sold});
 });
 
+it.each(["vi","en"])("rejects stale %s stock snapshots after a manual withdrawal even without sales",async language=>{
+  const X=await import("xlsx");
+  const {exportPrices,readPriceList}=await import("../../apps/ai-pilot/zalo-books.js");
+  const tracked=await stock("enable");
+  const products=readPriceList(X,exportPrices(X,tracked.shop,language));
+  const adjusted=await stock("out",{name:"Cơm chay",amount:7});
+  const off=await stock("disable");
+  expect(off.shop.products[1].onHand).toBe(93);
+  await expect(fixture.command("importCatalog",{products,consent:true},off)).rejects.toThrow("shop_prices_locked");
+  const latest=readPriceList(X,exportPrices(X,adjusted.shop,language));
+  latest[1].price=36000;
+  const updated=await fixture.command("importCatalog",{products:latest,consent:true},off);
+  expect(updated.shop.products[1]).toMatchObject({price:36000,onHand:93,limit:93});
+  expect((await stock("enable")).inventory.rows[1]).toMatchObject({onHand:93,available:93,sold:0});
+});
+
 it("applies the stock ceiling to current physical units after a restock",async()=>{
   await stock("enable");
   await stock("count",{amount:100000});

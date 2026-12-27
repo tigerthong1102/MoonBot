@@ -105,13 +105,13 @@ export function inventoryStore(db,key,clock){
   function catalog(row,products,source=[]){
     if(!row.data.inventory?.enabled){
       // Workbooks exported before tracking was turned off contain physical counts.
-      // Match them against this book. A stale count cannot put sold units back.
+      // Match them against this book. A stale count cannot undo sales or manual adjustments.
       if(source.some(p=>p.stockBasis==="physical")){
         const rows=stockRows(row.data);
         for(const [i,p] of products.entries()){
           if(source[i].stockBasis!=="physical")continue;
           const current=rows.find(x=>same(p,x));
-          if(!current?.sold)continue;
+          if(!current || (!row.data.inventory && !current.sold))continue;
           if(p.limit!==current.onHand)throw new Fault(409,"shop_prices_locked");
           p.limit=current.limit;
         }

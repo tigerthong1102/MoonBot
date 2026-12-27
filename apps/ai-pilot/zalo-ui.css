@@ -200,4 +200,6 @@
 #zaloPanel .zalo-stock-low .zalo-stock-status{color:var(--color-ink)}
 #zaloPanel .zalo-stock-status:after{content:"";width:7px;height:7px;flex-shrink:0;margin-inline:5px;border-inline-end:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg)}
 #zaloPanel [data-stock-item][open] .zalo-stock-status:after{transform:rotate(225deg)}
-#zaloPanel .zalo-stock :is(summary,input,select,button):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#zaloPanel .zalo-stock :is(input,select){border:1px solid var(--color-ink-secondary)}
+#zaloPanel .zalo-stock :is(summary,input,select,button){scroll-margin-block:13px}
+#zaloPanel .zalo-stock :is(summary,input,select,button):focus-visible{outline:2px solid var(--color-ink);outline-offset:2px}

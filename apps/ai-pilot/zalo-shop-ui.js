@@ -349,7 +349,16 @@ export function installZaloShop({el,api,owner}) {
       if (next.slot!==state?.slot || next.phase==="overview") {conversations=showInbox===true;search="";filter="work";limit=20;}
       if (background && next.phase==="overview" && (editing() || JSON.stringify(next)===JSON.stringify(state))) return;
       apply(next);
-      if(action==="inventory")announce(tr("Đã cập nhật kho.","Inventory updated."));
+      if(action==="inventory"){
+        announce(tr("Đã cập nhật kho.","Inventory updated."));
+        const stock=content.querySelector(".zalo-stock");
+        if(stock){
+          const item=[...stock.querySelectorAll("[data-stock-item]:not([hidden])")].find(el=>el.dataset.stockItem===extra.name);
+          const target=item?.querySelector("summary")??stock.querySelector(".zalo-stock-tools:not([hidden]) input")??stock.querySelector("summary");
+          target?.focus({preventScroll:true});
+          target?.scrollIntoView?.({block:"nearest"});
+        }
+      }
     } catch (error) {
       if (!current()) return;
       // Starting a new check invalidates the previous approval, even if this request failed.

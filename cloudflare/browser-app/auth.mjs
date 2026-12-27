@@ -177,6 +177,15 @@ export async function authorize(request, env, dispatch) {
       return result.status === 200 ? json(result.review) : fail(result.status,result.error);
     } catch { return fail(503,"review_unavailable"); }
   }
+  if (path==="/api/connections/zalo") {
+    if (!post || auth.temporary || !sid || url.search) return fail(403,"Sign in with your account");
+    const command = await readBody(request,65536);
+    if (typeof command?.action!=="string") return fail(400,"Invalid request");
+    const result = await account("/v1/connections/zalo",command,auth.token);
+    return new Response(result.body,{status:result.status,headers:{
+      "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
+    }});
+  }
   if (post && path==="/api/account-history") {
     if (auth.temporary || !sid) return fail(403,"Sign in with your account");
     if (!env.MOBILE_HISTORY) return fail(503,"History unavailable");

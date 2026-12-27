@@ -72,6 +72,13 @@ export function fetchApprovedBrowserSession(): Promise<Response> {
 
 async function routeRequest(input: string | Request | URL, init: RequestInit | undefined, approved: boolean): Promise<Response> {
   const current = link;
+  if (current || browserSession || guest) {
+    const path = ownApiPath(typeof Request !== "undefined" && input instanceof Request ? input.url : String(input));
+    // Desktop credentials and send consent must never travel over a relay or a browser session.
+    if (path && /^\/api\/zalo-(?:official|personal|oa)\//.test(new URL(path, "http://relay.invalid").pathname)) {
+      throw new Error("This Zalo action requires the local desktop.");
+    }
+  }
   // Public preview uses no account cookies or session header, even on /connect.
   if (!current && input === "/api/web/featured-model" && init?.credentials === "omit" && (init.method ?? "GET") === "GET") {
     return fetch(input, init);
@@ -107,8 +114,6 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
   const own = current ? ownApiPath(original?.url ?? String(input)) : null;
   // Called as the caller called it: with no options when it gave none.
   if (!current || own === null) return init ? fetch(input, init) : fetch(input);
-  // The desktop pilot accepts local owner actions only, including credentials and send consent.
-  if (/^\/api\/zalo-(?:personal|oa)\//.test(own)) throw new Error("This Zalo action requires the local desktop.");
   // A Request turns any body fetch takes (FormData, Blob, URLSearchParams…) into bytes and gives it its content type.
   const request = new Request(original ?? new URL(own, "http://relay.invalid"), { ...init, signal: undefined });
   const body = request.method === "GET" || request.method === "HEAD" ? null : new Uint8Array(await request.arrayBuffer());

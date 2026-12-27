@@ -2395,6 +2395,7 @@
   "routines.accounts.automatic": "خودکار",
   "routines.accounts.unavailable": "{account} (در دسترس نیست)",
   "routines.accounts.help": "حساب متصلی که این روال می‌خواند و در آن پیش‌نویس می‌نویسد. خودکار همان حسابی را که اول خوانده است می‌خواند.",
+  "zaloDemo.bot": "آزمایش Zalo Bot",
   "connectors.action.addAccount": "افزودن حساب",
   "connectors.empty.errorTitle": "برنامه‌های متصل بارگیری نشدند",
   "connectors.tab.mcp": "سرورهای MCP",

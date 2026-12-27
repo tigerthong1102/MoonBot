@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { useZaloConnect } from "./use-zalo-connect";
 import { whenQuestionAccepted } from "@/lib/update-events";
 import { captureWebFrame } from "@/lib/browser-picture";
 import type { VoiceMode } from "@/lib/browser-voice";
@@ -140,6 +141,8 @@ export function useComposerController({
   }, [guest, group, bot, draftText, setText]);
   const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+  const zalo = useZaloConnect(draftId, !!bot && !locked && !guest && !group && !remoteClient && !state.config?.team && !isPlaceId(bot.id),
+    state.config?.cloudHome === true, web);
   const [picture,showPicture]=useState<{draft:string;images:string[];sizes:number[];owners:string[]}>();
   const current=web && picture?.draft===draftId?picture:undefined;
   const keepPhoto=(_:unknown,i:number)=>!current?.owners[i] || attachments.some(a=>a.id===current.owners[i]);
@@ -642,6 +645,11 @@ export function useComposerController({
   const send = async (followUp: FollowUp | undefined = followUpFor(false), fromCiteCard = false) => {
     if (guest) { guest.requireAccount(); return; }
     if (locked || isDraftAttachmentPending(draftId) || activation.pending || sources.busy.current) return;
+    if (zalo.open && !fromCiteCard && !attachments.length && !commentsQueued && !replyTo && !placed &&
+        channelMode === "chat" && zalo.command(text)) {
+      stopDictation(); editText(""); picks.clear(); setCaret(0);
+      return;
+    }
     if(web && searchCommand && (!canSearch || !text.trimStart().slice(7).trim())){
       setAttachmentNotice(!canSearch ? (viFollow?"Hãy chọn OpenAI và gửi tin nhắn văn bản.":"Choose OpenAI and send text only.") :
         (viFollow?"Nhập nội dung cần tìm sau /search":"Enter your query after /search"));
@@ -907,6 +915,6 @@ export function useComposerController({
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
-    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
+    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog, zalo
   };
 }

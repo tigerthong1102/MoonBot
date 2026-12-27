@@ -212,6 +212,7 @@ const bridge = {
       friendCode: sharedAccountEnabled ? (sender, locale) => ipcRenderer.invoke("personal-account:friend-code", sender, locale) : undefined,
       inviteFriend: sharedAccountEnabled ? (sender, email, lang) => ipcRenderer.invoke("personal-account:invite-friend", sender, email, lang) : undefined,
       discovery: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:discovery", body) : undefined,
+      zaloShop: sharedAccountEnabled ? (body) => ipcRenderer.invoke("personal-account:zalo-shop", body) : undefined,
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: inboxEnabled ? {
@@ -233,9 +234,7 @@ const bridge = {
         }
         return () => { if (accountPromptListener === callback) accountPromptListener = null; };
       },
-      onChange: callback => {
-        return listen("personal-account:changed", () => callback());
-      },
+      onChange: callback => listen("personal-account:changed", () => callback()),
     },
   } : {}),
   ...(inboxEnabled ? {

@@ -6822,6 +6822,7 @@
   "computer.android.liveStopped": "หน้าจอโทรศัพท์สดหยุดทำงานแล้ว",
   "computer.android.retry": "ลองอีกครั้ง",
   "computer.android.secureNote": "บน Android 12 ขึ้นไป หน้าจอล็อกและหน้าที่มีการป้องกันจะแสดงเป็นสีดำที่นี่ ให้ทำขั้นตอนเหล่านั้นบนโทรศัพท์",
+  "zaloDemo.bot": "ลองใช้ Zalo Bot",
   "connectors.card.popupBlocked": "เบราว์เซอร์บล็อกหน้าการเชื่อมต่อ อนุญาตป๊อปอัปแล้วลองอีกครั้ง",
   "connectors.card.connected": "เชื่อมต่อแล้ว",
   "connectors.card.alsoUseful": "มีประโยชน์ด้วย",

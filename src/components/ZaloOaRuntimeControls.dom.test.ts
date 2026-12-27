@@ -79,3 +79,30 @@ it("prevents changing conversations while a message read is pending", async () =
     finish(Response.json({ events: [] })); await vi.waitFor(() => expect(radios[1].disabled).toBe(false));
   } finally { flushSync(() => root.unmount()); host.remove(); }
 });
+
+it("clears the OA message and its reply controls when the selected grant disappears", async () => {
+  setLocale("vi");
+  let revoked = false;
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const input = JSON.parse(String(init.body));
+    if (input.action === "status") return Response.json({ url: "https://example.test/hook", candidates: [], replyAvailable: true,
+      grants: revoked ? [] : [{ grantId: "grant", senderId: "123", retentionDays: 7 }] });
+    return Response.json({ events: [{ messageId: "m1", text: "OA private fixture", timestamp: 1 }] });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  const button = (label: string) => [...host.querySelectorAll("button")].find(b => b.textContent === label)!;
+  try {
+    flushSync(() => root.render(createElement(ZaloOaRuntimeControls, { appId: "1", accountId: "2" })));
+    await vi.waitFor(() => expect(host.textContent).toContain("123"));
+    host.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+    await vi.waitFor(() => expect(button("Xem tin nhắn")).toBeDefined());
+    button("Xem tin nhắn").click();
+    await vi.waitFor(() => expect(host.querySelector("textarea")).not.toBeNull());
+    expect(host.textContent).toContain("OA private fixture");
+    revoked = true;
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).not.toContain("123"));
+    expect(host.textContent).not.toContain("OA private fixture");
+    expect(host.querySelector("textarea")).toBeNull();
+  } finally { flushSync(() => root.unmount()); }
+});

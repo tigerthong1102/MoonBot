@@ -77,21 +77,24 @@ export function ZaloOfficialSetup() {
   if (!available) return null;
   return <section className="rounded-xl bg-card p-4">
     <h3 className="text-sm font-medium text-ink">{t("zaloOfficial.title")}</h3>
-    <p className="mt-1 text-xs text-ink-secondary">{t("zaloOfficial.privacy")}</p>
-    <form autoComplete="off" onSubmit={verify} className="mt-3 flex flex-wrap items-end gap-2">
-      <label className="grid gap-1 text-sm">{t("zaloOfficial.token")}
-        <input ref={input} type="password" autoComplete="off" spellCheck={false} required maxLength={289} disabled={busy}
-          className="rounded-md border border-hairline bg-card px-2 py-1 text-ink" />
-      </label>
-      <button className="ui-button" type="submit" disabled={busy}>{t(busy ? "zaloOfficial.checking" : "zaloOfficial.verify")}</button>
-    </form>
-    {issue && <p role="alert" className="mt-2 text-sm">{t(issue)}</p>}
-    {result && <div role="status" className="mt-2 grid gap-1 text-sm text-ink-secondary">
-      <p>{t("zaloOfficial.identity", { bot: result.accountName ? `${result.accountName} (${result.accountId})` : result.accountId })}</p>
-      <p>{t(result.webhookConfigured === null ? "zaloOfficial.unknown" : result.webhookConfigured ? "zaloOfficial.webhook" : "zaloOfficial.empty")}</p>
-    </div>}
+    {ownerDiscoveryPilot && <ZaloOwnerDiscovery ownerRuntimePilot={ownerRuntimePilot} approvedSendPilot={approvedSendPilot} />}
+    <details open={!ownerDiscoveryPilot} className="mt-3">
+      <summary className="cursor-pointer text-sm">{t("zaloOfficial.verify")}</summary>
+      <p className="mt-1 text-xs text-ink-secondary">{t("zaloOfficial.privacy")}</p>
+      <form autoComplete="off" onSubmit={verify} className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm">{t("zaloOfficial.token")}
+          <input ref={input} type="password" autoComplete="off" spellCheck={false} required maxLength={289} disabled={busy}
+            className="rounded-md border border-hairline bg-card px-2 py-1 text-ink" />
+        </label>
+        <button className="ui-button" type="submit" disabled={busy}>{t(busy ? "zaloOfficial.checking" : "zaloOfficial.verify")}</button>
+      </form>
+      {issue && <p role="alert" className="mt-2 text-sm">{t(issue)}</p>}
+      {result && <div role="status" className="mt-2 grid gap-1 text-sm text-ink-secondary">
+        <p>{t("zaloOfficial.identity", { bot: result.accountName ? `${result.accountName} (${result.accountId})` : result.accountId })}</p>
+        <p>{t(result.webhookConfigured === null ? "zaloOfficial.unknown" : result.webhookConfigured ? "zaloOfficial.webhook" : "zaloOfficial.empty")}</p>
+      </div>}
+    </details>
     {ownerQrPilot && <ZaloOwnerQr onConnection={setConnectionId} />}
-    {ownerDiscoveryPilot && <ZaloOwnerDiscovery ownerRuntimePilot={ownerRuntimePilot} />}
     {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} ownerLocalReplyPilot={ownerLocalReplyPilot} connectionId={connectionId} />}
   </section>;
 }

@@ -4661,6 +4661,7 @@
   "computer.android.agentNote": "Ajan kontrolü aynı yetkilendirilmiş USB bağlantısını kullanır. Telefon yardımcı uygulaması, hesap, Tailscale veya kablosuz eşleme gerekmez.",
   "computer.android.harnessNote": "Bağlandıktan sonra, telefonunuzda bir Android uygulamasını açması veya bir görevi tamamlaması için uyumlu herhangi bir Maus'tan istekte bulunun. Birlikte gelen Phone Harness becerisi telefon istekleri için otomatik olarak yüklenir.",
   "computer.android.step2": "Telefon hakkında bölümünde {buildNumber} seçeneğine yedi kez dokunarak Geliştirici seçeneklerini etkinleştirin, ardından {usbDebugging} özelliğini açın.",
+  "zaloDemo.bot": "Zalo Bot’u dene",
   "connectors.card.popupBlocked": "Tarayıcınız bağlantı sayfasını engelledi. Açılır pencerelere izin verin ve ardından tekrar deneyin.",
   "connectors.card.connected": "Bağlandı",
   "connectors.card.resumed": "Güvenli bir şekilde bağlandı. Botunuz göreve devam ediyor.",

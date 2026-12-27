@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { Phone as DesktopCallIcon } from "lucide-react";
+import { ZaloOwnerNotice } from "./ZaloOwnerNotice";
 import { BrowserVoiceDialog } from "./BrowserVoice";
 import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
@@ -78,7 +79,7 @@ export function Composer(props: ComposerProps) {
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
-    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
+    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog, zalo
   } = useComposerController(props);
   const hasMedia = !!pendingImage || (web && attachments.some(a => a.kind === "paste" && a.webFileName));
   const draftAttachments = (
@@ -105,7 +106,7 @@ export function Composer(props: ComposerProps) {
   );
   const phonePlus = singleRow && !locked && (
     <div className="flex shrink-0 items-center">
-      <PhonePlus
+      <PhonePlus onConnectZalo={zalo.open}
         onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()}
         goal={goal}
         webFind={webFind} teach={canLearn ? teachTask : undefined}
@@ -117,6 +118,7 @@ export function Composer(props: ComposerProps) {
   );
   return (
     <div className={cn("pointer-events-none relative px-4", simpleDock ? "pb-4" : "pb-3")}>
+      {zalo.review && <ZaloOwnerNotice web={web} review={zalo.review} />}
       {canSearch && (searchCommand || /^(?:tìm|tìm kiếm|tra cứu|search|web search|search the web|tìm trên web)(?:[.!?]*$)/iu.test(text.trim())) &&
         <div role="status" data-web-search="" className="pointer-events-auto mx-auto flex max-w-full items-center justify-center gap-2 px-2 text-xs text-ink-secondary">
           {viFollow?"Tìm trên web · OpenAI có thể tính thêm phí":"Web search · OpenAI may charge extra"}
@@ -235,7 +237,7 @@ export function Composer(props: ComposerProps) {
           {hasMedia && phonePlus}
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
-              <ComposerPlusMenu onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
+              <ComposerPlusMenu onConnectZalo={zalo.open} onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
@@ -362,7 +364,7 @@ export function Composer(props: ComposerProps) {
             )}
           />
           {stacked && (
-            <ComposerAdvancedTools profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
+            <ComposerAdvancedTools onConnectZalo={zalo.open} profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
               onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
               callBotId={callShown && bot && !group && !placed ? bot.id : undefined}
               onPin={pinPlace} />
@@ -424,6 +426,7 @@ export function Composer(props: ComposerProps) {
       {approvalDialogs}
       </div>
       {threadCommandDialog}
+      {zalo.dialog}
     </div>
   );
 }

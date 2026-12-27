@@ -30,6 +30,19 @@ describe("StartupBot shared email account", () => {
     expect(storage.fetch.mock.calls.filter(([url]) => url.endsWith("friend-invites"))).toHaveLength(2);
   });
 
+  it("sends shop commands through the signed partition and keeps conflict status", async () => {
+    const { account, storage } = fixture();
+    expect(await account.zaloShop({action:"begin", token:"x".repeat(65536)})).toEqual({status:400});
+    expect(storage.fetch).not.toHaveBeenCalled();
+    const body={action:"sync",binding:"previous"};
+    storage.fetch.mockResolvedValueOnce(Response.json({error:{code:"account_changed"}},{status:409}));
+    expect(await account.zaloShop(body)).toEqual({status:409,data:{error:{code:"account_changed"}}});
+    expect(storage.fetch.mock.calls[0]).toMatchObject([origin+"/v1/connections/zalo",{
+      method:"POST",body:JSON.stringify(body),credentials:"include",cache:"no-store",redirect:"error",
+      headers:{Origin:origin},
+    }]);
+  });
+
   it("keeps discovery in the signed account partition and rejects stale changes", async () => {
     const { account, storage } = fixture();
     const body = { action:"read", lang:"en", region:"auto" };

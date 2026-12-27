@@ -159,7 +159,11 @@ it("blocks alternate hosts and redacts vendor failures",async()=>{
   for(const store of ["127.0.0.1","test.host","a@b","a/b","-invalid"])expect(()=>destination({...credentials,store})).toThrow();
   await expect(retailApi(credentials,()=>{throw Error(credentials.secret);})).rejects.toThrow(/^provider_unavailable$/);
 });
-it.each([true,false])("transfers from a separate API with confirmed destination and durable receipt, timeout=%s",async timeout=>{
+it.each([["kiotviet",false],["kiotviet",true],["sapo",false],["sapo",true]])(
+  "transfers to %s with confirmed destination and durable receipt, timeout=%s",async(provider,timeout)=>{
+  const auth={...credentials,provider};
+  const route=provider==="kiotviet"?{branch:5}:{};
+  const target={store:auth.store,...route};
   await setup();
   await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
   const s=await sync(),o=s.orders[0],posts=[];
@@ -168,31 +172,39 @@ it.each([true,false])("transfers from a separate API with confirmed destination 
   const context={kv,key:Buffer.alloc(32,7),authorize:()=>true,command:b=>{
     expect(JSON.stringify(b)).not.toContain(credentials.secret);
     return fixture.call(b);
-  },fetcher:providerMock("kiotviet",posts,timeout)};
+  },fetcher:providerMock(provider,posts,timeout)};
   const ask=async(action,extra={},status=200)=>{
     const r=await businessRequest(context,{version:1,action,slot:s.slot,thread:s.thread,...extra});
     const body=await r.json();
     expect(JSON.stringify(body)).not.toContain(credentials.secret);
     expect(r.status,JSON.stringify(body)).toBe(status);return body;
   };
-  await ask("connect",credentials,409);
-  const link=await ask("connect",{...credentials,consent:true});
-  expect(kv.get("retail/v1/kiotviet").toString()).not.toContain(credentials.secret);
-  const ref={link:link.id,provider:credentials.provider,order:o.id,branch:5,authority:s.authority,revision:s.revision};
+  await ask("connect",auth,409);
+  const link=await ask("connect",{...auth,consent:true});
+  expect(kv.get("retail/v1/"+provider).toString()).not.toContain(credentials.secret);
+  const ref={link:link.id,provider,order:o.id,...route,authority:s.authority,revision:s.revision};
+  if(provider==="sapo")await ask("preview",{...ref,branch:5},409);
   const preview=await ask("preview",ref);
   expect(preview.total).toBe(90000);
   expect(posts).toHaveLength(0);
   await ask("transfer",{...ref,token:"forged",consent:true},409);
   expect(posts).toHaveLength(0);
   const request={...ref,consent:true,token:preview.token};
-  expect((await ask("transfer",request)).result).toBe(timeout?"unknown":"submitted");
+  const submit=()=>businessRequest(context,{version:1,action:"transfer",slot:s.slot,thread:s.thread,...request});
+  const attempts=await Promise.all([submit(),submit()]);
+  expect(attempts.map(r=>r.status).sort()).toEqual([200,409]);
+  for(const response of attempts){
+    const body=await response.json();
+    expect(JSON.stringify(body)).not.toContain(auth.secret);
+    if(response.ok)expect(body.result).toBe(timeout?"unknown":"submitted");
+  }
   await ask("transfer",request,409);
   expect(posts).toHaveLength(1);
   const current=await sync();
-  expect(current.orders[0].transfer).toMatchObject({provider:"kiotviet",destination:{store:"cua-hang",branch:5}});
+  expect(current.orders[0].transfer).toMatchObject({provider,destination:target});
   expect(current.orders[0].paid??0).toBe(0);
   await ask("disconnect",{...ref,consent:true});
-  expect(kv.has("retail/v1/kiotviet")).toBe(false);
+  expect(kv.has("retail/v1/"+provider)).toBe(false);
   await send("disconnect",{});
   const {accounts}=await fixture.command("report");
   const a=(await fixture.command("statement")).accounts[0];
@@ -202,7 +214,7 @@ it.each([true,false])("transfers from a separate API with confirmed destination 
   const review={book:a.book,id:h.id,version:h.version,consent:true,resolution:"checkTransfer"};
   expect((await fixture.command("reconcileOffline",review)).accounts[0].handoffs[0].transfer.state).toBe("checked");
   await expect(fixture.command("reconcileOffline",review)).rejects.toThrow("shop_changed");
-  expect(accounts[0].handoffs[0].transfer).toMatchObject({provider:"kiotviet",state:timeout?"unknown":"submitted",destination:{store:"cua-hang",branch:5}});
+  expect(accounts[0].handoffs[0].transfer).toMatchObject({provider,state:timeout?"unknown":"submitted",destination:target});
 });
 it("requires the paired operator and queues a Zalo print instruction only once",async()=>{
   await setup();

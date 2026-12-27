@@ -10,6 +10,7 @@ import languageRegistry from "../../shared/localization/registry.json" with {typ
 import { searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
+import { accountEntry } from "./referral-entry.mjs";
 import { referralGateway } from "./referral-gateway.mjs";
 import { authorize, fail, readBody, json, invitationRedirect } from "./auth.mjs";
 import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
@@ -166,6 +167,9 @@ async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
   if (path==="/referrals" || path==="/referrals/" || path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
     const result=await referralGateway(request,env);
+    if (result?.status===404 && request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
+        (path==="/admin/referrals" || path==="/admin/referrals/") && request.headers.get("accept")?.includes("text/html") &&
+        !request.headers.has("authorization") && !request.headers.has("upgrade")) return accountEntry(request);
     if (result) return result;
     if ((path!=="/referrals" && path!=="/referrals/") || !["GET","HEAD"].includes(request.method))
       return fail(404,"Not found");

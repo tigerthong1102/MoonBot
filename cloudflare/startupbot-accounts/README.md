@@ -206,13 +206,25 @@ The app passes a supported language using `?lang=`. Public invitation codes
 stay on their own short paths. Reading a personal report requires an active
 session for the same verified account. The public visit action returns no report.
 
-Apply account migration 0032 after 0031 and before deploying the account
+Apply 0032 and 0033 in order after 0031 and before deploying the account
 Worker. The account Worker exports a separate service binding named
 `ReferralPortal`. Deploy it before the web app that consumes it. The
 public issuer always serves a personal report, including for the Owner.
 
+An existing app login takes precedence. If a browser has only a verified
+account login, the app checks it by a first-party round trip. The return
+destination is fixed to `https://app.startupbot.ai/referrals`. The issuer
+binds each single-use ticket to a tab verifier and expires it in 60 seconds.
+The private binding exchanges it for a referrals-only HttpOnly cookie lasting
+at most one hour. Every read and write rechecks the parent login. No device
+grant, workspace login or staff unlock is issued. Signing out from this
+linked view revokes the parent login. Explicit logout also blocks silent
+reconnection on that browser until the next app login or 30 days.
+
 The staff gateway at `/admin/referrals` requires a verified StartupBot web
-session for a registered staff account. Other visitors receive 404. Pin
+session for a registered staff account. An authorized account also sees a
+link in My referrals. Other visitors receive 404. Browser navigations show
+only public sign-in and personal links, with no staff metadata. Pin
 the Owner by verified immutable issuer ID in the private account Worker
 secret `STARTUPBOT_REFERRAL_ADMIN_ID` only after confirming the exact
 company address, enrolled authenticator and mandatory MFA policy. The

@@ -7,6 +7,8 @@ import { referralAccess, referralSummary } from "./referral-access";
 import { personalReport, staffReport } from "./referral-dashboard";
 import { portalPage } from "./referral-page";
 import { serviceKey, type InviteEnv } from "./referrals";
+import { sendVerifiedInvite } from "./friend-invites";
+import { exchangeHandoff, linkedIdentity } from "./referral-handoff";
 import { staffFactor } from "./security";
 
 const missing=()=>errorResponse(404,"not_found");
@@ -25,13 +27,16 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
     await limit(env,"referral-machine",source,24);
     return referralSummary(req,env);
   }
+  if (url.pathname==="/exchange" && req.method==="POST") return exchangeHandoff(req,env);
   const admin=url.pathname==="/staff";
   if ((!admin && url.pathname!=="/personal") || !["GET","POST"].includes(req.method)) return missing();
   const id=req.headers.get("x-browser-session");
   if (!id || !/^[a-f0-9-]{36}$/.test(id)) return missing();
-  const auth=createAuth(env,ctx,{authBaseURL:env.BETTER_AUTH_URL,allowedOrigins:new Set([env.BETTER_AUTH_URL]),
-    emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot");
-  const identity=await accountSession(req,auth);
+  const linked=req.headers.get("x-linked-session");
+  if (linked && req.headers.has("authorization")) return missing();
+  const identity=linked ? await linkedIdentity(env.DB,linked) : await accountSession(req,
+    createAuth(env,ctx,{authBaseURL:env.BETTER_AUTH_URL,allowedOrigins:new Set([env.BETTER_AUTH_URL]),
+      emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot"));
   if (!identity?.user.emailVerified || identity.session.expiresAt.getTime()<=Date.now() ||
       identity.user.id!==req.headers.get("x-browser-user")) return admin ? missing() : errorResponse(401,"unauthorized");
   const {user,session}=identity;
@@ -40,12 +45,21 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   if (admin && (!access || access.role==="member")) return missing();
   if (req.method==="GET") {
     const protectedAccount=admin || !!await env.DB.prepare("SELECT 1 FROM sb_security WHERE userId=? AND totp IS NOT NULL").bind(user.id).first();
-    return portalPage({id,user:actor,admin,protectedAccount,lang:req.headers.get("x-edition") ?? "en"});
+    const showStaff=!admin && (await referralAccess(env,user)).role!=="member";
+    return portalPage({id,user:actor,admin,showStaff,linked:!!linked,protectedAccount,lang:req.headers.get("x-edition") ?? "en"});
   }
   const body=await readBoundedJSON(req,2048);
   if (!body || typeof body!=="object" || Array.isArray(body)) return errorResponse(400,"invalid_request");
   if (!access && body.action==="check")
     return body.account===user.id ? json({ok:true}) : errorResponse(409,"account_changed");
+  if (!access && linked && body.action==="logout" && body.account===user.id) {
+    await env.DB.prepare("DELETE FROM session WHERE id=? AND userId=?").bind(session.id,user.id).run();
+    return json({ok:true});
+  }
+  if (!access && body.action==="invite") {
+    const {sender,email,lang}=body;
+    return sendVerifiedInvite(req,env,ctx,user,{sender,email,lang});
+  }
   if (!access) return personalReport(env,body,identity);
   const principal=env.STARTUPBOT_REFERRAL_ADMIN_ID!;
   const now=Date.now();

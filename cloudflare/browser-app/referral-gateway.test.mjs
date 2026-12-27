@@ -90,3 +90,66 @@ test("only the personal page can fall back to the in-app sign-in screen",async()
   assert.equal(await request(personal,{cookie}),null);
   assert.equal((await request(staff,{cookie})).status,401);
 });
+
+test("an issuer handoff is same-origin, referrals only, and never overrides an app identity",async()=>{
+  const {env,request,cookie}=await fixture();
+  const headers={origin,"x-startupbot-web":"1","x-startupbot-connect":"exchange"};
+  const body={code:"z".repeat(48),verifier:"5".repeat(64)};
+  const calls=[];
+  env.REFERRAL_PORTAL.fetch=async req=>{
+    calls.push(req);
+    return Response.json({sessionId:"parent",userId:"linked",expires:Date.now()+86400000});
+  };
+  for (const invalid of [{cookie},{origin:"https://outside.example"},{"sec-fetch-site":"cross-site"},{"x-startupbot-web":"0"}])
+    assert.equal((await request(personal,{...headers,...invalid},body)).status,404);
+  assert.equal((await request(staff,headers,body)).status,404);
+  assert.equal(calls.length,0);
+  const link=await request(personal,headers,body);
+  assert.deepEqual(await link.json(),{ok:true});
+  assert.equal(calls[0].url,"https://referrals.internal/exchange");
+  const set=link.headers.get("set-cookie");
+  assert.match(set,/^__Host-sb-referrals=.*; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=3600$/);
+  const linked=set.split(";")[0];
+  await request(personal,{cookie:linked,"x-linked-session":"outside"});
+  assert.equal(calls[1].headers.get("x-linked-session"),"parent");
+  assert.equal(calls[1].headers.get("x-browser-user"),"linked");
+  assert.equal(calls[1].headers.get("authorization"),null);
+  assert.equal((await request(personal,{origin,cookie:linked,"x-startupbot-web":"1"},{action:"invite"})).status,401);
+  await request(personal,{cookie:linked+"; "+cookie,"x-linked-session":"outside"});
+  assert.equal(calls[2].headers.get("x-linked-session"),null);
+  assert.equal(calls[2].headers.get("x-browser-user"),"member");
+});
+
+test("logout prevents silent re-link to an issuer account on a shared browser",async()=>{
+  const {env,request,calls}=await fixture();
+  const id=crypto.randomUUID();
+  const linked=await vault(env,new Request(origin)).set(new Response(),"__Host-sb-referrals",
+    {sessionId:"parent",userId:"member",id},3600);
+  const cookie=linked.headers.get("set-cookie").split(";")[0];
+  const result=await request(personal,{cookie,origin,"x-startupbot-web":"1","x-startupbot-session":id},
+    {action:"logout",account:"member"});
+  const signedOut=result.headers.get("set-cookie").split(";")[0];
+  assert.equal(signedOut,"__Host-sb-referrals=off");
+  const check=await referralGateway(new Request(origin+personal,{method:"HEAD",headers:{cookie:signedOut}}),env);
+  assert.equal(check.headers.get("x-startupbot-referrals"),"signed-out");
+  assert.equal((await request(personal,{cookie:signedOut,origin,"x-startupbot-web":"1","x-startupbot-connect":"exchange"},
+    {code:"a".repeat(48),verifier:"b".repeat(64)})).status,404);
+  assert.equal(calls.length,1);
+});
+
+test("human navigation to a private address offers only fixed public links in all editions",async()=>{
+  const {accountEntry}=await import("./referral-entry.mjs");
+  const {default:labels}=await import("./referral-entry.json",{with:{type:"json"}});
+  assert.equal(Object.keys(labels).length,69);
+  for (const [locale,words] of Object.entries(labels)) {
+    const page=accountEntry(new Request(origin+staff+"?lang="+locale+"&next=https://external.invalid"));
+    assert.equal(page.status,404);
+    assert.match(page.headers.get("content-security-policy"),/frame-ancestors 'none'/);
+    const html=await page.text();
+    assert.doesNotMatch(html,/external.invalid|admin\/referrals|teamControls|staffProof|owner@/);
+    for (const word of words) {
+      assert.doesNotMatch(word,/[<>&]/);
+      assert.ok(html.includes(word));
+    }
+  }
+});

@@ -98,7 +98,7 @@ async function fixture(
     assert.equal(new Headers(options?.headers).has("X-StartupBot-Challenge"), false);
     calls.push({ path: url, body });
     if (usePortal!==undefined) {
-      assert.equal(url,usePortal ? "/admin/referrals" : body.sender ? "/api/web/friend-invites" : "/referrals");
+      assert.equal(url,usePortal ? "/admin/referrals" : "/referrals");
       assert.equal(new Headers(options?.headers).get("x-startupbot-session"),"fixture-id");
     }
     const result = await handler(url, body);
@@ -697,7 +697,7 @@ for (const mode of ["focus","mail"] as const)
 test("a personal tab clears the former account after session change on "+mode,async()=>{
   let ended=false;
   const f=await fixture((path,body)=>{
-    if (path==="/api/web/friend-invites") return {status:401,data:{}};
+    if (path==="/referrals" && body.action==="invite") return {status:401,data:{}};
     assert.equal(body.account,"self");
     if (body.action==="check") return ended ? {status:409,data:{error:"account_changed"}} : {data:{ok:true}};
     return {data:{labels:labels.en,dir:"ltr",tag:"en",totals:{joins:1,visits:2,paid:1},
@@ -724,7 +724,7 @@ test("a personal tab clears the former account after session change on "+mode,as
       doc.querySelector(".ref-mail")!.dispatchEvent(new f.window.Event("submit",{cancelable:true}));
     }
     await f.window.happyDOM.waitUntilComplete();
-    assert.equal(f.calls.at(-1)?.path,mode==="focus" ? "/referrals" : "/api/web/friend-invites");
+    assert.equal(f.calls.at(-1)?.path,"/referrals");
     assert.ok(!doc.body.textContent.includes("K7N3Q8TX52"));
     assert.equal(doc.querySelector(".referrals"),null);
   } finally { await f.close(); }

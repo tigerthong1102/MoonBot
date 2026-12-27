@@ -80,13 +80,19 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
     }
     return json({ sender, code });
   }
-  if (!body || typeof body !== "object" || Array.isArray(body) ||
+  return sendVerifiedInvite(req,env,ctx,session.user,body);
+}
+
+export async function sendVerifiedInvite(req:Request,env:InviteEnv,ctx:ExecutionContext,
+  user:{id:string;email:string},body:unknown) {
+  const sender=friendAddress(user.email);
+  if (!body || typeof body !== "object" || Array.isArray(body) || !("sender" in body) || !("email" in body) || !("lang" in body) ||
       Object.keys(body).some(k => !["email", "sender", "lang"].includes(k))) return errorResponse(400, "invalid_request");
   if (!sender || body.sender !== sender) return errorResponse(401, "unauthorized");
   const email = friendAddress(body.email);
   if (!email || mailbox(email) === mailbox(sender) || typeof body.lang !== "string") return errorResponse(400, "invalid_request");
   const lang = inviteEdition(body.lang).id;
-  await limit(env, "friend-sender", session.user.id, 5, 24 * hour);
+  await limit(env, "friend-sender", user.id, 5, 24 * hour);
   const peer = req.headers.get("x-startupbot-invite-peer");
   const gateway = peer && /^[a-f0-9]{64}$/.test(peer) &&
     serviceKey(env.STARTUPBOT_INVITE_GATEWAY_KEY, req.headers.get("x-startupbot-invite-gateway"));
@@ -97,10 +103,10 @@ export async function inviteFriend(req: Request, env: InviteEnv, auth: ControlPl
   ctx.waitUntil((async () => {
     try {
       if (await env.DB.prepare("SELECT 1 FROM sb_friend_invite_stops WHERE recipient=?").bind(recipient).first()) return;
-      const { code } = await referralProfile(env, session.user.id);
+      const { code } = await referralProfile(env, user.id);
       await preferLanguage(env.DB, code, inviteEdition(req.headers.get("x-inbox-language") ?? lang).id);
       const message = await invitation(env, sender, email, recipient, lang, code);
-      if (!await reserveDelivery(env, session.user.id)) {
+      if (!await reserveDelivery(env, user.id)) {
         console.warn("friend_invite_capacity_reached");
         return;
       }

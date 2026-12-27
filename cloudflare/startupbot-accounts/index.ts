@@ -1,3 +1,4 @@
+import { continueReferrals, issueHandoff } from "./referral-handoff";
 import { referralDashboard } from "./referral-dashboard";
 import { drainNotices } from "./referral-notices";
 import { expireReferrals, referralProfile, serviceKey, type InviteEnv } from "./referrals";
@@ -14,7 +15,7 @@ const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
-  ["/v1/referrals","POST"],
+  ["/v1/referrals","POST"], ["/account/referrals","POST"],
   ["/v1/friend-referral","POST"], ["/v1/friend-invites","POST"], ["/v1/discovery","POST"], ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
 ]);
 
@@ -27,6 +28,7 @@ export default {
       if (url.origin !== env.BETTER_AUTH_URL) return errorResponse(404,"not_found");
       if (input.headers.has("Origin") && input.headers.get("Origin") !== url.origin) return errorResponse(403,"origin_denied");
       if (input.method === "POST" && input.headers.get("sec-fetch-site") === "cross-site") return errorResponse(403,"origin_denied");
+      if (input.method === "GET" && url.pathname === "/account/referrals") return continueReferrals(input);
       if (input.method === "GET" && url.pathname === "/v1/discovery/pin") {
         return Response.json({ href: await readPin(env.DB, url.searchParams.get("lang") ?? "") }, {
           headers: { "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" },
@@ -39,6 +41,7 @@ export default {
       const req = await withBoundedRequestBody(input);
       const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
+      if (url.pathname === "/account/referrals") return await issueHandoff(req,env,auth);
       if (url.pathname === "/v1/referrals") return await referralDashboard(req,env,auth);
       if (url.pathname === "/v1/friend-invites" || url.pathname === "/v1/friend-referral")
         return await inviteFriend(req, env, auth, ctx, url.pathname === "/v1/friend-referral");

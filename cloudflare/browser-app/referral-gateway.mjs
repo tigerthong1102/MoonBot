@@ -1,9 +1,25 @@
-import {vault,fail,readBody} from "./auth.mjs";
+import {vault,fail,json,readBody,disconnectReferrals} from "./auth.mjs";
 import {browserBinding} from "./browser-session.mjs";
 import {edition} from "../../shared/browser-edition.mjs";
 
 const missing=()=>fail(404,"Not found");
 const endpoint="https://referrals.internal";
+
+const linkedCookie="__Host-sb-referrals";
+async function exchange(request,env,jar,ip) {
+  if (!(await env.LOGIN.limit({key:"ref-link:"+ip})).success) return fail(429,"rate_limited");
+  const data=await readBody(request,256);
+  if (!data || typeof data.code!=="string" || typeof data.verifier!=="string") return fail(400,"invalid_request");
+  const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/exchange",{
+    method:"POST",redirect:"manual",headers:{"content-type":"application/json"},
+    body:JSON.stringify({code:data.code,verifier:data.verifier}),
+  }));
+  if (!result.ok) return fail(401,"unauthorized");
+  const {userId,sessionId,expires}=await result.json();
+  const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000));
+  if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
+  return jar.set(json({ok:true}),linkedCookie,{id:crypto.randomUUID(),userId,sessionId},seconds);
+}
 
 export async function referralGateway(request,env) {
   const url=new URL(request.url);
@@ -28,22 +44,34 @@ export async function referralGateway(request,env) {
   // Only the public sign-in shell can be rendered without a verified session.
   // An empty result is never returned for a staff path, write or unknown URL.
   const unavailable=()=>admin ? missing() : post ? fail(401,"unauthorized") : null;
-  if (!env.WEB_SECRET || !request.headers.has("cookie")) return unavailable();
-  const auth=await vault(env,request).get("__Host-sb-web");
-  if (!auth || auth.temporary || !auth.token || !auth.userId || (post && request.headers.get("x-startupbot-session")!==auth.id))
-    return unavailable();
-  if (!env.REFERRAL_PORTAL || !await browserBinding(env,auth)) return unavailable();
+  if (!env.WEB_SECRET || !env.REFERRAL_PORTAL) return unavailable();
+  const jar=vault(env,request);
+  const web=await jar.get("__Host-sb-web");
+  const disconnected=(request.headers.get("cookie")||"").split(/;\s*/).includes(linkedCookie+"=off");
+  if (!admin && !web && disconnected && request.method==="HEAD")
+    return new Response(null,{headers:{"x-startupbot-referrals":"signed-out","cache-control":"private, no-store"}});
+  if (request.headers.has("x-startupbot-connect")) {
+    if (admin || !post || web || disconnected || request.headers.get("x-startupbot-connect")!=="exchange" ||
+        request.headers.has("x-startupbot-session")) return missing();
+    return exchange(request,env,jar,ip);
+  }
+  const auth=web || await jar.get(linkedCookie);
+  if (!auth || auth.temporary || !auth.userId || !(web ? auth.token : auth.sessionId) ||
+      (post && request.headers.get("x-startupbot-session")!==auth.id)) return unavailable();
+  if (web && !await browserBinding(env,auth)) return unavailable();
   if (post && !(await env.MUTATE.limit({key:"referral:"+auth.userId})).success) return fail(429,"rate_limited");
   const data=post ? await readBody(request,2048) : null;
   if (post && !data) return fail(400,"invalid_request");
   const result=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+(admin?"/staff":"/personal"),{
     method:post ? "POST":"GET",redirect:"manual",
-    headers:{"content-type":"application/json","cf-connecting-ip":ip,authorization:"Bearer "+auth.token,
+    headers:{"content-type":"application/json","cf-connecting-ip":ip,
+      ...(web ? {authorization:"Bearer "+auth.token} : {"x-linked-session":auth.sessionId}),
       "x-browser-session":auth.id,"x-browser-user":auth.userId,"x-edition":edition(url.searchParams.get("lang") || "en"),
       ...(admin && {"x-staff-session":request.headers.get("x-staff-session") || ""})},
     ...(post && {body:JSON.stringify(data)}),
   }));
-  if (!await browserBinding(env,auth) || (!admin && result.status===401)) return unavailable();
+  if ((web && !await browserBinding(env,auth)) || (!admin && result.status===401)) return unavailable();
+  if (!web && !admin && data?.action==="logout" && result.ok) return disconnectReferrals(json({ok:true}));
   if (request.method==="HEAD") {
     const response=new Response(null,result);
     if (!admin && result.ok) response.headers.set("x-startupbot-referrals","authenticated");

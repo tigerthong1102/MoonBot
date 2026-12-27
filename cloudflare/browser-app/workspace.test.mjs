@@ -136,6 +136,7 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   });
   assert.equal((await authorize(pending,env,()=>Response.json({}))).status,401);
   assert.equal(sentMail,1);
+  assert.ok(logout.headers.getSetCookie().some(c=>c.startsWith("__Host-sb-referrals=off;")));
   const removed=logout.headers.getSetCookie().filter(c=>c.includes("Max-Age=0"));
   for(const old of [cookie,updated]) assert.equal((await run("/api/auth/session",old)).status,401);
   assert.deepEqual(removed.map(v=>v.split("=")[0]).sort(),[

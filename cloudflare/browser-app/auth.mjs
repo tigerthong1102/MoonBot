@@ -23,7 +23,16 @@ export function invitationRedirect(path) {
 
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
+  // Never silently restore another issuer identity on a shared browser after logout.
+  if (name === session) {
+    if (!value) return disconnectReferrals(res);
+    cookie(res, "__Host-sb-referrals");
+  }
   return res;
+}
+
+export function disconnectReferrals(response) {
+  return cookie(response,"__Host-sb-referrals","off",30*86400);
 }
 // Separate cookies avoid overflowing a single cookie when a session has several
 // providers. Only the primary cookie may list additional session-bound keys.

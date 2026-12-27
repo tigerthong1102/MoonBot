@@ -1,11 +1,12 @@
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
+import logout from "./referral-logout.json" with {type:"json"};
 import factors from "./referral-factor.json" with {type:"json"};
 import teams from "./referral-team.json" with {type:"json"};
 import {accountPage} from "./web.ts";
 import {controlScript,controlStyles} from "./referral-controls.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
 
-type Portal={id:string;user:{id:string;email:string};admin:boolean;protectedAccount:boolean;lang:string};
+type Portal={id:string;user:{id:string;email:string};admin:boolean;showStaff?:boolean;linked?:boolean;protectedAccount:boolean;lang:string};
 
 // No credential is serialized into the response. The browser session ID binds
 // the tab to the existing HttpOnly login. Only the elevated tab holds the proof.
@@ -14,7 +15,10 @@ export function portalPage(view:Portal) {
   const language=edition.id as keyof typeof factors;
   const prompt=view.admin ? {text:factors[language],title:teams[language].all,
     close:edition.strings.close,tag:edition.tag,dir:edition.dir} : undefined;
-  const config=JSON.stringify({...view,lang:edition.id,prompt}).replaceAll("<","\\u003c");
+  const staffLink=view.showStaff && !view.admin ? {label:teams[language].all,
+    path:"/admin/referrals"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
+  const signOut=view.linked && !view.admin ? logout[language] : undefined;
+  const config=JSON.stringify({...view,lang:edition.id,prompt,staffLink,signOut}).replaceAll("<","\\u003c");
   const staff=view.admin ? controlScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
   return accountPage({styles:view.admin ? controlStyles : "",script:
     "const portal="+config+";\n"+staff+portalScript});

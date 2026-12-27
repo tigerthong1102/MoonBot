@@ -88,6 +88,11 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   }
   function saveHandoff(a,receipt){
     const at=clock();
+    const previous=db.prepare("SELECT at,content FROM zalo_handoffs WHERE book=? AND bill=?").get(a.book,receipt.id);
+    if(previous){
+      const before=unpack(a,["handoff",receipt.id,previous.at],previous.content);
+      if(JSON.stringify(before)===JSON.stringify(receipt))return;
+    }
     db.prepare("INSERT OR REPLACE INTO zalo_handoffs(book,bill,at,content) VALUES(?,?,?,?)")
       .run(a.book,receipt.id,at,pack(a,["handoff",receipt.id,at],receipt));
   }

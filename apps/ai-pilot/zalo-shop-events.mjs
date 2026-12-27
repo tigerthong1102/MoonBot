@@ -2,7 +2,7 @@ import {operatorEvent} from "../business-api/operator.mjs";
 import {prepareReceipt} from "../business-api/print-jobs.mjs";
 import {repeatQuote} from "./zalo-favorites.mjs";
 import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
-import {admitCustomer,privacyRequest,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -55,8 +55,10 @@ export function shopEvents(store,clock,desk=false) {
     const customer=route(e.senderId,e.conversationId);
     let text=normalizeOrderText(e.text);
     if(privacyRequest(text)){
-      if(matches(row.data.operator,e))delete row.data.operator;
-      if(matches(row.data.counterLink?.candidate,e))delete row.data.counterLink;
+      if(withdrawsPermission(text)){
+        if(matches(row.data.operator,e))delete row.data.operator;
+        if(matches(row.data.counterLink?.candidate,e))delete row.data.counterLink;
+      }
       admitCustomer(store,row,e,customer,text,clock(),false,receivedAt);
       return true;
     }

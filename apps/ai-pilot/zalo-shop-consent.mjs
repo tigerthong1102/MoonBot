@@ -25,6 +25,10 @@ export function pruneGrants(row,now) {
   for(const [key,value] of Object.entries(row.data.grants ?? {})) {
     if(value.expires<=now){delete row.data.grants[key];changed=true;}
   }
+  for(const [key,at] of Object.entries(row.data.overflowStops??{})){
+    if(at<now-900000){delete row.data.overflowStops[key];changed=true;}
+  }
+  if(row.data.overflowStopBefore<now-900000){delete row.data.overflowStopBefore;changed=true;}
   return changed;
 }
 // Only private conversations pass the adapter. A prefilled order may include a
@@ -67,7 +71,14 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   if(full && !refuse)return false;
   if(refuse) {
     // Never let the admission cap prevent revoking an operator or scrubbing contact data.
-    if(!full)grants[key]={state:"stopped",at:now,eventTime:Math.max(e.timestamp,grant?.eventTime??0),expires:now+lifetime};
+    if(full){
+      // A full directory must still remember opt-outs throughout the webhook
+      // replay window. Only hashed keys and event times live in the shop vault.
+      const stops=row.data.overflowStops??={};
+      if(stops[key]!==undefined || Object.keys(stops).length<5000)
+        stops[key]=Math.max(stops[key]??0,e.timestamp);
+      else row.data.overflowStopBefore=Math.max(row.data.overflowStopBefore??0,e.timestamp);
+    }else grants[key]={state:"stopped",at:now,eventTime:Math.max(e.timestamp,grant?.eventTime??0),expires:now+lifetime};
     store.cancelCustomer(row,e.conversationId);
     store.inbox.forget(row,customer);
     const orders=row.data.book.orders.filter(o=>o.sender===customer);
@@ -85,8 +96,11 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     }
     store.save(row);return false;
   }
+  const blockedAt=Math.max(row.data.overflowStops?.[key]??0,grant?0:row.data.overflowStopBefore??0);
+  if(blockedAt && (e.timestamp<=blockedAt || !accept))return false;
   if(grant?.state==="stopped" && (!accept || e.timestamp<=grant.eventTime))return false;
   if(accept){
+    if(row.data.overflowStops)delete row.data.overflowStops[key];
     const scope=prefilled || sales || coversSales?"sales":"inbox";
     if(grant?.state!=="allowed" || (!coversSales && scope==="sales"))
       grants[key]={state:"allowed",scope,at:now,eventTime:e.timestamp,expires:now+lifetime};

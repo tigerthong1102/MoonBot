@@ -9,7 +9,7 @@ const invalid=()=>{throw Error("invalid_request");};
 const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"no-store"}});
 const failure=(code="check_connection")=>reply(409,{error:{code}});
 const cleanSale=o=>({id:o.id,at:o.at,revision:o.revision,phase:o.phase,pickup:o.pickup,total:o.total,fee:o.fee,
-  transfer:o.transfer,printState:o.printState,hold:!!o.hold,paid:o.paid,paymentReview:o.paymentReview,sample:o.sample,items:o.items});
+  transfer:o.transfer,printState:o.printState,hold:!!o.hold,paid:o.paid,paymentReview:o.paymentReview,sample:o.sample});
 function shopView(s){
   return {slot:s.slot,thread:s.thread,revision:s.revision,authority:s.authority,name:s.name,printer:s.printer,
     automatic:!!s.shop?.automatic,cashier:s.cashier,orders:s.orders.filter(o=>o.transfer || o.printState ||

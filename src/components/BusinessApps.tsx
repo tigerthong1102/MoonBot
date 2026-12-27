@@ -175,6 +175,9 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
   const printer=s?.printer;
   const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
   const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
+  const previous=s?.orders.filter(o=>o.printState==="submitted" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
+  const [replacement,setReplacement]=useState("");
+  useEffect(()=>setReplacement(""),[s?.thread]);
   const selection=(items:Counter["orders"])=><label>{tr("Đơn hàng","Order")}
     <select className={field} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
       <option value="">{tr("Chọn đơn","Choose an order")}</option>
@@ -202,6 +205,17 @@ function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()
             <button type="button" className={button} onClick={()=>command("posMode",{automatic:!printer.automatic})}>
               {printer.automatic?tr("Tắt tự in đơn mới","Turn off automatic printing"):tr("Bật tự in khi khách chốt","Auto-print confirmed orders")}</button>
             {printable.some(o=>o.printState==="missed") && <p>{tr("Phiếu quá 15 phút chưa được gửi. Chọn đơn cần in bên dưới.","Slips older than 15 minutes were not sent. Select an order below.")}</p>}
+            {previous.length>0 && <details><summary className="min-h-12 cursor-pointer">{tr("Kẹt giấy hoặc hỏng phiếu","Paper jam or damaged slip")}</summary>
+              <label>{tr("Kiểm tra tại quầy trước khi in lại","Check at the counter before reprinting")}
+                <select className={field} value={replacement} onChange={e=>setReplacement(e.target.value)}>
+                  <option value="">{tr("Chọn phiếu đã gửi","Select a submitted slip")}</option>
+                  {previous.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}
+                </select>
+              </label>
+              <button className={button} disabled={!previous.some(o=>o.id===replacement)} onClick={()=>{
+                command("checkHandoff",{order:replacement,kind:"print"});setReplacement("");
+              }}>{tr("Đã kiểm tra, cần bản thay thế","Checked, replacement needed")}</button>
+            </details>}
             {s?.orders.filter(o=>o.printState==="checked" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase)).map(o=>
               <details key={o.id}><summary className="min-h-12 cursor-pointer">{tr("In lại ","Reprint ")}{o.id} · {money(o.total)}</summary>
                 <p>{tr("Chỉ in nếu đã kiểm tra tại quầy. Bản mới được đánh dấu để bếp không làm thêm.","Check at the counter first. The new slip will be marked as a reprint.")}</p>

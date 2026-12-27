@@ -348,6 +348,8 @@ it("revokes a paired operator on opt-out and drops an expired unconfirmed invita
   await vi.waitFor(()=>expect(fixture.bot.sent.some(m=>/Nhập \d{6}/.test(m.text))).toBe(true));
   const pin=fixture.bot.sent.find(m=>/Nhập \d{6}/.test(m.text)).text.match(/\d{6}/)[0];
   expect((await send("cashierPair",{candidate:pin})).cashier.paired).toBe(true);
+  await fixture.hook(fixture.rawEvent("owner","Quên món"));
+  expect((await sync()).cashier.paired).toBe(true);
   const stop=await fixture.hook(fixture.rawEvent("owner","Dừng bot"));
   expect(stop.status).toBe(200);
   expect((await sync()).cashier).toBeUndefined();
@@ -383,6 +385,12 @@ it("honours withdrawal with a full consent directory even without an existing cu
   expect(store.inbox.forget).toHaveBeenCalledWith(row,"customer");
   expect(store.cancelCustomer).toHaveBeenCalledWith(row,"room");
   expect(Object.keys(row.data.grants)).toHaveLength(5000);
+  delete row.data.grants[0];
+  const delayed={text:"Đồng ý cho bot xử lý đơn: 2 cơm gà",timestamp:19,conversationId:"room"};
+  expect(admitCustomer(store,row,delayed,"customer","dong y cho bot xu ly don: 2 com ga",24,true,24)).toBe(false);
+  expect(Object.keys(row.data.grants)).toHaveLength(4999);
+  store.cancelPending=noop;
+  expect(admitCustomer(store,row,{...delayed,timestamp:28},"customer","dong y cho bot xu ly don: 2 com ga",30,true,30)).toBe("2 cơm gà");
 });
 
 it("can reach a first unresolved slip after 50 subsequent receipts without crossing books",async()=>{
@@ -402,4 +410,54 @@ it("can reach a first unresolved slip after 50 subsequent receipts without cross
   expect(last.handoffs).toMatchObject([{id:"DH001",printState:"unknown"}]);
   expect(last.olderHandoffs).toBeUndefined();
   expect(()=>books.report("unrelated","all","debts",book,first.olderHandoffs)).toThrow("not_found");
+});
+
+it.each(["price","payment","stop","timeout","jam"])("binds approval for a replacement to the reviewed paper version (%s)",reason=>{
+  const o=structuredClone(order),data={book:{orders:[o]}};
+  const pair={action:"posStart",proof,consent:true};
+  station(data,pair,1);
+  prepareReceipt(data,o,10,9,10);
+  const claim={action:"posClaim",proof};
+  const first=station(data,claim,11).job;
+  station(data,{action:"posReceipt",job:first.id,result:"submitted",proof},12);
+  const request={action:"posPrint",order:o.id,consent:true};
+  expect(station(data,{...request,copy:true},13).changed).toBe(false);
+  const review={order:o.id,kind:"print",consent:true};
+  expect(reconcileHandoff(data,review,14)).toBe(true);
+  expect(station(data,{...request,copy:true},15).changed).toBe(true);
+  if(reason==="price"){o.items[0].price=10000;o.total=20000;}
+  if(reason==="payment")o.paid=10000;
+  if(reason==="stop"){station(data,{action:"posStop",consent:true},17);station(data,pair,18);}
+  const retryAt=reason==="timeout"?1000000:20;
+  const result=station(data,claim,retryAt);
+  if(reason==="jam")expect(result.job).toMatchObject({copy:true,total:90000});
+  else{
+    expect(result.job).toBeUndefined();
+    expect(station(data,request,retryAt+1).changed).toBe(false);
+    expect(station(data,{...request,copy:true},retryAt+2).changed).toBe(false);
+    expect(printerStatus(data,retryAt+3).uncertain).toContain(o.id);
+  }
+});
+
+it("retains the actual handoff day and cursor when only fulfillment changes",async()=>{
+  const {businessBooks}=await import("../../apps/ai-pilot/zalo-finance.mjs");
+  await setup();
+  const {ledger,settings}=fixture.f;
+  let now=Date.parse("2026-12-26T23:58:00+07:00");
+  const books=businessBooks({ledger,settings,clock:()=>now});
+  const {owner,slot,book}=ledger.db.prepare("SELECT owner,slot,book FROM zalo_ledgers").get();
+  const row={owner,slot,data:{ledgerId:book}};
+  const o=structuredClone(order);
+  const data={book:{orders:[o]}};
+  station(data,{action:"posStart",proof,consent:true},now-20);
+  prepareReceipt(data,o,now-10,now-15,now-10);
+  const {job}=station(data,{action:"posClaim",proof},now-5);
+  station(data,{action:"posReceipt",proof,job:job.id,result:"submitted"},now);
+  books.handoff(row,o);
+  const prior=books.report(owner,"2026-12-26").accounts[0].handoffs;
+  expect(prior).toHaveLength(1);
+  now+=300000;
+  books.handoff(row,{...o,phase:"shipping"});
+  expect(books.report(owner,"2026-12-26").accounts[0].handoffs).toEqual(prior);
+  expect(books.report(owner,"2026-12-27").accounts[0].handoffs).toBeUndefined();
 });

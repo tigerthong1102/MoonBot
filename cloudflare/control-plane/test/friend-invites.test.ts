@@ -246,6 +246,21 @@ it("only a trusted gateway can scope the IP limit to a mobile peer", async () =>
   expect(outbox).toHaveLength(1);
 });
 
+it("requires a current verified account for every private referral action", async () => {
+  const {id, cookie} = await login(alice);
+  const call = (action:string, session = "") => request("/v1/referrals",
+    {"x-startupbot-web":"1",cookie:session}, JSON.stringify({account:id,lang:"en",action}));
+  for (const action of ["report","directory","leaders","card","notify"]) {
+    expect((await call(action)).status).toBe(401);
+  }
+  expect((await call("report",cookie)).status).toBe(200);
+  await env.DB.prepare('UPDATE "user" SET emailVerified=0 WHERE id=?').bind(id).run();
+  expect((await call("report",cookie)).status).toBe(401);
+  await env.DB.prepare('UPDATE "user" SET emailVerified=1 WHERE id=?').bind(id).run();
+  await env.DB.prepare('DELETE FROM "session" WHERE userId=?').bind(id).run();
+  expect((await call("report",cookie)).status).toBe(401);
+});
+
 it("counts a landing separately, masks the signup and claims a single invitation receipt", async () => {
   const owner = await login(alice);
   const {code} = await referralProfile(fixtureEnv,owner.id);

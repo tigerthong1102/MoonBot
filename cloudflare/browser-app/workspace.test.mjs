@@ -213,8 +213,8 @@ test("the public web invite only redirects to signup on the canonical issuer", (
     assert.equal(invitationRedirect(path).status, 404);
 });
 
-test("the dashboard shortcut forwards only a shipped language to the fixed account page",()=>{
-  for (const [query,locale] of [["","vi"],["?lang=zh-Hant-HK","zh-tw"],["?lang=ja&ref=OTHER&code=1","ja"],
+test("the private dashboard defaults to English and honors an explicit app language",()=>{
+  for (const [query,locale] of [["","en"],["?lang=vi","vi"],["?lang=zh-Hant-HK","zh-tw"],["?lang=ja&ref=OTHER&code=1","ja"],
     ["?lang=vi%26ref%3DOTHER&next=https://external.example","en"]]) {
     const request = new Request(url("/referrals"+query), { headers:{"accept-language":"vi-VN, en;q=0.8"} });
     const result = referralDashboardRedirect(request);

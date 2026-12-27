@@ -12,8 +12,7 @@ export const json = (data, status = 200, extra = {}) => Response.json(data, {
 });
 export const fail = (status, error) => json({ error }, status);
 export function referralDashboardRedirect(request) {
-  const language = new URL(request.url).searchParams.get("lang") ||
-    request.headers.get("accept-language")?.split(/[,;]/,1)[0].trim() || "en";
+  const language = new URL(request.url).searchParams.get("lang") || "en";
   return new Response(null, {status:302, headers:{
     location: issuer + "/account#referrals=" + edition(language),
     "referrer-policy":"no-referrer", "cache-control":"private, no-store",

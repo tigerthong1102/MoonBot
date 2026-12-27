@@ -45,6 +45,10 @@ final class DirectChatUITests: XCTestCase {
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
         app.launch()
+        defer {
+            app.terminate()
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        }
         XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["direct-chat-open"].exists)
         XCTAssertFalse(app.buttons["Chat without a computer"].exists)

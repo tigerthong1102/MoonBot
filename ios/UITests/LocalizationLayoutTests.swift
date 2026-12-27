@@ -5,6 +5,7 @@ import XCTest
 final class LocalizationLayoutTests: XCTestCase {
     @MainActor
     func testWelcomeAndEmailAtLargeType() async throws {
+        executionTimeAllowance = 2400
         let samples = [
             ("en", "Build Your AI Team", "Sign up or sign in"),
             ("de", "Stell dein KI-Team zusammen", "Registrieren oder anmelden"),

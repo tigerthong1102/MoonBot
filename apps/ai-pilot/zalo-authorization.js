@@ -28,4 +28,15 @@ export function termsPanel(parent,authorization){
   link.href="https://bot.zapps.me/docs/terms/";link.target="_blank";link.rel="noopener noreferrer";
   link.textContent=tr("Điều khoản Zalo Bot Platform","Zalo Bot Platform terms");box.append(link);
   parent.append(box);
+  if(authorization?.mode==="sales"){
+    const help=document.createElement("details");
+    const label=document.createElement("summary");
+    label.textContent=tr("Gợi ý cho khách quen","Returning customers");
+    const copy=document.createElement("p");
+    copy.textContent=tr(
+      "Trong 7 ngày, Ken có thể gợi ý từ đơn đã giao. Khách nhắn “Như cũ” để xem giá mới và chốt lại. Chỉ khi khách nhắn “Nhớ món 90 ngày”, Ken mới lưu riêng mặt hàng và số lượng trong 90 ngày. Nhắn “Quên món” để xóa gợi ý.",
+      "For seven days, Ken can suggest previous purchases. Customers can send “The usual” for a new quote to confirm. Only “Remember my orders for 90 days” saves items and quantities for 90 days. Send “Forget my orders” to erase suggestions.");
+    help.append(label,copy);
+    parent.append(help);
+  }
 }

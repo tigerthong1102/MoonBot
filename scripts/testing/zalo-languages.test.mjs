@@ -95,6 +95,18 @@ it.each(["vi","en"])("keeps the order, editor, shift and report in one language 
     expect(report).toMatch(/[Tt]háng 12/u);
     expect(report).not.toMatch(/Closing balance|December|Unpaid|Payment due/);
   }
+  const select=vi.fn();
+  root.replaceChildren();
+  drawStatement(root,{period:"2026-12-26",today:"2026-12-26",accounts:[],sources:[],totals},select,()=>{});
+  const field=root.querySelector(".zalo-day input");
+  const label=root.querySelector(".zalo-day span");
+  expect(label.textContent).toBe(language==="en"?"2026-12-26":"26/12/2026");
+  expect(field.max).toBe("2026-12-26");
+  field.value="2026-12-24";
+  field.dispatchEvent(new Event("input"));
+  expect(label.textContent).toBe(language==="en"?"2026-12-24":"24/12/2026");
+  field.dispatchEvent(new Event("change"));
+  expect(select).toHaveBeenCalledWith("statement",{period:"2026-12-24",book:undefined});
 });
 
 it.each(["vi","en"])("keeps inbox alerts localized and sends only a versioned explicit reply · %s",async language=>{
@@ -128,4 +140,101 @@ it.each(["vi","en"])("keeps inbox alerts localized and sends only a versioned ex
   await vi.waitFor(()=>expect(api).toHaveBeenCalledTimes(2));
   expect(api.mock.calls[1][1]).toMatchObject({action:"ticketReply",text:"OK",consent:true,id:t.id,ticketVersion:3,authority:2});
   shop.available(false);
+});
+
+it.each(["vi","en"])("names the Zalo plan on the confirmation button and respects a numeric cap · %s",async language=>{
+  vi.resetModules();
+  document.documentElement.lang=language;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(language)).split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop:install}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const panel=el("zaloPanel");
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const candidate={slot:"main",phase:"off",method:"token",state:"candidate",accountId:"17",id:"test",allowPlan:true,maxLimit:1000,limit:12};
+  const api=vi.fn(async()=>Response.json(candidate));
+  const shop=install({el,owner:()=>"owner",api});
+  shop.available(true);el("zaloShop").click();
+  await vi.waitFor(()=>expect(panel.querySelector("button.primary")).toBeTruthy());
+  const submit=panel.querySelector("button.primary");
+  const plan=language==="vi"?"theo gói Zalo":"using my Zalo plan";
+  expect(submit.textContent).toContain(plan);
+  const input=panel.querySelector('input[type="number"]');
+  input.value="5";input.dispatchEvent(new Event("input"));
+  expect(submit.textContent).not.toContain(plan);
+  if(language==="vi"){
+    input.value="";input.dispatchEvent(new Event("input"));
+    expect(submit.textContent).toContain(plan);
+  }
+  expect(api).toHaveBeenCalledTimes(1);
+  submit.click();
+  const sent=api.mock.calls.at(-1)[1];
+  expect(sent).toMatchObject({action:"activate",acceptLimit:true,consent:true});
+  if(language==="vi"){expect(sent.providerPlan).toBe(true);expect(sent.dailyLimit).toBeUndefined();}
+  else{expect(sent.providerPlan).toBeUndefined();expect(sent.dailyLimit).toBe(5);}
+  shop.available(false);
+});
+
+it.each(["vi","en"])("prepares sales with the connection and uses one save for the first price list · %s",async language=>{
+  vi.resetModules();
+  document.documentElement.lang=language;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(language)).split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop:install}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const {termsVersion}=await import("../../apps/ai-pilot/zalo-authorization.js");
+  const panel=el("zaloPanel");
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const candidate={slot:"main",phase:"off",method:"token",state:"candidate",id:"test",accountId:"17",canPrepareSales:true,allowPlan:true,maxLimit:1000,limit:12};
+  const active={phase:"active",slot:"main",name:"QA",authorization:{version:termsVersion,mode:"ready",at:Date.now()},
+    shop:{products:[],fee:0,automatic:false},tickets:[],ticketTotal:0,thread:"tenant",revision:2,authority:1,queue:{},used:0,limit:12,providerPlan:true,orders:[],messages:[],roles:[]};
+  const api=vi.fn(async(_,b)=>Response.json(b.action==="sync"?candidate:active));
+  const shop=install({el,owner:()=>"owner",api});
+  try{
+    shop.available(true);el("zaloShop").click();
+    await vi.waitFor(()=>expect(panel.querySelector("button.primary")).toBeTruthy());
+    panel.querySelector("button.primary").click();
+    await vi.waitFor(()=>expect(panel.textContent).toContain(language==="vi"?"Lưu bảng giá":"Save prices"));
+    expect(api.mock.calls[1][1]).toMatchObject({action:"activate",automation:true,whenPriced:true,consent:true});
+    const editor=panel.querySelector("textarea").closest("details");
+    editor.open=true;
+    const input=editor.querySelector("textarea");
+    expect(input.value).toBe("");
+    input.value="Mango, 40000, 5, kg";
+    editor.querySelector('input[type="number"]').value="10000";
+    editor.querySelector("button.primary").click();
+    expect(api.mock.calls[2][1]).toMatchObject({action:"importCatalog",fee:10000,consent:true,thread:"tenant",firstCatalog:true,
+      products:[{name:"Mango",price:40000,limit:5,unit:"kg"}]});
+  }finally{shop.available(false);}
+});
+
+it.each(["vi","en"])("displays a low-stock alert and records one manual intake in %s",async lang=>{
+  vi.resetModules();
+  document.documentElement.lang=lang;
+  document.body.innerHTML=renderMobilePage(html,mobileCatalog(lang)).split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const panel=el("zaloPanel"),calls=[];
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const product={name:"Rice",unit:"kg",limit:5,price:50000};
+  const data={thread:"one",revision:8,authority:4,slot:"self",phase:"active",assistant:"ken",name:"Shop",shop:{products:[product],automatic:true,fee:0},
+    roles:[],queue:{},used:0,limit:500,messages:[],orders:[],inventory:{enabled:true,entries:[],rows:[
+      {...product,onHand:4,held:2,available:2,low:true,minimum:3,sold:1,preparing:2,cost:10000,value:40000}]}};
+  const ui=installZaloShop({el,owner:()=>"alice",api:async(_,body)=>{calls.push(body);return Response.json(data);}});
+  ui.available(true);el("zaloShop").click();
+  await vi.waitFor(()=>expect(panel.querySelector(".zalo-stock")).toBeTruthy());
+  const stock=panel.querySelector(".zalo-stock");
+  expect(stock.textContent).toContain(lang==="vi"?"Sắp hết":"Low");
+  expect(stock.textContent).toContain(lang==="vi"?"40.000 ₫":"40,000 ₫");
+  expect(stock.textContent).not.toMatch(lang==="vi"?/Inventory|On hand|Available|Reserved/:/Sắp hết|Tồn thực tế|Đã giữ/);
+  stock.open=true;
+  const item=stock.querySelector(".zalo-stock-low");
+  item.open=true;
+  expect(item.hasAttribute("data-sync")).toBe(true);
+  const input=item.querySelector("input");
+  input.value="1.25";
+  input.dispatchEvent(new Event("input"));
+  expect(item.hasAttribute("data-sync")).toBe(false);
+  expect(item.textContent).toContain(lang==="vi"?"3,25 kg":"3.25 kg");
+  item.querySelector("button.primary").click();
+  await vi.waitFor(()=>expect(calls.at(-1)).toMatchObject({action:"inventory",operation:"in",name:"Rice",amount:1.25,consent:true,revision:8,authority:4}));
+  ui.available(false);
 });

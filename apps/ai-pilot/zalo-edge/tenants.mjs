@@ -70,7 +70,7 @@ export class Shop extends DurableObject{
     const env=this.env;
     const key=Buffer.from(tag(env,"store",tenant),"hex").toString("base64");
     const options={
-      limit:Number(env.BOT_DAILY_LIMIT),defaultLimit:Number(env.BOT_DEFAULT_LIMIT||env.BOT_DAILY_LIMIT),
+      allowPlan:env.BOT_ALLOW_PLAN==="1",limit:Number(env.BOT_DAILY_LIMIT),defaultLimit:Number(env.BOT_DEFAULT_LIMIT||env.BOT_DAILY_LIMIT),
       parallel:Number(env.BOT_PARALLEL||1),rate:Number(env.BOT_PER_SECOND||1),
       bind:async(bot,endpoint,secret)=>{
         const ok=await directory(env).bind(tag(env,"bot",bot),tenant,tag(env,"path",endpoint),tag(env,"proof",endpoint,secret));
@@ -101,9 +101,9 @@ export class Shop extends DurableObject{
     if(!this.ctx.storage.kv.get("scope"))this.ctx.storage.kv.put("scope",tenant);
     return store.command(session,body);
   }
-  async webhook(tenant,req){
+  async webhook(tenant,req,receivedAt=Date.now()){
     if(!await this.active(tenant))return reply(403);
-    return this.start(tenant).fetch(req);
+    return this.start(tenant).fetch(req,receivedAt);
   }
   async alarm(){
     const tenant=this.ctx.storage.kv.get("scope");
@@ -122,6 +122,7 @@ export class ZaloAccounts extends WorkerEntrypoint {
   }
 }
 export async function route(req,env){
+  const receivedAt=Date.now();
   const url=new URL(req.url),path=url.pathname;
   if(url.origin!==env.ORIGIN||url.search||!env.STORE_KEY||Buffer.from(env.STORE_KEY,"base64").length!==32)return reply(404);
   try{
@@ -146,7 +147,7 @@ export async function route(req,env){
           const tenant=await directory(env).resolve(pathId,proof);
           if(!tenant)return reply(403);
           const copy=new Request(req.url,{method:"POST",headers:{"content-type":"application/json","x-bot-api-secret-token":secret},body});
-          const result=await env.SHOPS.getByName(tenant).webhook(tenant,copy);
+          const result=await env.SHOPS.getByName(tenant).webhook(tenant,copy,receivedAt);
           if(result.status!==503||attempt===2)return result;
           await result.body?.cancel();
         }catch(error){

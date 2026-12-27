@@ -1,5 +1,5 @@
 import { createShop } from "./zalo-hub.mjs";
-import { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } from "../../shared/zalo-command.mjs";
+import { slipRequest, zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } from "../../shared/zalo-command.mjs";
 import { saveTrialTurn, trialAnswer } from "./zalo-trial.mjs";
 import { requireDraft } from "./commercial/draft-contract.mjs";
 import { currentTurn } from "./account-reply.mjs";
@@ -66,6 +66,7 @@ const assets = new Map([
   ["/mobile/zalo-books.js", ["./zalo-books.js","application/javascript"]],
   ["/mobile/zalo-language.js", ["./zalo-language.js","application/javascript"]],
   ["/mobile/zalo-edit-ui.js", ["./zalo-edit-ui.js","application/javascript"]],
+  ["/mobile/zalo-inventory-ui.js", ["./zalo-inventory-ui.js","application/javascript"]],
   ["/mobile/zalo-tickets-ui.js", ["./zalo-tickets-ui.js","application/javascript"]],
   ["/mobile/zalo-priorities.js", ["./zalo-priorities.js","application/javascript"]],
   ["/mobile/zalo-hub-ui.js", ["./zalo-hub-ui.js","application/javascript"]],
@@ -1004,12 +1005,18 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!quoted) throw new Fault(409,"model_unavailable");
     }
     const allowShop = !groupRun && !trialOnly && shop?.enabled(owner);
-    const query=allowShop && zaloFinanceCommand(body.prompt);
+    const slip=allowShop && slipRequest(body.prompt);
+    const query=allowShop && zaloFinanceCommand(body.prompt,settings.zaloShop?.clock?.());
     const exportKind=allowShop && zaloReportCommand(body.prompt);
     const shopLink=query || exportKind || allowShop && (zaloSetupCommand(body.prompt) || zaloOrdersCommand(body.prompt));
+    // Older clients omit the language and may send a generic English HTTP header.
+    const shopEnglish=(slip||shopLink) && (body.language ? /^en(?:-|$)/i.test(body.language) :
+      /\b(?:how|who|sales|receivables|revenue|outstanding|export|save|show|check|summarize|open|manage|review|draft|prepare|share|send|connect|install|add|set up)\b/i.test(body.prompt));
     const trial = !groupRun && settings.mobileAccountChat === true && skill === "chat" && (body.runtime ?? "text") === "text"
-      ? query ? shop.answer(owner,query.period)+(query.period==="invalid"?"":"\n"+origin.origin+"/mobile#zalo-books-"+query.period+(query.format?"-export-"+query.format:""))
-        : exportKind ? "Kiểm tra tổng tiền và chọn tải sổ Zalo tại "+origin.origin+"/mobile#zalo-export-"+exportKind
+      ? slip ? (shopEnglish?"Review the slip and recipient. Nothing sent.":"Kiểm tra phiếu và người nhận. Chưa gửi tin.")+"\n"+origin.origin+"/mobile#zalo-slip-"+slip.order+"-"+slip.role
+        : query ? shop.answer(owner,query.period,shopEnglish)+(query.period==="invalid"?"":"\n"+origin.origin+"/mobile#zalo-books-"+query.period+(query.format?"-export-"+query.format:""))
+        : exportKind ? (shopEnglish?"Check the totals and download the Zalo ledger here. ":"Kiểm tra tổng tiền và chọn tải sổ Zalo tại ")+origin.origin+"/mobile#zalo-export-"+exportKind
+        : shopLink && shopEnglish ? "Open Zalo in this StartupBot account to manage your orders or connect a bot. Enter the Bot Manager token only in the secure field, never in chat.\n"+origin.origin+"/mobile#zalo"
         : shopLink ? "Bạn có thể kết nối trên điện thoại, không cần máy tính. Mở liên kết bằng tài khoản StartupBot này. Ken sẽ kiểm tra bot và chờ bạn đồng ý. Nếu chưa ghép bot, nhập mã Bot Manager trong ô bảo mật, không gửi vào chat.\n"+origin.origin+"/mobile#zalo"
         : trialAnswer(body.prompt,body.language || preferredMobileLanguage(req.headers["accept-language"])) : undefined;
     if (trialOnly && !trial) throw new Fault(409,"runtime_unavailable");

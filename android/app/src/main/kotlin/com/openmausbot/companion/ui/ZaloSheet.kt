@@ -11,7 +11,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -69,8 +72,11 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
             val user = owner
             val reply = result
             when {
-                epoch == null -> Text(tr("Đăng nhập vào tài khoản StartupBot trên điện thoại để kết nối.",
-                    "Sign in with your StartupBot account on this phone to connect."))
+                epoch == null -> {
+                    Text(tr("Kiểm tra kết nối mạng và đăng nhập vào StartupBot trên điện thoại.",
+                        "Check your internet connection and sign in to StartupBot on this phone."))
+                    ZaloTokenGuide(vi)
+                }
                 busy -> CircularProgressIndicator()
                 reply?.phase == "candidate" && user != null -> {
                     Text((reply.name ?: "Zalo") + " · " + reply.accountId, style = MaterialTheme.typography.titleMedium)
@@ -103,6 +109,7 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
                             else tr("Cần kiểm tra", "Check connection"))
                     }
                     Text("Zalo Bot API", style = MaterialTheme.typography.titleMedium)
+                    ZaloTokenGuide(vi)
                     OutlinedTextField(
                         value = token, onValueChange = { if (it.length <= 289) token = it },
                         singleLine = true, label = { Text(tr("Mã bot", "Bot token")) },
@@ -110,8 +117,8 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                         modifier = Modifier.fillMaxWidth().testTag("zalo-token"),
                     )
-                    Text(tr("Dán mã do Zalo Bot Manager cấp. Chỉ dùng bot bạn được phép quản lý. Đừng gửi mã vào tin nhắn.",
-                        "Paste the token from Zalo Bot Manager. Only connect a bot you can manage. Never send tokens in chat."))
+                    Text(tr("Chỉ dùng bot bạn được phép quản lý. Giữ kín mã, đừng gửi qua tin nhắn.",
+                            "Only connect a bot you’re allowed to manage. Keep the token private and never send it in chat."), style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = { if (user != null) run(ZaloRequest.Verify(user, token.trim(), vi)) },
                         enabled = user?.slot != null && token.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                         Text(tr("Kiểm tra bot", "Verify bot"))
@@ -124,5 +131,30 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
             }
             TextButton(onClick = close, modifier = Modifier.testTag("zalo-close")) { Text(tr("Đóng", "Close")) }
         }
+    }
+}
+
+@Composable
+private fun ZaloTokenGuide(vi: Boolean) {
+    fun tr(local: String, en: String) = if (vi) local else en
+    var showGuide by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val state = if (showGuide) tr("Đã mở", "Expanded") else tr("Đã thu gọn", "Collapsed")
+    TextButton(
+        onClick = { focus.clearFocus(); showGuide = !showGuide },
+        modifier = Modifier.testTag("zalo-token-guide").semantics { stateDescription = state },
+    ) {
+        Text(tr("Cách lấy mã bot",
+            "How to get your bot token"))
+    }
+    if (showGuide) {
+        Text(tr("1. Trong Zalo, tìm và mở “Zalo Bot Manager”.",
+                "1. In Zalo, search for “Zalo Bot Manager” and open the chat."), style = MaterialTheme.typography.bodyMedium)
+        Text(tr("2. Chưa có bot? Chọn “Tạo bot” trong menu. Đặt tên bắt đầu bằng “Bot”, ví dụ “Bot Bếp Mai”, rồi bấm “Tạo Bot”.",
+                "2. Need a bot? Choose “Create bot” in the menu. Start the name with “Bot”, for example “Bot Mai Kitchen”, then select “Create Bot”."), style = MaterialTheme.typography.bodyMedium)
+        Text(tr("3. Tìm tin nhắn Zalo gửi khi tạo bot. Sao chép riêng mã “Bot Token”, gồm cả dấu “:” trong mã.",
+                "3. Find the message Zalo sent when you created your bot. Copy just the “Bot Token” value, including the colon in the code."), style = MaterialTheme.typography.bodyMedium)
+        Text(tr("4. Dán vào ô “Mã bot” bên dưới và bấm “Kiểm tra bot”. Kiểm tra đúng tên bot rồi đồng ý.",
+                "4. Paste it into “Bot token” below and select “Verify bot”. Check the bot name before you agree."), style = MaterialTheme.typography.bodyMedium)
     }
 }

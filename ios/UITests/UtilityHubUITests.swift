@@ -49,6 +49,17 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
         capture("Vietnamese Zalo approval required", app)
+        let guide = app.buttons["zalo-token-guide"].firstMatch
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        XCTAssertTrue(guide.isHittable)
+        guide.tap()
+        let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Zalo Bot Manager")).firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        capture("Vietnamese Zalo token guide", app)
+        guide.tap()
+        XCTAssertTrue(step.waitForNonExistence(timeout: 5))
         close.tap()
         XCTAssertTrue(zalo.waitForExistence(timeout: 5))
     }

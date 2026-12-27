@@ -12,6 +12,7 @@ struct ZaloConnectionSheet: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var task: Task<Void, Never>?
+    @State private var showGuide = false
     @FocusState private var focused: Bool
 
     private var vi: Bool { AppLanguage.currentLocale.language.languageCode?.identifier == "vi" }
@@ -85,16 +86,31 @@ struct ZaloConnectionSheet: View {
                 Image("shop-zalo").resizable().frame(width: 32, height: 32).accessibilityHidden(true)
                 Text(verbatim: "Zalo Bot API").font(CompanionType.content.weight(.medium))
             }
+            DisclosureGroup(isExpanded: $showGuide) {
+                Text(verbatim: tr("1. Trong Zalo, tìm và mở “Zalo Bot Manager”.",
+                                  "1. In Zalo, search for “Zalo Bot Manager” and open the chat.")).font(CompanionType.detail)
+                Text(verbatim: tr("2. Chưa có bot? Chọn “Tạo bot” trong menu. Đặt tên bắt đầu bằng “Bot”, ví dụ “Bot Bếp Mai”, rồi bấm “Tạo Bot”.",
+                                  "2. Need a bot? Choose “Create bot” in the menu. Start the name with “Bot”, for example “Bot Mai Kitchen”, then select “Create Bot”.")).font(CompanionType.detail)
+                Text(verbatim: tr("3. Tìm tin nhắn Zalo gửi khi tạo bot. Sao chép riêng mã “Bot Token”, gồm cả dấu “:” trong mã.",
+                                  "3. Find the message Zalo sent when you created your bot. Copy just the “Bot Token” value, including the colon in the code.")).font(CompanionType.detail)
+                Text(verbatim: tr("4. Dán vào ô “Mã bot” bên dưới và bấm “Kiểm tra bot”. Kiểm tra đúng tên bot rồi đồng ý.",
+                                  "4. Paste it into “Bot token” below and select “Verify bot”. Check the bot name before you agree.")).font(CompanionType.detail)
+            } label: {
+                Text(verbatim: tr("Cách lấy mã bot",
+                                  "How to get your bot token"))
+            }
+            .accessibilityIdentifier("zalo-token-guide")
+            .onChange(of: showGuide) { _, open in if open { focused = false } }
             SecureField(tr("Mã bot", "Bot token"), text: $token)
                 .focused($focused).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .privacySensitive().accessibilityIdentifier("zalo-token")
                 .disabled(owner?.slot == nil)
                 .onSubmit(verify)
             Button(tr("Kiểm tra bot", "Verify bot"), action: verify)
-                .disabled(owner?.slot == nil || token.isEmpty).accessibilityIdentifier("zalo-verify")
+                .disabled(owner?.slot == nil || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("zalo-verify")
         } footer: {
-            Text(verbatim: tr("Dán mã do Zalo Bot Manager cấp. Chỉ kết nối bot bạn được phép quản lý. Đừng gửi mã vào tin nhắn.",
-                              "Paste the token from Zalo Bot Manager. Only connect a bot you can manage. Never send tokens in chat."))
+            Text(verbatim: tr("Chỉ dùng bot bạn được phép quản lý. Giữ kín mã, đừng gửi qua tin nhắn.",
+                              "Only connect a bot you’re allowed to manage. Keep the token private and never send it in chat."))
         }
     }
 
@@ -122,8 +138,10 @@ struct ZaloConnectionSheet: View {
     private func verify() {
         guard !busy, let owner else { return }
         let input = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty else { return }
         token = ""
         focused = false
+        showGuide = false
         run(.verify(owner: owner, token: input, language: vi ? "vi" : "en"))
     }
 

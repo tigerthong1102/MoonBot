@@ -245,6 +245,7 @@ jobs:
           name: ${{ needs.ios.outputs.artifact }}
           path: ${{ runner.temp }}
       - name: Run and reconcile the assigned simulator tests
+        id: group
         working-directory: ios
         env:
           DIGEST: ${{ needs.ios.outputs.digest }}
@@ -259,4 +260,12 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
           test "$COUNT" -eq "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/plan.json")"
           python3 -B run_simulator.py test "$RUNNER_TEMP" "$SIMULATOR_ID" "$SHARD"
+      - name: Preserve the original XCTest startup failure
+        if: always() && !cancelled() && steps.group.outputs.bootstrap == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: startupbot-bootstrap-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/Bootstrap.xcresult
+          if-no-files-found: error
+          retention-days: 2
       - *failed-simulator

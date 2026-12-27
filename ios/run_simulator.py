@@ -3,6 +3,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -59,6 +60,51 @@ def verify(expected, results):
                          f"Missing: {set(expected) - set(passed)}. Extra: {set(passed) - set(expected)}.")
 
 
+BOOT_FAILURE = ("Early unexpected exit, operation never finished bootstrapping - no restart will be attempted. "
+                "(Underlying Error: Test crashed with signal kill before establishing connection.)")
+
+
+def boot_failed_before_tests(report, simulator):
+    # Xcode 26.2 records this pre-connection failure as a synthetic test case.
+    try:
+        device, = report["devices"]
+        plan, = report["testNodes"]
+        bundle, = plan["children"]
+        suite, = bundle["children"]
+        case, = suite["children"]
+        message, = case["children"]
+        return (device["architecture"] == "x86_64" and device["platform"] == "iOS Simulator" and
+                device["osVersion"] == "26.2" and device["deviceId"] == simulator and
+                plan["nodeType"] == "Test Plan" and bundle["nodeType"] == "UI test bundle" and
+                bundle["name"] == UI and suite["nodeType"] == "Test Suite" and suite["name"] == "System Failures" and
+                case["nodeType"] == "Test Case" and case["result"] == "Failed" and
+                re.fullmatch(r"StartupBotUITests-Runner \([0-9]+\) encountered an error", case["nodeIdentifier"]) is not None and
+                message == {"nodeType": "Failure Message", "name": BOOT_FAILURE})
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def test_report(result):
+    return json.loads(subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results",
+                                               "tests", "--path", str(result)]))
+
+
+def launch(command, result, simulator, expected):
+    try:
+        subprocess.run(command, check=True)
+    except subprocess.CalledProcessError as error:
+        if (error.returncode != 65 or not result.is_dir() or not all(case.startswith(UI + "/") for case in expected)
+                or not boot_failed_before_tests(test_report(result), simulator)):
+            raise
+        result.rename(result.with_name("Bootstrap.xcresult"))
+        if "GITHUB_OUTPUT" in os.environ:
+            with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                print("bootstrap=true", file=output)
+        print("::warning::XCTest UI runner stopped before connecting. Starting it once more on the same simulator.", flush=True)
+        subprocess.run(["xcrun", "simctl", "bootstatus", simulator, "-b"], check=True)
+        subprocess.run(command, check=True)
+
+
 def execute(mode, root, simulator, shard=None):
     root = Path(root).resolve()
     spec, = (root / "Products").glob("*.xctestrun")
@@ -83,10 +129,8 @@ def execute(mode, root, simulator, shard=None):
         raise ValueError("Empty simulator shard")
     result = root / "StartupBot.xcresult"
     selection = ["-only-testing:" + case.removesuffix("()") for case in expected]
-    subprocess.run([*command, "-resultBundlePath", str(result), *selection], check=True)
-    report = subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results",
-                                      "tests", "--path", str(result)])
-    verify(expected, json.loads(report))
+    launch([*command, "-resultBundlePath", str(result), *selection], result, simulator, expected)
+    verify(expected, test_report(result))
     print(f"Verified {len(expected)} simulator tests in group {shard} of {len(groups)}")
 
 

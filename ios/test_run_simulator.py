@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run_simulator import APP, UI, execute, partition, verify
+from run_simulator import APP, BOOT_FAILURE, UI, boot_failed_before_tests, execute, partition, verify
 
 
 def catalog(ui_count):
@@ -64,6 +64,57 @@ class SimulatorTest(unittest.TestCase):
                        report([a, b], "Skipped"), report([a, b], "Failed")]:
             with self.assertRaises(ValueError):
                 verify([a, b], actual)
+
+    def startup_failure(self):
+        case = {"nodeType": "Test Case", "nodeIdentifier": "StartupBotUITests-Runner (8299) encountered an error",
+                "result": "Failed", "children": [{"nodeType": "Failure Message", "name": BOOT_FAILURE}]}
+        suite = {"nodeType": "Test Suite", "name": "System Failures", "children": [case]}
+        bundle = {"name": UI, "nodeType": "UI test bundle", "children": [suite]}
+        device = {"architecture": "x86_64", "osVersion": "26.2", "platform": "iOS Simulator", "deviceId": "phone"}
+        return {"devices": [device], "testNodes": [{"nodeType": "Test Plan", "children": [bundle]}]}
+
+    def test_never_restart_after_a_case_or_unknown_error(self):
+        for old in ["x86_64", "System Failures", "8299", "Test Plan", "signal kill", "Failure Message", "26.2"]:
+            with self.subTest(old=old):
+                incident = json.loads(json.dumps(self.startup_failure()).replace(old, "different"))
+                self.assertFalse(boot_failed_before_tests(incident, "phone"))
+        incident = self.startup_failure()
+        self.assertFalse(boot_failed_before_tests(incident, "other"))
+        self.assertFalse(boot_failed_before_tests({}, "phone"))
+        incident["testNodes"][0]["children"][0]["children"].append({"name": "UserTests", "children": []})
+        self.assertFalse(boot_failed_before_tests(incident, "phone"))
+
+    @patch("run_simulator.subprocess.check_output")
+    @patch("run_simulator.subprocess.run")
+    def test_one_preconnection_recovery_keeps_the_report_and_requires_the_full_group(self, run, read):
+        cases = [UI + "/Layout/first()", UI + "/Navigation/second()"]
+        error = subprocess.CalledProcessError(65, "xcodebuild")
+        for scenario in ["recovered", "again", "partial", "assertion", "mixed", "build"]:
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                (root / "Products").mkdir()
+                (root / "Products" / "app.xctestrun").touch()
+                (root / "StartupBot.xcresult").mkdir()
+                group = [*cases, APP + "/Billing/total()"] if scenario == "mixed" else cases
+                (root / "plan.json").write_text(json.dumps([group]))
+                run.reset_mock()
+                run.side_effect = [subprocess.CalledProcessError(70, "xcodebuild") if scenario == "build" else error,
+                                   None, error if scenario == "again" else None]
+                first = report(cases, "Failed") if scenario == "assertion" else self.startup_failure()
+                read.side_effect = [json.dumps(first), json.dumps(report(cases[:1] if scenario == "partial" else cases))]
+                with patch.dict(os.environ, GITHUB_OUTPUT=str(root / "output")):
+                    if scenario == "recovered":
+                        execute("test", root, "phone", "1")
+                    else:
+                        with self.assertRaises(ValueError if scenario == "partial" else subprocess.CalledProcessError):
+                            execute("test", root, "phone", "1")
+                restarted = scenario in ["recovered", "again", "partial"]
+                self.assertEqual((root / "Bootstrap.xcresult").is_dir(), restarted)
+                self.assertEqual(run.call_count, 3 if restarted else 1)
+                if restarted:
+                    self.assertEqual((root / "output").read_text(), "bootstrap=true\n")
+                    self.assertEqual(run.call_args_list[0], run.call_args_list[-1])
+                    self.assertEqual(run.call_args_list[1].args[0], ["xcrun", "simctl", "bootstatus", "phone", "-b"])
 
     @patch("run_simulator.subprocess.check_output")
     @patch("run_simulator.subprocess.run")

@@ -205,7 +205,6 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     e.preventDefault();
     const form=e.currentTarget;
     const values=new FormData(form);
-    // Keep the shop name available for a retry. Never redisplay credentials.
     for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value = "";
     void run(async()=>{
       await api("connect",{store:String(values.get("store")).toLowerCase().trim(),provider,key:String(values.get("key")).trim(),

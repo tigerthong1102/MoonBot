@@ -210,8 +210,6 @@ export function createShop(options) {
       if (!channel?.enabled(owner)) deny();
       if (b.action==="audit") return audit(owner,channel.current(owner),b);
       const result=await channel.execute(owner,session,b,authorize);
-      // Discovery already verified this credential. A webhook that belongs to
-      // this owner can be reopened without registering it or changing any settings.
       if(picker && b.action==="begin" && result.state==="webhook-managed" && typeof b.token==="string"){
         const id=b.token.split(":",1)[0];
         const mine=db.prepare("SELECT thread,slot FROM zalo_shops WHERE owner=? AND bot=? AND phase='active'").get(owner,id);

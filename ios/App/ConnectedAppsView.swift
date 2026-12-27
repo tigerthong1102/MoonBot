@@ -38,7 +38,7 @@ struct ConnectedAppsView: View {
             }
         }
         .modifier(ConnectorNavigation(embedded: embedded))
-        // Load on the persistent container. SwiftUI never mounts a lazy section without rows.
+        // A SwiftUI lazy section with no rows may never mount.
         .task(id: shopRevision) {
             guard let revision = shopRevision else { linkedShops = nil; return }
             do {

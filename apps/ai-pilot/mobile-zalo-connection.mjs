@@ -119,7 +119,6 @@ async function desk(input,call) {
     canReply:r.phase==="active"&&state!=="closed"&&!r.held&&!!(r.providerPlan||r.used<r.limit)&&!["pending","sending","unknown","deferred"].includes(delivery),
     messages:messages.map(({from,text,at})=>({from,text,at}))}));
   const messages=(r.messages??[]).map(({order,to,text})=>({order,to,text}));
-  // Reuse the web catalog without changing seller-defined names or duplicating labels per order.
   const units=new Set(stock.map(row=>row.unit));
   for(const order of orders)for(const item of order.items)units.add(item.unit);
   const en=(_,label)=>label;

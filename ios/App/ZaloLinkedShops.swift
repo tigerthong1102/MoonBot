@@ -1,7 +1,6 @@
 import CompanionCore
 import SwiftUI
 
-/// Only the owner's confirmed shops belong on the connections home screen.
 struct ZaloLinkedShops: View {
     let revision: UUID
     let owner: ZaloConnection

@@ -720,7 +720,6 @@ it.each([["vi","Sổ ca"],["en","Shift"]])("keeps the mobile shift separate from
   nav.draw({...state,revision:3});
   expect(panel.scrollTop).toBe(170);
   expect(dock.querySelector("[aria-current]").textContent).toBe(title);
-  // Reports now open from the shift card, keeping all four primary tabs visible.
   content.inert=true;nav.go("report");expect(request).not.toHaveBeenCalled();
   content.inert=false;nav.go("report");
   expect(request).toHaveBeenCalledWith("statement",{period:"month"});

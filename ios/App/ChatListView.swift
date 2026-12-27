@@ -121,7 +121,6 @@ struct ChatListView: View {
 
     private var activeRoster: some View {
         VStack(spacing: 0) {
-            // The signed-in mobile API can be available while the chat stream reconnects.
             if session.isMobileAccount && session.status != .unauthorized && session.status != .unpaired {
                 ZaloAttentionBanner(revision: session.clientRevision).id(session.clientRevision)
             }

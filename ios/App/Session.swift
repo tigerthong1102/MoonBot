@@ -456,6 +456,11 @@ final class Session: ObservableObject {
         }
 #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+#if MOBILE_CHAT_FIXTURE
+        // A fresh onboarding fixture must not restore a prior test's pairing.
+        // Leave the saved registry and Keychain intact for the next normal launch.
+        if arguments.contains("--startupbot-test-fresh-welcome") { return }
+#endif
         let previewResource = arguments.contains("-structured-question-preview") ? "QuestionPreview"
             : arguments.contains("-computer-help-preview") ? "ComputerPreview"
             : arguments.contains("-threads-preview") ? "ThreadPreview" : "StorePreview"
@@ -2306,13 +2311,14 @@ final class Session: ObservableObject {
         }
     }
 
-    private var lastInterrupt: (thread: String, instant: ContinuousClock.Instant)?
+    private var lastInterrupt: (thread: String, revision: UUID, turn: String?, instant: ContinuousClock.Instant)?
 
     func interrupt(bot: Bot, observedTurn: String? = nil) async {
         let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId ?? observedTurn
         guard turn != nil || (state.liveTurns[bot.threadId] == nil && state.pendingQueued[bot.threadId]?.isEmpty != false) else { return }
-        if let lastInterrupt, lastInterrupt.thread == bot.threadId, lastInterrupt.instant.duration(to: .now) < .seconds(1) { return }
-        lastInterrupt = (bot.threadId, .now)
+        if let lastInterrupt, lastInterrupt.thread == bot.threadId, lastInterrupt.revision == clientRevision,
+           lastInterrupt.turn == turn, lastInterrupt.instant.duration(to: .now) < .seconds(1) { return }
+        lastInterrupt = (bot.threadId, clientRevision, turn, .now)
         let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? AppLanguage.system.rawValue
         let language = AppLanguage.resolved(preference).displayLocale().identifier
         await perform { try await $0.interrupt(botId: bot.id, threadId: bot.threadId, turnId: turn, language: language.replacingOccurrences(of: "_", with: "-")) }
@@ -2321,7 +2327,13 @@ final class Session: ObservableObject {
     func steerQueued(_ send: QueuedSend, bot: Bot, revision: UUID) async {
         guard !isMobileAccount, revision == clientRevision,
               state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true else { return }
-        await perform { try await $0.steerQueued(send.queueId, botId: bot.id, threadId: bot.threadId) }
+        await perform { client in
+            let steered = try await client.steerQueued(send.queueId, botId: bot.id, threadId: bot.threadId)
+            if !steered, revision == self.clientRevision,
+               self.state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true {
+                self.actionError = AppLanguage.message("Steer") + " · " + AppLanguage.message("Queued")
+            }
+        }
     }
 
     func cancelQueued(_ send: QueuedSend, in chat: Chat) async {

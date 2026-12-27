@@ -887,9 +887,14 @@ class CompanionClient(
             makeRequest("POST", "/api/groups/${segment(groupId)}/messages", body = jsonBody("text" to text, "threadId" to threadId)),
         )
 
-    suspend fun steerQueued(queueId: String, botId: String, threadId: String) {
+    @Serializable
+    private data class SteerReply(val steered: Boolean = false, val queued: Boolean = false)
+
+    suspend fun steerQueued(queueId: String, botId: String, threadId: String): Boolean {
         if (!isSafeRouteId(queueId) || threadId.isBlank()) throw APIError.BadUrl
-        sendUnit(makeRequest("POST", "/api/bots/${safeRouteId(botId)}/queue/$queueId/steer", body = jsonBody("threadId" to threadId)))
+        val reply = send<SteerReply>(makeRequest("POST", "/api/bots/${safeRouteId(botId)}/queue/$queueId/steer",
+            body = jsonBody("threadId" to threadId)))
+        return reply.steered && !reply.queued
     }
 
     suspend fun cancelQueued(queueId: String, to: MessageDestination): Boolean {

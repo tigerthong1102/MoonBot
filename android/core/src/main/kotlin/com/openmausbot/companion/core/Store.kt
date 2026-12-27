@@ -563,8 +563,11 @@ data class CompanionState(
         val live = liveTurns[event.threadId]
         if (event.type != "turn.started" && live != null && event.turnId != null && live != event.turnId) return this
         return when (event.type) {
-            "turn.started" -> copy(liveTurns = if (event.turnId == null) liveTurns - event.threadId
-                else liveTurns + (event.threadId to event.turnId))
+            "turn.started" -> {
+                val next = if (live != null && event.turnId != null && live != event.turnId) clearStream(event.threadId) else this
+                next.copy(liveTurns = if (event.turnId == null) liveTurns - event.threadId
+                    else liveTurns + (event.threadId to event.turnId))
+            }
             "content.delta" -> {
                 val delta = event.delta
                 if (delta.isNullOrEmpty()) {

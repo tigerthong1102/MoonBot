@@ -2194,9 +2194,16 @@ public struct CompanionClient: Sendable {
 
     static let alreadyDrained = "no such queued message"
 
-    public func steerQueued(_ queueId: String, botId: String, threadId: String) async throws {
+    private struct SteerReply: Decodable {
+        let steered: Bool?
+        let queued: Bool?
+    }
+
+    public func steerQueued(_ queueId: String, botId: String, threadId: String) async throws -> Bool {
         guard Self.validRouteID(queueId), Self.validRouteID(botId), !threadId.isEmpty else { throw APIError.badURL }
-        try await send(try makeRequest("POST", "/api/bots/\(botId)/queue/\(queueId)/steer", body: ["threadId": threadId]))
+        let reply = try await send(try makeRequest("POST", "/api/bots/\(botId)/queue/\(queueId)/steer",
+                                                   body: ["threadId": threadId]), as: SteerReply.self)
+        return reply.steered == true && reply.queued != true
     }
 
     public func cancelQueued(_ queueId: String, to destination: MessageDestination) async throws {

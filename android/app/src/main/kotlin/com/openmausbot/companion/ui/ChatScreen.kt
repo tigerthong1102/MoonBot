@@ -213,7 +213,8 @@ internal fun LoadedChat(
         ?.let { it in steeringInstanceIds }
         ?: false
     var steering by remember(threadId) { mutableStateOf(false) }
-    val steerEpoch by session.clientEpoch.collectAsState()
+    val steerEpoch = session.clientEpoch.collectAsState().value
+    val queuedNotice = stringResource(R.string.ui_steer) + " · " + stringResource(R.string.ui_attention_queued)
     val steerNow: ((String) -> Unit)? = steerTarget?.takeIf { engineCanSteer && chat.busy }?.let { target ->
         { queueId ->
             if (!steering) {
@@ -221,7 +222,7 @@ internal fun LoadedChat(
                 dictation.stop()
                 steering = true
                 scope.launch {
-                    try { session.steerQueued(queueId, target, steerEpoch) }
+                    try { session.steerQueued(queueId, target, steerEpoch, queuedNotice) }
                     finally { steering = false }
                 }
             }
@@ -1057,10 +1058,12 @@ internal fun LoadedChat(
             )
         }
 
+        val canInterrupt = queuedSends.isEmpty() || state.liveTurns[threadId] != null ||
+            steerTarget?.tasks?.firstOrNull { it.threadId == threadId }?.mobileTurnId != null
         PlusSheet(
             open = showingPlus,
-            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText) {
-                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText)
+            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt) {
+                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt)
             },
             onDismiss = { showingPlus = false },
             onAction = {

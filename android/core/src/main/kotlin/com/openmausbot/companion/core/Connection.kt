@@ -37,7 +37,8 @@ data class Connection(
 
     val isMobileAccount: Boolean get() = serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
-    val canReadProviderDiagnostics: Boolean get() = !isMobileAccount && (!pairedWithServer || serverScopes?.contains("admin") == true)
+    val canAdministerComputer: Boolean get() = !isMobileAccount && (!pairedWithServer || serverScopes?.contains("admin") == true)
+    val canReadProviderDiagnostics: Boolean get() = canAdministerComputer
 
     val baseUrl: URI?
         get() {

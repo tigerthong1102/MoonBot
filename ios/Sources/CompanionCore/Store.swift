@@ -492,6 +492,9 @@ public struct CompanionState: Sendable {
            bot(forThread: event.threadId)?.tasks?.first(where: { $0.threadId == event.threadId })?.mobileTurnId != turn { return }
         switch event.type {
         case "turn.started":
+            if let previous = liveTurns[event.threadId], let next = event.turnId, previous != next {
+                clearStream(event.threadId)
+            }
             liveTurns[event.threadId] = event.turnId
         case "content.delta":
             if let current = liveTurns[event.threadId], let turn = event.turnId, current != turn { return }

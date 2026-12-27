@@ -1671,7 +1671,7 @@ class Session(
             if (client !== activeClient) throw CancellationException("The originating computer changed")
             val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
             _state.update { current ->
-                if (cursor == null && current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) return@update current
+                if (cursor == null && current.planOnly == fleet.planOnly && current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) return@update current
                 val snapshot = current.hydrate(fleet, waiting)
                 val next = if (mobile) snapshot.retainAccountPages(current) else snapshot
                 if (cursor != null) next.resetCursor(cursor, replayMobileText = mobile)
@@ -2360,10 +2360,15 @@ class Session(
         _state.update { state -> bots.fold(state) { current, bot -> current.apply(Frame.Bot(bot)) } }
     }) { it.assignSection(name, botIds) }
 
-    suspend fun steerQueued(queueId: String, bot: Bot, epoch: Long) {
+    suspend fun steerQueued(queueId: String, bot: Bot, epoch: Long, queuedNotice: String) {
         if (epoch != clientEpoch.value || connection.value?.isMobileAccount != false ||
             state.value.pendingQueued[bot.threadId].orEmpty().none { it.queueId == queueId }) return
-        perform { it.steerQueued(queueId, bot.id, bot.threadId) }
+        perform {
+            if (!it.steerQueued(queueId, bot.id, bot.threadId) && epoch == clientEpoch.value &&
+                state.value.pendingQueued[bot.threadId].orEmpty().any { item -> item.queueId == queueId }) {
+                actionError = queuedNotice
+            }
+        }
     }
 
     suspend fun interrupt(bot: Bot, observedTurn: String? = null) {
@@ -2374,6 +2379,9 @@ class Session(
 
     suspend fun cloudDesktop(forBot: Bot): URI {
         val activeClient = client ?: throw APIError.Transport("This computer is offline.")
+        if (!activeClient.connection.canAdministerComputer || activeClient.connection.id != connection.value?.id) {
+            throw APIError.BadUrl
+        }
         return try {
             val result = activeClient.cloudDesktop(forBot.id).url
             acceptCurrent(activeClient) { result }

@@ -2377,6 +2377,24 @@ class SessionTest {
     }
 
     @Test
+    fun emptyPlanOnlyFleetIsInstalledWhileWaitingForStreamGreeting() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "account", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val session = session(
+            connectionStore = FakeConnectionStore(mobile),
+            tokenStore = FakeTokenStore().apply { saved[mobile.id] = "sb_mobile_fixture" },
+            events = { _, _ -> flow { awaitCancellation() } },
+            hydrate = { Fleet(emptyList(), emptyList(), planOnly = true) },
+        )
+        session.awaitRestored()
+        session.connect()
+        advanceTimeBy(2_001)
+        runCurrent()
+        assertTrue(session.state.value.planOnly)
+    }
+
+    @Test
     fun pullToRefreshReplacesTheRosterInsteadOfOnlyResumingEvents() = runTest {
         val opens = mutableListOf<String?>()
         var count = 0

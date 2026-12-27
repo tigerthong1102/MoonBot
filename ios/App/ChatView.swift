@@ -184,6 +184,11 @@ struct ChatView: View {
               request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
               let incoming = launch.payload.take() else { return }
         let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
+        guard request.store == nil || merged.text.utf8.count <= LocalChatDrafts.maxBytes else {
+            // Home retains its text until a successful send is acknowledged.
+            oversizedPaste = true
+            return
+        }
         launch.payload.stage(merged.text)
         replaceComposerText(merged.text)
         if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }
@@ -1554,7 +1559,8 @@ struct ChatView: View {
                     Text(preparingAttachments ? "Preparing attachments…" : "Sending…")
                         .font(CompanionType.detail.weight(.medium))
                     if sendingMessage, session.isMobileAccount, current.busy, case let .bot(bot) = current {
-                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot) } }
+                        let observed = session.state.liveTurns[bot.threadId]
+                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot, observedTurn: observed) } }
                             .accessibilityIdentifier("mobile-stop-turn")
                     }
                 }

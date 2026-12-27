@@ -180,6 +180,19 @@ class BotModelClientTest {
     }
 
     @Test
+    fun steerDistinguishesAQueuedResponseFromActualDelivery() = runBlocking {
+        for ((body, expected) in listOf(
+            """{"ok":true,"queued":true,"blockedBy":"images"}""" to false,
+            """{"ok":true,"queued":true}""" to false,
+            """{"ok":true,"steered":true,"threadId":"thread-1"}""" to true,
+        )) {
+            server.enqueue(MockResponse().setBody(body))
+            assertEquals(expected, client.steerQueued("item-2", "bot-1", "thread-1"))
+            assertEquals("/api/bots/bot-1/queue/item-2/steer", server.takeRequest().path)
+        }
+    }
+
+    @Test
     fun interruptSendsTheCurrentLanguage() = runBlocking {
         val previous = java.util.Locale.getDefault()
         try {

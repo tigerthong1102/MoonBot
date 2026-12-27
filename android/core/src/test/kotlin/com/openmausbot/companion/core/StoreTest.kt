@@ -653,9 +653,12 @@ class StreamingTest {
 
     @Test
     fun staleCompletionPreservesTheNextTurnAndResetClearsIt() {
-        val state = CompanionState().apply(Frame.Runtime(RuntimeEvent("turn.started", "t1", turnId = "B")))
-            .apply(delta("B text"))
+        val start = Frame.Runtime(RuntimeEvent("turn.started", "t1", turnId = "B"))
+        val state = CompanionState().apply(Frame.Runtime(RuntimeEvent("turn.started", "t1", turnId = "A")))
+            .apply(delta("A text")).apply(delta("A reasoning", kind = "reasoning_text"))
+            .apply(start).apply(delta("B text")).apply(start)
             .apply(Frame.Runtime(RuntimeEvent("turn.completed", "t1", turnId = "A")))
+        assertNull(state.reasoning["t1"])
         assertEquals("B", state.liveTurns["t1"])
         assertEquals("B text", state.streaming["t1"])
         assertNull(state.resetCursor("new:0").liveTurns["t1"])

@@ -881,8 +881,11 @@ final class StreamingTests: XCTestCase {
         var state = CompanionState()
         let start = try JSONDecoder().decode(RuntimeEvent.self, from: Data(
             #"{"type":"turn.started","threadId":"t1","turnId":"B"}"#.utf8))
+        state.apply(.runtime(RuntimeEvent(type: "turn.started", threadId: "t1", turnId: "A")))
+        state.apply(delta("Reply A"))
         state.apply(.runtime(start))
         state.apply(delta("Reply B"))
+        state.apply(.runtime(start))
         state.apply(.runtime(RuntimeEvent(type: "turn.completed", threadId: "t1", turnId: "A")))
         XCTAssertEqual(state.liveTurns["t1"], "B")
         XCTAssertEqual(state.streaming["t1"], "Reply B")

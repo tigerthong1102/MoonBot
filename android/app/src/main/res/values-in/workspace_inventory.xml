@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">File ruang kerja</string>
+    <string name="workspace_inventory_shared">File yang dibagikan oleh bot</string>
+    <string name="workspace_inventory_team">File tim</string>
+    <string name="workspace_inventory_no_bots">Tidak ada bot yang tersedia</string>
+    <string name="workspace_inventory_bot">Bot</string>
+    <string name="workspace_inventory_shared_hint">Hanya file yang dilampirkan pada pesan bot yang ditampilkan.</string>
+    <string name="workspace_inventory_team_hint">File tim hanya tersedia untuk anggota Team Cloud yang sudah masuk.</string>
+    <string name="workspace_inventory_error">File tidak dapat dimuat</string>
+    <string name="workspace_inventory_back">Kembali ke file</string>
+    <string name="workspace_inventory_empty_shared">Belum ada file yang dibagikan</string>
+    <string name="workspace_inventory_file">File yang dibagikan</string>
+    <string name="workspace_inventory_limited">Beberapa item tidak ditampilkan.</string>
+    <string name="workspace_inventory_computer_hint">Gunakan komputer Anda untuk membuka atau mengubah file.</string>
+    <string name="workspace_inventory_empty_folder">Tidak ada file dalam folder ini</string>
+    <string name="workspace_inventory_refresh">Segarkan</string>
+</resources>

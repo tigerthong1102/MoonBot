@@ -14,6 +14,7 @@ import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
 import { mobileScheduleIssuer } from "./mobile-schedule-issuer.mjs";
 import { drainAiRoutines } from "./mobile-ai-routine-drain.mjs";
 import { mobileReminders } from "./mobile-reminders.mjs";
+import { shopSettings } from "./zalo-shop.mjs";
 import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
 import { asEventStream, router } from "./router.mjs";
@@ -46,6 +47,13 @@ export function pilotServer(ledger, settings, http = fetch) {
     try {
       const path = req.url?.split("?")[0],
         method = req.method;
+      if (path?.startsWith("/hooks/zalo-shop/") && mobile?.zaloShop) {
+        // Bursts of encrypted order writes can outlast an idle HTTP/1 connection.
+        // Retire this socket after the acknowledgement so the next event cannot
+        // race its keep-alive expiry. Keep normal app connections pooled.
+        res.setHeader("connection", "close");
+        return await mobile.zaloShop.webhook(req,path,json);
+      }
       if (path === "/mobile" || path?.startsWith("/mobile/") || nativePath(path)) {
         if (!mobile) throw new Fault(404, "not_found");
         return await mobile(req, res, path, json, () => server.listening);
@@ -196,9 +204,12 @@ export function pilotServer(ledger, settings, http = fetch) {
       } catch (error) { console.error("Company checks:",error.name); }
       finally { checking=false; }
     }
-    const poll=()=>{ void tick(); void checkCompanies(); };
+    const poll=()=>{
+      void tick(); void checkCompanies();
+      try { mobile.zaloShop?.tick(); } catch { console.error("Zalo shop queue unavailable"); }
+    };
     server.on("listening",() => { poll(); timer=setInterval(poll,15000); timer.unref(); });
-    server.on("close",() => { stopped=true; clearInterval(timer); reminders.stop(); });
+    server.on("close",() => { stopped=true; clearInterval(timer); mobile.zaloShop?.shutdown(); reminders.stop(); });
   }
   return server;
 }
@@ -214,6 +225,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     catalog: process.env.STARTUPBOT_PILOT_CATALOG || new URL("./catalog.example.json", import.meta.url),
     openAITextPolicy: process.env.STARTUPBOT_MOBILE_OPENAI_POLICY_FILE ? JSON.parse(readFileSync(process.env.STARTUPBOT_MOBILE_OPENAI_POLICY_FILE,"utf8")) : null,
     openRouterOAuth: process.env.STARTUPBOT_MOBILE_OPENROUTER_OAUTH === "1",
+    zaloShop: shopSettings(process.env),
     mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
     mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",
     opcSandboxCatalogVersion: process.env.STARTUPBOT_OPC_SANDBOX_CATALOG_VERSION,

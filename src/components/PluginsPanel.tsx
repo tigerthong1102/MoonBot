@@ -1,5 +1,5 @@
 // Modified for StartupBot.
-import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search, Server, TriangleAlert, X } from "lucide-react";
 import { api, type Bot, type InstanceInfo } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -114,6 +114,9 @@ export function botsUsingService(bots: Bot[], instances: InstanceInfo[], slug: s
   return botsForApps(bots, instances).filter((bot) => botAppScope(bot, slug) !== null);
 }
 
+import { preferZalo } from "@/lib/zalo-market";
+import { useBusinessApps } from "./BusinessApps";
+import { ZaloAppCard, matchesZalo } from "./ZaloAppCard";
 import { BrowserConnections } from "./BrowserConnections";
 const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
 export function PluginsPanel() {
@@ -121,6 +124,7 @@ export function PluginsPanel() {
   const bots = useStoreSelector((state) => state.bots);
   const instances = useStoreSelector((state) => state.instances);
   const policy = useStoreSelector((state) => state.config?.managedPolicy, sameJson);
+  const allowZalo = useStoreSelector(s => !s.config?.team && (web || (!s.config?.cloudHome && globalThis.window?.ogb?.remoteClient?.active === false)));
   const teamName = useStoreSelector((state) => state.config?.team?.name ?? null);
   const forYou = useStoreSelector((state) => Boolean(state.config?.composio?.personal && !state.config.composio.personal.held && !state.config.composio.personal.choose));
   const dispatch = useStoreDispatch();
@@ -289,7 +293,8 @@ export function PluginsPanel() {
     const controls = focusable();
     (controls.find((element) => element.matches("input")) ?? controls[0] ?? dialog)?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (disconnectingRef.current) return;
+      if (disconnectingRef.current || event.defaultPrevented ||
+          (event.target as Element | null)?.closest?.('[aria-labelledby="zalo-connect-title"],[data-zalo-shop]')) return;
       if (event.key === "Escape") {
         event.preventDefault();
         dispatch({ type: "togglePlugins", open: false });
@@ -439,7 +444,11 @@ export function PluginsPanel() {
   const connectedHosted = HOSTED_MCP_APPS.filter((app) => hostedConnected?.[app.id]);
   const ownServers = mcpServers.filter((server) => ownMcpServer(server));
   const ownServerShown = (server: McpServerListing) => matchesCatalogSearch(`${server.name} ${isRemoteMcpListing(server) ? server.url : [server.command, ...server.args].join(" ")}`, search);
-  const connectedCount = Object.values(status).filter(hasActiveConnection).length + connectedHosted.length + ownServers.filter(mcpServerConnected).length + Number(emailConnected === true) + Number(githubSignedIn === true) + Number(xConnected === true) + Number(postizConnected === true);
+  const business = useBusinessApps({
+    web, search, category: searching ? null : category, connected: listing === "connected", initial: pluginsSearch,
+    enabled: allowZalo && !remoteClient && filter !== "mcp" && !(typeof error === "object" && error?.key === "connectors.adminOnly"),
+  });
+  const connectedCount = business.count + Object.values(status).filter(hasActiveConnection).length + connectedHosted.length + ownServers.filter(mcpServerConnected).length + Number(emailConnected === true) + Number(githubSignedIn === true) + Number(xConnected === true) + Number(postizConnected === true);
   const connectedEmptyCopy = connectedInventoryCopy(inventoryPhase);
   const close = () => dispatch({ type: "togglePlugins", open: false });
   const appName = (slug: string) => cards?.find((card) => card.slug === slug)?.label ?? composioAppName(slug);
@@ -458,6 +467,10 @@ export function PluginsPanel() {
   const moreCategories = ranked.more;
   const categoryInMore = category !== null && moreCategories.includes(category);
   const inCategoryView = filter === "all" && category !== null && !searching;
+  const showZalo = allowZalo && !remoteClient && listing === "all" && matchesZalo(search, inCategoryView ? category : null)
+    && !(typeof error === "object" && error?.key === "connectors.adminOnly");
+  const directZalo = showZalo && ((!configured && !searching) || (preferZalo() && filter === "all"));
+  const zaloSearch = showZalo && searching && search.toLowerCase().includes("zalo");
   const postizHere = showPostiz && (!inCategoryView || inCategory(POSTIZ_CATALOG_CARD, category));
   const githubHere = showGithub && (!inCategoryView || inCategory({ slug: "github", categories: GITHUB_CARD_CATEGORIES }, category));
   const nativeCardsShown = !web && ((!inCategoryView && (shownHosted.size > 0 || showEmail || showX)) || postizHere || githubHere || (filter === "connected" && ownServers.some((server) => server.enabled && ownServerShown(server))));
@@ -499,6 +512,10 @@ export function PluginsPanel() {
     openBotApps: (botId) => { close(); openBotSettings(dispatch, "access", { botId, page: "apps" }); },
   });
   const tileWindow = useAppTileWindow(allShown, filter !== "mcp" && allShown.length > APPS_PREVIEW_COUNT, aliasSlug);
+  useLayoutEffect(() => {
+    const results = tileWindow.scrollRef.current;
+    if (results && zaloSearch) results.scrollTop = 0;
+  }, [search, zaloSearch, tileWindow.scrollRef]);
   const pickCategory = (next: string | null) => {
     setCategory(next);
     setTab("marketplace");
@@ -641,8 +658,10 @@ export function PluginsPanel() {
         </header>
 
         <div ref={tileWindow.scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
+          {directZalo && filter !== "mcp" && <div className="mb-3"><ZaloAppCard web={web} /></div>}
+          {business.cards}
           {web && <BrowserConnections accountButton={accountButton} configured={configured} name={appName} status={status}
-            initial={pluginsSearch?.startsWith("@") ? pluginsSearch.slice(1) : ""}
+            initial={pluginsSearch?.startsWith("@") && !pluginsSearch.startsWith("@counter-") ? pluginsSearch.slice(1) : ""}
             refresh={(signedIn) => {
               for(const stop of polls.current.values()) stop();
               polls.current.clear();
@@ -664,7 +683,7 @@ export function PluginsPanel() {
             !web && <SavedKeysReset notice />
           )}
           <ComposioDashboardBanner active={!web && configured && mode === "self-hosted" && !remoteClient && filter !== "mcp"} onSwitched={() => loadConnectionInventory(true)} nameOf={appName} />
-          {setupNotice && filter !== "mcp" && (
+          {setupNotice && filter !== "mcp" && (!zaloSearch || setupNotice.tone === "warning") && (
             <div
               className={cn(
                 "mb-3 rounded-xl px-4 py-3 text-[13px]",
@@ -749,7 +768,7 @@ export function PluginsPanel() {
                         </button>
                       </div>
                     )}
-                    {cards !== null && allShown.length === 0 && !nativeCardsShown && sections.length <= 1 && (
+                    {cards !== null && allShown.length === 0 && !showZalo && !business.visible && !nativeCardsShown && sections.length <= 1 && (
                       <div className="flex min-h-40 flex-col items-center justify-center text-center">
                         <div className="text-[14px] font-medium text-ink">
                           {listing === "connected" ? connectedEmptyCopy.title : t("connectors.noAppsFound")}
@@ -773,6 +792,7 @@ export function PluginsPanel() {
                   </>
                 )}
               >
+                {showZalo && !directZalo && !sectioned && <ZaloAppCard web={web} />}
                 {!web && <><McpServersPanel hostedCards={{ shown: (id) => !inCategoryView && shownHosted.has(id), onConnections: setHostedConnected, onServers: setMcpServers, ...(filter === "connected" ? { ownServers: { shown: ownServerShown, manage: () => chooseFilter("mcp") } } : {}) }} refreshKey={cardsRefresh} />
                 <div data-native-card="github" className={githubHere && !githubSectioned ? "contents" : "hidden"}><GithubAppCard refreshKey={cardsRefresh} /></div>
                 <div data-native-card="x" className={showX && !inCategoryView ? "contents" : "hidden"}><XCard refreshKey={cardsRefresh} onConnection={setXConnected} /></div>
@@ -791,7 +811,7 @@ export function PluginsPanel() {
           )}
 
           {!web && filter === "all" && category === null && !search && <LocalPluginPanels />}
-          {!web && filter !== "connected" && category === null && (
+          {!web && !zaloSearch && filter !== "connected" && category === null && (
             <div className={cn(filter === "all" && "mt-8 border-t border-hairline/30 pt-6", filter === "mcp" && "pt-1")}>
               <McpServersPanel embedded hideHosted={filter === "all"} />
             </div>
@@ -816,14 +836,16 @@ export function PluginsPanel() {
 
   function renderSuggested() {
     const shown = suggestions.cards.filter((card) => !isConnected(card.slug));
-    if (!sectioned || shown.length === 0) return null;
-    const action = suggestions.pick === "available"
+    const suggestZalo = showZalo && !directZalo;
+    if (!sectioned || (shown.length === 0 && !suggestZalo)) return null;
+    const action = !shown.length ? undefined : suggestions.pick === "available"
       ? { label: t(picking ? "apps.suggested.picking" : "apps.suggested.show"), onClick: pick }
       : suggestions.pick === "needs-key" && !remoteClient
         ? { label: t("apps.suggested.addKey"), onClick: () => { close(); dispatch(openKeySettings("jev")); } }
         : undefined;
     return (
-      <AppsSection id="apps-section-suggested" title={t("apps.section.suggested")} note={suggestions.pick === "picked" ? t("apps.suggested.picked") : undefined} viewAll={action}>
+      <AppsSection id="apps-section-suggested" title={t("apps.section.suggested")} note={shown.length && suggestions.pick === "picked" ? t("apps.suggested.picked") : undefined} viewAll={action}>
+        {suggestZalo && <ZaloAppCard web={web} />}
         {shown.map((card) => renderTile(card))}
       </AppsSection>
     );

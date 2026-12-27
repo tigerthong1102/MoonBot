@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Taslak</string>
+    <string name="draft_block_edited">Düzenlendi</string>
+    <string name="draft_block_use">Mesajda kullan</string>
+    <string name="draft_block_save_failed">Taslak kaydedilemedi.</string>
+</resources>

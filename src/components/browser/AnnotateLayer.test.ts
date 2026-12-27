@@ -259,6 +259,27 @@ describe("keys while pointing", () => {
 });
 
 describe("AnnotateLayer", () => {
+  it("switches between drawing, grabbing and notes with unmodified palette keys", () => {
+    const host = mount();
+    const onAnnotate = vi.fn();
+    act(() => root!.render(createElement(AnnotateLayer, layerProps({ ask: vi.fn(), onAnnotate }))));
+    const layer = host.querySelector("[data-browser-annotate]")!;
+    const press = (key: string, ctrlKey = false) => act(() => {
+      layer.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
+    });
+    const active = () => host.querySelector("button[aria-pressed=true]")?.getAttribute("aria-label");
+    const initial = active();
+    expect(initial).toBeTruthy();
+    press("d");
+    expect(active()).not.toBe(initial);
+    press("g");
+    expect(active()).toBe(initial);
+    press("a", true);
+    expect(onAnnotate).not.toHaveBeenCalled();
+    press("a");
+    expect(onAnnotate).toHaveBeenCalledOnce();
+  });
+
   it("attaches no drawing until something is drawn, offers no element tool without a page to ask, and Escape stops", () => {
     const onClose = vi.fn();
     const host = mount();

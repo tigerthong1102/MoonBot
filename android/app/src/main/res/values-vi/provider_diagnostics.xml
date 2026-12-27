@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">Chẩn đoán nhà cung cấp</string>
+    <string name="provider_diagnostics_explanation">Chỉ đọc dữ liệu đã lưu trong bộ nhớ đệm. Không thực hiện kiểm tra nhà cung cấp, tính phí hoặc đặt lại hạn mức.</string>
+    <string name="provider_diagnostics_read">Đọc dữ liệu đã lưu</string>
+    <string name="provider_diagnostics_failed">Không thể đọc dữ liệu chẩn đoán đã lưu. Hãy kết nối với máy chủ đã cập nhật bằng quyền quản trị viên.</string>
+    <string name="provider_diagnostics_snapshot">Thời điểm đọc dữ liệu</string>
+    <string name="provider_diagnostics_empty">Không có dữ liệu nhà cung cấp đã lưu</string>
+    <string name="provider_diagnostics_truncated">Một số nhà cung cấp không được hiển thị.</string>
+    <string name="provider_diagnostics_available">Trạng thái: khả dụng</string>
+    <string name="provider_diagnostics_unavailable">Trạng thái: không khả dụng</string>
+    <string name="provider_diagnostics_health_stale">Dữ liệu trạng thái đã cũ</string>
+    <string name="provider_diagnostics_health_unknown">Chưa có thông tin trạng thái</string>
+    <string name="provider_diagnostics_usage_stale">Dữ liệu sử dụng đã cũ</string>
+    <string name="provider_diagnostics_five_hour">Hạn mức 5 giờ</string>
+    <string name="provider_diagnostics_weekly">Hạn mức hằng tuần</string>
+    <string name="provider_diagnostics_other_window">Hạn mức khác</string>
+    <string name="provider_diagnostics_used">Đã sử dụng</string>
+    <string name="provider_diagnostics_reset">Thời điểm đặt lại được báo cáo</string>
+    <string name="provider_diagnostics_reset_unknown">Chưa có thông tin thời điểm đặt lại</string>
+    <string name="provider_diagnostics_usage_unknown">Chưa có thông tin sử dụng</string>
+    <string name="provider_diagnostics_recorded">Thời điểm ghi nhận</string>
+    <string name="provider_diagnostics_other_provider">Nhà cung cấp khác</string>
+</resources>

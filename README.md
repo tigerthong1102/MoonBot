@@ -26,6 +26,14 @@ loopback by default and keeps StartupBot data in `~/.startupbot`.
 
 ## Features
 
+### Review work across devices
+
+- **Desktop** — Pick a page element in a controlled Chrome session, group comments, review the draft and compare the result after a change. Pin bots, rooms and folders together. Answer individual requests in **Today**.
+- **Web and mobile** — Open **Pinned · Notes** to share selected pin order and text notes. Refresh on the other device to see updates. The phone overview keeps each pending request visible and groups background work by bot or room.
+- **Sync scope** — A paired phone uses its personal desktop server. A standalone phone and the signed-in web app use the same account workspace when the private service binding is configured. Screenshots and unsent browser drafts stay local. Marking a note complete never approves a request.
+
+See [setup, limits and verification](docs/orca-workbench-sources.md) and [session history and usage](docs/orca-session-sources.md). Portions of the desktop, web and server implementation are adapted from [Orca](https://github.com/stablyai/orca/tree/d0ea8932dcc60124d16507afa9c7b3b31a541d27), copyright (c) 2026 Lovecast Inc., under the [MIT license](public/licenses/orca.txt).
+
 <table>
 <tr>
 <td width="50%" valign="top">

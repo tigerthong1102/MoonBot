@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">供應商診斷</string>
+    <string name="provider_diagnostics_explanation">僅顯示快取記錄。不會發起供應商檢查、扣款或重設。</string>
+    <string name="provider_diagnostics_read">讀取快取資料</string>
+    <string name="provider_diagnostics_failed">無法讀取快取診斷。請以管理員身分連線至已更新的主機。</string>
+    <string name="provider_diagnostics_snapshot">快照讀取時間</string>
+    <string name="provider_diagnostics_empty">沒有快取的供應商資料</string>
+    <string name="provider_diagnostics_truncated">部分供應商未顯示。</string>
+    <string name="provider_diagnostics_available">狀態：可用</string>
+    <string name="provider_diagnostics_unavailable">狀態：不可用</string>
+    <string name="provider_diagnostics_health_stale">狀態記錄已過時</string>
+    <string name="provider_diagnostics_health_unknown">未回報狀態</string>
+    <string name="provider_diagnostics_usage_stale">用量記錄已過時</string>
+    <string name="provider_diagnostics_five_hour">5 小時用量週期</string>
+    <string name="provider_diagnostics_weekly">每週用量週期</string>
+    <string name="provider_diagnostics_other_window">其他週期</string>
+    <string name="provider_diagnostics_used">已使用</string>
+    <string name="provider_diagnostics_reset">回報的重設時間</string>
+    <string name="provider_diagnostics_reset_unknown">未回報重設時間</string>
+    <string name="provider_diagnostics_usage_unknown">未回報用量</string>
+    <string name="provider_diagnostics_recorded">記錄時間</string>
+    <string name="provider_diagnostics_other_provider">其他供應商</string>
+</resources>

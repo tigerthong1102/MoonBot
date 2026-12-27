@@ -70,5 +70,10 @@ export function consumption(s, ai, owners) {
     };
     return s.db.isTransaction ? read() : s.ledger.tx(read);
   }
-  return { usage, accountReport, draft, work, ken:kenPlanning(s,ai,usage) };
+  function shopActive(owner) {
+    if (!owners.includes(owner)) return false;
+    try { s.ledger.requireOpen(owner); return !!s.active(owner); }
+    catch { return false; }
+  }
+  return { usage, accountReport, draft, work, shopActive, ken:kenPlanning(s,ai,usage) };
 }

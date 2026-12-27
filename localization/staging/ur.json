@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "آپ خود طے کرتے ہیں کہ اس ڈیوائس کو کس قابلِ بھروسا کمپیوٹر سے کنیکٹ کرنا ہے۔",
     "ios_account_intro": "یہاں چیٹ کرنے کے لیے اپنی ای میل سے سائن ان کریں۔ آپ بعد میں کمپیوٹر سے کنیکٹ ہو سکتے ہیں۔",
     "ios_account_other": "کسی اور اکاؤنٹ میں سائن ان کریں",
-    "ios_account_sign_in": "اپنے اکاؤنٹ میں سائن ان کریں"
+    "ios_account_sign_in": "اپنے اکاؤنٹ میں سائن ان کریں",
+    "mobile_connect_title": "ایپ یا پلگ اِن کنیکٹ کریں",
+    "mobile_connect_app_id": "ایپ آئی ڈی",
+    "mobile_connect_company_code": "کمپنی کا کوڈ",
+    "mobile_connect_access_code": "کنکشن کا کوڈ",
+    "mobile_connect_test": "کنکشن کی جانچ کریں",
+    "mobile_connect_disclosure": "یہ کوڈز صرف رسائی کی تصدیق کے لیے ایک بار MISA کو بھیجے جائیں گے۔ کوئی کوڈ یا ٹوکن محفوظ نہیں کیا جائے گا۔",
+    "mobile_connect_verified": "رسائی کی تصدیق ہو گئی۔ کچھ بھی محفوظ نہیں کیا گیا۔",
+    "mobile_connect_failed": "رسائی کی تصدیق نہیں ہو سکی۔ کوڈز چیک کریں اور دوبارہ کوشش کریں۔",
+    "mobile_connect_productivity": "کام کی کارکردگی",
+    "mobile_connect_developer_tools": "ڈویلپرز کے لیے ٹولز",
+    "mobile_connect_communication": "رابطہ",
+    "mobile_connect_files": "فائلیں",
+    "mobile_connect_sales_and_crm": "فروخت اور CRM",
+    "mobile_connect_design": "ڈیزائن",
+    "mobile_connect_social": "سوشل میڈیا",
+    "mobile_connect_marketing": "مارکیٹنگ",
+    "mobile_connect_analytics": "ڈیٹا کا تجزیہ",
+    "mobile_connect_automation": "خودکاری",
+    "mobile_connect_other_apps": "دیگر ایپس",
+    "mobile_connect_finance": "مالیات",
+    "mobile_connect_computer_only": "صرف کمپیوٹر پر",
+    "mobile_connect_needs_pairing": "پیئر کرنا ضروری ہے",
+    "mobile_connect_not_connected": "کنکشن قائم نہیں ہے",
+    "mobile_connect_connect_to_your_computer": "اپنے کمپیوٹر سے کنیکٹ ہوں",
+    "mobile_connect_paste_hint": "تینوں کوڈز دکھائی گئی ترتیب میں ایک ساتھ پیسٹ کریں۔ ہر سطر میں ایک کوڈ رکھیں۔",
+    "mobile_connect_paste_error": "یقینی بنائیں کہ آپ نے تینوں کوڈز کاپی کیے ہیں اور ہر سطر میں ایک ہی کوڈ ہے۔",
+    "mobile_connect_help": "مجھے کوڈز کہاں ملیں گے؟"
   }
 }

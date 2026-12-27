@@ -797,6 +797,19 @@ export function workspaceSkillsForBot(
   return out;
 }
 
+/** Names/status of app-managed workspace installations only. A mobile inventory
+ * must not scan linked host directories or project/engine folders. */
+export function workspaceInstalledSkillFactsForBot(
+  bot: WorkspaceSkillBot, shadowed: ReadonlySet<string>, dataDir: string = DATA_DIR,
+): Array<{ name: string; enabled: boolean }> {
+  const index = readWorkspaceIndex(dataDir);
+  return Object.keys(index).sort().flatMap(name => {
+    const entry = index[name]!;
+    if (shadowed.has(name) || !skillInScopeForBot(normalizeSkillScope(entry.scope), bot, bot.deviceIds)) return [];
+    return [{ name, enabled: entry.enabled && !entry.botOff.includes(bot.id) }];
+  });
+}
+
 export function workspaceSkillListingsForBot(
   bot: WorkspaceSkillBot,
   shadowed: ReadonlySet<string>,

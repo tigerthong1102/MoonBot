@@ -64,10 +64,12 @@ object TaskRules {
         is Chat.RoomChat -> !chat.busy
     }
 
-    fun canDelete(task: BotTask, bot: Bot): Boolean =
-        tasks(bot).size > 1 && tasks(bot).any {
-            it.threadId == task.threadId && if (independent(bot)) it.busy != true else bot.busy != true
-        }
+    fun canDelete(task: BotTask, bot: Bot): Boolean {
+        val rows = tasks(bot)
+        val live = rows.firstOrNull { it.threadId == task.threadId } ?: return false
+        if (live.shopReadOnly == true || rows.none { it.threadId != live.threadId && it.shopReadOnly != true }) return false
+        return if (independent(bot)) live.busy != true else bot.busy != true
+    }
 
     fun canDelete(task: BotTask, chat: Chat): Boolean = when (chat) {
         is Chat.BotChat -> canDelete(task, chat.bot)

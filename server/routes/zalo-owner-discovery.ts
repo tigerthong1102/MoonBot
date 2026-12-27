@@ -4,6 +4,7 @@ import { isZaloDesktopOwner, zaloOwnerDiscoveryEnabled } from "./zalo-official.t
 import { PASS, type RouteHandler } from "./table.ts";
 
 const action = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("connect"), token: z.string().min(1).max(289) }).strict(),
   z.object({ action: z.literal("begin") }).strict(),
   z.object({ action: z.literal("check"), id: z.uuid() }).strict(),
   z.object({ action: z.literal("approve"), id: z.uuid(), accountId: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/) }).strict(),
@@ -28,7 +29,8 @@ export function createZaloOwnerDiscoveryRoutes(local: boolean, sessions: ReturnT
       if (!enabled()) return json(res, 403, { error: "pilot-unavailable" });
       const input = parsed.data;
       if (input.action === "cancel") { sessions.cancel(input.id); return json(res, 200, { state: "cancelled" }); }
-      const result = input.action === "begin" ? await sessions.begin(controller.signal) : input.action === "check"
+      const result = input.action === "connect" ? await sessions.connect(input.token, controller.signal) :
+        input.action === "begin" ? await sessions.begin(controller.signal) : input.action === "check"
         ? await sessions.check(input.id, controller.signal) : sessions.approve(input.id, input.accountId);
       if (!controller.signal.aborted) return json(res, 200, result);
     } catch (error) {

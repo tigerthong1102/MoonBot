@@ -4,7 +4,7 @@ import type { InboxRow, InboxView } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { replyToInboxRow, settleInboxRow } from "@/state/inbox";
+import { refreshInbox, replyToInboxRow, settleInboxRow } from "@/state/inbox";
 import { ASK_QUIET_ANSWER, AskReply } from "../AskCard";
 import { ELEVATED_CARD } from "../elevated";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "../PendingApproval";
@@ -17,24 +17,32 @@ import { InboxQuestionAnswer } from "./InboxQuestionAnswer";
 import { answerThread, wordsAsk } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
 
-interface AnswerProps { view: InboxView; row: InboxRow; threadId: string | null; asker?: Bot }
+interface AnswerProps { view: InboxView; row: InboxRow; threadId: string | null; asker?: Bot; inline?: boolean }
 
-function QuestionAnswer({ view, row, threadId, asker }: AnswerProps) {
+function QuestionAnswer({ view, row, threadId, asker, inline }: AnswerProps) {
   const { answer } = useInboxActions(view);
   const question = singleQuestion(row);
   if (!threadId) return null;
   if (!question) return <QuestionCard threadId={threadId} asker={asker} message={asMessage(row)} />;
-  return <InboxQuestionAnswer row={row} question={question} asker={asker}
-    onAnswer={(response, failed) => { answer(row, response, failed); settleInboxRow(row); }} />;
+  return <InboxQuestionAnswer inline={inline} row={row} question={question} asker={asker}
+    onAnswer={(response, failed) => { answer(row, response, failed); if (!inline) settleInboxRow(row); }} />;
 }
 
-function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {
+function ApprovalAnswer({ row, threadId, asker, inline }: AnswerProps) {
+  const [decision, setDecision] = useState<"pending" | "error" | null>(null);
   const approval = threadId ? pendingApprovals([asMessage(row)])[0] : undefined;
   if (!approval || !threadId) return null;
   return (
     <div className={cn("rounded-[18px]", ELEVATED_CARD)}>
       <PendingApprovalPanel pending={approval} count={1} index={0} botName={asker?.name ?? row.from.name} asker={asker} threadId={threadId}
-        actions={<PendingApprovalActions part="primary" tag="inbox" pending={approval} threadId={threadId} bot={asker} onCancelTurn={() => {}} />} />
+        actions={decision === "pending" ? <span role="status">{t("studio.working")}</span> : <>
+          {decision === "error" && <span role="alert">{t("ask.error")}</span>}
+          <PendingApprovalActions part="primary" tag="inbox" pending={approval} threadId={threadId} bot={asker} onCancelTurn={() => {}}
+            singleDecision={inline ? { start: () => setDecision("pending"), failed: () => {
+              setDecision("error");
+              void refreshInbox();
+            } } : undefined} />
+        </>} />
     </div>
   );
 }
@@ -107,7 +115,7 @@ const ANSWERS: Record<InboxAnswerKind, (props: AnswerProps) => ReactNode> = {
   none: DoneButton,
 };
 
-export function InboxAnswer({ kind, view, row, asker }: { kind: InboxAnswerKind; view: InboxView; row: InboxRow; asker?: Bot }) {
+export function InboxAnswer({ kind, view, row, asker, inline }: Omit<AnswerProps, "threadId"> & { kind: InboxAnswerKind }) {
   const Answer = ANSWERS[kind];
-  return <div data-inbox-answer-kind={kind}><Answer view={view} row={row} threadId={answerThread(view, row)} asker={asker} /></div>;
+  return <div data-inbox-answer-kind={kind}><Answer inline={inline} view={view} row={row} threadId={answerThread(view, row)} asker={asker} /></div>;
 }

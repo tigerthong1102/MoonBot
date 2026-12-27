@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_index_title">自分の会社</string>
+    <string name="company_index_note">会社の読み取り専用リストです。ここから会社の作業は開始しません。</string>
+    <string name="company_index_unavailable">会社一覧を読み込めませんでした。アカウントを確認するか更新してください。</string>
+    <string name="company_index_review_only">確認のみのアクセスです。</string>
+    <string name="company_index_empty">会社がありません。</string>
+    <string name="company_index_refresh">一覧を更新</string>
+    <string name="company_index_close">閉じる</string>
+</resources>

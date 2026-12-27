@@ -201,6 +201,14 @@ internal fun ReadingSettings() {
             } finally { saving = false }
         }
     }
+    LocalAppearance.current?.let { appearance ->
+        ReadingChoice(stringResource(R.string.appearance_title), listOf(
+            stringResource(R.string.appearance_system), stringResource(R.string.appearance_light),
+            stringResource(R.string.appearance_dark)), appearance.choice.ordinal) {
+            appearance.select(AppearanceChoice.entries[it])
+        }
+        HomeIconSettings(appearance.home)
+    }
     ReadingChoice(stringResource(R.string.reading_text), listOf(stringResource(R.string.reading_default),
         stringResource(R.string.reading_large), "XL", "XXL"), prefs.size) { prefs.save(size = it) }
     ReadingChoice(stringResource(R.string.reading_width), listOf(stringResource(R.string.reading_standard),

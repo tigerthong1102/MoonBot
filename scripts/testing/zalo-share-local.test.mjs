@@ -1,0 +1,100 @@
+// @vitest-environment happy-dom
+import {it,expect,afterEach,vi} from "vitest";
+import {slipRequest} from "../../shared/zalo-command.mjs";
+import {shareOrder,orderText} from "../../apps/ai-pilot/zalo-share-ui.js";
+
+const order={id:"DH012",revision:4,phase:"shipping",total:115000,paid:35000,settled:5000,fee:15000,address:"12 Lê Lợi",
+  customer:"Thông",sender:"secret-id",instruction:"Dặn riêng",items:[{name:"Cơm chiên",count:2,price:50000,unit:"suất"}]};
+afterEach(()=>{vi.unstubAllGlobals();document.body.replaceChildren();});
+it("resolves a short request by ID and role only, never to an arbitrary phone, group or chat",()=>{
+  expect(slipRequest("Ken, soạn phiếu DH012 cho bếp")).toEqual({order:"DH012",role:"kitchen"});
+  expect(slipRequest("Gửi phiếu DH012 cho shipper qua Zalo")).toEqual({order:"DH012",role:"driver"});
+  expect(slipRequest("Prepare slip DH012 for customer")).toEqual({order:"DH012",role:"customer"});
+  for(const text of ["Gửi phiếu DH012 cho 0900000000","Gửi phiếu DH012 cho bếp và DH013","Share order DH012 to all","Soạn phiếu DH012\ngửi hết"])
+    expect(slipRequest(text)).toBeUndefined();
+});
+it("separates preparation, delivery and customer fields, counts a deposit only once",()=>{
+  const prep=orderText({...order,phase:"kitchen"},"kitchen");
+  expect(prep).toContain("Cơm chiên × 2");
+  expect(prep).not.toMatch(/Thông|secret|Dặn riêng|₫|Lê Lợi/);
+  const driver=orderText(order,"driver");
+  expect(driver).toContain("75.000 ₫");
+  expect(driver).toContain("12 Lê Lợi");
+  expect(driver).not.toMatch(/Thông|secret|Dặn riêng|Cơm chiên|115.000/);
+  expect(orderText({...order,phase:"quote"})).toContain("Chốt DH012-4");
+  expect(orderText({...order,phase:"done"})).not.toMatch(/Thông|secret|Dặn riêng|Lê Lợi/);
+  for(const patch of [{phase:"done"},{phase:"quote"},{hold:"check"},{contactExpired:true},{pickup:true},{paymentReview:true}])
+    expect(orderText({...order,...patch},"driver")).toBe("");
+});
+it("creates all drafts locally, keeps edits private to the chosen role and waits for a direct share click",async()=>{
+  const send=vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator",{share:send});
+  const network=vi.fn(()=>{throw Error("unexpected network");});
+  vi.stubGlobal("fetch",network);
+  const panel=document.body.appendChild(document.createElement("div"));
+  shareOrder(panel,order,"driver");
+  const select=panel.querySelector("select");
+  const text=()=>panel.querySelector("textarea");
+  expect(text().value).toContain("75.000");
+  text().value+="\nChỉ đưa tài xế.";
+  select.value="customer";select.dispatchEvent(new Event("change"));
+  expect(text().value).not.toMatch(/Lê Lợi|Chỉ đưa tài xế/);
+  expect(send).not.toHaveBeenCalled();
+  select.value="driver";select.dispatchEvent(new Event("change"));
+  expect(text().value).toContain("Chỉ đưa tài xế.");
+  panel.querySelectorAll("button")[1].click();
+  expect(send).toHaveBeenCalledExactlyOnceWith({text:text().value});
+  expect(network).not.toHaveBeenCalled();
+});
+it("will not substitute a customer slip for a blocked driver request",()=>{
+  const panel=document.body.appendChild(document.createElement("div"));
+  shareOrder(panel,{...order,pickup:true},"driver");
+  expect(panel.querySelector("textarea")).toBeNull();
+  expect(panel.querySelector("button")).toBeNull();
+});
+
+it("opens only the requested slip and never calls a model or a send route",async()=>{
+  document.documentElement.lang="vi";
+  document.body.innerHTML='<button id="zaloShop">+</button><dialog id="zaloPanel"><div id="zaloBar"><h2 id="zaloTitle"></h2><button id="zaloClose"></button><div id="zaloNotice"></div></div><div id="zaloContent"></div></dialog>';
+  const {installZaloShop}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const el=id=>document.getElementById(id);
+  const snapshot={slot:"self",name:"Bếp Mây",shop:{automatic:true,products:[]},phase:"active",orders:[
+    {...order,id:"DH0123"},{...order,phase:"kitchen",paid:0,settled:0}],messages:[],queue:{},roles:[],limit:500,used:1};
+  const api=vi.fn(async()=>Response.json(snapshot));
+  const shop=installZaloShop({el,api,owner:()=>"alice"});
+  shop.available(true);
+  expect(shop.command("Ken, soạn phiếu DH012 cho bếp")).toBe(true);
+  await vi.waitFor(()=>expect(document.querySelector(".zalo-ticket textarea")).toBeTruthy());
+  const preview=document.querySelector(".zalo-ticket textarea");
+  expect(preview.value).toContain("Chuẩn bị DH012");
+  expect(preview.value).not.toMatch(/Lợi|Thông|₫|DH0123/);
+  expect(document.querySelectorAll(".zalo-ticket")).toHaveLength(1);
+  expect(api.mock.calls.map(([path,body])=>[path,body.action])).toEqual([["zalo-shop","sync"]]);
+  shop.available(false);
+});
+
+it("groups receivables in one book only without exposing customer identity in the draft",async()=>{
+  const {groupedDebts}=await import("../../apps/ai-pilot/zalo-statement-ui.js");
+  const bill=(book,id,party,due)=>({a:{book,name:"Cafe"},o:{id,party,due,time:"10:30",age:2,address:"private"}});
+  const customers=groupedDebts([bill("a","DH001","buyer",40000),bill("a","DH002","buyer",35000),
+    bill("b","DH001","buyer",80000),bill("a","DH003",null,400),bill("a","DH004",null,400)]);
+  expect(customers).toHaveLength(1);
+  expect(customers[0].due).toBe(75000);
+  expect(JSON.stringify(customers[0].orders)).not.toMatch(/private|buyer/);
+});
+
+it("blocks a stale slip after a payment on a second device without resetting another active draft",async()=>{
+  const {invalidateSlips}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const root=document.body.appendChild(document.createElement("div"));
+  const second={...order,id:"DH013"};
+  for(const o of [order,second]){
+    const card=document.createElement("article");card.className="zalo-ticket";card.dataset.order=o.id;
+    root.append(card);shareOrder(card,o,"driver");
+  }
+  const other=root.lastElementChild.querySelector("textarea");other.value="Giữ nguyên nội dung";
+  expect(invalidateSlips(root,{orders:[order,second]},{orders:[{...order,settled:80000},second]})).toBe(true);
+  expect(root.firstElementChild.querySelector("button").disabled).toBe(true);
+  expect(root.firstElementChild.querySelector('[role="alert"]')).toBeTruthy();
+  expect(root.lastElementChild.querySelector("button").disabled).toBe(false);
+  expect(other.value).toBe("Giữ nguyên nội dung");
+});

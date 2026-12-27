@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_dashboard_title">應用程式和網站</string>
+    <string name="apps_dashboard_saved">已儲存的應用程式</string>
+    <string name="apps_dashboard_published">已發布</string>
+    <string name="apps_dashboard_empty_local">尚無已儲存的應用程式</string>
+    <string name="apps_dashboard_empty_sites">尚未發布任何內容</string>
+    <string name="apps_dashboard_error">無法載入應用程式</string>
+    <string name="apps_dashboard_use_on_computer">請在電腦上使用已儲存的應用程式</string>
+    <string name="apps_dashboard_open_website">開啟網站</string>
+    <string name="apps_dashboard_open_on_computer">在電腦上開啟</string>
+    <string name="apps_dashboard_taken_down">已下架</string>
+    <string name="apps_dashboard_not_live">尚未上線</string>
+    <string name="apps_dashboard_refresh">重新整理</string>
+    <string name="apps_dashboard_saved_item">已儲存的應用程式</string>
+    <string name="apps_dashboard_published_item">已發布的網站</string>
+</resources>

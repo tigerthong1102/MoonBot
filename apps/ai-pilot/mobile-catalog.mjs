@@ -3,6 +3,7 @@ import { catalogDirection, catalogLanguage, catalogTranslator } from "../../clou
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
 export const sharedKeys = {
+  zaloTrial: "zaloDemo.bot",
   personal_credit_exhausted: "native.accountChat.balance",
   reportTokens: "native.accountChat.reportTokens",
   reportInput: "native.accountChat.reportInput",

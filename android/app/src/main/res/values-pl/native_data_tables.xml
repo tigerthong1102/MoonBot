@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Tabele danych</string>
+    <string name="native_data_scope">Podgląd tabel zapisanych na tym komputerze tylko do odczytu.</string>
+    <string name="native_data_changed">Połączenie się zmieniło. Otwórz tabele danych ponownie.</string>
+    <string name="native_data_unavailable">Tabele danych są niedostępne. Poczekaj na zakończenie operacji na danych na komputerze i odśwież.</string>
+    <string name="native_data_refresh">Odśwież</string>
+    <string name="native_data_back">Wróć do listy tabel</string>
+    <string name="native_data_partial">Niektóre kolumny lub tabele nie są wyświetlane.</string>
+    <string name="native_data_no_rows">Brak wierszy do podglądu.</string>
+    <string name="native_data_omitted">Nie wyświetlono</string>
+    <string name="native_data_null">Pusta wartość</string>
+    <string name="native_data_more_rows">Pozostałe wiersze nie są wyświetlane w tym podglądzie.</string>
+    <string name="native_data_empty">Brak zapisanych tabel.</string>
+    <string name="native_data_type_text">Tekst</string>
+    <string name="native_data_type_integer">Liczba całkowita</string>
+    <string name="native_data_type_decimal">Liczba dziesiętna</string>
+    <string name="native_data_type_number">Liczba</string>
+    <string name="native_data_type_boolean">Prawda/fałsz</string>
+    <string name="native_data_type_date">Data</string>
+    <string name="native_data_type_datetime">Data i godzina</string>
+</resources>

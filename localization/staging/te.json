@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
     "native.accountChat.deviceLogin": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "ఈ పరికరాన్ని ఏ నమ్మకమైన కంప్యూటర్‌కు కనెక్ట్ చేయాలో మీరే నిర్ణయిస్తారు.",
     "ios_account_intro": "ఇక్కడ చాట్ చేయడానికి మీ ఈమెయిల్‌తో సైన్ ఇన్ చేయండి. తర్వాత కంప్యూటర్‌కు కనెక్ట్ కావచ్చు.",
     "ios_account_other": "మరో ఖాతాలో సైన్ ఇన్ చేయండి",
-    "ios_account_sign_in": "మీ ఖాతాలో సైన్ ఇన్ చేయండి"
+    "ios_account_sign_in": "మీ ఖాతాలో సైన్ ఇన్ చేయండి",
+    "mobile_connect_title": "యాప్ లేదా ప్లగిన్‌ను కనెక్ట్ చేయండి",
+    "mobile_connect_app_id": "యాప్ ఐడీ",
+    "mobile_connect_company_code": "కంపెనీ కోడ్",
+    "mobile_connect_access_code": "కనెక్షన్ కోడ్",
+    "mobile_connect_test": "కనెక్షన్‌ను పరీక్షించండి",
+    "mobile_connect_disclosure": "యాక్సెస్‌ను ధృవీకరించడానికి మాత్రమే ఈ కోడ్‌లను MISAకి ఒక్కసారి పంపుతాం. కోడ్‌లు లేదా టోకెన్‌లు ఏవీ సేవ్ చేయం.",
+    "mobile_connect_verified": "యాక్సెస్‌ను ధృవీకరించాం. ఏదీ సేవ్ చేయలేదు.",
+    "mobile_connect_failed": "యాక్సెస్‌ను ధృవీకరించలేకపోయాం. కోడ్‌లను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+    "mobile_connect_productivity": "ఉత్పాదకత",
+    "mobile_connect_developer_tools": "డెవలపర్ సాధనాలు",
+    "mobile_connect_communication": "కమ్యూనికేషన్",
+    "mobile_connect_files": "ఫైల్‌లు",
+    "mobile_connect_sales_and_crm": "అమ్మకాలు మరియు CRM",
+    "mobile_connect_design": "డిజైన్",
+    "mobile_connect_social": "సోషల్ మీడియా",
+    "mobile_connect_marketing": "మార్కెటింగ్",
+    "mobile_connect_analytics": "డేటా విశ్లేషణ",
+    "mobile_connect_automation": "ఆటోమేషన్",
+    "mobile_connect_other_apps": "ఇతర యాప్‌లు",
+    "mobile_connect_finance": "ఆర్థిక వ్యవహారాలు",
+    "mobile_connect_computer_only": "కంప్యూటర్‌లో మాత్రమే",
+    "mobile_connect_needs_pairing": "జత చేయాలి",
+    "mobile_connect_not_connected": "కనెక్ట్ కాలేదు",
+    "mobile_connect_connect_to_your_computer": "మీ కంప్యూటర్‌కు కనెక్ట్ చేయండి",
+    "mobile_connect_paste_hint": "చూపిన క్రమంలో ఒక్కో పంక్తికి ఒక్కో కోడ్ చొప్పున మూడు కోడ్‌లనూ ఒకేసారి పేస్ట్ చేయండి.",
+    "mobile_connect_paste_error": "ఒక్కో పంక్తికి ఒక్కో కోడ్ చొప్పున మూడు కోడ్‌లనూ కాపీ చేశారో లేదో తనిఖీ చేయండి.",
+    "mobile_connect_help": "కోడ్‌లు ఎక్కడ దొరుకుతాయి?"
   }
 }

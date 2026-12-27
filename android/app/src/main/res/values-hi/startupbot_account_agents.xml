@@ -1,0 +1,26 @@
+<resources>
+    <string name="account_agent_new">नया AI Agent</string>
+    <string name="account_agent_name">AI Agent का नाम</string>
+    <string name="account_group_name">समूह का नाम</string>
+    <string name="account_group_member_help">अपने खाते से 2–12 AI Agents चुनें।</string>
+    <string name="account_group_default_responder">डिफ़ॉल्ट रूप से जवाब देने वाला</string>
+    <string name="account_group_managed">प्रबंधित समूह · हर बार चुना गया एक AI Agent जवाब देता है</string>
+    <string name="account_group_unavailable">यह बातचीत उपलब्ध नहीं है। समूहों में वापस जाकर फिर कोशिश करें।</string>
+    <string name="account_group_earlier">पुराने संदेश</string>
+    <string name="account_group_you">आप</string>
+    <string name="account_group_unknown_sender">अज्ञात AI Agent</string>
+    <string name="account_group_working">%1$s जवाब दे रहा है…</string>
+    <string name="account_group_busy">समूह का जवाब तैयार हो रहा है…</string>
+    <string name="account_group_stop">मेरे संदेश का जवाब रोकें</string>
+    <string name="account_group_responder">जवाब देने वाला</string>
+    <string name="account_group_message">संदेश</string>
+    <string name="account_operation_retry">अनुरोध की पुष्टि नहीं हो सकी। दोबारा कोशिश करने पर वही अनुरोध ID इस्तेमाल होगी।</string>
+    <string name="account_group_count">%1$d AI Agents</string>
+    <string name="account_group_consent_future">शेयर करना बंद करने पर इस सत्र में इस समूह के लिए आगे कोई AI अनुरोध नहीं भेजा जा सकेगा। AI प्रदाता को पहले भेजी गई जानकारी वापस नहीं ली जा सकती।</string>
+    <string name="account_group_consent_allow">अनुमति दें</string>
+    <string name="account_group_consent_revoke">इस समूह के लिए बंद करें</string>
+    <string name="account_group_consent_changed">अनुमति बदल गई है। भेजने से पहले फिर से जाँचें।</string>
+    <string name="account_group_consent_disclosure">जवाब पाने के लिए समूह चैट आपका संदेश और समूह की हाल की चैट का इतिहास OpenRouter और उसके मॉडल प्रदाता को भेजती है। उपयोग करने पर क्रेडिट खर्च हो सकते हैं। आप यहाँ समूह साझाकरण वापस ले सकते हैं।</string>
+    <string name="account_group_consent_state_on">समूह साझाकरण चालू है।</string>
+    <string name="account_group_consent_state_off">समूह साझाकरण बंद है।</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Встановлені навички</string>
+    <string name="installed_skills_scope">Керовані навички, встановлені для цього бота. Навички рушія, проєкту та пов’язаних папок не враховано.</string>
+    <string name="installed_skills_changed">Підключення змінилося. Відкрийте цей список знову.</string>
+    <string name="installed_skills_empty">Немає встановлених навичок.</string>
+    <string name="installed_skills_enabled">Увімкнено</string>
+    <string name="installed_skills_disabled">Вимкнено</string>
+    <string name="installed_skills_truncated">Показано перші 500 встановлених навичок.</string>
+    <string name="installed_skills_unavailable">Встановлені навички недоступні. Оновіть комп’ютер або підключіться знову.</string>
+    <string name="installed_skills_retry">Повторити</string>
+    <string name="installed_skills_refresh">Оновити</string>
+</resources>

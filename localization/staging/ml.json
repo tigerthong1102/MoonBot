@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
     "native.accountChat.deviceLogin": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "ഈ ഉപകരണം വിശ്വസനീയമായ ഏത് കമ്പ്യൂട്ടറുമായി ബന്ധിപ്പിക്കണമെന്ന് നിങ്ങൾ തീരുമാനിക്കും.",
     "ios_account_intro": "ഇവിടെ ചാറ്റ് ചെയ്യാൻ നിങ്ങളുടെ ഇമെയിൽ ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക. പിന്നീട് കമ്പ്യൂട്ടറിലേക്ക് കണക്റ്റ് ചെയ്യാം.",
     "ios_account_other": "മറ്റൊരു അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക",
-    "ios_account_sign_in": "നിങ്ങളുടെ അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക"
+    "ios_account_sign_in": "നിങ്ങളുടെ അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക",
+    "mobile_connect_title": "ആപ്പ് അല്ലെങ്കിൽ പ്ലഗിൻ കണക്റ്റ് ചെയ്യുക",
+    "mobile_connect_app_id": "ആപ്പ് ഐഡി",
+    "mobile_connect_company_code": "കമ്പനി കോഡ്",
+    "mobile_connect_access_code": "കണക്ഷൻ കോഡ്",
+    "mobile_connect_test": "കണക്ഷൻ പരിശോധിക്കുക",
+    "mobile_connect_disclosure": "പ്രവേശനാനുമതി സ്ഥിരീകരിക്കാൻ മാത്രമായി ഈ കോഡുകൾ ഒറ്റത്തവണ MISA-യിലേക്ക് അയയ്ക്കും. കോഡുകളോ ടോക്കണുകളോ സേവ് ചെയ്യില്ല.",
+    "mobile_connect_verified": "പ്രവേശനാനുമതി സ്ഥിരീകരിച്ചു. ഒന്നും സേവ് ചെയ്തിട്ടില്ല.",
+    "mobile_connect_failed": "പ്രവേശനാനുമതി സ്ഥിരീകരിക്കാനായില്ല. കോഡുകൾ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
+    "mobile_connect_productivity": "ഉൽപ്പാദനക്ഷമത",
+    "mobile_connect_developer_tools": "ഡെവലപ്പർ ടൂളുകൾ",
+    "mobile_connect_communication": "ആശയവിനിമയം",
+    "mobile_connect_files": "ഫയലുകൾ",
+    "mobile_connect_sales_and_crm": "വിൽപ്പനയും CRM-ഉം",
+    "mobile_connect_design": "ഡിസൈൻ",
+    "mobile_connect_social": "സാമൂഹിക മാധ്യമങ്ങൾ",
+    "mobile_connect_marketing": "മാർക്കറ്റിംഗ്",
+    "mobile_connect_analytics": "ഡാറ്റാ വിശകലനം",
+    "mobile_connect_automation": "ഓട്ടോമേഷൻ",
+    "mobile_connect_other_apps": "മറ്റ് ആപ്പുകൾ",
+    "mobile_connect_finance": "ധനകാര്യം",
+    "mobile_connect_computer_only": "കമ്പ്യൂട്ടറിൽ മാത്രം",
+    "mobile_connect_needs_pairing": "ജോടിയാക്കണം",
+    "mobile_connect_not_connected": "കണക്റ്റ് ചെയ്തിട്ടില്ല",
+    "mobile_connect_connect_to_your_computer": "നിങ്ങളുടെ കമ്പ്യൂട്ടറിലേക്ക് കണക്റ്റ് ചെയ്യുക",
+    "mobile_connect_paste_hint": "കാണിച്ചിരിക്കുന്ന ക്രമത്തിൽ ഓരോ വരിയിലും ഓരോ കോഡ് വീതം മൂന്ന് കോഡുകളും ഒരുമിച്ച് ഒട്ടിക്കുക.",
+    "mobile_connect_paste_error": "ഓരോ വരിയിലും ഓരോ കോഡ് വീതം മൂന്ന് കോഡുകളും പകർത്തിയിട്ടുണ്ടെന്ന് ഉറപ്പാക്കുക.",
+    "mobile_connect_help": "കോഡുകൾ എവിടെ കിട്ടും?"
   }
 }

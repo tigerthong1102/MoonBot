@@ -18,6 +18,8 @@ export interface DirectApp {
 }
 
 export interface DirectSendInput {
+  /** Host-only admission check for a paired file comment. Never persisted. */
+  reviewCurrent?: () => boolean;
   botId: string;
   threadId: string;
   text: string;

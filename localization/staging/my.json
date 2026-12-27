@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
     "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "ဒီစက်နဲ့ ချိတ်ဆက်ဖို့ ယုံကြည်ရတဲ့ ကွန်ပျူတာကို သင်ကိုယ်တိုင် ရွေးချယ်ပါတယ်။",
     "ios_account_intro": "ဒီမှာ စကားပြောဖို့ သင့်အီးမေးလ်နဲ့ အကောင့်ဝင်ပါ။ ကွန်ပျူတာနဲ့ နောက်မှ ချိတ်ဆက်နိုင်ပါတယ်။",
     "ios_account_other": "အခြားအကောင့်နဲ့ ဝင်ပါ",
-    "ios_account_sign_in": "သင့်အကောင့်နဲ့ ဝင်ပါ"
+    "ios_account_sign_in": "သင့်အကောင့်နဲ့ ဝင်ပါ",
+    "mobile_connect_title": "အက်ပ် သို့မဟုတ် ပလပ်အင်ကို ချိတ်ဆက်ပါ",
+    "mobile_connect_app_id": "အက်ပ် ID",
+    "mobile_connect_company_code": "ကုမ္ပဏီကုဒ်",
+    "mobile_connect_access_code": "ချိတ်ဆက်မှုကုဒ်",
+    "mobile_connect_test": "ချိတ်ဆက်မှုကို စမ်းသပ်ပါ",
+    "mobile_connect_disclosure": "အသုံးပြုခွင့်ကို အတည်ပြုရန်အတွက်သာ ဤကုဒ်များကို MISA သို့ တစ်ကြိမ်ပဲ ပို့ပါမည်။ ကုဒ်များနှင့် တိုကင်များကို သိမ်းဆည်းမည်မဟုတ်ပါ။",
+    "mobile_connect_verified": "အသုံးပြုခွင့်ကို အတည်ပြုပြီးပါပြီ။ ဘာမှ မသိမ်းဆည်းခဲ့ပါ။",
+    "mobile_connect_failed": "အသုံးပြုခွင့်ကို အတည်မပြုနိုင်ပါ။ ကုဒ်များကို စစ်ဆေးပြီး ထပ်စမ်းပါ။",
+    "mobile_connect_productivity": "လုပ်ငန်းစွမ်းဆောင်ရည်",
+    "mobile_connect_developer_tools": "ဆော့ဖ်ဝဲရေးသားသူသုံး ကိရိယာများ",
+    "mobile_connect_communication": "ဆက်သွယ်ရေး",
+    "mobile_connect_files": "ဖိုင်များ",
+    "mobile_connect_sales_and_crm": "အရောင်းနှင့် CRM",
+    "mobile_connect_design": "ဒီဇိုင်း",
+    "mobile_connect_social": "လူမှုကွန်ရက်",
+    "mobile_connect_marketing": "ဈေးကွက်ရှာဖွေရေး",
+    "mobile_connect_analytics": "ဒေတာခွဲခြမ်းစိတ်ဖြာမှု",
+    "mobile_connect_automation": "အလိုအလျောက် လုပ်ဆောင်မှု",
+    "mobile_connect_other_apps": "အခြားအက်ပ်များ",
+    "mobile_connect_finance": "ဘဏ္ဍာရေး",
+    "mobile_connect_computer_only": "ကွန်ပျူတာတွင်သာ",
+    "mobile_connect_needs_pairing": "တွဲချိတ်ရန် လိုအပ်သည်",
+    "mobile_connect_not_connected": "ချိတ်ဆက်မထားပါ",
+    "mobile_connect_connect_to_your_computer": "သင့်ကွန်ပျူတာနဲ့ ချိတ်ဆက်ပါ",
+    "mobile_connect_paste_hint": "ပြထားသည့်အစီအစဉ်အတိုင်း တစ်ကြောင်းလျှင် ကုဒ်တစ်ခုစီဖြင့် ကုဒ်သုံးခုလုံးကို တစ်ခါတည်း ကူးထည့်ပါ။",
+    "mobile_connect_paste_error": "တစ်ကြောင်းလျှင် ကုဒ်တစ်ခုစီဖြင့် ကုဒ်သုံးခုလုံးကို ကူးယူထားကြောင်း စစ်ဆေးပါ။",
+    "mobile_connect_help": "ကုဒ်တွေကို ဘယ်မှာ ရှာရမလဲ။"
   }
 }

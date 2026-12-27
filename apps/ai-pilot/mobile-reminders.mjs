@@ -106,13 +106,16 @@ export function mobileReminders(ledger) {
       LEFT JOIN mobile_reminder_original_titles t ON t.owner=f.owner AND t.reminder=f.reminder AND t.scheduledFor=f.scheduledFor
       WHERE f.owner=? AND f.recordedAt BETWEEN ? AND ?
       ORDER BY f.recordedAt DESC,r.id LIMIT ?`).all(owner,since,now,TODAY_MAX_LINES);
+    const groupTable=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_account_group_threads'").get();
+    const exclude=groupTable?`AND NOT EXISTS(SELECT 1 FROM mobile_account_group_threads gh WHERE gh.owner=m.owner AND gh.thread=m.thread COLLATE NOCASE)`:"";
     const turns = db.prepare(`SELECT m.id,m.thread AS threadId,g.bot AS botId,t.title,c.finishedAt AS at
       FROM mobile_chat_completions c JOIN mobile_turns m ON m.owner=c.owner AND m.id=c.id
       JOIN mobile_threads t ON t.owner=m.owner AND t.id=m.thread
       JOIN mobile_native_task_groups g ON g.owner=m.owner AND g.thread=m.thread
-      WHERE c.owner=? AND c.finishedAt BETWEEN ? AND ? ORDER BY c.finishedAt DESC,c.id DESC LIMIT ?`)
+      WHERE c.owner=? AND c.finishedAt BETWEEN ? AND ? ${exclude} ORDER BY c.finishedAt DESC,c.id DESC LIMIT ?`)
       .all(owner,since,now,TODAY_MAX_LINES);
-    const total = db.prepare("SELECT count(*) n FROM mobile_chat_completions WHERE owner=? AND finishedAt BETWEEN ? AND ?").get(owner,since,now).n;
+    const total = db.prepare(`SELECT count(*) n FROM mobile_chat_completions c JOIN mobile_turns m ON m.owner=c.owner AND m.id=c.id
+      WHERE c.owner=? AND c.finishedAt BETWEEN ? AND ? ${exclude}`).get(owner,since,now).n;
     return {since,until:now,tiles:[],minutesSaved:0,routines:{ok:0,failed:0},routineCount:0,needsYou:[],
       lines:turns.map(row => ({...row,startedBy:"person",ok:true,outcomes:{}})),
       moreLines:total-turns.length, reminders:receipts};

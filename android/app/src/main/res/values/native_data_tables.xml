@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Data tables</string>
+    <string name="native_data_scope">Read-only preview of saved tables on this computer.</string>
+    <string name="native_data_changed">Connection changed. Open Data tables again.</string>
+    <string name="native_data_unavailable">Data tables unavailable. Wait for desktop data to become idle, then refresh.</string>
+    <string name="native_data_refresh">Refresh</string>
+    <string name="native_data_back">Back to table list</string>
+    <string name="native_data_partial">Some columns or tables are not shown.</string>
+    <string name="native_data_no_rows">No preview rows.</string>
+    <string name="native_data_omitted">Not shown</string>
+    <string name="native_data_null">Empty value</string>
+    <string name="native_data_more_rows">More rows are not shown in this preview.</string>
+    <string name="native_data_empty">No saved tables.</string>
+    <string name="native_data_type_text">Text</string>
+    <string name="native_data_type_integer">Integer</string>
+    <string name="native_data_type_decimal">Decimal</string>
+    <string name="native_data_type_number">Number</string>
+    <string name="native_data_type_boolean">Boolean</string>
+    <string name="native_data_type_date">Date</string>
+    <string name="native_data_type_datetime">Date and time</string>
+</resources>

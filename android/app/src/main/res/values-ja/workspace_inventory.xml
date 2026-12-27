@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">ワークスペースのファイル</string>
+    <string name="workspace_inventory_shared">ボットが共有したファイル</string>
+    <string name="workspace_inventory_team">チームのファイル</string>
+    <string name="workspace_inventory_no_bots">利用できるボットがありません</string>
+    <string name="workspace_inventory_bot">ボット</string>
+    <string name="workspace_inventory_shared_hint">ボットのメッセージに添付されたファイルのみ表示されます。</string>
+    <string name="workspace_inventory_team_hint">チームのファイルを利用するには、Team Cloud のメンバーとしてサインインしてください。</string>
+    <string name="workspace_inventory_error">ファイルを読み込めませんでした</string>
+    <string name="workspace_inventory_back">ファイルに戻る</string>
+    <string name="workspace_inventory_empty_shared">まだ共有されたファイルはありません</string>
+    <string name="workspace_inventory_file">共有ファイル</string>
+    <string name="workspace_inventory_limited">一部の項目は表示されていません。</string>
+    <string name="workspace_inventory_computer_hint">ファイルを開く、または変更するにはコンピューターを使用してください。</string>
+    <string name="workspace_inventory_empty_folder">このフォルダーにはファイルがありません</string>
+    <string name="workspace_inventory_refresh">更新</string>
+</resources>

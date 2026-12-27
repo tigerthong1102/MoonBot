@@ -15,6 +15,13 @@ import worker, {
 } from "./index";
 import { brokerHarness, streamedBody } from "./test-harness";
 
+it("keeps installation registration closed unless explicitly opened", async () => {
+  const harness = brokerHarness();
+  harness.env.REGISTRATION_MODE = "closed";
+  const result = await harness.fetch("/v1/installations", { method: "POST", body: "{}" });
+  expect(result.status).toBe(503);
+});
+
 it("refuses a second registration from one address even when the caller changes its User-Agent", async () => {
   const harness = brokerHarness();
   const seen = new Set<string>();
@@ -73,6 +80,123 @@ function testEnv(fetchCalls: Array<{ url: string; init?: RequestInit }>, userId 
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("account inventory proof", () => {
+  const owner = "omb_inventory";
+  const known = { id: "ca_work", user_id: owner, toolkit: { slug: "gmail" }, status: "ACTIVE", alias: "work" };
+  const selected = { slug: "gmail", connected_account: { id: known.id, status: known.status } };
+  const publicApp = { slug: "publicsearch", is_no_auth: true };
+  const run = (page: (source: "accounts" | "toolkits", cursor: string | null) => Response) => {
+    const { env, ctx } = testEnv([], owner);
+    const installation = { id: "install-inventory", composio_user_id: owner, session_id: "trs_inventory", disabled_at: null };
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      const cursor = url.searchParams.get("cursor");
+      if (url.pathname.endsWith("/auth_configs")) return Response.json({ items: [] });
+      if (url.pathname.endsWith("/tool_router/session/trs_inventory")) return Response.json(session("trs_inventory", owner));
+      if (url.pathname.endsWith("/toolkits") && url.searchParams.get("is_connected") === "true") return page("toolkits", cursor);
+      if (url.pathname.endsWith("/connected_accounts") && url.searchParams.get("user_ids") === owner) return page("accounts", cursor);
+      throw new Error("Unexpected inventory request");
+    });
+    return connectedServices(installation, env as never, ctx as never);
+  };
+
+  it.each([false, true])("keeps a retried OAuth link bound to its planned owner (changed=%s)", async (changed) => {
+    const owner = "owner_" + String(changed);
+    const next = changed ? "other_owner" : owner;
+    const oldId = "trs_cached_" + owner;
+    const row = { id: "install-" + owner, composio_user_id: owner, session_id: oldId, disabled_at: null };
+    const warm = testEnv([], owner);
+    const current = testEnv([], next);
+    const links: string[] = [];
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith("/auth_configs") || path.endsWith("/connected_accounts")) return Response.json({ items: [] });
+      if (path.endsWith("/" + oldId)) return Response.json(session(oldId, owner));
+      if (path.endsWith("/tool_router/session") && init?.method === "POST") {
+        return Response.json(session("trs_renewed_" + owner, next));
+      }
+      if (path.endsWith("/link") && init?.method === "POST") {
+        links.push(path);
+        if (links.length === 1) return new Response(null, { status: 410 });
+        return Response.json({ redirect_url: "https://connect.composio.dev/link/gmail" });
+      }
+      throw new Error("Unexpected fixture request");
+    });
+    await ensureSession(row, warm.env as never, warm.ctx as never);
+    const link = authorize("gmail", undefined, row, current.env as never, current.ctx as never);
+    if (changed) {
+      await expect(link).rejects.toMatchObject({ status: 503 });
+      expect(links).toHaveLength(1);
+    } else {
+      expect((await link).status).toBe(200);
+      expect(links).toHaveLength(2);
+    }
+    expect(links.every((path) => path.endsWith("/" + oldId + "/link"))).toBe(true);
+  });
+
+  it("proves a complete empty read and every page of a nonempty read", async () => {
+    const empty = await run(() => Response.json({ items: [] }));
+    expect(await empty.json()).toEqual({ configured: true, complete: true, services: {} });
+    const full = await run((source, cursor) => {
+      if (!cursor) return Response.json({ items: [], next_cursor: "next" });
+      return Response.json({ items: source === "accounts" ? [known] : [selected, publicApp] });
+    });
+    expect(await full.json()).toMatchObject({
+      complete: true, services: {
+        gmail: { connected: true, accounts: [{ id: known.id, alias: "work", status: "ACTIVE" }] },
+        publicsearch: { connected: true, accounts: [] },
+      },
+    });
+  });
+
+  it.each(["accounts", "toolkits"] as const)("never proves an empty inventory if %s is denied, malformed or truncated", async (source) => {
+    for (const failure of ["denied", "missing", "malformed", "repeated", "cycle", "cap"]) {
+      let calls = 0;
+      const response = await run((asked, cursor) => {
+        if (asked !== source) return Response.json({ items: [] });
+        calls++;
+        if (failure === "denied") return Response.json({ error: "denied" }, { status: 403 });
+        if (failure === "missing") return Response.json({});
+        if (failure === "malformed") return Response.json({ items: {} });
+        const next = failure === "cap" ? String(calls) : failure === "cycle" && cursor === "a" ? "b" : "a";
+        return Response.json({ items: [], next_cursor: next });
+      });
+      expect(await response.json(), failure).toEqual({ configured: true, complete: false, services: {} });
+      expect(calls, failure).toBe(failure === "cap" ? 20 : failure === "cycle" ? 3 : failure === "repeated" ? 2 : 1);
+    }
+  });
+
+  it.each(["accounts", "toolkits"] as const)("retains earlier %s rows when a later page fails", async (source) => {
+    const response = await run((asked, cursor) => {
+      if (asked !== source) return Response.json({ items: [] });
+      if (cursor) throw new Error("synthetic transport failure");
+      return Response.json({ items: source === "accounts" ? [known] : [publicApp], next_cursor: "next" });
+    });
+    const slug = source === "accounts" ? "gmail" : "publicsearch";
+    expect(await response.json()).toMatchObject({ complete: false, services: { [slug]: { connected: true } } });
+  });
+
+  it("keeps selected rows display-only until identities and statuses agree, then recovers", async () => {
+    for (const accounts of [[], [known, known], [{ ...known, id: "bad id" }], [{ ...known, toolkit: { slug: "slack" } }],
+      [{ ...known, status: "INACTIVE" }], [{ ...known, status: "" }]]) {
+      const response = await run((source) => Response.json({ items: source === "accounts" ? accounts : [selected] }));
+      expect(await response.json()).toMatchObject({ complete: false, services: { gmail: { connected: true } } });
+    }
+    for (const toolkit of [{}, { slug: "bad slug", is_no_auth: true }, { slug: "gmail", connected_account: {} }]) {
+      const response = await run((source) => Response.json({ items: source === "accounts" ? [known] : [toolkit] }));
+      expect(await response.json()).toMatchObject({ complete: false, services: { gmail: { connected: true } } });
+    }
+    const recovered = await run((source) => Response.json({ items: source === "accounts" ? [known] : [selected] }));
+    expect(await recovered.json()).toMatchObject({ complete: true, services: { gmail: { connected: true } } });
+  });
+
+  it("does not return account details for another user", async () => {
+    await expect(run((source) => Response.json({
+      items: source === "accounts" ? [{ ...known, user_id: "another" }] : [selected],
+    }))).rejects.toMatchObject({ status: 503 });
+  });
+});
 
 describe("connected-apps broker boundaries", () => {
   it("sends a visitor at the root to the page that explains the link, and nothing else", async () => {
@@ -286,6 +410,7 @@ describe("connected-apps broker boundaries", () => {
     const fallbackResponse = await connectedServices(installation, env as never, ctx as never);
     await expect(fallbackResponse.json()).resolves.toMatchObject({
       configured: true,
+      complete: false,
       services: {
         gmail: {
           connected: true,
@@ -306,6 +431,13 @@ describe("connected-apps broker boundaries", () => {
     await expect((await disconnectAccount("gmail", "ca_not_owned", installation, env as never, ctx as never)).json())
       .resolves.toEqual({ removed: 0 });
     expect(fetchCalls.filter((call) => call.init?.method === "DELETE")).toHaveLength(1);
+
+    const previous = accounts.items[0]!;
+    accounts.items[0] = Object.assign({}, previous, { user_id: "different-owner" });
+    await expect((await disconnectAccount("gmail", previous.id, installation, env as never, ctx as never)).json())
+      .resolves.toEqual({ removed: 0 });
+    expect(fetchCalls.filter((call) => call.init?.method === "DELETE")).toHaveLength(1);
+    accounts.items[0] = previous;
 
     const missingAlias = await authorize("gmail", undefined, installation, env as never, ctx as never);
     expect(missingAlias.status).toBe(400);

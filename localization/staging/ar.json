@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "تختار بنفسك الكمبيوتر الموثوق الذي يتصل به هذا الجهاز.",
     "ios_account_intro": "سجّل الدخول ببريدك الإلكتروني للمحادثة هنا. يمكنك الاتصال بكمبيوتر لاحقًا.",
     "ios_account_other": "تسجيل الدخول إلى حساب آخر",
-    "ios_account_sign_in": "تسجيل الدخول إلى حسابك"
+    "ios_account_sign_in": "تسجيل الدخول إلى حسابك",
+    "mobile_connect_title": "ربط تطبيق أو إضافة",
+    "mobile_connect_app_id": "معرّف التطبيق",
+    "mobile_connect_company_code": "رمز الشركة",
+    "mobile_connect_access_code": "رمز الاتصال",
+    "mobile_connect_test": "اختبار الاتصال",
+    "mobile_connect_disclosure": "سنرسل هذه الرموز إلى MISA مرة واحدة للتحقق من صلاحية الوصول فقط. لن نحفظ هذه الرموز أو أي رموز وصول.",
+    "mobile_connect_verified": "تم التحقق من صلاحية الوصول. لم يُحفظ أي شيء.",
+    "mobile_connect_failed": "تعذّر التحقق من صلاحية الوصول. تحقّق من الرموز وحاول مرة أخرى.",
+    "mobile_connect_productivity": "الإنتاجية",
+    "mobile_connect_developer_tools": "أدوات المطوّرين",
+    "mobile_connect_communication": "التواصل",
+    "mobile_connect_files": "الملفات",
+    "mobile_connect_sales_and_crm": "المبيعات وCRM",
+    "mobile_connect_design": "التصميم",
+    "mobile_connect_social": "التواصل الاجتماعي",
+    "mobile_connect_marketing": "التسويق",
+    "mobile_connect_analytics": "التحليلات",
+    "mobile_connect_automation": "الأتمتة",
+    "mobile_connect_other_apps": "تطبيقات أخرى",
+    "mobile_connect_finance": "الشؤون المالية",
+    "mobile_connect_computer_only": "على الكمبيوتر فقط",
+    "mobile_connect_needs_pairing": "يلزم الاقتران",
+    "mobile_connect_not_connected": "غير متصل",
+    "mobile_connect_connect_to_your_computer": "الاتصال بالكمبيوتر الخاص بك",
+    "mobile_connect_paste_hint": "ألصق الرموز الثلاثة دفعة واحدة بالترتيب الموضّح، كل رمز في سطر منفصل.",
+    "mobile_connect_paste_error": "تأكّد من أنك نسخت الرموز الثلاثة، كل رمز في سطر منفصل.",
+    "mobile_connect_help": "أين أجد الرموز؟"
   }
 }

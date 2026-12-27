@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Borrador</string>
+    <string name="draft_block_edited">Editado</string>
+    <string name="draft_block_use">Usar en el mensaje</string>
+    <string name="draft_block_save_failed">No se pudo guardar el borrador.</string>
+</resources>

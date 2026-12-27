@@ -1,0 +1,117 @@
+import {afterEach,expect,it,vi} from "vitest";
+import {createHash} from "node:crypto";
+import {admitCustomer} from "../../apps/ai-pilot/zalo-shop-consent.mjs";
+import {cashier,cashierView,operatorEvent} from "../../apps/business-api/operator.mjs";
+import {station,prepareReceipt,needsReview,handoffView,manualPrint,reconcileHandoff} from "../../apps/business-api/print-jobs.mjs";
+import {businessRequest} from "../../apps/business-api/service.mjs";
+import {retailApi} from "../../apps/business-api/retail.mjs";
+
+const proof="a".repeat(64);
+const claim={action:"posClaim",proof};
+const order={id:"DH001",items:[{name:"Cháo",price:20000,count:1}],total:20000,fee:0,pickup:true,phase:"kitchen"};
+function start(){
+  const data={name:"Quầy\nMột",book:{orders:[],notes:[]}};
+  station(data,{action:"posStart",consent:true,proof},1);
+  return data;
+}
+function enqueue(data,t,fields={}){
+  const item={...order,...fields};
+  prepareReceipt(data,item,t,t,t);
+  data.book.orders.push(item);
+  return item;
+}
+
+afterEach(()=>vi.useRealTimers());
+it("skips 1,000 expired slips in one poll, returns only the oldest live order and records every expiry",()=>{
+  const data=start();
+  for(let i=0;i<1000;i++)enqueue(data,20+i,{id:"DH"+(1000+i)});
+  enqueue(data,999999,{id:"DH003"});
+  enqueue(data,999998,{id:"DH002"});
+  const result=station(data,claim,1000000,"one");
+  expect(result.skipped).toHaveLength(1000);
+  expect(result.skipped.every(o=>handoffView(o).printState==="missed")).toBe(true);
+  expect(result.job.order).toBe("DH002");
+  expect(station(data,claim,1000001,"one").job.order).toBe("DH003");
+  expect(station(data,claim,1000002,"one").job).toBeUndefined();
+});
+it("sends approved instructions and a stable distinct counter label, excluding customer and private routing ids",()=>{
+  const print=(thread)=>{
+    const data=start();
+    const item=enqueue(data,5,{instruction:"Không đậu phộng",sender:"sensitive",address:"private"});
+    const {job}=station(data,claim,7,thread);
+    expect(job.instruction).toBe(item.instruction);
+    expect(job.shop).toMatch(/^Quầy Một · [A-F0-9]{10}$/);
+    expect(JSON.stringify(job)).not.toMatch(/sensitive|private|thread-id/);
+    station(data,{action:"posReceipt",job:job.id,result:"submitted",proof},8);
+    expect(needsReview(data,item,9)).toBe(false);
+    item.instruction="Không cay";
+    expect(handoffView(item).printState).toBe("changed");
+    return job.shop;
+  };
+  expect(print("thread-id-1")).toBe(print("thread-id-1"));
+  expect(print("thread-id-1")).not.toBe(print("thread-id-2"));
+});
+it("does not lose the original when a queued replacement is cancelled",()=>{
+  const data=start(),item=enqueue(data,10);
+  const {job}=station(data,claim,11);
+  station(data,{action:"posReceipt",job:job.id,result:"submitted",proof},12);
+  expect(reconcileHandoff(data,{kind:"print",consent:true,order:item.id},13)).toBe(true);
+  expect(manualPrint(data,item.id,14,true)).toBe(true);
+  item.phase="cancelled";
+  expect(needsReview(data,item,15)).toBe(true);
+  expect(handoffView(item).printState).toBe("changed");
+  expect(station(data,claim,16).job).toBeUndefined();
+});
+it.each(["grants","overflowStops","overflowStopBefore"])("honors a newer withdrawal in %s before issuing any PIN",source=>{
+  const data=start(),endpoint="endpoint";
+  const key=createHash("sha256").update(JSON.stringify([endpoint,JSON.stringify(["buyer","chat"])])).digest("hex");
+  const {code}=cashier(data,{action:"cashierInvite",consent:true},100);
+  const initial=cashierView(data,101);
+  expect(initial).toMatchObject({invitation:expect.any(String),until:300100});
+  expect(JSON.stringify(initial)).not.toContain(code);
+  data[source]=source==="grants"?{[key]:{state:"stopped",eventTime:110}}:source==="overflowStops"?{[key]:110}:110;
+  const answer=vi.fn();
+  const invite=timestamp=>operatorEvent(data,{senderId:"buyer",conversationId:"chat",text:code,timestamp},120,121,answer,vi.fn(),endpoint);
+  expect(invite(105)).toBe(false);
+  expect(invite(110)).toBe(false);
+  expect(answer).not.toHaveBeenCalled();
+  expect(invite(111)).toBe(true);
+  expect(cashierView(data,122)).toMatchObject({...initial,challenge:true});
+  expect(cashierView(data,300100).invitation).toBeUndefined();
+  cashier(data,{action:"cashierInvite",consent:true},300101);
+  expect(cashierView(data,300102).invitation).not.toBe(initial.invitation);
+});
+it("shows a completed order that has never been printed without sending contact details",async()=>{
+  const s={slot:"main",thread:"first",phase:"active",orders:[{...order,phase:"done",sender:"private"},{...order,id:"DH002",phase:"cancelled"}]};
+  const r=await businessRequest({command:async()=>Response.json(s)},{version:1,slot:s.slot,thread:s.thread,action:"details"});
+  const view=await r.json();
+  expect(view.orders.map(x=>x.id)).toEqual(["DH001"]);
+  expect(JSON.stringify(view)).not.toContain("private");
+});
+it("bounds paginated retail requests by the shared deadline rather than extending it every page",async()=>{
+  vi.useFakeTimers();
+  let calls=0;
+  const rows=Array.from({length:100},()=>({variants:[]}));
+  await expect(retailApi({provider:"sapo",key:"demo",secret:"fixture",store:"test"},async()=>{
+    calls++;
+    vi.setSystemTime(Date.now()+10000);
+    return Response.json({products:rows});
+  })).rejects.toThrow("provider_unavailable");
+  expect(calls).toBe(5);
+});
+it("rejects a delayed pairing command even after the buyer opts back in to orders",()=>{
+  const data=start(),endpoint="ep";
+  const {code}=cashier(data,{action:"cashierInvite",consent:true},100);
+  const customer=JSON.stringify(["buyer","chat"]);
+  const store={favorites:{forget:vi.fn()},inbox:{forget:vi.fn()},scrubSuggestions:vi.fn(),cancelCustomer:vi.fn(),save:vi.fn(),cancelPending:vi.fn()};
+  const e=(text,timestamp)=>({text,timestamp,senderId:"buyer",conversationId:"chat"});
+  const stop=e("Stop bot",110);
+  const resume=e("Đồng ý cho bot xử lý đơn: 1 cháo",120);
+  expect(admitCustomer(store,{data,endpoint},stop,customer,"stop bot",111,false,111)).toBe(false);
+  expect(admitCustomer(store,{data,endpoint},resume,customer,"dong y cho bot xu ly don: 1 chao",121,true,121)).toBe("1 cháo");
+  const answer=vi.fn();
+  expect(operatorEvent(data,e(code,105),130,130,answer,vi.fn(),endpoint)).toBe(false);
+  expect(answer).not.toHaveBeenCalled();
+  expect(operatorEvent(data,e(code,132),133,134,answer,vi.fn(),endpoint)).toBe(true);
+  expect(answer).toHaveBeenCalledOnce();
+});

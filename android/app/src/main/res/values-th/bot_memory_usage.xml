@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">การใช้หน่วยความจำ</string>
+    <string name="bot_memory_usage_show">แสดงการใช้หน่วยความจำ</string>
+    <string name="bot_memory_usage_refresh">รีเฟรช</string>
+    <string name="bot_memory_usage_error">ไม่สามารถโหลดการใช้หน่วยความจำได้</string>
+    <string name="bot_memory_usage_read_only">แสดงเฉพาะตัวเลขการใช้งาน ใช้คอมพิวเตอร์เพื่ออ่านหรือแก้ไขหน่วยความจำ</string>
+    <string name="bot_memory_usage_stored_lines">จำนวนบรรทัดที่บันทึก</string>
+    <string name="bot_memory_usage_loaded_lines">จำนวนบรรทัดที่โหลด</string>
+    <string name="bot_memory_usage_line_limit">ขีดจำกัดบรรทัด</string>
+    <string name="bot_memory_usage_stored_size">ขนาดที่บันทึก</string>
+    <string name="bot_memory_usage_loaded_size">ขนาดที่โหลด</string>
+    <string name="bot_memory_usage_size_limit">ขีดจำกัดขนาด</string>
+    <string name="bot_memory_usage_truncated">หน่วยความจำบางส่วนไม่ได้โหลดในทุกครั้ง</string>
+</resources>

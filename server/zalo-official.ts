@@ -38,7 +38,7 @@ export function normalizedOfficialText(accountId: string, payload: unknown): Zal
   };
 }
 
-type Method = "getMe" | "getWebhookInfo" | "getUpdates" | "setWebhook" | "testWebhook";
+type Method = "getMe" | "getWebhookInfo" | "getUpdates" | "setWebhook" | "testWebhook" | "deleteWebhook";
 type Failure = "disabled" | "configuration" | "identity-mismatch" | "webhook-not-found" | "unverified-webhook" | "webhook-configured" |
   "network" | "timeout" | "cancelled" | "protocol" | "authentication" | "access-denied" | "rate-limited" | "poll-in-progress" | "receipt-unknown";
 
@@ -174,6 +174,10 @@ export function createZaloOfficialWebhookClient(accountId: string, token: string
       return z.object({ url: z.literal(url), verification: z.object({ url: z.literal(url), ok: z.literal(true) }) })
         .safeParse(result).success;
     },
+    async remove() {
+      const result = await client.call("deleteWebhook");
+      return result === true || z.object({ url:z.literal("") }).safeParse(result).success;
+    },
     async test(url: string) {
       const result = await client.call("testWebhook");
       return z.object({ url: z.literal(url), ok: z.literal(true) }).safeParse(result).success;
@@ -181,17 +185,25 @@ export function createZaloOfficialWebhookClient(accountId: string, token: string
   };
 }
 
-export async function sendZaloPrivateText(token: string, chatId: string, text: string, signal: AbortSignal, request: typeof fetch = fetch) {
+export async function sendZaloPrivateText(token: string, chatId: string, text: string, signal: AbortSignal, request: typeof fetch = fetch, photo?: Blob) {
   requireEnabled();
-  if (!/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/.test(token) || !id.safeParse(chatId).success || !text.length || text.length > 2000) {
+  if (!/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/.test(token) || !id.safeParse(chatId).success || !text.length || text.length > 2000 ||
+      (photo && (photo.type !== "image/png" || !photo.size || photo.size > 32768))) {
     throw new ZaloOfficialError("configuration");
   }
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
   deadline.throwIfAborted();
   try {
-    const response = await request(`https://bot-api.zaloplatforms.com/bot${token}/sendMessage`, {
-      method: "POST", redirect: "error", signal: deadline, headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
+    const form = photo ? new FormData() : undefined;
+    if (photo && form) {
+      form.append("chat_id", chatId);
+      form.append("caption", text);
+      form.append("photo", photo, "VietQR.png");
+    }
+    const method = form ? "sendPhoto" : "sendMessage";
+    const response = await request(`https://bot-api.zaloplatforms.com/bot${token}/${method}`, {
+      method: "POST", redirect: "error", signal: deadline,
+      ...(form ? { body: form } : { headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text }) }),
     });
     if (response.status !== 200) { await response.body?.cancel(); throw new Error(); }
     const payload = await readZaloOfficialEnvelope(response, deadline);
@@ -204,7 +216,7 @@ export async function sendZaloPrivateText(token: string, chatId: string, text: s
 export const probeZaloOfficialToken = (token: string, signal?: AbortSignal, request: typeof fetch = fetch) =>
   officialClient(token, request).probe(undefined, signal);
 
-export function createZaloOfficialReader(accountId: string, token: string, request: typeof fetch = fetch) {
+export function createZaloOfficialReader(accountId: string, token: string, request: typeof fetch = fetch, onDispatch?: () => void) {
   if (!id.safeParse(accountId).success) throw new ZaloOfficialError("configuration");
   const client = officialClient(token, request, false, true);
   const probe = (signal?: AbortSignal) => client.probe(accountId, signal);
@@ -236,6 +248,7 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
         if (!isCurrent() || options.signal?.aborted) return "revoked";
         if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("poll-in-progress");
         let payload: unknown;
+        onDispatch?.();
         try { payload = await client.call("getUpdates", options.signal); }
         catch (error) {
           if (error instanceof ZaloOfficialError && ["network", "timeout", "cancelled"].includes(error.code)) throw new ZaloOfficialError("receipt-unknown");

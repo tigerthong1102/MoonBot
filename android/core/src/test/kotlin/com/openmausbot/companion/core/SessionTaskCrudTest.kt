@@ -130,6 +130,18 @@ class SessionTaskCrudTest {
         ).also { it.awaitRestored() }
     }
 
+    @Test
+    fun shopReadOnlyFollowsOnlyTheSelectedTask() {
+        val original = bot("ken", "chat", "chat", "shop")
+        val ken = original.copy(tasks = original.tasks.orEmpty().map {
+            if (it.threadId == "shop") it.copy(shopReadOnly = true) else it
+        })
+        assertEquals(false, Chat.BotChat(ken).shopReadOnly)
+        val shop = requireNotNull(ken.forTask("shop"))
+        assertEquals(true, Chat.BotChat(shop).shopReadOnly)
+        assertEquals(false, Chat.BotChat(requireNotNull(shop.forTask("chat"))).shopReadOnly)
+    }
+
     private fun bot(id: String, active: String, vararg tasks: String): Bot = Bot(
         id = id,
         threadId = active,

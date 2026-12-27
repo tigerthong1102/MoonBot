@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Użycie pamięci</string>
+    <string name="bot_memory_usage_show">Pokaż użycie pamięci</string>
+    <string name="bot_memory_usage_refresh">Odśwież</string>
+    <string name="bot_memory_usage_error">Nie udało się wczytać informacji o użyciu pamięci.</string>
+    <string name="bot_memory_usage_read_only">Tylko dane o użyciu. Odczytuj lub zmieniaj pamięć na komputerze.</string>
+    <string name="bot_memory_usage_stored_lines">Zapisane wiersze</string>
+    <string name="bot_memory_usage_loaded_lines">Wczytane wiersze</string>
+    <string name="bot_memory_usage_line_limit">Limit wierszy</string>
+    <string name="bot_memory_usage_stored_size">Zapisany rozmiar</string>
+    <string name="bot_memory_usage_loaded_size">Wczytany rozmiar</string>
+    <string name="bot_memory_usage_size_limit">Limit rozmiaru</string>
+    <string name="bot_memory_usage_truncated">Część pamięci nie jest wczytywana w każdej turze.</string>
+</resources>

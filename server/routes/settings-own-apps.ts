@@ -11,7 +11,7 @@ type Answer = { status: number; body: unknown };
 export type SettingsAppState = ConnectorServiceState & { own?: true };
 
 export interface SettingsAppsDeps extends Omit<OwnAppDeps, "composio"> {
-  composio: Pick<typeof Composio, "authorizeService" | "connectedServices" | "removeService">;
+  composio: Pick<typeof Composio, "authorizeService" | "connectedServices" | "removeService" | "removeAccount">;
 }
 
 const NOT_CONNECTED: ConnectorServiceState = { connected: false, pending: false, status: "", accounts: [] };
@@ -47,16 +47,20 @@ export function createSettingsApps(deps: SettingsAppsDeps) {
       return { services, ownApps: true };
     },
 
-    /** Disconnecting an app or one of its accounts: their own connection of it goes whole, or null where it is the team's. */
-    async remove(auth: RequestAuth, slug: string): Promise<Answer | null> {
+    /** Only the service endpoint can remove a whole app. An account action must preserve sibling accounts. */
+    async remove(auth: RequestAuth, slug: string, accountId?: string): Promise<Answer | null> {
       const who = own(auth);
       if (!who || !personal(slug)) return null;
       const access = deps.host.people.appsAccess(who.person);
       if (access) {
         const [asThem, installation] = deps.host.via(access);
+        if (accountId !== undefined) {
+          const body = await deps.composio.removeAccount(asThem, canonicalToolkitSlug(slug), accountId, installation);
+          return { status: 200, body };
+        }
         await deps.composio.removeService(asThem, canonicalToolkitSlug(slug), installation);
       }
-      return { status: 200, body: { ok: true } };
+      return { status: 200, body: accountId === undefined ? { ok: true } : { removed: 0 } };
     },
   };
 }

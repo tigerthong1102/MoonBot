@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Calendario delle attività pianificate</string>
+    <string name="routine_calendar_timezone">Fuso orario del dispositivo all’apertura</string>
+    <string name="routine_calendar_explanation">Sono mostrati solo i registri delle esecuzioni reali e la prossima esecuzione comunicata dall’host. Le ricorrenze successive non vengono previste.</string>
+    <string name="routine_calendar_refresh">Aggiorna il calendario</string>
+    <string name="routine_calendar_unavailable">Calendario non disponibile. Collegati all’area di lavoro associata e aggiorna.</string>
+    <string name="routine_calendar_snapshot">Istantanea letta il</string>
+    <string name="routine_calendar_truncated">Alcuni record del calendario non sono visualizzati.</string>
+    <string name="routine_calendar_empty">Nessun elemento comunicato</string>
+    <string name="routine_calendar_reported_next">Prossima esecuzione comunicata</string>
+    <string name="routine_calendar_manual">Registro di esecuzione manuale</string>
+    <string name="routine_calendar_receipt">Registro di esecuzione</string>
+    <string name="routine_calendar_view">Vista pianificazione</string>
+    <string name="routine_calendar_week">Settimana</string>
+    <string name="routine_calendar_day">Giorno</string>
+    <string name="routine_calendar_previous">Date precedenti</string>
+    <string name="routine_calendar_next">Date successive</string>
+    <string name="routine_calendar_today">Oggi</string>
+    <string name="routine_calendar_queued">In coda</string>
+    <string name="routine_calendar_unknown">Stato sconosciuto</string>
+</resources>

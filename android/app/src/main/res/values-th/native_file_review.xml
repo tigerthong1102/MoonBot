@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">แสดงความคิดเห็นในไฟล์</string>
+    <string name="native_file_review_select">เลือกข้อความในไฟล์ต้นฉบับ แล้วเขียนความคิดเห็น</string>
+    <string name="native_file_review_note">ความคิดเห็นของคุณ</string>
+    <string name="native_file_review_send">ส่งความคิดเห็นให้ AI</string>
+    <string name="native_file_review_retry">ลองส่งความคิดเห็นเดิมอีกครั้ง</string>
+    <string name="native_file_review_unknown">ยังไม่ยืนยันการส่งความคิดเห็น ตรวจสอบการสนทนาก่อนลองอีกครั้ง</string>
+    <string name="native_file_review_unavailable">ไม่สามารถแสดงความคิดเห็นในไฟล์นี้ได้ เปิดไฟล์ Markdown หรือไฟล์ข้อความจากลิงก์บนคอมพิวเตอร์ที่อัปเดตแล้ว</string>
+    <string name="native_file_review_scope_changed">การเชื่อมต่อเปลี่ยนไป ตรวจสอบการสนทนาต้นฉบับก่อนลองอีกครั้ง</string>
+    <string name="native_file_review_queued">รายการในคิว</string>
+    <string name="native_file_review_privacy">อนุญาตการแชร์กับ AI ในความเป็นส่วนตัวก่อน</string>
+</resources>

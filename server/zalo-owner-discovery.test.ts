@@ -73,3 +73,25 @@ it("discards a login response that arrives after cancellation", async () => {
   expect(await waiting).toEqual({ state: "unavailable" });
   expect(f.token(started.id, "bot-1")).toBeUndefined();
 });
+
+it("expires token sessions, clears them on shutdown and keeps a reflected secret out of the candidate", async () => {
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
+  const token = "123:secret", signal = new AbortController().signal;
+  let now = 1000;
+  const discovery = createZaloOwnerDiscovery({ now: () => now, allowed: () => true, request: async input =>
+    Response.json({ ok: true, result: String(input).endsWith("/getMe") ? { id: "123", account_name: token } : { url: "" } }) });
+  expect(await discovery.connect("not-a-token", signal)).toEqual({ state: "invalid-token" });
+  for (const operation of ["expire", "shutdown"]) {
+    const result = await discovery.connect(token, signal);
+    if (result.state !== "candidate") throw Error("missing candidate");
+    expect(JSON.stringify(result)).not.toContain(token);
+    expect(discovery.token(result.id, "123")).toBeUndefined();
+    discovery.approve(result.id, "123");
+    const lifetime = discovery.signal(result.id, "123");
+    expect(lifetime?.aborted).toBe(false);
+    if (operation === "expire") now = result.expires;
+    else discovery.shutdown();
+    expect(discovery.token(result.id, "123")).toBeUndefined();
+    expect(lifetime?.aborted).toBe(true);
+  }
+});

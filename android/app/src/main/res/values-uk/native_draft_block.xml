@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Чернетка</string>
+    <string name="draft_block_edited">Змінено</string>
+    <string name="draft_block_use">Вставити в повідомлення</string>
+    <string name="draft_block_save_failed">Не вдалося зберегти чернетку.</string>
+</resources>

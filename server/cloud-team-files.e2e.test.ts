@@ -86,6 +86,29 @@ afterAll(async () => {
   await fx?.close();
 });
 
+it.runIf(posix)("a read-only team inventory needs a signed actor and rejects another workspace or traversal", async () => {
+  const name = "inventory-fixture";
+  expect((await team.as(olive, "POST", "/api/team-files/folder", { path: name })).status).toBe(201);
+  try {
+    expect((await upload(olive, name, "fixture.txt", "synthetic")).status).toBe(201);
+    for (const actor of [olive,mira,ben]) {
+      const result = await team.as(actor, "GET", `/api/team-files?path=${name}`);
+      expect(result.status).toBe(200);
+      expect(result.body.path).toBe(name);
+      expect(result.body.entries.map((entry: {name:string;path:string;kind:string;size:number}) => ({name:entry.name,path:entry.path,kind:entry.kind,size:entry.size}))).toEqual([{name:"fixture.txt",path:`${name}/fixture.txt`,kind:"file",size:9}]);
+    }
+    const unsigned = await fetch(`${team.base}/api/team-files?path=${name}`, { headers: fx.edge });
+    expect([401,403]).toContain(unsigned.status);
+    expect(await unsigned.json()).not.toHaveProperty("entries");
+    const invalid = await team.as("omb_sess_invalid-inventory-fixture", "GET", `/api/team-files?path=${name}`);
+    expect([401,403]).toContain(invalid.status);
+    expect(invalid.body).not.toHaveProperty("entries");
+    expect(invalid.body).not.toHaveProperty("path");
+    expect((await team.as(mira, "GET", "/api/team-files?path=..%2F")).status).toBe(400);
+    expect((await fx.onCloud("GET", "/api/team-files")).status).toBe(404);
+  } finally { await team.as(olive, "POST", "/api/team-files/delete", { path: `${name}/fixture.txt` }); expect((await team.as(olive, "POST", "/api/team-files/delete", { path: name })).status).toBe(200); }
+}, hostTimeout(60_000));
+
 it.runIf(posix)("a member uploads and makes folders, and every teammate sees who did", async () => {
   expect((await team.as(mira, "POST", "/api/team-files/folder", { path: "payroll" })).status).toBe(201);
   const uploaded = await upload(mira, "", "handbook.md", "# Handbook\nBe kind.\n");

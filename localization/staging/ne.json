@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "आफ्नो AI टोली बनाउनुहोस्",
     "native.accountChat.deviceLogin": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "यो डिभाइस कुन विश्वसनीय कम्प्युटरसँग जोड्ने, तपाईं आफैँ छान्नुहुन्छ।",
     "ios_account_intro": "यहाँ च्याट गर्न आफ्नो इमेल प्रयोग गरी साइन इन गर्नुहोस्। पछि कम्प्युटरसँग जोडिन सक्नुहुन्छ।",
     "ios_account_other": "अर्को खातामा साइन इन गर्नुहोस्",
-    "ios_account_sign_in": "आफ्नो खातामा साइन इन गर्नुहोस्"
+    "ios_account_sign_in": "आफ्नो खातामा साइन इन गर्नुहोस्",
+    "mobile_connect_title": "एप वा प्लगइन जडान गर्नुहोस्",
+    "mobile_connect_app_id": "एप ID",
+    "mobile_connect_company_code": "कम्पनीको कोड",
+    "mobile_connect_access_code": "जडान कोड",
+    "mobile_connect_test": "जडान जाँच गर्नुहोस्",
+    "mobile_connect_disclosure": "पहुँच पुष्टि गर्न मात्र यी कोडहरू एक पटक MISA मा पठाउनुहोस्। कुनै पनि कोड वा टोकन सुरक्षित गरिँदैन।",
+    "mobile_connect_verified": "पहुँच पुष्टि भयो। केही पनि सुरक्षित गरिएन।",
+    "mobile_connect_failed": "पहुँच पुष्टि गर्न सकिएन। कोडहरू जाँच गरेर फेरि प्रयास गर्नुहोस्।",
+    "mobile_connect_productivity": "उत्पादकता",
+    "mobile_connect_developer_tools": "डेभलपरका उपकरणहरू",
+    "mobile_connect_communication": "सञ्चार",
+    "mobile_connect_files": "फाइलहरू",
+    "mobile_connect_sales_and_crm": "बिक्री र CRM",
+    "mobile_connect_design": "डिजाइन",
+    "mobile_connect_social": "सामाजिक सञ्जाल",
+    "mobile_connect_marketing": "बजारीकरण",
+    "mobile_connect_analytics": "तथ्याङ्क विश्लेषण",
+    "mobile_connect_automation": "स्वचालन",
+    "mobile_connect_other_apps": "अन्य एपहरू",
+    "mobile_connect_finance": "वित्त",
+    "mobile_connect_computer_only": "कम्प्युटरमा मात्र",
+    "mobile_connect_needs_pairing": "जोडी बनाउनुपर्छ",
+    "mobile_connect_not_connected": "जडान भएको छैन",
+    "mobile_connect_connect_to_your_computer": "आफ्नो कम्प्युटरसँग जडान गर्नुहोस्",
+    "mobile_connect_paste_hint": "देखाइएको क्रममा प्रत्येक लाइनमा एउटा कोड हुने गरी तीनवटै कोड एकैपटक पेस्ट गर्नुहोस्।",
+    "mobile_connect_paste_error": "प्रत्येक लाइनमा एउटा कोड हुने गरी तीनवटै कोड कपी गर्नुभएको छ कि छैन जाँच गर्नुहोस्।",
+    "mobile_connect_help": "मैले कोडहरू कहाँ पाउन सक्छु?"
   }
 }

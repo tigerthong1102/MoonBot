@@ -79,7 +79,7 @@ export interface CliOptions {
   sentinel?: boolean;
   email?: string;
   /** `browser install [--with-deps]` */
-  browserAction?: "install" | "status";
+  browserAction?: "install" | "status" | "annotations";
   /** `fleet init|create|list|users|suspend|resume|delete|upgrade|agent` */
   fleetAction?: FleetInput["action"] | "agent";
   operator?: string;
@@ -171,6 +171,10 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       } else if (options.command === "access" && arg === "--chat-only") options.chatOnly = true;
       else if (options.command === "service" && !options.serviceAction && (arg === "install" || arg === "uninstall")) options.serviceAction = arg;
       else if (options.command === "service" && arg === "--sentinel") options.sentinel = true;
+      else if (options.command === "browser" && arg === "tab" && rest[i + 1] === "annotations" && rest.length === 2) {
+        options.browserAction = "annotations";
+        i++;
+      }
       else if (options.command === "browser" && (arg === "install" || arg === "status")) options.browserAction = arg;
       else if (options.command === "browser" && arg === "--with-deps") options.withDeps = true;
       else if (options.command === "fleet" && !options.fleetAction && ["init", "create", "list", "users", "suspend", "resume", "delete", "upgrade", "agent"].includes(arg)) options.fleetAction = arg as FleetInput["action"] | "agent";
@@ -552,6 +556,9 @@ export async function runLogout(options: CliOptions, io: CliIo = defaultIo()): P
 }
 
 export async function runBrowser(options: CliOptions, io: CliIo = defaultIo()): Promise<number> {
+  if (options.browserAction === "annotations") {
+    return (await import("./browser-annotations-cli.ts")).readAnnotations(io, process.stdin);
+  }
   const { browserEngineStatus, describeBrowserEngine, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } = await import("./browser-engine.ts");
   const status = browserEngineStatus({ dataDir: options.dataDir });
   if (options.browserAction === "status") {

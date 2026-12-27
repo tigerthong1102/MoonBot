@@ -178,6 +178,7 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     val environment = LocalCompanion.current
     val context = LocalContext.current
     val language = LocalConfiguration.current.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+    val skin = AppearanceChoice.inboxSkin(appearanceDarkTheme())
     val controller = remember(origin) {
         InboxWebView(origin, environment.dictation) { callback -> environment.mic.ensure(callback) }
     }
@@ -215,13 +216,14 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
-                    controller.open(context, language, reading, { picker.launch(arrayOf("*/*")) }) { download ->
+                    controller.open(context, language, reading, skin, { picker.launch(arrayOf("*/*")) }) { download ->
                         if (pendingDownload == null) {
                             pendingDownload = download
                             downloadPicker.launch(download.name)
                         }
                     }
                 },
+                update = { controller.setSkin(skin) },
             )
         }
     }
@@ -244,8 +246,25 @@ private class InboxWebView(
 
     private fun trusted(url: String?): Boolean = url != null && origin.matchesInbox(Uri.parse(url))
 
-    fun open(context: Context, language: String, reading: ReadingPreferences?, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
+    private var skin: String? = null
+
+    fun setSkin(value: String) {
+        if (skin == value || value !in setOf("daylight", "midnight")) return
+        skin = value
+        applySkin()
+    }
+
+    private fun applySkin() {
+        val view = page ?: return
+        if (!trusted(view.url)) return
+        val script = if (skin == "midnight") "document.documentElement.dataset.skin='midnight'"
+            else "document.documentElement.dataset.skin='daylight'"
+        view.evaluateJavascript(script, null)
+    }
+
+    fun open(context: Context, language: String, reading: ReadingPreferences?, initialSkin: String, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
         page = this
+        setSkin(initialSkin)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowContentAccess = false
@@ -261,6 +280,7 @@ private class InboxWebView(
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!trusted(url) || !trusted(view.url)) return
+                applySkin()
                 channel?.close()
                 val ports = view.createWebMessageChannel()
                 channel = ports[0]
@@ -306,7 +326,7 @@ private class InboxWebView(
             download(InboxDownload(url, URLUtil.guessFileName(url, disposition, mime)))
         }
         if (!reading?.paper.isNullOrEmpty()) setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
+        loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).appendQueryParameter("skin", initialSkin).build().toString())
     }
 
     // Pull only after Android's system picker has returned a destination.

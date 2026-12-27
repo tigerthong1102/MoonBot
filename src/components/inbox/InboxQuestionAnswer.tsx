@@ -26,7 +26,8 @@ export function questionResponse(row: InboxRow, question: AskQuestion, picked: r
 
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
+export function InboxQuestionAnswer({ row, question, asker, onAnswer, inline }: {
+  inline?: boolean;
   row: InboxRow;
   question: AskQuestion;
   asker?: Asker;
@@ -53,6 +54,7 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
   };
 
   useEffect(() => {
+    if (inline) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || editable(event.target)) return;
       const index = Number(event.key) - 1;
@@ -91,7 +93,7 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
                     )}
                     {option.description && <span className="mt-0.5 block text-[12px] leading-[18px] text-ink-secondary">{option.description}</span>}
                   </span>
-                  {index < KEYED_CHOICES && <span aria-hidden="true" className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{index + 1}</span>}
+                  {!inline && index < KEYED_CHOICES && <span aria-hidden="true" className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{index + 1}</span>}
                 </button>
               );
             })}

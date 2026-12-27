@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till.",
     "ios_account_intro": "Logga in med din e-postadress för att chatta här. Du kan ansluta till en dator senare.",
     "ios_account_other": "Logga in på ett annat konto",
-    "ios_account_sign_in": "Logga in på ditt konto"
+    "ios_account_sign_in": "Logga in på ditt konto",
+    "mobile_connect_title": "Anslut en app eller ett tillägg",
+    "mobile_connect_app_id": "App-ID",
+    "mobile_connect_company_code": "Företagskod",
+    "mobile_connect_access_code": "Anslutningskod",
+    "mobile_connect_test": "Testa anslutningen",
+    "mobile_connect_disclosure": "Koderna skickas till MISA en enda gång, enbart för att verifiera din åtkomst. Inga koder eller token sparas.",
+    "mobile_connect_verified": "Åtkomsten har verifierats. Inget sparades.",
+    "mobile_connect_failed": "Det gick inte att verifiera din åtkomst. Kontrollera koderna och försök igen.",
+    "mobile_connect_productivity": "Produktivitet",
+    "mobile_connect_developer_tools": "Utvecklarverktyg",
+    "mobile_connect_communication": "Kommunikation",
+    "mobile_connect_files": "Filer",
+    "mobile_connect_sales_and_crm": "Försäljning och CRM",
+    "mobile_connect_design": "Design",
+    "mobile_connect_social": "Sociala medier",
+    "mobile_connect_marketing": "Marknadsföring",
+    "mobile_connect_analytics": "Analys",
+    "mobile_connect_automation": "Automatisering",
+    "mobile_connect_other_apps": "Andra appar",
+    "mobile_connect_finance": "Ekonomi",
+    "mobile_connect_computer_only": "Endast på dator",
+    "mobile_connect_needs_pairing": "Behöver parkopplas",
+    "mobile_connect_not_connected": "Inte ansluten",
+    "mobile_connect_connect_to_your_computer": "Anslut till din dator",
+    "mobile_connect_paste_hint": "Klistra in alla tre koderna samtidigt i den ordning de visas, en per rad.",
+    "mobile_connect_paste_error": "Kontrollera att du har kopierat alla tre koderna, en per rad.",
+    "mobile_connect_help": "Var hittar jag koderna?"
   }
 }

@@ -238,6 +238,8 @@ export interface RoomUpdateResponse {
 
 /** POST /api/bots/:id/tasks (201) and its fork, and PATCH /api/bots/:id/tasks/:threadId. */
 export interface TaskResponse {
+  /** Present only on a committed folder PATCH. Null is a confirmed unfile. */
+  folderMove?: { botId: string; threadId: string; projectId: string | null };
   bot: WireBot;
   task: WireTask;
 }

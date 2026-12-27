@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ngwaọrụ a na ya.",
     "ios_account_intro": "Jiri adreesị email gị banye ka ị kparịta ụka ebe a. Ị nwere ike ijikọ ngwaọrụ a na kọmputa ma e mechaa.",
     "ios_account_other": "Banye n’akaụntụ ọzọ",
-    "ios_account_sign_in": "Banye n’akaụntụ gị"
+    "ios_account_sign_in": "Banye n’akaụntụ gị",
+    "mobile_connect_title": "Jikọọ ngwa ma ọ bụ mgbakwunye",
+    "mobile_connect_app_id": "ID ngwa",
+    "mobile_connect_company_code": "Koodu ụlọ ọrụ",
+    "mobile_connect_access_code": "Koodu njikọ",
+    "mobile_connect_test": "Nwalee njikọ",
+    "mobile_connect_disclosure": "Anyị ga-ezigara MISA koodu ndị a otu ugboro naanị iji chọpụta ma ị nwere ikike ịbanye. Anyị anaghị echekwa koodu ma ọ bụ token ọ bụla.",
+    "mobile_connect_verified": "Anyị achọpụtala na ị nwere ikike ịbanye. Ọ dịghị ihe anyị chekwara.",
+    "mobile_connect_failed": "Anyị enweghị ike ịchọpụta ma ị nwere ikike ịbanye. Lelee koodu ndị ahụ ma nwaa ọzọ.",
+    "mobile_connect_productivity": "Ịrụ ọrụ nke ọma",
+    "mobile_connect_developer_tools": "Ngwa maka ndị na-emepụta sọftụwia",
+    "mobile_connect_communication": "Nkwurịta okwu",
+    "mobile_connect_files": "Faịlụ",
+    "mobile_connect_sales_and_crm": "Ịre ahịa na CRM",
+    "mobile_connect_design": "Nhazi",
+    "mobile_connect_social": "Netwọkụ mmekọrịta",
+    "mobile_connect_marketing": "Ịkwalite ahịa",
+    "mobile_connect_analytics": "Nyocha data",
+    "mobile_connect_automation": "Ịrụ ọrụ na-akpaghị aka",
+    "mobile_connect_other_apps": "Ngwa ndị ọzọ",
+    "mobile_connect_finance": "Ego na njikwa ya",
+    "mobile_connect_computer_only": "Naanị na kọmputa",
+    "mobile_connect_needs_pairing": "Ọ dị mkpa ijikọ ngwaọrụ abụọ ahụ",
+    "mobile_connect_not_connected": "Ejikọbeghị",
+    "mobile_connect_connect_to_your_computer": "Jikọọ na kọmputa gị",
+    "mobile_connect_paste_hint": "Tapawa koodu atọ ahụ niile n’otu oge n’usoro e gosiri, otu koodu n’ahịrị ọ bụla.",
+    "mobile_connect_paste_error": "Lelee ma ị̀ detuola koodu atọ ahụ niile, otu koodu n’ahịrị ọ bụla.",
+    "mobile_connect_help": "Ebee ka m ga-ahụ koodu ndị ahụ?"
   }
 }

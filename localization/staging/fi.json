@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Valitset itse, mihin luotettavaan tietokoneeseen tämä laite yhdistetään.",
     "ios_account_intro": "Kirjaudu sähköpostiosoitteellasi, niin voit keskustella täällä. Voit yhdistää tietokoneeseen myöhemmin.",
     "ios_account_other": "Kirjaudu toiselle tilille",
-    "ios_account_sign_in": "Kirjaudu tilillesi"
+    "ios_account_sign_in": "Kirjaudu tilillesi",
+    "mobile_connect_title": "Yhdistä sovellus tai lisäosa",
+    "mobile_connect_app_id": "Sovellustunnus",
+    "mobile_connect_company_code": "Yrityskoodi",
+    "mobile_connect_access_code": "Yhteyskoodi",
+    "mobile_connect_test": "Testaa yhteys",
+    "mobile_connect_disclosure": "Koodit lähetetään MISA-palveluun kerran vain käyttöoikeuden tarkistamista varten. Koodeja tai pääsytunnisteita ei tallenneta.",
+    "mobile_connect_verified": "Käyttöoikeus vahvistettu. Mitään ei tallennettu.",
+    "mobile_connect_failed": "Käyttöoikeutta ei voitu vahvistaa. Tarkista koodit ja yritä uudelleen.",
+    "mobile_connect_productivity": "Tuottavuus",
+    "mobile_connect_developer_tools": "Kehittäjätyökalut",
+    "mobile_connect_communication": "Viestintä",
+    "mobile_connect_files": "Tiedostot",
+    "mobile_connect_sales_and_crm": "Myynti ja CRM",
+    "mobile_connect_design": "Suunnittelu",
+    "mobile_connect_social": "Sosiaalinen media",
+    "mobile_connect_marketing": "Markkinointi",
+    "mobile_connect_analytics": "Analytiikka",
+    "mobile_connect_automation": "Automaatio",
+    "mobile_connect_other_apps": "Muut sovellukset",
+    "mobile_connect_finance": "Talous",
+    "mobile_connect_computer_only": "Vain tietokoneella",
+    "mobile_connect_needs_pairing": "Laitepari on muodostettava",
+    "mobile_connect_not_connected": "Ei yhdistetty",
+    "mobile_connect_connect_to_your_computer": "Yhdistä tietokoneeseesi",
+    "mobile_connect_paste_hint": "Liitä kaikki kolme koodia kerralla näytetyssä järjestyksessä, kukin omalle rivilleen.",
+    "mobile_connect_paste_error": "Tarkista, että kopioit kaikki kolme koodia ja että jokainen on omalla rivillään.",
+    "mobile_connect_help": "Mistä löydän koodit?"
   }
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_memory_usage_title">Mức sử dụng bộ nhớ</string>
+    <string name="bot_memory_usage_show">Xem mức sử dụng bộ nhớ</string>
+    <string name="bot_memory_usage_refresh">Làm mới</string>
+    <string name="bot_memory_usage_error">Không thể tải mức sử dụng bộ nhớ.</string>
+    <string name="bot_memory_usage_read_only">Chỉ hiển thị số liệu sử dụng. Dùng máy tính để đọc hoặc thay đổi bộ nhớ.</string>
+    <string name="bot_memory_usage_stored_lines">Số dòng đã lưu</string>
+    <string name="bot_memory_usage_loaded_lines">Số dòng đã tải</string>
+    <string name="bot_memory_usage_line_limit">Giới hạn số dòng</string>
+    <string name="bot_memory_usage_stored_size">Dung lượng đã lưu</string>
+    <string name="bot_memory_usage_loaded_size">Dung lượng đã tải</string>
+    <string name="bot_memory_usage_size_limit">Giới hạn dung lượng</string>
+    <string name="bot_memory_usage_truncated">Một phần bộ nhớ không được tải trong mỗi lượt.</string>
+</resources>

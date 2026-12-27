@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 import { getDraftAttachments, restoreComposerDraft } from "@/lib/drafts";
-import { addBrowserPick, browserPicksFor, removeBrowserPick } from "@/lib/browser-picks";
+import { addBrowserPicks, addBrowserPick, browserPicksFor, removeBrowserPick } from "@/lib/browser-picks";
 import { newChatThreadId } from "@/state/new-chat";
 import { givePick } from "./browser/annotation-target";
 
@@ -66,6 +66,28 @@ describe("a browser pick and its picture", () => {
     flushSync(() => container.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
     return dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "send");
   };
+
+  it("settles only when the composer receives acceptance and removes note attachments with the chip", () => {
+    const receipt = vi.fn();
+    const attach = () => addBrowserPicks(bot.threadId, [{ kind: "browser", what: "area", pageUrl: "https://example.test",
+      title: "", viewport: {width: 800,height: 600}, rect: {x:0,y:0,width:30,height:40}, references: ["extra.png"] }],receipt);
+    attach();
+    restoreComposerDraft(draftId, { text:"draft", attachments:[picture,{...picture,name:"extra.png",path:"/tmp/extra.png",id:"extra"}] });
+    flushSync(() => root.render(createElement(Composer, { bot })));
+    const remove = container.querySelectorAll<HTMLButtonElement>('[data-browser-pick-chip="area"] button');
+    flushSync(() => remove[remove.length-1]!.click());
+    expect(getDraftAttachments(localStorage,draftId).map(a => a.id)).toEqual([picture.id]);
+    expect(receipt).toHaveBeenCalledWith(0,false);
+    receipt.mockClear();
+    attach();
+    const sent = sendWith("check these");
+    expect(sent.pointed).toHaveLength(2);
+    expect(receipt).not.toHaveBeenCalled();
+    sent.onAccepted();
+    sent.onAccepted();
+    expect(receipt).toHaveBeenCalledTimes(1);
+    expect(receipt).toHaveBeenCalledWith(0,true);
+  });
 
   it("go together in a chat send", () => {
     const sent = sendWith("fix this");

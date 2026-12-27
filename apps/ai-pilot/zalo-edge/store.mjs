@@ -120,7 +120,7 @@ export function storeFor(ctx,env,provider,tenant){
     const alarm=await storage.getAlarm();
     if(alarm===null||alarm>next)await storage.setAlarm(next);
   }
-  async function hook(req,path,endpoint){
+  async function hook(req,path,endpoint,receivedAt){
     const token=req.headers.get("x-bot-api-secret-token");
     const row=byEndpoint.get(owner,endpoint);
     if(row?.endpoint!==endpoint||!token||!same(row.secret,Buffer.from(digest(token),"hex")))deny();
@@ -155,7 +155,7 @@ export function storeFor(ctx,env,provider,tenant){
     }
     await schedule();
     const body=Buffer.from(JSON.stringify(payload));
-    const request={method:"POST",url:path,headers:{"x-bot-api-secret-token":token,"content-type":"application/json"},
+    const request={receivedAt,method:"POST",url:path,headers:{"x-bot-api-secret-token":token,"content-type":"application/json"},
       async *[Symbol.asyncIterator](){yield body;}};
     let result;
     await channel.webhook(request,path,(status,data)=>{result=reply(status,data);});
@@ -189,11 +189,11 @@ export function storeFor(ctx,env,provider,tenant){
       try{return await execute(null,"admin",session,body);}
       catch(e){return e instanceof Fault?reply(e.status,{error:{code:e.message}}):reply(503,{error:{code:"unavailable"}});}
     },
-    async fetch(req){
+    async fetch(req,receivedAt=Date.now()){
       try{
         const path=new URL(req.url).pathname;
         const found=pathMatch.exec(path);
-        if(found)return await hook(req,path,found[1]);
+        if(found)return await hook(req,path,found[1],receivedAt);
         if(tenant)deny();
         return await execute(req,roleFor(req,env));
       }catch(e){

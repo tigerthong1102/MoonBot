@@ -24,13 +24,22 @@ export function pruneGrants(row,now) {
 }
 // Only private conversations pass the adapter. A prefilled order may include a
 // clear affirmative instruction. Ordinary order text by itself never counts.
-export function admitCustomer(store,row,e,customer,normalized,now) {
+export function admitCustomer(store,row,e,customer,normalized,now,sales) {
   const key=digest(JSON.stringify([row.endpoint,customer]));
   const grants=row.data.grants ??= {};
   const grant=grants[key]?.expires>now?grants[key]:undefined;
   const decision=normalized.replace(/[.!]+$/u,"");
   const prefilled=/^Đồng ý cho bot xử lý đơn[ \t]*:[ \t]*(.+)$/iu.exec(e.text.trim());
-  const accept=!!prefilled || (grant?.state==="asked" && ["dong y","toi dong y","i agree"].includes(decision));
+  // An inbox notice does not authorize permanent records or forwarding to a courier.
+  // Older grants made before the sales transition have no scope. Keep their inbox permission.
+  const start=row.data.authorization?.salesAt;
+  const coversSales=grant?.scope==="sales" || (grant && grant.scope===undefined &&
+    row.data.book.shop.automatic && (start===undefined || grant.at>start));
+  const needsUpgrade=sales && !coversSales;
+  const privacy="privacy-"+key.slice(0,16);
+  const pending=(grant?.state==="asked" && !needsUpgrade) || (needsUpgrade && grant?.salesAskedAt!==undefined);
+  const accept=!!prefilled || (pending && ["dong y","toi dong y","i agree"].includes(decision) &&
+    store.acknowledged(row,privacy,"customer",e.conversationId,e.timestamp));
   const refuse=withdrawsPermission(normalized);
   if(grant && e.timestamp<grant.eventTime)return false;
   if(!grant && Object.keys(grants).length>=5000)return false;
@@ -55,22 +64,29 @@ export function admitCustomer(store,row,e,customer,normalized,now) {
   }
   if(grant?.state==="stopped" && (!accept || e.timestamp<=grant.eventTime))return false;
   if(accept){
-    if(grant?.state!=="allowed")grants[key]={state:"allowed",at:now,eventTime:e.timestamp,expires:now+lifetime};
-    store.cancelPending(row,"privacy-"+key.slice(0,16));
+    const scope=prefilled || sales || coversSales?"sales":"inbox";
+    if(grant?.state!=="allowed" || (!coversSales && scope==="sales"))
+      grants[key]={state:"allowed",scope,at:now,eventTime:e.timestamp,expires:now+lifetime};
+    store.cancelPending(row,privacy);
     if(prefilled)return prefilled[1];
-    store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,decision==="i agree"?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,grants[key].expires);
+    store.enqueue(row,privacy,"customer",e.conversationId,decision==="i agree"?"Thank you. Please send your request now. You can send “Stop bot” at any time.":"Đã ghi nhận. Bạn gửi lại yêu cầu nhé. Có thể nhắn “Dừng bot” bất cứ lúc nào.",undefined,grants[key].expires);
     store.save(row);return false;
   }
-  if(grant?.state==="allowed")return e.text;
-  if(grant?.state==="asked" && now-grant.at<60000)return false;
-  grants[key]={state:"asked",at:now,eventTime:e.timestamp,expires:now+lifetime};
+  if(grant?.state==="allowed" && !needsUpgrade)return e.text;
+  if(pending && now-(grant.salesAskedAt??grant.at)<60000)return false;
+  if(grant?.state==="allowed"){
+    // Keep the original ticket and its expiry while waiting for the customer.
+    grant.salesAskedAt=now;
+    grant.eventTime=e.timestamp;
+  }else grants[key]={state:"asked",scope:sales?"sales":"inbox",at:now,eventTime:e.timestamp,expires:now+lifetime};
+  if(grant)store.cancelPending(row,privacy);
   const english=englishRequest(e.text);
   const shopNotice=english
     ?"The shop uses StartupBot for automated orders. Order and delivery details may be shared with its linked kitchen or courier. Chats and contacts expire after 7 days. Sales and payment records are kept long term. Never send passwords, codes or illegal content. Reply “I agree”, then send your request. Send “Stop bot” to withdraw."
     :notice;
-  const intro=row.data.book.shop.automatic?shopNotice:english
+  const intro=sales?shopNotice:english
     ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."
     :"Chào bạn, mình là Ken, trợ lý tự động. Mình có thể chuyển yêu cầu cho chủ tài khoản và lưu trao đổi tối đa 7 ngày. Nếu đồng ý, bạn nhắn “Đồng ý”, rồi gửi câu hỏi. Nhắn “Dừng bot” để rút lại. Đừng gửi mật khẩu hoặc mã xác minh.";
-  store.enqueue(row,"privacy-"+key.slice(0,16),"customer",e.conversationId,intro,undefined,grants[key].expires);
+  store.enqueue(row,privacy,"customer",e.conversationId,intro,undefined,grants[key].expires);
   store.save(row);return false;
 }

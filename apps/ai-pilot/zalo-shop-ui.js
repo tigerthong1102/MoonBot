@@ -372,7 +372,8 @@ export function installZaloShop({el,api,owner}) {
       };
       sendLimit(content,s,accept,{group,field,node},refresh);
       function approve(parent,prices){
-        const label=prices?tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"):tr("Đồng ý kết nối và nhận tin","Connect and receive messages");
+        const label=prices?tr("Đồng ý kết nối và tự nhận đơn","Connect and automate orders"):s.canPrepareSales?
+          tr("Kết nối và tự nhận đơn khi có giá","Connect and accept orders once prices are set"):tr("Đồng ý kết nối và nhận tin","Connect and receive messages");
         const el=button(parent,label,()=>request("activate",{...accept,
           ...(plan()?{providerPlan:true,acceptLimit:true}:{}),
           ...(prices?{shop:prices(),automation:true}:s.canPrepareSales?{whenPriced:true,automation:true}:{automation:false,inboxOnly:true})}),"primary");

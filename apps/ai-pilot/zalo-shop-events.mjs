@@ -45,7 +45,7 @@ export function shopEvents(store,clock,desk=false) {
     store.publish(row,prompt,[o.id+" · "+reason,o.total>0 && ["quote","kitchen","shipping","done"].includes(o.phase)?money(o.total):"",...messages].filter(Boolean).join("\n"));
     store.save(row);
   }
-  function inbound(row,e) {
+  function inbound(row,e,receivedAt=clock()) {
     const {roles,invitation,book}=row.data;
     const customer=route(e.senderId,e.conversationId);
     let text=normalizeOrderText(e.text);
@@ -71,10 +71,12 @@ export function shopEvents(store,clock,desk=false) {
     }
     if (Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
         (invitation?.candidate && matches(invitation.candidate,e))) return false;
-    const admitted=admitCustomer(store,row,e,customer,text,clock());
+    // Neither provider clock skew nor a delayed batch may turn a prior enquiry into an order.
+    const since=row.data.authorization?.salesAt;
+    const sales=book.shop.automatic && (since===undefined || (receivedAt>since && e.timestamp>since));
+    const admitted=admitCustomer(store,row,e,customer,text,clock(),sales);
     if(admitted===false)return true;
-    // Delivery can lag behind the owner's first saved catalog. Never price an earlier enquiry retroactively.
-    if(!book.shop.automatic || e.timestamp<row.data.authorization?.salesAt){
+    if(!sales){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);return true;
     }
     e={...e,text:admitted};

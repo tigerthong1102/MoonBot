@@ -245,3 +245,48 @@ it("keeps existing inbox-only grants until the owner approves sales and saves a 
   expect(bot.sent).toHaveLength(0);
   expect(f.generations).toHaveLength(0);
 });
+
+it("does not expand an inbox grant or a pending consent to order processing on the first price list",async()=>{
+  const {command,rawEvent,hook,bot,shop,f}=await open();
+  async function send(customer,text){
+    expect((await hook(rawEvent(customer,text))).status).toBe(200);
+  }
+  const last=id=>bot.sent.filter(m=>m.chat_id==="room-"+id).at(-1)?.text;
+  await send("old","Chào shop");
+  await vi.waitFor(()=>expect(last("old")).toContain("chuyển yêu cầu"));
+  await send("old","Đồng ý");
+  await send("old","Xin báo giá áo thun");
+  await send("pending","Hello");
+  await send("stopped","Dừng bot");
+  await vi.waitFor(()=>expect(last("pending")).toContain("7 days"));
+  const before=await command("sync");
+  expect(before.tickets).toHaveLength(1);
+  await command("startSales",{shop,consent:true,termsVersion,automation:true,authority:before.authority},before);
+  await f.reopen();
+  await send("old","2 cơm gà tự lấy");
+  await send("pending","I agree");
+  await send("stopped","2 cơm gà tự lấy");
+  await vi.waitFor(()=>expect(last("old")).toContain("Sổ hàng"));
+  expect(last("pending")).toContain("long term");
+  expect(last("stopped")).toBeUndefined();
+  const awaiting=await command("sync");
+  expect(awaiting.tickets[0].id).toBe(before.tickets[0].id);
+  expect(awaiting.orders).toHaveLength(0);
+  expect((await command("report",{period:"all"})).totals.gross).toBe(0);
+  await send("old","Đồng ý");
+  await send("old","2 cơm gà tự lấy");
+  expect((await command("sync")).orders).toMatchObject([{phase:"quote",total:90000}]);
+  expect(f.generations).toHaveLength(0);
+},30000);
+
+it.each([[99,125],[100,125],[120,100]])("keeps enquiries before the catalog boundary for local time %i and provider time %i",(receivedAt,timestamp)=>{
+  const put=vi.fn();
+  const store={inbox:{find:()=>undefined,put},cancelPending:vi.fn(),publish:vi.fn(),save:vi.fn(),enqueue:vi.fn(),record:vi.fn()};
+  const book={shop:{automatic:true,products:[{name:"Cơm gà",price:45000,limit:30}],fee:0},orders:[],notes:[],seen:[]};
+  const row={data:{authorization:{mode:"sales",salesAt:100},roles:{},book},endpoint:"qa"};
+  shopEvents(store,()=>150,true).inbound(row,{senderId:"1",messageId:"1",timestamp,conversationId:"qa",
+    text:"Đồng ý cho bot xử lý đơn: 2 cơm gà tự lấy"},receivedAt);
+  expect(put).toHaveBeenCalledOnce();
+  expect(book.orders).toHaveLength(0);
+  expect(store.record).not.toHaveBeenCalled();
+});

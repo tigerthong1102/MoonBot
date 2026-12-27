@@ -314,7 +314,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     const permitted=admitted(owner);
     let row,dirty=false;
     const batch=shopEvents({...store,save(){dirty=true;}},clock,settings.zaloInboxDesk);
-    const changes=jobs.map(({endpoint,phase,e})=>{
+    const changes=jobs.map(({endpoint,phase,e,receivedAt})=>{
       if(meta.endpoint!==endpoint)fail("forbidden",403);
       const active=permitted && meta.phase==="active" && phase==="active";
       if(permitted && !active && meta.phase!=="paused" && phase!=="paused")return false;
@@ -322,7 +322,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       if(!active && !withdrawsPermission(normalizeOrderText(e.text)))return false;
       if(store.replay(meta,e))return false;
       row??=current(owner);
-      return batch.inbound(row,e);
+      return batch.inbound(row,e,receivedAt);
     });
     if(dirty)store.save(row);
     return changes;
@@ -333,12 +333,13 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (!auth || !enabled(auth.owner) || req.url!==path || req.method!=="POST") fail("forbidden",403);
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase()!=="application/json") fail("invalid_request",415);
     if (Number(req.headers["content-length"])>65536) fail("request_too_large",413);
+    const receivedAt=Number.isSafeInteger(req.receivedAt)?Math.min(clock(),req.receivedAt):clock();
     const payload=await readObject(req,65536);
     const {owner}=auth;
     let e;
     try {e=normalizedOfficialText(auth.bot,payload);} catch {fail("invalid_request",400);}
     if(!e || !e.text.trim() || e.text.length>2000)return json(200,{});
-    const updated=await ingress.submit(owner,{endpoint,phase:auth.phase,e});
+    const updated=await ingress.submit(owner,{endpoint,phase:auth.phase,e,receivedAt});
     json(200,{});
     if (updated) {changed(owner);delivery.start(owner);}
   }

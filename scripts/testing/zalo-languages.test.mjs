@@ -228,9 +228,11 @@ it.each(["vi","en"])("displays a low-stock alert and records one manual intake i
   stock.open=true;
   const item=stock.querySelector(".zalo-stock-low");
   item.open=true;
+  expect(item.hasAttribute("data-sync")).toBe(true);
   const input=item.querySelector("input");
   input.value="1.25";
   input.dispatchEvent(new Event("input"));
+  expect(item.hasAttribute("data-sync")).toBe(false);
   expect(item.textContent).toContain(lang==="vi"?"3,25 kg":"3.25 kg");
   item.querySelector("button.primary").click();
   await vi.waitFor(()=>expect(calls.at(-1)).toMatchObject({action:"inventory",operation:"in",name:"Rice",amount:1.25,consent:true,revision:8,authority:4}));

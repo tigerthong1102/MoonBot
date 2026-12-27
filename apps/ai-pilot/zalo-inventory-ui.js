@@ -51,6 +51,9 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
     for(const r of [...rows].sort((a,b)=>Number(b.low)-Number(a.low))){
       const item=group(panel,"");
       item.dataset.stockItem=r.name;
+      item.dataset.sync="";
+      item.addEventListener("input",()=>{delete item.dataset.sync;},true);
+      item.addEventListener("change",()=>{delete item.dataset.sync;},true);
       const summary=item.querySelector("summary");
       const line=node(summary,"span","","zalo-stock-line");
       node(line,"span",r.name);

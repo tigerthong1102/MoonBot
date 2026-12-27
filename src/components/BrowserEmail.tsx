@@ -104,7 +104,7 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
     verified.current = { id: session.id, email: session.email?.trim() || undefined };
     return "ok";
   };
-  return <div className="web-email-signin">
+  return <div className="web-email-signin" data-account-entry="">
     <AccountLoginForm direct={direct} inline
       invitation={invitation}
       complete={() => { if (verified.current) onSignedIn(verified.current); }} />

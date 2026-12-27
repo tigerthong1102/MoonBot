@@ -1,8 +1,9 @@
 import { useId, useEffect, useRef, useState } from "react";
 import { decimalDigits } from "@/lib/decimal-digits";
 import terms from "@/lib/account-terms.json";
-import { t, activeLocale, isolateLtr } from "@/lib/i18n";
-import type { LocaleKey } from "@/locales";
+import { t, isolateLtr } from "@/lib/i18n";
+import { useActiveLocale } from "@/lib/use-active-locale";
+import { localePacks, type LocaleKey } from "@/locales";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
 type Account = NonNullable<NonNullable<Window["ogb"]>["personalAccount"]>;
@@ -24,7 +25,8 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
   const credential = useRef("");
   const field = useRef<HTMLInputElement>(null);
   const email = address.trim();
-  const [edition, disclosure] = terms[activeLocale().toLowerCase() as keyof typeof terms] ?? terms.en;
+  const language = localePacks[useActiveLocale()] ?? "en";
+  const [edition, disclosure] = terms[language as keyof typeof terms] ?? terms.en;
   const verification = useRef<"email" | "password">("email");
   const cancel = useRef(direct);
   cancel.current = direct;
@@ -59,9 +61,11 @@ export function AccountLoginForm({ direct, complete, inline = false, invitation 
     setBusy(true);
     try {
       const text = field.current?.value ?? "";
+      const factor = stage === "factor" ? text.trim() : undefined;
       if (!method && (stage === "email" || stage === "password")) credential.current = text;
       const result = await direct(method ? { action: method, attempt, email } : {
-        action: "confirm", attempt, value: credential.current, factor: stage === "factor" ? text.trim() : undefined,
+        action: "confirm", attempt, value: credential.current,
+        factor: factor && /^\p{Decimal_Number}{6}$/u.test(factor) ? decimalDigits(factor, 6) : factor,
       });
       if (current.current !== attempt) return;
       if (result !== "factor" && stage !== "factor") credential.current = "";

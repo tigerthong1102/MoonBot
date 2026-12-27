@@ -267,8 +267,8 @@ export function resolveBotAvatarOutcome(params: {
 
 export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotProps }: BotAvatarProps) {
   const icons = useAccountIcons()?.icons;
-  const synced = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : bot.mascotBody);
-  const mascot = accountChief(bot) && icons ? (isAnimalBody(synced) ? synced : "animal-cat") : undefined;
+  const synced = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : undefined);
+  const mascot = accountChief(bot) && isAnimalBody(synced) ? synced : undefined;
   const profile = botAvatarProfile(bot);
   // The standalone web workspace stores a bounded, canvas-encoded JPEG.
   // Keep the shared desktop attachment policy unchanged.

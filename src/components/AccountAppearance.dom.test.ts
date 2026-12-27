@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { pickOption } from "@/testing/select";
 import { accountChief, AccountIconsProvider, parseIcons } from "@/lib/account-icons";
+import { animalArt } from "../../shared/bot-body";
 import { AccountAppearance } from "./AccountAppearance";
+import { BotAvatar } from "./Avatar";
 
 it("keeps department leads and team members independent from Ken", () => {
   const ken = {defaultBot:{}, chiefOfStaff:true, title:"CEO"};
@@ -21,6 +23,35 @@ it("rejects upload and URL payloads sent as mascot or Home icons", () => {
   expect(parseIcons({...initial, mascot:"https://example.test/custom.png"})).toBeNull();
   expect(parseIcons({...initial, home:"data:image/png,foo"})).toBeNull();
   expect(parseIcons({...initial, mascot:"animal-cat-2", home:"JP:gassho"})).toBeTruthy();
+});
+
+it("preserves Ken's local photo through a Home-only change until a mascot is chosen or reset", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const discovery = vi.fn(async () => initial);
+  vi.stubGlobal("ogb", { personalAccount: { discovery } });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const photo = "/api/attachments/ken.png";
+  const picture = () => host.querySelector("img")?.getAttribute("src");
+  async function refresh(mascot: string, mascotRevision: string) {
+    discovery.mockResolvedValue({ ...initial, home: "JP:gassho", homeRevision: "h1", mascot, mascotRevision });
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+  }
+  try {
+    await act(async () => root.render(createElement(AccountIconsProvider, { children: createElement(BotAvatar, {
+      bot: { defaultBot: {}, chiefOfStaff: true, color: "green", avatarUrl: photo, avatarCrop: "circle" },
+      animated: false,
+    }) })));
+    expect(picture()).toBe(photo);
+    await refresh("", "");
+    expect(picture()).toBe(photo);
+    await refresh("animal-dog", "m1");
+    expect(picture()).toBe(animalArt("animal-dog").src);
+    await refresh("", "m2");
+    expect(picture()).toBe(animalArt("animal-cat").src);
+  } finally {
+    act(() => root.unmount());
+  }
 });
 
 it("renders every built-in Home and refreshes the mascot without writing back on another device's change", async () => {

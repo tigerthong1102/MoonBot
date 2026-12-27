@@ -90,7 +90,8 @@
 #zaloPanel .zalo-figures{padding-block:13px;border-block:1px solid var(--color-hairline);gap:13px}
 #zaloPanel .zalo-figures>div{flex:1 1 max-content;min-width:0}
 #zaloPanel #zaloContent :is(.zalo-take,.zalo-tabs button,article>strong,code){font:inherit;font-size:var(--zalo-text);font-weight:600}
-#zaloPanel #zaloContent .zalo-tabs button{font-weight:500}
+#zaloPanel #zaloContent .zalo-tabs{align-items:stretch;grid-auto-rows:1fr}
+#zaloPanel #zaloContent .zalo-tabs button{font-weight:500;text-wrap:balance}
 #zaloPanel .zalo-proof-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px 13px}
 #zaloPanel .zalo-proof-row b{margin-inline-start:auto}
 #zaloPanel .zalo-dock[hidden],#zaloPanel .zalo-alert{display:none}
@@ -141,7 +142,7 @@
   #zaloPanel #zaloBar{position:static}
 }
 #zaloPanel details>a{display:flex;align-items:center;box-sizing:border-box;min-height:48px;padding-inline:0}
-#zaloPanel .zalo-ticket-options{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px}
+#zaloPanel .zalo-ticket-options{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin-block-start:8px}
 #zaloPanel .zalo-ticket-options>details{min-width:0;max-width:100%}
 #zaloPanel .zalo-ticket-options>details[open]{width:100%}
 #zaloPanel .zalo-suffix{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -167,7 +168,7 @@
 #zaloPanel #zaloContent .zalo-api button{min-height:55px;margin:5px 0;width:100%}
 #zaloPanel #zaloContent .zalo-api summary{color:var(--color-ink-secondary);cursor:pointer;min-height:48px;padding-block:12px}
 #zaloPanel #zaloContent .zalo-api details p{margin:0 0 8px;line-height:1.5}
-#zaloPanel .zalo-tasks{margin-block:0 8px;padding:0 13px;background:var(--color-panel,var(--color-app));border:1px solid var(--color-hairline);border-radius:13px}
+#zaloPanel .zalo-tasks{margin-block:8px;padding:0 13px;background:var(--color-panel,var(--color-app));border:1px solid var(--color-hairline);border-radius:13px}
 #zaloPanel .zalo-tasks>summary{font-weight:600;min-height:48px;box-sizing:border-box}
 #zaloPanel .zalo-tasks[open]{padding-bottom:13px}
 #zaloPanel .zalo-tasks .controls button{min-height:48px;flex:1 1 auto;text-align:start}

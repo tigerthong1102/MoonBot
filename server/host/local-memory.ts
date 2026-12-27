@@ -5,24 +5,24 @@ import { allowedMemory, withMemory, type MemoryExcerpt } from "../../shared/acco
 type LocalReferences = { thread: string; sendId: string; source: MemoryExcerpt[] };
 const active = new AsyncLocalStorage<LocalReferences | undefined>();
 // The durable follow-up, transcript and queue snapshots must contain only the original message.
-const queued = new WeakMap<object, LocalReferences>();
+const pending = new WeakMap<object, LocalReferences>();
 
 export function withLocalReferences<T>(thread: string, sendId: string, source: unknown, run: () => T) {
   const excerpts = allowedMemory(source, "ken");
   return active.run(excerpts.length ? { thread, sendId, source: excerpts } : undefined, run);
 }
 
-export function retainQueuedReferences(thread: string, item: { sendId?: string }) {
+export function retainLocalReferences(item: object, thread: string, sendId: string | undefined) {
   const current = active.getStore();
-  if (current && current.thread === thread && current.sendId === item.sendId) queued.set(item, current);
+  if (current && current.thread === thread && current.sendId === sendId) pending.set(item, current);
 }
 
 export function hasQueuedReferences(item: object) {
-  return queued.has(item);
+  return pending.has(item);
 }
 
-export function dispatchWithReferences<T>(item: object, run: () => T) {
-  return active.run(queued.get(item), run);
+export function dispatchWithReferences<T>(item: object | undefined, run: () => T) {
+  return active.run(item && pending.get(item), run);
 }
 
 export function localReferenceSend<T>(auth: RequestAuth, ownWindow: boolean, thread: string, sendId: string, source: unknown, send: () => T) {

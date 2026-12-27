@@ -1,7 +1,7 @@
 // Modified for StartupBot.
 // Mid-turn sends wait here off the transcript (else they become the active leaf mid-turn) and survive Stop: stop-then-steer is the feature.
 
-import { dispatchWithReferences, hasQueuedReferences, retainQueuedReferences } from "./host/local-memory.ts";
+import { dispatchWithReferences, hasQueuedReferences, retainLocalReferences } from "./host/local-memory.ts";
 import { newId } from "./contracts.ts";
 import { queuedUploadMessage } from "./work-bot-upload-context.ts";
 import { promptWithDataContext } from "../shared/data-context.ts";
@@ -183,7 +183,7 @@ export function queueSteeredMessage(
   };
   saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: placed });
   if (placed.workBotUploadNonce) item.workBotUploadNonce = placed.workBotUploadNonce;
-  retainQueuedReferences(threadId, item);
+  retainLocalReferences(item, threadId, item.sendId);
   insertQueuedItem(entry, item, options.first, options.aheadOfOthers);
   queues.set(threadId, entry);
   changed();

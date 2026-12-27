@@ -98,7 +98,7 @@ async function fixture(
     assert.equal(new Headers(options?.headers).has("X-StartupBot-Challenge"), false);
     calls.push({ path: url, body });
     if (usePortal!==undefined) {
-      assert.equal(url,usePortal ? "/admin/referrals" : "/referrals");
+      assert.equal(url,usePortal ? "/admin/referrals" : body.sender ? "/api/web/friend-invites" : "/referrals");
       assert.equal(new Headers(options?.headers).get("x-startupbot-session"),"fixture-id");
     }
     const result = await handler(url, body);
@@ -107,7 +107,7 @@ async function fixture(
       headers: { "content-type": "application/json" },
     });
   }) as typeof window.fetch;
-  if (options.portal) Object.defineProperty(window,"setInterval",{value:()=>0});
+  if (options.portal!==undefined) Object.defineProperty(window,"setInterval",{value:()=>0});
   const html = await (options.portal!==undefined ? portalFixture(options.portal,options.lang,options.protectedAccount) : accountPage()).text();
   if (options.web) {
     const {address, replies} = options.web;
@@ -673,6 +673,43 @@ test("a member sees 2FA setup only with commission and no authenticator",async()
       assert.equal(doc.querySelector(".ref-controls,.ref-find"),null);
     } finally { await f.close(); }
   }
+});
+
+for (const mode of ["focus","mail"] as const)
+test("a personal tab clears the former account after session change on "+mode,async()=>{
+  let ended=false;
+  const f=await fixture((path,body)=>{
+    if (path==="/api/web/friend-invites") return {status:401,data:{}};
+    assert.equal(body.account,"self");
+    if (body.action==="check") return ended ? {status:409,data:{error:"account_changed"}} : {data:{ok:true}};
+    return {data:{labels:labels.en,dir:"ltr",tag:"en",totals:{joins:1,visits:2,paid:1},
+      link:"https://app.startupbot.ai/K7N3Q8TX52",invite:editions[0].strings,rows:[]}};
+  },"",{portal:false});
+  try {
+    const doc=f.window.document;
+    assert.ok(doc.body.textContent.includes("K7N3Q8TX52"));
+    for (const hidden of [true,false]) {
+      Object.defineProperty(doc,"hidden",{value:hidden,configurable:true});
+      doc.dispatchEvent(new f.window.Event("visibilitychange"));
+      await f.window.happyDOM.waitUntilComplete();
+      assert.equal(doc.body.hidden,hidden);
+    }
+    assert.equal(f.calls.at(-1)?.body.action,"check");
+    ended=true;
+    if (mode==="focus") f.window.dispatchEvent(new f.window.Event("focus"));
+    else {
+      // The mocked fetch returns immediately. Avoid a pending DOM timer for its network timeout.
+      Object.defineProperty(f.window,"AbortSignal",{value:AbortSignal});
+      const input=doc.querySelector<HTMLInputElement>("#friend-email")!;
+      input.value="recipient@example.test";
+      input.dispatchEvent(new f.window.Event("input"));
+      doc.querySelector(".ref-mail")!.dispatchEvent(new f.window.Event("submit",{cancelable:true}));
+    }
+    await f.window.happyDOM.waitUntilComplete();
+    assert.equal(f.calls.at(-1)?.path,mode==="focus" ? "/referrals" : "/api/web/friend-invites");
+    assert.ok(!doc.body.textContent.includes("K7N3Q8TX52"));
+    assert.equal(doc.querySelector(".referrals"),null);
+  } finally { await f.close(); }
 });
 
 test("staff verification uses every invitation locale and only accepts a six-digit authenticator code",async()=>{

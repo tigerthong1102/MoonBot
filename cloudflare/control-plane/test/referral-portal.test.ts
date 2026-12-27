@@ -47,6 +47,8 @@ it("opens a personal report without staff data and requires a new authenticator 
   const {call,otp,user,gateway}=await fixture();
   const member=await call("personal");
   expect(member.status).toBe(200);
+  expect(await (await call("personal",{action:"check",account:user.id})).json()).toEqual({ok:true});
+  expect((await call("personal",{action:"check",account:"other"})).status).toBe(409);
   expect(await member.text()).not.toContain("function teamControls");
   expect(await (await call("personal",{action:"report"})).json()).toMatchObject({role:"member"});
   expect((await call("personal",{action:"directory"})).status).toBe(403);

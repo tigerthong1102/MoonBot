@@ -38,9 +38,9 @@ function exitPortal(navigate=true) {
   document.title="StartupBot";
   if (navigate) location.replace("/");
 }
-function monitorStaff() {
+function monitorPortal() {
   let pending=false;
-  const idle=()=>{ if (Date.now()-last>=180000) exitPortal(); };
+  const idle=()=>{ if (staffConsole && Date.now()-last>=180000) exitPortal(); };
   function interaction(event) {
     idle();
     if (stopped || !staffProof || !event.isTrusted) return;
@@ -52,27 +52,44 @@ function monitorStaff() {
       if (staffProof) void api("/v1/referrals",{action:"activity"},false).catch(()=>exitPortal());
     },2000);
   }
+  let generation=0;
   async function revalidate() {
     idle();
-    if (!staffProof || stopped || refreshing || document.hidden) return;
+    if (stopped || (staffConsole && !staffProof)) return;
+    if (document.hidden) {
+      generation++;
+      document.body.hidden=true;
+      return;
+    }
+    if (refreshing) return;
     refreshing=true;
-    try { await api("/v1/referrals",{action:"check"},false); }
-    catch { exitPortal(); }
-    finally { refreshing=false; }
+    const requested=generation;
+    try {
+      const check=await api("/v1/referrals",{action:"check",account:portal.user.id},false);
+      if (check.ok!==true) return exitPortal();
+      if (!stopped && !document.hidden && requested===generation) document.body.hidden=false;
+    } catch { exitPortal(); }
+    finally {
+      refreshing=false;
+      if (!stopped && !document.hidden && requested!==generation) void revalidate();
+    }
   }
-  for (const event of ["pointerdown","keydown","wheel"])
-    window.addEventListener(event,interaction,{passive:true});
+  if (staffConsole) {
+    for (const event of ["pointerdown","keydown","wheel"])
+      window.addEventListener(event,interaction,{passive:true});
+    setInterval(idle,5000);
+  }
   window.addEventListener("focus",revalidate);
   document.addEventListener("visibilitychange",revalidate);
-  setInterval(revalidate,30000);
-  setInterval(idle,5000);
+  setInterval(revalidate,staffConsole ? 30000 : 60000);
+  if (document.hidden) void revalidate();
 }
 function openPortal() {
   window.addEventListener("pagehide",()=>exitPortal(false));
   window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
   user=portal.user;
   security={twoFactorEnabled:portal.protectedAccount};
-  if (!staffConsole) return go("referrals");
+  if (!staffConsole) { monitorPortal(); return go("referrals"); }
   go("challengeTotp");
 }
 function renderStaffPrompt(panel) {
@@ -95,7 +112,7 @@ async function unlock(code) {
   if (!response.proof) throw Error(portal.prompt.text[2]);
   staffProof=response.proof;
   last=Date.now();
-  monitorStaff();
+  monitorPortal();
   go("referrals");
 }
 `;

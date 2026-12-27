@@ -44,6 +44,8 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   }
   const body=await readBoundedJSON(req,2048);
   if (!body || typeof body!=="object" || Array.isArray(body)) return errorResponse(400,"invalid_request");
+  if (!access && body.action==="check")
+    return body.account===user.id ? json({ok:true}) : errorResponse(409,"account_changed");
   if (!access) return personalReport(env,body,identity);
   const principal=env.STARTUPBOT_REFERRAL_ADMIN_ID!;
   const now=Date.now();

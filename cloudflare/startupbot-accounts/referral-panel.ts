@@ -109,6 +109,8 @@ function mailInvite(invite, l, language, sender, draft, picker) {
         headers:{...(portal && sessionHeaders()),"Content-Type":"application/json","X-StartupBot-Web":"1"},
         body:JSON.stringify({sender,email,lang:language})
       });
+      if (portal && (response.status===401 || response.status===403 || response.headers.get("x-session-ended")==="1"))
+        return exitPortal();
       if (response.status === 202 && (await response.json()).accepted === true) {
         result.textContent = l.accepted.replace("{email}", () => email);
         address.value = "";

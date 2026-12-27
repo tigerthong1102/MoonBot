@@ -439,7 +439,7 @@ it.each(["price","payment","stop","timeout","jam"])("binds approval for a replac
   }
 });
 
-it("retains the actual handoff day and cursor when only fulfillment changes",async()=>{
+it.each([false,true])("retains the actual handoff day and cursor when only fulfillment changes (checked %s)",async checked=>{
   const {businessBooks}=await import("../../apps/ai-pilot/zalo-finance.mjs");
   await setup();
   const {ledger,settings}=fixture.f;
@@ -453,11 +453,12 @@ it("retains the actual handoff day and cursor when only fulfillment changes",asy
   prepareReceipt(data,o,now-10,now-15,now-10);
   const {job}=station(data,{action:"posClaim",proof},now-5);
   station(data,{action:"posReceipt",proof,job:job.id,result:"submitted"},now);
+  if(checked)expect(reconcileHandoff(data,{order:o.id,consent:true,kind:"print"},now)).toBe(true);
   books.handoff(row,o);
   const prior=books.report(owner,"2026-12-26").accounts[0].handoffs;
   expect(prior).toHaveLength(1);
   now+=300000;
-  books.handoff(row,{...o,phase:"shipping"});
+  books.handoff(row,{...o,phase:"shipping",revision:2});
   expect(books.report(owner,"2026-12-26").accounts[0].handoffs).toEqual(prior);
   expect(books.report(owner,"2026-12-27").accounts[0].handoffs).toBeUndefined();
 });

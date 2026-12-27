@@ -6,7 +6,8 @@ const hash=value=>createHash("sha256").update(value).digest("hex");
 const valid=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
 const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !o.hold && !o.paymentReview;
 const snapshot=o=>hash(JSON.stringify([sale(o),o.phase==="cancelled"]));
-const paperVersion=o=>hash(JSON.stringify([snapshot(o),o.paid??0,o.settled??0,o.revision]));
+// Moving a ticket from the kitchen to pickup does not alter a printed slip.
+const paperVersion=o=>hash(JSON.stringify([snapshot(o),o.paid??0,o.settled??0]));
 function status(o,job){
   if(!job)return;
   if(job.state==="queued" && o.phase==="cancelled")return "skipped";

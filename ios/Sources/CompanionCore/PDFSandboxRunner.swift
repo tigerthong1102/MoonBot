@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import WebKit
+import OSLog
 
 @MainActor
 private enum PDFSandboxGate {
@@ -55,7 +56,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     private var deadline: ContinuousClock.Instant?
     private var stopTimer: Task<Void, Never>?
     private var finishing = false
-    private enum Phase { case loading, startingWorker, processing }
+    private enum Phase: String { case loading, startingWorker, processing }
     private var phase = Phase.loading
     private var pixels = Data()
 
@@ -102,13 +103,19 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
         timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: nanoseconds)
             guard !Task.isCancelled else { return }
-            self?.finish(.failure(MobilePDFPage.Problem.limit))
+            self?.expire()
         }
+    }
+
+    private func expire() {
+        guard pending != nil, !finishing else { return }
+        Logger(subsystem: "ai.startupbot.ios", category: "PDF").error("PDF deadline reached during \(self.phase.rawValue, privacy: .public)")
+        finish(.failure(MobilePDFPage.Problem.limit))
     }
 
     private func checkDeadline() -> Bool {
         guard let deadline, ContinuousClock.now < deadline else {
-            finish(.failure(MobilePDFPage.Problem.limit)); return false
+            expire(); return false
         }
         return true
     }
@@ -248,7 +255,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
               ["index.html", "host.js", "worker.js", "pdfium.js", "pdfium.wasm"].contains(url.lastPathComponent),
               url.path == "/" + url.lastPathComponent,
               let resource = Bundle.module.url(forResource: url.lastPathComponent, withExtension: nil, subdirectory: "PdfSandbox"),
-              let bytes = try? Data(contentsOf: resource) else {
+              let bytes = try? Data(contentsOf: resource, options: .mappedIfSafe) else {
             urlSchemeTask.didFailWithError(MobilePDFPage.Problem.invalid); return
         }
         let mime = url.pathExtension == "html" ? "text/html" : (url.pathExtension == "wasm" ? "application/wasm" : "text/javascript")

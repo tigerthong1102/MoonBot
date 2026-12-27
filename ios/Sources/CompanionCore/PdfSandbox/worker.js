@@ -4,7 +4,17 @@ var Module = {
   onRuntimeInitialized: () => { Module._FPDF_InitLibrary(); postMessage({ ready: true }); },
   onAbort: () => { postMessage({ error: 'limit' }); },
 };
-importScripts('pdfium.js');
+
+async function startPDFium() {
+  // A streaming compile failure in the bundled loader otherwise fetches the same WASM again.
+  const response = await fetch('startupbotpdf://bundle/pdfium.wasm', { credentials: 'omit', redirect: 'error' });
+  if (!response.ok) throw new Error('PDF engine unavailable');
+  Module.wasmBinary = await response.arrayBuffer();
+  if (!Module.wasmBinary.byteLength) throw new Error('Empty PDF engine');
+  importScripts('pdfium.js');
+}
+
+startPDFium().catch(() => postMessage({ error: 'invalid' }));
 
 self.onmessage = ({ data }) => {
   let source = 0, doc = 0, page = 0, textPage = 0, bitmap = 0, colors = 0, reference = 0, scratch = 0;

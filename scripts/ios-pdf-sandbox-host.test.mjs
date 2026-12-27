@@ -4,6 +4,49 @@ import { test } from 'vitest';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../ios/Sources/CompanionCore/PdfSandbox/host.js', import.meta.url), 'utf8');
+const workerSource = readFileSync(new URL('../ios/Sources/CompanionCore/PdfSandbox/worker.js', import.meta.url), 'utf8');
+
+async function bootWorker(read) {
+  const requests = [], imports = [], messages = [];
+  const context = {
+    self: {},
+    fetch(url, options) {
+      requests.push([url, options.credentials, options.redirect]);
+      return read();
+    },
+    importScripts(script) {
+      imports.push([script, context.Module.wasmBinary]);
+      context.Module._FPDF_InitLibrary = () => {};
+      context.Module.onRuntimeInitialized();
+    },
+    postMessage(data) { messages.push(JSON.parse(JSON.stringify(data))); },
+  };
+  vm.runInNewContext(workerSource, context);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, [['startupbotpdf://bundle/pdfium.wasm', 'omit', 'error']]);
+  return { imports, messages };
+}
+
+test('PDFium receives the bundled binary once before it reports ready', async () => {
+  const bytes = new ArrayBuffer(8);
+  const { imports, messages } = await bootWorker(async () => ({ ok: true, arrayBuffer: async () => bytes }));
+  assert.deepEqual(imports, [['pdfium.js', bytes]]);
+  assert.deepEqual(messages, [{ ready: true }]);
+});
+
+test('missing, empty or unreadable PDFium fails before dispatch without a second fetch', async () => {
+  for (const read of [
+    async () => ({ ok: false }),
+    async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }),
+    async () => { throw new Error('missing asset'); },
+    async () => ({ ok: true, arrayBuffer: async () => { throw new Error('read failed'); } }),
+  ]) {
+    const { imports, messages } = await bootWorker(read);
+    assert.deepEqual(imports, []);
+    assert.deepEqual(messages, [{ error: 'invalid' }]);
+  }
+});
+
 function setup() {
   const sent = [], messages = [], workers = [];
   class Worker {

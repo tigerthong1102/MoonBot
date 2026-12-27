@@ -56,7 +56,9 @@ export async function referralSignIn(req:Request,env:InviteEnv,ctx:ExecutionCont
   const auth=createAuth(env,ctx,{authBaseURL:env.BETTER_AUTH_URL,allowedOrigins:new Set([env.BETTER_AUTH_URL]),
     emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot");
   const {internalAdapter}=await auth.$context;
-  const expires=new Date(Date.now()+3600000);
+  // Match the web workspace lifetime. Staff reports still require a separate,
+  // short-lived, tab-bound verification that this session alone cannot supply.
+  const expires=new Date(Date.now()+180*86400000);
   const session=await internalAdapter.createSession(user.id,true,{userAgent:"StartupBot Referrals",expiresAt:expires},true);
   try {
     writes.push(env.DB.prepare(`UPDATE session SET expiresAt=? WHERE id=? AND userId=? AND EXISTS(

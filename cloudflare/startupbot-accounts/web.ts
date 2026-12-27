@@ -331,6 +331,7 @@ body:is([data-view="factor"],[data-view="codes"]) main { margin-block:10px 16px 
 .staff-overview { color:var(--accent); font-weight:600; padding-block:10px; min-height:44px; justify-self:start }
 .staff-overview::after { content:" ↗" }
 .staff-time { color:var(--accent); font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; margin-inline-start:8px }
+[dir=rtl] .staff-time { margin-left:0; margin-right:8px }
 .staff-time.expired { color:var(--danger) }
 .staff-pair input { letter-spacing:.18em; font-variant-numeric:tabular-nums }
 .staff-pair .field>span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px }

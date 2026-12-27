@@ -288,7 +288,9 @@ for (const method of ["password","email"]) for (const enrolled of [true,false]) 
       expect((await signIn(factor)).status).toBe(401);
     }
     expect(result.headers.has("set-cookie")).toBe(false);
-    const ref=await result.json<{sessionId:string}>();
+    const ref=await result.json<{sessionId:string;expires:number}>();
+    expect(ref.expires-Date.now()).toBeGreaterThan(179*86400000);
+    expect(ref.expires-Date.now()).toBeLessThanOrEqual(180*86400000);
     expect(ref).toEqual({userId:user.id,sessionId:expect.any(String),expires:expect.any(Number),staff:enrolled});
     const linked={"x-linked-session":ref.sessionId};
     const perform=(route:string,action:string)=>call(route,{action},"",linked,true);
@@ -297,6 +299,8 @@ for (const method of ["password","email"]) for (const enrolled of [true,false]) 
       expect(await (await perform("staff","enter")).json()).toMatchObject({proof:expect.any(String)});
       expect(await (await perform("staff","enter")).json()).toEqual({ready:false});
     } else expect((await perform("staff","enter")).status).toBe(404);
+    expect((await perform("personal","logout")).status).toBe(200);
+    expect((await perform("personal","check")).status).toBe(401);
   });
 }
 
@@ -309,4 +313,21 @@ it("returns the same generic response for undelivered and unknown email",async()
     expect(await result.json()).toEqual({challengeId:expect.any(String)});
   }
   expect(await env.DB.prepare("SELECT 1 FROM sb_challenge WHERE purpose='ref-mail' AND expires>?").bind(Date.now()).first()).toBeNull();
+});
+
+it("keeps a member's email code valid if the authenticator handoff cannot be saved",async()=>{
+  const {signIn,otp,sent}=await fixture("enrolled@example.test");
+  const {challengeId}=await (await signIn({action:"send",lang:"en"})).json<{challengeId:string}>();
+  const emailStep={action:"email",challengeId,otp:sent()};
+  await env.DB.prepare(`CREATE TRIGGER fail_factor BEFORE INSERT ON sb_challenge
+    WHEN NEW.purpose='ref-factor' BEGIN SELECT RAISE(ABORT, 'fixture: handoff unavailable'); END`).run();
+  try {
+    await expect(signIn(emailStep)).rejects.toThrow(/handoff unavailable/);
+  } finally {
+    await env.DB.prepare("DROP TRIGGER fail_factor").run();
+  }
+  const pending=await (await signIn(emailStep)).json<{factor:boolean;challengeId:string}>();
+  expect(pending).toEqual({factor:true,challengeId:expect.any(String)});
+  const result=await signIn({action:"factor",challengeId:pending.challengeId,code:await otp.totp()});
+  expect(await result.json()).toMatchObject({staff:false,sessionId:expect.any(String)});
 });

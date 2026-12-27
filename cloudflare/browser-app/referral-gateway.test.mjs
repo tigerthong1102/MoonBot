@@ -113,7 +113,9 @@ test("an issuer handoff is same-origin, referrals only, and never overrides an a
   assert.deepEqual(await link.json(),{ok:true});
   assert.equal(calls[0].url,"https://referrals.internal/exchange");
   const set=link.headers.get("set-cookie");
-  assert.match(set,/^__Host-sb-referrals=.*; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=3600$/);
+  assert.match(set,/^__Host-sb-referrals=.*; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=\d+$/);
+  const seconds=Number(set.split("Max-Age=")[1]);
+  assert.ok(seconds>86340 && seconds<=86400); // never beyond the parent session
   const linked=set.split(";")[0];
   await request(personal,{cookie:linked,"x-linked-session":"outside"});
   assert.equal(calls[1].headers.get("x-linked-session"),"parent");
@@ -266,7 +268,7 @@ test("guest sign-in stays on the app origin, seals the linked identity and respe
     assert.equal(req.headers.get("cookie"),null);
     assert.equal(req.headers.get("authorization"),null);
     if((await req.json()).action==="password") return Response.json({challengeId:"t".repeat(40),factor:true});
-    return Response.json({userId:"test-user",sessionId:"test-session",expires:Date.now()+3600000,staff:true});
+    return Response.json({userId:"test-user",sessionId:"test-session",expires:Date.now()+365*86400000,staff:true});
   };
   const first=await request(personal,headers,data);
   assert.equal(first.headers.has("set-cookie"),false);
@@ -275,9 +277,33 @@ test("guest sign-in stays on the app origin, seals the linked identity and respe
   assert.deepEqual(await result.json(),{ok:true,staff:true});
   const linked=result.headers.get("set-cookie");
   assert.match(linked,/HttpOnly/i);
+  assert.match(linked,/Max-Age=15552000$/);
   assert.doesNotMatch(linked,/test-session|test-user/);
   const stale=await request(personal,{...headers,cookie:linked.split(";")[0]},data);
   assert.equal(stale.status,409);
   assert.equal(stale.headers.has("set-cookie"),false);
   assert.equal(calls.length,count+3);
+});
+
+test("a revoked staff handoff cannot mask the same signed-in workspace or replay a write",async()=>{
+  const {env,request,cookie,write}=await fixture();
+  const jar=vault(env,new Request(origin));
+  const sealed=await jar.set(new Response(),"__Host-sb-referrals",{
+    userId:"member",sessionId:"revoked",id:"stale",workspaceId:write["x-startupbot-session"],staff:true,
+  },86400);
+  const both=cookie+"; "+sealed.headers.get("set-cookie").split(";")[0];
+  const actions=[];
+  env.REFERRAL_PORTAL.fetch=async req=>{
+    const linked=req.headers.has("x-linked-session");
+    if (req.url.endsWith("/personal"))return new Response(null,{status:linked?401:200});
+    actions.push([req.method,linked]);
+    if (linked) return new Response(null,{status:404});
+    assert.equal(req.headers.get("authorization"),"Bearer browser-token");
+    assert.equal(req.headers.has("x-staff-session"),false);
+    return Response.json({ready:false});
+  };
+  assert.equal((await request(staff,{cookie:both})).status,200);
+  assert.equal((await request(staff,{...write,cookie:both},{action:"enter"})).status,200);
+  assert.equal((await request(staff,{...write,cookie:both,"x-startupbot-session":"stale"},{action:"unlock"})).status,404);
+  assert.deepEqual(actions,[["GET",false],["POST",false],["POST",true]]);
 });

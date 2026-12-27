@@ -1,5 +1,5 @@
 import {vault,fail,json,readBody,disconnectReferrals} from "./auth.mjs";
-import {browserBinding} from "./browser-session.mjs";
+import {browserBinding,browserSeconds} from "./browser-session.mjs";
 import {edition} from "../../shared/browser-edition.mjs";
 
 const missing=()=>fail(404,"Not found");
@@ -35,10 +35,18 @@ async function exchange(request,env,jar,ip,workspace,explicit=false,staff=false)
   if (!result.ok) return fail(401,"unauthorized");
   const {userId,sessionId,expires}=await result.json();
   if (active && workspace.userId!==userId) return fail(409,"account_changed");
-  const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000));
+  const seconds=Math.min(browserSeconds,Math.floor((expires-Date.now())/1000));
   if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
   return jar.set(json({ok:true}),linkedCookie,
     {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null,...(staff && {staff:true})},seconds);
+}
+
+function checkLink(env,linked) {
+  return env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/personal",{
+    method:"POST",redirect:"manual",headers:{"content-type":"application/json",
+      "x-linked-session":linked.sessionId,"x-browser-session":linked.id,"x-browser-user":linked.userId},
+    body:JSON.stringify({action:"check",account:linked.userId}),
+  }));
 }
 
 async function signIn(request,env,jar,ip,workspace) {
@@ -46,11 +54,7 @@ async function signIn(request,env,jar,ip,workspace) {
   if (workspace && !await inactiveWorkspace(env,workspace)) return fail(409,"account_changed");
   const linked=await jar.get(linkedCookie);
   if (linked?.sessionId && (linked.workspaceId ?? null)===(workspace?.id ?? null)) {
-    const check=await env.REFERRAL_PORTAL.fetch(new Request(endpoint+"/personal",{
-      method:"POST",redirect:"manual",headers:{"content-type":"application/json",
-        "x-linked-session":linked.sessionId,"x-browser-session":linked.id,"x-browser-user":linked.userId},
-      body:JSON.stringify({action:"check",account:linked.userId}),
-    }));
+    const check=await checkLink(env,linked);
     if (check.status!==401) return fail(check.ok ? 409 : 503,"account_changed");
   }
   const data=await readBody(request,2048);
@@ -64,7 +68,7 @@ async function signIn(request,env,jar,ip,workspace) {
   if (typeof value.challengeId==="string" && value.challengeId.length===40)
     return json({challengeId:value.challengeId,factor:value.factor===true});
   const {userId,sessionId,expires,staff}=value;
-  const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000));
+  const seconds=Math.min(browserSeconds,Math.floor((expires-Date.now())/1000));
   if (!userId || !sessionId || !(seconds>0)) return fail(401,"unauthorized");
   return jar.set(json({ok:true,staff:staff===true}),linkedCookie,
     {id:crypto.randomUUID(),userId,sessionId,workspaceId:workspace?.id ?? null,staff:staff===true},seconds);
@@ -112,7 +116,11 @@ export async function referralGateway(request,env) {
   // A linked view can coexist with the specific inactive or guest workspace
   // that was present at exchange. It cannot shadow a new login in another tab.
   const sameWorkspace=linked && (linked.workspaceId ?? null)===(workspace?.id ?? null);
-  const staffLink=admin && sameWorkspace && linked.staff && linked.userId===workspace?.userId;
+  // Prefer an explicit staff handoff while its parent is live. A revoked
+  // handoff must not mask the same user's app session. Writes remain pinned
+  // to the browser id that rendered their form and are never replayed.
+  const staffLink=admin && sameWorkspace && linked.staff && linked.userId===workspace?.userId &&
+    (post ? request.headers.get("x-startupbot-session")===linked.id : (await checkLink(env,linked)).status!==401);
   const web=workspace && !staffLink && !(sameWorkspace && await inactiveWorkspace(env,workspace)) ? workspace : null;
   const auth=web || (sameWorkspace && linked);
   if (!auth || auth.temporary || !auth.userId || !(web ? auth.token : auth.sessionId) ||
@@ -133,7 +141,7 @@ export async function referralGateway(request,env) {
     headers:{"content-type":"application/json","cf-connecting-ip":ip,
       ...(web ? {authorization:"Bearer "+auth.token} : {"x-linked-session":auth.sessionId}),
       "x-browser-session":auth.id,"x-browser-user":auth.userId,"x-edition":edition(url.searchParams.get("lang") || "en"),
-      ...(admin && {"x-staff-session":proof})},
+      ...(admin && proof && {"x-staff-session":proof})},
     ...(post && {body:JSON.stringify(data)}),
   }));
   if (((web || staffLink) && !await browserBinding(env,workspace)) || (!admin && result.status===401)) return unavailable();

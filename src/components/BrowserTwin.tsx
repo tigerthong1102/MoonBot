@@ -83,8 +83,6 @@ export function BrowserTwin() {
     });
   }, [version]);
   const twin=view?.twin;
-  // The memory panel owns its retry alert. A failed write with readable storage
-  // still needs the form error until a later write succeeds.
   const clearStorageError=useCallback(()=>{
     setError(current=>current===t("localMemory.unavailable")?"":current);
   },[]);
@@ -211,7 +209,6 @@ export function BrowserTwin() {
     const {latest}=collision;
     const question=form.querySelector<HTMLInputElement>("[name=question]")!;
     const answer=form.querySelector<HTMLTextAreaElement>("[name=answer]")!;
-    // Merge untouched fields only. The owner still has to save explicitly.
     if (question.value===lesson.question) question.value=latest.question;
     if (answer.value===lesson.answer) answer.value=latest.answer;
     setView(collision.view);

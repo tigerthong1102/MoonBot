@@ -67,7 +67,6 @@ it("rejects even a queued initial upload after complete erasure and re-enrollmen
 it("rolls back the whole upload at the account quota",()=>{
   const {cloud}=fixture();
   const {generation}=cloud.pull("twin");
-  // Exercise server-side validation once, as with a bundle received from a device.
   const sources=["a","b"].map(letter=>({...add.sources[0],text:letter.repeat(510000)}));
   const large={...add,sources};
   expect(()=>cloud.push("twin",{generation,base:0,add:large})).toThrow("full");

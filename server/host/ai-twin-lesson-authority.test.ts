@@ -1545,8 +1545,6 @@ it("offers to forget only the lesson with a structurally unsupported source duri
     const text = `Q: ${question}\nA: ${answer}`, sendId = randomUUID();
     await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
       async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
-    // Discovery is resumable. Do not assume that the first page has
-    // proved the new desktop source yet, especially on a busy host.
     let discovery = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     for (let i=0; i<40 && discovery.personalDiscovery==="scanning"; i++) {
       discovery = (await f.call("/learning")).data as unknown as AiTwinLearningView;

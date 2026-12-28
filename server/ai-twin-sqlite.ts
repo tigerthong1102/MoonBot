@@ -270,8 +270,6 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       return shared.length >= 2 && shared.some(twinSearchTopicToken) && twinSearchSafetySignature(candidate) === signature && twinSearchCandidateCompatible(question, candidate);
     });
   }
-  // Versions that retained the Arabic question mark indexed both spellings.
-  // Include those keys in uniqueness and recall without rewriting saved lessons.
   function lookupKeys(key:string) { return [key,key+"؟",key+" ؟"]; }
   function insertLesson(input: SqliteTwinLesson, legacy = false) {
     const lesson = validatedLesson(input);

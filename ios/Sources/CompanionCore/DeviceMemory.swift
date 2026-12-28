@@ -230,7 +230,6 @@ extension PhoneTwinChat {
     private static let priceTerms: Set<String> = ["price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu"]
 
     private enum Period { case month, year }
-    // Keep the billing expressions aligned with shared/account-memory.ts.
     private static let monthlyRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:de\s+)?(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))"#)
     private static let annualRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))"#)
     private static func priceEvidence(_ text:String) -> Bool {
@@ -261,12 +260,11 @@ extension PhoneTwinChat {
     private static let seats = try? NSRegularExpression(pattern:#"(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#)
     private static func seatCounts(_ text:String) -> Set<String> {
         let value = text.precomposedStringWithCanonicalMapping.lowercased().replacingOccurrences(
-            of:#"(?:\b(?:up to|at least|at most|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+"#, with:" ", options:.regularExpression) as NSString
+            of:#"(?:\b(?:up to|at least|at most|maximum(?: of)?|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+"#, with:" ", options:.regularExpression) as NSString
         let matches = seats?.matches(in:value as String, range:NSRange(location:0,length:value.length)) ?? []
         return Set(matches.map { value.substring(with:$0.range(at:1)) })
     }
 
-    // Folded pairs are for candidate discovery only. Compare actual Thai words.
     private static func thaiSubjects(_ text:String) -> Set<String> {
         guard text.unicodeScalars.contains(where:{ (0x0e01...0x0e2e).contains($0.value) }) else { return [] }
         var result = Set<String>()
@@ -304,22 +302,25 @@ extension PhoneTwinChat {
         let client = field(customer,query.lowercased())
         let years = lookupTerms(query).filter { $0.range(of:#"^(?:19|20)[0-9]{2}$"#,options:.regularExpression) != nil }
         var pending = plans, counts = Set<String>()
-        var plan:String?
+        var unqualified = Set<String>(), constrained = Set<String>()
+        var plan:String?, limit:Int?
         for clause in offerClauses(text) {
-            if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) { plan = id; counts.removeAll() }
-            let seats = seatCounts(clause)
-            if !seats.isEmpty { counts = seats }
+            if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) { plan = id; counts.removeAll(); limit = nil }
             guard let plan, pending.contains(plan) else { continue }
+            let seats = seatCounts(clause), cap = field(maximum,clause).flatMap(Int.init)
+            if !seats.isEmpty || cap != nil { counts = seats; limit = cap; constrained.insert(plan) }
             if let wanted = requested[plan], !counts.isEmpty && counts.isDisjoint(with:wanted) { continue }
-            if let limit = field(maximum,clause).flatMap(Int.init), let wanted = requested[plan],
+            if let limit, let wanted = requested[plan],
                wanted.allSatisfy({ (Int($0) ?? 0) > limit }) { continue }
             if let client, let offered = field(customer,clause), client != offered { continue }
             if !currency.isEmpty && currency.isDisjoint(with:lookupTerms(clause)) { continue }
             if !years.isEmpty && clause.range(of:#"\b(?:19|20)[0-9]{2}\b"#,options:.regularExpression) != nil &&
                 !years.contains(where:{ clause.contains($0) }) { continue }
-            if unit == nil || period(clause,desired:unit)?.unit == unit { pending.remove(plan) }
+            if let unit, period(clause,desired:unit)?.unit != unit { continue }
+            if requested[plan] != nil && counts.isEmpty && limit == nil { unqualified.insert(plan) }
+            else { pending.remove(plan) }
         }
-        return pending.isEmpty
+        return pending.isSubset(of:unqualified) && pending.isDisjoint(with:constrained)
     }
 
     private static func seatsByPlan(_ text:String, _ labels:[String], question:Bool = true) -> [String:Set<String>] {
@@ -481,7 +482,6 @@ extension PhoneTwinChat {
                 return !specific || $0.kind != "document" || score > 1
             }
         } else {
-            // Select each requested plan's strongest evidence before ties.
             var winners = Set<DeviceSource>()
             for label in labels {
                 let matching = ranked.filter { scores[$0]?.contains(label) == true }

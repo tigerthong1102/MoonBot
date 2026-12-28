@@ -88,6 +88,26 @@ test("keeps local period recognition aligned in browser and both native stores",
   assert.deepEqual(memoryKeywords(memoryRate("Gói A giá mỗi năm cho Nam?").rest).filter(w=>w==="nam"),["nam"]);
 });
 
+test("capacities apply to continuation prices until a new tier or plan",()=>{
+  const matches=(text,number,id="plan a",unit="month")=>
+    offerSupports(text,unit||undefined,[id],new Map([[id,new Set([String(number)])]]));
+  for (const head of ["Plan A supports up to 5 users", "Plan A; maximum of 5 seats", "Plan A, at most 5 seats", "Plan A tối đa 5 người"]) {
+    for (const separator of ["; ",", ","\n"]) {
+      const sheet=head+separator+"$10 per month.\nPlan B $15 monthly";
+      assert.ok(!matches(sheet,10));
+      assert.ok(!matches(sheet,10,"plan a",""));
+      assert.ok(matches(sheet,5));
+      assert.ok(matches(sheet,3));
+      assert.ok(matches(sheet,10,"plan b"));
+    }
+  }
+  assert.ok(matches("Plan A supports up to 5 users; $10 per month; up to 10 users; $18 monthly",10));
+  assert.ok(!matches("Plan A supports up to 5 users; $10 per month; up to 10 users; $180 yearly",10));
+  assert.ok(matches("Plan A up to 5 users $100 yearly; 10 users $18 monthly",10));
+  assert.ok(!matches("Plan A $10 per month; supports up to 5 users",10));
+  assert.ok(matches("Plan A $10 per month",10));
+});
+
 test("separates complete Thai words from similar prefixes",()=>{
   for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"],["ของฝาก","ฝาก"]]) {
     const terms=thaiSubjects("ราคา"+wanted+"เท่าไร?");

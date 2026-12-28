@@ -58,8 +58,6 @@ export function memoryKeywords(query: string): string[] {
   return [...terms].sort((a,b) => b.length - a.length);
 }
 
-// Pairs find candidates in older stores. Verify Thai words with the
-// original vowel and tone marks before admitting a passage as evidence.
 let segmenter: Intl.Segmenter | undefined;
 export function thaiSubjects(text:string): Set<string> {
   if (!/[\u0e01-\u0e4e]/u.test(text)) return new Set();
@@ -73,9 +71,6 @@ export function thaiSubjects(text:string): Set<string> {
   return new Set(joined.filter(word=>/[\u0e01-\u0e2e]/u.test(word) && !["ราคา","เท่าไร","เท่าไหร่","ของ"].includes(word)));
 }
 
-// Infer only explicit periods. "This year" can describe when an unrelated
-// monthly price took effect, so a bare year or month is not a billing rate.
-// The same patterns are checked against both native stores by account-memory.test.mjs.
 const monthlyRate=/(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:\/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:de\s+)?(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))/gu;
 const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:\/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))/gu;
 export const priceEvidence=/\p{Sc}|\b(?:prices?|pricing|costs?|fees?|free|charges?|billing|billed|pay|paid|usd|eur|vnd|ron|lei)\b|giá|miễn phí|[0-9]\s*(?:đ|円|\/(?:mo|yr|month|year)|monthly|yearly|annually)/iu;
@@ -92,15 +87,11 @@ export function memoryRate(text: string, desired?:string) {
   return monthly!==value ? {unit:"month", rest:monthly} : {unit:"year", rest:annual};
 }
 
-// Seat counts qualify a quote, including single digits that aren't indexed.
-// Leave general rates and ranges available for the reader to interpret.
 export function memorySeats(text: string) {
-  const value=text.normalize("NFC").toLowerCase().replace(/(?:\b(?:up to|at least|at most|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+/gu," ");
+  const value=text.normalize("NFC").toLowerCase().replace(/(?:\b(?:up to|at least|at most|maximum(?: of)?|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+/gu," ");
   return new Set(Array.from(value.matchAll(/(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu), match=>match[1]));
 }
 
-// A clause owns its leading and trailing qualifiers. A column or tier
-// without a label continues the last named offer in a price sheet.
 function offerClauses(text:string) {
   const parts=text.normalize("NFC").toLowerCase().split(/[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
   return parts.flatMap(part=>{
@@ -116,24 +107,26 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const pending=new Set(plans);
   const client=customer.exec(query.normalize("NFC").toLowerCase())?.[1];
   const years=query.match(/\b(?:19|20)[0-9]{2}\b/gu) ?? [];
-  let plan:string | undefined, counts=new Set<string>();
+  const unqualified=new Set<string>(), constrained=new Set<string>();
+  let plan:string | undefined, limit:string | undefined, counts=new Set<string>();
   for (const part of offerClauses(text)) {
     const id=labels(fold(part))[0];
-    if (id) { plan=id; counts=new Set(); }
-    const seats=memorySeats(part);
-    if (seats.size) counts=seats;
+    if (id) { plan=id; counts.clear(); limit=undefined; }
     if (!plan || !pending.has(plan)) continue;
     const wanted=requested.get(plan);
+    const seats=memorySeats(part), cap=maximum.exec(part)?.[1];
+    if (seats.size || cap) { counts=seats; limit=cap; constrained.add(plan); }
     if (wanted && counts.size && ![...counts].some(count=>wanted.has(count))) continue;
-    const limit=maximum.exec(part)?.[1];
     if (limit && wanted && [...wanted].every(n=>Number(n)>Number(limit))) continue;
     const offered=customer.exec(part)?.[1];
     if (client && offered && client!==offered) continue;
     if (currency.length && !currency.some(code=>memoryKeywords(part).includes(code))) continue;
     if (years.length && /\b(?:19|20)[0-9]{2}\b/u.test(part) && !years.some(year=>part.includes(year))) continue;
-    if (!unit || memoryRate(part,unit)?.unit===unit) pending.delete(plan);
+    if (unit && memoryRate(part,unit)?.unit!==unit) continue;
+    if (wanted && !counts.size && !limit) unqualified.add(plan);
+    else pending.delete(plan);
   }
-  return pending.size===0;
+  return [...pending].every(id=>unqualified.has(id) && !constrained.has(id));
 }
 
 export function seatsByPlan(text:string, plans:readonly string[], question=true) {
@@ -154,7 +147,6 @@ export function seatsByPlan(text:string, plans:readonly string[], question=true)
 }
 
 export function memoryQueryTerms(query: string, rateRemoved=false) {
-  // In "plan a site visit" the article is not a plan identifier.
   const input=query.slice(0,2048);
   const text = /\b(?:how much|costs?|pricing|prices?)\b/iu.test(input) ? input : input.replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);

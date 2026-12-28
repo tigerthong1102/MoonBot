@@ -170,7 +170,6 @@ export function mergeMemory(owner: string, scope: MemoryScope, sources: MemoryEx
 
 async function storeSources(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], merging: boolean, limit: number, epoch?:string) {
   if (!sources.length || sources.length > MAX_BUNDLE_COUNT) throw Error("size");
-  // Finish validation and async hashing before opening the single atomic write.
   const entries: {data:Uint8Array;hash:string;kind:MemoryExcerpt["kind"];name:string}[] = [];
   let total = 0;
   for (const source of sources) {
@@ -283,8 +282,6 @@ export async function referencesStillSaved(owner: string, excerpts: MemoryExcerp
   });
 }
 
-// Commit each small page and its checkpoint together. This also upgrades
-// older stores missing folded Vietnamese words or overlapping CJK pairs.
 function updateTerms(parts: IDBObjectStore, row: Part) {
   const terms=memoryKeywords(row.text).map(word=>row.scope+"/"+word);
   if (terms.some(term=>!row.terms.includes(term))) parts.put({...row,terms});
@@ -293,8 +290,6 @@ function updateTerms(parts: IDBObjectStore, row: Part) {
 function indexPage(owner:string) {
   return access(owner,true,async (_,parts,state)=>{
     const last=await result(state.get("legacyTerms"));
-    // Older stores may already have finished the label migration before
-    // overlapping Thai, Khmer, Lao and Burmese pairs were indexed.
     const checkpoint=last===false ? await result(state.get("scriptPairs")) : last;
     if (checkpoint===false) return false;
     if (await result(state.get("deletingTwin"))) return null;
@@ -334,8 +329,6 @@ function continueIndexing(owner:string) {
   window.setTimeout(advance,150);
 }
 
-// Old stores have "plan", but not "plan a". Prioritize the requested
-// prefix newest first. Never wait for the whole library to be upgraded.
 async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
   const groups = new Map<string,string[]>();
   for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
@@ -347,8 +340,6 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
     }
   }
   const incomplete=new Set(groups.keys());
-  // Share a fixed row budget fairly. Ken can use Personal sources even
-  // when its own index has hundreds of entries for the same label prefix.
   const budget=Math.floor(96/groups.size);
   for (const [prefix,terms] of groups) {
     let remaining=budget;
@@ -362,8 +353,6 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
         const boundary=await result(state.get(marker));
         if (boundary===false) return false;
         const index=parts.index("tokens");
-        // A rare numeric suffix is already searchable in the old index.
-        // Verify and upgrade its original passages, never trust a bare number.
         if (terms.length===1 && / \d{2,48}$/.test(terms[0])) {
           const key=prefix.split("/")[0]+"/"+terms[0].split(" ")[1];
           const rows:Part[]=await result(index.getAll(key,pageSize+1));
@@ -372,8 +361,6 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
             return false;
           }
         }
-        // Eight newer hits can all be for a different currency or period.
-        // Only exhausting this prefix proves there are no older gaps.
         remaining-=pageSize;
         const request=index.openCursor(prefix,"prev");
         let cursor=await result(request);
@@ -407,11 +394,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
   const raw = memoryQueryTerms(query);
   const labels=raw.filter(word=>word.includes(" "));
   const period=memoryRate(query.slice(0,2048));
-  // Re-tokenize after stripping every rate phrase. A name can be joined to
-  // the unit (Atlas月額) or fold to the same spelling as a unit (Nam/năm).
   const cleaned=period ? memoryQueryTerms(period.rest,true) : raw;
   const topics=[...new Set([...labels,...cleaned.filter(word=>!word.includes(" "))])].slice(0,12);
-  // Discovery can use rate aliases without making "price" a required subject.
   const generic=period && !topics.length && /price|cost|how much|giá|bao nhiêu/iu.test(query.slice(0,2048));
   const aliases=generic ? ["price","pricing","cost","costs","gia",...(period.unit==="month" ? ["monthly","month","mo","thang"] : ["annual","year","yearly","yr","nam"])] : [];
   const words=[...new Set([...topics,...raw,...aliases])].slice(0,12);
@@ -444,7 +428,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     async function covered(floor:IDBValidKey|undefined) {
       if (through===false) return true;
       if (!through || !floor) return false;
-      // No gap remains once the two passes overlap or are adjacent.
       if (indexedDB.cmp(through,floor)>=0) return true;
       return await result(parts.getKey(IDBKeyRange.bound(through,floor,true,true)))===undefined;
     }
@@ -468,9 +451,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       }
       const terms=words.map(word=>audience+"/"+word);
       for (const term of terms) {
-        // A page of annual prices can precede the matching monthly one.
-        // Examine more candidates for the exact identifier, keeping the
-        // same limits on excerpts and bytes sent to the provider.
         const qualified=term.includes(" ") && (period || currency.length || seats.size);
         const indexed=await recent(parts.index("tokens"),term,qualified ? 32 : 8);
         for (const row of indexed) add(row,0);
@@ -482,8 +462,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           // Results below the inspected range may predate an unseen revision.
           if (page.length===32) {
             const floor=[page[31].id,page[31].part];
-            // A numeric fallback scans one suffix, not every plan. Do not
-            // hide Plan 34 just because the number 12 is very common.
             const boundary=await result(state.get("legacyLabel/"+prefix));
             if (boundary!==false) {
               const inspected=boundary && indexedDB.cmp(boundary,floor)<0 ? boundary : floor;
@@ -498,8 +476,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           }
         }
       }
-      // Only candidate discovery is recency-limited. A passage found via a
-      // rare word must still get credit for its other matches beyond that cap.
       const normalized=new Map<Part,Set<string>>();
       const sized=new Map<Part,Set<string>>();
       const rated=new Set<Part>();
@@ -563,22 +539,14 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         }
       }
       const best=Math.max(0,...candidates.map(hit=>hit.matches));
-      // With a named plan, use a general writing preference only alongside
-      // evidence for that plan. A numbered quote belongs to the facts.
       if (voice && labels.length && best && !/\p{N}/u.test(voice.text.replace(/[0-9]{1,4}\s*(?:sentences?|words?|lines?|paragraphs?|bullets?|characters?|câu|từ|dòng|đoạn|ký tự)(?![\p{L}\p{N}])/giu,"")) &&
           !memoryKeywords(voice.text).some(word=>word.includes(" "))) add(voice,100);
-      // A comparison can have differently worded evidence for each plan.
-      // Rank within each requested label, then reserve one slot per label.
       if (labels.length) {
         const winners=new Set<Part>();
         for (const label of labels) {
           const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
-          // A customer's promised deadline can match more query words than
-          // the actual business rule. Keep conditional terms authoritative.
           const unquoted=matching.filter(hit=>!/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text));
           const pool=unquoted.length!==matching.length && unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text)) ? unquoted : matching;
-          // An exact quantity must not override a different business or year.
-          // Count the current identifier only once in a multi-plan passage.
           const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;
           const top=Math.max(0,...pool.map(strength));
           const group=pool.filter(hit=>strength(hit)===top);
@@ -597,8 +565,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     const sent = new Set<string>();
     let available=MEMORY_CONTEXT_BYTES;
     let wire=MEMORY_WIRE_BYTES-2; // array brackets
-    // Give different passages a chance before filling every slot with copies
-    // of one template. Keep each original, including different quotes and IDs.
     const templates: {kind:Part["kind"]; terms:Set<string>}[] = [];
     const first: Part[] = [], repeats: Part[] = [];
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {

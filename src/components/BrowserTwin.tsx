@@ -46,7 +46,6 @@ export function BrowserTwin() {
   const [checkingDraft,checkDraft] = useState(false);
   const lessonForm = useRef<HTMLFormElement>(null);
   const [confirm,remove] = useState(false);
-  const [forget,forgetId] = useState("");
   const [lookup,find] = useState(false);
   const lookupGeneration = useRef(0);
   useEffect(()=>{
@@ -112,7 +111,7 @@ export function BrowserTwin() {
       if (status.version!==view?.version) {
         const fresh=await api<View>(path,{cache:"no-store"});
         if (!twin?.id || fresh.twin?.id!==twin.id || fresh.twin.paused) throw Error("changed");
-        remove(false); forgetId(""); find(false); show("");
+        remove(false); find(false); show("");
         if (version && refreshableVersion.current===version) setView(fresh);
       }
     },
@@ -130,7 +129,7 @@ export function BrowserTwin() {
       const current=await api<View>(path,{cache:"no-store"});
       if (generation!==lookupGeneration.current) return;
       if (!current.twin || current.twin.paused || current.version!==view.version) {
-        setView(current); select(undefined); forgetId(""); remove(false);
+        setView(current); select(undefined); remove(false);
         if (!current.twin || current.twin.id!==view.twin?.id) ask("");
         setError(t("settings.aiTwin.conflict"));
         return;
@@ -173,7 +172,6 @@ export function BrowserTwin() {
         markLessonDirty(false);
         resetLesson(n=>n+1);
         remove(false);
-        forgetId("");
         if (action!=="lesson" || !twin?.id || next.twin?.id!==twin.id) ask("");
       }
     } catch(e) {
@@ -187,7 +185,7 @@ export function BrowserTwin() {
           ? fresh?.twin?.name===twin.name && fresh.twin.style===twin.style
           : !lesson || (prior?.question===lesson.question && prior.answer===lesson.answer);
         if (fresh && same && !fresh.twin?.paused) {
-          remove(false); forgetId("");
+          remove(false);
           if (unchanged) setView(fresh);
           else if (action==="lesson" && prior) {
             setCollision({view:fresh,latest:prior});
@@ -213,7 +211,7 @@ export function BrowserTwin() {
     select(latest);
     setCollision(undefined);
     markLessonDirty(question.value!==latest.question || answer.value!==latest.answer);
-    remove(false); forgetId(""); answer.focus();
+    remove(false); answer.focus();
   }
   return <SettingsGroup block="ai-twin" label={t("settings.aiTwin.title")}>
     <fieldset data-web-twin="" disabled={busy} className="grid min-w-0 gap-3 rounded-xl border border-hairline p-4 text-sm leading-5 [overflow-wrap:anywhere]">
@@ -276,10 +274,8 @@ export function BrowserTwin() {
           <p className="mb-2 whitespace-pre-wrap" dir="auto">{item.answer}</p>
           <div className={row}>
             {!twin.paused && <button className={secondary} disabled={lessonDirty} onClick={()=>select(item)}>{t("settings.aiTwin.editLesson")}</button>}
-            {forget===item.id ? <>
-              <button className={secondary} ref={focusCancel} onClick={()=>forgetId("")}>{t("common.cancel")}</button>
-              <button disabled={sourceEditing || lessonDirty} className={secondary+" text-danger!"} onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetSelected")}</button>
-            </> : <button className={secondary} disabled={lessonDirty} onClick={()=>forgetId(item.id)}>{t("settings.aiTwin.forgetLesson")}</button>}
+            <button type="button" className={secondary+" text-danger!"} disabled={busy || sourceEditing || lessonDirty}
+              onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetLesson")}</button>
           </div>
         </details>)}
         {!twin.paused && <form ref={lessonForm} key={(lesson?.id??"new")+":"+formKey} className="grid gap-3"
@@ -308,7 +304,7 @@ export function BrowserTwin() {
           </div>}
           <div className={row}><button disabled={sourceEditing || !!collision} className={secondary}>{t("settings.aiTwin.saveLesson")}</button>
             {(lesson || lessonDirty) && <button type="button" className={secondary} onClick={()=>{
-              if (collision) { setView(collision.view); setCollision(undefined); remove(false); forgetId(""); }
+              if (collision) { setView(collision.view); setCollision(undefined); remove(false); }
               select(undefined); markLessonDirty(false); resetLesson(n=>n+1);
             }}>{t("common.cancel")}</button>}</div>
         </form>}
@@ -327,7 +323,7 @@ export function BrowserTwin() {
       {view && !twin && !editing && <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
-        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={()=>{setView(undefined);remove(false);edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
       </div>}
     </fieldset>
   </SettingsGroup>;

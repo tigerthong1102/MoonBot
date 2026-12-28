@@ -190,7 +190,7 @@ export function AiTwinLessons({ twin, manualDraft, lessons, changed, refresh, re
                     {t("settings.aiTwin.editLesson")}
                   </button>
                   <button type="button" className="ui-button" disabled={pending || selecting || Boolean(form)}
-                    onClick={() => { setError(null); setConfirmation({ twinId: twin.id, revision: twin.revision, lessons: [{ id:lesson.id, question:lesson.question }] }); }}>
+                    onClick={() => void write("DELETE", { lessonId: lesson.id })}>
                     {t("settings.aiTwin.forgetLesson")}
                   </button>
                 </div>

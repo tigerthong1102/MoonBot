@@ -78,11 +78,7 @@ struct ZaloConnectionSheet: View {
                             Label(tr("Kết nối thêm Zalo", "Connect another Zalo bot"), systemImage: "plus")
                         }.accessibilityIdentifier("zalo-add-another")
                     } else {
-                        Picker(tr("Cách kết nối", "Connection method"), selection: $oa) {
-                            Text(verbatim: tr("Mã Bot (Token)", "Bot token")).tag(false)
-                            Text(verbatim: tr("API Zalo OA", "Zalo OA API")).tag(true)
-                        }
-                        .pickerStyle(.segmented)
+                        connectionMethods
                         .onChange(of: oa) { _, _ in
                             token = ""
                             focused = false
@@ -135,11 +131,43 @@ struct ZaloConnectionSheet: View {
         return parts.joined(separator: " · ")
     }
 
+    private var connectionMethods: some View {
+        HStack(spacing: CompanionSpacing.tight) {
+            methodButton(false, tr("Mã Bot (Token)", "Bot token"))
+            methodButton(true, tr("API Zalo OA", "Zalo OA API"))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(4)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 13))
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .listRowBackground(Color.clear)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tr("Cách kết nối", "Connection method"))
+    }
+
+    private func methodButton(_ isOA: Bool, _ title: String) -> some View {
+        let selected = oa == isOA
+        return Button { oa = isOA } label: {
+            Text(verbatim: title)
+                .font(.body.weight(selected ? .semibold : .regular))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CompanionSpacing.small)
+                .padding(.vertical, CompanionSpacing.tight)
+                .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+                .background(selected ? Color(uiColor: .systemBackground) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var entry: some View {
         Section {
             HStack {
                 Image("shop-zalo").resizable().frame(width: 32, height: 32).accessibilityHidden(true)
                 SecureField(tr("Mã Bot (Token)", "Bot token"), text: $token)
+                    .font(.body)
                     .focused($focused).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .privacySensitive().accessibilityIdentifier("zalo-token")
                     .onChange(of: token) { _, text in if !text.isEmpty { problem = nil } }

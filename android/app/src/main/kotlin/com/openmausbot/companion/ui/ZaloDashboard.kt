@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,14 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.*
+import java.text.Normalizer
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -53,6 +59,7 @@ internal fun ZaloDashboard(
     var item by remember { mutableStateOf(ZaloItemDraft()) }
     var adding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    val needle = remember(query) { zaloSearchKey(query) }
     var busy by remember { mutableStateOf(false) }
     var warning by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, ZaloRequest.Edit>?>(null) }
@@ -66,6 +73,16 @@ internal fun ZaloDashboard(
             else -> "Ken"
         }
         return author + " · " + m.text
+    }
+    fun paymentLine(order: ZaloDesk.Order): String? {
+        if (order.paymentReview || order.paid < 0 || order.paid > order.total) return tr("Cần xác minh thanh toán", "Verify payment")
+        if (order.phase == "cancelled") {
+            if (order.paid == 0L) return null
+            return (if (order.refunded) tr("Đã hoàn ", "Refunded ") else tr("Cần hoàn ", "Refund due ")) + money(order.paid)
+        }
+        if (order.hold || order.phase !in listOf("quote", "kitchen", "shipping", "done") ||
+            order.paid == 0L && order.phase != "done") return null
+        return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
     }
     suspend fun load(page: Int? = null, edit: ZaloRequest.Edit? = null) {
         if (busy || confirm != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -136,7 +153,7 @@ internal fun ZaloDashboard(
         if (!view.active) item { Text(tr("Chỉ xem · Cần kết nối lại", "Read only · Reconnect to manage")) }
         if (section == 0 || section == 2) item {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(if (section == 0) tr("Tìm đơn, khách, hàng", "Search orders, customers, items") else tr("Tìm mặt hàng", "Search items")) })
+                label = { Text(if (section == 0) tr("Tìm đơn, khách, hàng", "Orders, customers, items") else tr("Tìm mặt hàng", "Search items")) })
         }
         when (section) {
             0 -> {
@@ -145,16 +162,21 @@ internal fun ZaloDashboard(
                     var guide by remember { mutableStateOf(false) }
                     val modes = listOf("off" to tr("Tắt in trên đơn", "Off"), "manual" to tr("In thủ công", "Manual printing"),
                         "auto" to tr("Tự in khi chốt đơn", "Auto-print confirmed orders"))
-                    val active = modes.find { it.first == view.printing }?.second ?: tr("Chưa kết nối", "Not connected")
+                    val active = modes.find { it.first == view.printing }?.second ?: when (view.printBlock) {
+                        "permission" -> tr("Đã ghép · Cần quyền quản lý", "Paired · Manager access required")
+                        "inactive" -> tr("Đã ghép · Kiểm tra kết nối Zalo", "Paired · Check Zalo connection")
+                        "automation" -> tr("Đã ghép · Cần bật nhận đơn", "Paired · Enable order taking")
+                        else -> tr("Chưa kết nối", "Not connected")
+                    }
                     TextButton(onClick = { expanded = !expanded }) {
                         Icon(painterResource(R.drawable.zalo_printer), null, Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(tr("In phiếu", "Print slips") + " · " + active)
                     }
                     if (expanded) {
-                        if (view.printing == null) {
+                        if (view.printing == null && view.printBlock == null) {
                             Text(tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."))
-                        } else modes.forEach { (mode, title) ->
+                        } else if (view.printing != null) modes.forEach { (mode, title) ->
                             TextButton(onClick = {
                                 confirm = (title + " · " + (shop.name ?: "Zalo") + "?") to ZaloRequest.PrintMode(mode)
                             }, enabled = write && mode != view.printing) {
@@ -175,10 +197,11 @@ internal fun ZaloDashboard(
                     }
                 }
                 val rows = view.orders.filter { o ->
-                    (o.id + " " + customer(o.customer) + " " + o.items.joinToString { it.name }).contains(query, true)
+                    needle.isEmpty() || zaloSearchKey(o.id + " " + customer(o.customer) + " " + o.items.joinToString { it.name }).contains(needle)
                 }
                 if (rows.isEmpty()) item {
-                    Text(if (view.automatic || query.isNotEmpty()) tr("Chưa có đơn hàng", "No orders yet")
+                    Text(if (query.isNotEmpty()) tr("Không tìm thấy đơn", "No matching orders")
+                        else if (view.automatic) tr("Chưa có đơn hàng", "No orders yet")
                         else tr("Thêm bảng giá để Ken tự nhận đơn.", "Add prices to automate orders."))
                 }
                 if (rows.isEmpty() && query.isEmpty() && !view.automatic && view.pricing && view.active) item {
@@ -200,7 +223,8 @@ internal fun ZaloDashboard(
                         order.phase == "cancelled" -> tr("Đã hủy", "Cancelled")
                         else -> tr("Cần kiểm tra", "Needs review")
                     }
-                    val receipt = buildList {
+                    val payment = paymentLine(order)
+                    val summary = buildList {
                         add(order.id + " · " + status)
                         order.items.forEach { add(qty(it.count, it.unit) + " × " + it.name) }
                         if (order.fee > 0) add(tr("Phí giao ", "Delivery ") + money(order.fee))
@@ -209,7 +233,10 @@ internal fun ZaloDashboard(
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         HorizontalDivider()
                         Text(customer(order.customer), style = MaterialTheme.typography.titleMedium)
-                        Text(receipt)
+                        Text(summary)
+                        if (payment != null) {
+                            Text(payment, color = if (order.paymentReview) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                        }
                         if (order.canPrint) {
                             IconButton(onClick = {
                                 val question = tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") +
@@ -229,12 +256,6 @@ internal fun ZaloDashboard(
                         if (order.pickup) Text(tr("Khách tự lấy", "Pickup")) else order.address?.let { Text(it) }
                         order.instruction?.let { Text(it) }
                         order.proposedAddress?.let { Text(tr("Địa chỉ đề xuất · ", "Proposed address · ") + it) }
-                        if (order.paymentReview) Text(tr("Cần xác minh thanh toán", "Verify payment"), color = MaterialTheme.colorScheme.error)
-                        if (order.phase == "cancelled" && order.paid > 0) {
-                            Text((if (order.refunded) tr("Đã hoàn ", "Refunded ") else tr("Cần hoàn ", "Refund due ")) + money(order.paid))
-                        } else if (order.paid > 0 || order.phase == "done") {
-                            Text(tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid))
-                        }
                         if (view.active && !order.hold && !order.paymentReview && order.phase == "done" && order.total > order.paid) {
                             val amount = money(order.total - order.paid)
                             TextButton(onClick = {
@@ -263,16 +284,28 @@ internal fun ZaloDashboard(
                                 }
                             }
                         }
-                        ZaloShareTools(receipt, vi)
+                        ZaloShareTools(listOfNotNull(summary, payment).joinToString("\n"), vi)
                     }
                 }
             }
             1 -> {
                 if (view.tickets.isEmpty() && view.messages.isEmpty()) item { Text(tr("Chưa có tin nhắn", "No messages yet")) }
                 items(view.tickets.sortedByDescending { it.id == focus }, key = { "chat-" + it.id }) { ticket ->
+                    val suffix = ticket.id.takeLast(6)
+                    val duplicate = view.tickets.any { it.id != ticket.id && it.id.endsWith(suffix) }
+                    val code = (if (duplicate) ticket.id else suffix).uppercase()
+                    val state = when (ticket.state) {
+                        "open" -> tr("Mới", "New")
+                        "working" -> tr("Đang xử lý", "In progress")
+                        "waiting" -> tr("Chờ khách", "Awaiting reply")
+                        "closed" -> tr("Đã xong", "Closed")
+                        else -> tr("Cần kiểm tra", "Needs review")
+                    }
+                    val title = tr("Hội thoại ", "Conversation ") + code + " · " + state
                     if (focus == ticket.id) Text(tr("Khách đang chờ", "Customer waiting"), color = MaterialTheme.colorScheme.error)
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HorizontalDivider()
+                        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                         val text = ticket.messages.joinToString("\n") { message(it) }
                         Text(text)
                         ticket.delivery?.let {
@@ -287,8 +320,11 @@ internal fun ZaloDashboard(
                         if (ticket.canReply) {
                             val draft = drafts[ticket.id].orEmpty()
                             OutlinedTextField(draft, { drafts[ticket.id] = it }, Modifier.fillMaxWidth(), label = { Text(tr("Trả lời khách", "Reply to customer")) })
-                            TextButton(onClick = { confirm = tr("Gửi tin trả lời cho khách?", "Send this reply to the customer?") to ZaloRequest.Reply(ticket, draft.trim()) },
-                                enabled = write && draft.isNotBlank() && draft.length <= 1500) { Text(tr("Gửi", "Send")) }
+                            TextButton(onClick = {
+                                val prompt = tr("Gửi vào hội thoại ", "Send to conversation ") + code + "?"
+                                confirm = prompt to ZaloRequest.Reply(ticket, draft.trim())
+                            }, modifier = Modifier.semantics { stateDescription = title },
+                                enabled = write && draft.isNotBlank() && draft.trim().length <= 1500) { Text(tr("Gửi", "Send")) }
                         }
                         if (text.isNotBlank()) ZaloShareTools(text, vi)
                     }
@@ -314,13 +350,23 @@ internal fun ZaloDashboard(
                         confirm = "$details\n$title" to edit
                     }
                 }
-                val rows = view.stock.filter { it.name.contains(query, true) }
+                val rows = view.stock.filter { needle.isEmpty() || zaloSearchKey(it.name).contains(needle) }
                 val lines = rows.map {
+                    val warning = when {
+                        !it.low -> ""
+                        it.available <= 0 -> tr("Hết hàng · ", "Out of stock · ")
+                        else -> tr("Sắp hết · ", "Low stock · ")
+                    }
                     it.name + " · " + money(it.price) + (it.unit?.let { u -> "/" + displayUnit(u) } ?: "") + "\n" +
-                        tr("Có thể bán ", "Available ") + qty(it.available, it.unit) + tr(" · Đã giữ ", " · Reserved ") + qty(it.held, it.unit)
+                        warning + tr("Có thể bán ", "Available ") + qty(it.available, it.unit) + tr(" · Đã giữ ", " · Reserved ") + qty(it.held, it.unit)
                 }
                 if (lines.isEmpty()) item { Text(tr("Chưa có mặt hàng phù hợp", "No matching items")) }
-                items(lines) { Text(it) }
+                items(lines.size) { index ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (rows[index].low) Icon(Icons.Filled.Warning, null, Modifier.size(18.dp))
+                        Text(lines[index])
+                    }
+                }
                 if (lines.isNotEmpty()) item { ZaloShareTools((listOf(tabs[2]) + lines).joinToString("\n"), vi) }
             }
             3 -> {
@@ -341,10 +387,16 @@ internal fun ZaloDashboard(
     }
     confirm?.let { (title, edit) ->
         AlertDialog(onDismissRequest = { confirm = null }, title = { Text(title) },
+            text = if (edit is ZaloRequest.Reply) {
+                { Text(edit.text, Modifier.verticalScroll(rememberScrollState())) }
+            } else null,
             confirmButton = { TextButton(onClick = { confirm = null; scope.launch { load(edit = edit) } }) { Text(tr("Xác nhận", "Confirm")) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Hủy", "Cancel")) } })
     }
 }
+
+private fun zaloSearchKey(text: String): String =
+    Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filterNot { it.category == CharCategory.NON_SPACING_MARK }
 
 @Composable
 private fun ZaloShareTools(text: String, vi: Boolean) {

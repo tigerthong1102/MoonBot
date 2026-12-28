@@ -1,4 +1,4 @@
-import {askMeasure,chatLine,choiceQuestion,compactCounts,packageRequest,servicePriceQuestion,spokenRequest} from "./zalo-spoken.ts";
+import {askMeasure,chatLine,choiceQuestion,compactCounts,packageRequest,possibleItem,servicePriceQuestion,spokenRequest,trimChatEnding} from "./zalo-spoken.ts";
 import { lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validStock,validUnit } from "./zalo-units.ts";
 export { normalizeOrderText } from "./zalo-units.ts";
 export interface Product { unit?: string; name: string; price: number; limit: number }
@@ -63,14 +63,17 @@ export function holdLateOrder(b:OrderBook,o:Order,text:string) {
   note(b,o,"inbound",text);
   hold(b,o,"Tin đến muộn hoặc trùng thời điểm. Kiểm tra nội dung mới và báo cho người đang xử lý trước khi tiếp tục.");
 }
+// Remove an explicit polite “ạ” before accent folding, never from a confirmation code.
+const withoutCourtesy=(text:string)=>text.normalize("NFC").replace(/\s+ạ(?=\s|[.!?,;]|$)/giu,"");
 function parse(text: string, products: Product[], pending?: Item, pickupReply=false, allowBare=false) {
-  const raw = spokenRequest(text.normalize("NFC").trim().replace(/\s+/g," "));
+  const raw = spokenRequest(withoutCourtesy(text).trim().replace(/\s+/g," "));
   const normalized = normalizeOrderText(raw)
     .replace(/(?:^|,? )(?:(?:minh|mik|e|em|toi) )?(?:ghe|qua|tu) lay(?: nha| nhe| a)?[.!]?$/," tu lay").trim();
   const match = /(?:^|[ ,;])(?:giao(?: den| toi| tai)?|ship(?: den| toi)?|dia chi|dc|gui toi)\s*[:.-]?\s+(.+)$/u.exec(normalized);
   const pickup = pickupReply || /\b(?:tu lay|den lay|toi lay|lay tai (?:quan|tiem)|mang ve)\b/.test(normalized);
   const address = match ? raw.slice(-match[1].length).trim().replace(/[.!]$/,"") : "";
-  const main = pickupReply ? "" : packageRequest(normalized.slice(0,match?.index ?? normalized.length),products);
+  const packed=packageRequest(pickupReply ? "" : normalized.slice(0,match?.index ?? normalized.length),products);
+  const main=packed.text;
   const items: Item[] = [];
   let conflict = false;
   const sorted=products.map(p=>({p,key:normalizeOrderText(p.name)})).sort((a,b)=>b.key.length-a.key.length);
@@ -82,7 +85,7 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
     if(lines[0] && !/\d/.test(lines[0]) && lines.length>1)lines.splice(0,2,lines[0]+" "+lines[1]);
     if(lines.length>1 && lines.length<=5 && lines.every(line=>chatLine(line,sorted,false,false)?.hit))parts=lines;
   }
-  let loose=0,choices:string[]|undefined,instruction:string|undefined,spelling:string|undefined;
+  let loose=0,measure:string|undefined,choices:string[]|undefined,instruction:string|undefined,spelling:string|undefined;
   for (const rawPart of parts) {
     const chat=chatLine(rawPart,sorted,allowBare && parts.length===1,parts.length===1);
     if(chat?.choices && parts.length===1){
@@ -105,7 +108,12 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
     if (Number.isNaN(n) || (hit && Number.isNaN(lineAmount(n,hit.p.price)))) conflict=true;
     if (!hit) {
       if (n && loose) conflict=true;
-      if (n) loose=n;
+      if (n) {
+        loose=n;
+        // Recheck an explicit unit once we know the product. Two bags are not two kilos.
+        const unit=/(suat|phan|hop|ly|cai|chai|goi)\b/.exec(rest)?.[1];
+        if(unit)measure=n+" "+unit;
+      }
       continue;
     }
     const {p}=hit;
@@ -120,12 +128,15 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
       /\b(?:huy|khong|di ung|chuyen khoan|mien phi|giam gia|ngay mai|hom sau)\b|[?₫]/.test(normalized) || /đổi/iu.test(raw);
   if(unsafe)conflict=true;
   const clarify=conflict && !unsafe && !pickup && (!address || validAddress(address)) ? askMeasure(main,products) : undefined;
-  return { items, loose, pickup, address, conflict, clarify, choices, instruction, spelling };
+  return { items, loose, measure, pickup, address, conflict, clarify, choices, instruction:packed.instruction ?? instruction, spelling };
 }
 
 function addressNeedsReview(address:string) {
   if(!address)return false;
   const normalized=normalizeOrderText(address);
+  if(/\s\d+(?:[.,]\d+)?\s*(?:tra|ca phe|cf|com|banh|pho|bun|xoi|nuoc|suat|phan|ly|coc|hop|goi|chai|ga|suon|kg|tui)\b/.test(normalized))return true;
+  // Do not forward dietary restrictions or a shorthand cancellation as a street name.
+  if(/\b(?:kieng|ko|khg|khong|hong lay|k (?:lay|cho|co|an|dung|can|giao|mua)|(?:k|tru|tranh) (?:dau|lac|hanh|ot|toi|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot))\b/.test(normalized))return true;
   if(/(?:^|[\s,;])(?:bỏ|bớt|ít|nhớ|giúp|giùm|đừng|để riêng|tách|miễn|dị ứng|làm|đóng gói|bọc|nấu|rán|hâm|gói riêng|chiên|nướng|để sốt|để nước)(?=\s|$)/iu.test(address) ||
     /\b(?:di ung|de rieng|tach rieng|dung cho|lam (?:chin|ky|gion|tai|nong|nhat|cay|it|nhieu)|chin ky|nau ky|dong goi|boc ky|giu nong|it cay|nhieu ot|nho bo|xin bo|giup (?:em|minh|toi)|khong (?:lay|cho|bo))\b/.test(normalized) ||
     /(?:^|[,;]\s*)(?:phuong|quan|p\.?|q\.?)\s*\d+[a-z]?\s+(?!(?:quan|huyen|thanh pho|tp|tinh|q|ha noi|hcm|tphcm)\b)/.test(normalized))return true;
@@ -185,7 +196,13 @@ function quote(b: OrderBook,o: Order,choices?:string[]) {
   note(b,o,"customer",o.question);
 }
 
+function holdOverpayment(b:OrderBook,o:Order) {
+  o.paymentReview=true;
+  hold(b,o,"Tiền đã nhận vượt tổng tiền đơn hàng. Cần đối soát trước khi tiếp tục.");
+}
+
 function confirm(b: OrderBook,o: Order) {
+  if ((o.paid ?? 0)>o.total) return holdOverpayment(b,o);
   if (o.items.some(i=>scaled(i.count)+scaled(used(b,i.name))>scaled(b.shop.products.find(p=>p.name===i.name)?.limit ?? 0)))
     return hold(b,o,"Đã hết hàng trong lúc đợi khách chốt.");
   o.phase="kitchen";o.question="";o.revision++;
@@ -197,12 +214,15 @@ function confirm(b: OrderBook,o: Order) {
 // the old confirmation code. Never infer a unit, a variant, a discount or a delivery change.
 function reviseQuantity(b:OrderBook,o:Order,text:string) {
   if(o.phase!=="quote" || o.items.length!==1 || o.paid || o.paymentReview || o.instruction)return false;
-  const match=/^(?:(?:cho|giup) (?:minh|em|toi) )?(doi thanh|sua thanh|doi so luong thanh|tang len|giam con|them) (.+?)\s*(?: nhe| nha| a)?[.!]?$/.exec(text);
+  const match=/^(?:(?:cho|giup) (?:minh|em|toi) )?(doi thanh|sua thanh|doi so luong thanh|tang len|giam con|them) (.+)$/.exec(text);
   if(!match)return false;
   const item=o.items[0],name=normalizeOrderText(item.name);
   const entry=b.shop.products.find(p=>p.name===item.name);
   if(!entry || entry.price!==item.price || entry.unit!==item.unit)return false;
-  const raw=match[2].endsWith(" "+name)?match[2].slice(0,-name.length-1):match[2];
+  const menu=b.shop.products.map(p=>({key:normalizeOrderText(p.name)}));
+  const request=trimChatEnding(match[2].replace(/[.!]$/,"").trim(),menu);
+  if(menu.some(({key})=>key.length>name.length && request.endsWith(" "+key)))return false;
+  const raw=request.endsWith(" "+name)?request.slice(0,-name.length-1):request;
   if(!/^(?:\d{1,5}(?:[.,]\d{1,2})?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s*[a-z]*$/.test(raw))return false;
   const amount=quantity(raw,item.unit);
   if(!amount || (match[1]==="tang len" && amount<=item.count) || (match[1]==="giam con" && amount>=item.count))return false;
@@ -237,7 +257,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   o.at=e.at;
   note(b,o,"inbound",e.text);
   if (o.revision && b.shop.automatic) {
-    const answer=serviceAnswer(b,text,o);
+    const answer=serviceAnswer(b,e.text,o);
     if (answer) {note(b,o,"customer",answer);return o;}
   }
   if (!o.revision) {
@@ -275,10 +295,10 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     return o;
   }
   if (!b.shop.automatic || o.hold) { hold(b,o,o.hold || "Chờ chủ cửa hàng kiểm tra."); return o; }
-  if(reviseQuantity(b,o,text))return o;
+  if(o.phase==="quote" && reviseQuantity(b,o,normalizeOrderText(withoutCourtesy(e.text))))return o;
   const bareAddress=o.items.length && !o.address && /^\d+[\w/-]*\s+\p{L}{2,}/u.test(e.text.trim()) &&
     !/\b(?:(?:tu|den|toi|ghe|qua) lay|mang ve|lay tai (?:quan|tiem))\b/.test(text) &&
-    !b.shop.products.some(i=>text.includes(normalizeOrderText(i.name))) && !/^\d+ (suat|phan|hop|ly|cai|chai|goi)\b/.test(text) && !!validAddress(e.text.trim());
+    !b.shop.products.some(i=>text.includes(normalizeOrderText(i.name))) && validAddress(e.text.trim()) && !possibleItem(text,b.shop.products);
   const pickupReply=o.phase==="missing" && !o.address && !o.pickup && o.items.length>0 && o.items.every(i=>i.count>0) &&
     /^pick[ -]?up(?:,? please)?[.!]*$/.test(text);
   const correction=o.phase==="missing" && o.spelling && o.choices?.length===1 && /^(?:đúng(?: rồi)?|dung roi)[.!]?$/iu.test(e.text.normalize("NFC").trim())
@@ -313,24 +333,29 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     return o;
   }
   if (p.conflict || (p.choices && (o.items.length || o.measure || o.instruction)) ||
+      (o.instruction?.startsWith("Chia ") && p.items.some(i=>i.count && i.count!==o.items[0]?.count)) ||
       (p.instruction && o.instruction && o.instruction!==p.instruction) || (p.address && o.pickup) || (p.pickup && o.address) ||
       (p.loose && o.items[0]?.count && p.loose!==o.items[0].count) || o.phase==="quote" || (p.items.length && o.items.length && (o.items.length!==1 || p.items.length!==1 || p.items[0].name!==o.items[0].name)) ||
       (p.address && o.address && o.address!==p.address) || (p.loose && !p.items.length && o.items.length>1)) {
     hold(b,o,"Tin có thay đổi, yêu cầu riêng hoặc chưa rõ. Cần kiểm tra.");return o;
   }
-  if (p.pickup && o.paid && o.paid>o.total-o.fee) {
-    o.paymentReview=true;
-    hold(b,o,"Tiền đã nhận vượt tổng tiền khi tự lấy. Cần đối soát trước khi bỏ phí giao.");
-    return o;
+  if (p.items.length===1 && !p.items[0].count) p.items[0].count=o.loose || o.items[0]?.count || 0;
+  if (o.paid) {
+    const items=p.items.length?p.items:o.items;
+    const fee=p.pickup || o.pickup ? 0 : b.shop.fee;
+    const total=items.reduce((sum,i)=>sum+lineAmount(i.count,i.price),fee);
+    if(!Number.isSafeInteger(total) || o.paid>total) {
+      holdOverpayment(b,o);
+      return o;
+    }
   }
   o.revision++;
   if (p.items.length) {
-    if (p.items.length===1 && !p.items[0].count) p.items[0].count=o.loose || o.items[0]?.count || 0;
     o.measure=undefined;
     o.items=p.items;
     o.loose=undefined;
   }
-  if (!o.items.length && p.loose) o.loose=p.loose;
+  if (!o.items.length && p.loose) {o.loose=p.loose;o.measure=p.measure;}
   if (p.loose && !p.items.length && o.items.length===1 && !o.items[0].count) o.items[0].count=p.loose;
   if (p.address && validAddress(p.address)) o.address=p.address;
   if (p.pickup) {
@@ -376,6 +401,7 @@ export function changeDestination(b: OrderBook,id: string,revision: number,addre
 
 export function collection(o:Order) {
   const balance=o.total-(o.paid ?? 0)-(o.settled ?? 0);
+  if (balance<0) return "Cần đối soát tiền đã nhận, không thu thêm";
   return balance ? "Thu hộ "+money(balance) : "Đã trả đủ, không thu thêm";
 }
 export function reconcile(b:OrderBook,id:string,revision:number,paid:number) {
@@ -397,6 +423,7 @@ function cancelledMessage(o:Order) {
 export function stepOrder(b: OrderBook,id: string,revision: number,action: OrderAction) {
   const o=b.orders.find(order=>order.id===id);
   if (!o || o.revision!==revision || ["done","cancelled"].includes(o.phase)) return false;
+  if (action!=="cancel" && (o.paid ?? 0)+(o.settled ?? 0)>o.total) return false;
   if (action==="resume" && o.hold && !o.paymentReview && !o.proposedAddress && committed(o)) {
     o.hold="";note(b,o,"owner","Chủ cửa hàng đã kiểm tra và cho tiếp tục.");
   } else if (action==="cancel" && (o.phase!=="shipping" || (o.pickup && !o.dispatched))) {
@@ -420,7 +447,7 @@ export function stepOrder(b: OrderBook,id: string,revision: number,action: Order
 
 // Narrow customer intents. Never change an order in response to a question.
 export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
-  const q=normalizeOrderText(input).replace(/[.?!]+$/,"").trim()
+  const q=normalizeOrderText(withoutCourtesy(input)).replace(/[.?!]+$/,"").trim()
     .replace(/^(?:cho (?:minh |mik |e |em |toi )?hoi|xin hoi) /,"")
     .replace(/ (?:bn|bnh|bnhiu|bao nhieu|nhieu|nhiu)(?: tien)?(?: vay| a| nhe)?$/," bao nhieu");
   if (/^(?:(?:cho minh|cho em|xin|xem|gui minh) )?(?:thuc don|menu|bang gia|hom nay co gi|con mon gi|con hang gi)(?: nhe)?$/.test(q)) {

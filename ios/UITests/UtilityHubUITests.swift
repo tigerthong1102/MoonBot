@@ -48,6 +48,23 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        let bot = app.buttons["Mã Bot (Token)"].firstMatch
+        let oa = app.buttons["API Zalo OA"].firstMatch
+        for method in [bot, oa] {
+            XCTAssertTrue(method.waitForExistence(timeout: 5))
+            XCTAssertTrue(method.isHittable)
+            XCTAssertGreaterThanOrEqual(method.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(method.frame.width, 44)
+        }
+        XCTAssertTrue(bot.isSelected)
+        XCTAssertFalse(bot.frame.intersects(oa.frame))
+        XCTAssertEqual(bot.frame.midY, oa.frame.midY, accuracy: 1)
+        XCTAssertLessThanOrEqual(bot.frame.maxX, oa.frame.minX)
+        oa.tap()
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(oa.isSelected)
+        bot.tap()
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
         capture("Vietnamese Zalo approval required", app)
         let guide = app.buttons["zalo-token-guide"].firstMatch
         XCTAssertTrue(guide.waitForExistence(timeout: 5))

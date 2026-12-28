@@ -27,6 +27,24 @@ async function json(fetcher,deadline,url,headers,body){
   }
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
+// Some receipts only contain the new order ID and totals. If details are
+// supplied, require the same multiset of products, quantities and unit prices.
+function verifyDetails(retail,order,lines){
+  const key=retail?"orderDetails":"line_items";
+  if(!Object.hasOwn(order,key))return;
+  const received=order[key];
+  if(!Array.isArray(received)||received.length!==lines.length)fail();
+  const remaining=[...lines];
+  for(const row of received){
+    const product=retail?row.productId:row.variant_id;
+    const code=retail?row.productCode:row.sku;
+    const count=amount(row.quantity),price=amount(row.price);
+    const index=remaining.findIndex(line=>line.productId===product && line.price===price &&
+      line.quantity===count && (code==null || code===line.productCode));
+    if(index<0)fail();
+    remaining.splice(index,1);
+  }
+}
 async function connect(input,fetcher){
   const deadline=Date.now()+45000;
   const base=destination(input);
@@ -83,6 +101,12 @@ async function connect(input,fetcher){
       const order=retail?result:result.order;
       if(!id(order?.id)||amount(retail?order.total:order.total_price)!==plan.total ||
         (retail?(order.branchId!==plan.branchId || amount(order.totalPayment)!==0):(order.financial_status!=="pending")))fail();
+      const reference=retail?order.description:order.note;
+      const expected=retail?plan.body.description:plan.body.order.note;
+      if((reference!=null && reference!==expected) || (order.currency!=null && order.currency!=="VND") ||
+        order.cancelled_at!=null || order.canceled_at!=null || order.isDeleted || order.cancelled ||
+        /(?:hủy|huỷ|huy|cancel|void|reject)/iu.test(String(order.statusValue??"")+" "+String(order.status??"")))fail();
+      verifyDetails(retail,order,plan.lines);
       return {result:"submitted",remote:String(order.id)};
     }catch{return {result:"unknown"};}
   }};
@@ -98,7 +122,7 @@ export function salePlan(provider,catalog,branchId,order){
     {name:catalog.store}:catalog.branches.find(b=>b.id===branchId);
   if(!branch || !["kiotviet","sapo"].includes(provider) || !order.pickup || order.fee!==0 || order.paid ||
     !order.items?.length || !/^DH\d{3,12}$/.test(order.id) || order.phase!=="kitchen" || order.hold ||
-    order.transfer || order.paymentReview || order.sample || !id(order.total))throw Error("check_order");
+    order.transfer || order.paymentReview || order.instruction || order.settled || order.sample || !id(order.total))throw Error("check_order");
   const lines=order.items.map(i=>{
     const matches=catalog.products.filter(p=>norm(p.name)===norm(i.name));
     const p=matches[0];

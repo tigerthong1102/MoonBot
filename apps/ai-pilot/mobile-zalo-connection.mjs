@@ -134,7 +134,9 @@ async function desk(input,call,counter) {
     const due=o.total-(o.paid??0)-(o.settled??0);
     return !!r.payment&&!o.skipQr&&!o.hold&&!o.contactExpired&&due>0&&due<500000000;
   };
-  const printing=r.printer?.enabled && r.canManage!==false && r.shop.automatic && r.phase==="active"
+  const printBlock=!r.printer?.enabled?undefined:r.canManage===false?"permission":
+    r.phase!=="active"?"inactive":!r.shop.automatic?"automation":undefined;
+  const printing=r.printer?.enabled && !printBlock
     ? r.printer.showInZalo===false?"off":r.printer.automatic?"auto":"manual" : undefined;
   const orders=r.orders.map(o=>({
     ...(printing && printing!=="off" && printable(o)?{canPrint:true}:{}),
@@ -156,7 +158,7 @@ async function desk(input,call,counter) {
   const unitNames=Object.fromEntries([...units].filter(u=>u && typeof u==="string" && unitLabel(u,1,en)!==u)
     .map(u=>[u,[unitLabel(u,1,en),unitLabel(u,2,en)]]));
   const {completed,gross,received,due,cod,advances,refund}=shiftBalances(r.orders);
-  return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,printing,revision:r.revision,authority:r.authority,
+  return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,printing,printBlock,revision:r.revision,authority:r.authority,
     active:r.phase==="active",automatic:!!r.shop.automatic,pricing:!!r.shop.automatic||r.authorization?.mode==="ready",orders,tickets,messages,stock,ticketPage:r.ticketPage??0,ticketPages:r.ticketPages??1,
     totals:{finished:completed,gross,received,unsettled:due,cod,advances,refund}}};
 }

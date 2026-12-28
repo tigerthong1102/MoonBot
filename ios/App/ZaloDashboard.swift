@@ -68,8 +68,11 @@ struct ZaloDashboard: View {
         quantity(item.count, item.unit) + " × " + item.name
     }
     private func stockLine(_ row: ZaloConnection.Stock) -> String {
-        tr("Có thể bán ", "Available ") + quantity(row.available, row.unit) +
+        let counts = tr("Có thể bán ", "Available ") + quantity(row.available, row.unit) +
             tr(" · Đã giữ ", " · Reserved ") + quantity(row.held, row.unit)
+        guard row.low else { return counts }
+        let warning = row.available <= 0 ? tr("Hết hàng", "Out of stock") : tr("Sắp hết", "Low stock")
+        return warning + " · " + counts
     }
     private func prices(_ row: ZaloConnection.Stock) -> String {
         money(row.price) + (row.unit.map { "/" + displayUnit($0) } ?? "")
@@ -94,8 +97,10 @@ struct ZaloDashboard: View {
                         HStack {
                             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
                             TextField(section == 2 ? tr("Tìm mặt hàng", "Search items") :
-                                tr("Tìm đơn, khách, hàng", "Search orders, customers, items"), text: $query)
+                                tr("Tìm đơn, khách, hàng", "Orders, customers, items"), text: $query)
                                 .autocorrectionDisabled()
+                                .accessibilityLabel(section == 2 ? tr("Tìm mặt hàng", "Search items") :
+                                    tr("Tìm đơn, khách, hàng", "Search orders, customers, items"))
                         }
 
                     }
@@ -153,6 +158,16 @@ struct ZaloDashboard: View {
         }
     }
 
+    private func printAvailability(_ data: ZaloConnection.Desk) -> String {
+        if let mode = data.printing { return printModeLabel(mode) }
+        switch data.printBlock {
+        case "permission": return tr("Đã ghép · Cần quyền quản lý", "Paired · Manager access required")
+        case "inactive": return tr("Đã ghép · Kiểm tra kết nối Zalo", "Paired · Check Zalo connection")
+        case "automation": return tr("Đã ghép · Cần bật nhận đơn", "Paired · Enable order taking")
+        default: return tr("Chưa kết nối", "Not connected")
+        }
+    }
+
     private func printSettings(_ data: ZaloConnection.Desk) -> some View {
         DisclosureGroup {
             if let mode = data.printing {
@@ -170,7 +185,7 @@ struct ZaloDashboard: View {
                     .buttonStyle(.borderless)
                     .disabled(mode == option || busy || warning != nil || shop.phase != "active")
                 }
-            } else {
+            } else if data.printBlock == nil {
                 Text(verbatim: tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."))
             }
             DisclosureGroup(tr("Hướng dẫn kết nối máy in", "How to connect a printer")) {
@@ -189,7 +204,7 @@ struct ZaloDashboard: View {
         } label: {
             Label(tr("In phiếu", "Print slips"), systemImage: "printer")
             Spacer()
-            Text(verbatim: data.printing.map(printModeLabel) ?? tr("Chưa kết nối", "Not connected"))
+            Text(verbatim: printAvailability(data))
                 .foregroundStyle(.secondary)
         }.accessibilityIdentifier("zalo-print-settings")
     }
@@ -266,9 +281,49 @@ struct ZaloDashboard: View {
             return detail + "\n" + (desk?.automatic == true
                 ? tr("Thêm vào bảng giá?", "Add to price list?")
                 : tr("Bật nhận đơn tự động với phí giao 0 ₫?", "Start taking orders automatically with a delivery fee of ₫0?"))
-        case .reply: return tr("Gửi tin trả lời cho khách?", "Send this reply to the customer?")
+        case let .reply(ticket, text):
+            return tr("Gửi vào hội thoại ", "Send to conversation ") + ticketCode(ticket) + "?\n\n" + text
         case nil: return ""
         }
+    }
+
+    private func ticketCode(_ ticket: ZaloConnection.Ticket) -> String {
+        let code = String(ticket.id.suffix(6))
+        let duplicate = desk?.tickets.contains { $0.id != ticket.id && $0.id.hasSuffix(code) } == true
+        return duplicate ? ticket.id.uppercased() : code.uppercased()
+    }
+
+    private func ticketTitle(_ ticket: ZaloConnection.Ticket) -> String {
+        let state = switch ticket.state {
+        case "open": tr("Mới", "New")
+        case "working": tr("Đang xử lý", "In progress")
+        case "waiting": tr("Chờ khách", "Awaiting reply")
+        case "closed": tr("Đã xong", "Closed")
+        default: tr("Cần kiểm tra", "Needs review")
+        }
+        return tr("Hội thoại ", "Conversation ") + ticketCode(ticket) + " · " + state
+    }
+
+    private func paymentLine(_ order: ZaloConnection.Order) -> String? {
+        if order.paymentReview == true || order.paid < 0 || order.paid > order.total {
+            return tr("Cần xác minh thanh toán", "Verify payment")
+        }
+        if order.phase == "cancelled" {
+            guard order.paid > 0 else { return nil }
+            return (order.refunded == true ? tr("Đã hoàn ", "Refunded ") : tr("Cần hoàn ", "Refund due ")) + money(order.paid)
+        }
+        guard !order.hold, ["quote", "kitchen", "shipping", "done"].contains(order.phase),
+              order.paid > 0 || order.phase == "done" else { return nil }
+        return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
+    }
+
+    private func receiptText(_ order: ZaloConnection.Order, payment: String?) -> String {
+        var lines = [order.id + " · " + status(order)]
+        lines.append(contentsOf: order.items.map(itemLine))
+        if order.fee > 0 { lines.append(tr("Phí giao ", "Delivery ") + money(order.fee)) }
+        lines.append(tr("Tổng ", "Total ") + money(order.total))
+        if let payment { lines.append(payment) }
+        return lines.joined(separator: "\n")
     }
 
     private func focused<T: Identifiable>(_ rows: [T]) -> [T] where T.ID == String {
@@ -289,6 +344,7 @@ struct ZaloDashboard: View {
             Button(tr("Thêm mặt hàng", "Add item"), systemImage: "plus") { adding = true; section = 2 }
         }
         ForEach(focused(rows)) { o in
+            let payment = paymentLine(o)
             Section {
                 if o.id == focus { Label(tr("Cần bạn kiểm tra", "Needs your review"), systemImage: "bell.badge").foregroundStyle(.red) }
                 VStack(alignment: .leading, spacing: 8) {
@@ -307,21 +363,12 @@ struct ZaloDashboard: View {
                     }
                     if o.pickup { Text(verbatim: tr("Khách tự lấy", "Pickup")) }
                     else if let address = o.address, !address.isEmpty { Text(verbatim: address) }
-                    if o.paymentReview == true { Text(tr("Cần xác minh thanh toán", "Verify payment")) }
                     if let address = o.proposedAddress { Text(verbatim: tr("Địa chỉ đề xuất · ", "Proposed address · ") + address) }
-                    if o.phase == "cancelled" && o.paid > 0 {
-                        let settled = o.refunded == true
-                        Text(verbatim: (settled ? tr("Đã hoàn ", "Refunded ") : tr("Cần hoàn ", "Refund due ")) + money(o.paid))
-                    } else if o.paid > 0 || o.phase == "done" {
-                        Text(verbatim: tr("Đã thu ", "Received ") + money(o.paid) + tr(" · Còn ", " · Due ") + money(o.total - o.paid))
-                    }
+                    if let payment { Text(verbatim: payment).monospacedDigit() }
                     if o.fee > 0 { Text(verbatim: tr("Phí giao ", "Delivery ") + money(o.fee)) }
                     if let note = o.instruction, !note.isEmpty { Text(verbatim: note) }
                 }.textSelection(.enabled)
                 printAction(o)
-                let receipt = [o.id + " · " + status(o)] + o.items.map(itemLine) +
-                    (o.fee > 0 ? [tr("Phí giao ", "Delivery ") + money(o.fee)] : []) +
-                    [tr("Tổng ", "Total ") + money(o.total)]
                 if data.active && shop.phase == "active" && !o.hold && ["kitchen", "shipping"].contains(o.phase) {
                     if o.phase == "shipping" && !o.pickup && !o.dispatched {
                         Button(tr("Bắt đầu giao", "Start delivery"), systemImage: "truck.box") {
@@ -355,7 +402,7 @@ struct ZaloDashboard: View {
                     }
                     .disabled(busy || warning != nil).accessibilityIdentifier("zalo-receipt-" + o.id)
                 }
-                sharing(receipt.joined(separator: "\n"))
+                sharing(receiptText(o, payment: payment))
             }
         }
     }
@@ -364,6 +411,8 @@ struct ZaloDashboard: View {
         if data.tickets.isEmpty && data.messages.isEmpty { Text(tr("Chưa có tin nhắn", "No messages yet")) }
         ForEach(focused(data.tickets)) { ticket in
             Section {
+                Text(verbatim: ticketTitle(ticket)).font(CompanionType.content.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
                 if ticket.id == focus { Label(tr("Khách đang chờ", "Customer waiting"), systemImage: "bell.badge").foregroundStyle(.red) }
                 ForEach(ticket.messages.indices, id: \.self) { i in
                     let msg = ticket.messages[i]
@@ -378,6 +427,7 @@ struct ZaloDashboard: View {
                     ), axis: .vertical)
                     let text = drafts[ticket.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
                     Button(tr("Gửi", "Send"), systemImage: "paperplane") { change = .reply(ticket, text); asked = true }
+                        .accessibilityValue(Text(verbatim: ticketTitle(ticket)))
                         .disabled(busy || warning != nil || text.isEmpty || text.utf16.count > 1500)
                 }
                 if !ticket.messages.isEmpty { sharing(ticket.messages.map(messageLine).joined(separator: "\n")) }
@@ -430,9 +480,13 @@ struct ZaloDashboard: View {
         ForEach(rows.indices, id: \.self) { i in
             let row = rows[i]
             VStack(alignment: .leading, spacing: 8) {
-                LabeledContent(row.name, value: prices(row))
-                Text(verbatim: stockLine(row))
-                    .foregroundStyle(row.low ? Color.orange : Color.secondary)
+                LabeledContent {
+                    Text(verbatim: prices(row)).foregroundStyle(.primary).monospacedDigit()
+                } label: { Text(verbatim: row.name) }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if row.low { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
+                    Text(verbatim: stockLine(row)).monospacedDigit()
+                }.foregroundStyle(.primary)
             }
         }
         if !rows.isEmpty {
@@ -452,8 +506,10 @@ struct ZaloDashboard: View {
         ]
         return Section(tr("Sổ ca", "Current shift")) {
             ForEach(lines.indices, id: \.self) { i in
-                LabeledContent(lines[i].0, value: lines[i].1)
-                    .font(CompanionType.content.weight(i < 2 ? .semibold : .regular)).monospacedDigit()
+                LabeledContent {
+                    Text(verbatim: lines[i].1).foregroundStyle(.primary).monospacedDigit()
+                } label: { Text(verbatim: lines[i].0) }
+                .font(CompanionType.content.weight(i < 2 ? .semibold : .regular))
             }
             sharing(([tr("Sổ ca", "Current shift")] + lines.map { $0.0 + " · " + $0.1 }).joined(separator: "\n"))
         }

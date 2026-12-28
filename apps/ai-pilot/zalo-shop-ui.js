@@ -584,8 +584,10 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       const oa=button(choices,tr("API Zalo OA","Zalo OA API"),()=>choose(true));
       const body=node(content,"div");
       function choose(isOa){
+        if((isOa?oa:bot).getAttribute("aria-pressed")==="true")return;
         bot.setAttribute("aria-pressed",String(!isOa));
         oa.setAttribute("aria-pressed",String(isOa));
+        for(const field of body.querySelectorAll("input"))field.value="";
         body.replaceChildren();
         announce("");
         if(isOa){

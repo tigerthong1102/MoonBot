@@ -16,15 +16,16 @@ export function spokenRequest(input:string) {
 
 // Multiply only a stated per-package measure of a single named product.
 // A bare bag count does not say how much it weighs.
-export function packageRequest(main:string,products:Product[]) {
-  const m=/^(?:(?:cho|mua|lay) )?(?:(?:minh|em|toi) )?([1-9]\d?) (tui|bao|hop|chai|goi) (.+?), moi \2 (\d{1,5}(?:[.,]\d{1,2})?\s*[a-z]+),?$/.exec(main.trim());
-  if(!m)return addMeasures(main,products);
+export function packageRequest(main:string,products:Product[]):{text:string;instruction?:string} {
+  const m=/^(?:(?:cho|mua|lay) )?(?:(?:minh|em|toi) )?([1-9]\d?) (tui|bao|hop|chai|goi) (.+?), moi \2 (\d{1,5}(?:[.,]\d{1,2})?\s*[a-z]+),?(?: tu lay)?$/.exec(main.trim());
+  if(!m)return {text:addMeasures(main,products)};
   const item=products.find(p=>normalizeOrderText(p.name)===m[3]);
-  if(!item?.unit || !["kg","lít","m"].includes(item.unit))return main;
+  if(!item?.unit || !["kg","lít","m"].includes(item.unit))return {text:main};
   const each=quantity(m[4],item.unit);
   const total=Number(m[1])*scaled(each)/1000;
-  if(!validQuantity(total,item.unit))return main;
-  return measuredText(total,item.unit)+" "+m[3];
+  if(!validQuantity(total,item.unit))return {text:main};
+  const label=({tui:"túi",bao:"bao",hop:"hộp",chai:"chai",goi:"gói"} as Record<string,string>)[m[2]];
+  return {text:measuredText(total,item.unit)+" "+m[3],instruction:"Chia "+m[1]+" "+label+" × "+measuredText(each,item.unit)};
 }
 
 export function servicePriceQuestion(input:string,products:Product[]) {
@@ -89,11 +90,17 @@ export function choiceQuestion(choices:string[],count?:number,spelling?:string){
     (count?"Mình đã ghi số lượng "+count+".":"Bạn cho mình xin số lượng nữa nhé.");
 }
 
+// Accent folding makes the polite “ạ” indistinguishable from a product suffix “A”.
+export function trimChatEnding(text:string,menu:{key:string}[]){
+  if(!/ (?:nha|nhe|a)$/.test(text) || menu.some(({key})=>text===key || text.endsWith(" "+key)))return text;
+  return text.slice(0,text.lastIndexOf(" "));
+}
+
 export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:boolean,allowNote:boolean){
-  const line=input.trim().replace(/[!.]+$/,"")
+  const requestText=input.trim().replace(/[!.]+$/,"")
     .replace(/^(?:(?:cho|lay|dat|mua)(?: giup| dum)?(?: minh| mik| em| e| toi| t| a| anh| chi)?|(?:minh|mik|e|em|toi) (?:lay|dat|mua)) /,"")
-    .replace(/(?: nha| nhe| a)? (?:tu lay|den lay|toi lay|mang ve|lay tai (?:quan|tiem))(?: nha| nhe| a)?$/,"")
-    .replace(/ (?:nha|nhe|a)$/,"")
+    .replace(/ (?:tu lay|den lay|toi lay|mang ve|lay tai (?:quan|tiem))(?: nha| nhe| a)?$/,"");
+  const line=trimChatEnding(requestText,menu)
     .replace(/^([a-z ]+) ([1-9]\d?) (suat|phan|ly|hop|cai)$/,"$2 $3 $1");
   const request=/^([1-9]\d?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (.+)$/.exec(line);
   if(!request && !allowBare && !/^(?:cho|dat|lay|mua) /.test(input.trim()) &&
@@ -136,4 +143,16 @@ export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:bo
   if(instruction && (!/^(?:bac xiu|ca phe|tra |sinh to |nuoc ep )/.test(hit.key) ||
     hit.p.unit && !["ly","cốc"].includes(hit.p.unit)))return;
   return {hit,count:counts[0],instruction:instruction==="da"?"Ít đá":instruction==="duong"?"Ít đường":undefined};
+}
+
+// A number followed by words can be a house number or another order line.
+// A street that overlaps a menu item can still be supplied explicitly with “giao”.
+export function possibleItem(text:string,products:Product[]){
+  const first=/^\d+ ([a-z]+) /.exec(text)?.[1];
+  if(!first)return false;
+  // A customer may add a common item even if it is missing from today's menu.
+  if(/^\d+ (?:banh|nuoc|bun|chao|com|xoi|mi|hu tieu|pho (?:ga|bo|tai)|pizza|ga|suon|tra|sinh to|cf|ca phe|cafe|bac xiu|bia|sua|do an|do uong)\b/.test(text))return true;
+  const menu=products.map(p=>({p,key:normalizeOrderText(p.name)}));
+  if(chatLine(text,menu,false,true))return true;
+  return !/^(?:duong|hem|ngo|ngach)$/.test(first) && menu.some(({key})=>(" "+key+" ").includes(" "+first+" "));
 }

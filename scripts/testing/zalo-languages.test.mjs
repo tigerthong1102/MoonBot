@@ -258,7 +258,14 @@ it.each(["vi","en"])("collapses the linked OA form in %s and forgets the previou
     shop.available(true);
     el("zaloShop").click();
     await vi.waitFor(()=>expect(panel.querySelectorAll(".zalo-methods button")).toHaveLength(2));
-    panel.querySelectorAll(".zalo-methods button")[1].click();
+    const [bot,oa]=panel.querySelectorAll(".zalo-methods button");
+    const field=panel.querySelector('input[type="password"]');
+    field.value="88:fixture";
+    bot.click();
+    expect(panel.querySelector('input[type="password"]')).toBe(field);
+    expect(field.value).toBe("88:fixture");
+    oa.click();
+    expect(field.value).toBe("");
     const form=panel.querySelector("form.zalo-api");
     const [id,token]=form.querySelectorAll("input");
     id.value="88";token.value="88:bot";

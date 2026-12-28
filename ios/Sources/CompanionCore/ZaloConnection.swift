@@ -45,7 +45,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let revision, authority, ticketPage, ticketPages: Int
         public let active, automatic: Bool
         public let pricing: Bool?
-        public let printing: String?
+        public let printing, printBlock: String?
         public let totals: Totals
         public let unitNames: [String: [String]]?
         public let stock: [Stock]

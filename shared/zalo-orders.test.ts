@@ -1,5 +1,5 @@
 import { remindWaiting, runLunch, shiftReport, shiftText } from "./zalo-shift.ts";
-import { serviceAnswer, settle } from "./zalo-orders.ts";
+import { collection, serviceAnswer, settle } from "./zalo-orders.ts";
 import { expect, it } from "vitest";
 import {
   changeDestination, confirmation, demoShop, editOrder, newOrderBook, receiveOrder, reconcile, stepOrder, used,
@@ -26,6 +26,106 @@ it("holds a prepaid order for reconciliation if waiving delivery would overpay i
   sampleMessage(book,"Pickup",order);
   expect(order).toMatchObject({phase:"review",paymentReview:true,pickup:false,total:60000,paid:60000});
   expect(book.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
+it.each(["1 cơm gà giao 12 Lê Lợi","1 cơm gà tự lấy"])("reconciles a deposit before reducing a draft total · %s",text=>{
+  const b=newOrderBook(),o=sampleMessage(b,"3 cơm gà")!;
+  expect(editOrder(b,o.id,o.revision,o.items,"",false,"",130000)).toBe(true);
+  sampleMessage(b,text,o);
+  expect(o).toMatchObject({phase:"review",paymentReview:true,items:[{count:3}],total:150000,paid:130000,pickup:false,address:""});
+  sampleMessage(b,confirmation(o),o);
+  expect(stepOrder(b,o.id,o.revision,"ready")).toBe(false);
+  expect(b.notes.some(n=>n.to==="driver" || n.to==="kitchen" || n.text.includes("-70.000"))).toBe(false);
+});
+
+it("allows a revised total that still covers the deposit and sends the exact balance to the driver",()=>{
+  const b=newOrderBook(),o=sampleMessage(b,"3 cơm gà")!;
+  expect(editOrder(b,o.id,o.revision,o.items,"",false,"",40000)).toBe(true);
+  sampleMessage(b,"1 cơm gà giao 12 Lê Lợi",o);
+  expect(o).toMatchObject({phase:"quote",total:60000,paid:40000});
+  sampleMessage(b,confirmation(o),o);
+  expect(stepOrder(b,o.id,o.revision,"ready")).toBe(true);
+  expect(b.notes.find(n=>n.to==="driver")?.text).toContain("Thu hộ 20.000 ₫");
+});
+
+it("blocks already stored overpaid quotes and handoffs until reconciled",()=>{
+  const b=newOrderBook(),o=sampleMessage(b,"1 cơm gà giao 12 Lê Lợi")!;
+  o.paid=130000;
+  sampleMessage(b,confirmation(o),o);
+  expect(o).toMatchObject({phase:"review",paymentReview:true});
+  const old=sampleMessage(b,"1 cơm gà giao 12 Lê Lợi")!;
+  sampleMessage(b,confirmation(old),old);
+  old.paid=130000;
+  expect(stepOrder(b,old.id,old.revision,"ready")).toBe(false);
+  expect(collection(old)).not.toContain("Thu hộ");
+  expect(b.notes.some(n=>n.to==="driver")).toBe(false);
+});
+
+it.each(["2 ga 1 suon","2 ga nuong","2 cmo ga","2 ga 1suon","2 bánh mì","2 nước ngọt","2 bun cha","2 ca phe den"])("does not silently accept a possible item as a delivery address · %s",text=>{
+  const b=newOrderBook(),o=sampleMessage(b,"1 com chay")!;
+  sampleMessage(b,text,o);
+  expect(o.address).toBe("");
+  expect(["missing","review"]).toContain(o.phase);
+  sampleMessage(b,confirmation(o),o);
+  expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
+it.each(["kiêng đậu phộng","kieng lac","ko hành","ko lấy nữa","k lấy nữa","k hanh","trừ lạc","tránh đậu phộng"])("keeps a note or cancellation out of the delivery address · %s",note=>{
+  for(const separate of [false,true]){
+    const b=newOrderBook(),address="12 Lê Lợi "+note;
+    const o=sampleMessage(b,separate?"2 cơm gà":"2 cơm gà giao "+address)!;
+    if(separate)sampleMessage(b,address,o);
+    expect(o).toMatchObject({address:"",phase:"review"});
+    sampleMessage(b,confirmation(o),o);
+    expect(b.notes.some(n=>n.to==="kitchen" || n.to==="driver")).toBe(false);
+  }
+});
+
+it("accepts a numbered street when a different product contains the word Đường",()=>{
+  const b=newOrderBook(),o=sampleMessage(b,"1 com chay")!;
+  b.shop.products.push({name:"Đường phèn",unit:"kg",price:22000,limit:10});
+  sampleMessage(b,"12 Đường 3 Tháng 2",o);
+  expect(o).toMatchObject({phase:"quote",address:"12 Đường 3 Tháng 2"});
+});
+
+it.each(["2 gói","2goi","hai gói","2 chai"])("preserves the customer's explicit package unit across messages · %s",text=>{
+  const b=newOrderBook({...demoShop(),products:[{name:"Xoài",price:45000,unit:"kg",limit:20}]});
+  const o=sampleMessage(b,text)!;
+  sampleMessage(b,"xoài tự lấy",o);
+  expect(o.phase).toBe("review");
+  expect(o.total).toBe(0);
+  expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
+it("carries compatible units forward and refuses to convert bottles into glasses",()=>{
+  const b=newOrderBook({...demoShop(),products:[{name:"Nước cam",price:30000,unit:"ly",limit:10}]});
+  const wrong=sampleMessage(b,"2 chai")!,right=sampleMessage(b,"2 ly")!;
+  sampleMessage(b,"Nước cam tự lấy",wrong);
+  sampleMessage(b,"Nước cam tự lấy",right);
+  expect(wrong.phase).toBe("review");
+  expect(right).toMatchObject({phase:"quote",total:60000,items:[{count:2,unit:"ly"}]});
+});
+
+it.each(["Combo A","Combo Nhà"])("keeps product names ending in a possible chat particle · %s",name=>{
+  const b=newOrderBook({...demoShop(),products:[{name:"Combo",price:50000,limit:10},{name,price:100000,limit:10}]});
+  expect(serviceAnswer(b,"Giá 2 "+name)).toContain("200.000");
+  expect(sampleMessage(b,"cho e 2 "+name+" tự lấy")).toMatchObject({phase:"quote",total:200000,items:[{name,count:2}]});
+  expect(sampleMessage(b,"2 "+name+" nhé giao 12 Lê Lợi")).toMatchObject({phase:"quote",total:215000,items:[{name,count:2}]});
+  const plain=sampleMessage(b,"2 Combo tự lấy")!;
+  sampleMessage(b,"thêm 1 "+name,plain);
+  expect(plain).toMatchObject({phase:"review",items:[{name:"Combo",count:2}]});
+  const variant=sampleMessage(b,"2 "+name+" tự lấy")!;
+  sampleMessage(b,"thêm 1 "+name+" nhé",variant);
+  expect(variant).toMatchObject({phase:"quote",total:300000,items:[{name,count:3}]});
+});
+
+it("distinguishes a polite ạ from the actual product code A in the same menu",()=>{
+  const b=newOrderBook({...demoShop(),products:[{name:"Combo",price:50000,limit:10},{name:"Combo A",price:100000,limit:10}]});
+  expect(serviceAnswer(b,"Giá 2 Combo ạ?")).toContain("100.000");
+  const o=sampleMessage(b,"2 Combo ạ tự lấy".normalize("NFD"))!;
+  expect(o).toMatchObject({phase:"quote",total:100000,items:[{name:"Combo",count:2}]});
+  sampleMessage(b,"thêm 1 Combo ạ",o);
+  expect(o).toMatchObject({phase:"quote",total:150000,items:[{name:"Combo",count:3}]});
 });
 
 it("routes 100 distinct customers through the lunch queue with traceable handoffs and no duplicate work",()=>{
@@ -194,7 +294,14 @@ it("distinguishes preparation instructions from addresses and preserves gram-sca
     expect(order("2 cơm gà giao 12 Lê Lợi, "+detail)?.hold,detail).toBeTruthy();
   expect(order("2 cơm gà giao 12 Lê Lợi, Phường Bến Nghé, Quận 1, TP.HCM")).toMatchObject({phase:"quote",total:90000});
   const bags=order("Cho mình 3 túi cacao, mỗi túi 125g, giao 12 Lê Lợi");
-  expect(bags).toMatchObject({phase:"quote",total:30000,items:[{count:0.375}]});
+  expect(bags).toMatchObject({phase:"quote",total:30000,items:[{count:0.375}],instruction:"Chia 3 túi × 125g"});
+  expect(order("2 cơm gà giao 12 Lê Lợi 1 trà")?.phase).toBe("review");
+  const b=newOrderBook({...demoShop(),products:[{name:"Gạo thơm",price:20000,unit:"kg",limit:20}]});
+  const send=(id:number,text:string)=>receiveOrder(b,{sender:"buyer",id:String(id),at:id,customer:"Test",text})!;
+  const rice=send(1,"2 tui gao thom, moi tui 250g tu lay");
+  expect(rice).toMatchObject({phase:"quote",pickup:true,total:10000,instruction:"Chia 2 túi × 250g"});
+  send(2,confirmation(rice));
+  expect(b.notes.filter(n=>n.to==="kitchen").map(n=>n.text).join(" ")).toContain("Chia 2 túi × 250g");
 });
 
 it("lets an owner cancel a refused pickup without recording a sale",()=>{

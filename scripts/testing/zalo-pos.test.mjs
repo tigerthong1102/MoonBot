@@ -191,7 +191,7 @@ it("sends a Vietnamese or English slip to the chosen installed printer only",asy
   expect(destroy).toHaveBeenCalledTimes(3);
 });
 const product={id:12,code:"CG",name:"Cơm gà",unit:"",price:45000};
-function providerMock(provider,posts,timeout=false){
+function providerMock(provider,posts,timeout=false,details={}){
   return async(url,init)=>{
     expect(init.redirect).toBe("error");
     expect(url).not.toMatch(/synthetic|fixture/);
@@ -210,9 +210,30 @@ function providerMock(provider,posts,timeout=false){
     expect(new URL(url).pathname).toBe(kiot?"/orders":"/admin/orders.json");
     posts.push(JSON.parse(init.body));
     if(timeout)throw Error("uncertain");
-    return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5}:{order:{id:19,total_price:"90000.00",financial_status:"pending"}});
+    return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
   };
 }
+it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",async provider=>{
+  for(const details of provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true}]:
+      [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"}]){
+    const posts=[];
+    const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,details));
+    expect(await submit(salePlan(provider,catalog,catalog.branches[0]?.id,order))).toEqual({result:"unknown"});
+    expect(posts).toHaveLength(1);
+  }
+});
+it.each(["kiotviet","sapo"])("checks %s line details even when the total matches",async provider=>{
+  const kiot=provider==="kiotviet",key=kiot?"orderDetails":"line_items";
+  const original={quantity:2,price:"45000.00",...(kiot?{productId:12,productCode:"CG"}:{variant_id:12,sku:"CG"})};
+  for(const rows of [[original],[],null,[original,original],[{...original,quantity:1,price:90000}],
+    [{...original,...(kiot?{productId:29}:{variant_id:29})}],[{...original,...(kiot?{productCode:"X"}:{sku:"X"})}]]){
+    const posts=[];
+    const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,{[key]:rows}));
+    const plan=salePlan(provider,catalog,catalog.branches[0]?.id,order);
+    expect(await submit(plan)).toEqual(rows?.[0]===original && rows.length===1?{result:"submitted",remote:"19"}:{result:"unknown"});
+    expect(posts).toHaveLength(1);
+  }
+});
 it.each(["kiotviet","sapo"])("keeps %s credentials local, checks amounts and transfers only an approved order",async provider=>{
   const posts=[];
   const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts));
@@ -227,7 +248,9 @@ it.each(["kiotviet","sapo"])("keeps %s credentials local, checks amounts and tra
   if(provider==="kiotviet")expect(posts[0]).toMatchObject({makeInvoice:false,totalPayment:0,branchId:5});
   else expect(posts[0].order).toMatchObject({send_receipt:false,financial_status:"pending",line_items:[{variant_id:12,quantity:2}]});
   expect(()=>salePlan(provider,{...catalog,products:[product,product]},plan.branchId,order)).toThrow("check_item");
-  expect(()=>salePlan(provider,catalog,plan.branchId,{...order,paid:1})).toThrow("check_order");
+  for(const change of [{paid:1},{settled:1},{instruction:"Không đậu phộng"}]){
+    expect(()=>salePlan(provider,catalog,plan.branchId,{...order,...change})).toThrow("check_order");
+  }
 });
 it("blocks alternate hosts and redacts vendor failures",async()=>{
   for(const store of ["127.0.0.1","test.host","a@b","a/b","-invalid"])expect(()=>destination({...credentials,store})).toThrow();
@@ -609,6 +632,16 @@ it("lets the signed-in mobile owner opt into a printer, print once and hide it a
   await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
   const first=(await mobile("desk")).desk,o=first.orders[0];
   expect(first.printing).toBe("manual");
+  for(const [block,change] of [["permission",{canManage:false}],["inactive",{phase:"paused"}],["automation",{shop:{automatic:false}}]]){
+    const mock=async b=>{
+      const r=await call(b);
+      return b.action==="sync"?{...r,...change,shop:{...r.shop,...change.shop}}:r;
+    };
+    const {desk}=await mobileZaloConnection({...input,action:"desk"},mock,counter);
+    expect(desk.printBlock).toBe(block);
+    expect(desk.printing).toBeUndefined();
+    expect(desk.orders[0].canPrint).toBeUndefined();
+  }
   expect(o.canPrint).toBe(true);
   const intent={...change(first),id:o.id,orderRevision:o.revision,orderAt:o.at};
   await expect(mobile("printSlip",{...intent,consent:false})).rejects.toMatchObject({message:"invalid_request",status:400});

@@ -30,7 +30,7 @@ export function prepareReceipt(data,o,now,timestamp,receivedAt){
   const p=data.printer;
   if(!p || p.automatic===false || p.until<=now || !ready(o) || o.pos ||
     ![timestamp,receivedAt].every(t=>Number.isSafeInteger(t)&&t>=(p.autoSince??p.at)+1&&t<p.until))return;
-  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued"};
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",automatic:true};
 }
 export function manualPrint(data,id,now,copy=false){
   const p=data.printer,o=data.book.orders.find(o=>o.id===id);
@@ -51,8 +51,18 @@ export function station(data,cmd,now,thread){
     if(cmd.showInZalo!==undefined && (typeof cmd.showInZalo!=="boolean" || (!cmd.showInZalo && cmd.automatic)))return;
     if(cmd.showInZalo!==undefined)p.showInZalo=cmd.showInZalo;
     if(cmd.automatic)p.showInZalo=true;
+    const skipped=[];
+    if(!cmd.automatic){
+      for(const o of data.book.orders){
+        // Preserve explicit requests, unclassified legacy jobs and in-flight prints.
+        if(o.pos?.station===p.id && o.pos.automatic===true && o.pos.state==="queued"){
+          o.pos.state="skipped";
+          skipped.push(o);
+        }
+      }
+    }
     p.automatic=cmd.automatic;p.autoSince=now;
-    return {changed:true};
+    return {changed:true,skipped};
   }
   if(cmd.action==="posStop"){
     if(!p || cmd.consent!==true || (cmd.proof!==undefined && (!valid(cmd.proof)||hash(cmd.proof)!==p.proof)))return;
@@ -113,7 +123,7 @@ export function orderTransfer(data,cmd,now){
   const o=data.book.orders.find(order=>order.id===cmd.order);
   if(!o || !retailers.has(cmd.provider))return;
   if(cmd.action==="saleClaim"){
-    if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid ||
+    if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid || o.settled || o.instruction ||
       o.revision!==cmd.orderRevision || o.at!==cmd.orderAt || cmd.total!==o.total)return;
     const dst=cmd.destination;
     if(!dst || (cmd.provider==="kiotviet"?(!Number.isSafeInteger(dst.branch) || dst.branch<=0):dst.branch!==undefined) || typeof dst.store!=="string" || !/^[a-z0-9-]{1,63}$/.test(dst.store) ||

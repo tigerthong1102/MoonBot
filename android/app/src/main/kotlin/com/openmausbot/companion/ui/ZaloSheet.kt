@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import com.openmausbot.companion.core.OaProfile
 import com.openmausbot.companion.core.ZaloShopSummary
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -179,12 +180,22 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                     if (!user?.accounts.isNullOrEmpty() && !adding && !oa) {
                         TextButton(onClick = { adding = true }) { Text(tr("＋ Kết nối thêm Zalo", "＋ Connect another Zalo bot")) }
                     } else {
+                        val methods = listOf(tr("Mã Bot (Token)", "Bot token"), tr("API Zalo OA", "Zalo OA API"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(tr("Mã Bot (Token)", "Bot token"), tr("API Zalo OA", "Zalo OA API")).forEachIndexed { i, title ->
+                            methods.forEachIndexed { i, title ->
+                                val active = oa == (i == 1)
                                 FilterChip(
-                                    selected = oa == (i == 1),
-                                    onClick = { oa = i == 1; adding = true; token = ""; issue = null },
-                                    label = { Text(title) }, modifier = Modifier.weight(1f).testTag("zalo-method-$i"),
+                                    selected = active,
+                                    onClick = {
+                                        if (!active) {
+                                            oa = i == 1
+                                            adding = true
+                                            token = ""
+                                            issue = null
+                                        }
+                                    },
+                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("zalo-method-$i"),
                                 )
                             }
                         }
@@ -193,7 +204,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                         } else {
                             OutlinedTextField(
                                 value = token, onValueChange = { token = it; issue = null; adding = true },
-                                singleLine = true, label = { Text(tr("Mã Bot (Token)", "Bot token")) },
+                                singleLine = true, textStyle = MaterialTheme.typography.bodyLarge,
+                                label = { Text(tr("Mã Bot (Token)", "Bot token")) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                                 modifier = Modifier.fillMaxWidth().testTag("zalo-token"),

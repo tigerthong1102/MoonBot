@@ -29,6 +29,7 @@ class ZaloDesk(
     val automatic: Boolean, val ticketPage: Int, val ticketPages: Int, val totals: Totals,
     val pricing: Boolean = false,
     val printing: String? = null,
+    val printBlock: String? = null,
     val unitNames: Map<String, List<String>> = emptyMap(),
     val orders: List<Order>, val stock: List<Stock>, val tickets: List<Ticket>, val messages: List<Message>,
 ) {

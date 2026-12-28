@@ -203,6 +203,17 @@ test("uses each price heading for mixed periods and distinguishes full customer 
   }
 });
 
+test("a conjunction inside a customer name does not start another quote",()=>{
+  const matches=(source,question)=>offerSupports(source,"month",["plan a"],new Map(),[],question);
+  for (const join of ["and","và","&"]) {
+    const text="Plan A for Smith "+join+" Sons $10 monthly";
+    assert.ok(!matches(text,"Plan A monthly for Smith "+join+" Daughters?"));
+    assert.ok(!matches(text,"Plan A monthly for Smith?"));
+    assert.ok(matches(text,"Plan A monthly for Smith "+join+" Sons?"));
+  }
+  assert.ok(!matches("Plan A for Smith and Sons $10 monthly and Plan B for Smith and Daughters $19 monthly","Plan A monthly for Smith and Daughters?"));
+});
+
 test("plan comparisons keep each currency, billing period and year with the requested plan",()=>{
   const compare=(query,text,plans=["plan a","plan b"])=>offerSupports(text,memoryRate(query)?.unit,plans,new Map(),requestedCurrencies(query),query);
   const q="Compare Plan A monthly in USD vs Plan B monthly in EUR";

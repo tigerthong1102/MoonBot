@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {memoryPassages} from "./local-memory";
-import {byteSize, memoryKeywords} from "../../shared/account-memory";
+import {byteSize, lastPriceHeading, memoryKeywords, memoryRate, offerSupports, pricePassage} from "../../shared/account-memory";
 import {readChatFiles, readMemoryText} from "./browser-chat-files";
 
 it("keeps filenames, UTF-8 content and document order",async()=>{
@@ -41,4 +41,18 @@ it("indexes entire multibyte passages within the provider budget without changin
   expect(parts.join("")).toBe(text);
   expect(parts.every(part=>byteSize(part)<=1200)).toBe(true);
   expect(parts.find(part=>memoryKeywords(part).includes("開會"))).toContain("開會時間為九點");
+});
+
+it("keeps the price heading on a late row without repeating unrelated rows or changing exports",()=>{
+  const sheet="Monthly prices:\n"+Array.from({length:160},(_,i)=>"Plan "+(i+1)+" $"+(10+i)+"\n").join("");
+  const pages=memoryPassages(new TextEncoder().encode(sheet));
+  expect(pages.join("")).toBe(sheet);
+  const label=["plan 150"];
+  const text=pricePassage(pages[1],lastPriceHeading(pages[0]),label);
+  expect(text).toBe("Monthly prices:\nPlan 150 $159");
+  expect(memoryRate(text,"month")?.unit).toBe("month");
+  expect(offerSupports(text,"month",label,new Map())).toBe(true);
+  expect(offerSupports(text,"year",label,new Map())).toBe(false);
+  const restricted=pricePassage("Plan A $10\nfor Acme only\nPlan B $20","Monthly prices:",["plan a"]);
+  expect(offerSupports(restricted,"month",["plan a"],new Map(),[],"Plan A monthly for Beta?")).toBe(false);
 });

@@ -133,6 +133,20 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try generic.references(for:"What is the monthly price?",scope:"twin").map(\.text),["Price $15/mo"])
     }
 
+    func testSheetHeadingAndCompoundRecipients() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let sheet = "Monthly prices:\n" + (1...160).map { "Plan \($0) $\($0+9)\n" }.joined()
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Prices",kind:"document",text:sheet),scope:"twin")
+        func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("Plan 150 monthly price?"),["Monthly prices:\nPlan 150 $159"])
+        XCTAssertTrue(try hits("Plan 150 yearly price?").isEmpty)
+        XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources.first?.text,sheet)
+        let quote = "Plan A for Smith and Sons $10 monthly"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Quote",kind:"document",text:quote),scope:"twin")
+        XCTAssertTrue(try hits("Plan A monthly for Smith and Daughters?").isEmpty)
+        XCTAssertEqual(try hits("Plan A monthly for Smith and Sons?"),[quote])
+    }
+
     func testEachOfferKeepsItsOwnTerms() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let records = ["Plan A $99/yr; $15/mo for Plan B","Plan C 19 USD per month; Plan D 29 AUD per month",

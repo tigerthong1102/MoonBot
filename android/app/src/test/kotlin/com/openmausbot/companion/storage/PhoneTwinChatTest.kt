@@ -147,6 +147,21 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun sheetHeadingAndCompoundRecipients() {
+        PhoneTwinChat(File(temp.root,"sheet.db")).use { chat ->
+            val sheet="Monthly prices:\n"+(1..160).joinToString("") { "Plan $it $"+(it+9)+"\n" }
+            fun save(name:String,text:String)=chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",name,"document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            save("Prices",sheet)
+            assertEquals(listOf("Monthly prices:\nPlan 150 $159"),hits("Plan 150 monthly price?"))
+            assertTrue(hits("Plan 150 yearly price?").isEmpty())
+            val quote="Plan A for Smith and Sons $10 monthly"
+            save("Quote",quote)
+            assertTrue(hits("Plan A monthly for Smith and Daughters?").isEmpty())
+            assertEquals(listOf(quote),hits("Plan A monthly for Smith and Sons?"))
+        }
+    }
+
     @Test fun eachOfferKeepsItsOwnTerms() {
         PhoneTwinChat(File(temp.root,"offers.db")).use { chat ->
             val records=listOf("Plan A $99/yr; $15/mo for Plan B","Plan C 19 USD per month; Plan D 29 AUD per month",

@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, lastPriceHeading, pricePassage, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -36,7 +36,7 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-type Part = MemoryExcerpt & { id: string; part: number; terms: string[] };
+type Part = MemoryExcerpt & { id: string; part: number; heading?:string; terms: string[] };
 type Info = MemoryItem & { hash: string };
 
 async function access<T>(owner: string, write: boolean, work: (files: IDBObjectStore, parts: IDBObjectStore, state: IDBObjectStore) => Promise<T>) {
@@ -146,9 +146,12 @@ export function memoryPassages(data: Uint8Array) {
     if (end<data.length) {
       while (end>start && (data[end] & 0xc0)===0x80) end--;
       if (end===start) throw Error("invalid");
+      let boundary:number|undefined;
       for (let i=end-1; i>=start+960; i--) {
-        if ([9,10,12,13,32].includes(data[i])) { end=i+1; break; }
+        if ([10,12,13].includes(data[i])) { boundary=i+1; break; }
+        if (boundary===undefined && (data[i]===9 || data[i]===32)) boundary=i+1;
       }
+      end=boundary ?? end;
     }
     passages.push(decoder.decode(data.subarray(start,end)));
     start=end;
@@ -196,8 +199,10 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
       if (used>limit) throw Error("full");
       const id = position+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
       await result(files.add({id,scope,kind,name,hash,created,bytes:data.length}));
+      let heading="";
       for (const [part,text] of memoryPassages(data).entries()) {
-        parts.add({id,scope,kind,name,part,text,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+        parts.add({id,scope,kind,name,part,text,heading,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+        if (text.includes(":")) heading=lastPriceHeading(text) ?? heading;
       }
     }
     await result(state.put(used,"bytes"));
@@ -460,6 +465,19 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
               add(row,0);
             }
           }
+        }
+      }
+      if (labels.length) for (const {row} of scores.values()) {
+        if (row.scope!==audience || !row.part || !labels.some(label=>row.terms.includes(audience+"/"+label))) continue;
+        let title=row.heading;
+        if (title===undefined) {
+          const first:Part|undefined=await result(parts.get([row.id,0]));
+          if (first?.scope===audience) title=lastPriceHeading(first.text);
+        }
+        const excerpt=pricePassage(row.text,title,labels);
+        if (excerpt!==row.text) {
+          row.text=excerpt;
+          row.terms=memoryKeywords(excerpt).map(word=>audience+"/"+word);
         }
       }
       const normalized=new Map<Part,Set<string>>();

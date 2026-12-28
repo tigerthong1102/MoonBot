@@ -10,13 +10,14 @@ import { browserStorageOwner, serverFetch } from "./relay-server";
 export async function memoryOwner() {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return browserStorageOwner();
   if (!pageIsThisComputer()) return;
+  const localOwner = window.ogb?.personalAccount?.localOwner;
+  const user = localOwner ? await localOwner() : "device";
+  if (!user) return;
   const response = await serverFetch("/api/auth/session", { cache:"no-store", redirect:"error" });
   if (!response.ok) return;
   const session = await response.json();
   if (session.kind !== "loopback" || session.trust === "service" || !session.environmentId) return;
-  const localOwner = window.ogb?.personalAccount?.localOwner;
-  const user = localOwner ? await localOwner() : "device";
-  if (!user) return;
+  if (localOwner && user !== await localOwner()) return;
   return user + "/" + session.environmentId;
 }
 

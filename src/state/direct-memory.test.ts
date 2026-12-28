@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Bot } from "./store";
-import type { ConfigStatus } from "./config-status";
 import { forDirectSend } from "./direct-memory";
 
 const memory = vi.hoisted(() => ({
@@ -12,7 +11,7 @@ const bot = {id:"one", title:"Assistant"} as Bot;
 const action = {type:"send" as const, botId:bot.id, text:"Reply"};
 const source = {scope:"personal",kind:"text",name:"Note",text:"Private text"};
 const config = {features:{autoRecall:true}};
-const prepare = () => forDirectSend(action, bot, () => ({bots:[bot],config:config as ConfigStatus}));
+const prepare = () => forDirectSend(action, bot, () => ({bots:[bot],config}));
 let changed: () => void;
 const off = vi.fn();
 

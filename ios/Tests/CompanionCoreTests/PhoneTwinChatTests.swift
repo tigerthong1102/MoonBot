@@ -151,7 +151,9 @@ final class PhoneTwinChatTests: XCTestCase {
                 "Plan U 2025; $10 monthly per user; 2026; $85 yearly per user",
                 "Plan V requires at least 10 users at $10 per month",
                 "Plan W for 10-20 users at $10 per month",
-                "Plan X for 3 users $12 monthly; 10–20 users $30 monthly"]
+                "Plan X for 3 users $12 monthly; 10–20 users $30 monthly",
+                "Plan Y supports up to 20 users and requires at least 10 users; $10 monthly.",
+                "Plan Z requires at least 10 users and supports up to 20 users; $10 monthly."]
         for (i,text) in records.enumerated() {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
         }
@@ -171,6 +173,8 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertEqual(try hits("Plan V monthly for \(n) users?"),n >= 10 ? [records[23]] : [])
             XCTAssertEqual(try hits("Plan W monthly for \(n) users?"),(10...20).contains(n) ? [records[24]] : [])
             XCTAssertEqual(try hits("Plan X monthly for \(n) users?"),(10...20).contains(n) ? [records[25]] : [])
+            XCTAssertEqual(try hits("Plan Y monthly for \(n) users?"),(10...20).contains(n) ? [records[26]] : [])
+            XCTAssertEqual(try hits("Plan Z monthly for \(n) users?"),(10...20).contains(n) ? [records[27]] : [])
         }
         XCTAssertEqual(try hits("Plan B monthly?"),[records[0]])
         XCTAssertEqual(try hits("Plan C monthly in USD?"),[records[1]])

@@ -267,7 +267,24 @@ extension PhoneTwinChat {
     }
 
     private static let seats = try? NSRegularExpression(pattern:#"(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#)
-    private static let seatBand = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{N}.,\p{Sc}])(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+|(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7}))[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#)
+    private static let seatStart = #"(?<![\p{L}\p{N}.,\p{Sc}])"#
+    private static let seatUnit = #"[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#
+    private static let minimum = #"(?:(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+)"#
+    private static let maximum = #"(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7})"#
+    private static let seatJoin = seatUnit + #"(?:\s*[,;/]\s*|\s+)(?:(?:and|but|và|nhưng)\s+)?(?:(?:requires?|supports?|allows?|yêu cầu|cho phép)\s+)?"#
+    private static let lowerFirst = try? NSRegularExpression(pattern:seatStart + minimum + seatJoin + maximum + "(?=" + seatUnit + ")")
+    private static let upperFirst = try? NSRegularExpression(pattern:seatStart + maximum + seatJoin + minimum + "(?=" + seatUnit + ")")
+    private static let betweenSeats = try? NSRegularExpression(pattern:seatStart + #"(?:between|từ)\s+([0-9]{1,7})\s+(?:and|và)\s+([0-9]{1,7})"# + "(?=" + seatUnit + ")")
+    private static let seatBand = try? NSRegularExpression(pattern:seatStart + #"(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|"# + minimum + "|" + maximum + ")" + seatUnit)
+
+    private static func normalizeSeats(_ text:String) -> String {
+        var value = text.precomposedStringWithCanonicalMapping.lowercased()
+        for (pattern, replacement) in [(betweenSeats,"$1-$2"),(lowerFirst,"$1$2-$3"),(upperFirst,"$2$3-$1")] {
+            value = pattern?.stringByReplacingMatches(in:value,range:NSRange(value.startIndex...,in:value),withTemplate:replacement) ?? value
+        }
+        return value
+    }
+
     private static func seatLimits(_ text:String) -> (low:Int,high:Int)? {
         guard let hit = seatBand?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)) else { return nil }
         func count(_ index:Int) -> Int? {
@@ -278,7 +295,7 @@ extension PhoneTwinChat {
     }
 
     private static func seatCounts(_ text:String) -> Set<String> {
-        let normalized = text.precomposedStringWithCanonicalMapping.lowercased()
+        let normalized = normalizeSeats(text)
         let value = (seatBand?.stringByReplacingMatches(in:normalized,range:NSRange(normalized.startIndex...,in:normalized),withTemplate:" ") ?? normalized) as NSString
         let matches = seats?.matches(in:value as String, range:NSRange(location:0,length:value.length)) ?? []
         return Set(matches.map { value.substring(with:$0.range(at:1)) })
@@ -299,7 +316,7 @@ extension PhoneTwinChat {
             value.replacingOccurrences(of:pattern,with:"\0",options:.regularExpression).components(separatedBy:"\0")
         }
         func multiple(_ part:String) -> Bool { queryTerms(part).filter { $0.contains(" ") }.count > 1 }
-        let value = text.precomposedStringWithCanonicalMapping.lowercased()
+        let value = normalizeSeats(text)
         var clauses = [String]()
         for part in split(value,#"[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
             guard multiple(part) else { clauses.append(part); continue }

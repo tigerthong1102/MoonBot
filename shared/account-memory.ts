@@ -94,7 +94,21 @@ export function memoryRate(text: string, desired?:string) {
   return monthly!==value ? {unit:"month", rest:monthly} : {unit:"year", rest:annual};
 }
 
-const seatBand=/(?<![\p{L}\p{N}.,\p{Sc}])(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+|(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7}))[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu;
+const seatStart=String.raw`(?<![\p{L}\p{N}.,\p{Sc}])`;
+const seatUnit=String.raw`[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])`;
+const minimum=String.raw`(?:(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+)`;
+const maximum=String.raw`(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7})`;
+const seatJoin=seatUnit+String.raw`(?:\s*[,;/]\s*|\s+)(?:(?:and|but|và|nhưng)\s+)?(?:(?:requires?|supports?|allows?|yêu cầu|cho phép)\s+)?`;
+const lowerFirst=new RegExp(seatStart+minimum+seatJoin+maximum+"(?="+seatUnit+")","gu");
+const upperFirst=new RegExp(seatStart+maximum+seatJoin+minimum+"(?="+seatUnit+")","gu");
+const betweenSeats=new RegExp(seatStart+String.raw`(?:between|từ)\s+([0-9]{1,7})\s+(?:and|và)\s+([0-9]{1,7})`+"(?="+seatUnit+")","gu");
+const seatBand=new RegExp(seatStart+String.raw`(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|`+minimum+"|"+maximum+")"+seatUnit,"gu");
+
+function normalizeSeats(text:string) {
+  return text.normalize("NFC").toLowerCase().replace(betweenSeats,"$1-$2")
+    .replace(lowerFirst,"$1$2-$3").replace(upperFirst,"$2$3-$1");
+}
+
 function seatLimits(part:string) {
   const hit=part.matchAll(seatBand).next().value;
   if (!hit) return;
@@ -102,12 +116,12 @@ function seatLimits(part:string) {
 }
 
 export function memorySeats(text: string) {
-  const value=text.normalize("NFC").toLowerCase().replace(seatBand," ");
+  const value=normalizeSeats(text).replace(seatBand," ");
   return new Set(Array.from(value.matchAll(/(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu), match=>match[1]));
 }
 
 function offerClauses(text:string) {
-  const parts=text.normalize("NFC").toLowerCase().split(/[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
+  const parts=normalizeSeats(text).split(/[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
   return parts.flatMap(part=>{
     if (labels(fold(part)).length<=1) return [part];
     return part.split(/\s+với\s+/u).flatMap(piece=>

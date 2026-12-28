@@ -96,7 +96,9 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
       assert.equal(matches("Plan A requires "+min+" at $10 per month",n),n>=10);
       assert.equal(matches("Plan A $10 per month; "+min,n),n>=10);
     }
-    for (const band of ["10-20 users","10–20 seats","10 through 20 seats","từ 10 đến 20 người dùng"]) {
+    for (const band of ["10-20 users","10–20 seats","10 through 20 seats","từ 10 đến 20 người dùng","between 10 and 20 users",
+      "supports up to 20 users and requires at least 10 users","requires at least 10 users and supports up to 20 users",
+      "tối thiểu 10 người và tối đa 20 người","maximum of 20 seats, minimum of 10 seats","10+ users, up to 20 users"]) {
       const eligible=n>=10 && n<=20;
       assert.equal(matches("Plan A for "+band+" at $10 per month",n),eligible);
       assert.equal(matches("Plan A "+band+"; $10 per month; Plan B $15 monthly",n),eligible);

@@ -175,7 +175,19 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return null
     }
 
-    private val seatRange=Regex("""(?<![\p{L}\p{N}.,\p{Sc}])(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+|(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7}))[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])""")
+    private val seatStart="""(?<![\p{L}\p{N}.,\p{Sc}])"""
+    private val seatUnit="""[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"""
+    private val minimum="""(?:(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+)"""
+    private val maximum="""(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7})"""
+    private val seatJoin=seatUnit+"""(?:\s*[,;/]\s*|\s+)(?:(?:and|but|và|nhưng)\s+)?(?:(?:requires?|supports?|allows?|yêu cầu|cho phép)\s+)?"""
+    private val lowerFirst=Regex("$seatStart$minimum$seatJoin$maximum(?=$seatUnit)")
+    private val upperFirst=Regex("$seatStart$maximum$seatJoin$minimum(?=$seatUnit)")
+    private val betweenSeats=Regex("""$seatStart(?:between|từ)\s+([0-9]{1,7})\s+(?:and|và)\s+([0-9]{1,7})(?=$seatUnit)""")
+    private val seatRange=Regex("""$seatStart(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|$minimum|$maximum)$seatUnit""")
+
+    private fun normalizeSeats(text:String)=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC).lowercase()
+        .replace(betweenSeats,"$1-$2").replace(lowerFirst,"$1$2-$3").replace(upperFirst,"$2$3-$1")
+
     private fun seatLimits(part:String): IntRange? {
         val groups=seatRange.find(part)?.groups ?: return null
         val low=(groups[1] ?: groups[3] ?: groups[4])?.value?.toInt() ?: 0
@@ -185,7 +197,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
 
     private val seats=Regex("""(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])""")
     private fun seatCounts(text:String): Set<String> {
-        val value=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC).lowercase().replace(seatRange," ")
+        val value=normalizeSeats(text).replace(seatRange," ")
         return seats.findAll(value).map { it.groupValues[1] }.toSet()
     }
 
@@ -207,7 +219,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private fun offerClauses(text:String): List<String> {
-        val parts=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC).lowercase().split(Regex("""[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
+        val parts=normalizeSeats(text).split(Regex("""[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
         fun multiple(part:String)=queryTerms(part).count { ' ' in it }>1
         return parts.flatMap { part ->
             if (!multiple(part)) listOf(part) else part.split(Regex("""\s+với\s+""")).flatMap { piece ->

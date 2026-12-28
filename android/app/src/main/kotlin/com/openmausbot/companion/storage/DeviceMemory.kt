@@ -12,7 +12,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         private val fillerTerms = "the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
         private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
-        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:tax(?:es)?|vat|gst|fees?|usd|eur|vnd|discounts?|seat|user))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
+        private val monthlyRate = Regex("""(?:\bmonthly|\b(?:per|a|each)\s+month|/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng)\b""")
+        private val annualRate = Regex("""(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)|/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm)\b""")
+        private val periodWords = "monthly annual annually yearly month year annum per each moi hang theo thang nam".split(" ").toSet()
+        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -147,6 +150,14 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             .toString().toByteArray().also { require(it.size <= MAX_FILE) }
     }
 
+    private enum class Period { MONTH, YEAR }
+    private fun period(text: String): Period? {
+        val value=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC).lowercase()
+        val monthly=monthlyRate.containsMatchIn(value)
+        val annual=annualRate.containsMatchIn(value)
+        return if (monthly==annual) null else if (monthly) Period.MONTH else Period.YEAR
+    }
+
     private fun queryTerms(question: String): List<String> {
         val folded = java.text.Normalizer.normalize(question,java.text.Normalizer.Form.NFKD)
             .lowercase().replace(Regex("\\p{M}"),"")
@@ -171,10 +182,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         if (knownLesson) return emptyList()
         val search=question.take(2048).replace(article," ")
         val terms=queryTerms(search)
-        val annualTerms=setOf("annual","annually","yearly")
-        val monthly="monthly" in terms
-        val annual=terms.any { it in annualTerms }
-        val topic=terms.take(12).filterNot { it=="monthly" || it in annualTerms }
+        val requestedPeriod=period(search)
+        val topic=terms.take(12).filterNot { it in periodWords }
         val ids=terms.filter { ' ' in it }
         val currency=if (ids.isEmpty()) emptyList() else Regex("""\b[A-Z]{3}\b""").findAll(search)
             .mapNotNull { runCatching { java.util.Currency.getInstance(it.value).currencyCode.lowercase() }.getOrNull() }.toList()
@@ -196,10 +205,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                             context.addAll(queryTerms(row.text).filter { ' ' in it })
                             if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
                         }
-                        if (monthly!=annual && (row.kind=="document" || ids.isNotEmpty())) {
-                            val month="monthly" in context
-                            val year=context.any { it in annualTerms }
-                            if ((month!=year && month!=monthly) || (terms.size>1 && topic.none { it in context })) continue
+                        if (requestedPeriod!=null && (row.kind=="document" || ids.isNotEmpty())) {
+                            val sourcePeriod=period(row.text)
+                            if (sourcePeriod!=null && sourcePeriod!=requestedPeriod) continue
+                            if (topic.isNotEmpty() && topic.none { it in context }) continue
                         }
                         scores[row]=context.intersect(terms.take(12).toSet())
                     } else found.add(row)
@@ -211,7 +220,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joinToString(" AND "),ranked=true)
         for (word in words) {
             if (found.size>=4) break
-            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,true)
+            val limit=if (' ' in word && (requestedPeriod!=null || currency.isNotEmpty())) 32 else 8
+            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT $limit",word,true)
             if (' ' !in word) collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,true)
         }
         val specific=words.size>1 && scores.values.any { it.size>=minOf(3,words.size) }

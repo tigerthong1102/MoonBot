@@ -228,6 +228,15 @@ extension PhoneTwinChat {
     private static let fillerTerms = Set("the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".components(separatedBy:" "))
     private static let priceTerms: Set<String> = ["price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu"]
 
+    private enum Period { case month, year }
+    private static let periodWords = Set("monthly annual annually yearly month year annum per each moi hang theo thang nam".components(separatedBy:" "))
+    private static func period(_ text: String) -> Period? {
+        let value = text.precomposedStringWithCanonicalMapping.lowercased()
+        let monthly = value.range(of: #"(?:\bmonthly|\b(?:per|a|each)\s+month|/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng)\b"#, options:.regularExpression) != nil
+        let annual = value.range(of: #"(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)|/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm)\b"#, options:.regularExpression) != nil
+        return monthly == annual ? nil : (monthly ? .month : .year)
+    }
+
     private static func queryTerms(_ query: String) -> [String] {
         let tokens = query.decomposedStringWithCompatibilityMapping.lowercased()
             .replacingOccurrences(of: #"\p{M}"#, with:"", options:.regularExpression)
@@ -258,11 +267,10 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:tax(?:es)?|vat|gst|fees?|usd|eur|vnd|discounts?|seat|user))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let terms = Self.queryTerms(search)
-        let annualTerms: Set<String> = ["annual","annually","yearly"]
-        let monthly = terms.contains("monthly"), annual = !annualTerms.isDisjoint(with:terms)
-        let topic = Set(terms.prefix(12)).subtracting(annualTerms).subtracting(["monthly"])
+        let period = Self.period(search)
+        let topic = Set(terms.prefix(12)).subtracting(Self.periodWords)
         let labels = Set(terms.filter { $0.contains(" ") })
         let currency = Set(search.split { !$0.isLetter }.filter {
             !labels.isEmpty && $0.count == 3 && Locale.commonISOCurrencyCodes.contains(String($0))
@@ -289,9 +297,9 @@ extension PhoneTwinChat {
                             context.formUnion(Self.queryTerms(row.text).filter { $0.contains(" ") })
                             if labels.isDisjoint(with:context) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
                         }
-                        if monthly != annual && (row.kind == "document" || !labels.isEmpty) {
-                            let month = context.contains("monthly"), year = !annualTerms.isDisjoint(with:context)
-                            if (month != year && month != monthly) || (terms.count > 1 && topic.isDisjoint(with:context)) { continue }
+                        if let period, row.kind == "document" || !labels.isEmpty {
+                            if let sourcePeriod = Self.period(row.text), sourcePeriod != period { continue }
+                            if !topic.isEmpty && topic.isDisjoint(with:context) { continue }
                         }
                         order.append(row)
                         scores[row] = context.intersection(terms.prefix(12))
@@ -303,7 +311,8 @@ extension PhoneTwinChat {
         if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
         if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joined(separator:" AND "),ranked:true) }
         for word in words where found.count < 4 {
-            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
+            let limit = word.contains(" ") && (period != nil || !currency.isEmpty) ? 32 : 8
+            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT \(limit)",word,ranked:true)
             if !word.contains(" ") {
                 try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             }

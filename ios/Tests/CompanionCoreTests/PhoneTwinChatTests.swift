@@ -22,6 +22,18 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try chat.page().entries.last?.recalled,"299")
     }
 
+    func testPeriodAliasesDoNotSubstituteAnUnrelatedRate() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        for text in ["Plan A 19 USD per month", "Plan A 199 USD per year", "Gói A 190.000đ/tháng", "Gói A 1.900.000đ/năm"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text.replacingOccurrences(of:"/",with:"-"),kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("Plan A monthly?"), ["Plan A 19 USD per month"])
+        XCTAssertEqual(try hits("Plan A annual fees?"), ["Plan A 199 USD per year"])
+        XCTAssertEqual(try hits("Gói A giá mỗi tháng?"), ["Gói A 190.000đ/tháng"])
+        XCTAssertEqual(try hits("Gói A giá theo năm?"), ["Gói A 1.900.000đ/năm"])
+    }
+
     func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let items = (1...9).map { i in
@@ -44,6 +56,8 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertTrue(try chat.references(for:"How do I plan a monthly meeting?",scope:"twin").isEmpty)
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly with tax?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly with VAT?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly for 10 users?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly ",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How do I plan a site visit?",scope:"twin").map(\.name),["Site visit Friday"])
         XCTAssertEqual(try chat.references(for:"How do I plan a renewal with a customer?",scope:"twin").map(\.name),["Customer renewal"])

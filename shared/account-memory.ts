@@ -58,9 +58,18 @@ export function memoryKeywords(query: string): string[] {
   return [...terms].sort((a,b) => b.length - a.length);
 }
 
+// Infer only explicit periods. "This year" can describe when an unrelated
+// monthly price took effect, so a bare year or month is not a billing rate.
+export function memoryPeriod(text: string) {
+  const value=text.normalize("NFC").toLowerCase();
+  const monthly=/(?:\bmonthly|\b(?:per|a|each)\s+month|\/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng)\b/u.test(value);
+  const annual=/(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)|\/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm)\b/u.test(value);
+  return monthly===annual ? undefined : monthly ? "month" : "year";
+}
+
 export function memoryQueryTerms(query: string) {
   // In "plan a site visit" the article is not a plan identifier.
-  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:tax(?:es)?|vat|gst|fees?|usd|eur|vnd|discounts?|seat|user))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
+  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
   const terms = memoryKeywords(text);
   if (identifiers.length) {

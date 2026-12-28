@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryQueryTerms, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryPeriod, memoryQueryTerms, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -341,11 +341,15 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
     }
   }
   const incomplete=new Set(groups.keys());
-  let pages=3;
+  // Share a fixed row budget fairly. Ken can use Personal sources even
+  // when its own index has hundreds of entries for the same label prefix.
+  const budget=Math.floor(96/groups.size);
   for (const [prefix,terms] of groups) {
+    let remaining=budget;
     const marker="legacyLabel/"+prefix;
     let more=true;
-    while (more && pages>0) {
+    while (more && remaining>0) {
+      const pageSize=Math.min(32,remaining);
       more=await access(owner,true,async (_,parts,state)=>{
         if (await result(state.get("legacyTerms"))===false) return false;
         if (scope==="twin" && await result(state.get("deletingTwin"))) return false;
@@ -356,18 +360,15 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
         // Verify and upgrade its original passages, never trust a bare number.
         if (terms.length===1 && / \d{2,48}$/.test(terms[0])) {
           const key=prefix.split("/")[0]+"/"+terms[0].split(" ")[1];
-          const rows:Part[]=await result(index.getAll(key,33));
-          if (rows.length<=32) {
-            if (rows.length) pages--;
+          const rows:Part[]=await result(index.getAll(key,pageSize+1));
+          if (rows.length<=pageSize) {
             for (const row of rows) updateTerms(parts,row);
             return false;
           }
         }
-        if (boundary) {
-          const matches=await Promise.all(terms.map(term=>recent(index,term,8)));
-          if (matches.every(rows=>rows.length===8 && indexedDB.cmp([rows[7].id,rows[7].part],boundary)>=0)) return false;
-        }
-        pages--;
+        // Eight newer hits can all be for a different currency or period.
+        // Only exhausting this prefix proves there are no older gaps.
+        remaining-=pageSize;
         const request=index.openCursor(prefix,"prev");
         let cursor=await result(request);
         if (cursor && boundary && indexedDB.cmp(cursor.primaryKey,boundary)>0) {
@@ -380,7 +381,7 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
         }
         for (let n=1;cursor;n++) {
           updateTerms(parts,cursor.value);
-          if (n===32) {
+          if (n===pageSize) {
             await result(state.put(cursor.primaryKey,marker));
             return true;
           }
@@ -396,11 +397,12 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
   return incomplete;
 }
 
+const periodWords=new Set("monthly annual annually yearly month year annum per each moi hang theo thang nam".split(" "));
+
 export async function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
   const words = memoryQueryTerms(query);
   const labels=words.filter(word=>word.includes(" "));
-  const monthly=words.includes("monthly");
-  const annual=words.some(word=>["annual","annually","yearly"].includes(word));
+  const period=memoryPeriod(query.slice(0,2048));
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
   try {
@@ -419,11 +421,17 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     // The general pass advances oldest first. Until a prefix is complete,
     // never expose an old quote below the newest-first cursor as current.
     const floors=new Map<string,IDBValidKey|undefined>();
-    if (incomplete?.size && await result(state.get("legacyTerms"))!==false) {
-      for (const prefix of incomplete) {
-        const key=await result(state.get("legacyLabel/"+prefix));
-        if (key!==false) floors.set(prefix,key);
-      }
+    const through=incomplete?.size || readOnlyFallback ? await result(state.get("legacyTerms")) : false;
+    async function covered(floor:IDBValidKey|undefined) {
+      if (through===false) return true;
+      if (!through || !floor) return false;
+      // No gap remains once the two passes overlap or are adjacent.
+      if (indexedDB.cmp(through,floor)>=0) return true;
+      return await result(parts.getKey(IDBKeyRange.bound(through,floor,true,true)))===undefined;
+    }
+    for (const prefix of incomplete ?? []) {
+      const key=await result(state.get("legacyLabel/"+prefix));
+      if (key!==false && !await covered(key)) floors.set(prefix,key);
     }
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
     const currency=labels.length ? requestedCurrencies(query) : [];
@@ -441,12 +449,24 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       }
       const terms=words.map(word=>audience+"/"+word);
       for (const term of terms) {
-        const indexed=await recent(parts.index("tokens"),term,8);
+        // A page of annual prices can precede the matching monthly one.
+        // Examine more candidates for the exact identifier, keeping the
+        // same limits on excerpts and bytes sent to the provider.
+        const qualified=term.includes(" ") && (period || currency.length);
+        const indexed=await recent(parts.index("tokens"),term,qualified ? 32 : 8);
         for (const row of indexed) add(row,0);
         if (readOnlyFallback && term.includes(" ")) {
           const [prefix,number]=term.split(" ");
           const key=/^\d{2,48}$/.test(number) ? audience+"/"+number : prefix;
-          for (const row of await recent(parts.index("tokens"),key,32)) {
+          const page=await recent(parts.index("tokens"),key,32);
+          // A prior upgrade page may have committed before quota ran out.
+          // Results below the inspected range may predate an unseen revision.
+          if (page.length===32) {
+            const floor=[page[31].id,page[31].part];
+            const prior=floors.get(prefix);
+            if ((!prior || indexedDB.cmp(floor,prior)>0) && !await covered(floor)) floors.set(prefix,floor);
+          }
+          for (const row of page) {
             if (memoryKeywords(row.text).some(word=>audience+"/"+word===term)) {
               if (!row.terms.includes(term)) row.terms.push(term);
               add(row,0);
@@ -458,22 +478,20 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       // rare word must still get credit for its other matches beyond that cap.
       const candidates=[...scores.values()].filter(({row})=>{
         if (row.scope!==audience) return false;
-        if (monthly!==annual && (row.kind==="document" || labels.length)) {
+        for (const label of labels) {
+          if (!row.terms.includes(audience+"/"+label) && memoryKeywords(row.text).includes(label)) row.terms.push(audience+"/"+label);
+        }
+        if (period && (row.kind==="document" || labels.length)) {
           const includes=(term:string)=>row.terms.includes(audience+"/"+term);
-          const month=includes("monthly");
-          const year=["annual","annually","yearly"].some(includes);
+          const sourcePeriod=memoryPeriod(row.text);
           // Matching a billing period alone is not evidence for the topic.
-          const onlyPeriod=words.length>1 && !words.some(word=>
-            !["monthly","annual","annually","yearly"].includes(word) && includes(word));
-          if (onlyPeriod || (month!==year && month!==monthly)) {
+          const topics=words.filter(word=>!periodWords.has(word));
+          if (topics.length && !topics.some(includes) || sourcePeriod && sourcePeriod!==period) {
             scores.delete(row.id+"/"+row.part);
             return false;
           }
         }
         if (!labels.length) return true;
-        for (const label of labels) {
-          if (!row.terms.includes(audience+"/"+label) && memoryKeywords(row.text).includes(label)) row.terms.push(audience+"/"+label);
-        }
         if (labels.some(label=>{
           if (!row.terms.includes(audience+"/"+label)) return false;
           const prefix=audience+"/"+label.split(" ")[0];

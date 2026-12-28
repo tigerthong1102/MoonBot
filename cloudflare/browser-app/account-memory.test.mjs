@@ -1,12 +1,19 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryQueryTerms,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryPeriod,memoryQueryTerms,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
 const ken={scope:"ken",name:"SKILL.md",kind:"skill",text:"Ken preferences Orchard"};
 const personal={scope:"personal",name:"me.txt",kind:"text",text:"Use a numbered summary"};
+
+test("distinguishes explicit price periods without treating dates as rates",()=>{
+  for (const text of ["monthly", "per month", "$20/month", "mỗi tháng", "150.000đ/tháng"]) assert.equal(memoryPeriod(text),"month");
+  for (const text of ["annual", "annually", "yearly", "per year", "per annum", "120 USD/yr", "hằng năm", "giá theo năm"]) assert.equal(memoryPeriod(text),"year");
+  for (const text of ["last year", "this month", "monthly and yearly rates"]) assert.equal(memoryPeriod(text),undefined);
+  assert.equal(memoryPeriod("This year our rate is $20 per month."),"month");
+});
 
 test("distinguishes short business identifiers and drops filler-only matches",()=>{
   const samples=["Gói 1 giá bao nhiêu?","Gói 2 giá bao nhiêu?","Series A","Series B","Plan 12"];
@@ -22,6 +29,9 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("How do I plan a monthly meeting?"),["monthly","meeting"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal with a customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal meeting?"),["renewal","meeting"]);
+  for (const modifier of ["monthly in USD", "monthly with VAT", "monthly for 10 users", "yearly in GBP"]) {
+    assert.equal(memoryQueryTerms("How much is plan a "+modifier+"?")[0],"plan a");
+  }
   assert.equal(memoryQueryTerms("How much is plan a monthly with tax?")[0],"plan a");
   assert.equal(memoryQueryTerms("How much is plan a monthly ")[0],"plan a");
   assert.deepEqual(memoryQueryTerms("How much is plan a monthly?"),["plan a","monthly"]);

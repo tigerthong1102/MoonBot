@@ -41,6 +41,15 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun rateTermsDoNotSubstituteAnUnrelatedPeriod() {
+        PhoneTwinChat(File(temp.root,"period.db")).use { chat ->
+            val rates=listOf("Plan A 19 USD per month","Plan A 199 USD per year","Gói A 190.000đ/tháng","Gói A 1.900.000đ/năm")
+            for (text in rates) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text.replace("/","-"),"document",text))
+            val queries=listOf("Plan A monthly?", "Plan A annual fees?", "Gói A giá mỗi tháng?", "Gói A giá theo năm?")
+            for ((i,q) in queries.withIndex()) assertEquals(rates[i],chat.memory.recall("twin",q).single().text)
+        }
+    }
+
     @Test fun selectsExactlyOnePlanWithoutSendingUnrelatedDocuments() {
         PhoneTwinChat(File(temp.root,"label.db")).use { chat ->
             for (i in 1..9) chat.memory.add("twin",
@@ -56,6 +65,8 @@ class PhoneTwinChatTest {
             assertTrue(chat.memory.recall("twin","How do I plan a monthly meeting?").isEmpty())
             assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly?").single().name)
             assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly with tax?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly with VAT?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly for 10 users?").single().name)
             assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly ").single().name)
             assertEquals("Site visit Friday",chat.memory.recall("twin","How do I plan a site visit?").single().name)
             assertEquals("Customer renewal",chat.memory.recall("twin","How do I plan a renewal with a customer?").single().name)

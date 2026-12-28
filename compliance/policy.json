@@ -934,6 +934,156 @@
       "category": "A",
       "evidence": "PR #666. Only adds the first-party scanner test command. Browser and Worker share the root jose 6.2.10 dependency. Its MIT notice remains in the browser build.",
       "sha256": "e50ce85e9d16e8cb155ffb33b26ddb89f73689cea7685891f902231b131629ab"
+    },
+    "android/app/src/main/res/drawable-nodpi/printer_setup_en.png": {
+      "category": "A",
+      "sha256": "86639a0fe6c7f195b3c1bcf4412825948296c5f882976bad920859b9bd371da0",
+      "evidence": "PR #717. First-party English illustrated setup guide for a paired receipt printer. Synthetic data only."
+    },
+    "android/app/src/main/res/drawable-nodpi/printer_setup_vi.png": {
+      "category": "A",
+      "sha256": "e178a38fb19f8a00bd9012373e46da590aac36c731d803802f26fd87cfdd5a00",
+      "evidence": "PR #717. First-party Vietnamese illustrated setup guide for a paired receipt printer. Synthetic data only."
+    },
+    "android/app/src/main/res/drawable-nodpi/shop_kiotviet.png": {
+      "category": "C",
+      "sha256": "4873cfc11dcbd53e0928660a505db8b9eaa454d60564fb337cb2394c18bd203b",
+      "evidence": "PR #717. KiotViet connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
+    },
+    "android/app/src/main/res/drawable-nodpi/shop_pos.png": {
+      "category": "A",
+      "sha256": "5e776c4fe4d56287e94bac4839b1c53a4e09049d1004567278cc9094f7b4770a",
+      "evidence": "PR #717. First-party generic point of sale control icon drawn for StartupBot. No hardware vendor mark."
+    },
+    "android/app/src/main/res/drawable-nodpi/shop_printer.png": {
+      "category": "A",
+      "sha256": "4a2ae48ed257f95bc063402ab54b0cabc886853796b0af7e6c7061bd04fd718b",
+      "evidence": "PR #717. First-party generic printer control icon drawn for StartupBot. No hardware vendor mark."
+    },
+    "android/app/src/main/res/drawable-nodpi/shop_sapo.png": {
+      "category": "C",
+      "sha256": "18bb8fab015c26422c16991a3a6e3eda007c2d3b50a790ff770993c783d95c08",
+      "evidence": "PR #717. Sapo connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
+    },
+    "docs/verification/assets/zalo-shop/after-daylight-1440.png": {
+      "category": "A",
+      "sha256": "55d336bedd16d244fb5c1703879b9c7c6b13f8a3bdad0f4e2b257ba0ea8c8dcd",
+      "evidence": "PR #717. First-party after-daylight-1440 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/after-daylight-390.png": {
+      "category": "A",
+      "sha256": "c614d0c55c15973d42e9276c3b1b75ac19094ad06891aca2214a6d5cd1700f0c",
+      "evidence": "PR #717. First-party after-daylight-390 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/after-daylight-768.png": {
+      "category": "A",
+      "sha256": "4b0cf71da85eac5d5ab63b54e6a3f4f69c6f200a2dd0597cf51d4fc8e6019594",
+      "evidence": "PR #717. First-party after-daylight-768 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/after-midnight-1440.png": {
+      "category": "A",
+      "sha256": "5688389dabe7d2167cb9e0c7912466abf92132ddd434f01951563cb15c91de4b",
+      "evidence": "PR #717. First-party after-midnight-1440 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/after-midnight-390.png": {
+      "category": "A",
+      "sha256": "f3887780622dd8b439ef5f5a38aeb2a97a8c6d939b7680e73f3346ebc0e00c8f",
+      "evidence": "PR #717. First-party after-midnight-390 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/after-midnight-768.png": {
+      "category": "A",
+      "sha256": "493a820e39fcf8e38e3f643f958b0da754829d48a9bdfbf0f018abc76d64a97a",
+      "evidence": "PR #717. First-party after-midnight-768 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/before-daylight-1440.png": {
+      "category": "A",
+      "sha256": "6ec22ff2ac42abf1ec36dac1f260b08d40b91f5968bd8cf48feaa12f7de05b67",
+      "evidence": "PR #717. First-party before-daylight-1440 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/before-daylight-390.png": {
+      "category": "A",
+      "sha256": "89d4f378c8c7d5e9f5e8353e860352deedb8e9548308d2d82ce8984c257fe926",
+      "evidence": "PR #717. First-party before-daylight-390 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/before-daylight-768.png": {
+      "category": "A",
+      "sha256": "83495e2a55a44867d873bde919c7f951da9439c4d22d830cf0da6fcda8bf059a",
+      "evidence": "PR #717. First-party before-daylight-768 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/before-midnight-1440.png": {
+      "category": "A",
+      "sha256": "8fca000be1c4e96c477d00a871f47b630e9e792e5b7f765c2e2defac237d4e90",
+      "evidence": "PR #717. First-party before-midnight-1440 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/before-midnight-390.png": {
+      "category": "A",
+      "sha256": "713eb4bf5f6909fa8723b2fb2de3c87d074a0458db81d7f1dfa06cefe50df924",
+      "evidence": "PR #717. First-party before-midnight-390 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "docs/verification/assets/zalo-shop/before-midnight-768.png": {
+      "category": "A",
+      "sha256": "9e594a13e3988564949ddcfb0015265c54505f311b4e0b10ea62035ba43173d4",
+      "evidence": "PR #717. First-party before-midnight-768 screenshot of a synthetic Zalo shop. Review image only, outside application assets."
+    },
+    "ios/App/Assets.xcassets/printer-setup-en.imageset/mark.png": {
+      "category": "A",
+      "sha256": "86639a0fe6c7f195b3c1bcf4412825948296c5f882976bad920859b9bd371da0",
+      "evidence": "PR #717. First-party English illustrated setup guide for a paired receipt printer. Synthetic data only."
+    },
+    "ios/App/Assets.xcassets/printer-setup-vi.imageset/mark.png": {
+      "category": "A",
+      "sha256": "e178a38fb19f8a00bd9012373e46da590aac36c731d803802f26fd87cfdd5a00",
+      "evidence": "PR #717. First-party Vietnamese illustrated setup guide for a paired receipt printer. Synthetic data only."
+    },
+    "ios/App/Assets.xcassets/shop-kiotviet.imageset/mark.png": {
+      "category": "C",
+      "sha256": "4873cfc11dcbd53e0928660a505db8b9eaa454d60564fb337cb2394c18bd203b",
+      "evidence": "PR #717. KiotViet connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
+    },
+    "ios/App/Assets.xcassets/shop-pos.imageset/mark.png": {
+      "category": "A",
+      "sha256": "5e776c4fe4d56287e94bac4839b1c53a4e09049d1004567278cc9094f7b4770a",
+      "evidence": "PR #717. First-party generic point of sale control icon drawn for StartupBot. No hardware vendor mark."
+    },
+    "ios/App/Assets.xcassets/shop-printer.imageset/mark.png": {
+      "category": "A",
+      "sha256": "4a2ae48ed257f95bc063402ab54b0cabc886853796b0af7e6c7061bd04fd718b",
+      "evidence": "PR #717. First-party generic printer control icon drawn for StartupBot. No hardware vendor mark."
+    },
+    "ios/App/Assets.xcassets/shop-sapo.imageset/mark.png": {
+      "category": "C",
+      "sha256": "18bb8fab015c26422c16991a3a6e3eda007c2d3b50a790ff770993c783d95c08",
+      "evidence": "PR #717. Sapo connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
+    },
+    "src/assets/retail/kiotviet.png": {
+      "category": "C",
+      "sha256": "4873cfc11dcbd53e0928660a505db8b9eaa454d60564fb337cb2394c18bd203b",
+      "evidence": "PR #717. KiotViet connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
+    },
+    "src/assets/retail/pos.png": {
+      "category": "A",
+      "sha256": "5e776c4fe4d56287e94bac4839b1c53a4e09049d1004567278cc9094f7b4770a",
+      "evidence": "PR #717. First-party generic point of sale control icon drawn for StartupBot. No hardware vendor mark."
+    },
+    "src/assets/retail/printer-setup-en.png": {
+      "category": "A",
+      "sha256": "86639a0fe6c7f195b3c1bcf4412825948296c5f882976bad920859b9bd371da0",
+      "evidence": "PR #717. First-party English illustrated setup guide for a paired receipt printer. Synthetic data only."
+    },
+    "src/assets/retail/printer-setup-vi.png": {
+      "category": "A",
+      "sha256": "e178a38fb19f8a00bd9012373e46da590aac36c731d803802f26fd87cfdd5a00",
+      "evidence": "PR #717. First-party Vietnamese illustrated setup guide for a paired receipt printer. Synthetic data only."
+    },
+    "src/assets/retail/printer.png": {
+      "category": "A",
+      "sha256": "4a2ae48ed257f95bc063402ab54b0cabc886853796b0af7e6c7061bd04fd718b",
+      "evidence": "PR #717. First-party generic printer control icon drawn for StartupBot. No hardware vendor mark."
+    },
+    "src/assets/retail/sapo.png": {
+      "category": "C",
+      "sha256": "18bb8fab015c26422c16991a3a6e3eda007c2d3b50a790ff770993c783d95c08",
+      "evidence": "PR #717. Sapo connection icon for service identification only. Project owner reports permission to use this mark. No affiliation or independent trademark clearance is asserted. Review distribution separately."
     }
   },
   "imports": {

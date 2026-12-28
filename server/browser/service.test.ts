@@ -183,7 +183,7 @@ describe("the bots' browser tools", () => {
     expect((await call("agent_browser_click", { x: 1279, y: 799 })).isError).toBeUndefined();
   });
 
-  it.each([false, true])("names a tab the page opened, which comes to the front (late attachment: %s)", async (late) => {
+  it.each([0, 1, 2_500])("names a tab the page opened, which comes to the front (attachment delay: %i ms)", async (late) => {
     const { call, text, backend } = setup();
     await call("agent_browser_open", { url: "https://example.com/form" });
     const page = [...backend.chrome.pages.values()].find((candidate) => candidate.url.endsWith("/form"))!;
@@ -197,7 +197,7 @@ describe("the bots' browser tools", () => {
       };
       chrome.delay = (method) => {
         if (method === "Target.getTargets" && attach) {
-          setImmediate(attach);
+          setTimeout(attach, late);
           attach = undefined;
         }
         return 0;

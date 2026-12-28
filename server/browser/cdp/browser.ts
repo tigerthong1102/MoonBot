@@ -347,9 +347,10 @@ export class CdpBrowser implements PageHost {
     return [...this.#pages.values()].filter((page) => !page.closed && !this.#ready.has(page));
   }
 
-  async waitForPopups(openerId: string, timeoutMs: number): Promise<void> {
+  async waitForPopups(openerId: string, timeoutMs: number, setupBudgetMs = timeoutMs): Promise<void> {
     if (this.#options.ownTabsOnly || timeoutMs <= 0) return;
-    const deadline = Date.now() + timeoutMs;
+    // Only a known, unready child of this opener can spend the longer setup budget.
+    const deadline = Date.now() + setupBudgetMs;
     // Chrome can list a popup before its Target.attachedToTarget event has been processed.
     const targets = await this.connection.root.send<{ targetInfos: TargetInfo[] }>("Target.getTargets", {}, { timeoutMs })
       .then(({ targetInfos }) => targetInfos, () => []);

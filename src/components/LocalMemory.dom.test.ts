@@ -41,6 +41,51 @@ const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("but
 const webProfile = {version:"v1", temporary:false, selection:{instanceId:"demo",model:"fixture"},
   twin:{id:"t1",name:"Twin",style:"",paused:false,lessons:[{id:"l1",question:"Giá Pro?",answer:"299"}]}};
 
+it("offers a private draft for editing without saving or calling the provider again",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  vi.mocked(api).mockResolvedValueOnce(webProfile)
+    .mockResolvedValueOnce({version:"v1",paused:false,allowReferences:true})
+    .mockResolvedValueOnce({draft:"Monday at nine."});
+  try {
+    await act(async()=>root.render(createElement(BrowserTwin)));
+    const input=host.querySelector("textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"When do we open?");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async()=>button(host,t("settings.aiTwin.generateDraft")).click());
+    await act(async()=>button(host,t("settings.aiTwin.addLesson")).click());
+    expect(host.querySelector<HTMLInputElement>("[name=question]")?.value).toBe("When do we open?");
+    const answer=host.querySelector<HTMLTextAreaElement>("[name=answer]")!;
+    expect(answer.value).toBe("Monday at nine.");
+    expect(document.activeElement).toBe(answer);
+    expect(vi.mocked(api).mock.calls.filter(([,options])=>options?.body)).toHaveLength(1);
+  } finally { await act(async()=>root.unmount());host.remove(); }
+});
+
+it("keeps edited style on an unrelated lesson conflict and waits for the owner to resubmit",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  vi.mocked(api).mockResolvedValueOnce(webProfile)
+    .mockRejectedValueOnce(new ApiError("twin_changed",409,{error:"twin_changed"}))
+    .mockResolvedValueOnce({...webProfile,version:"v2",twin:{...webProfile.twin,lessons:[]}})
+    .mockResolvedValueOnce({...webProfile,version:"v3"});
+  try {
+    await act(async()=>root.render(createElement(BrowserTwin)));
+    await act(async()=>button(host,t("settings.aiTwin.edit")).click());
+    const style=host.querySelector<HTMLTextAreaElement>("textarea[name=style]")!;
+    style.value="Use my exact words";
+    const save=()=>style.form!.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    await act(async()=>{save();});
+    expect(style.value).toBe("Use my exact words");
+    expect(api).toHaveBeenCalledTimes(3);
+    expect(button(host,t("planUsage.refresh")).disabled).toBe(true);
+    await act(async()=>{save();});
+    expect(JSON.parse(String(vi.mocked(api).mock.calls[3][1]?.body))).toMatchObject({style:style.value,version:"v2"});
+  } finally { await act(async()=>root.unmount());host.remove(); }
+});
+
 it("checks the current version before lookup and drops withdrawn answers from other tabs",async()=>{
   const host=document.body.appendChild(document.createElement("div"));
   const root=createRoot(host);

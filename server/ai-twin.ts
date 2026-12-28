@@ -537,7 +537,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         controls: twin.controls && { ...twin.controls, delegations: twin.controls.delegations.filter((grant) => !selected.has(grant.lesson)) },
         revision: twin.revision + 1, updatedAt: Date.now() } });
     },
-    lookupLesson(input: z.infer<typeof lookupTwinLessonInput>) {
+    lookupLesson(input: z.infer<typeof lookupTwinLessonInput>, ambiguous?:()=>void) {
       if (sqliteMarker()) {
         const state = read(undefined, false);
         const twin = matching(state, input);
@@ -546,6 +546,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         const matches = withDatabase(memory => memory.hostMatches(workspace, input.id, input.revision, input.question));
         const visible = view({ ...state, twin: { ...twin, lessons: matches } }).lessons;
         matching(read(undefined, false), input);
+        if (visible && visible.length>1 && releaseDetails()) ambiguous?.();
         return visible?.length === 1 && releaseDetails() ? visible[0]! : null;
       }
       const state = read();
@@ -556,6 +557,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const candidates = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
       if (!candidates?.length) return null;
       const matches = view({ ...state, twin: { ...twin, lessons: candidates } }).lessons;
+      if (matches && matches.length>1) ambiguous?.();
       return matches?.length === 1 ? matches[0]! : null;
     },
     delete(input: z.infer<typeof twinVersionInput>): AiTwinView {

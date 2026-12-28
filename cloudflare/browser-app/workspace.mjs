@@ -500,7 +500,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       const privacy = prefs().webSettings;
       return json({allowReferences:privacy?.includeNotes!==false && privacy?.includeProfile!==false});
     }
-    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings},method,data,generate);
+    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings,statusOnly:read && url.searchParams.get("status")==="1"},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;
       const empty=()=>json({text:null});

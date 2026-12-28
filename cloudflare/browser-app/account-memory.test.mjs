@@ -20,6 +20,11 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("What is the tax?"),["tax"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a site visit?"),["visit","site"]);
   assert.deepEqual(memoryQueryTerms("How much does plan a cost?"),["plan a"]);
+  assert.deepEqual(memoryQueryTerms("Gói A của Mộc Lan giá bao nhiêu?"),["goi a","moc","lan"]);
+  assert.deepEqual(memoryQueryTerms("How much is Plan A in USD?"),["plan a","usd"]);
+  assert.ok(memoryQueryTerms("How much does it cost?").includes("cost"));
+  assert.ok(memoryQueryTerms("How much does my plan cost?").includes("cost"));
+  assert.ok(memoryKeywords("SKU-1234").includes("sku 1234"));
   assert.ok(memoryQueryTerms("開會").includes("開會"));
 });
 
@@ -96,6 +101,10 @@ test("web sends source excerpts to the chosen model only and does not persist th
   assert.doesNotMatch(collected,/Orchard/);
   const permission=async()=>(await send("web/twin?references=1")).json();
   assert.deepEqual(await permission(),{allowReferences:true});
+  const status=await (await send("web/twin?status=1")).json();
+  assert.equal(status.paused,false);
+  assert.equal(typeof status.version,"string");
+  assert.deepEqual(Object.keys(status).sort(),["allowReferences","paused","version"]);
   const privacy=await app.handle(new URL("/api/config","https://app.startupbot.ai"),"PATCH",{webSettings:{includeNotes:false}});
   assert.ok(privacy.ok);
   assert.deepEqual(await permission(),{allowReferences:false});

@@ -17,6 +17,7 @@ type View = {
   twin:null|{id?:string;name:string;style:string;paused:boolean;lessons:Lesson[]};
 };
 const path = "/api/web/twin";
+const twinStatus=()=>api<{version:string;paused:boolean;allowReferences:boolean}>(path+"?status=1",{cache:"no-store"});
 const row = "flex flex-wrap items-center gap-2";
 const secondary = "ui-button touch:min-h-11!";
 const focusCancel=(element:HTMLButtonElement|null)=>{element?.focus();};
@@ -39,12 +40,14 @@ export function BrowserTwin() {
   const [formKey,resetLesson] = useState(0);
   const [sample,ask] = useState("");
   const [draft,show] = useState("");
+  const [checkingDraft,checkDraft] = useState(false);
+  const lessonForm = useRef<HTMLFormElement>(null);
   const [confirm,remove] = useState(false);
   const [forget,forgetId] = useState("");
   const [lookup,find] = useState(false);
   const lookupGeneration = useRef(0);
   useEffect(()=>{
-    const invalidate=()=>{lookupGeneration.current++;find(false);show("");};
+    const invalidate=()=>{lookupGeneration.current++;find(false);checkDraft(true);};
     window.addEventListener("blur",invalidate);
     document.addEventListener("visibilitychange",invalidate);
     return ()=>{
@@ -74,7 +77,32 @@ export function BrowserTwin() {
   const clearStorageError=useCallback(()=>{
     setError(current=>current===t("localMemory.unavailable")?"":current);
   },[]);
+  useEffect(()=>{
+    if (!checkingDraft || !draft) return;
+    let active=true;
+    const restore=()=>{
+      if (document.hidden) return;
+      const generation=lookupGeneration.current;
+      void twinStatus().then(status=>{
+        if (!active || generation!==lookupGeneration.current) return;
+        if (status.paused || status.version!==view?.version) show("");
+        checkDraft(false);
+      }).catch(()=>{ if (active) show(""); });
+    };
+    window.addEventListener("focus",restore);
+    document.addEventListener("visibilitychange",restore);
+    if (document.hasFocus()) restore();
+    return ()=>{
+      active=false;
+      window.removeEventListener("focus",restore);
+      document.removeEventListener("visibilitychange",restore);
+    };
+  },[draft,checkingDraft,view?.version]);
   const memoryProps = {
+    beforeTwinWrite:async()=>{
+      const status=await twinStatus();
+      if (status.paused || status.version!==view?.version) throw Error("changed");
+    },
     allowReferences: view?.allowReferences, paused: twin?.paused,
     onEditingChange: setSourceEditing, onUnavailable: clearStorageError,
     onChange: () => { find(false); show(""); clearStorageError(); },
@@ -106,10 +134,15 @@ export function BrowserTwin() {
     find(false);
     show("");
     try {
-      const localMemory=action==="preview" && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
+      const status=action==="preview" ? await twinStatus() : undefined;
+      if (status && (status.paused || status.version!==view.version)) throw new ApiError("twin_changed",409,{error:"twin_changed"});
+      const localMemory=status?.allowReferences && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
       const options={method:"POST",body:JSON.stringify({action,version:view.version,localMemory,...fields}),timeoutMs:120000};
       if(action==="preview"){
-        show((await api<{draft:string}>(path,options)).draft);
+        const generation=lookupGeneration.current;
+        const result=await api<{draft:string}>(path,options);
+        checkDraft(generation!==lookupGeneration.current || document.hidden);
+        show(result.draft);
       }else{
         const send=()=>api<View>(path,options);
         const next=await (action==="delete" ? deleteWithTwinSources(owner.current,send,async()=>{
@@ -130,11 +163,14 @@ export function BrowserTwin() {
     } catch(e) {
       if(action==="delete") recheckCleanup(n=>n+1);
       const reason=e instanceof ApiError?e.body?.error:null;
-      if (reason==="twin_changed" && action==="lesson" && twin?.id) {
+      if (reason==="twin_changed" && (action==="lesson" || action==="profile") && twin?.id) {
         const fresh=await api<View>(path,{cache:"no-store"}).catch(()=>undefined);
         const same=fresh?.twin && fresh.twin.id===twin.id;
         const prior=fresh?.twin?.lessons.find(item=>item.id===lesson?.id);
-        if (fresh && same && !fresh.twin?.paused && (!lesson || (prior?.question===lesson.question && prior.answer===lesson.answer))) {
+        const unchanged=action==="profile"
+          ? fresh?.twin?.name===twin.name && fresh.twin.style===twin.style
+          : !lesson || (prior?.question===lesson.question && prior.answer===lesson.answer);
+        if (fresh && same && !fresh.twin?.paused && unchanged) {
           setView(fresh);
         }
       }
@@ -160,9 +196,9 @@ export function BrowserTwin() {
         <label className={field}>{t("settings.aiTwin.style")}
           <textarea name="style" className={area} dir="auto" maxLength={AI_TWIN_STYLE_MAX} defaultValue={twin?.style}/>
         </label>
-        <LocalMemory {...memoryProps} expanded/>
-        {!sourceEditing && <div className={row}><button className={primary}>{t("common.save")}</button>
+        {!sourceEditing && <div className={row}><button className={primary}>{t(twin?"common.save":"settings.aiTwin.create")}</button>
           <button type="button" className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>}
+        <LocalMemory {...memoryProps} expanded/>
       </form> : !twin ? <button className={primary+" justify-self-start"} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
       <>
         <div><strong dir="auto">{twin.name}</strong> · {t(twin.paused?"settings.aiTwin.paused":"settings.aiTwin.private")}
@@ -186,7 +222,18 @@ export function BrowserTwin() {
           {lookup && <div role="status">{t(matches.length>1?"settings.aiTwin.lessonDuplicate":matches.length?"settings.aiTwin.lessonSource":"settings.aiTwin.lessonMissing")}
             {matches.length===1 && <p className="whitespace-pre-wrap" dir="auto">{matches[0].answer}</p>}</div>}
           {lookup && !matches.length && view.allowReferences!==false && <TwinMemoryMatches question={sample}/>}
-          {draft && <div role="status">{t("settings.aiTwin.privateDraft")}<p dir="auto" className="whitespace-pre-wrap">{draft}</p></div>}
+          {draft && !checkingDraft && <div role="status" className="grid gap-2">
+            {t("settings.aiTwin.privateDraft")}<p dir="auto" className="whitespace-pre-wrap">{draft}</p>
+            {!lesson && !lessonDirty && !sourceEditing && sample.trim().length<=AI_TWIN_LESSON_QUESTION_MAX &&
+              draft.length<=AI_TWIN_LESSON_ANSWER_MAX && !twin.lessons.some(item=>twinLessonKey(item.question)===twinLessonKey(sample)) &&
+              <button type="button" className={secondary+" justify-self-start"} onClick={()=>{
+                const q=lessonForm.current?.querySelector<HTMLInputElement>("[name=question]");
+                const a=lessonForm.current?.querySelector<HTMLTextAreaElement>("[name=answer]");
+                if (!q || !a || a.value || q.value) return;
+                q.value=sample.trim(); a.value=draft;
+                markLessonDirty(true); a.focus();
+              }}>{t("settings.aiTwin.addLesson")}</button>}
+          </div>}
         </>}
         <h3 className="border-t border-hairline pt-3 font-medium">{t("settings.aiTwin.lessons")} · {twin.lessons.length}</h3>
         {twin.lessons.map(item=><details key={item.id}>
@@ -200,7 +247,7 @@ export function BrowserTwin() {
             </> : <button className={secondary} disabled={lessonDirty} onClick={()=>forgetId(item.id)}>{t("settings.aiTwin.forgetLesson")}</button>}
           </div>
         </details>)}
-        {!twin.paused && <form key={(lesson?.id??"new")+":"+formKey} className="grid gap-3"
+        {!twin.paused && <form ref={lessonForm} key={(lesson?.id??"new")+":"+formKey} className="grid gap-3"
           onInput={event=>{
             const values=new FormData(event.currentTarget);
             markLessonDirty(values.get("question")!==(lesson?.question??"") || values.get("answer")!==(lesson?.answer??""));
@@ -235,7 +282,7 @@ export function BrowserTwin() {
       {view && !twin && !editing && <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
-        <button disabled={sourceEditing || lessonDirty} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
       </div>}
     </fieldset>
   </SettingsGroup>;

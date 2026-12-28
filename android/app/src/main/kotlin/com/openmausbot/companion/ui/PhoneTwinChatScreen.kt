@@ -126,6 +126,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
         try { chat?.saveDraft(body, parent); sensitive = false } catch (_: PhoneTwinSensitiveContent) { sensitive = true } catch (_: Exception) { failed = true }
     }
     fun load(pages: List<Long>) {
+        memoryRevision++
         if (!access()) return
         val store = chat ?: return
         try {
@@ -197,7 +198,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                 }
             } }
             item { chat?.let { store ->
-                DeviceMemoryPanel(store,memoryPicker,paused,session,scope,memoryRevision,{access() && chat===store}) { memoryRevision++; load(cursors) }
+                DeviceMemoryPanel(store,memoryPicker,paused,session,scope,memoryRevision,{access() && chat===store}) { load(cursors) }
             } }
             item { chat?.let { store -> PhoneTwinImport(store, pendingFile, {
                 if (access() && chat === store) {

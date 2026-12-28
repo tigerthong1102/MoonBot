@@ -44,7 +44,7 @@ export function checkSource({ name, text, scope, kind }: MemoryExcerpt) {
 }
 
 const fold = (s: string) => s.normalize("NFKD").toLowerCase().replace(/\p{M}/gu,"").replaceAll("đ","d");
-const labels = (s:string) => [...s.matchAll(/(?:^|[^\p{L}\p{N}])(goi|plan|series|tier|model|sku)\s+([a-z]|\d+)(?![\p{L}\p{N}])/gu)]
+const labels = (s:string) => [...s.matchAll(/(?:^|[^\p{L}\p{N}])(goi|plan|series|tier|model|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])/gu)]
   .map(match=>match[1]+" "+match[2]);
 
 export function memoryKeywords(query: string): string[] {
@@ -62,15 +62,27 @@ export function memoryQueryTerms(query: string) {
   // In "plan a site visit" the article is not a plan identifier.
   const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
-  if (identifiers.length) return identifiers;
   const terms = memoryKeywords(text);
+  if (identifiers.length) {
+    const context=terms.filter(word=>!word.includes(" ") && !queryFillers.has(word) && !priceTerms.has(word) &&
+      !identifiers.some(label=>label.split(" ").includes(word)));
+    return [...new Set([...identifiers,...context])].slice(0,12);
+  }
   const topics = terms.length > 1 ? terms.filter(word => !queryFillers.has(word)) : terms;
   const names = topics.filter(word => !priceTerms.has(word));
   const pricing = topics.some(word=>["price","cost","gia"].includes(word)) || topics.includes("nhieu") || topics.includes("much");
   return (pricing && names.length ? names : topics).slice(0,12);
 }
-const queryFillers = new Set("the an is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" "));
-const priceTerms = new Set("price cost plan package much gia goi bao nhieu".split(" "));
+const queryFillers = new Set("the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" "));
+const priceTerms = new Set("price pricing cost costs plan package much gia goi bao nhieu".split(" "));
+
+let currencies: Set<string> | undefined;
+export function requestedCurrencies(query:string) {
+  const codes=query.slice(0,2048).match(/\b[A-Z]{3}\b/g);
+  if (!codes) return [];
+  currencies ??= new Set(Intl.supportedValuesOf("currency"));
+  return codes.filter(code=>currencies!.has(code)).map(code=>code.toLowerCase());
+}
 
 export function allowedMemory(value: unknown, audience: MemoryScope): MemoryExcerpt[] {
   if (!Array.isArray(value) || value.length > 5 || byteSize(JSON.stringify(value)) > MEMORY_WIRE_BYTES) return [];

@@ -225,8 +225,8 @@ extension PhoneTwinChat {
         }
     }
 
-    private static let fillerTerms = Set("the an is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".components(separatedBy:" "))
-    private static let priceTerms: Set<String> = ["price","cost","plan","package","much","gia","goi","bao","nhieu"]
+    private static let fillerTerms = Set("the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".components(separatedBy:" "))
+    private static let priceTerms: Set<String> = ["price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu"]
 
     private static func queryTerms(_ query: String) -> [String] {
         let tokens = query.decomposedStringWithCompatibilityMapping.lowercased()
@@ -237,10 +237,13 @@ extension PhoneTwinChat {
                   (value.count == 1 && value.first?.isASCII == true) || value.allSatisfy({ $0.isNumber }) else { return nil }
             return String(prefix)+" "+String(value)
         }
-        if !labels.isEmpty { return labels }
         let terms = lookupTerms(query)
         let topics = terms.count > 1 ? terms.filter { !fillerTerms.contains($0) } : terms
         let names = topics.filter { !priceTerms.contains($0) }
+        if !labels.isEmpty {
+            let parts = Set(labels.flatMap { $0.components(separatedBy:" ") })
+            return labels + names.filter { !parts.contains($0) }
+        }
         return !names.isEmpty && !Set(topics).isDisjoint(with: ["price","cost","gia","nhieu","much"]) ? names : topics
     }
 
@@ -256,7 +259,12 @@ extension PhoneTwinChat {
         }
         if knownLesson { return [] }
         let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
-        let words = Self.queryTerms(search).sorted { $0.count > $1.count }.prefix(12)
+        let terms = Self.queryTerms(search)
+        let labels = Set(terms.filter { $0.contains(" ") })
+        let currency = Set(search.split { !$0.isLetter }.filter {
+            !labels.isEmpty && $0.count == 3 && Locale.commonISOCurrencyCodes.contains(String($0))
+        }.map { $0.lowercased() })
+        let words = terms.prefix(12).sorted { $0.count > $1.count }
             .map { "\"" + $0 + "\"" }
         let query = "SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         var found = [DeviceSource]()
@@ -273,6 +281,10 @@ extension PhoneTwinChat {
                 while found.count<4, try step(q) {
                     let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:text(q,3) ?? "")
                     guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
+                    if !labels.isEmpty {
+                        let context = Self.queryTerms(row.text)
+                        if labels.isDisjoint(with:context) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                    }
                     if ranked {
                         if scores[row] == nil { order.append(row) }
                         if allTerms { scores[row,default:[]].formUnion(words) }
@@ -281,7 +293,7 @@ extension PhoneTwinChat {
                 }
             }
         }
-        let guidance = scope != "twin" || drafting
+        let guidance = labels.isEmpty && (scope != "twin" || drafting)
         if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
         if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joined(separator:" AND "),ranked:true,allTerms:true) }
         for word in words where found.count < 4 {
@@ -291,14 +303,19 @@ extension PhoneTwinChat {
             }
         }
         let specific = words.count >= 3 && scores.values.contains { $0.count >= 3 }
-        let eligible = order.filter { !specific || $0.kind != "document" || scores[$0,default:[]].count > 1 }
+        let best = scores.values.map(\.count).max() ?? 0
+        let eligible = order.filter {
+            let count = scores[$0,default:[]].count
+            return labels.isEmpty ? (!specific || $0.kind != "document" || count > 1) : count == best
+        }
         var templates = [(source:DeviceSource, terms:Set<String>)](), repeats = [DeviceSource]()
         for item in eligible.sorted(by: { scores[$0,default:[]].count > scores[$1,default:[]].count }) {
             if found.count == 4 { break }
             let terms = Set(Self.lookupTerms(item.text))
             let similar = terms.count >= 5 && templates.contains { other in
                 other.source.kind == item.kind && other.source.scope == item.scope &&
-                terms.intersection(other.terms).count * 5 >= max(terms.count,other.terms.count) * 4
+                terms.intersection(other.terms).count * 5 >= max(terms.count,other.terms.count) * 4 &&
+                terms.allSatisfy { !$0.contains(where: { $0.isNumber }) || other.terms.contains($0) }
             }
             if similar { repeats.append(item) }
             else { templates.append((item,terms)); found.append(item) }

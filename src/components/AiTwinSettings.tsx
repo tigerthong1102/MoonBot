@@ -307,7 +307,6 @@ export function AiTwinSettings() {
                 value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
-          <LocalMemory expanded note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
           {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
             onChange={style => setDraft({ ...activeDraft, style })} />}
           {!sourceEditing && <div className="flex flex-wrap gap-2">
@@ -318,6 +317,7 @@ export function AiTwinSettings() {
               {t("common.cancel")}
             </button>
           </div>}
+          <LocalMemory expanded note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
         </form>
       ) : twin ? (
         <>

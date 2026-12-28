@@ -36,9 +36,10 @@ async function sourceFrom(file:File, scope:MemoryScope, skill:boolean):Promise<M
   return {scope,name:file.name,kind:skill || /^skill\.md$/iu.test(file.name)?"skill":"document",text};
 }
 
-export type MemoryNote = { owner:string; profile:string; scope:MemoryScope; text:string; skill?:boolean };
+export type MemoryNote = { owner:string; profile:string; scope:MemoryScope; text:string; epoch?:string; skill?:boolean };
 
-export function LocalMemory({expanded=false, paused=false, allowReferences=true, onChange, onUnavailable, onPickerChange, onEditingChange, ownerRef, editingRef, note, profile}:{
+export function LocalMemory({expanded=false, paused=false, allowReferences=true, onChange, onUnavailable, onPickerChange, onEditingChange, ownerRef, editingRef, note, profile, beforeTwinWrite}:{
+  beforeTwinWrite?:()=>Promise<void>;
   onUnavailable?:()=>void;
   allowReferences?:boolean;
   note?:RefObject<MemoryNote | undefined>; profile?:string|null;
@@ -53,8 +54,10 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
   const [pending,busy]=useState(false);
   const [draft,writeDraft]=useState("");
   const [skill,asSkill]=useState(false);
+  const draftEpoch = useRef<string|undefined>(undefined);
   function setDraft(text:string) {
-    if (note) note.current = text && owner && profile ? {owner,profile,scope,text,skill} : undefined;
+    if (!draft || !text) draftEpoch.current=text ? page?.epoch : undefined;
+    if (note) note.current = text && owner && profile ? {owner,profile,scope,text,skill,epoch:draftEpoch.current} : undefined;
     writeDraft(text);
   }
   const [failedFiles,setFailedFiles]=useState<{files:File[];asSkill:boolean}>();
@@ -111,8 +114,15 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       if (sequence!==generation.current) return;
       setOwner(key);
       setPage(result);
-      if (result.deleting) setOpened(true);
+      const epoch=saved?.epoch ?? draftEpoch.current;
+      if (scope==="twin" && epoch!==undefined && epoch!==result.epoch) {
+        draftEpoch.current=undefined;
+        if (note) note.current=undefined;
+        writeDraft(""); asSkill(false); setFailedFiles(undefined);
+        warn(t("settings.aiTwin.conflict"));
+      } else if (result.deleting) setOpened(true);
       else if (saved && note?.current === saved) {
+        draftEpoch.current=saved.epoch ?? result.epoch;
         asSkill(!!saved.skill); writeDraft(saved.text);
         setOpened(true);
       }
@@ -164,6 +174,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
         if (current!==generation.current) return;
         try {
           const source=await sourceFrom(file,scope,asSkill);
+          if (scope==="twin") await beforeTwinWrite?.();
           if (key!==await memoryOwner() || current!==generation.current) return;
           if (Array.isArray(source)) await mergeMemory(key,scope,source,page.epoch);
           else await addMemory(key,source,undefined,page.epoch);
@@ -282,8 +293,11 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
           {draft && <div className={row}>
               <button type="button" className={button+" ui-button-primary"} disabled={!draft.trim()} onClick={()=>void run(async key=>{
                 const source:MemoryExcerpt={scope,kind:skill?"skill":"text",text:draft,name:t("localMemory.note", {date:new Date().toLocaleString(intlLocale()).replace(/[\\/]/gu,"-")})};
-                if (scope==="twin") await addMemory(key,source,undefined,page.epoch);
-                else await addMemory(key,source);
+                if (scope==="twin") {
+                  await beforeTwinWrite?.();
+                  if (key!==await memoryOwner()) throw Error("changed");
+                  await addMemory(key,source,undefined,draftEpoch.current);
+                } else await addMemory(key,source);
                 setDraft(""); asSkill(false); changed();
               })}>{t("common.save")}</button>
               <button type="button" className={button} onClick={()=>{setDraft("");asSkill(false);}}>{t("common.cancel")}</button>
@@ -291,7 +305,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
         </>}
       </>}
       {pending && <span role="status">…</span>}
-      {saved && !pending && <span role="status">{t("common.saved")}</span>}
+      {saved && !pending && <span role="status">{t("memory.title")} · {t("common.saved")}</span>}
       {error && <div role="alert" className="text-danger">
         {failedFiles && <ul>{failedFiles.files.map((file,i)=><li key={i}><bdi>{file.name}</bdi></li>)}</ul>}
         {failedFiles && error===t("settings.aiTwin.saveError") ? t("settings.profile.saveError") : error}

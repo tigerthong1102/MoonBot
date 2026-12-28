@@ -14,6 +14,7 @@ struct DeviceMemoryView: View {
     let owner: PhoneTwinScope
     let paused: Bool
     @Binding var input: DeviceMemoryInput
+    let lessonRevision: Int
     let canAccess: () -> Bool
     let changed: () -> Void
     private var scope: String { input.scope }
@@ -98,7 +99,7 @@ struct DeviceMemoryView: View {
                 }.disabled(!draft.isEmpty || url != nil)
             }
             if scope=="twin" && !paused && !items.isEmpty {
-                DeviceTwinDraftView(store:store,owner:owner,canAccess:canAccess)
+                DeviceTwinDraftView(store:store,owner:owner,canAccess:canAccess,lessonRevision:lessonRevision)
                     .id(used)
             }
             if sensitive { Text("Remove credentials or payment details before saving. The blocked content was not saved.",tableName:"PhoneTwin") }

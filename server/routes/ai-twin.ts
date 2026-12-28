@@ -306,8 +306,10 @@ export function createAiTwinRoutes(deps: {
         if (exact?.success) {
           await review(exact.data, { body });
           assertLive();
-          const lesson = visibleLesson(store.lookupLesson(exact.data));
-          return json(res, 200, verification ? { lesson: null, verification } : { lesson });
+          let ambiguous = false;
+          const lesson = visibleLesson(store.lookupLesson(exact.data, () => { ambiguous = true; }));
+          if (verification) return json(res, 200, { lesson: null, verification });
+          return json(res, 200, ambiguous ? { lesson: null, ambiguous: true } : { lesson });
         }
 
         const input = (isLookup ? semanticInput : previewInput).safeParse(body);

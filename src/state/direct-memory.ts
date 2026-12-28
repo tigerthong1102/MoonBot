@@ -1,6 +1,6 @@
 import { isDefaultCeo } from "../../shared/default-bot";
 import { webIntent } from "../../shared/web-intent";
-import { currentReferences, memoryOwner, privateTurnOwner } from "@/lib/local-memory";
+import { currentReferences, memoryOwner, privateTurnOwner, referencesStillSaved } from "@/lib/local-memory";
 import type { MemoryExcerpt } from "../../shared/account-memory";
 import type { Action, Bot } from "./store";
 import type { ConfigStatus } from "./config-status";
@@ -44,7 +44,8 @@ export function forDirectSend(action: Send, bot: Bot | undefined, current: () =>
         // A network retry may lose sources but must never pick up new or edited ones.
         const content = JSON.stringify(found);
         original ??= content;
-        if (found.length && original === content && allowed()) sources = found;
+        if (found.length && original === content && await referencesStillSaved(owner,found).catch(()=>false) && allowed()) sources = found;
+        signal.throwIfAborted();
       }
       if (!sources) disabled = true;
       return send(sources, signal);

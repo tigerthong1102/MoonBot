@@ -5,6 +5,7 @@ struct DeviceTwinDraftView: View {
     let store: PhoneTwinChat
     let owner: PhoneTwinScope
     let canAccess: () -> Bool
+    let lessonRevision: Int
     @EnvironmentObject private var session: Session
     @State private var question = ""
     @State private var expanded = false
@@ -43,6 +44,7 @@ struct DeviceTwinDraftView: View {
         .onChange(of:expanded) { _,open in
             if !open && task == nil { approved = nil; sources = []; attempt = nil }
         }
+        .onChange(of:lessonRevision) { _,_ in clear() }
         .onDisappear { clear() }
     }
 

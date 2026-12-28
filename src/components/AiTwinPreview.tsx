@@ -88,12 +88,13 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
         }
       } else {
         const body = JSON.stringify(action === "semantic" && provider ? { ...base, key: provider.key, useProvider: true } : base);
-        const answer = await api<{ lesson: AiTwinLesson | null; match?: string; verification?: TwinLookupVerification }>(AI_TWIN_LOOKUP_PATH, {
+        const answer = await api<{ lesson: AiTwinLesson | null; match?: string; ambiguous?: boolean; verification?: TwinLookupVerification }>(AI_TWIN_LOOKUP_PATH, {
           method: "POST", timeoutMs: action === "semantic" ? TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS : TWIN_REVIEW_TIMEOUT_MS, signal: request.signal, body,
         });
         if (request.signal.aborted) return;
         setVerification(answer.verification);
         if (!answer.verification) {
+          if (answer.ambiguous) { setMatch("ambiguous"); return; }
           setLesson(answer.lesson);
           setShowLocal(action === "lookup" && answer.lesson === null && !zaloRecipe && !zaloSource);
           setTrySourceLesson(action === "lookup" && answer.lesson === null && Boolean(localReferences) && !zaloRecipe && !zaloSource);
@@ -137,7 +138,7 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
         <form onSubmit={lookup} className="mt-3 flex flex-col gap-2">
           <SettingsField label={t("settings.aiTwin.sampleQuestion")}>
             <textarea readOnly={Boolean(zaloRecipe)} spellCheck={false} dir="auto" className={`${SETTINGS_INPUT} h-auto min-h-20 py-1.5`} rows={3} maxLength={AI_TWIN_QUESTION_MAX}
-              value={question} onChange={(event) => { setQuestion(event.target.value); setVerification(undefined); setDraft(""); setLesson(undefined); }} disabled={pending !== null} required />
+              value={question} onChange={(event) => { setQuestion(event.target.value); setMatch(undefined); setVerification(undefined); setDraft(""); setLesson(undefined); }} disabled={pending !== null} required />
           </SettingsField>
           {provider && !zaloRecipe && !zaloSource && <p className="text-(length:--sb-detail) text-ink-secondary">{t("localMemory.draft", {provider:provider.name})} {t("localMemory.twinSharing")}</p>}
           <div className="flex flex-wrap gap-2">
@@ -157,6 +158,7 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
           {provider && !allowSemantic && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.semanticNeedsLessons")}</p>}
           {verification && <p role="status" className="text-[13px] text-ink-secondary">{t(verification === "incomplete" ? "settings.aiTwin.incompleteSources" : verification === "workspace_changed" ? "settings.aiTwin.scanChanged" : "settings.aiTwin.lookupVerification")}</p>}
           {pending && !verification && <p role="status" className="text-[12px] text-ink-secondary">{t(pending === "lookup" || pending === "semantic" ? "settings.aiTwin.lookupPending" : "settings.aiTwin.generating")}</p>}
+          {match === "ambiguous" && <p role="status">{t("settings.aiTwin.lessonDuplicate")}</p>}
           {lesson === null && !trySourceLesson && <p role="status" className="text-[13px] text-ink-secondary">{t("settings.aiTwin.lessonMissing")}</p>}
           {lesson === null && showLocal && !trySourceLesson && !editingSource && <TwinMemoryMatches question={question}/>}
           {lesson && (

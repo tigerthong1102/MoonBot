@@ -61,6 +61,19 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun qualifiersNarrowPlanSearch() {
+        PhoneTwinChat(File(temp.root,"qualified.db")).use { chat ->
+            val entries=listOf("Gói A của Mộc Lan 125.000","Plan A USD 19","Plan A AUD 31","SKU-1234 paid") +
+                (1..9).map { "Hải Vân $it Gói A 285.000" }
+            for (entry in entries) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",entry,"document",entry))
+            fun hits(query:String)=chat.memory.recall("twin",query,true).map { it.text }
+            assertEquals(listOf(entries[0]),hits("Gói A của Mộc Lan giá bao nhiêu?"))
+            assertEquals(listOf(entries[1]),hits("How much is Plan A in USD?"))
+            assertTrue(hits("How much is Plan A in CHF?").isEmpty())
+            assertEquals(listOf(entries[3]),hits("SKU 1234"))
+        }
+    }
+
     @Test fun unspacedAndAccentInsensitiveDeviceReferences() {
         PhoneTwinChat(File(temp.root,"terms.sqlite")).use { chat ->
             val src=com.openmausbot.companion.core.DeviceSource("twin","schedule","document","Hợp đồng\u000c團隊的開會時間已確定 資料は来週公開されます")

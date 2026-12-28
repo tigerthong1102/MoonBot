@@ -10,14 +10,14 @@ const conflict=()=>fail(409,"twin_changed");
 
 // Owner-scoped storage. Keep private lessons out of ordinary chat prompts,
 // config, workspace exports and the provider request for a style-only draft.
-export async function webTwin({sql,transaction,selection,temporary,privacy},method,data,generate) {
+export async function webTwin({sql,transaction,selection,temporary,privacy,statusOnly},method,data,generate) {
   sql("CREATE TABLE IF NOT EXISTS web_twin (id INTEGER PRIMARY KEY, version TEXT NOT NULL, profile TEXT)");
   const read=()=>sql("SELECT version,profile FROM web_twin WHERE id=1")[0]??{version:"initial",profile:null};
   const {version,profile}=read();
   const twin=profile?JSON.parse(profile):null;
   const allowReferences=privacy?.includeNotes!==false && privacy?.includeProfile!==false;
   const view=(version,twin)=>json({version,twin,selection,temporary,allowReferences});
-  if(method==="GET")return view(version,twin);
+  if(method==="GET")return statusOnly ? json({version,paused:!!twin?.paused,allowReferences}) : view(version,twin);
   if(method!=="POST")return fail(405,"Invalid method");
   if(data.version!==version)return conflict();
   const save=next=>{

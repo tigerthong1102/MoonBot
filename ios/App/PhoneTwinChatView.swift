@@ -23,6 +23,7 @@ private struct ScopedPhoneTwinChatView: View {
     private var canAccess: Bool { presented && session.phoneTwinScope == scope && phase != .background }
     @State private var legacyData = false
     @State private var store: PhoneTwinChat?
+    @State private var lessonRevision = 0
     @State private var entries = [PhoneTwinEntry]()
     @State private var cursors = [Int64]()
     @State private var hasOlder = false
@@ -54,7 +55,7 @@ private struct ScopedPhoneTwinChatView: View {
                 })
                 .id("profile-\(ObjectIdentifier(store))")
                 if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
-                DeviceMemoryView(store: store, owner: scope, paused: paused, input: $memoryInput, canAccess: { canAccess && self.store === store }) { load(cursors) }
+                DeviceMemoryView(store: store, owner: scope, paused: paused, input: $memoryInput, lessonRevision: lessonRevision, canAccess: { canAccess && self.store === store }) { load(cursors) }
                     .id("memory-\(ObjectIdentifier(store))")
                 PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
                     .id("import-\(ObjectIdentifier(store))")
@@ -172,6 +173,7 @@ private struct ScopedPhoneTwinChatView: View {
     }
 
     private func load(_ pages: [Int64]) {
+        lessonRevision &+= 1
         guard canAccess, let store else { return }
         do {
             paused = try store.profile().paused

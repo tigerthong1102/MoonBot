@@ -52,6 +52,18 @@ final class PhoneTwinChatTests: XCTestCase {
         }
     }
 
+    func testProductAndCurrencyNarrowALabelAcrossOlderSources() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        for entry in ["Gói A của Mộc Lan 125.000","Plan A USD 19","Plan A AUD 31","SKU-1234 paid"] + (1...9).map({ "Hải Vân \($0) Gói A 285.000" }) {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:entry,kind:"document",text:entry),scope:"twin")
+        }
+        func hits(_ query:String) throws -> [String] { try chat.references(for:query,scope:"twin",drafting:true).map(\.text) }
+        XCTAssertEqual(try hits("Gói A của Mộc Lan giá bao nhiêu?"),["Gói A của Mộc Lan 125.000"])
+        XCTAssertEqual(try hits("How much is Plan A in USD?"),["Plan A USD 19"])
+        XCTAssertTrue(try hits("How much is Plan A in CHF?").isEmpty)
+        XCTAssertEqual(try hits("SKU 1234"),["SKU-1234 paid"])
+    }
+
     func testSpecificTermsOutrankGenericHitsAndFoldedTermsReachASCII() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let source = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Refund ETA is 14 days.")

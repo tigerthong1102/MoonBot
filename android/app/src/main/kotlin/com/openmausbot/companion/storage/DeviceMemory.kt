@@ -9,9 +9,9 @@ import org.json.JSONObject
 
 internal class DeviceMemory(private val db: SQLiteDatabase) {
     companion object {
-        private val fillerTerms = "the an is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
-        private val priceTerms = setOf("price","cost","plan","package","much","gia","goi","bao","nhieu")
-        private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)\s+([a-z]|\d+)(?![\p{L}\p{N}])""")
+        private val fillerTerms = "the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
+        private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
+        private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
         private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
@@ -151,10 +151,13 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val folded = java.text.Normalizer.normalize(question,java.text.Normalizer.Form.NFKD)
             .lowercase().replace(Regex("\\p{M}"),"")
         val codes = labels.findAll(folded).map { it.groupValues[1]+" "+it.groupValues[2] }.toList()
-        if (codes.isNotEmpty()) return codes
         val terms = lookupTerms(question)
         val topics = if (terms.size > 1) terms.filterNot { it in fillerTerms } else terms
         val names = topics.filterNot { it in priceTerms }
+        if (codes.isNotEmpty()) {
+            val parts=codes.flatMap { it.split(" ") }.toSet()
+            return codes + names.filterNot { it in parts }
+        }
         return if (names.isNotEmpty() && topics.any { it in listOf("price","cost","gia","nhieu","much") }) names else topics
     }
 
@@ -166,7 +169,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 arrayOf(PhoneTwinChat.lessonKey(question))).use { it.moveToFirst() }
         }
         if (knownLesson) return emptyList()
-        val words=queryTerms(question.take(2048).replace(article," ")).sortedByDescending { it.length }.take(12).map { "\"$it\"" }
+        val search=question.take(2048).replace(article," ")
+        val terms=queryTerms(search)
+        val ids=terms.filter { ' ' in it }
+        val currency=if (ids.isEmpty()) emptyList() else Regex("""\b[A-Z]{3}\b""").findAll(search)
+            .mapNotNull { runCatching { java.util.Currency.getInstance(it.value).currencyCode.lowercase() }.getOrNull() }.toList()
+        val words=terms.take(12).sortedByDescending { it.length }.map { "\"$it\"" }
         val query="SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         val found=linkedSetOf<DeviceSource>()
         val scores=linkedMapOf<DeviceSource,MutableSet<String>>()
@@ -179,6 +187,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 while (found.size<4 && c.moveToNext()) {
                     val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),c.getString(3))
                     if (row in found || !seen.add(row) || PhoneTwinSensitive.blocks(row.text)) continue
+                    if (ids.isNotEmpty()) {
+                        val context=queryTerms(row.text)
+                        if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
+                    }
                     if (ranked) {
                         val matches=scores.getOrPut(row) { mutableSetOf() }
                         if (allTerms) matches.addAll(words)
@@ -187,7 +199,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 }
             }
         }
-        val guidance = scope!="twin" || drafting
+        val guidance = ids.isEmpty() && (scope!="twin" || drafting)
         if (guidance) collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1")
         if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joinToString(" AND "),ranked=true,allTerms=true)
         for (word in words) {
@@ -198,13 +210,17 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val specific=words.size>=3 && scores.values.any { it.size>=3 }
         val templates=mutableListOf<Pair<DeviceSource,Set<String>>>()
         val repeats=mutableListOf<DeviceSource>()
-        val eligible=scores.entries.filterNot { specific && it.key.kind=="document" && it.value.size==1 }
+        val best=scores.values.maxOfOrNull { it.size } ?: 0
+        val eligible=scores.entries.filterNot {
+            if (ids.isNotEmpty()) it.value.size < best else specific && it.key.kind=="document" && it.value.size==1
+        }
         for ((row,_) in eligible.sortedByDescending { it.value.size }) {
             if (found.size==4) break
             val terms=lookupTerms(row.text).toSet()
             val similar=terms.size>=5 && templates.any { (other,prior) ->
                 row.scope==other.scope && row.kind==other.kind &&
-                    terms.intersect(prior).size*5 >= maxOf(terms.size,prior.size)*4
+                    terms.intersect(prior).size*5 >= maxOf(terms.size,prior.size)*4 &&
+                    terms.all { term -> term.none { it.isDigit() } || term in prior }
             }
             if (similar) repeats.add(row)
             else { templates.add(row to terms); found.add(row) }

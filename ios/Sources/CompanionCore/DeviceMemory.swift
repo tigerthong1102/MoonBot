@@ -444,7 +444,7 @@ extension PhoneTwinChat {
             body = String(tail)+original
         }
         guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return split == nil ? original : nil }
-        var heading:String?, currency:String?
+        var heading:String?, currency:String?, currencyIntro:String?
         if part > 0 {
             try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0 OR instr(t.body,'=')>0 OR t.body LIKE '% in %' OR instr(t.body,'bằng')>0) ORDER BY p.part DESC") { q in
                 sqlite3_bind_int64(q,1,source)
@@ -452,15 +452,13 @@ extension PhoneTwinChat {
                 while try step(q) {
                     try Task.checkCancellation()
                     let page = text(q,0) ?? ""
-                    let title = heading == nil ? Self.lastPriceHeading(page) : nil
+                    let rate = heading == nil ? Self.lastPriceHeading(page) : nil
                     let indexPart = sqlite3_column_int64(q,1)
+                    let title = rate ?? (currency == nil ? Self.lastSheetCurrency(page,firstPage:indexPart==0,following:"") : nil)
                     let following = title == nil ? "" : try followingParts(source,indexPart)
                     currency = currency ?? Self.lastSheetCurrency(page,firstPage:indexPart==0,following:following)
-                    if heading != nil {
-                        if currency != nil { break }
-                        continue
-                    }
-                    guard let title else { continue }
+                    if heading != nil && currency != nil { break }
+                    guard heading == nil, let title else { continue }
                     let lines = page.components(separatedBy:.newlines)
                     guard let index = lines.lastIndex(where: { $0.trimmingCharacters(in:.whitespaces) == title }) else { continue }
                     let rest = lines.dropFirst(index+1).joined(separator:"\n") + following
@@ -470,11 +468,13 @@ extension PhoneTwinChat {
                         if Self.lastPriceHeading(line) != nil || Self.queryTerms(line).contains(where: { $0.contains(" ") }) { break }
                         if !line.isEmpty { prefix.append(line) }
                     }
+                    if rate == nil { currencyIntro = prefix.joined(separator:"\n"); continue }
                     heading = prefix.joined(separator:"\n")
                     if currency != nil { break }
                 }
             }
         }
+        heading = heading ?? currencyIntro
         if split != nil && heading == nil && currency == nil { return nil }
         guard heading != nil || currency != nil || Self.lastPriceHeading(body) != nil || Self.lastSheetCurrency(body,firstPage:part==0,following:"") != nil else { return body }
         let full = body + (try followingParts(source,part))
@@ -484,19 +484,18 @@ extension PhoneTwinChat {
         for line in full.components(separatedBy:.newlines) {
             let continuation = offset >= body.utf8.count
             offset += line.utf8.count + 1
-            if line.trimmingCharacters(in:.whitespaces).isEmpty { continue }
-            if line.contains(":"), let title = Self.lastPriceHeading(line) {
-                if continuation { break }
-                heading = title
-                intro = true
-                beforeRows = true
-                selected = false
-                continue
-            }
             let clean = line.trimmingCharacters(in:.whitespaces)
-            if (beforeRows || Self.currencyDefault(clean)) && Self.sheetCurrency(clean) {
+            if clean.isEmpty { continue }
+            let rateTitle = clean.hasSuffix(":") && Self.lastPriceHeading(clean) != nil
+            let declaration = (beforeRows || Self.currencyDefault(clean)) && Self.sheetCurrency(clean)
+            if rateTitle || declaration {
                 if continuation { break }
-                currency = clean
+                if declaration { currency = clean }
+                if rateTitle || (!intro && Self.lastPriceHeading(heading ?? "") == nil) {
+                    heading = clean
+                    (intro,beforeRows,selected) = (true,true,false)
+                    continue
+                }
                 if !intro { selected = false; continue }
             }
             let ids = Self.queryTerms(line).filter { $0.contains(" ") }
@@ -514,7 +513,7 @@ extension PhoneTwinChat {
                     included = context
                 }
             }
-            if intro { heading?.append("\n" + line.trimmingCharacters(in:.whitespaces)) }
+            if intro { heading?.append("\n" + clean) }
             if selected { rows.append(line) }
         }
         if rows.isEmpty { return body }
@@ -522,14 +521,14 @@ extension PhoneTwinChat {
         return excerpt.utf8.count <= 1200 ? excerpt : nil
     }
     private static let currencyLine = try? NSRegularExpression(pattern:#"^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$"#)
-    private static let alternative = try? NSRegularExpression(pattern:#"(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?!\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người)(?![\p{L}\p{N}]))(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#)
+    private static let alternative = try? NSRegularExpression(pattern:#"(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?!\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người)(?![\p{L}\p{N}])[^0-9(/]*(?:[(/]|$))(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#)
     private static func priceOptions(_ clause:String) -> [String] {
         var options = [String](), start = clause.startIndex
         let separators = (alternative?.matches(in:clause,range:NSRange(clause.startIndex...,in:clause)) ?? []).compactMap { Range($0.range,in:clause) }
         for (i,range) in separators.enumerated() {
             let left = String(clause[start..<range.lowerBound])
             let end = i+1 < separators.count ? separators[i+1].lowerBound : clause.endIndex
-            let next = clause[range.upperBound..<end]
+            let next = clause[range.upperBound..<end].prefix { $0 != "(" }
             if !priceEvidence(left) || !priceEvidence(String(next)) { continue }
             options.append(left)
             start = range.upperBound
@@ -555,10 +554,11 @@ extension PhoneTwinChat {
             if clean.isEmpty { continue }
             let code = field(currencyLine,part).flatMap { Locale.commonISOCurrencyCodes.contains($0.uppercased()) ? $0 : nil }
             if let code, beforeRows || currencyDefault(clean) || !parts.contains(where:{ priceEvidence($0) || queryTerms($0).contains(where:{ $0.contains(" ") }) }) {
+                if rate == nil { beforeRows = true; prefix = "" }
                 heading = code
                 continue
             }
-            if rate != nil && queryTerms(part).contains(where:{ $0.contains(" ") }) {
+            if (rate != nil || heading != nil) && queryTerms(part).contains(where:{ $0.contains(" ") }) {
                 beforeRows = false
                 part = prefix + part
             } else if beforeRows && !priceEvidence(part) && (seatLimits(part) != nil || !seatCounts(part).isEmpty || !calendarYears(part).isEmpty || field(customer,part) != nil) {
@@ -633,10 +633,11 @@ extension PhoneTwinChat {
     private static let sharedPredicate = #"(?:^|(?<=[.;:!?。！？；\r\n]))([ \t\u00a0]*)(?:(?:both|cả hai)\s+)?(\#(sharedPlan))\s+(?:and|or|và|hoặc)\s+(\#(sharedPlan))[\s\u00a0]+(\#(predicateSentence)(?:\#(sharedContinuation))*)"#
     private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
         func normalizeCode(_ value:String) -> String {
-            value.replacingOccurrences(of:#"(?<!\b[Ff][Oo][Rr] )\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?i:renewals?|users?|seats?)\b)"#,with:"ALL",options:.regularExpression)
+            value.replacingOccurrences(of:#"(?:(?<!\b[Ff][Oo][Rr] )|(?=ALL[ \t]+[0-9]{4}\s+(?:per|monthly|yearly|annually|PER|MONTHLY|YEARLY|ANNUALLY)\b))\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?i:renewals?|users?|seats?)\b)"#,with:"ALL",options:.regularExpression)
         }
         let sentences = query.replacingOccurrences(of:#"[!?。！？]|\.(?=\s)"#,with:"?",options:.regularExpression)
-        let featureQuery = sentences.components(separatedBy:"?").drop(while:{ !queryTerms($0).contains(where:{ $0.contains(" ") }) }).joined(separator:"; ").lowercased()
+        let featureQuery = sentences.components(separatedBy:"?").drop(while:{ !queryTerms($0).contains(where:{ $0.contains(" ") }) })
+            .filter { queryTerms($0).contains(where:{ $0.contains(" ") }) || $0.range(of:#"^\s*(?:does|do|did|will|would|can|could|is|are)\s+(?!(?:it|they|either|both|this|that|these|those|i|we|you|monthly|annual|yearly|the (?:monthly|annual|yearly))\b)"#,options:[.regularExpression,.caseInsensitive]) == nil }.joined(separator:"; ").lowercased()
         var clients = [String:String]()
         var target:String?, offered:String?, introductory:String?
         var byPlan = [String:[String]](), shared = [String]()

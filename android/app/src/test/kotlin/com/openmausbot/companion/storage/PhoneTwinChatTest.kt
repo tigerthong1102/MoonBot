@@ -177,6 +177,17 @@ class PhoneTwinChatTest {
                     assertEquals(listOf(expected),other.memory.recall("twin","Plan $n monthly in $code?").map { it.text })
                 }
             }
+            for ((rule,valid,invalid) in listOf(Triple("For Acme only","for Acme","for Beta"),Triple("Valid in 2026","in 2026","in 2025"),Triple("Up to 5 seats","for 5 seats","for 7 seats"))) {
+                PhoneTwinChat(File(temp.root,"scope-$rule.db")).use { other ->
+                    val prefix="Prices in USD:\n$rule\n"
+                    val rows=(1..160).joinToString("") { "Plan $it $"+(it+9)+" monthly\n" }
+                    other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Scoped","document",prefix+rows))
+                    for (n in listOf(1,150)) {
+                        assertTrue(other.memory.recall("twin","Plan $n monthly $invalid?").isEmpty())
+                        assertEquals(listOf(prefix+"Plan $n $"+(n+9)+" monthly"),other.memory.recall("twin","Plan $n monthly $valid?").map { it.text })
+                    }
+                }
+            }
             val extended="Monthly prices:\n"+(1..220).joinToString("") { "Plan $it $"+(it+9)+"\n"+(if (it==151) "for Acme only\n" else "") }
             PhoneTwinChat(File(temp.root,"extended.db")).use { other ->
                 other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sheet","document",extended))
@@ -242,6 +253,11 @@ class PhoneTwinChatTest {
                 Triple("Prices in USD:\nPlan 703 $10 monthly (no ¥ payments)","Plan 703 monthly in USD?","Plan 703 monthly in JPY?"),
                 Triple("PLAN 704 $10 MONTHLY FOR ALL 2025 RENEWALS","Plan 704 monthly in 2025?","Plan 704 monthly in 2027?"),
                 Triple("Plan 705 costs $10 monthly.","Plan 705 monthly?","I'm on Plan 705. Does it include monthly reports?"),
+                Triple("Plan 901 5 seats 10 USD monthly / 10 seats 99 EUR annually","Plan 901 monthly in USD for 5 seats?","Plan 901 monthly in EUR for 5 seats?"),
+                Triple("Plan 902 5 users 10 USD monthly / 10 users 99 EUR annually","Plan 902 yearly in EUR for 10 users?","Plan 902 yearly in USD for 10 users?"),
+                Triple("Subscribe to Plan 903 for ALL 1999 per month.","Plan 903 monthly in ALL in 2026?","Plan 903 monthly in USD in 2026?"),
+                Triple("Plan 904 costs $10. Plan 905 costs $20.","What do Plan 904 and Plan 905 cost? Does the separate Payroll add-on include monthly reports?","Which has monthly reports, Plan 904 or Plan 905?"),
+                Triple("Plan 906 costs $10 monthly.","What does Plan 906 cost? Does Payroll include monthly reports?","What does Plan 906 cost? Does it include monthly reports?"),
                 Triple("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
                 Triple("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
                 Triple("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

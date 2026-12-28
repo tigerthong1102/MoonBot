@@ -17,6 +17,9 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
   const matches = pages.slice(-32).reverse();
   for (const item of matches) expect((await context(item)).heading).toBe("");
   expect(read).not.toHaveBeenCalled();
+  const sparse = sheetContextReader(read,async () => false);
+  for (const item of matches) await sparse(item,true);
+  expect(read).not.toHaveBeenCalled();
   pages[0].text = "Prices in USD:\n";
   pages[1].text = "Monthly prices:\n";
   pages[416].text = "Prices in EUR:\n";
@@ -27,6 +30,12 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
   }
   expect(read.mock.calls.length).toBeLessThanOrEqual(Math.ceil(pages.length/16));
   expect(read.mock.calls.every(([,first,last]) => last-first+1<=18)).toBe(true);
+  const oldCurrency=sheetContextReader(async () => [
+    {...pages[0],text:"Prices in USD:\nFor Acme only\nPlan B $10 monthly\n"},
+    pages[1],
+  ]);
+  expect((await oldCurrency({...pages[1],text:"Plan A $19 monthly",sheetCurrency:"Prices in USD:"})).heading)
+    .toBe("Prices in USD:\nFor Acme only");
   const calls = read.mock.calls.length;
   expect((await context({...pages[1]})).currency).toBe("Prices in USD:");
   expect(read).toHaveBeenCalledTimes(calls);

@@ -205,7 +205,7 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
         parts.add({id,scope,kind,name,part,text,sheetHeading,sheetCurrency,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
         if (!part || text.includes(":") || text.includes("=") || /\bin\s|bằng\s/iu.test(text)) {
           const following=pages.slice(part+1,part+3).join("");
-          sheetHeading=lastPriceHeading(text,following,sheetCurrency) ?? sheetHeading;
+          sheetHeading=lastPriceHeading(text,following,sheetCurrency,sheetHeading) ?? sheetHeading;
           sheetCurrency=lastSheetCurrency(text,!part,following) ?? sheetCurrency;
         }
       }
@@ -263,13 +263,14 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
 type SheetContext = {heading?:string; currency?:string};
 type SheetPart = Pick<Part,"id"|"scope"|"part"|"text"|"sheetHeading"|"sheetCurrency">;
 
-export function sheetContextReader(read:(id:string,first:number,last:number)=>Promise<SheetPart[]>) {
+export function sheetContextReader(read:(id:string,first:number,last:number)=>Promise<SheetPart[]>,
+    hasDeclaration?:(row:SheetPart)=>Promise<boolean>) {
   const sources=new Map<string,SheetContext[]>();
   return async (row:SheetPart,needCurrency=false):Promise<SheetContext>=>{
     const {sheetHeading:heading,sheetCurrency:currency}=row;
-    if (!row.part || (heading!==undefined && (currency!==undefined || (!needCurrency && !heading && !lastPriceHeading(row.text))))) {
-      return {heading,currency};
-    }
+    if (!row.part || (heading!==undefined && currency!==undefined && (heading || !currency))) return {heading,currency};
+    if (heading==="" && !currency && !lastPriceHeading(row.text) &&
+        (hasDeclaration ? !await hasDeclaration(row) : !needCurrency)) return {heading,currency};
     const key=row.scope+"/"+row.id;
     const contexts:SheetContext[]=sources.get(key) ?? [{}];
     sources.set(key,contexts);
@@ -282,13 +283,13 @@ export function sheetContextReader(read:(id:string,first:number,last:number)=>Pr
         const previous=contexts[part];
         const following=page.slice(i+1,i+3).map(item=>item.text).join("");
         contexts.push({
-          heading:lastPriceHeading(text,following,previous.currency) ?? previous.heading,
+          heading:lastPriceHeading(text,following,previous.currency,previous.heading) ?? previous.heading,
           currency:lastSheetCurrency(text,!part,following) ?? previous.currency,
         });
       }
     }
     const prior=contexts[row.part];
-    return {heading:heading ?? prior.heading,currency:currency ?? prior.currency};
+    return {heading:heading || prior.heading,currency:currency ?? prior.currency};
   };
 }
 
@@ -465,8 +466,31 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       const key=await result(state.get("legacyLabel/"+prefix));
       if (key!==false && !await covered(key)) floors.set(prefix,key);
     }
+    // Earlier builds stored an empty title without a currency field.
+    // Check indexed declaration words before loading any preceding pages.
+    const declaredFiles=new Map<string,Map<string,number>|null>();
     const previousHeading=sheetContextReader((id,first,last)=>
-      result(parts.getAll(IDBKeyRange.bound([id,first],[id,last]))));
+      result(parts.getAll(IDBKeyRange.bound([id,first],[id,last]))),async row=>{
+        if (!declaredFiles.has(row.scope)) {
+          const tokens=parts.index("tokens");
+          const candidates=async (words:string[])=>{
+            const lists=await Promise.all(words.map(word=>result(tokens.getAllKeys(row.scope+"/"+word,128))));
+            if (lists.some(list=>list.length===128)) return null;
+            const first=new Map<string,number>();
+            for (const key of lists.flat()) {
+              const [id,part]=key as [string,number];
+              first.set(id,Math.min(first.get(id) ?? part,part));
+            }
+            return first;
+          };
+          // Ordinary prose can saturate "in". A declaration must also have
+          // a supported currency code. On either uncertain index, keep recall.
+          const markers=await candidates(["in","bang","currency"]);
+          declaredFiles.set(row.scope,markers ?? await candidates(Intl.supportedValuesOf("currency").map(code=>code.toLowerCase())));
+        }
+        const first=declaredFiles.get(row.scope);
+        return !first || (first.get(row.id) ?? Infinity)<row.part;
+      });
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
     const currency=labels.length ? requestedCurrencies(query) : [];
     function add(row: Part, score: number) {

@@ -81,6 +81,26 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
     const excerpt=pricePassage(page,undefined,["plan "+n],"",rowPages.slice(0,rowPages.indexOf(page)).join("").includes("Currency=EUR") ? "Currency=EUR" : usd.trim());
     expect(excerpt).toBe(declaration+"Plan "+n+" $"+(n+9)+" monthly");
   }
+  for (const [restriction,yes,no] of [
+    ["For Acme only","for Acme","for Beta"],
+    ["Valid in 2026","in 2026","in 2025"],
+    ["Up to 5 seats","for 5 seats","for 7 seats"],
+  ]) {
+    const intro=usd+restriction+"\n";
+    const firstPage=intro+"Plan 1 $10 monthly\nPlan 2 $15 monthly\n";
+    for (const n of [1,150]) {
+      const id=["plan "+n];
+      const fragment=n===1 ? firstPage : "Plan 150 $159 monthly";
+      const excerpt=pricePassage(fragment,n===1 ? undefined : lastPriceHeading(firstPage),id);
+      expect(excerpt).toBe(intro+"Plan "+n+" $"+(n+9)+" monthly");
+      const valid=(suffix:string)=>{
+        const q="Plan "+n+" monthly "+suffix+"?";
+        return offerSupports(excerpt,"month",id,seatsByPlan(q,id),["usd"],q);
+      };
+      expect(valid(yes)).toBe(true);
+      expect(valid(no)).toBe(false);
+    }
+  }
   const following="for Acme only\nPlan 151 $160";
   const carried=pricePassage("Plan 150 $159\n","Monthly prices:",label,following);
   expect(carried).toBe("Monthly prices:\nPlan 150 $159\nfor Acme only");

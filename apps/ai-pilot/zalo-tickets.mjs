@@ -1,27 +1,23 @@
-import {englishRequest,contactDeadline} from "./zalo-shop-consent.mjs";
+import {englishRequest,contactDeadline,automaticLabel} from "./zalo-shop-consent.mjs";
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
+import {catalogPurchase} from "../../shared/zalo-orders.ts";
 import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
 export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 
-function catalogPurchase(text,products){
-  const matches=line=>products.some(p=>{
-    const name=normalizeOrderText(p.name);
-    return line.endsWith(" "+name) && quantity(line.slice(0,-name.length).trim(),p.unit)>0;
-  });
-  if(matches(text))return true;
-  const line=text.replace(/(?:, ?| )(?:tu lay|den lay|mang ve|pick[ -]?up)(?:,? please)?[.!]*$/,"");
-  return line!==text && matches(line);
-}
+const historicalPurchase=/\b(?:da dat|da mua|hom (?:qua|kia|truoc)|(?:don|lan|tuan|thang) truoc|don cu|yesterday|last (?:week|month)|previous order)\b/;
 
 function newOrderClause(text,products){
   // In short messages the old order reference itself often ends the first clause.
-  const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|\bdh\d+\s+(?=dat cho |mua them |please (?:order|buy) )/);
+  const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|(?<=\bdh\d+) /);
   return clauses.some(part=>{
-    const request=/^(?:(?:xin|cho|minh|em|toi|muon|please|i|want to|would like to|i['’]d like to) )*(?:dat|mua|lay|order|buy|reorder) (?:them |lai )?(.+)$/.exec(part.trim());
+    if(historicalPurchase.test(part) || /\bdh\d+\b/.test(part))return false;
+    const request=/^(?:(?:xin|cho|minh|em|toi|muon|please|i|want to|would like to|i['’]d like to) )*(?:dat|cho|mua|lay|doi sang|doi thanh|order|buy|reorder) (?:them |lai )?(.+)$/.exec(part.trim());
     if(!request)return false;
-    const item=request[1].replace(/ (?:nhe|nha|a|please)$/,"").replace(/ (?:giao|ship|deliver)(?: den| toi| to)? \d.*$/,"");
+    const item=request[1].replace(/ (?:nhe|nha|a|please)$/,"")
+      .replace(/ (?:(?:giao|ship|deliver) )?(?:luc|at) \d{1,2}(?::\d\d|h\d{0,2}| gio| ?[ap]m)?$/,"")
+      .replace(/ deliver(?: to)? (?=\d)/," giao ");
     return catalogPurchase(item,products);
   });
 }
@@ -43,8 +39,8 @@ export function afterSaleFollowUp(raw,products,activeId){
   const category=topic(raw);
   if(category!=="payment" && category!=="support")return false;
   const refs=text.match(/\bdh\d+\b/g);
-  if(!activeId && (category==="support" || refs || /\b(?:da dat|da mua|hom qua|yesterday)\b/.test(text))){
-    if(category==="support" && catalogPurchase(text,products))return false;
+  if(!activeId && (category==="support" || refs || historicalPurchase.test(text))){
+    if(category==="support" && !refs && !historicalPurchase.test(text) && catalogPurchase(text,products))return false;
     return !newOrderClause(text,products);
   }
   if(category==="support")return false;
@@ -178,22 +174,45 @@ function continuation(item,text,category,now,at){
   if(!reply.includes("?"))return reply;
 }
 
+// Keep only order references and two flags with the encrypted reply. A later
+// question from the same buyer must not change what this reply referred to.
+function replyScope(question="",reply=""){
+  const text=normalizeOrderText(question+" "+reply);
+  const orders=[...new Set(text.match(/\bdh\d+\b/g)??[])];
+  const financial=topic(question)==="payment" || topic(reply)==="payment" ||
+    /\b(?:hoan tien|nhan (?:duoc |du )?tien|thu tien|tra lai tien|refund(?:ed|s)?|money back|received (?:the )?money)\b/.test(text);
+  const sale=orders.length>0 || /\b(?:don|dat hang|chot|chuan bi|giao hang|ship|tu lay|order|preparing|delivering|pickup|delivery)\b/.test(text);
+  return {orders,financial,sale};
+}
+
+function previousScope(item,text){
+  // Earlier queues did not include a scope. Match the original exchange,
+  // never a question that arrived after the reply was queued.
+  const i=item.messages.findLastIndex(m=>m.from!=="customer" && (m.text===text || m.text+automaticLabel===text));
+  const question=i<0?undefined:item.messages.slice(0,i).findLast(m=>m.from==="customer");
+  return replyScope(question?.text,text);
+}
+
 // A sale can change the conversation without taking the inbox route.
 // Keep the owner's draft bound to exactly what they read, across devices.
 export function syncOrderTicket(store,row,order,notes,now){
   if(!order.sender || order.contactExpired)return;
   const item=store.inbox.find(row,order.sender);
   if(!item)return;
-  const changed=notes.some(n=>n.order===order.id && (n.to==="inbound" || n.to==="customer"));
-  const latest=item.messages.at(-1);
-  const question=item.messages.findLast(m=>m.from==="customer");
-  const financial=item.topic==="payment" || [question,latest].some(m=>m && (
-    topic(m.text)==="payment" ||
-    /\b(?:hoan tien|nhan (?:duoc |du )?tien|thu tien|tra lai tien|refund(?:ed|s)?|money back|received (?:the )?money)\b/.test(normalizeOrderText(m.text))
-  ));
-  if((changed || financial) && store.cancelPending(row,item.id)){
+  const incoming=notes.some(n=>n.order===order.id && n.to==="inbound");
+  const changed=incoming || notes.some(n=>n.order===order.id && n.to==="customer");
+  const applies=scope=>!scope.orders.length || scope.orders.includes(order.id.toLowerCase());
+  const cancelled=store.cancelPending(row,item.id,payload=>{
+    const scope=payload.replyScope ?? previousScope(item,payload.text);
+    return applies(scope) && (scope.financial || (changed && scope.sale));
+  });
+  if(cancelled){
     item.state="open";
     item.updated=now;
+  }else if(!incoming){
+    const question=item.messages.findLast(m=>m.from==="customer");
+    const scope=replyScope(question?.text,item.messages.at(-1)?.text);
+    if(!applies(scope) || (!scope.financial && !changed))return;
   }
   if(item.state==="closed")return;
   for(const message of notes){
@@ -215,7 +234,7 @@ export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=
   item.messages.push({from:"customer",text,at:e.timestamp});
   if(automatic&&(followup||!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
     const reply=followup||acknowledgement(category,text,english);
-    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer));
+    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,replyScope(text,reply));
     item.messages.push({from:"ken",text:reply,at:now});
   }
   item.messages=item.messages.slice(-24);
@@ -235,7 +254,8 @@ export function updateTicket(store,row,b,now){
     const text=typeof b.text==="string"?b.text.trim():"";
     if(b.consent!==true||!text||text.length>1500||item.state==="closed"||store.unsettledSend(row,item.id))throw new Fault(409,"shop_changed");
     const chat=JSON.parse(item.customer)[1];
-    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true);
+    const question=item.messages.findLast(m=>m.from==="customer");
+    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,replyScope(question?.text,text));
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);
     item.state="waiting";

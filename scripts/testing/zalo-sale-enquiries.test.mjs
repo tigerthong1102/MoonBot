@@ -142,6 +142,14 @@ it.each([
   ["Mình đã đặt 2 cơm gà hôm qua, đã chuyển khoản rồi","payment"],
   ["Mình đã đặt 2 cơm gà tuần trước, đã thanh toán rồi","payment"],
   ["Mình cần hoàn tiền, đặt 2 cơm gà hôm qua DH001","support"],
+  ["Mình cần hoàn tiền đơn DH001, đặt 2 cơm gà lúc 12h hôm qua","support"],
+  ["Đã CK đơn DH001, đặt 2 cơm gà giao 12 Lê Lợi hôm qua","payment"],
+  ["Mình đã thanh toán đơn đặt tuần trước rồi","payment"],
+  ["I already paid for 2 cơm gà last week","payment"],
+  ["Đã CK đơn DH001, không đặt thêm 2 cơm gà tự lấy","payment"],
+  ["Đã CK đơn DH001, cho mình hỏi giá 2 cơm gà","payment"],
+  ["Đã CK đơn DH001, đặt cho mình cơm gà tự lấy","payment"],
+  ["Đã CK đơn DH001, cho mình 2 món ngoài bảng giá tự lấy","payment"],
   ["I already paid for DH001, I ordered 2 cơm gà yesterday","payment"],
   ["Đã CK đơn DH001, đặt chỗ cho 2 người tối nay","payment"],
   ["Đã CK đơn DH001, đặt cho mình","payment"],
@@ -194,6 +202,14 @@ it.each([true,"manual"])("keeps payment follow-ups out of sales and permits norm
 it.each([
   "Đã CK đơn DH001, đặt cho mình 2 cơm gà tự lấy",
   "Đã CK đơn DH001 đặt cho mình 2 cơm gà tự lấy",
+  "Đã CK đơn DH001, cho mình 2 cơm gà tự lấy",
+  "Đã CK đơn DH001, đặt cho mình 2 cơm gà lúc 12h",
+  "Đã CK đơn DH001, đặt cho mình 2 cơm gà giao lúc 12h",
+  "I paid for DH001. Please order 2 cơm gà pickup at 12:30",
+  "Đã CK đơn DH001, cho em 2 phần cơm gà giao tới nhà",
+  "Đã CK đơn DH001, đặt thêm 2cơm gà tự lấy nhé",
+  "Đã CK đơn DH001, mình đổi sang 2 cơm gà tự lấy",
+  "Mình cần hoàn tiền đơn DH001 đặt 2 cơm gà tự lấy",
   "Da ck don DH001 roi dat cho minh hai phan com ga tu lay",
   "Đã chuyển khoản cho đơn DH001. Mình đặt thêm 2 cơm gà giao 12 Lê Lợi",
   "Xin hoàn tiền đơn mình đã đặt hôm qua DH001, đặt cho em 1 cơm gà tự lấy nhé",
@@ -213,7 +229,18 @@ it.each([
   expect(s.orders.find(o=>o.id==="DH001")).toEqual(previous.orders[0]);
   expect(s.orders.find(o=>o.id==="DH002")).toMatchObject({phase:"review"});
   expect(s.tickets).toHaveLength(0);
-  expect((await command("report",{period:"all"})).totals.received).toBe(0);
+  expect((await command("report",{period:"all"})).totals).toMatchObject({gross:45000,received:0,unsettled:45000});
+  expect(f.generations).toHaveLength(0);
+});
+
+it.each([
+  ["1 Return Ticket giao 12 Lê Lợi",15000,100000],
+  ["1 Return Ticket tự lấy nhé",0,85000],
+])("keeps the delivery terms for a support-like product · %s",async(text,fee,total)=>{
+  const {hook,event,command,f}=await setup(true,[{name:"Return Ticket",price:85000,limit:2}]);
+  await hook(event("buyer",text));
+  expect(await command("sync")).toMatchObject({tickets:[],orders:[{phase:"quote",total,fee,pickup:fee===0,
+    address:fee?"12 Lê Lợi":"",items:[{name:"Return Ticket",count:1}]}]});
   expect(f.generations).toHaveLength(0);
 });
 

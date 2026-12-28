@@ -219,6 +219,51 @@ async function disconnectFirstAccount(tile: HTMLElement) {
   await act(async () => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
 }
 
+async function beginAuthorization(tile: HTMLElement) {
+  await act(async () => tile.querySelector("button")!.click());
+  const input = tile.querySelector("input")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "second");
+    input.dispatchEvent(new Event("input", {bubbles:true}));
+  });
+  await act(async () => tile.querySelector("form")!.requestSubmit());
+}
+
+it.each(["button","link"])("resumes status checks when the phone authorization %s is used after polling times out", async control => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
+  fixture.configured = true;
+  fixture.connected = control === "link";
+  fixture.state.bots[0].id = "ken";
+  fixture.state.bots[0].composio = true;
+  fixture.pending = fixture.stale = fixture.multiple = false;
+  fixture.readback = fixture.connected ? "active" : "empty";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  vi.useFakeTimers({toFake:["setInterval","clearInterval","setTimeout","clearTimeout","Date"]});
+  try {
+    await act(async () => root.render(createElement(PluginsPanel)));
+    const tile = host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!;
+    await beginAuthorization(tile);
+    await act(async () => { await vi.advanceTimersByTimeAsync(125_000); });
+    const link = tile.querySelector("a")!;
+    expect(link.href).toBe("https://connect.composio.dev/fixture");
+    link.addEventListener("click", event => event.preventDefault());
+    await act(async () => (control === "link" ? link : tile.querySelector("button")!).click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(tile.querySelector("button")?.textContent).toBe("Continue");
+    fixture.readback = fixture.connected ? "both" : "active";
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(tile.querySelector("button")?.textContent).toBe("Add account");
+    expect(tile.querySelector("a")).toBeNull();
+    expect(!!host.querySelector("[data-linked-chat]")).toBe(!fixture.connected);
+    expect(vi.mocked(api).mock.calls.filter(([url]) => url.endsWith("/authorize"))).toHaveLength(1);
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
+});
+
 it.each(["empty", "active", "removing", "unknown", "offline"])("keeps the phone authorization link while the inventory is still %s", async before => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
@@ -234,13 +279,7 @@ it.each(["empty", "active", "removing", "unknown", "offline"])("keeps the phone 
   try {
     await act(async () => root.render(createElement(PluginsPanel)));
     const tile = host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!;
-    await act(async () => tile.querySelector("button")!.click());
-    const input = tile.querySelector("input")!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "second");
-      input.dispatchEvent(new Event("input", {bubbles:true}));
-    });
-    await act(async () => tile.querySelector("form")!.requestSubmit());
+    await beginAuthorization(tile);
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(tile.querySelector("button")?.textContent).toBe("Continue");
     expect(tile.querySelector("a")?.href).toBe("https://connect.composio.dev/fixture");

@@ -58,6 +58,10 @@ it.each([
   ["payment","message","Có chỗ đậu xe không?","Có chỗ đậu xe ạ.",false],
   ["resume","message","Có chỗ đậu xe không?","Có chỗ đậu xe ạ.",false],
   ["collect","message","Có ghế cho em bé không?","Có ghế em bé ạ.",false],
+  ["cancel","message","Có chỗ đậu xe không?","Có chỗ đậu xe ạ.",false],
+  ["payment","payment","Khách đã trả DH002 chưa?","Để mình kiểm tra thanh toán DH002.",false],
+  ["refund","support","Hoàn tiền DH002 đến đâu rồi?","Đang kiểm tra.",false],
+  ["payment","payment","Đã nhận tiền DH001 chưa?","Để mình kiểm tra DH001.",true],
   ["refund","support","Xin hoàn tiền DH001","Đang kiểm tra.",true],
   ["payment","payment","Đã CK rồi ạ.","Đang kiểm tra.",true],
   ["collect","message","Đơn này sao rồi?","Cửa hàng chưa nhận được tiền.",true],
@@ -72,7 +76,8 @@ it.each([
   const row={phase:"active",endpoint:"shop",data:{roles:{},book}};
   const pending=new Set([ticket.id]);
   const store={save:vi.fn(),record:vi.fn(),publish:vi.fn(),enqueue:vi.fn(),releasePending:vi.fn(),
-    favorites:{completed:vi.fn()},inventory:{delivered:vi.fn()},cancelPending:(_row,id)=>pending.delete(id),
+    favorites:{completed:vi.fn()},inventory:{delivered:vi.fn()},
+    cancelPending:(_row,id,affected)=>(!affected || affected({text})) && pending.delete(id),
     inbox:{find:()=>ticket,put:vi.fn()}};
   if(change==="collect")syncOrderTicket(store,row,order,[],100);
   else shopEvents(store,()=>100,true).act(row,{id:order.id,orderRevision:1,consent:true,amount:45000,
@@ -80,6 +85,46 @@ it.each([
   expect(pending.has(ticket.id)).toBe(!cancel);
   expect(ticket.state).toBe(cancel?"open":"waiting");
   if(cancel)expect(ticket.version).toBe(3);
+});
+
+it.each([false,true])("withdraws a stale refund reply after the customer asks about parking, parking reply queued: %s",async answerParking=>{
+  fixture=await shopFixture();
+  const {command,bot,hook,event,f}=fixture;
+  f.settings.zaloInboxDesk="manual";
+  await f.reopen();
+  await fixture.activate();
+  const send=async text=>expect((await hook(event("buyer",text))).status).toBe(200);
+  const record=async action=>{
+    const row=await command("sync"),order=row.orders[0];
+    await command(action,{id:order.id,orderRevision:order.revision,amount:30000,consent:true},row);
+  };
+  const reply=async text=>{
+    const row=await command("sync");
+    await command("ticketReply",{...scope(row,row.tickets[0]),text,consent:true},row);
+  };
+  await send("2 cơm gà tự lấy, đã chuyển khoản cọc 30.000 đồng");
+  await send("Hủy đơn");
+  await record("payment");
+  await send("Mình cần hoàn tiền đơn DH001");
+  bot.lose=true;
+  await hook(event("blocker","Menu"));
+  bot.lose=false;
+  const sent=bot.sent.length,stale="Cửa hàng chưa hoàn tiền.",parking="Có chỗ đậu xe ạ.";
+  await reply(stale);
+  await send("Có chỗ đậu xe không?");
+  if(answerParking)await reply(parking);
+  const before=await command("sync");
+  expect(before.tickets).toMatchObject([{topic:"message",delivery:"pending"}]);
+  expect(before.queue.pending).toBe(answerParking?2:1);
+  await f.reopen();
+  await record("refund");
+  const after=await command("sync");
+  expect(after.orders[0].refunded).toBe(true);
+  expect(after.queue.pending??0).toBe(answerParking?1:0);
+  await command("resolve",{id:after.held.id,verdict:"received",consent:true},after);
+  if(answerParking)await vi.waitFor(()=>expect(bot.sent.at(-1)?.text).toBe(parking));
+  expect(bot.sent.slice(sent)).toMatchObject(answerParking?[{chat_id:"room-buyer",text:parking}]:[]);
+  expect(f.generations).toHaveLength(0);
 });
 
 it("routes replies only to the consenting customer and rejects stale device actions",async()=>{

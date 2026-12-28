@@ -137,6 +137,13 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
   return { items, loose, measure, pickup, address, conflict, clarify, choices, instruction:packed.instruction ?? instruction, spelling };
 }
 
+export function catalogPurchase(text:string,products:Product[]) {
+  const normalized=normalizeOrderText(text);
+  const draft=parse(inlinePickup(normalized,products) ?? text,products);
+  return !draft.conflict && draft.items.length>0 &&
+    draft.items.every(i=>i.count>0 && normalized.includes(normalizeOrderText(i.name)));
+}
+
 function hasPreparation(text:string) {
   return /\bdi[\s\p{Pd}.,/_]*ung\b/u.test(text) ||
     /\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)[\s\p{Pd}]+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/u.test(text);

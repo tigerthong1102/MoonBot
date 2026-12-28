@@ -40,6 +40,7 @@ export interface AppTileProps {
   card: ToolkitCard;
   /** A phone link opens just one card. An existing pending login is checked, never restarted. */
   checkStatus?: () => void;
+  resumePolling?: () => void;
   serviceStatus: ConnectorStatus | undefined;
   pendingUrl: PendingAuthorization | undefined;
   /** The account name being typed for this app; null while its form is closed. */
@@ -102,7 +103,7 @@ export function useTileActions(actions: AppTileActions): AppTileActions {
 }
 
 /** One app in the Apps panel. Props only and no hooks: it is rendered again only when something it shows changed. */
-export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, aliasDraft, busy, configured, inventoryPhase, mode, policy, usedBy, limited, canChangeBots, whom, actions }: AppTileProps) {
+export function AppTileView({ card, checkStatus, resumePolling, serviceStatus, pendingUrl, aliasDraft, busy, configured, inventoryPhase, mode, policy, usedBy, limited, canChangeBots, whom, actions }: AppTileProps) {
   const focused = Boolean(checkStatus);
   const { failed, pending, accounts, included, connected } = tileStanding(card, serviceStatus);
   const activeAccounts = accounts.filter((account) => /^active$/i.test(account.status));
@@ -216,6 +217,7 @@ export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, alia
             if (pending && !failed) {
               const url = reusableConnectionUrl(pendingAuthorization);
               if (url) {
+                resumePolling?.();
                 actions.openUrl(url);
               } else if (checkStatus) {
                 checkStatus();
@@ -254,7 +256,7 @@ export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, alia
             if (!reusableConnectionUrl(pendingAuthorization)) {
               event.preventDefault();
               if (checkStatus) checkStatus(); else actions.connect(card.slug);
-            }
+            } else resumePolling?.();
           }} className={cn("mt-1.5 text-accent-text underline underline-offset-2",focused ? "inline-flex min-h-11 items-center text-sm" : "inline-block text-[12px]")}>
             {t("connectors.openAuthorizationPage")}
           </a>

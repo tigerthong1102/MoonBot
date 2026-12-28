@@ -942,14 +942,17 @@ export function PluginsPanel() {
 
   function renderTile(card: ToolkitCard) {
     const serviceStatus = status[card.slug];
+    const page = pendingUrls[card.slug];
     const standing = tileStanding(card, serviceStatus);
     return (
       <AppTile
         key={card.slug}
         checkStatus={selected === card.slug ? () => void loadConnectionInventory(true) : undefined}
+        resumePolling={web && page && inventoryPhase === "ready" && !stale
+          ? () => startPolling(card.slug, page.before, false) : undefined}
         card={card}
         serviceStatus={serviceStatus}
-        pendingUrl={pendingUrls[card.slug]}
+        pendingUrl={page}
         aliasDraft={aliasSlug === card.slug ? aliasDraft : null}
         busy={busySlug === card.slug}
         configured={configured}

@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
@@ -44,6 +45,7 @@ import com.openmausbot.companion.core.OnboardingPairingState
 import com.openmausbot.companion.core.OnboardingRoute
 import com.openmausbot.companion.core.OnboardingRouter
 import com.openmausbot.companion.core.Session
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -231,21 +233,24 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.CHATS -> key(connection?.id) {
+                            val epoch by session.clientEpoch.collectAsState()
+                            val links = remember(session, epoch) { Channel<String>(Channel.CONFLATED) }
                             Column(Modifier.fillMaxSize()) {
                                 if (connection?.isMobileAccount == true && status == Session.Status.Live &&
                                     restoreState == Session.RestoreState.Ready) {
-                                    val epoch by session.clientEpoch.collectAsState()
-                                    key(epoch) { ZaloAttentionBar(session, epoch) }
+                                    key(epoch) { ZaloAttentionBar(session, epoch, links) }
                                 }
                                 Box(Modifier.weight(1f)) {
-                                    PairedScreen(
-                                        resolution = resolution,
-                                        bondGeneration = bondGeneration,
-                                        homeDrafts = homeDrafts,
-                                        onCommit = { held, navigator ->
-                                            tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
-                                        },
-                                    )
+                                    CompositionLocalProvider(LocalZaloLinks provides links) {
+                                        PairedScreen(
+                                            resolution = resolution,
+                                            bondGeneration = bondGeneration,
+                                            homeDrafts = homeDrafts,
+                                            onCommit = { held, navigator ->
+                                                tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

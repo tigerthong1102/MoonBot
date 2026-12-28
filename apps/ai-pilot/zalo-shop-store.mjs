@@ -99,10 +99,10 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       .run(row.owner,row.thread,randomUUID(),prompt,answer,stamp);
     db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(stamp,row.owner,row.thread);
   }
-  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false) {
+  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false,replyScope) {
     const id=randomUUID();
     if(role==="customer" && !authored && text.length+automaticLabel.length<=2000)text+=automaticLabel;
-    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires}));
+    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires,replyScope}));
     const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
     const chat=sender?JSON.parse(sender)[1]:recipient;
     db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")
@@ -187,7 +187,20 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
-  function cancelPending(row,orderId) {
+  function cancelPending(row,orderId,affected) {
+    if(affected){
+      // A ticket can have multiple unsent replies to different questions.
+      const replies=db.prepare("SELECT id,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
+        "AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint,orderId);
+      let count=0;
+      for(const reply of replies){
+        const payload=JSON.parse(open(key,scope(row,reply.id),reply.content));
+        if(!affected(payload))continue;
+        count+=db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
+          .run(row.endpoint,reply.id).changes;
+      }
+      return count;
+    }
     return db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
       .run(row.endpoint,orderId ?? null,orderId ?? null).changes;
   }

@@ -59,6 +59,7 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> Unit) {
+    val links = LocalZaloLinks.current
     fun tr(local: String, en: String) = if (vi) local else en
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf("") }
@@ -107,6 +108,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
         val match = refreshed.accounts.firstOrNull {
             it.slot == active.slot && it.thread == active.thread && it.phase == "active"
         } ?: return
+        if (session.clientEpoch.value != current || !kotlin.coroutines.coroutineContext.isActive) return
+        refreshed.binding?.let { links?.trySend(it) }
         owner = refreshed
         adding = false
         result = null

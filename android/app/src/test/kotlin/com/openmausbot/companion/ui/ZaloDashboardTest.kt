@@ -4,7 +4,9 @@ import android.content.ClipboardManager
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -48,6 +52,7 @@ class ZaloDashboardTest {
     private val shop = ZaloShopSummary("main", "Quán", "active", "shop")
     private val owner = ZaloConnection("ready", "owner", accounts = listOf(shop))
     private val requests = CopyOnWriteArrayList<JsonObject>()
+    private val links = Channel<String>(Channel.CONFLATED)
 
     @Test fun duplicateShopNamesUseThePaperCodeWithoutExposingTheThread() {
         val first = shop.copy(name = "Bếp Mai", thread = "counter-test-001")
@@ -170,6 +175,56 @@ class ZaloDashboardTest {
         }
     }
 
+    @Test fun firstLinkWakesTheWaitingBannerOnceForTheVerifiedOwner() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val show = mutableStateOf(false)
+        val session = localSession(scope) { request ->
+            val linked = requests.any { it["action"] == JsonPrimitive("activate") }
+            val result = when (request["action"]) {
+                JsonPrimitive("attention") -> ZaloConnection("attention", binding = owner.binding, connected = linked,
+                    attention = if (linked) ZaloAttention("shop", "YC-1", "question", 1) else null)
+                JsonPrimitive("list") -> ZaloConnection("overview", binding = owner.binding, slot = "main",
+                    accounts = if (linked) listOf(shop) else emptyList())
+                JsonPrimitive("begin") -> ZaloConnection("candidate", slot = "main", id = "proposal", accountId = "123",
+                    termsVersion = "v1", terms = listOf("Terms"), providerPlan = false, limit = 20)
+                JsonPrimitive("activate") -> ZaloConnection("active", slot = "main", thread = "shop")
+                JsonPrimitive("desk") -> return@localSession snapshot(1)
+                else -> error("Unexpected change")
+            }
+            Json.encodeToString(ZaloConnection.serializer(), result)
+        }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        val epoch = session.clientEpoch.value
+                        ZaloAttentionBar(session, epoch, links)
+                        CompositionLocalProvider(LocalZaloLinks provides links) {
+                            if (show.value) ZaloSheet(session, epoch, true) { show.value = false }
+                        }
+                    }
+                }
+            }
+            fun polls() = requests.filter { it["action"] == JsonPrimitive("attention") }
+            compose.waitUntil(8_000) { polls().size == 1 }
+            compose.runOnIdle { links.trySend("other"); show.value = true }
+            compose.onNodeWithTag("zalo-token").performTextReplacement("123:fixture")
+            compose.onNodeWithTag("zalo-verify").performScrollTo().performClick()
+            val approve = "Đồng ý kết nối"
+            compose.waitUntil(8_000) { compose.onAllNodesWithText(approve).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, polls().size)
+            compose.onNodeWithText(approve).performScrollTo().performClick()
+            compose.waitUntil(8_000) { polls().size >= 2 }
+            compose.runOnIdle { show.value = false }
+            compose.onNodeWithText("Khách đang chờ bạn trả lời.").assertIsDisplayed()
+            assertEquals(2, polls().size)
+            assertEquals(JsonPrimitive("owner"), polls().last()["binding"])
+            assertEquals(1, requests.count { it["action"] == JsonPrimitive("activate") })
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun tapAlertLoadsTheFocusedPageAndSuggestionsOnlyFillItsDraft() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val id = "YC-123456"
@@ -210,7 +265,7 @@ class ZaloDashboardTest {
             compose.setContent {
                 CompanionTheme(darkTheme = false) {
                     if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
-                        ZaloAttentionBar(session, session.clientEpoch.value)
+                        ZaloAttentionBar(session, session.clientEpoch.value, links)
                     }
                 }
             }

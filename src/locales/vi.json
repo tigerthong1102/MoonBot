@@ -5036,7 +5036,7 @@
   "apps.browser.signOut": "Đăng xuất ở đây",
   "keys.composio.browser.verifyCode": "Đối chiếu mã trên Composio trước khi cấp quyền cho tất cả tổ chức và dự án.",
   "apps.browser.session": "Kết nối ứng dụng riêng cho phiên này",
-  "apps.browser.setupAI": "Trước tiên, chọn và kết nối AI cho phiên web này. Sau đó, kết nối {name} qua Composio.",
+  "apps.browser.setupAI": "Trước tiên, kết nối AI cho phiên web này. Sau đó, kết nối {name}.",
   "keys.composio.browser.key": "Dùng khóa Composio",
   "keys.composio.keyLabel": "Khóa Composio",
   "keys.composio.note": "Dễ nhất: Đăng nhập bằng Composio ở bên dưới. Hoặc dán một khóa bạn có: khóa cá nhân (uak_), ví dụ từ CLI của Composio sau composio login, hoặc khóa dự án (ak_) từ trang API Keys trong phần cài đặt của một dự án trên composio.dev. Khóa MCP tiêu dùng (ck_) không dùng được ở đây.",

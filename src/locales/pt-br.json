@@ -5031,7 +5031,7 @@
   "apps.browser.signOut": "Sair aqui",
   "keys.composio.browser.verifyCode": "Confira o código na Composio antes de permitir o acesso a todas as organizações e projetos.",
   "apps.browser.session": "Conecte seus apps para esta sessão",
-  "apps.browser.setupAI": "Primeiro, conecte uma IA para esta sessão na web. Depois, conecte {name} pelo Composio.",
+  "apps.browser.setupAI": "Primeiro, conecte uma IA para esta sessão na web. Depois, conecte {name}.",
   "keys.composio.browser.key": "Usar uma chave da Composio",
   "keys.composio.keyLabel": "Chave do Composio",
   "keys.composio.note": "Mais fácil: Entrar com o Composio, abaixo. Ou cole uma chave que você tem: uma chave pessoal (uak_), por exemplo da CLI do Composio após composio login, ou uma chave de projeto (ak_) da página API Keys nas configurações de um projeto no composio.dev. A chave MCP de consumidor (ck_) não funciona aqui.",

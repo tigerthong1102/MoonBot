@@ -551,6 +551,20 @@ it.each(["2 Pizza Pickup","3 Pizza Pick up","12 Pizza Pick-up"])("asks for the q
   expect(sampleMessage(b,"1 Pizza pickup")).toMatchObject({phase:"quote",pickup:true,total:50000,replyLanguage:"en"});
 });
 
+it.each(["da","Vang!","da vang","vang a","dạ","vâng"])("accepts short acknowledgements throughout fulfilment · %s",text=>{
+  const b=newOrderBook();
+  const o=sampleMessage(b,"1 cơm gà giao 12 Lê Lợi")!;
+  sampleMessage(b,confirmation(o),o);
+  sampleMessage(b,text,o);
+  expect(o).toMatchObject({phase:"kitchen",hold:""});
+  stepOrder(b,o.id,o.revision,"ready");
+  sampleMessage(b,text,o);
+  expect(o).toMatchObject({phase:"shipping",hold:""});
+  stepOrder(b,o.id,o.revision,"delivered");
+  expect(sampleMessage(b,text,o)).toBeUndefined();
+  expect(b.orders).toMatchObject([{phase:"done"}]);
+});
+
 it("keeps an English pickup complete when the customer thanks the shop",()=>{
   const b=newOrderBook();
   b.shop.products[0].unit="suất";

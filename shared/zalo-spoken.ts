@@ -3,7 +3,9 @@ import type { Product } from "./zalo-orders.ts";
 
 export function isAcknowledgement(text:string){
   const words=text.normalize("NFC").toLowerCase().replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
-  return /^(?:(?:dạ|vâng|ok|okay|da|vang) )?(?:ok|okay|c(?:ả|a)m (?:ơ|o)n(?: (?:nhiều|nhieu))?|dạ|vâng|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|bạn|ban|anh|chị|chi|em|ken))?(?: (?:ạ|a|nha|nhé|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
+  const possibleItemChange=/^(?:da|vang) (?:nha|nhé|nhe)(?: 👍[🏻-🏿]?)?$/u.test(words);
+  if(possibleItemChange)return false;
+  return /^(?:(?:dạ|vâng|ok|okay|da|vang) )?(?:ok|okay|c(?:ả|a)m (?:ơ|o)n(?: (?:nhiều|nhieu))?|dạ|vâng|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|bạn|ban|anh|chị|chi|em|ken))?(?: (?:ạ|a|nha|nhé|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
 }
 
 // Only explicit replacements of a bare number in the same message can be

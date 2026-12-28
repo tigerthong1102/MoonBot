@@ -329,7 +329,7 @@ it("keeps a confirmed order active after thanks but stops on an English payment 
   const {command,event,hook,bot}=await setup();
   for(const text of ["1 cơm gà pickup","Confirm DH001-1"])await hook(event("buyer",text));
   const before=await command("sync"),n=bot.sent.length;
-  for(const text of ["Thanks!","Dạ cảm ơn shop nhé 👍","👍🏽"])await hook(event("buyer",text));
+  for(const text of ["da","vang","Thanks!","Dạ cảm ơn shop nhé 👍","👍🏽"])await hook(event("buyer",text));
   expect((await command("sync")).orders).toEqual(before.orders);
   expect(bot.sent).toHaveLength(n);
   await hook(event("buyer","Thanks, I already paid for DH001"));
@@ -421,7 +421,7 @@ it("still holds a new purchase that includes a payment claim for the owner to ch
 it("ignores ordinary thanks after delivery and still recognizes a new purchase",async()=>{
   const {hook,event,command,bot}=await setup();
   const previous=await delivered(),sent=bot.sent.length;
-  for(const text of ["Cảm ơn shop!","Thanks!","👍","OK ạ","Dạ cảm ơn nhiều nhé 👍🏽"])
+  for(const text of ["da","vang","Cảm ơn shop!","Thanks!","👍","OK ạ","Dạ cảm ơn nhiều nhé 👍🏽"])
     await hook(event("buyer",text));
   const row=await command("sync");
   expect(row.orders).toEqual(previous.orders);

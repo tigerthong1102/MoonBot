@@ -107,6 +107,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
             <textarea readOnly={Boolean(zaloRecipe)} spellCheck={false} dir="auto" className={`${SETTINGS_INPUT} h-auto min-h-20 py-1.5`} rows={3} maxLength={AI_TWIN_QUESTION_MAX}
               value={question} onChange={(event) => { setQuestion(event.target.value); setVerification(undefined); setDraft(""); setLesson(undefined); }} disabled={pending !== null} required />
           </SettingsField>
+          {provider && !zaloRecipe && !zaloSource && <p className="text-(length:--sb-detail) text-ink-secondary">{t("localMemory.draft", {provider:provider.name})} {t("localMemory.twinSharing")}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="ui-button ui-button-primary" disabled={pending !== null || !question.trim() || error === "changed"}>
               {t(verification && !pending ? "settings.aiTwin.retryLookup" : "settings.aiTwin.lookupLesson")}
@@ -120,7 +121,6 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
           </div>
           {localReferences && <TwinReferenceAnswer lookupLesson={lesson === null && trySourceLesson} key={JSON.stringify([twin.id, twin.revision, question, pending])} twin={twin} question={question} disabled={pending !== null} />}
           {provider && zaloRecipe && zaloSource && <p className="text-[12px] text-ink-secondary">{t("zalo.sendSource", { source: zaloSource.source, line: zaloSource.line })}</p>}
-          {provider && !zaloRecipe && !zaloSource && <p className="text-[12px] text-ink-secondary">{t("localMemory.draft", {provider:provider.name})}</p>}
           {provider && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.memoryDisclosure", { provider: provider.name, model: provider.model })}</p>}
           {provider && !allowSemantic && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.semanticNeedsLessons")}</p>}
           {verification && <p role="status" className="text-[13px] text-ink-secondary">{t(verification === "incomplete" ? "settings.aiTwin.incompleteSources" : verification === "workspace_changed" ? "settings.aiTwin.scanChanged" : "settings.aiTwin.lookupVerification")}</p>}

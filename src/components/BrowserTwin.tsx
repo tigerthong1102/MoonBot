@@ -110,7 +110,7 @@ export function BrowserTwin() {
             <textarea className={area} maxLength={AI_TWIN_QUESTION_MAX} dir="auto" value={sample} onChange={e=>{ask(e.target.value);find(false);show("");}}/>
           </label>
           {view.allowReferences===false && <p className="text-ink-secondary">{t("localMemory.disabled")}</p>}
-          {view.allowReferences!==false && <p className="text-xs text-ink-secondary">{t("localMemory.draft", {provider:view.selection.instanceId})}</p>}
+          {view.allowReferences!==false && <p className="text-(length:--sb-detail) text-ink-secondary">{t("localMemory.draft", {provider:view.selection.instanceId})} {t("localMemory.twinSharing")}</p>}
           <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
           <div className={row}>
             <button disabled={!sample.trim()} className={secondary} onClick={()=>{find(true);show("");}}>{t("settings.aiTwin.lookupLesson")}</button>

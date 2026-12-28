@@ -91,6 +91,20 @@ test("keeps local period recognition aligned in browser and both native stores",
 test("capacities apply to continuation prices until a new tier or plan",()=>{
   const matches=(text,number,id="plan a",unit="month")=>
     offerSupports(text,unit||undefined,[id],new Map([[id,new Set([String(number)])]]));
+  for (const n of [5,9,10,15,20,21]) {
+    for (const min of ["at least 10 users","10+ seats","minimum of 10 seats","tối thiểu 10 người"]) {
+      assert.equal(matches("Plan A requires "+min+" at $10 per month",n),n>=10);
+      assert.equal(matches("Plan A $10 per month; "+min,n),n>=10);
+    }
+    for (const band of ["10-20 users","10–20 seats","10 through 20 seats","từ 10 đến 20 người dùng"]) {
+      const eligible=n>=10 && n<=20;
+      assert.equal(matches("Plan A for "+band+" at $10 per month",n),eligible);
+      assert.equal(matches("Plan A "+band+"; $10 per month; Plan B $15 monthly",n),eligible);
+      assert.equal(matches("Plan A "+band+"; $10 per month; Plan B $15 monthly",n,"plan b"),true);
+      const quantities=seatsByPlan("Plan A 3 users $12 monthly; "+band+" $30 monthly",["plan a"],false,new Map([["plan a",new Set([String(n)])]]));
+      assert.equal(quantities.get("plan a").has(String(n)),eligible);
+    }
+  }
   for (const head of ["Plan A supports up to 5 users", "Plan A; maximum of 5 seats", "Plan A, at most 5 seats", "Plan A tối đa 5 người"]) {
     for (const separator of ["; ",", ","\n"]) {
       const sheet=head+separator+"$10 per month.\nPlan B $15 monthly";

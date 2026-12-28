@@ -267,9 +267,19 @@ extension PhoneTwinChat {
     }
 
     private static let seats = try? NSRegularExpression(pattern:#"(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#)
+    private static let seatBand = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{N}.,\p{Sc}])(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+|(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7}))[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#)
+    private static func seatLimits(_ text:String) -> (low:Int,high:Int)? {
+        guard let hit = seatBand?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)) else { return nil }
+        func count(_ index:Int) -> Int? {
+            guard let range = Range(hit.range(at:index),in:text) else { return nil }
+            return Int(text[range])
+        }
+        return (count(1) ?? count(3) ?? count(4) ?? 0, count(2) ?? count(5) ?? Int.max)
+    }
+
     private static func seatCounts(_ text:String) -> Set<String> {
-        let value = text.precomposedStringWithCanonicalMapping.lowercased().replacingOccurrences(
-            of:#"(?:\b(?:up to|at least|at most|maximum(?: of)?|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+"#, with:" ", options:.regularExpression) as NSString
+        let normalized = text.precomposedStringWithCanonicalMapping.lowercased()
+        let value = (seatBand?.stringByReplacingMatches(in:normalized,range:NSRange(normalized.startIndex...,in:normalized),withTemplate:" ") ?? normalized) as NSString
         let matches = seats?.matches(in:value as String, range:NSRange(location:0,length:value.length)) ?? []
         return Set(matches.map { value.substring(with:$0.range(at:1)) })
     }
@@ -301,7 +311,6 @@ extension PhoneTwinChat {
     }
 
     private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)"#)
-    private static let maximum = try? NSRegularExpression(pattern:#"(?:up to|at most|maximum(?: of)?|tối đa)\s+([0-9]{1,7})[\s-]+(?:users?|seats?|người)"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
               let range = Range(hit.range(at:1),in:text) else { return nil }
@@ -332,7 +341,7 @@ extension PhoneTwinChat {
         let offers = text.lowercased().replacingOccurrences(of:#"^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
         var pending = plans, counts = Set<String>()
         var provisional = false
-        var plan:String?, limit:Int?
+        var plan:String?, limit:(low:Int,high:Int)?
         var dates = Set<String>()
         for clause in offerClauses(offers) {
             if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) {
@@ -349,7 +358,7 @@ extension PhoneTwinChat {
                 provisional = false
                 continue
             }
-            let seats = seatCounts(clause), cap = field(maximum,clause).flatMap(Int.init)
+            let seats = seatCounts(clause), cap = seatLimits(clause)
             let qualifiesPrice = provisional && !anotherPrice && (cap != nil || !seats.isEmpty || !nextDates.isEmpty || recipient != nil) && period(clause) == nil
             if !qualifiesPrice {
                 if !nextDates.isEmpty { dates = nextDates }
@@ -362,7 +371,7 @@ extension PhoneTwinChat {
             if needsAmount && !anotherPrice && !qualifiesPrice { continue }
             if let wanted = requested[plan], !counts.isEmpty && counts.isDisjoint(with:wanted) { continue }
             if let limit, let wanted = requested[plan],
-               wanted.allSatisfy({ (Int($0) ?? 0) > limit }) { continue }
+               wanted.allSatisfy({ let n = Int($0) ?? 0; return n < limit.low || n > limit.high }) { continue }
             if !activeYears.isEmpty && years.isDisjoint(with:activeYears) { continue }
             let client = clients[plan] ?? introductory
             if let client, let activeClient, client != activeClient { continue }
@@ -376,9 +385,9 @@ extension PhoneTwinChat {
         return pending.isEmpty
     }
 
-    private static func seatsByPlan(_ text:String, _ labels:[String], question:Bool = true) -> [String:Set<String>] {
+    private static func seatsByPlan(_ text:String, _ labels:[String], question:Bool = true, wanted:[String:Set<String>] = [:]) -> [String:Set<String>] {
         let quantities = seatCounts(text)
-        guard !labels.isEmpty && !quantities.isEmpty else { return [:] }
+        guard !labels.isEmpty && (!quantities.isEmpty || !wanted.isEmpty) else { return [:] }
         if question && labels.count > 1 && quantities.count == 1 &&
             text.lowercased().range(of:#"\bboth\s+(?:plans?|tiers?|models?)\b|\b(?:seats?|users?)\s+(?:each|for both)\b|\beach\s+(?:plan|tier|model)\b|cả hai|mỗi gói"#,options:.regularExpression) != nil &&
             text.range(of:#"[?!.;]\s*\S"#,options:.regularExpression) == nil {
@@ -388,8 +397,11 @@ extension PhoneTwinChat {
         var plan:String?
         for part in offerClauses(text) {
             plan = queryTerms(part).first(where:{ $0.contains(" ") }) ?? plan
-            let counts = seatCounts(part)
+            var counts = seatCounts(part)
             guard let plan else { intro.formUnion(counts); continue }
+            if let requested = wanted[plan], let bounds = seatLimits(part) {
+                counts.formUnion(requested.filter { let n = Int($0) ?? 0; return n >= bounds.low && n <= bounds.high })
+            }
             if !counts.isEmpty && labels.contains(plan) { result[plan,default:[]].formUnion(counts) }
         }
         if result.isEmpty && !intro.isEmpty && (labels.count == 1 || question && text.lowercased().range(of:#"\b(?:both|each|compare|vs|versus)\b|cả hai|so sánh|^\s*(?:for|cho)\s+[0-9]+"#,options:.regularExpression) != nil) {
@@ -491,7 +503,7 @@ extension PhoneTwinChat {
                             if context.isDisjoint(with:labels) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
                             if !Self.offerSupports(row.text,unit:period?.unit,plans:Set(ids).intersection(labels),requested:seats,currency:currency,query:search) { continue }
                             if !seats.isEmpty {
-                                let offered = Self.seatsByPlan(row.text,ids,question:false)
+                                let offered = Self.seatsByPlan(row.text,ids,question:false,wanted:seats)
                                 var mismatch = false
                                 for (label,requested) in seats where ids.contains(label) {
                                     guard let available = offered[label] else { continue }

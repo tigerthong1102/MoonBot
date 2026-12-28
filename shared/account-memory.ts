@@ -94,8 +94,15 @@ export function memoryRate(text: string, desired?:string) {
   return monthly!==value ? {unit:"month", rest:monthly} : {unit:"year", rest:annual};
 }
 
+const seatBand=/(?<![\p{L}\p{N}.,\p{Sc}])(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+|(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7}))[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu;
+function seatLimits(part:string) {
+  const hit=part.matchAll(seatBand).next().value;
+  if (!hit) return;
+  return {low:Number(hit[1]??hit[3]??hit[4]??0), high:Number(hit[2]??hit[5]??Infinity)};
+}
+
 export function memorySeats(text: string) {
-  const value=text.normalize("NFC").toLowerCase().replace(/(?:\b(?:up to|at least|at most|maximum(?: of)?|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+/gu," ");
+  const value=text.normalize("NFC").toLowerCase().replace(seatBand," ");
   return new Set(Array.from(value.matchAll(/(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu), match=>match[1]));
 }
 
@@ -110,7 +117,6 @@ function offerClauses(text:string) {
 
 const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$))/u;
 const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
-const maximum=/(?:up to|at most|maximum(?: of)?|tối đa)\s+([0-9]{1,7})[\s-]+(?:users?|seats?|người)/u;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
   const pending=new Set(plans);
   const clients=new Map<string,string>();
@@ -129,7 +135,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
   let provisional=false;
-  let plan:string | undefined, limit:string | undefined, counts=new Set<string>();
+  let plan:string | undefined, limit:ReturnType<typeof seatLimits>, counts=new Set<string>();
   for (const part of offerClauses(offers)) {
     const id=labels(fold(part))[0];
     if (id) {
@@ -147,7 +153,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
       provisional=false;
       continue;
     }
-    const seats=memorySeats(part), cap=maximum.exec(part)?.[1];
+    const seats=memorySeats(part), cap=seatLimits(part);
     const qualifiesPrice=provisional && !anotherPrice && !!(cap || seats.size || nextDates || recipient) && !memoryRate(part);
     if (!qualifiesPrice) {
       dates=nextDates ?? dates;
@@ -159,7 +165,8 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     if (seats.size || cap) { counts=seats; limit=cap; }
     if (needsAmount && !anotherPrice && !qualifiesPrice) continue;
     if (wanted && counts.size && ![...counts].some(count=>wanted.has(count))) continue;
-    if (limit && wanted && [...wanted].every(n=>Number(n)>Number(limit))) continue;
+    const bounds=limit;
+    if (bounds && wanted && [...wanted].every(n=>Number(n)<bounds.low || Number(n)>bounds.high)) continue;
     if (years && activeYears && !activeYears.some(year=>years.includes(year))) continue;
     const client=clients.get(plan) ?? introductory;
     if (client && activeClient && client!==activeClient) continue;
@@ -172,10 +179,10 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   return !pending.size;
 }
 
-export function seatsByPlan(text:string, plans:readonly string[], question=true) {
+export function seatsByPlan(text:string, plans:readonly string[], question=true, wanted?:Map<string,Set<string>>) {
   const result=new Map<string,Set<string>>();
   const quantities=memorySeats(text);
-  if (!plans.length || !quantities.size) return result;
+  if (!plans.length || (!quantities.size && !wanted?.size)) return result;
   if (question && plans.length>1 && quantities.size===1 && /\bboth\s+(?:plans?|tiers?|models?)\b|\b(?:seats?|users?)\s+(?:each|for both)\b|\beach\s+(?:plan|tier|model)\b|cả hai|mỗi gói/iu.test(text) && !/[?!.;]\s*\S/u.test(text)) {
     for (const id of plans) result.set(id,quantities);
     return result;
@@ -185,6 +192,10 @@ export function seatsByPlan(text:string, plans:readonly string[], question=true)
   for (const part of offerClauses(text)) {
     plan=labels(fold(part))[0] ?? plan;
     const counts=memorySeats(part);
+    if (plan && wanted?.has(plan)) {
+      const bounds=seatLimits(part);
+      if (bounds) for (const n of wanted.get(plan)??[]) if (Number(n)>=bounds.low && Number(n)<=bounds.high) counts.add(n);
+    }
     if (!plan) for (const count of counts) intro.add(count);
     else if (counts.size && plans.includes(plan)) result.set(plan,new Set([...(result.get(plan)??[]),...counts]));
   }

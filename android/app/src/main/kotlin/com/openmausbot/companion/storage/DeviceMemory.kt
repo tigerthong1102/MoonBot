@@ -175,7 +175,14 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return null
     }
 
-    private val seatRange=Regex("""(?:\b(?:up to|at least|at most|maximum(?: of)?|tối đa|tối thiểu|đến)\s+|[0-9]+\s*(?:[-–—]|\b(?:to|through|đến)\b)\s*)[0-9]+""")
+    private val seatRange=Regex("""(?<![\p{L}\p{N}.,\p{Sc}])(?:([0-9]{1,7})\s*(?:[-‐‑–—]|to|through|đến)\s*([0-9]{1,7})|(?:at least|minimum(?: of)?|tối thiểu)\s+([0-9]{1,7})|([0-9]{1,7})\s*\+|(?:up to|at most|maximum(?: of)?|tối đa|đến)\s+([0-9]{1,7}))[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])""")
+    private fun seatLimits(part:String): IntRange? {
+        val groups=seatRange.find(part)?.groups ?: return null
+        val low=(groups[1] ?: groups[3] ?: groups[4])?.value?.toInt() ?: 0
+        val high=(groups[2] ?: groups[5])?.value?.toInt() ?: Int.MAX_VALUE
+        return low..high
+    }
+
     private val seats=Regex("""(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])""")
     private fun seatCounts(text:String): Set<String> {
         val value=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC).lowercase().replace(seatRange," ")
@@ -210,7 +217,6 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)""")
-    private val maximum=Regex("""(?:up to|at most|maximum(?: of)?|tối đa)\s+([0-9]{1,7})[\s-]+(?:users?|seats?|người)""")
     private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
     private val commonOffer=Regex("""^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:""")
@@ -236,7 +242,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var provisional=false
         val offers=text.lowercase().replaceFirst(sharedPredicate,"$1$3;$2$3")
         var plan:String?=null
-        var limit:Int?=null
+        var limit:IntRange?=null
         var dates=emptySet<String>()
         var counts=emptySet<String>()
         for (part in offerClauses(offers)) {
@@ -257,7 +263,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 continue
             }
             val sizes=seatCounts(part)
-            val cap=maximum.find(part)?.groupValues?.get(1)?.toIntOrNull()
+            val cap=seatLimits(part)
             val qualifiesPrice=provisional && !anotherPrice && (cap!=null || sizes.isNotEmpty() || nextDates.isNotEmpty() || recipient!=null) && period(part)==null
             if (!qualifiesPrice) {
                 if (nextDates.isNotEmpty()) dates=nextDates
@@ -270,8 +276,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             if (needsAmount && !anotherPrice && !qualifiesPrice) continue
             val wanted=requested[current]
             if (wanted!=null && counts.isNotEmpty() && counts.none { it in wanted }) continue
-            val ceiling=limit
-            if (ceiling!=null && wanted!=null && wanted.all { it.toInt()>ceiling }) continue
+            val bounds=limit
+            if (bounds!=null && wanted!=null && wanted.none { it.toInt() in bounds }) continue
             val client=clients[current] ?: introductory
             if (client!=null && activeClient!=null && client!=activeClient) continue
             if (!qualifiesPrice && currency.isNotEmpty() && lookupTerms(part).none { it in currency }) continue
@@ -285,9 +291,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return pending.isEmpty()
     }
 
-    private fun seatsByPlan(text:String, ids:List<String>, question:Boolean=true): Map<String,Set<String>> {
+    private fun seatsByPlan(text:String, ids:List<String>, question:Boolean=true, wanted:Map<String,Set<String>> = emptyMap()): Map<String,Set<String>> {
         val quantities=seatCounts(text)
-        if (ids.isEmpty() || quantities.isEmpty()) return emptyMap()
+        if (ids.isEmpty() || (quantities.isEmpty() && wanted.isEmpty())) return emptyMap()
         if (question && ids.size>1 && quantities.size==1 && Regex("""\bboth\s+(?:plans?|tiers?|models?)\b|\b(?:seats?|users?)\s+(?:each|for both)\b|\beach\s+(?:plan|tier|model)\b|cả hai|mỗi gói""").containsMatchIn(text.lowercase()) &&
             !Regex("""[?!.;]\s*\S""").containsMatchIn(text)) return ids.associateWith { quantities }
         val result=mutableMapOf<String,Set<String>>()
@@ -295,7 +301,11 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var plan:String?=null
         for (part in offerClauses(text)) {
             plan=queryTerms(part).firstOrNull { ' ' in it } ?: plan
-            val counts=seatCounts(part)
+            val counts=seatCounts(part).toMutableSet()
+            if (plan!=null && plan in wanted) {
+                val bounds=seatLimits(part)
+                if (bounds!=null) wanted[plan]?.filterTo(counts) { it.toInt() in bounds }
+            }
             if (plan==null) intro+=counts
             else if (counts.isNotEmpty() && plan in ids) result[plan]=result[plan].orEmpty()+counts
         }
@@ -387,7 +397,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                             if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
                             if (!offerSupports(row.text,requestedPeriod?.unit,sourceIds.intersect(ids.toSet()),requestedSeats,currency,search)) continue
                             if (requestedSeats.isNotEmpty()) {
-                                val offered=seatsByPlan(row.text,sourceIds,question=false)
+                                val offered=seatsByPlan(row.text,sourceIds,question=false,wanted=requestedSeats)
                                 var mismatch=false
                                 for ((label,requested) in requestedSeats) {
                                     val available=offered[label] ?: continue

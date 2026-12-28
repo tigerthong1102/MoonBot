@@ -496,7 +496,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();
         if (!present.length || currency.length && !currency.some(code=>row.terms.includes(audience+"/"+code))) return discard();
         if (!offerSupports(row.text,period?.unit,present,seats,currency,query.slice(0,2048))) return discard();
-        const offered=seats.size ? seatsByPlan(row.text,ids,false) : undefined;
+        const offered=seats.size ? seatsByPlan(row.text,ids,false,seats) : undefined;
         for (const label of present) {
           const token=audience+"/"+label;
           if (!row.terms.includes(token)) row.terms.push(token);

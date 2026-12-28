@@ -54,13 +54,15 @@ internal fun AccountTranscriptButton(session: Session, connectionId: String) {
         if (thread != null) {
             val uri = androidx.compose.ui.platform.LocalUriHandler.current
             androidx.compose.foundation.layout.Row {
-                TextButton(onClick = { if (before == null) thread = null else before = null }) { Text(stringResource(R.string.ui_back)) }
+                HeaderBackButton(onBack = { if (before == null) thread = null else before = null })
                 thread?.takeIf { page?.messages != null && runCatching { java.util.UUID.fromString(it).toString() }.getOrNull() == it }?.let { id ->
                     TextButton(onClick = {
                         runCatching { uri.openUri("https://app.startupbot.ai/#conversation=$id") }.onFailure { failed = true }
                     }) { Text(stringResource(R.string.ui_continue) + " ↗") }
                 }
             }
+        } else {
+            DismissibleSheetTitle(stringResource(R.string.ui_messages), { open = false }, modifier = Modifier.padding(horizontal = 20.dp))
         }
         key(thread, before) {
             LazyColumn(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding(),

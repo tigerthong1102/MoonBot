@@ -1292,12 +1292,12 @@ class CompanionClient(
             .header("X-StartupBot-History-Generation", generation.toString()).build()
     }
 
-    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?, historyGeneration: Long): PlanTurn {
+    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?, historyGeneration: Long, initialTask: UUID = UUID.randomUUID()): PlanTurn {
         val step = prior?.steps ?: 0
         require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
         require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
-        val task = prior?.task ?: java.util.UUID.randomUUID().toString()
+        val task = prior?.task ?: initialTask.toString()
         val request = planRequest("work", historyGeneration, buildJsonObject {
             put("account", account); put("period", plan.period); put("operation", "step"); put("kind", "chat")
             put("task", task); put("step", step); put("model", model); put("text", text); put("budget", 50000)

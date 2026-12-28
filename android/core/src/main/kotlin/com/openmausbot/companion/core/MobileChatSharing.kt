@@ -44,6 +44,9 @@ class MobileChatSharing(
         return true
     }
 
+    fun permitsStep(connectionId: String, expected: Choice?): Boolean =
+        expected != null && expected === current.value && expected.connectionId == connectionId && expected.allowed
+
     internal fun permits(connection: Connection): Boolean {
         if (!connection.isMobileAccount) return true
         val active = current.value ?: return false

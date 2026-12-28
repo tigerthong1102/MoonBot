@@ -2,6 +2,7 @@
   "version": 2,
   "viewBox": 32,
   "defaultRegion": "001",
+  "featuredByLanguage": {"en": ["GB", "AU", "NZ", "US", "CA", "IE", "ZA", "SG", "IN", "PH", "KE", "NG"]},
   "designs": [
     {"region":"001","variant":"classic","name":"Classic home","inspiration":"Neutral fallback.","reference":"","paths":[{"role":"wall","path":"M 7 14 L 25 14 L 25 27 L 7 27 Z"},{"role":"roof","path":"M 3 15 L 16 4 L 29 15 L 26 16 L 6 16 Z"},{"role":"accent","path":"M 13 27 L 13 19 L 19 19 L 19 27 Z"},{"role":"line","path":"M 9.100000000000001 18 L 10.5 18 L 10.5 20 L 9.100000000000001 20 Z M 21.5 18 L 22.9 18 L 22.9 20 L 21.5 20 Z"}],"colors":{"light":{"stroke":"303E51","roof":"8A97A7","wall":"EAF0F7","accent":"628BB7"},"dark":{"stroke":"DEE0E3","roof":"505B69","wall":"424A54","accent":"446282"}}},
     {"region":"VN","variant":"indochine","name":"Indochine villa","inspiration":"Hipped tile roof · olive shutters","reference":"https://vietnam.travel/things-to-do/5-ha-noi-cafes-architecture-enthusiasts/","paths":[{"role":"wall","path":"M 6 10 L 26 10 L 26 28 L 6 28 Z"},{"role":"roof","path":"M 3 10 L 9 4 L 23 4 L 29 10 Z"},{"role":"accent","path":"M 8.5 13 L 13 13 L 13 19 L 8.5 19 Z M 19 13 L 23.5 13 L 23.5 19 L 19 19 Z"},{"role":"line","path":"M 10.75 13.2 L 10.75 18.8 M 21.25 13.2 L 21.25 18.8 M 7 21 L 25 21"},{"role":"trim","path":"M 13 28 L 13 24 Q 16 20 19 24 L 19 28 Z"}],"colors":{"light":{"stroke":"3D2D26","roof":"AF6B56","wall":"F7DBA6","accent":"65846E"},"dark":{"stroke":"E0DDDC","roof":"64423C","wall":"454641","accent":"465D53"}}},

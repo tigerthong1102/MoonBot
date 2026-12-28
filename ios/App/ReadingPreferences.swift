@@ -182,7 +182,7 @@ private struct AccountMascotRow: View {
                 Button("Default") { session.saveIcon(home: false, value: "") }
                     .disabled(session.status != .live || session.iconSync.saving)
             }
-            if session.iconSync.failed { Label("Offline", systemImage: "icloud.slash") }
+            if session.iconSync.failed { AccountIconSaveWarning() }
         }
     }
 }

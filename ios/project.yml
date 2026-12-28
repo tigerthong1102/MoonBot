@@ -39,6 +39,8 @@ targets:
     sources:
       - path: App
         excludes: ["GoogleService-Info.plist"]
+      - path: ../shared/direct-models.json
+        buildPhase: resources
       - path: ../shared/localization/ken-investment.json
       - path: ../shared/friend-invites/invitations.json
       - path: AppShared
@@ -156,6 +158,8 @@ targets:
     platform: iOS
     sources:
       - path: AppTests
+      - path: ../shared/direct-chat-cases.json
+        buildPhase: resources
     dependencies:
       - target: StartupBot
       - package: CompanionCore

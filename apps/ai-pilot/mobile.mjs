@@ -935,7 +935,16 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const transferMessages = () => session.transferSource && settings.mobileAccountChat && settings.mobileDesktopHandoff &&
         !catalog(settings.catalog).disabledMobileSkills?.includes("desktop")
         ? mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages : null;
-      const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview, transferMessages, shop });
+      let chiefMascot;
+      if (path === "/api/account-agents" && method === "POST" && typeof accounts.discovery === "function") {
+        try {
+          const appearance = await accounts.discovery(session.token,{action:"appearance.read"});
+          if (appearance?.owner === owner) chiefMascot = appearance.mascot;
+        } catch (error) {
+          if (!(error instanceof ControlPlaneError && error.status === 404)) throw error;
+        }
+      }
+      const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview, transferMessages, shop, chiefMascot });
       const input = path === "/api/events" ? route() : admitHistory(route);
       if (!input || input.events) return input?.events;
       if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))

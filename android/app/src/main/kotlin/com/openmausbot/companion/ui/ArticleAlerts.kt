@@ -106,7 +106,7 @@ internal fun ArticleAlertDelivery(session: Session, connectionId: String) {
                     story = null
                     try { links.openUri(article.href) } catch (_: IllegalArgumentException) { }
                 }) { Text(article.title, maxLines = 2) }
-                TextButton(onClick = { story = null }) { Text(if (vi) "Đóng" else "Close") }
+                SheetCloseButton(onClose = { story = null })
             }
         }
     }

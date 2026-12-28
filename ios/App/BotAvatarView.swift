@@ -15,6 +15,13 @@ struct BotAvatarView: View {
 
     @EnvironmentObject private var session: Session
     @ObservedObject private var chiefAvatarPreferences = ChiefAvatarPreferences.shared
+    @ObservedObject private var looks = PhoneBotLooks.shared
+    private struct LocalID: Hashable {
+        let file: BotLookFile?
+        let version: Int
+    }
+    private var localID: LocalID { LocalID(file: session.botLookFile(bot), version: looks.version) }
+    @State private var local: (id: LocalID, photo: UIImage?, mascot: String?)?
     @State private var image: UIImage?
     @State private var loadedScope: AvatarImageScope?
     @State private var failed = false
@@ -37,14 +44,27 @@ struct BotAvatarView: View {
 
     var body: some View {
         Group {
-            switch outcome {
-            case .flatImage: flatImage
-            case .gradientMascot: mascot
+            if let local, local.id == localID, let image = local.photo {
+                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+            } else if let local, local.id == localID, let body = local.mascot {
+                MausAvatar(color: style.color, size: size, bodyId: body, state: state, animated: animated, comets: comets)
+            } else {
+                switch outcome {
+                case .flatImage: flatImage
+                case .gradientMascot: mascot
+                }
             }
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(bot.name) avatar")
+        .task(id: localID) { [identity = localID] in
+            local = nil
+            guard let file = identity.file else { return }
+            let result = await Task.detached(priority: .utility) { file.read() }.value
+            guard !Task.isCancelled, identity == localID, let result else { return }
+            local = (identity, result.photo.flatMap { UIImage(data: $0) }, result.mascot)
+        }
         .task(id: scope) { [request = scope] in
             image = nil
             loadedScope = nil

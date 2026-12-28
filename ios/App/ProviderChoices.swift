@@ -1,17 +1,21 @@
 import SwiftUI
 
-/// Mirrors the web provider list. Provider setup belongs to the computer,
-/// and is separate from authentication with a StartupBot account.
 struct ProviderChoices: View {
     let onConnect: () -> Void
     let signIn: () -> Void
     @State private var expanded = false
     @State private var query = ""
     @State private var selection: Provider?
+    @State private var catalogSelection: Provider?
+    @EnvironmentObject private var session: Session
 
     private struct Provider: Identifiable {
         let id: String
         let tint: Color
+        var direct: DirectProvider? {
+            if id == "Z.ai" { return .glm }
+            return DirectProvider(rawValue: id)
+        }
         init(_ name: String, _ tint: Color = .primary) {
             id = name
             self.tint = tint
@@ -22,11 +26,11 @@ struct ProviderChoices: View {
         Provider("ChatGPT"), Provider("Claude", Color(red: 0.86, green: 0.44, blue: 0.30)), Provider("Gemini"),
         Provider("OpenRouter"), Provider("Grok"), Provider("DeepSeek", .blue)
     ]
-    private static let catalog = featured + [
+    private static let catalog = [Provider("OpenAI")] + featured + [
         Provider("MiniMax"), Provider("Mistral"),
         Provider("Qwen Code"), Provider("Kimi"),
         Provider("Groq"), Provider("Z.ai"),
-        Provider("OpenAI"), Provider("GitHub Copilot"),
+        Provider("Qwen"), Provider("GitHub Copilot"),
         Provider("Antigravity"), Provider("Cerebras"),
         Provider("Cline"), Provider("Command Code"),
         Provider("Devin"), Provider("Droid"),
@@ -44,11 +48,20 @@ struct ProviderChoices: View {
         Self.catalog.filter { query.isEmpty || $0.id.localizedCaseInsensitiveContains(query) }
     }
 
-    @ViewBuilder private func setup(_ provider: Provider) -> some View {
+    @ViewBuilder private func setup(_ provider: Provider, standalone: Bool = false) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CompanionSpacing.row) {
-                Text(verbatim: provider.id).font(CompanionType.title)
+                HStack {
+                    Text(verbatim: provider.id).font(CompanionType.title)
+                    if standalone {
+                        Spacer()
+                        SheetCloseButton { selection = nil }
+                            .accessibilityIdentifier("provider-setup-close")
+                    }
+                }
                 if provider.id == "OpenRouter" {
+                    DirectChatButton(initialProvider: .openRouter) { DirectChatLabel() }
+                        .buttonStyle(.bordered)
                     Label { HStack(spacing: 0) { Text("Settings"); Text(verbatim: " → OpenRouter") } } icon: { Image(systemName: "gearshape") }
                     Button {
                         selection = nil
@@ -104,6 +117,7 @@ struct ProviderChoices: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain)
+            .accessibilityIdentifier("mobile-provider-more")
             Button(action: onConnect) {
                 HStack(spacing: CompanionSpacing.small) {
                     Image(systemName: "laptopcomputer").accessibilityHidden(true)
@@ -122,14 +136,28 @@ struct ProviderChoices: View {
         }
         .multilineTextAlignment(.center)
         .sheet(item: $selection) { provider in
-            setup(provider).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            if let source = provider.direct, provider.id != "OpenRouter" {
+                DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), initialProvider: source)
+            } else {
+                setup(provider, standalone: true).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            }
         }
         .sheet(isPresented: $expanded) {
             NavigationStack {
                 List(results) { provider in
-                    NavigationLink { setup(provider) } label: {
-                        Text(verbatim: provider.id).frame(minHeight: 44)
+                    if provider.direct != nil && provider.id != "OpenRouter" {
+                        Button { catalogSelection = provider } label: {
+                            Text(verbatim: provider.id).frame(minHeight: CompanionSpacing.tapTarget)
+                        }
+                        .accessibilityIdentifier("mobile-provider-" + provider.id)
+                    } else {
+                        NavigationLink { setup(provider) } label: {
+                            Text(verbatim: provider.id).frame(minHeight: CompanionSpacing.tapTarget)
+                        }
                     }
+                }
+                .sheet(item: $catalogSelection) { item in
+                    DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), initialProvider: item.direct)
                 }
                 .searchable(text: $query, prompt: Text("Search"))
                 .overlay {

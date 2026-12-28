@@ -315,6 +315,7 @@ private fun PairedScreen(
     val hubConnection by session.connection.collectAsState()
     val hubEpoch by session.clientEpoch.collectAsState()
     val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
+    val planDraft = hubConnection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
     var hubTab by rememberSaveable(bondGeneration, hubEpoch) { mutableStateOf(HubTab.HOME) }
 
     LaunchedEffect(resolution?.generation) {
@@ -326,11 +327,12 @@ private fun PairedScreen(
 
     when (val destination = navigator.current) {
         Destination.Roster -> key(hubEpoch) {
-            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState) {
+            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft) {
                 hubTab == HubTab.HOME
             }
         }
         Destination.Settings -> SettingsScreen(
+            accountDraft = planDraft,
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },
             onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) },

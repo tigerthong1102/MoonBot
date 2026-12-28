@@ -113,7 +113,7 @@ struct ZaloConnectionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("Đóng", "Close")) { dismiss() }.accessibilityIdentifier("zalo-close")
+                    SheetCloseButton { dismiss() }.accessibilityIdentifier("zalo-close")
                 }
             }
         }

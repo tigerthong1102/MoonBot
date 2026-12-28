@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">Resposta incompleta</string>
+    <string name="phone_provider_too_long">A mensagem é longa demais. Encurte-a ou limpe o chat.</string>
+    <string name="phone_provider_key">Chave de API</string>
+    <string name="phone_provider_cost">Seu provedor recebe esta conversa e pode cobrar por isso. Nenhum crédito do StartupBot é usado.</string>
+    <string name="phone_provider_routing">O OpenRouter também encaminha esta conversa ao provedor do modelo.</string>
+    <string name="phone_provider_failed">Não foi possível receber uma resposta. Confira sua conexão e sua conta no provedor antes de tentar novamente.</string>
+    <string name="phone_provider_confirm">Enviar esta conversa?</string>
+    <string name="phone_provider_clear">Limpar chat</string>
+    <string name="phone_provider_change">Alterar a chave ou o modelo apaga a conversa.</string>
+    <string name="phone_provider_delete">Excluir esta chave do dispositivo?</string>
+    <string name="phone_provider_replace">Substituir chave</string>
+    <string name="phone_provider_invalid">Confira sua chave de API e o ID do modelo.</string>
+    <string name="phone_provider_manual">ID do modelo</string>
+    <string name="phone_provider_you">Você</string>
+    <string name="phone_provider_exit">Ao fechar, esta conversa e as alterações não salvas serão apagadas.</string>
+    <string name="phone_provider_not_listed">Este modelo não está mais na lista. Escolha outro modelo.</string>
+    <string name="ui_discard_changes">Descartar as alterações não salvas?</string>
+    <string name="ui_discard_edits">Descartar alterações</string>
+</resources>

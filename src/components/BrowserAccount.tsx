@@ -5,6 +5,8 @@ import { connectorLinkTarget } from "@/lib/business-link";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
 import { requestOpenRouter } from "@/lib/browser-openrouter";
+import { Select } from "./Select";
+import directModels from "../../shared/direct-models.json";
 import providers from "../../shared/browser-providers.json";
 import { desktopPlans, desktopPlanNotice } from "@/lib/browser-plans";
 import { ProviderMark } from "./ProviderIcons";
@@ -127,6 +129,9 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage, conn
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [model,setModel] = useState("");
+  const [suggestion,setSuggestion] = useState("");
+  const choices = new Set<string>(directModels[choice.id as keyof typeof directModels] ?? [choice.model]);
+  if (suggestion) choices.add(suggestion);
   const isVi = vi();
   const [popupLink,setPopupLink] = useState("");
   const [waiting,setWaiting] = useState(false);
@@ -146,7 +151,8 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage, conn
     }
     if (response.status === 409) {
       const {suggest} = await response.json();
-      if (suggest) {
+      if (typeof suggest === "string" && suggest) {
+        setSuggestion(suggest);
         setModel(suggest);
         setError(isVi ? "Hãy kiểm tra mô hình thay thế ở trên và xác nhận để kết nối." : "Check the available model above and confirm to connect.");
         return;
@@ -207,8 +213,14 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage, conn
       {choice.name}
     </h2>
     {manage && plan && <><p className="leading-5 text-ink-secondary">{plan} · {desktopPlanNotice(document.documentElement.lang)}</p><DesktopInstallers/></>}
-    <p data-web-default="" className="break-words text-ink-secondary">{model ? <bdi>{model}</bdi> :
-      t("browserAI.automatic")}</p>
+    <div data-web-default="" className="grid min-w-0 gap-2">
+      <span className="font-medium">{t("model.simple.model")}</span>
+      <Select aria-label={t("model.simple.model")} data-connect-model="" className="w-full min-w-0" dir="ltr"
+        value={model} disabled={busy} onChange={event => { setModel(event.target.value); setError(""); }}>
+        <option value="">{t("browserAI.automatic")}</option>
+        {Array.from(choices, id => <option key={id} value={id}>{id}</option>)}
+      </Select>
+    </div>
     {router && <>
       <p className="leading-5 text-ink-secondary">{t("keys.openrouter.desc")}</p>
       {popupLink ? <a className={LINK} href={popupLink} target="_blank" rel="noopener noreferrer">OpenRouter OAuth ↗</a>

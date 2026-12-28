@@ -44,11 +44,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.AccountAgentCapabilities
+import com.openmausbot.companion.core.AccountAgentWorkspace
+import com.openmausbot.companion.core.AccountWorkspaceScope
+import com.openmausbot.companion.core.PhoneTwinOwner
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
@@ -99,6 +105,16 @@ class AndroidThreadNavigationTest {
     )
 
     @Test
+    fun updatesLabelOperatesItsNamedSwitch() {
+        val checked = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            UpdateToggle("Follow this topic", checked.value) { checked.value = it }
+        }
+        compose.onNodeWithText("Follow this topic").assertIsOff().performClick()
+        compose.onNodeWithText("Follow this topic").assertIsOn()
+    }
+
+    @Test
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun `narrow transfer chooser wraps every listener suffix and selects the exact machine`() {
         val names = listOf("aaaaaaaa", "bbbbbbbb", "cccccccc").map {
@@ -127,6 +143,7 @@ class AndroidThreadNavigationTest {
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
+    @Volatile private var panelLoad: Pair<String, CountDownLatch>? = null
     private var instanceCatalog = """{"instances":[]}"""
     @Volatile private var historyAccount = "alice"
     @Volatile private var historyGeneration = 1
@@ -149,6 +166,9 @@ class AndroidThreadNavigationTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests.add(request)
+                panelLoad?.let { (path, opened) ->
+                    if (request.path == path && !opened.await(5, TimeUnit.SECONDS)) return MockResponse().setResponseCode(504)
+                }
                 return when {
                     request.method != "GET" -> answerAction(request)
                     request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
@@ -262,6 +282,27 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun planDraftSurvivesAnExcursionToProviderSettings() {
+        val provider = androidx.compose.runtime.mutableStateOf(false)
+        lateinit var active: androidx.compose.runtime.MutableState<PlanConversation?>
+        mount(mobile = true) {
+            val retained = rememberPlanDraft(scene.session, "thread-fixture")
+            androidx.compose.runtime.SideEffect { active = retained }
+            if (!provider.value) AccountUsageButton(scene.session, "thread-fixture", retained = retained)
+        }
+        val draft = PlanConversation(com.openmausbot.companion.core.CompanionClient.MobileHistoryScope("alice", 3), "period")
+        compose.runOnIdle {
+            draft.text.value = "unfinished"
+            active.value = draft
+            provider.value = true
+        }
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
+        compose.runOnIdle { provider.value = false }
+        compose.onNodeWithText("Balance and usage").assertExists()
+        compose.runOnIdle { assertEquals("unfinished", active.value?.text?.value) }
+    }
+
+    @Test
     fun accountUsageClosesWhenClientChangesUnderTheSameId() {
         answerAction = {
             json("""{"account":"alice","unit":"microUSD","available":42,"expires":2000000000000,"byokTodayUTC":{"settled":0,"pending":0}}""")
@@ -299,6 +340,7 @@ class AndroidThreadNavigationTest {
                 AccountUsageButton(scene.session, "thread-fixture", "Chat")
             }
         }
+        setPlanSharing(true)
         compose.onNodeWithText("Chat").performClick()
         awaitUsage("mini")
         compose.onNodeWithText("mini").performScrollTo().performClick()
@@ -330,6 +372,35 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("New thread").assertExists()
         compose.onNodeWithText("First answer", substring = true).assertExists()
         assertEquals(1, requests.count { it.method == "POST" })
+    }
+
+    private fun setPlanSharing(allowed: Boolean) {
+        compose.runOnIdle {
+            val sharing = scene.session.mobileSharing
+            assertTrue(sharing.set(checkNotNull(sharing.choice.value), allowed))
+        }
+    }
+
+    @Test
+    fun planRequiresConsentAndRevocationKeepsDraftWithoutSending() {
+        answerAction = { planUsage("period") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Local draft")
+        val chat = compose.onNodeWithText("Chat · Plus", substring = true)
+        val draft = compose.onNodeWithText("Draft a reply using plan allowance")
+        chat.assertIsNotEnabled()
+        draft.assertIsNotEnabled()
+        setPlanSharing(true)
+        chat.assertIsEnabled()
+        draft.assertIsEnabled()
+        setPlanSharing(false)
+        chat.assertIsNotEnabled()
+        draft.assertIsNotEnabled()
+        compose.onNodeWithText("Local draft").assertExists()
+        assertTrue(requests.none { it.method == "POST" })
     }
 
     private fun plan(period: String) = """{"period":"$period","name":"Plus","end":2100000000000,"allowance":1000000,
@@ -397,6 +468,7 @@ class AndroidThreadNavigationTest {
     fun planChatRefusesDispatchIfTheAccountChangesWhileEditing() {
         answerAction = { planUsage("period") }
         mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        setPlanSharing(true)
         compose.onNodeWithText("Chat").performClick()
         awaitUsage("mini")
         compose.onNodeWithText("mini").performScrollTo().performClick()
@@ -407,6 +479,123 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Private question").assertDoesNotExist()
         assertTrue(requests.count { it.path == "/api/mobile-history" } >= 2)
         assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
+    fun phoneDraftSurvivesRecreationOnlyWithinTheSameSessionAndAccount() {
+        val holder = PhoneDraftModel()
+        val session = Any()
+        val original = holder.open(session, "a", 1)
+        original.text.value = "Private draft"
+        original.transcript.value = original.transcript.value.accept("test", "answer", false)
+        assertEquals("Private draft", holder.open(session, "a", 1).text.value)
+        assertEquals(2, holder.open(session, "a", 1).transcript.value.visible.size)
+        assertNull(holder.active(Any(), "a", 1))
+        assertNull(holder.active(session, "a", 2))
+        assertNull(holder.active(session, null, 1))
+        val other = holder.open(session, "b", 1)
+        assertTrue(other.text.value.isEmpty() && other.transcript.value.visible.isEmpty())
+        holder.close(original)
+        assertEquals(other, holder.active(session, "b", 1))
+        holder.close(other)
+        assertNull(holder.active(session, "b", 1))
+    }
+
+    @Test
+    fun aReplacementCredentialCommittedDuringRecreationNeverInheritsThePreviousConversation() {
+        val holder = PhoneDraftModel()
+        val session = Any()
+        val original = holder.open(session, "account", 1)
+        val provider = com.openmausbot.companion.core.PhoneProvider.OPENAI
+        original.bind(provider, "first", "mini")
+        original.text.value = "old draft"
+        original.transcript.value = original.transcript.value.accept("question", "answer", false)
+        val restored = holder.open(session, "account", 1)
+        restored.bind(provider, "first", "mini")
+        assertEquals(2, restored.transcript.value.visible.size)
+        restored.bind(provider, "first", "new-model")
+        assertEquals("old draft", restored.text.value)
+        assertTrue(restored.transcript.value.visible.isEmpty())
+        restored.transcript.value = restored.transcript.value.accept("secret", "response", false)
+        holder.open(session, "account", 1).bind(provider, "replacement", "new-model")
+        assertTrue(restored.text.value.isEmpty())
+        assertTrue(restored.transcript.value.visible.isEmpty())
+        assertEquals(listOf("new"), restored.transcript.value.request("new", false))
+    }
+
+    @Test
+    fun articleActionsNeverCommitUnconfirmedPreferences() {
+        val saved = com.openmausbot.companion.core.CompanionClient.UpdateSettings(
+            enabled = true, follow = listOf("updates"), mute = emptyList(), learn = false, measure = false,
+        )
+        assertTrue(confirmsPreferenceSave(saved.copy(enabled = false, alerts = true), saved.copy(alerts = true)))
+        assertFalse(confirmsPreferenceSave(saved, saved.copy(alerts = true)))
+        assertFalse(confirmsPreferenceSave(null, saved))
+        assertFalse(hasPendingPreferences(saved, saved, false))
+        assertTrue(hasPendingPreferences(saved, saved, true))
+        for (draft in listOf(saved.copy(measure = true), saved.copy(learn = true),
+            saved.copy(alerts = true), saved.copy(questions = true))) {
+            assertTrue(hasPendingPreferences(saved, draft, false))
+        }
+    }
+
+    @Test
+    fun interruptedTeamKeepsTheSameTaskAndOnlyChecksStatusAfterReopening() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        answerAction = { request ->
+            if (request.path == "/api/account-usage") planUsage("period")
+            else {
+                val input = org.json.JSONObject(request.body.clone().readUtf8())
+                if (input.getString("operation") == "step") {
+                    entered.countDown()
+                    release.await(15, TimeUnit.SECONDS)
+                    MockResponse().setResponseCode(503)
+                } else json("""{"account":"alice","task":"${input.getString("task")}","steps":1,"cost":10000,
+                    "pending":0,"commercial":${plan("period")},"stopped":false}""")
+            }
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(mobile = true) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                AccountUsageButton(scene.session, "thread-fixture", "Chat")
+            }
+        }
+        setPlanSharing(true)
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Review a launch")
+        try {
+            compose.onNodeWithText("Start team review", substring = true).performScrollTo().performClick()
+            compose.waitUntil(5_000) { compose.waitForIdle(); entered.count == 0L }
+            compose.runOnIdle {
+                owner.lifecycle.currentState = Lifecycle.State.STARTED
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            }
+            compose.onNodeWithText("Check status").assertDoesNotExist()
+        } finally { release.countDown() }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("Check status")
+        compose.onNodeWithText("Start team review", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Next step").assertDoesNotExist()
+        compose.onNodeWithText("Check status").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            requests.count { it.path == "/api/commercial-work" } >= 2 && scene.httpIdle
+        }
+        val calls = requests.filter { it.path == "/api/commercial-work" }.map { org.json.JSONObject(it.body.clone().readUtf8()) }
+        awaitUsage("Steps · 1 / 6")
+        assertEquals(listOf("step", "status"), calls.map { it.getString("operation") })
+        assertEquals(1, calls.map { it.getString("task") }.distinct().size)
+        historyGeneration++
+        refreshUsage()
+        awaitUsage("mini")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Check status").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Review a launch").assertDoesNotExist()
     }
 
     @Test
@@ -432,6 +621,7 @@ class AndroidThreadNavigationTest {
         fun awaitText(label: String) = compose.waitUntil(10_000) {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
+        setPlanSharing(true)
         compose.onNodeWithText("Balance and usage").performClick()
         awaitText("mini")
         compose.onNodeWithText("mini").performScrollTo().performClick()
@@ -472,6 +662,7 @@ class AndroidThreadNavigationTest {
         fun awaitText(label: String) = compose.waitUntil(10_000) {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
+        setPlanSharing(true)
         compose.onNodeWithText("Balance and usage").performClick()
         awaitText("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
@@ -511,6 +702,7 @@ class AndroidThreadNavigationTest {
             json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":$models}}""")
         }
         mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        setPlanSharing(true)
         compose.onNodeWithText("Balance and usage").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("nano").performScrollTo().performClick()
@@ -623,7 +815,7 @@ class AndroidThreadNavigationTest {
             }
         }
         mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
-        compose.onNodeWithText("Scheduled AI").performClick()
+        openAccountPanel("Scheduled AI", "/api/ai-routines/list")
         compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instruction for the AI").performTextInput("fixture prompt")
         compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
@@ -660,7 +852,7 @@ class AndroidThreadNavigationTest {
     fun `server active grant remains revocable despite device time past expiry`() {
         answerAction = { json("""{"schedules":[{"id":"r","prompt":"daily","time":"09:00","timeZone":"UTC","model":"fixture","remaining":1,"active":1,"version":2,"expires":1,"cap":100}],"runs":[]}""") }
         mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
-        compose.onNodeWithText("Scheduled AI").performClick()
+        openAccountPanel("Scheduled AI", "/api/ai-routines/list")
         compose.waitUntil(10000) { compose.onAllNodesWithText("Stop future runs").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Stop future runs").performClick()
         compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/revoke"} }
@@ -674,7 +866,7 @@ class AndroidThreadNavigationTest {
         mount(mobile=true,beforeConnectionSave={replacing.complete(Unit);resume.await()}) {
             ManagedAiScheduleButton(scene.session,"thread-fixture")
         }
-        compose.onNodeWithText("Scheduled AI").performClick()
+        openAccountPanel("Scheduled AI", "/api/ai-routines/list")
         compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instruction for the AI").performTextInput("alice private instruction")
         compose.runOnIdle {assertTrue(scene.session.updateAddress(requireNotNull(scene.session.connection.value?.baseUrl).toString()))}
@@ -689,7 +881,7 @@ class AndroidThreadNavigationTest {
         val offline=java.util.concurrent.atomic.AtomicBoolean(false)
         answerAction = { if (offline.get()) MockResponse().setResponseCode(503) else json("""{"schedules":[],"runs":[]}""") }
         mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
-        compose.onNodeWithText("Scheduled AI").performClick()
+        openAccountPanel("Scheduled AI", "/api/ai-routines/list")
         compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("Instruction for the AI").performTextInput("unsubmitted instruction")
         offline.set(true);compose.onNodeWithText("Refresh").performClick()
@@ -710,7 +902,7 @@ class AndroidThreadNavigationTest {
             json(reminderListing)
         }
         mount(mobile = true, startStream = true) { NativeTodayButton(scene.session, "thread-fixture") }
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
         val warning = compose.onNodeWithText("Removing this daily reminder also deletes its recorded occurrences from your account.")
         compose.mainClock.advanceTimeBy(1_000)
@@ -739,10 +931,104 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun offlineMessagesAndSchedulesHaveIndependentCloseButtons() {
+        mount(mobile = true) {
+            androidx.compose.foundation.layout.Column {
+                AccountTranscriptButton(scene.session, "thread-fixture")
+                ManagedAiScheduleButton(scene.session, "thread-fixture")
+            }
+        }
+        for (label in listOf("Messages · app.startupbot.ai", "Scheduled AI")) {
+            compose.onNodeWithText(label).performClick()
+            val close = compose.onNodeWithContentDescription("Close")
+            close.assertIsDisplayed().performClick()
+            close.assertDoesNotExist()
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun dismissingUpdatesNeverOpensAConversation() {
+        val visible = androidx.compose.runtime.mutableStateOf(true)
+        mount(mobile = true) {
+            if (visible.value) UpdatesSheet(onOpen = { error("Opened a conversation") }, onDismiss = { visible.value = false })
+        }
+        compose.onNodeWithText("Updates").assertExists()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Updates").assertDoesNotExist()
+    }
+
+    @Test
+    fun closingAgentAndGroupFormsCanBeCanceledWithoutLosingTheirName() {
+        val conn = requireNotNull(Connection.parse("https://qa.invalid")).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:https://qa.invalid",
+        )
+        val scope = AccountWorkspaceScope(conn.id, requireNotNull(PhoneTwinOwner.from(conn)), 1, 1)
+        val workspace = AccountAgentWorkspace(scope, "alice", 1, AccountAgentCapabilities(1, emptyList(), true), emptyList())
+        val step = androidx.compose.runtime.mutableIntStateOf(0)
+        mount(mobile = true) {
+            when (step.intValue) {
+                0 -> AccountAgentCreateSheet(workspace, onCreated = { error("Unexpected creation") }) { step.intValue = 1 }
+                1 -> AccountGroupCreateSheet(workspace, onCreated = { error("Unexpected creation") }) { step.intValue = 2 }
+            }
+        }
+        for (title in listOf("New AI Agent", "New group")) {
+            compose.onNodeWithText(title).assertExists()
+            compose.onNode(hasSetTextAction()).performTextReplacement("Draft")
+            compose.onNodeWithContentDescription("Close").performClick()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNode(hasSetTextAction()).assertTextContains("Draft")
+            compose.onNodeWithContentDescription("Close").performClick()
+            compose.onNodeWithText("Discard changes").performClick()
+            compose.onNodeWithText(title).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun editableSheetsGuardBusyWritesAndAskBeforeDiscardingAnEdit() {
+        val visible = androidx.compose.runtime.mutableStateOf(true)
+        val busy = androidx.compose.runtime.mutableStateOf(true)
+        mount(mobile = true) {
+            if (visible.value) {
+                EditableSheet(busy.value, edited = true, onClose = { visible.value = false }) { close ->
+                    DismissibleSheetTitle("Test draft", close, enabled = !busy.value)
+                }
+            }
+        }
+        val close = compose.onNodeWithContentDescription("Close")
+        close.assertIsNotEnabled().performClick()
+        compose.onNodeWithText("Discard unsaved changes?").assertDoesNotExist()
+        compose.runOnIdle { busy.value = false }
+        close.assertIsEnabled().performClick()
+        compose.onNodeWithText("Discard unsaved changes?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Test draft").assertExists()
+        close.performClick()
+        compose.onNodeWithText("Discard changes").performClick()
+        compose.onNodeWithText("Test draft").assertDoesNotExist()
+    }
+
+    @Test
+    fun closingTodayUsingTheHeaderPreservesAnUncommittedRemoval() {
+        mount(mobile = true, startStream = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        openAccountPanel("Today and reminders", "/api/reminders")
+        awaitUsage("Remove Morning")
+        compose.onNodeWithText("Remove Morning").performScrollTo().performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        val close = compose.onNodeWithContentDescription("Close")
+        close.performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(10_100)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        openAccountPanel("Today and reminders", "/api/reminders")
+        awaitUsage("Remove Morning")
+    }
+
+    @Test
     fun `native Today cancels pending removal when the screen closes`() {
         val visible = androidx.compose.runtime.mutableStateOf(true)
         mount(mobile = true, startStream = true) { if (visible.value) NativeTodayButton(scene.session, "thread-fixture") }
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Remove Morning").performClick()
         compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
@@ -764,7 +1050,7 @@ class AndroidThreadNavigationTest {
         mount(mobile = true, startStream = true) { NativeTodayButton(scene.session, "thread-fixture") }
         compose.waitUntil(5_000) { scene.session.mobileDraftGuard("thread-fixture") != null }
         compose.waitForIdle()
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Add daily reminder").performClick()
         compose.onNodeWithText("Reminder title").performTextInput("Sales review")
@@ -813,7 +1099,7 @@ class AndroidThreadNavigationTest {
             } else json(reminderListing)
         }
         mount(mobile = true, startStream = true) { NativeTodayButton(scene.session, "thread-fixture") }
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Morning").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Edit Morning").performClick()
         compose.onNodeWithText("Reminder title").performTextReplacement("My draft")
@@ -860,7 +1146,7 @@ class AndroidThreadNavigationTest {
         }
         mount(mobile = true, startStream = true) { NativeTodayButton(scene.session, "thread-fixture") }
         val epoch = scene.session.clientEpoch.value
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Edit Morning").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Edit Morning").performClick()
         compose.onNodeWithText("Reminder title").performTextReplacement("My draft")
@@ -916,7 +1202,7 @@ class AndroidThreadNavigationTest {
         mount(mobile = true, startStream = true, beforeConnectionSave = { replacing.complete(Unit); resume.await() }) {
             NativeTodayButton(scene.session, "thread-fixture")
         }
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
         removeMorning()
         assertFalse(replacing.isCompleted)
@@ -928,7 +1214,7 @@ class AndroidThreadNavigationTest {
         assertTrue(requests.none { it.path == "/api/reminders/remove" })
         assertEquals("thread-fixture", scene.session.connection.value?.id)
         awaitTodayStream(2)
-        compose.onNodeWithText("Today and reminders").performClick()
+        openAccountPanel("Today and reminders", "/api/reminders")
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
         removeMorning()
         compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
@@ -1105,6 +1391,26 @@ class AndroidThreadNavigationTest {
         store.forget()
         assertTrue(store.saved.isEmpty() && store.recent.isEmpty())
         assertEquals(1, other.recent.size)
+    }
+
+    @Test
+    fun cancelingNotesDismissalRetainsTheDraftAndDiscardDoesNotSubmitIt() {
+        mount { ReviewShelf(scene.session, scene.session.state.value) { error("Unexpected navigation") } }
+        compose.onNodeWithText("Pinned · Notes").performClick()
+        awaitUsage("Review fixture")
+        val editor = compose.onNode(hasSetTextAction())
+        val pinned = compose.onNodeWithText("Review fixture")
+        pinned.assertIsEnabled()
+        editor.performScrollTo().performTextReplacement("Keep this note")
+        pinned.performScrollTo().assertIsNotEnabled()
+        val close = compose.onNodeWithContentDescription("Close")
+        close.performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        editor.assertTextContains("Keep this note")
+        close.performClick()
+        compose.onNodeWithText("Discard changes").performClick()
+        editor.assertDoesNotExist()
+        assertEquals(listOf("GET"), requests.filter { it.path == "/api/workspace-review" }.map { it.method })
     }
 
     @Test
@@ -1415,6 +1721,27 @@ class AndroidThreadNavigationTest {
         assertEquals("first", snoozeTarget(bot, "first")?.threadId)
         assertNull(snoozeTarget(bot, "run"), "routine executions were never rows")
         assertNull(snoozeTarget(fixture.copy(tasks = listOf(fixture.tasks!![1])), "first"))
+    }
+
+    private fun openAccountPanel(title: String, listing: String) {
+        val first = requests.size
+        val opened = CountDownLatch(1)
+        panelLoad = listing to opened
+        try {
+            compose.onNodeWithText(title).performClick()
+            compose.waitUntil(5_000) {
+                compose.waitForIdle()
+                requests.drop(first).any { it.path == listing }
+            }
+            compose.onNode(hasText(title) and !hasClickAction()).assertExists()
+        } finally {
+            panelLoad = null
+            opened.countDown()
+        }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            scene.httpIdle
+        }
     }
 
     private fun awaitTodayStream(expectedStarts: Int) {

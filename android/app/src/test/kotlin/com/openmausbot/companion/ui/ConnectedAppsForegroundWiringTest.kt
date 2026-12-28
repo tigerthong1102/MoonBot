@@ -299,7 +299,7 @@ class ConnectedAppsForegroundWiringTest {
             }
             // Never submit the synthetic values to the provider.
             test.assertIsEnabled()
-            val close = compose.onNodeWithText(compose.activity.getString(R.string.ui_close))
+            val close = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close))
             close.performClick()
             test.assertDoesNotExist()
             misa.performClick()

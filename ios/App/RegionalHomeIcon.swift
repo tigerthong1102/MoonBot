@@ -110,11 +110,15 @@ struct RegionalHomeIconPicker: View {
 
     private var matches: [String] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return catalog.regions.filter {
+        let featured = catalog.featuredByLanguage?[locale.language.languageCode?.identifier ?? ""] ?? []
+        let ordered = catalog.regions.filter {
             $0 != RegionalHomeCatalog.neutralRegion &&
             (term.isEmpty || name($0).localizedCaseInsensitiveContains(term) ||
+             ($0 == "GB" && term.lowercased() == "uk") ||
+             catalog.choices(for: $0).contains { $0.name.localizedCaseInsensitiveContains(term) } ||
              $0.localizedCaseInsensitiveContains(term))
         }.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
+        return featured.filter(ordered.contains) + ordered.filter { !featured.contains($0) }
     }
 
     var body: some View {
@@ -170,12 +174,12 @@ struct RegionalHomeIconPicker: View {
                                          label: Text("Neutral", tableName: "RegionalHome"))
                         }
                         ForEach(matches, id: \.self) { region in
-                            regionChoice(catalog.design(override: region, deviceRegion: nil),
+                            regionChoice(region == current.region ? current : catalog.design(override: region, deviceRegion: nil),
                                          value: region, label: Text(verbatim: name(region)))
                         }
                     }
                     if session.isMobileAccount {
-                        if session.iconSync.failed { Label("Offline", systemImage: "icloud.slash") }
+                        if session.iconSync.failed { AccountIconSaveWarning() }
                     } else {
                         Text("Home icon appearance stays on this device.", tableName: "RegionalHome")
                             .font(.footnote).foregroundStyle(.secondary)

@@ -2,6 +2,7 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { animalSpecies } from "../shared/bot-body.ts";
 import type { TeamSetupRequest } from "../shared/team-setup.ts";
 import { accessOf, memberLevel } from "./bot-visibility.ts";
 import { DATA_DIR } from "./config.ts";
@@ -74,6 +75,19 @@ describe("how a new bot is shared", () => {
     const own = createDefaultBot(store, { person: MARTA, team: "Acme" });
     expect(own.visibility).toEqual({ people: [MARTA] });
     expect(own.access).toBeUndefined();
+  });
+
+  it("gives a new Chief and its specialists distinct mascots without changing imported looks", () => {
+    const store = teamStore();
+    store.seedIfEmpty({ defaultBot: false });
+    const chief = store.bots[0]!;
+    store.applyTeamSetup(setup(chief, "designer"));
+    store.applyTeamSetup(setup(chief, "producer"));
+    const species = store.bots.map(bot => animalSpecies(bot.mascotBody));
+    expect(species.every(Boolean)).toBe(true);
+    expect(new Set(species).size).toBe(3);
+    expect(store.createBot({ name: "Plain" })).not.toHaveProperty("mascotBody");
+    expect(store.createBot({ name: "Cat", mascotBody: "animal-cat" }).mascotBody).toBe("animal-cat");
   });
 
   it("a team's first bot, which nobody made, is everyone's", () => {

@@ -24,6 +24,9 @@ final class RegionalHomeIconUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Architecture style"].waitForExistence(timeout: 5))
         }
         openGallery()
+        for region in ["GB", "AU", "NZ"] {
+            XCTAssertTrue(app.buttons["home-region-" + region].waitForExistence(timeout: 5), region)
+        }
         let search = app.searchFields.firstMatch
         if !search.isHittable { app.swipeDown() }
         XCTAssertTrue(search.waitForExistence(timeout: 5))

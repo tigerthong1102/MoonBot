@@ -98,7 +98,8 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     func displayLocale(region: String? = Locale.current.region?.identifier) -> Locale {
         if let locale { return locale }
-        return Locale(identifier: Self.automaticTag(region: region, supported: Bundle.main.localizations))
+        let released = Self.allCases.filter { $0 != .system }.map(\.rawValue)
+        return Locale(identifier: Self.automaticTag(region: region, supported: Bundle.main.localizations.filter(released.contains)))
     }
 
     static func automaticTag(region: String?, supported: [String]) -> String {

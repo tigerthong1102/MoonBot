@@ -34,6 +34,8 @@ private struct ReviewShelf: View {
     @State private var busy = false
     @State private var failed = false
     @State private var draft = ""
+    @State private var confirmDiscard = false
+    private var edited: Bool { draft != (editing?.text ?? "") }
     @State private var editing: WorkspaceReview.Note?
     @State private var submitted: WorkspaceReview.Note?
 
@@ -85,6 +87,7 @@ private struct ReviewShelf: View {
                     HStack {
                         if let chat = destination(pin) {
                             Button { open(chat) } label: { Text(verbatim: pin.label) }
+                                .disabled(edited)
                         } else { Text(verbatim: pin.label) }
                         Spacer()
                         Menu {
@@ -166,10 +169,20 @@ private struct ReviewShelf: View {
             .toolbar {
                 Button { Task { await sync() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .disabled(busy)
-                Button("Close") { dismiss() }.disabled(busy)
+                SheetCloseButton {
+                    if edited { confirmDiscard = true } else { dismiss() }
+                }
+                .disabled(busy)
+                .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+                                    isPresented: $confirmDiscard, titleVisibility: .visible) {
+                    Button(role: .destructive) {
+                        if !busy { dismiss() }
+                    } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
         }
-        .interactiveDismissDisabled(busy || !draft.isEmpty)
+        .interactiveDismissDisabled(busy || edited)
         .task { await sync() }
         .onChange(of: phase) { _, next in
             if next == .active && !busy { Task { await sync() } }

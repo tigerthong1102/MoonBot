@@ -1885,7 +1885,10 @@ it("persists distinct account agents and account-group conversation membership",
   const {bot:agent} = await create.json();
   expect(agent).toMatchObject({name:"Research",chiefOfStaff:false,title:""});
   expect(agent.id).not.toBe(initial.id);
-  expect((await request(alice,"/api/account-agents",payload)).status).toBe(200);
+  expect(agent.mascotBody).toMatch(/^animal-/);
+  const repeat = await request(alice,"/api/account-agents",payload);
+  expect(repeat.status).toBe(200);
+  expect((await repeat.json()).bot).toMatchObject({id:agent.id,mascotBody:agent.mascotBody,color:agent.color});
   expect((await request(alice,"/api/account-agents",{name:"Different",requestId})).status).toBe(409);
   expect((await request(alice,"/api/account-agents",{name:"Denied",requestId:randomUUID(),role:"chief"})).status).toBe(400);
   expect((await request("invalid-session","/api/account-agents",payload)).status).toBe(401);
@@ -2216,4 +2219,41 @@ it("projects only exact owner group ledger state and never mistakes restart-idle
   const solo=await request(alice,"/api/bots/"+member.id+"/messages",{threadId:member.threadId,sendId:randomUUID(),text:"Solo message"});
   expect(solo.status).toBe(200);
   expect((await (await request(alice,"/api/threads/"+member.threadId+"/messages")).json()).messages.every(m=>m.mobileTurnState===undefined)).toBe(true);
+});
+it("keeps a four-department studio's assigned tasks and distinct mascots across a restart", async () => {
+  const token = await signIn("studio-qa");
+  fixture.behavior.appearance = owner => Response.json({ owner, mascot:"animal-dog-2", mascotRevision:"v2" });
+  const list = async () => (await (await request(token, "/api/account-agents")).json()).bots;
+  const chief = (await list())[0];
+  const agents = [];
+  for (const [name, title] of [
+    ["Account", "Confirm coffee brief"],
+    ["Creative", "Write 30 second script"],
+    ["Production", "Prepare shot list"],
+    ["Post", "Check final edit"],
+  ]) {
+    const result = await request(token, "/api/account-agents", { name, requestId: randomUUID() });
+    expect(result.status).toBe(201);
+    const { bot } = await result.json();
+    const create = await request(token, "/api/bots/" + bot.id + "/tasks", { title });
+    expect(create.status).toBe(200);
+    expect((await create.json()).bot).toMatchObject({id:bot.id, mascotBody:bot.mascotBody});
+    agents.push({ id: bot.id, mascotBody: bot.mascotBody, name, title });
+  }
+  expect(new Set(agents.map(a => a.mascotBody.replace(/-[23]$/, ""))).size).toBe(agents.length);
+  expect(agents.some(a => a.mascotBody.startsWith("animal-dog"))).toBe(false);
+  const memberIds = [chief.id, ...agents.map(a => a.id)];
+  const group = await request(token, "/api/account-groups", { name: "May Studio QA", memberIds, requestId: randomUUID() });
+  expect(group.status).toBe(201);
+  await fixture.reopen();
+  const current = await list();
+  expect(current).toHaveLength(5);
+  for (const { title, ...agent } of agents) {
+    const bot = current.find(b => b.id === agent.id);
+    expect(bot).toMatchObject(agent);
+    expect(bot.tasks.some(task => task.title === title)).toBe(true);
+  }
+  const groups = (await (await request(token, "/api/account-groups")).json()).groups;
+  expect(groups).toMatchObject([{ name: "May Studio QA", memberIds }]);
+  expect(fixture.generations).toHaveLength(0);
 });

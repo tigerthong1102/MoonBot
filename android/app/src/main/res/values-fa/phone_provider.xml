@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">پاسخ ناقص</string>
+    <string name="phone_provider_too_long">پیام بیش از حد طولانی است. آن را کوتاه کنید یا گفت‌وگو را پاک کنید.</string>
+    <string name="phone_provider_key">کلید API</string>
+    <string name="phone_provider_cost">ارائه‌دهندهٔ شما این گفت‌وگو را دریافت می‌کند و ممکن است هزینه‌ای دریافت کند. از اعتبار StartupBot استفاده نمی‌شود.</string>
+    <string name="phone_provider_routing">OpenRouter این گفت‌وگو را به ارائه‌دهندهٔ مدل هم منتقل می‌کند.</string>
+    <string name="phone_provider_failed">پاسخی دریافت نشد. پیش از تلاش دوباره، اتصال و حساب خود نزد ارائه‌دهنده را بررسی کنید.</string>
+    <string name="phone_provider_confirm">این گفت‌وگو ارسال شود؟</string>
+    <string name="phone_provider_clear">پاک کردن گفت‌وگو</string>
+    <string name="phone_provider_change">با تغییر کلید یا مدل، گفت‌وگو پاک می‌شود.</string>
+    <string name="phone_provider_delete">این کلید از دستگاه حذف شود؟</string>
+    <string name="phone_provider_replace">جایگزینی کلید</string>
+    <string name="phone_provider_invalid">کلید API و شناسهٔ مدل را بررسی کنید.</string>
+    <string name="phone_provider_manual">شناسهٔ مدل</string>
+    <string name="phone_provider_you">شما</string>
+    <string name="phone_provider_exit">با بستن، این گفتگو و تغییرات ذخیره‌نشده پاک می‌شوند.</string>
+    <string name="phone_provider_not_listed">این مدل دیگر در فهرست نیست. مدل دیگری انتخاب کنید.</string>
+    <string name="ui_discard_changes">تغییرات ذخیره‌نشده کنار گذاشته شوند؟</string>
+    <string name="ui_discard_edits">کنار گذاشتن تغییرات</string>
+</resources>

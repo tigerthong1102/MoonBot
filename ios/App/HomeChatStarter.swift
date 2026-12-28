@@ -208,7 +208,10 @@ struct HomeChatStarter: View {
 
             HStack(alignment: .bottom, spacing: CompanionSpacing.tight) {
                 if focused.wrappedValue {
-                    Button { focused.wrappedValue = false } label: {
+                    Button {
+                        focused.wrappedValue = false
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
                             .font(.body.weight(.medium))
                             .foregroundStyle(.secondary)

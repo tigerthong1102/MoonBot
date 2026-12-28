@@ -28,6 +28,13 @@ import org.robolectric.annotation.Config
 class RegionalHomeStyleTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun englishOffersOtherCountriesWithoutChangingStoredPreferences() {
+        val catalog = HomeCatalog(compose.activity.assets.open("RegionalHomeCatalog.json").bufferedReader().use { it.readText() })
+        val codes = catalog.orderedRegions(Locale.US).map { it.first }
+        check(codes.take(3) == listOf("GB", "AU", "NZ"))
+        check(codes.size == 69 && codes.toSet() == catalog.orderedRegions(Locale.JAPAN).map { it.first }.toSet())
+    }
+
     @Test fun staleStyleDisplaysTheAutomaticChoiceUntilTheDeviceRegionReturns() {
         val activity = compose.activity
         val region = mutableStateOf("VN")

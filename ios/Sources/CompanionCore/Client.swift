@@ -954,13 +954,14 @@ public struct CompanionClient: Sendable {
     }
 
     public func planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?, historyGeneration: Int,
+                         initialTask: UUID = UUID(),
                          beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> PlanTurn {
         let step = prior?.steps ?? 0
         guard plan.active, plan.availableNow > 0, plan.models.contains(model), !account.isEmpty,
               !text.isEmpty, text.utf8.count <= 6000, step < 30,
               prior == nil || (prior?.account == account && prior?.commercial.period == plan.period && prior?.done == false)
         else { throw URLError(.badURL) }
-        let task = prior?.task ?? UUID().uuidString.lowercased()
+        let task = prior?.task ?? initialTask.uuidString.lowercased()
         var body: [String: Any] = ["account": account, "period": plan.period, "operation": "step", "kind": "chat",
                                   "budget": 50000, "step": step, "task": task, "text": text, "model": model]
         body["continuation"] = prior?.continuation
@@ -1106,7 +1107,7 @@ public struct CompanionClient: Sendable {
         try await send(makeRequest("POST", "/api/discovery", body: ["action":"next","lang":language]), as: ArticleAlert.self)
     }
 
-    public struct UpdatePreferences: Codable, Sendable {
+    public struct UpdatePreferences: Codable, Sendable, Equatable {
         public var questions: Bool?
         public var less: [String]?
         public var alerts: Bool

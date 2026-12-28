@@ -60,10 +60,10 @@ function applyAppearance(a,data){
     a.mascotBodyColor=value?.toLowerCase() ?? null;
   }
 }
-function bot(name,existing,language) {
+function bot(name,existing,language,reserved) {
   const main = task("Main");
   return { id:uuid(), threadId:main.threadId, mainThreadId:main.threadId, name, title:"", description:"",
-    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language), mascotMaterial:"matte",
+    soul:"", soulHash:emptySoul, createdAt:main.createdAt, notifications:true, ...newLook(existing,language,reserved), mascotMaterial:"matte",
     avatarUrl:null, approvalMode:"ask", autoApprove:false, unread:false,
     modelSelection:defaultModel, waitingForTeammates:false, tasks:[main] };
 }
@@ -565,13 +565,15 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       if (importing && (!clean(data.name,100) || Object.keys(data).length!==5 ||
           ["name","title","description","soul"].some(k=>typeof data[k]!=="string" ||
             data[k].length>(k==="name"?100:k==="soul"?24000:500)))) return fail(422,"Invalid profile");
-      const a = bot(clean(data.name,100) || "Nova",agents(),language);
       if (typeof data.soul==="string" && new TextEncoder().encode(data.soul).length>24000) return fail(422,"Instructions too long");
-      for (const k of ["title","description","soul","color","mascotBody"]) if (data[k]) a[k]=clean(data[k], k==="soul"?24000:500);
+      const soul = (data.soul ? clean(data.soul,24000) : "") || (!importing && prefs().webSettings?.newInstructions) || "";
+      const soulHash = soul ? await digest(soul) : emptySoul;
+      const a = bot(clean(data.name,100) || "Nova",agents(),language,data.reservedMascot);
+      a.soul = soul;
+      a.soulHash = soulHash;
+      for (const k of ["title","description","color","mascotBody"]) if (data[k]) a[k]=clean(data[k],500);
       const invalidAppearance=applyAppearance(a,data);
       if (invalidAppearance) return invalidAppearance;
-      if(!importing && !a.soul && prefs().webSettings?.newInstructions) a.soul=prefs().webSettings.newInstructions;
-      if(a.soul) a.soulHash=await digest(a.soul);
       if (prefs().sections?.includes(data.section)) a.section=data.section;
       const invalid=choose(a,null,data) || saveRoutes(a,data);
       if (invalid) return invalid;

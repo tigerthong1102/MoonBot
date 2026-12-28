@@ -248,8 +248,8 @@ export async function forPrivateTurn(scope: MemoryScope, question: string, onAcc
   try {
     const owner = await privateTurnOwner(invalidate);
     if (!owner || changed) return;
-    const excerpts = await currentReferences(owner,scope,question);
-    const active = await memoryOwner(invalidate);
+    const excerpts = await currentReferences(owner,scope,question).catch(() => []);
+    const active = await memoryOwner(invalidate).catch(() => undefined);
     if (active !== owner) invalidate();
     if (excerpts.length && !changed) return excerpts;
   } catch { /* Local storage may be unavailable in private browsing. */ }

@@ -1,12 +1,14 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, MEMORY_CONTEXT_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
+import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
 import { randomUuid } from "./random-uuid";
 import { sha256Hex } from "./sha256";
 import { pageIsThisComputer } from "./companion-bridge";
 import { browserStorageOwner, serverFetch } from "./relay-server";
 import { readReferencePermission } from "./browser-reference-permission";
+import { ApiError } from "@/state/api";
 
 export async function memoryOwner(onAccountChange?: () => void) {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return browserStorageOwner();
@@ -78,20 +80,49 @@ async function access<T>(owner: string, write: boolean, work: (files: IDBObjectS
 
 const range = (id: string) => IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]);
 
+export class MemoryUnavailable extends Error {}
+
 // Profile deletion and IndexedDB cannot share a transaction. Quarantine old
 // Twin sources until local removal is committed, including across restarts.
 export async function deleteWithTwinSources<T extends {twin?:unknown}>(
-  expectedOwner:string|undefined, request:()=>Promise<T>
+  expectedOwner:string|undefined, request:()=>Promise<T>, checkRevision:()=>Promise<void>
 ):Promise<T> {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1" && !pageIsThisComputer()) return request();
   const owner=await memoryOwner();
+  if (owner && !expectedOwner) throw new MemoryUnavailable();
   if (!owner || owner!==expectedOwner) throw Error("changed");
-  const marker=randomUuid();
-  await access(owner,true,async (_files,_,state)=>{
-    await result(state.put(marker,"deletingTwin"));
-  });
+  // A stale confirmation must not quarantine existing files. Once the delete is
+  // sent, a lost response cannot establish whether it is safe to restore them.
+  await checkRevision();
   if (owner!==await memoryOwner()) throw Error("changed");
-  const response=await request();
+  const marker=randomUuid();
+  let previous: string|undefined;
+  try {
+    await access(owner,true,async (_files,_,state)=>{
+      previous=await result(state.get("deletingTwin"));
+      await result(state.put(marker,"deletingTwin"));
+    });
+  } catch (cause) {
+    throw new MemoryUnavailable("storage", {cause});
+  }
+  let sent=false;
+  let response:T;
+  try {
+    if (owner!==await memoryOwner()) throw Error("changed");
+    sent=true;
+    response=await request();
+  } catch (error) {
+    // Both endpoints reject stale revisions before deleting. Only undo our
+    // own marker. Never unlock another tab's deletion or an uncertain write.
+    if (!sent || (error instanceof ApiError && error.status===409 && error.body?.error==="twin_changed")) {
+      await access(owner,true,async (_files,_,state)=>{
+        if (await result(state.get("deletingTwin"))!==marker) return;
+        if (previous) await result(state.put(previous,"deletingTwin"));
+        else await result(state.delete("deletingTwin"));
+      });
+    }
+    throw error;
+  }
   if (response.twin) throw Error("changed");
   await removeMemory(owner,"twin",undefined,marker);
   return response;
@@ -126,26 +157,65 @@ export function memoryPassages(data: Uint8Array) {
   return passages;
 }
 
-export async function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance()) {
-  const error = checkSource(source);
-  if (error) throw Error(error);
-  const {text,scope,kind,name} = source;
-  const data = new TextEncoder().encode(text);
-  const hash = await sha256Hex(data);
-  const id = String(Date.now()).padStart(15,"0")+"-"+randomUuid();
-  const chunks:Part[]=memoryPassages(data).map((section,part)=>({
-    id,scope,kind,name,part,text:section,terms:memoryKeywords(section).map(word=>scope+"/"+word),
-  }));
+export function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance()) {
+  return storeSources(owner, source.scope, [source], false, limit);
+}
+
+export function mergeMemory(owner: string, scope: MemoryScope, sources: MemoryExcerpt[]) {
+  return storeSources(owner, scope, sources, true, memoryAllowance());
+}
+
+async function storeSources(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], merging: boolean, limit: number) {
+  if (!sources.length || sources.length > MAX_BUNDLE_COUNT) throw Error("size");
+  // Finish validation and async hashing before opening the single atomic write.
+  const entries: {data:Uint8Array;hash:string;kind:MemoryExcerpt["kind"];name:string}[] = [];
+  let total = 0;
+  for (const source of sources) {
+    const error = checkSource(source);
+    if (error) throw Error(error);
+    if (source.scope !== scope) throw Error("scope");
+    const data = new TextEncoder().encode(source.text);
+    total += data.length;
+    if (total > MAX_BUNDLE_BYTES) throw Error("size");
+    entries.push({ data, hash: await sha256Hex(data), kind: source.kind, name: source.name });
+  }
+  if (merging && owner !== await memoryOwner()) throw Error("changed");
   await access(owner,true,async (files,parts,state)=>{
-    const used: number = (await result(state.get("bytes"))) ?? 0;
+    let used: number = (await result(state.get("bytes"))) ?? 0;
     if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
-    if (await result(files.index("unique").getKey([scope,kind,hash]))) throw Error("duplicate");
-    if (used+data.length>limit) throw Error("full");
-    await result(files.add({id,scope,kind,name,hash,created:Date.now(),bytes:data.length}));
-    for (const item of chunks) parts.add(item);
-    await result(state.put(used+data.length,"bytes"));
+    const created = Date.now();
+    for (const [index,{data,hash,kind,name}] of entries.entries()) {
+      if (await result(files.index("unique").getKey([scope,kind,hash]))) {
+        if (merging) continue;
+        throw Error("duplicate");
+      }
+      used += data.length;
+      if (used>limit) throw Error("full");
+      const id = String(created).padStart(15,"0")+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
+      await result(files.add({id,scope,kind,name,hash,created,bytes:data.length}));
+      for (const [part,text] of memoryPassages(data).entries()) {
+        parts.add({id,scope,kind,name,part,text,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+      }
+    }
+    await result(state.put(used,"bytes"));
   });
   try { localStorage.setItem("startupbot.hasLocalReferences","1"); } catch { /* Storage may be disabled. */ }
+}
+
+export function exportMemoryBundle(owner: string, scope: MemoryScope, items: readonly MemoryItem[]) {
+  if (items.length > MAX_BUNDLE_COUNT || items.reduce((sum,item) => sum + item.bytes,0) > MAX_BUNDLE_BYTES) throw Error("size");
+  return access(owner,false,async (files,parts)=>{
+    const ids = await result(files.index("scope").getAllKeys(scope,MAX_BUNDLE_COUNT+1));
+    if (ids.length !== items.length || ids.reverse().some((id,i)=>id!==items[i].id)) throw Error("changed");
+    const sources: MemoryExcerpt[] = [];
+    for (const item of [...items].reverse()) {
+      const chunks: Part[] = await result(parts.getAll(range(item.id)));
+      const text = chunks.map(part=>part.text).join("");
+      if (byteSize(text)!==item.bytes || item.scope!==scope) throw Error("changed");
+      sources.push({scope,kind:item.kind,name:item.name,text});
+    }
+    return encodeMemoryBundle(scope,sources);
+  });
 }
 
 export function memoryText(owner: string, item: MemoryItem) {
@@ -203,18 +273,32 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
         const heads=await recent(parts.index("guidance"),range,3);
         heads.forEach((row,index)=>add(row,kind==="skill" ? (index===0 ? 100 : 5) : 3));
       }
-      for (const word of words) {
-        for (const row of await recent(parts.index("tokens"),audience+"/"+word,8)) add(row,6);
+      const terms=words.map(word=>audience+"/"+word);
+      for (const term of terms) {
+        for (const row of await recent(parts.index("tokens"),term,8)) add(row,0);
+      }
+      // Only candidate discovery is recency-limited. A passage found via a
+      // rare word must still get credit for its other matches beyond that cap.
+      const candidates=[...scores.values()].filter(({row})=>row.scope===audience);
+      for (const term of terms) {
+        const hits=candidates.filter(({row})=>row.terms.includes(term));
+        for (const hit of hits) hit.score+=6+12/hits.length;
       }
     }
     const output: MemoryExcerpt[] = [];
+    const sent = new Set<string>();
     let available=MEMORY_CONTEXT_BYTES;
+    let wire=MEMORY_WIRE_BYTES-2; // array brackets
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {
       if (available<160 || output.length===5) break;
       const text=row.text;
       if (byteSize(text)>available) continue;
       const item={scope:row.scope,name:row.name,kind:row.kind,text};
-      if (checkSource(item)) continue;
+      const identity=JSON.stringify(item);
+      const bytes=byteSize(identity)+(sent.size ? 1 : 0);
+      if (bytes>wire || sent.has(identity) || checkSource(item)) continue;
+      wire-=bytes;
+      sent.add(identity);
       output.push(item);
       available-=byteSize(text);
     }

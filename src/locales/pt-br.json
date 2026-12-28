@@ -16685,5 +16685,7 @@
   "localMemory.skillHint": "Escolha “{skill}” para adicionar orientações de escrita ou um fluxo de trabalho. O arquivo SKILL.md é reconhecido automaticamente.",
   "localMemory.note": "Nota de {date}",
   "localMemory.disabled": "Suas configurações de privacidade impedem o uso de fontes locais.",
+  "localMemory.unavailable": "O armazenamento local está indisponível. Permita o armazenamento neste dispositivo e tente de novo antes de excluir o AI Twin.",
+  "localMemory.workspace": "O perfil e as lições aprovadas pertencem a este espaço de trabalho e continuam visíveis ao trocar de conta. Arquivos, notas e Skills são separados por conta.",
   "localMemory.signOut": "Sair pode apagar a memória local deste navegador. Para manter seus documentos, cancele e exporte cada fonte em {twin} → {memory} antes de sair."
 }

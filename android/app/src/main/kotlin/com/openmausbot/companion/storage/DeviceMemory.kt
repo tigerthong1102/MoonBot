@@ -4,9 +4,16 @@ import android.database.sqlite.SQLiteDatabase
 import android.util.Base64
 import com.openmausbot.companion.core.DeviceSource
 import java.security.MessageDigest
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal class DeviceMemory(private val db: SQLiteDatabase) {
+    companion object {
+        const val BUNDLE = "startupbot-memory-bundle-v1"
+        const val MAX_COUNT = 128
+        const val MAX_EXPORT_TEXT = 1024 * 1024
+        const val MAX_FILE = 4 * 1024 * 1024
+    }
     data class Item(val id: Long, val scope: String, val name: String, val kind: String, val bytes: Int)
     init {
         db.execSQL("CREATE TABLE IF NOT EXISTS device_sources(id INTEGER PRIMARY KEY AUTOINCREMENT,scope TEXT,name TEXT,kind TEXT,size INTEGER,hash TEXT,UNIQUE(scope,kind,hash))")
@@ -42,7 +49,35 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return terms.toList()
     }
 
-    fun add(scope: String, source: DeviceSource) {
+    fun add(scope: String, source: DeviceSource) = write(scope, listOf(source), false)
+
+    fun merge(scope: String, bundle: JSONObject, active: () -> Boolean = { true }) {
+        require(bundle.opt("format") == BUNDLE && bundle.opt("scope") == scope)
+        val rows = bundle.getJSONArray("sources")
+        require(rows.length() in 1..MAX_COUNT)
+        val sources = List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            require(row.opt("format") == DeviceSource.FORMAT && row.opt("scope") == scope)
+            DeviceSource(scope, row.get("name") as String, row.get("kind") as String, row.get("text") as String)
+        }
+        require(sources.sumOf { it.text.toByteArray().size.toLong() } <= MAX_FILE)
+        write(scope, sources, true, active)
+    }
+
+    private fun write(scope: String, sources: List<DeviceSource>, merging: Boolean, active: () -> Boolean = { true }) {
+        db.beginTransaction()
+        try {
+            if (scope == "twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { check(!it.moveToFirst() || it.getInt(0)==0) }
+            for (source in sources) {
+                check(active())
+                insert(scope, source, merging)
+            }
+            check(active())
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    private fun insert(scope: String, source: DeviceSource, merging: Boolean) {
         val bytes = source.text.toByteArray()
         require(source.scope == scope && scope in listOf("ken","twin","personal"))
         require(source.kind in listOf("skill","text","document") && source.name.isNotBlank() && source.name.length <= 180)
@@ -50,40 +85,37 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         require(source.text.isNotBlank() && source.text.none { it.isISOControl() && it !in "\t\n\r\u000c" } && bytes.size <= DeviceSource.MAX_BYTES)
         if (PhoneTwinSensitive.blocks(source.text) || PhoneTwinSensitive.blocks(source.name)) throw PhoneTwinSensitiveContent()
         val hash = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(bytes),Base64.NO_WRAP)
-        db.beginTransaction()
-        try {
-            if (scope == "twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { check(!it.moveToFirst() || it.getInt(0)==0) }
-            require(usage()+bytes.size<=DeviceSource.LOCAL_ALLOWANCE)
-            val id = db.compileStatement("INSERT INTO device_sources(scope,name,kind,size,hash) VALUES(?,?,?,?,?)").use {
-                it.bindString(1,scope); it.bindString(2,source.name); it.bindString(3,source.kind)
-                it.bindLong(4,bytes.size.toLong()); it.bindString(5,hash)
-                it.executeInsert().also { row -> check(row>0) }
+        if (merging && db.rawQuery("SELECT 1 FROM device_sources WHERE scope=? AND kind=? AND hash=?",
+            arrayOf(scope,source.kind,hash)).use { it.moveToFirst() }) return
+        require(usage()+bytes.size<=DeviceSource.LOCAL_ALLOWANCE)
+        val id = db.compileStatement("INSERT INTO device_sources(scope,name,kind,size,hash) VALUES(?,?,?,?,?)").use {
+            it.bindString(1,scope); it.bindString(2,source.name); it.bindString(3,source.kind)
+            it.bindLong(4,bytes.size.toLong()); it.bindString(5,hash)
+            it.executeInsert().also { row -> check(row>0) }
+        }
+        var index=0
+        var part=0L
+        while (index<source.text.length) {
+            var end=index
+            var size=0
+            while (end<source.text.length) {
+                val point=source.text.codePointAt(end)
+                val next=size+when { point<128 -> 1; point<2048 -> 2; point<65536 -> 3; else -> 4 }
+                if (next>1200) break
+                end+=Character.charCount(point)
+                size=next
+                if (size>960 && Character.isWhitespace(point)) break
             }
-            var index=0
-            var part=0L
-            while (index<source.text.length) {
-                var end=index
-                var size=0
-                while (end<source.text.length) {
-                    val point=source.text.codePointAt(end)
-                    val next=size+when { point<128 -> 1; point<2048 -> 2; point<65536 -> 3; else -> 4 }
-                    if (next>1200) break
-                    end+=Character.charCount(point)
-                    size=next
-                    if (size>960 && Character.isWhitespace(point)) break
-                }
-                val row=db.compileStatement("INSERT INTO device_parts(source,part) VALUES(?,?)").use {
-                    it.bindLong(1,id); it.bindLong(2,part++); it.executeInsert()
-                }
-                val body=source.text.substring(index,end)
-                db.execSQL("INSERT INTO device_text(docid,body) VALUES(?,?)", arrayOf<Any>(row,body))
-                if (body.any { it.code>=128 }) {
-                    db.execSQL("INSERT INTO device_terms(docid,terms) VALUES(?,?)",arrayOf<Any>(row,lookupTerms(body).joinToString(" ")))
-                }
-                index=end
+            val row=db.compileStatement("INSERT INTO device_parts(source,part) VALUES(?,?)").use {
+                it.bindLong(1,id); it.bindLong(2,part++); it.executeInsert()
             }
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+            val body=source.text.substring(index,end)
+            db.execSQL("INSERT INTO device_text(docid,body) VALUES(?,?)", arrayOf<Any>(row,body))
+            if (body.any { it.code>=128 }) {
+                db.execSQL("INSERT INTO device_terms(docid,terms) VALUES(?,?)",arrayOf<Any>(row,lookupTerms(body).joinToString(" ")))
+            }
+            index=end
+        }
     }
 
     fun forget(item: Item) = db.delete("device_sources","id=? AND scope=?",arrayOf(item.id.toString(),item.scope))
@@ -96,8 +128,20 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return DeviceSource(item.scope,item.name,item.kind,body)
     }
 
-    fun export(item: Item): ByteArray = JSONObject().put("format",DeviceSource.FORMAT).put("name",item.name)
-        .put("scope",item.scope).put("kind",item.kind).put("text",read(item).text).toString().toByteArray()
+    private fun record(item: Item): JSONObject = JSONObject().put("format",DeviceSource.FORMAT).put("name",item.name)
+        .put("scope",item.scope).put("kind",item.kind).put("text",read(item).text)
+
+    fun export(item: Item): ByteArray = record(item).toString().toByteArray()
+
+    fun exportBundle(items: List<Item>): ByteArray {
+        require(items.size in 1..MAX_COUNT && items.sumOf { it.bytes } <= MAX_FILE)
+        val scope = items.first().scope
+        require(items == list(scope,MAX_COUNT+1))
+        val rows = JSONArray()
+        for (item in items.asReversed()) rows.put(record(item))
+        return JSONObject().put("format",BUNDLE).put("scope",scope).put("sources",rows)
+            .toString().toByteArray().also { require(it.size <= MAX_FILE) }
+    }
 
     fun recall(scope: String, question: String, drafting: Boolean = false): List<DeviceSource> {
         if (scope=="twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { if (it.moveToFirst() && it.getInt(0)!=0) return emptyList() }
@@ -106,11 +150,17 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             .toList()
         val query="SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         val found=linkedSetOf<DeviceSource>()
-        fun collect(condition: String, vararg params: String) {
+        val scores=linkedMapOf<DeviceSource,MutableSet<String>>()
+        fun collect(condition: String, value: String? = null, ranked: Boolean = false) {
+            val hit = if (ranked) java.text.Normalizer.normalize(requireNotNull(value),java.text.Normalizer.Form.NFKD)
+                .lowercase().replace(Regex("\\p{M}"),"").replace('đ','d') else ""
+            val params = listOfNotNull(value).toTypedArray()
+            val seen=mutableSetOf<DeviceSource>()
             db.rawQuery(query+condition,arrayOf(scope,if (scope=="ken") "personal" else scope,*params)).use { c ->
                 while (found.size<4 && c.moveToNext()) {
                     val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),c.getString(3))
-                    if (!PhoneTwinSensitive.blocks(row.text)) found.add(row)
+                    if (row in found || !seen.add(row) || PhoneTwinSensitive.blocks(row.text)) continue
+                    if (ranked) scores.getOrPut(row) { mutableSetOf() }.add(hit) else found.add(row)
                 }
             }
         }
@@ -119,14 +169,16 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joinToString(" AND "))
         for (word in words) {
             if (found.size>=4) break
-            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word.lowercase(),true)
         }
         if (found.size<4) {
             for (term in lookupTerms(question.take(2048)).sortedByDescending { it.length }.take(12)) {
-                if (found.size>=4) break
-                collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\"$term\"")
+                val folded="\"$term\""
+                if (words.none { it.equals(folded,true) }) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",folded,true)
+                collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4",folded,true)
             }
         }
+        found.addAll(scores.entries.sortedByDescending { it.value.size }.take(4-found.size).map { it.key })
         if (guidance) collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
         return found.toList()
     }

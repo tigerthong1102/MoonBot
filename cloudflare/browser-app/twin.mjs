@@ -56,9 +56,20 @@ export async function webTwin({sql,transaction,selection,temporary,privacy},meth
     if(sensitiveTwinLesson({question:sample,answer:twin.style}))return fail(422,"sensitive");
     if(data.provider!==selection.instanceId||data.model!==selection.model)return conflict();
     const prompt="Draft a reply in the language of the question, using the writing preferences below. Return only the draft. Do not claim to have taken actions.\n"+twin.style;
-    let draft;
-    try {draft=await generate(prompt,[{role:"user",text:withMemory(sample,allowReferences?allowedMemory(data.localMemory,"twin"):[])}],selection,()=>{});}
+    const references=allowReferences?allowedMemory(data.localMemory,"twin"):[];
+    if(allowReferences && data.localMemory!==undefined && !references.length &&
+       (!Array.isArray(data.localMemory) || data.localMemory.length)) return fail(400,"invalid_memory");
+    let draft,usage;
+    try {draft=await generate(prompt,[{role:"user",text:withMemory(sample,references)}],selection,value=>{usage=value;});}
     catch {return fail(502,"preview");}
+    // Record only usage counters, without storing the prompt, draft or reference metadata.
+    const count=value=>Number.isSafeInteger(value) && value>=0 ? value : null;
+    if(draft || usage) {
+      try {
+        sql("INSERT INTO web_twin_usage(at,provider,model,input,output,nanos) VALUES(?,?,?,?,?,?)",
+          Date.now(),selection.instanceId,selection.model,count(usage?.input),count(usage?.output),count(usage?.nanos));
+      } catch { /* Optional counters must not discard a completed draft or trigger a second request. */ }
+    }
     if(read().version!==version)return conflict();
     return draft?json({draft}):fail(502,"preview");
   }

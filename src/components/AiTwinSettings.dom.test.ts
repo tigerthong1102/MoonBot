@@ -860,3 +860,44 @@ it("keeps a saving editor mounted when the native review returns focus to the sa
   await act(async () => finish({ ...view, twin: { ...twin, name: "New name", revision: 2 } }));
   expect(profile.textContent).toContain("New name");
 });
+
+it("restores a manual lesson after refocus only on the same profile revision", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, lessons: [], creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false } };
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => button(profile,"Private lessons").click());
+  await act(async () => button(profile,"Teach a lesson").click());
+  await act(async () => {
+    fill(profile.querySelector("input")!, "What time?");
+    fill(profile.querySelector("textarea")!, "Still typing");
+  });
+  apiMock.mockResolvedValueOnce(view);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("textarea")?.value).toBe("Still typing");
+  apiMock.mockResolvedValueOnce({...view,twin:{...twin,revision:2}});
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("textarea")?.value).not.toBe("Still typing");
+});
+
+it("drops unsaved profile content and a pending deletion when the account changes in the same workspace", async () => {
+  const listeners = new Set<()=>void>();
+  vi.stubGlobal("ogb",{personalAccount:{onChange:(listener:()=>void)=>{
+    listeners.add(listener);
+    return ()=>{listeners.delete(listener);};
+  }}});
+  const twin = { id:"fixture",name:"Original AI",style:"Existing",revision:1,paused:false,createdAt:1,updatedAt:1 };
+  apiMock.mockResolvedValue({twin,creationEpoch:"initial"});
+  const profile = await mount();
+  await act(async () => button(profile,"Edit profile").click());
+  await act(async () => fill(profile.querySelector("textarea")!,"Private draft"));
+  const change=async()=>act(async()=>{ for (const f of listeners) f(); });
+  await change();
+  expect(profile.querySelector("textarea")?.value).not.toBe("Private draft");
+  await act(async () => button(profile,"Delete AI Twin").click());
+  expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+  await change();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(profile.textContent).toContain("Original AI");
+  expect(apiMock.mock.calls.every(call=>!call[1]?.method)).toBe(true);
+});

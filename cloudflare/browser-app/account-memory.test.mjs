@@ -67,8 +67,9 @@ test("web sends source excerpts to the chosen model only and does not persist th
   const reply=async (_,messages)=>{collected=messages.at(-1).text;return "Test answer";};
   assert.ok((await send("web/twin",preview,reply)).ok);
   assert.match(collected,/Bluebell/);
-  assert.ok((await send("web/twin",{...preview,localMemory:[ken]},reply)).ok);
-  assert.equal(collected,"Hi");
+  collected="";
+  assert.equal((await send("web/twin",{...preview,localMemory:[ken]},reply)).status,400);
+  assert.equal(collected,"");
   const bot=(await (await send("bots")).json()).bots[0];
   const chat="bots/"+bot.id+"/messages";
   assert.ok((await send(chat,{sendId:"private",text:"Hi",localMemory:[ken,personal]},reply)).ok);

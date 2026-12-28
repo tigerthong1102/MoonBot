@@ -1,6 +1,6 @@
 # Tài liệu trong bộ nhớ trên thiết bị
 
-Vào **Cài đặt → AI Twin → Bộ nhớ**. Trên iOS và Android, mở AI Twin trên điện thoại và xác thực để truy cập. Chọn nơi lưu. Nhập hoặc dán trực tiếp vào ô ghi chú, rồi chọn **Lưu**. Khi đính kèm tệp, ứng dụng tự lưu những tệp đọc được. Trên web và desktop, nếu một tệp lỗi, **Thử lại** chỉ xử lý các tệp chưa lưu. Nguồn được lưu ngay cả khi chưa lưu tên và cách viết của Twin.
+Vào **Cài đặt → AI Twin → Bộ nhớ**. Trên iOS và Android, đăng nhập vào StartupBot rồi mở AI Twin. Ứng dụng không yêu cầu Face ID hoặc mã PIN riêng khi vào mục này. Người cầm điện thoại đã mở khóa có thể xem nội dung nếu tài khoản vẫn đăng nhập. Chọn nơi lưu. Nhập hoặc dán trực tiếp vào ô ghi chú, rồi chọn **Lưu**. Khi đính kèm tệp, ứng dụng tự lưu những tệp đọc được. Trên web và desktop, nếu một tệp lỗi, **Thử lại** chỉ xử lý các tệp chưa lưu. Nguồn được lưu ngay cả khi chưa lưu tên và cách viết của Twin.
 
 | Nơi lưu | Khi nào ứng dụng dùng nguồn |
 | --- | --- |
@@ -16,13 +16,19 @@ Chọn **Skill** nếu tệp chứa giọng văn hoặc quy trình muốn AI là
 
 ## Đổi thiết bị
 
-1. Mở từng nguồn và chọn **Xuất**. Giữ tệp `.sbmemory.json` ở nơi riêng tư. Ai có tệp cũng có thể đọc nội dung.
-2. Trên máy mới, chọn cùng mục AI Twin, Ken CEO hoặc Cá nhân rồi chọn tệp đã xuất.
-3. Mở nguồn để kiểm tra trước khi xoá dữ liệu trên máy cũ. Thay đổi và xoá nguồn chỉ áp dụng tại nơi thực hiện.
+1. Chọn AI Twin, Ken CEO hoặc Cá nhân. Khi có từ 2 đến 128 nguồn với tổng văn bản tối đa 1 MiB, chọn **Xuất bộ nhớ** kèm số nguồn để lấy cả mục. Với kho lớn hơn hoặc nếu chỉ muốn chuyển một nguồn, chọn **Xuất** cạnh nguồn đó.
+2. Chuyển tệp `.sbmemory.json` bằng AirDrop, USB hoặc nơi lưu mà bạn chọn. Ai có tệp cũng có thể đọc nội dung. Trên máy mới, chọn đúng mục rồi đính kèm tệp. Không cần bật Skill khi nhập lại.
+3. Ứng dụng giữ lại những nguồn đã có, bỏ qua nội dung trùng cùng loại khi nhập gói và từ chối cả gói nếu một mục không hợp lệ. Mở nguồn kiểm tra trước khi xoá dữ liệu trên máy cũ. Việc xoá không lan sang máy khác.
+
+Gói chứa tên, loại, nơi lưu và văn bản của nguồn. Gói không chứa tài khoản, hội thoại, hồ sơ, bản nháp hoặc bài học. Bản xuất bài học `startupbot-twin.json` có định dạng riêng. Bộ nhớ không nhận bản xuất này làm tài liệu. Mỗi gói tối đa 4 MiB sau khi mã hoá JSON.
 
 Đăng xuất trên web, xoá dữ liệu trang web, mất thiết bị hoặc gỡ ứng dụng có thể làm mất dữ liệu. Hãy xuất trước. Bản sao lưu hội thoại và bản xuất bài học không chứa các nguồn này. Khi xoá hồ sơ Twin, các nguồn của Twin trên máy cũng bị xoá. Nguồn Ken và Cá nhân được giữ lại. Nếu việc xoá bị gián đoạn, ứng dụng ngừng tra cứu các nguồn Twin đó. Trong mục Bộ nhớ, xuất những nguồn muốn giữ rồi xác nhận xoá nốt. Trình duyệt, hồ sơ ứng dụng và thiết bị khác nhau có kho riêng. Cùng tài khoản không tự chuyển tệp.
 
 ## Quyền riêng tư và chi phí
+
+Trên desktop, hồ sơ AI Twin và các bài học đã duyệt thuộc không gian làm việc. Người dùng khác mở cùng không gian làm việc trên máy có thể thấy chúng, kể cả khi đã đổi tài khoản cá nhân. Tài liệu đính kèm được tách theo tài khoản và không gian làm việc. Nếu dùng chung máy, hãy dùng không gian làm việc riêng cho nội dung cá nhân.
+
+Tệp `.sbmemory.json` chuyển một hoặc nhiều nguồn, không chuyển hồ sơ, bài học hay quyền truy cập. Nếu hồ sơ thay đổi trong cửa sổ khác và ứng dụng báo xung đột khi xoá, hãy tải lại để xem phiên bản mới trước khi quyết định xoá. Nếu ứng dụng chưa xác nhận được kết quả xoá, nguồn vẫn bị khoá cho đến khi bạn xử lý trong mục Bộ nhớ.
 
 Nguồn nằm trong IndexedDB của trình duyệt hoặc ứng dụng desktop, hoặc SQLite theo tài khoản trên điện thoại. Ứng dụng không tải thư viện lên dịch vụ lưu trữ. Đây là tra cứu khi cần dùng. Không có bước huấn luyện lại mô hình.
 
@@ -37,4 +43,5 @@ Free có tối đa **2 GB** (2.000.000.000 byte) văn bản đã lưu cho mỗi 
 - [shared/account-memory.ts](../shared/account-memory.ts) chứa `memoryPlans` và `memoryEntitlements`. Các mức thử nghiệm theo MB thập phân là Free 2.000, AI 5.000, AI Plus 10.000, Pro 20.000. Mức cơ bản cao nhất còn hạn được áp dụng. Gói `storage` cộng thêm số MB đã cấp. `until` là thời gian hết hạn theo mili giây Unix. Khi giảm hạn mức, giữ nguyên dữ liệu và chặn việc thêm nguồn vượt trần.
 - Cloud có hạn mức riêng. Cờ `cloudEnabled` mặc định tắt. Ngay cả khi có quyền `cloud`, dung lượng từ xa vẫn bằng 0 khi cờ tắt. Mức mẫu của quyền này khi bật là 50.000 MB và có thể thay đổi theo từng gói. Không có nút bán hàng, thu tiền, kho từ xa hay tác vụ đồng bộ đang chạy.
 - Hai ứng dụng di động hiện dùng mức Free trong [DeviceMemory.swift](../ios/Sources/CompanionCore/DeviceMemory.swift) và [DeviceSource.kt](../android/core/src/main/kotlin/com/openmausbot/companion/core/DeviceSource.kt). Khi đổi mức Free, cập nhật các hằng số và nhãn dung lượng trên điện thoại cùng lúc.
-- Trước khi bán, kết nối quyền đã xác minh từ dịch vụ thanh toán cho từng nền tảng. Với Cloud, bổ sung kho dữ liệu, kiểm soát quyền và hạn mức trên máy chủ, quy trình xoá, xử lý xung đột và lựa chọn đồng bộ của người dùng. Chỉ đổi cờ chưa đủ để vận hành dịch vụ.
+- [Bộ xử lý đồng bộ Cloud](../server/memory-cloud.ts) hiện chỉ chạy trong kiểm thử với SQLite. Khi triển khai, dịch vụ tài khoản phải cung cấp danh tính đã xác minh, lựa chọn tham gia và quyền còn hạn từ gói mua hoặc quà tặng. Mỗi mục có phiên bản riêng, dùng chung hạn mức tài khoản. Thay đổi cũ bị từ chối. Máy nhận lấy các thay đổi kể cả dấu xoá, giải quyết khác biệt rồi mới đẩy tiếp. Khi xóa cả kho, mã phiên của kho cũng bị xóa. Máy phải đọc lại mã phiên trước khi gửi. Nếu mã đã đổi, bỏ hàng đợi cũ và chỉ gửi lại dữ liệu khi người dùng chọn.
+- Trước khi bán, cần nối dịch vụ cấp quyền và lưu trữ thực tế, cơ chế xoá tài khoản và dọn dấu xoá, giao diện bật tắt và trình đồng bộ trên từng ứng dụng. Chỉ đổi cờ chưa đủ để vận hành dịch vụ.

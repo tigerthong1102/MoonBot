@@ -1,12 +1,37 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { forPrivateTurn, memoryOwner } from "./local-memory";
+import { deleteWithTwinSources, forPrivateTurn, memoryOwner } from "./local-memory";
 import { notifyReferencePermissionChange, watchReferencePermission } from "./browser-reference-permission";
 
 const session = vi.hoisted(() => vi.fn());
 vi.mock("./relay-server", () => ({serverFetch:session}));
 vi.mock("./companion-bridge", () => ({pageIsThisComputer:()=>true}));
 afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
+
+it("leaves local sources available when the Twin confirmation is stale", async () => {
+  session.mockImplementation(async () => Response.json({kind:"loopback",environmentId:"workspace"}));
+  const open = vi.fn();
+  vi.stubGlobal("indexedDB", {open});
+  const remove = vi.fn();
+  const conflict = new Error("twin_changed");
+  await expect(deleteWithTwinSources("device/workspace", remove, async () => { throw conflict; }))
+    .rejects.toBe(conflict);
+  expect(open).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it("rechecks the owner after reading the Twin revision before opening storage", async () => {
+  let account = "a";
+  session.mockImplementation(async () => Response.json({kind:"loopback",environmentId:"workspace"}));
+  vi.stubGlobal("ogb", {personalAccount:{localOwner:async () => account}});
+  const open = vi.fn();
+  vi.stubGlobal("indexedDB", {open});
+  const remove = vi.fn();
+  await expect(deleteWithTwinSources("a/workspace", remove, async () => { account = "b"; }))
+    .rejects.toThrow("changed");
+  expect(open).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+});
 
 it("checks server permission after another tab saves and ignores late reads after focus or unmount", async () => {
   const changes = new EventTarget();

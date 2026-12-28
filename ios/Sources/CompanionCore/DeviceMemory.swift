@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 import CryptoKit
 
-public struct DeviceSource: Codable, Sendable, Equatable {
+public struct DeviceSource: Codable, Sendable, Hashable {
     public let format, scope, name, kind, text: String
     public init(scope: String, name: String, kind: String, text: String) {
         self.format = "startupbot-memory-v1"
@@ -18,6 +18,30 @@ public struct DeviceSourceInfo: Identifiable, Sendable {
     public let id: Int64
     public let name, kind, scope: String
     public let bytes: Int
+}
+
+public struct DeviceSourceBundle: Codable, Sendable {
+    public static let version = "startupbot-memory-bundle-v1"
+    public static let maxCount = 128
+    public static let maxExportText = 1024 * 1024
+    public let format, scope: String
+    public let sources: [DeviceSource]
+
+    public init(scope: String, sources: [DeviceSource]) {
+        self.format = Self.version
+        self.scope = scope
+        self.sources = sources
+    }
+
+    public func encoded() throws -> Data {
+        guard (1...Self.maxCount).contains(sources.count), sources.allSatisfy({ $0.scope == scope }),
+              sources.reduce(0, { $0 + $1.text.utf8.count }) <= PhoneTwinDocument.maxFile else {
+            throw DeviceMemoryError.invalid
+        }
+        let data = try JSONEncoder().encode(self)
+        guard data.count <= PhoneTwinDocument.maxFile else { throw DeviceMemoryError.full }
+        return data
+    }
 }
 
 public enum DeviceMemoryError: Error { case invalid, full, duplicate, storage }
@@ -82,10 +106,49 @@ extension PhoneTwinChat {
         }
     }
 
+    // Jobs keep their own SQLite connection. No UI-owned connection crosses actors.
+    public func transferWorker() throws -> DeviceMemoryWorker {
+        guard let file = sqlite3_db_filename(db,"main"), file.pointee != 0 else { throw DeviceMemoryError.storage }
+        return DeviceMemoryWorker(path:String(cString:file))
+    }
+
+    public func deviceBundle(scope: String) throws -> DeviceSourceBundle {
+        let items = try deviceSources(scope,limit:DeviceSourceBundle.maxCount + 1)
+        guard (1...DeviceSourceBundle.maxCount).contains(items.count),
+              items.reduce(0, { $0 + $1.bytes }) <= PhoneTwinDocument.maxFile else { throw DeviceMemoryError.full }
+        return DeviceSourceBundle(scope:scope,sources:try items.reversed().map { try deviceSource($0) })
+    }
+
     public func saveDeviceSource(_ input: DeviceSource, scope: String) throws {
+        try writeDeviceSources([input],scope:scope,merging:false)
+    }
+
+    public func mergeDeviceBundle(_ bundle: DeviceSourceBundle, scope: String) throws {
+        guard bundle.format == DeviceSourceBundle.version, bundle.scope == scope,
+              (1...DeviceSourceBundle.maxCount).contains(bundle.sources.count),
+              bundle.sources.reduce(0, { $0 + $1.text.utf8.count }) <= PhoneTwinDocument.maxFile else {
+            throw DeviceMemoryError.invalid
+        }
+        try writeDeviceSources(bundle.sources,scope:scope,merging:true)
+    }
+
+    private func writeDeviceSources(_ sources: [DeviceSource], scope: String, merging: Bool) throws {
+        guard sqlite3_exec(db,"BEGIN IMMEDIATE",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+        do {
+            for source in sources {
+                try Task.checkCancellation()
+                try insertDeviceSource(source,scope:scope,merging:merging)
+            }
+            try Task.checkCancellation()
+            guard sqlite3_exec(db,"COMMIT",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+        } catch { sqlite3_exec(db,"ROLLBACK",nil,nil,nil); throw error }
+    }
+
+    private func insertDeviceSource(_ input: DeviceSource, scope: String, merging: Bool) throws {
         guard input.format == "startupbot-memory-v1", input.scope == scope,
               ["twin","personal","ken"].contains(scope), ["skill","document","text"].contains(input.kind),
-              !input.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, input.name.utf16.count <= 180, input.name.rangeOfCharacter(from: CharacterSet(charactersIn:"/\\").union(.controlCharacters)) == nil,
+              !input.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, input.name.utf16.count <= 180,
+              !input.name.unicodeScalars.contains(where: { (0x202a...0x202e).contains($0.value) || (0x2066...0x2069).contains($0.value) }), input.name.rangeOfCharacter(from: CharacterSet(charactersIn:"/\\").union(.controlCharacters)) == nil,
               !input.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, !input.text.unicodeScalars.contains(where: {
                   $0.properties.generalCategory == .control && ![9,10,12,13].contains($0.value)
               }),
@@ -93,51 +156,52 @@ extension PhoneTwinChat {
         if scope == "twin", try profile().paused { throw DeviceMemoryError.invalid }
         if PhoneTwinSensitive.blocks(input.name) || PhoneTwinSensitive.blocks(input.text) { throw PhoneTwinContentError.sensitive }
         let hash = Data(SHA256.hash(data:Data(input.text.utf8))).base64EncodedString()
-        guard sqlite3_exec(db,"BEGIN IMMEDIATE",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
-        do {
-            guard try deviceUsage()+input.text.utf8.count <= Self.localAllowance else { throw DeviceMemoryError.full }
-            try statement("INSERT OR IGNORE INTO device_sources(scope,name,kind,size,hash) VALUES(?,?,?,?,?)") { q in
-                try bind(scope,to:q,at:1)
-                try bind(input.name,to:q,at:2)
-                try bind(input.kind,to:q,at:3)
-                sqlite3_bind_int64(q,4,Int64(input.text.utf8.count))
-                try bind(hash,to:q,at:5)
+        try statement("INSERT OR IGNORE INTO device_sources(scope,name,kind,size,hash) VALUES(?,?,?,?,?)") { q in
+            try bind(scope,to:q,at:1)
+            try bind(input.name,to:q,at:2)
+            try bind(input.kind,to:q,at:3)
+            sqlite3_bind_int64(q,4,Int64(input.text.utf8.count))
+            try bind(hash,to:q,at:5)
+            _ = try step(q)
+
+        }
+        if sqlite3_changes(db) == 0 {
+            if merging { return }
+            throw DeviceMemoryError.duplicate
+        }
+        guard try deviceUsage() <= Self.localAllowance else { throw DeviceMemoryError.full }
+        let source = sqlite3_last_insert_rowid(db)
+        var part: Int64 = 0
+        var chunk = ""
+        func append() throws {
+            try Task.checkCancellation()
+            try statement("INSERT INTO device_parts(source,part) VALUES(?,?)") { q in
+                sqlite3_bind_int64(q,1,source)
+                sqlite3_bind_int64(q,2,part)
                 _ = try step(q)
-                if sqlite3_changes(db) == 0 { throw DeviceMemoryError.duplicate }
             }
-            let source = sqlite3_last_insert_rowid(db)
-            var part: Int64 = 0
-            var chunk = ""
-            func append() throws {
-                try statement("INSERT INTO device_parts(source,part) VALUES(?,?)") { q in
-                    sqlite3_bind_int64(q,1,source)
-                    sqlite3_bind_int64(q,2,part)
-                    _ = try step(q)
-                }
-                let row = sqlite3_last_insert_rowid(db)
-                try statement("INSERT INTO device_text(docid,body) VALUES(?,?)") { q in
+            let row = sqlite3_last_insert_rowid(db)
+            try statement("INSERT INTO device_text(docid,body) VALUES(?,?)") { q in
+                sqlite3_bind_int64(q,1,row)
+                try bind(chunk,to:q,at:2)
+                _ = try step(q)
+            }
+            if chunk.utf8.contains(where: { $0 >= 128 }) {
+                try statement("INSERT INTO device_terms(docid,terms) VALUES(?,?)") { q in
                     sqlite3_bind_int64(q,1,row)
-                    try bind(chunk,to:q,at:2)
+                    try bind(Self.lookupTerms(chunk).joined(separator:" "),to:q,at:2)
                     _ = try step(q)
                 }
-                if chunk.utf8.contains(where: { $0 >= 128 }) {
-                    try statement("INSERT INTO device_terms(docid,terms) VALUES(?,?)") { q in
-                        sqlite3_bind_int64(q,1,row)
-                        try bind(Self.lookupTerms(chunk).joined(separator:" "),to:q,at:2)
-                        _ = try step(q)
-                    }
-                }
-                part += 1
-                chunk = ""
             }
-            for scalar in input.text.unicodeScalars {
-                if chunk.utf8.count+scalar.utf8.count>1200 { try append() }
-                chunk.unicodeScalars.append(scalar)
-                if scalar.properties.isWhitespace && chunk.utf8.count>960 { try append() }
-            }
-            if !chunk.isEmpty { try append() }
-            guard sqlite3_exec(db,"COMMIT",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
-        } catch { sqlite3_exec(db,"ROLLBACK",nil,nil,nil); throw error }
+            part += 1
+            chunk = ""
+        }
+        for scalar in input.text.unicodeScalars {
+            if chunk.utf8.count+scalar.utf8.count>1200 { try append() }
+            chunk.unicodeScalars.append(scalar)
+            if scalar.properties.isWhitespace && chunk.utf8.count>960 { try append() }
+        }
+        if !chunk.isEmpty { try append() }
     }
 
     public func deviceSource(_ item: DeviceSourceInfo) throws -> DeviceSource {
@@ -164,31 +228,62 @@ extension PhoneTwinChat {
             .sorted { $0.count>$1.count }.prefix(12).map { "\""+String($0.prefix(48))+"\"" }
         let query = "SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         var found = [DeviceSource]()
-        func collect(_ condition: String, _ match: String? = nil) throws {
+        var scores = [DeviceSource:Set<String>]()
+        var order = [DeviceSource]()
+        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false) throws {
+            let hit = (match ?? "").decomposedStringWithCompatibilityMapping.lowercased()
+                .replacingOccurrences(of:#"\p{M}"#,with:"",options:.regularExpression).replacingOccurrences(of:"đ",with:"d")
             try statement(query+condition) { q in
                 try bind(scope,to:q,at:1)
                 try bind(scope=="ken" ? "personal" : scope,to:q,at:2)
                 if let match { try bind(match,to:q,at:3) }
+                var seen = Set<DeviceSource>()
                 while found.count<4, try step(q) {
                     let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:text(q,3) ?? "")
-                    if !found.contains(row) && !PhoneTwinSensitive.blocks(row.text) { found.append(row) }
+                    guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
+                    if ranked {
+                        if scores[row] == nil { order.append(row) }
+                        scores[row,default:[]].insert(hit)
+                    } else { found.append(row) }
                 }
             }
         }
         let guidance = scope != "twin" || drafting
         if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
         if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joined(separator:" AND ")) }
-        for word in words where found.count < 4 {
-            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+        var searched = Set<String>()
+        for word in words where found.count < 4 && searched.insert(word.lowercased()).inserted {
+            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word,ranked:true)
         }
         if found.count < 4 {
             for term in Self.lookupTerms(String(question.prefix(2048))).sorted(by: { $0.count > $1.count }).prefix(12) {
-                if found.count >= 4 { break }
-                try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\""+term+"\"")
+                let folded = "\""+term+"\""
+                if searched.insert(folded).inserted { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",folded,ranked:true) }
+                try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\""+term+"\"",ranked:true)
             }
         }
+        found.append(contentsOf:order.sorted { scores[$0,default:[]].count > scores[$1,default:[]].count }.prefix(4-found.count))
         if guidance { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4") }
         return found
+    }
+}
+
+public actor DeviceMemoryWorker {
+    private let path: String
+    fileprivate init(path: String) { self.path = path }
+
+    public func export(scope: String, ids: [Int64]) throws -> Data {
+        try Task.checkCancellation()
+        let chat = try PhoneTwinChat(path:path)
+        guard try chat.deviceSources(scope,limit:DeviceSourceBundle.maxCount+1).map({ $0.id }) == ids else {
+            throw DeviceMemoryError.invalid
+        }
+        return try chat.deviceBundle(scope:scope).encoded()
+    }
+
+    public func store(_ bundle: DeviceSourceBundle, scope: String) throws {
+        try Task.checkCancellation()
+        try PhoneTwinChat(path:path).mergeDeviceBundle(bundle,scope:scope)
     }
 }
 

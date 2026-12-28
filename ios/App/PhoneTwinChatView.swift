@@ -1,5 +1,4 @@
 import CompanionCore
-import LocalAuthentication
 import SwiftUI
 
 struct PhoneTwinChatView: View {
@@ -21,15 +20,15 @@ struct PhoneTwinChatView: View {
 private struct ScopedPhoneTwinChatView: View {
     let scope: PhoneTwinScope
     @EnvironmentObject private var session: Session
-    private var canAccess: Bool { session.phoneTwinScope == scope && phase != .background }
+    private var canAccess: Bool { presented && session.phoneTwinScope == scope && phase != .background }
     @State private var legacyData = false
     @State private var store: PhoneTwinChat?
     @State private var entries = [PhoneTwinEntry]()
     @State private var cursors = [Int64]()
     @State private var hasOlder = false
-    @State private var authContext: LAContext?
-    @State private var unlockFailed = false
+    @State private var presented = false
     @State private var draft = ""
+    @State private var memoryInput = DeviceMemoryInput()
     @State private var replyTo: Int64?
     @State private var prompt: String?
     @State private var paused = false
@@ -39,24 +38,27 @@ private struct ScopedPhoneTwinChatView: View {
 
     var body: some View {
         Form {
-            Text("This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.", tableName: "PhoneTwin")
             if sensitive { Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin") }
             if failed { Text("Could not read or save this chat.", tableName: "PhoneTwin") }
-            if store == nil {
-                Button { Task { await unlock() } } label: { Text("Unlock chat", tableName: "PhoneTwin") }
-                    .disabled(authContext != nil)
-                if unlockFailed { Text("Unlock with your phone credentials to continue.", tableName: "PhoneTwin") }
+            if store == nil && failed && canAccess {
+                Button { openStore() } label: { Text("Retry", tableName: "PhoneTwin") }
             } else if let store, canAccess {
                 if legacyData {
                     Text("Older lessons on this phone were not assigned to an account and have not been imported.", tableName: "PhoneTwinAccount")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                PhoneTwinProfileView(store: store, canAccess: { canAccess }, changed: { load(cursors) }, deleted: {
-                    draft = ""; replyTo = nil; prompt = nil; self.store = nil; entries = []; cursors = []
+                PhoneTwinProfileView(store: store, canAccess: { canAccess && self.store === store }, changed: { load(cursors) }, deleted: {
+                    guard self.store === store else { return }
+                    closeStore(saveDraft: false)
+                    openStore()
                 })
+                .id("profile-\(ObjectIdentifier(store))")
                 if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
-                DeviceMemoryView(store: store, owner: scope, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
-                PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess }) { load(cursors) }
+                DeviceMemoryView(store: store, owner: scope, paused: paused, input: $memoryInput, canAccess: { canAccess && self.store === store }) { load(cursors) }
+                    .id("memory-\(ObjectIdentifier(store))")
+                PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
+                    .id("import-\(ObjectIdentifier(store))")
+                Text("This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.", tableName: "PhoneTwin")
                 if hasOlder, let first = entries.first {
                     Button { load(cursors + [first.id]) } label: { Text("Older messages", tableName: "PhoneTwin") }
                 }
@@ -108,29 +110,22 @@ private struct ScopedPhoneTwinChatView: View {
         }
         .opacity(phase == .active ? 1 : 0)
         .privacySensitive()
-        .onAppear { ProductAnalytics.log(.localTwin) }
-        .onChange(of: phase) { _, next in if next == .background { lock() } }
-        .onChange(of: session.phoneTwinScope) { _, next in if next != scope { lock() } }
-        .onDisappear { lock() }
+        .onAppear {
+            presented = true
+            ProductAnalytics.log(.localTwin)
+            openStore()
+        }
+        .onChange(of: phase) { _, next in
+            if next == .background { closeStore() }
+            if next == .active { openStore() }
+        }
+        .onChange(of: session.phoneTwinScope) { _, next in if next != scope { closeStore() } }
+        .onDisappear { presented = false; closeStore() }
     }
 
-    @MainActor private func unlock() async {
-        guard canAccess else { return }
-        let context = LAContext()
-        authContext = context
-        defer { if authContext === context { authContext = nil } }
+    @MainActor private func openStore() {
+        guard canAccess, phase == .active, store == nil else { return }
         do {
-            let reason = AppLanguage.message(LocalizedStringResource("Unlock chat", table: "PhoneTwin"))
-            let allowed = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-            guard authContext === context, canAccess else { return }
-            unlockFailed = !allowed
-            guard allowed else { return }
-        } catch {
-            if authContext === context { unlockFailed = true }
-            return
-        }
-        do {
-            guard canAccess else { return }
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let opened = try PhoneTwinChat(path: scope.owner.database(in: support).path)
             legacyData = PhoneTwinOwner.hasUnassignedLegacyData(in: support)
@@ -158,14 +153,16 @@ private struct ScopedPhoneTwinChatView: View {
         catch { failed = true }
     }
 
-    private func lock() {
-        authContext?.invalidate()
-        authContext = nil
-        if session.phoneTwinScope == scope {
+    private func closeStore(saveDraft: Bool = true) {
+        failed = false
+        if !saveDraft || !presented || session.phoneTwinScope != scope { memoryInput = DeviceMemoryInput() }
+        if saveDraft && session.phoneTwinScope == scope {
             do { try store?.saveDraft(draft, parent: replyTo) } catch { failed = true }
         }
         store = nil
         legacyData = false
+        paused = false
+        hasOlder = false
         sensitive = false
         entries = []
         cursors = []

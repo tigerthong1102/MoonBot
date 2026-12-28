@@ -16685,5 +16685,7 @@
   "localMemory.skillHint": "Choose {skill} for writing guidelines or a workflow. SKILL.md is recognized automatically.",
   "localMemory.note": "Note {date}",
   "localMemory.disabled": "Your privacy settings prevent use of local sources.",
+  "localMemory.unavailable": "Local storage is unavailable. Allow storage on this device and try again before deleting AI Twin.",
+  "localMemory.workspace": "The profile and approved lessons belong to this workspace. Switching personal accounts keeps them visible. Files, notes and Skills are separate for each account.",
   "localMemory.signOut": "Signing out can clear this browser’s local memory. To keep your documents, cancel and export each source from {twin} → {memory} first."
 }

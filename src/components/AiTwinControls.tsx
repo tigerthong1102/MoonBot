@@ -83,6 +83,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
       }));
       setScopes(null);
     } catch (problem) {
+      if (problem instanceof ApiError && problem.body?.error === "twin_review_declined") return;
       setError(true);
       if (problem instanceof ApiError && problem.status === 409) refresh();
     } finally {

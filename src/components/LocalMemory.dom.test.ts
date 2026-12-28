@@ -5,15 +5,18 @@ import { afterEach, expect, it, vi } from "vitest";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { LocalMemory, type MemoryNote } from "./LocalMemory";
 import { BrowserTwin } from "./BrowserTwin";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
+import { deleteWithTwinSources, listMemory, MemoryUnavailable } from "@/lib/local-memory";
 import { watchReferencePermission } from "@/lib/browser-reference-permission";
 
 const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
 vi.mock("@/lib/browser-reference-permission", () => ({ watchReferencePermission: vi.fn() }));
 vi.mock("@/lib/local-memory", () => ({
+  MemoryUnavailable: class extends Error {},
+  deleteWithTwinSources: vi.fn(),
   memoryOwner: async () => "test-owner",
-  listMemory: async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9 }),
+  listMemory: vi.fn(async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9 })),
   addMemory: add, removeMemory: remove,
 }));
 vi.mock("@/lib/browser-chat-files", () => ({ readMemoryText: async (file:File) => file.name }));
@@ -33,6 +36,79 @@ async function withMemory(check: (host:HTMLElement, editing:ReturnType<typeof vi
   }
 }
 const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("button")].find(element => element.textContent === label)!;
+
+it("explains unavailable storage outside the collapsed panel and lets the owner retry", async () => {
+  vi.mocked(listMemory).mockRejectedValueOnce(new DOMException("Storage blocked", "SecurityError"));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(LocalMemory, {})));
+    const warning = host.querySelector('[role="alert"]')!;
+    expect(warning.textContent).toContain(t("localMemory.unavailable"));
+    expect(warning.closest("details")).toBeNull();
+    await act(async () => button(host, t("common.tryAgain")).click());
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector("details progress")).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it("keeps one storage alert after a refused delete and clears it on retry", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  vi.mocked(api).mockResolvedValueOnce({
+    version:"v1", temporary:false, selection:{instanceId:"example",model:"model"},
+    twin:{name:"Twin",style:"",paused:false,lessons:[]},
+  });
+  vi.mocked(listMemory).mockRejectedValueOnce(new Error("blocked")).mockRejectedValueOnce(new Error("blocked"));
+  vi.mocked(deleteWithTwinSources).mockRejectedValueOnce(new MemoryUnavailable());
+  try {
+    await act(async () => root.render(createElement(BrowserTwin)));
+    await act(async () => button(host,t("settings.aiTwin.delete")).click());
+    await act(async () => button(host,t("settings.aiTwin.delete")).click());
+    expect(host.textContent!.split(t("localMemory.unavailable"))).toHaveLength(2);
+    await act(async () => button(host,t("common.tryAgain")).click());
+    expect(host.textContent).not.toContain(t("localMemory.unavailable"));
+    expect(host.querySelector("details progress")).not.toBeNull();
+    expect(api).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it.each(["deleted","paused"])("keeps an unsaved lesson recoverable when another tab %s the Twin", async change => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const twin = {name:"Twin",style:"",paused:false,lessons:[]};
+  const view = {version:"v1",temporary:false,selection:{instanceId:"example",model:"model"},twin};
+  vi.mocked(api).mockResolvedValueOnce(view)
+    .mockRejectedValueOnce(new ApiError("twin_changed",409,{error:"twin_changed"}))
+    .mockResolvedValueOnce({...view,version:"v2",twin:change==="deleted"?null:{...twin,paused:true}});
+  try {
+    await act(async () => root.render(createElement(BrowserTwin)));
+    const question = host.querySelector<HTMLInputElement>("input[name=question]")!;
+    const form = question.form!;
+    await act(async () => {
+      question.value = "What day?";
+      form.querySelector<HTMLTextAreaElement>("textarea[name=answer]")!.value = "Monday";
+      question.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async () => { form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})); });
+    expect(host.textContent).toContain(t("settings.aiTwin.conflict"));
+    expect(button(host,t("planUsage.refresh")).disabled).toBe(true);
+    expect(question.value).toBe("What day?");
+    await act(async () => button(form,t("common.cancel")).click());
+    await act(async () => button(host,t("planUsage.refresh")).click());
+    expect(button(host,t(change==="deleted"?"settings.aiTwin.create":"settings.aiTwin.resume")).disabled).toBe(false);
+    expect(api).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 it.each([true, false])("keeps the sharing notice current in the profile form (existing: %s)", async existing => {
   const host = document.body.appendChild(document.createElement("div"));
@@ -125,7 +201,7 @@ it("localizes labels and privacy copy, keeps Skill unchanged and offers direct p
   await withMemory(async (host,editing) => {
     expect(host.textContent).toContain("Mémoire");
     expect(host.textContent).toContain(t("localMemory.twinSharing"));
-    expect(button(host, "+ Skill")).toBeDefined();
+    expect(host.querySelector('input[type="checkbox"]')?.parentElement?.textContent).toContain("Skill · SKILL.md");
     expect(button(host, "Coller du texte")).toBeUndefined();
     expect(button(host,t("common.save"))).toBeUndefined();
     const ken=button(host,"Ken CEO");
@@ -171,7 +247,8 @@ it("focuses Cancel on destructive actions and links each preview to its disclosu
 
 it("saves valid files after an error and only retries failed files as the chosen kind", async () => {
   await withMemory(async host=>{
-    const input=host.querySelectorAll("input")[1]!;
+    const input=host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async ()=>host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     add.mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("read"));
     Object.defineProperty(input,"files",{value:["a","b","c"].map(name=>new File([name],name+".md"))});
     await act(async ()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
@@ -180,5 +257,16 @@ it("saves valid files after an error and only retries failed files as the chosen
     expect(add.mock.calls.map(args=>args[1].name)).toEqual(["a.md","b.md","c.md","b.md"]);
     expect(add.mock.calls.every(args=>args[1].kind==="skill")).toBe(true);
     expect(host.querySelector("[role=alert]")).toBeNull();
+  });
+});
+
+it("rejects a lesson backup as a memory document",async()=>{
+  await withMemory(async host=>{
+    const upload=host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const data=JSON.stringify({version:1,name:"Test",lessons:[{question:"Hello",answer:"Private"}]});
+    Object.defineProperty(upload,"files",{value:[new File([data],"startupbot-twin.json",{type:"application/json"})]});
+    await act(async ()=>{ upload.dispatchEvent(new Event("change",{bubbles:true})); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(t("chat.file.unsupported"));
+    expect(add).not.toHaveBeenCalled();
   });
 });

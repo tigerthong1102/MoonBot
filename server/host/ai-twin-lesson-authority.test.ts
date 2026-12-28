@@ -16,6 +16,16 @@ import { hostTimeout } from "../testing/host-timeout.ts";
 import * as evidenceBatches from "./ai-twin-evidence-checkpoints.ts";
 import * as savedConflicts from "./ai-twin-saved-conflicts.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
+import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
+import { canExpandTwinLookup } from "../routes/ai-twin.ts";
+
+it("skips translation when an additional provider match cannot fit or is not permitted", () => {
+  const ids = Array.from({length:8}, (_,i)=>String(i));
+  const unseen = {id:"other",allowProvider:true};
+  expect(canExpandTwinLookup(ids,[unseen])).toBe(false);
+  expect(canExpandTwinLookup(ids.slice(1),[unseen])).toBe(true);
+  expect(canExpandTwinLookup(["other"],[unseen,{id:"private",allowProvider:false}])).toBe(false);
+});
 
 function appendBotHistory(store: Store, thread: string, count: number) {
   const at = Date.now();
@@ -69,9 +79,9 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing fixture port");
   const origin = `http://127.0.0.1:${address.port}`;
-  async function call(path = "", body?: object, method = body ? "POST" : "GET") {
+  async function call(path = "", body?: object, method = body ? "POST" : "GET", headers: Record<string, string> = {}) {
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json", ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...headers, ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null; verification?: TwinLookupVerification } };
   }
@@ -698,6 +708,17 @@ it.each(["question", "answer", "hold", "clear"])("discards an approved derivativ
   expect((await f.call()).data.lessons).toEqual([]);
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
   expect(readFileSync(join(f.dir, "ai-twin/profile.json"), "utf8")).not.toContain(f.approved.answer);
+});
+
+it("returns a semantic miss without sending a translation when the only permitted lesson was checked", async () => {
+  const f = await fixture();
+  const view = (await f.call("/lessons",f.approved)).data;
+  f.writer.mockResolvedValue("NONE");
+  const result = await f.call("/lookup",{
+    ...f.version(), useProvider:true, key:view.preview!.key, question:"How often do we inspect units?",
+  });
+  expect(result).toMatchObject({status:200,data:{lesson:null}});
+  expect(f.writer).toHaveBeenCalledTimes(1);
 });
 
 it.each(["semantic", "draft", "phone"])("rechecks the source after the first provider call for %s", async mode => {
@@ -1524,7 +1545,15 @@ it("offers to forget only the lesson with a structurally unsupported source duri
     const text = `Q: ${question}\nA: ${answer}`, sendId = randomUUID();
     await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
       async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
-    const offered = (await f.call("/learning")).data.examples.find(example => example.question === question)!;
+    // Discovery is resumable. Do not assume that the first page has
+    // proved the new desktop source yet, especially on a busy host.
+    let discovery = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    for (let i=0; i<40 && discovery.personalDiscovery==="scanning"; i++) {
+      discovery = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    }
+    expect(discovery.personalDiscovery).not.toBe("scanning");
+    const offered = discovery.examples.find(example => example.question === question);
+    if (!offered) throw new Error("Completed discovery omitted the approved desktop example");
     const saved = await f.call("/lessons", { ...f.version(), question, answer, saveAsLesson: true,
       example: { thread, message: offered.message, digest: offered.digest } });
     expect(saved.status).toBe(200);
@@ -1700,6 +1729,36 @@ it("allows the live Personal Cloud owner to edit and rejects a revoked session",
     expect(f.version().revision).toBe(revision);
     expect(f.review).not.toHaveBeenCalled();
   } finally { remove(); }
+});
+
+it("accepts owner settings in the local app without asking again and keeps separate sharing decisions", async () => {
+  const modulePath = "../../electron/twin-inbox-authority.mjs";
+  const { startInboxAuthority, twinSettingsProof } = await import(modulePath);
+  const proc = { postMessage: desktopInboxAuthority.receive };
+  startInboxAuthority(proc);
+  const f = await fixture();
+  f.review.mockResolvedValue(false);
+  function form(path = "", body?: object, method = body ? "POST" : "GET") {
+    const bytes = body ? [{ bytes: Buffer.from(JSON.stringify(body)) }] : undefined;
+    return f.call(path, body, method, twinSettingsProof(proc, AI_TWIN_PATH + path, method, bytes));
+  }
+  expect((await form()).data.twin?.name).toBe("Fixture");
+  expect((await form("/learning")).status).toBe(200);
+  expect((await form("", { ...f.version(), name: "My Twin", style: "Short replies", paused: false }, "PATCH")).status).toBe(200);
+  const question = "When do we open?";
+  expect((await form("/lessons", { ...f.version(), question, answer: "At nine.", saveAsLesson: true })).status).toBe(200);
+  expect((await form("/lookup", { ...f.version(), question })).data.lesson?.answer).toBe("At nine.");
+  expect(f.review).not.toHaveBeenCalled();
+  const version = f.version();
+  const key = (await form()).data.preview!.key;
+  for (const result of [
+    await form("/phone", { ...version, enabled: true }, "PATCH"),
+    await form("/lessons", { ...version, saveAsLesson: true, allowProvider: true, question: "Close?", answer: "Later" }),
+    await form("/preview", { ...version, key, question, useProvider: true }),
+    await f.call("/lookup", { ...version, question }),
+  ]) expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
+  expect(f.writer).not.toHaveBeenCalled();
+  expect(f.version()).toEqual(version);
 });
 
 it("requires independent review for exact lookups", async () => {

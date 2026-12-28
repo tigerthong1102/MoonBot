@@ -53,6 +53,11 @@ test("Only explicit draft uses the named model and style. A pause invalidates pe
     return "Sample only";
   };
   assert.equal((await twin({...draft,model:"other"},generate)).status,409);
+  const wrong = [{scope:"ken",kind:"text",name:"Note",text:"Private"}];
+  assert.equal((await twin({...draft,localMemory:wrong},generate)).status,400);
+  const oversize = Array(5).fill({scope:"twin",kind:"text",name:"語".repeat(180),text:'"'.repeat(960)});
+  assert.equal((await twin({...draft,localMemory:oversize},generate)).status,400);
+  assert.equal(calls,0);
   assert.equal((await twin({...draft,sample:"Password: test123"},generate)).status,422);
   assert.equal((await twin(draft,generate)).draft,"Sample only");
   const pending=await twin(draft,async()=>{
@@ -76,4 +81,19 @@ test("Spending keeps priced zero, unknown and measured replies distinct",async t
   assert.equal(row.messages,3);
   assert.equal(row.nanos,45000);
   assert.equal(row.input,30);
+});
+
+test("Twin preview counts provider usage without creating a chat message",async t=>{
+  const {send,twin,create,db}=fixture(t);
+  const {version}=await create();
+  const prev={action:"preview",version,provider:"openai",model:"gpt-5.4-mini",sample:"Private sample"};
+  assert.equal((await twin(prev,async()=>null)).status,502);
+  await twin(prev,async(i,m,s,report)=>{report({input:20,output:8,nanos:0});return "Private result";});
+  const stats=async q=>(await (await send("web/usage"+q)).json()).rows;
+  const [row]=await stats("");
+  assert.deepEqual([row.messages,row.measured,row.input,row.output,row.priced,row.nanos],[1,1,20,8,1,0]);
+  const bot=(await (await send("bots")).json()).bots[0];
+  assert.deepEqual(await stats("?bot="+bot.id),[]);
+  assert.deepEqual(await stats("?until=1"),[]);
+  assert.doesNotMatch(JSON.stringify(db.read()),/Private sample|Private result/);
 });

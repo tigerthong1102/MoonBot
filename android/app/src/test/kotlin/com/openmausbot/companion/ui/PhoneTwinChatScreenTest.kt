@@ -1,6 +1,5 @@
 package com.openmausbot.companion.ui
 
-import android.app.Activity
 import android.app.KeyguardManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -32,6 +31,9 @@ import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.PhoneTwinOwner
 import com.openmausbot.companion.core.PhoneTwinScope
 import java.io.File
+import kotlin.test.assertFails
+import com.openmausbot.companion.core.DeviceSource
+import org.json.JSONObject
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -95,11 +97,13 @@ class PhoneTwinChatScreenTest {
                     PhoneTwinProfile(store, pending.value, {}, { pending.value = null }, {}, { true }, {})
                 }
             }
+            compose.waitUntil(5000) { output.length()>0 && pending.value==null }
             compose.onNodeWithText("Twin name").performTextInput("Local")
             compose.onNodeWithText("Create named Twin").performClick()
-            compose.onNodeWithText("Save approved lessons to selected file").performClick()
+            compose.onNodeWithText("Save approved lessons to selected file").assertDoesNotExist()
             val result = org.json.JSONObject(output.readText())
-            assertEquals("Local", result.getString("name"))
+            assertEquals("", result.getString("name"))
+            assertEquals("Local",store.profile().name)
             assertEquals(1, result.getJSONArray("lessons").length())
             compose.onNodeWithText("Pause learning and recall").performClick()
             assertTrue(store.profile().paused)
@@ -152,7 +156,57 @@ class PhoneTwinChatScreenTest {
             id = "mobile-" + id.toString().repeat(64), serverEnvironmentId = "startupbot-mobile:$issuer",
         )))
 
-    @Test fun accountChangesRejectLateUnlockAndKeepLegacyUnassigned() {
+    @Test fun specificTermsOutrankGenericHitsAndUnaccentedNotesStillMatch() {
+        PhoneTwinChat(File(compose.activity.noBackupFilesDir,"ranking.sqlite")).use { chat ->
+            val source = DeviceSource("twin","Policy","document","Refund ETA is 14 days.")
+            chat.memory.add("twin",source)
+            repeat(5) { chat.memory.add("twin",source.copy(text="Available colors café $it")) }
+            assertEquals(source,chat.memory.recall("twin","Available refund ETA?").first())
+            val ascii = source.copy(text="Doi tra trong 7 ngay.")
+            chat.memory.add("twin",ascii)
+            assertEquals(ascii,chat.memory.recall("twin","đổi").first())
+        }
+    }
+
+    @Test fun mergeBundleIsScopedAtomicAndRepeatable() {
+        val folder = compose.activity.noBackupFilesDir
+        PhoneTwinChat(File(folder, "bundle-from.sqlite")).use { original ->
+            PhoneTwinChat(File(folder, "bundle-to.sqlite")).use { target ->
+                val note = DeviceSource("twin","Lotus","text","Ngày mai")
+                val skill = DeviceSource("twin","SKILL.md","skill","Xin chào")
+                original.memory.add("twin",note)
+                original.memory.add("twin",skill)
+                original.memory.add("ken",note.copy(scope="ken"))
+                val data = original.memory.exportBundle(original.memory.list("twin",129)).decodeToString()
+                val invalid = JSONObject(data)
+                invalid.getJSONArray("sources").getJSONObject(1).put("scope","ken")
+                assertFails { target.memory.merge("twin",invalid) }
+                assertFails { target.memory.merge("personal",JSONObject(data)) }
+                assertEquals(0L,target.memory.usage())
+                target.memory.add("twin",note)
+                repeat(2) { target.memory.merge("twin",JSONObject(data)) }
+                assertEquals(listOf(skill,note),target.memory.list("twin",129).map(target.memory::read))
+            }
+        }
+    }
+
+    @Test fun removingATwinDiscardsPendingFilesAndExportDestinations() {
+        val picker = MemoryPicker().apply {
+            awaiting = true
+            selected = android.net.Uri.parse("content://fixture/twin")
+            outgoing = listOf(com.openmausbot.companion.storage.DeviceMemory.Item(1L, "twin", "Old note", "text", 5))
+            draftState.value = "Old note"
+            skill = true
+            expanded = true
+        }
+        picker.clear()
+        assertEquals(null, picker.selected)
+        assertEquals(null, picker.outgoing)
+        assertEquals("", picker.draftState.value)
+        assertTrue(!picker.awaiting && !picker.skill && !picker.expanded)
+    }
+
+    @Test fun accountChangesSwitchStoresWithoutCredentialsAndKeepLegacyUnassigned() {
         val credential = Credentials()
         val root = compose.activity.noBackupFilesDir
         val legacy = File(root, "phone-twin-chat.sqlite")
@@ -169,19 +223,23 @@ class PhoneTwinChatScreenTest {
                 CompanionTheme(darkTheme = false) { PhoneTwinChatScreen(active.value, { active.value }) {} }
             }
         }
-        compose.onNodeWithText("Unlock chat").performClick()
-        val oldRequest = credential.requestCode
+        val list = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+        fun expectAccountADraft() {
+            compose.waitForIdle()
+            list.performScrollToNode(hasSetTextAction())
+            compose.onNode(hasSetTextAction() and hasText("Private account A")).assertExists()
+            compose.onNodeWithText("Unlock chat").assertDoesNotExist()
+            assertEquals(-1, credential.requestCode)
+        }
+        expectAccountADraft()
         compose.runOnIdle { active.value = PhoneTwinScope(accountA, 2) }
-        compose.waitForIdle()
-        compose.runOnIdle { credential.dispatchResult(oldRequest, Activity.RESULT_OK, null) }
-        compose.onNodeWithText("Unlock chat").assertExists()
-        compose.onNodeWithText("Private account A").assertDoesNotExist()
+        expectAccountADraft()
         compose.runOnIdle { active.value = PhoneTwinScope(accountB, 3) }
         compose.waitForIdle()
-        compose.onNodeWithText("Unlock chat").performClick()
-        compose.runOnIdle { assertTrue(credential.dispatchResult(credential.requestCode, Activity.RESULT_OK, null)) }
-        compose.waitForIdle()
+        list.performScrollToNode(hasSetTextAction())
+        compose.onNode(hasSetTextAction() and hasText("")).assertExists()
         compose.onNodeWithText("Private account A").assertDoesNotExist()
+        assertEquals(-1, credential.requestCode)
         PhoneTwinChat(accountB.database(root)).use { assertEquals("", it.draft().body) }
         PhoneTwinChat(accountA.database(root)).use { assertEquals("Private account A", it.draft().body) }
         compose.runOnIdle { active.value = null }
@@ -190,7 +248,7 @@ class PhoneTwinChatScreenTest {
         assertEquals("legacy sentinel", legacy.readText())
     }
 
-    @Test fun requiresUnlockReviewsSourceAndRestoresDraftAfterRelocking() {
+    @Test fun opensDirectlyReviewsSourceAndRestoresDraftOnResume() {
         val credential = Credentials()
         val scope = PhoneTwinScope(owner('a'), 1)
         val file = scope.owner.database(compose.activity.noBackupFilesDir)
@@ -205,15 +263,6 @@ class PhoneTwinChatScreenTest {
                 CompanionTheme(darkTheme = false) { PhoneTwinChatScreen(scope, { scope }) {} }
             }
         }
-        fun unlock(result: Int) {
-            compose.onNodeWithText("Unlock chat").performClick()
-            compose.runOnIdle {
-                assertTrue(credential.requestCode >= 0)
-                assertTrue(credential.dispatchResult(credential.requestCode, result, null))
-                credential.requestCode = -1
-            }
-            compose.waitForIdle()
-        }
         val list = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         fun tap(text: String) {
             list.performScrollToNode(hasText(text))
@@ -223,10 +272,8 @@ class PhoneTwinChatScreenTest {
             list.performScrollToNode(hasSetTextAction())
             compose.onNode(hasSetTextAction()).performTextInput(text)
         }
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        unlock(Activity.RESULT_CANCELED)
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        unlock(Activity.RESULT_OK)
+        compose.onNodeWithText("Unlock chat").assertDoesNotExist()
+        assertEquals(-1, credential.requestCode)
         type(question)
         tap("Send")
         tap("Answer this question")
@@ -242,9 +289,9 @@ class PhoneTwinChatScreenTest {
         PhoneTwinChat(file).use { assertEquals(draft, it.draft().body) }
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.onNodeWithText("Unlock chat").assertExists()
-        compose.onNodeWithText(draft).assertDoesNotExist()
-        unlock(Activity.RESULT_OK)
+        compose.waitForIdle()
+        compose.onNodeWithText("Unlock chat").assertDoesNotExist()
+        assertEquals(-1, credential.requestCode)
         list.performScrollToNode(hasSetTextAction())
         compose.onNode(hasSetTextAction() and hasText(draft)).assertExists()
     }

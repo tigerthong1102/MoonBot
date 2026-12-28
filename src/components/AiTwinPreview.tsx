@@ -8,8 +8,11 @@ import { forPrivateTurn } from "@/lib/local-memory";
 import { TwinReferenceAnswer } from "./knowledge/TwinReferenceAnswer";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
-export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQuestion = "", localReferences, zaloRecipe, zaloSource }: {
+export type PreviewInput = {id:string; revision:number; question:string};
+
+export function AiTwinPreview({ twin, userInput, provider, allowSemantic, refresh, initialQuestion = "", localReferences, zaloRecipe, zaloSource }: {
   twin: AiTwinProfile;
+  userInput?: { current: PreviewInput | undefined };
   provider: AiTwinPreviewProvider | undefined;
   allowSemantic: boolean;
   refresh: () => void;
@@ -19,8 +22,13 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
   zaloSource?: ZaloSourceLine;
 }) {
   const panelId = useId();
-  const [open, setOpen] = useState(Boolean(initialQuestion));
-  const [question, setQuestion] = useState(initialQuestion);
+  const saved = userInput?.current;
+  const initial = saved?.id===twin.id && saved.revision===twin.revision && !twin.paused ? saved.question : initialQuestion;
+  const [open, setOpen] = useState(Boolean(initial));
+  const [question, setQuestion] = useState(initial);
+  useEffect(() => {
+    if (userInput) userInput.current = question ? {id:twin.id,revision:twin.revision,question} : undefined;
+  },[question,twin.id,twin.revision,userInput]);
   const [trySourceLesson, setTrySourceLesson] = useState(false);
   const [match, setMatch] = useState<string | undefined>();
   const [draft, setDraft] = useState("");
@@ -90,6 +98,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
       }
     } catch (problem) {
       if (!request.signal.aborted) {
+        if (problem instanceof ApiError && problem.body?.error === "twin_review_declined") return;
         if (problem instanceof ApiError && problem.body?.error === "twin_source_verifying") {
           setVerification(problem.body.verification === "workspace_changed" || problem.body.verification === "incomplete" ? problem.body.verification : "scanning");
           return;

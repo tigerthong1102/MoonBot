@@ -16685,5 +16685,7 @@
   "localMemory.skillHint": "Chọn {skill} để thêm quy tắc viết hoặc quy trình. Ứng dụng tự nhận diện SKILL.md.",
   "localMemory.note": "Ghi chú {date}",
   "localMemory.disabled": "Cài đặt quyền riêng tư đang tắt việc dùng tài liệu trên máy.",
+  "localMemory.unavailable": "Chưa truy cập được bộ nhớ trên máy. Hãy cho phép lưu dữ liệu và thử lại trước khi xoá AI Twin.",
+  "localMemory.workspace": "Hồ sơ và bài học đã duyệt thuộc không gian làm việc này. Người đổi sang tài khoản khác vẫn xem được chúng. Tệp, ghi chú và Skill được lưu riêng cho từng tài khoản.",
   "localMemory.signOut": "Đăng xuất có thể xoá bộ nhớ trên trình duyệt này. Để giữ tài liệu, hãy huỷ và xuất từng nguồn trong {twin} → {memory} trước."
 }

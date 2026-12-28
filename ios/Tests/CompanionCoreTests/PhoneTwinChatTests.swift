@@ -2,6 +2,39 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testSpecificTermsOutrankGenericHitsAndFoldedTermsReachASCII() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let source = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Refund ETA is 14 days.")
+        try chat.saveDeviceSource(source,scope:"twin")
+        for index in 1...5 {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Guide",kind:"document",text:"Available colors café "+String(index)),scope:"twin")
+        }
+        XCTAssertEqual(try chat.references(for:"Available refund ETA?",scope:"twin").first,source)
+        let ascii = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Doi tra trong 7 ngay.")
+        try chat.saveDeviceSource(ascii,scope:"twin")
+        XCTAssertEqual(try chat.references(for:"đổi",scope:"twin").first,ascii)
+    }
+
+    func testDeviceBundleIsScopedAtomicAndRepeatable() throws {
+        let phone = try PhoneTwinChat(path:":memory:")
+        let target = try PhoneTwinChat(path:":memory:")
+        let skill = DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:"Lotus716")
+        let note = DeviceSource(scope:"twin",name:"Note",kind:"text",text:"Ngày mai")
+        let ken = DeviceSource(scope:"ken",name:"Brief",kind:"document",text:"Chỉ Ken")
+        for source in [skill,note,ken] { try phone.saveDeviceSource(source,scope:source.scope) }
+        let data = try phone.deviceBundle(scope:"twin").encoded()
+        let bundle = try JSONDecoder().decode(DeviceSourceBundle.self,from:data)
+        XCTAssertEqual(bundle.sources,[skill,note])
+        XCTAssertThrowsError(try target.mergeDeviceBundle(bundle,scope:"personal"))
+        XCTAssertThrowsError(try target.mergeDeviceBundle(DeviceSourceBundle(scope:"twin",sources:[note,ken]),scope:"twin"))
+        XCTAssertEqual(try target.deviceUsage(),0)
+        try target.saveDeviceSource(skill,scope:"twin")
+        for _ in 1...2 { try target.mergeDeviceBundle(bundle,scope:"twin") }
+        XCTAssertEqual(try target.deviceBundle(scope:"twin").sources,[skill,note])
+        try target.saveProfile(name:"Hold",paused:true)
+        XCTAssertThrowsError(try target.mergeDeviceBundle(bundle,scope:"twin"))
+    }
+
     func testDesktopRequestsExcludePrivateMemory() {
         for prompt in ["Mở Excel", "Nhờ mở Excel", "Mở ứng dụng quản lý kho", "Please launch the app Acme Books", "Mở Microsoft Word", "Open /Users/me/Documents/report.pdf", "Mở tệp doanh-thu.xlsx", "Nhờ bạn mở MISA", "Hãy đối chiếu sổ sách trong MISA", "Nhập hóa đơn vào MISA", "Please open the file on my computer", "Update the totals in Excel", "Please take a screenshot of my desktop", "Find the invoice in my Downloads folder", "Install the software on my cloud PC", "Could you launch Google Chrome?", "Run npm test in my terminal", "Move the report from my laptop to my desktop", "Would you please open Word", "Would you run a word count on my computer",
             "/search flowers", "Tìm kiếm trên mạng hoa lan", "Please search the web for orchids"] {

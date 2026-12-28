@@ -2,9 +2,9 @@ import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
 } from "../../shared/ai-twin";
 import { LocalMemory } from "./LocalMemory";
-import { forPrivateTurn, deleteWithTwinSources } from "@/lib/local-memory";
+import { forPrivateTurn, deleteWithTwinSources, MemoryUnavailable } from "@/lib/local-memory";
 import { watchReferencePermission } from "@/lib/browser-reference-permission";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { SETTINGS_INPUT, SettingsGroup } from "./SettingsPrimitives";
@@ -35,6 +35,8 @@ export function BrowserTwin() {
   const [reload,refresh] = useState(0);
   const [editing,edit] = useState(false);
   const [lesson,select] = useState<Lesson>();
+  const [lessonDirty,markLessonDirty] = useState(false);
+  const [formKey,resetLesson] = useState(0);
   const [sample,ask] = useState("");
   const [draft,show] = useState("");
   const [confirm,remove] = useState(false);
@@ -56,9 +58,15 @@ export function BrowserTwin() {
     });
   }, [version]);
   const twin=view?.twin;
+  // The memory panel owns its retry alert. A failed write with readable storage
+  // still needs the form error until a later write succeeds.
+  const clearStorageError=useCallback(()=>{
+    setError(current=>current===t("localMemory.unavailable")?"":current);
+  },[]);
   const memoryProps = {
     allowReferences: view?.allowReferences, paused: twin?.paused,
-    onEditingChange: setSourceEditing, onChange: () => show(""),
+    onEditingChange: setSourceEditing, onUnavailable: clearStorageError,
+    onChange: () => { show(""); clearStorageError(); },
   };
   const match=twin?.lessons.find(l=>normalize(l.question)===normalize(sample));
   async function submit(action:string,fields:Record<string,unknown>={}) {
@@ -74,10 +82,16 @@ export function BrowserTwin() {
         show((await api<{draft:string}>(path,options)).draft);
       }else{
         const send=()=>api<View>(path,options);
-        const next=await (action==="delete" ? deleteWithTwinSources(owner.current,send) : send());
+        const next=await (action==="delete" ? deleteWithTwinSources(owner.current,send,async()=>{
+          const current=await api<View>(path,{cache:"no-store"});
+          if (!current.twin || current.version!==view.version) {
+            throw new ApiError("twin_changed",409,{error:"twin_changed"});
+          }
+        }) : send());
         setView(next);
         edit(false);
         select(undefined);
+        markLessonDirty(false);
         remove(false);
         forgetId("");
         ask("");
@@ -85,7 +99,8 @@ export function BrowserTwin() {
     } catch(e) {
       if(action==="delete") recheckCleanup(n=>n+1);
       const reason=e instanceof ApiError?e.body?.error:null;
-      setError(t(reason==="twin_changed"?"settings.aiTwin.conflict":reason==="sensitive"?"settings.aiTwin.lessonSensitive":
+      setError(t(reason==="twin_changed"?"settings.aiTwin.conflict":e instanceof MemoryUnavailable?"localMemory.unavailable":
+        reason==="sensitive"?"settings.aiTwin.lessonSensitive":
         reason==="duplicate"?"settings.aiTwin.lessonDuplicate":reason==="full"?"settings.aiTwin.lessonFull":
         action==="preview"?"settings.aiTwin.previewError":"settings.aiTwin.saveError"));
     } finally {setBusy(false);}
@@ -109,13 +124,13 @@ export function BrowserTwin() {
         <LocalMemory {...memoryProps} expanded/>
         <div className={row}><button disabled={sourceEditing} className={primary}>{t("common.save")}</button>
           <button type="button" disabled={sourceEditing} className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>
-      </form> : !twin ? <button className={primary+" justify-self-start"} disabled={sourceEditing} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
+      </form> : !twin ? <button className={primary+" justify-self-start"} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
       <>
         <div><strong dir="auto">{twin.name}</strong> · {t(twin.paused?"settings.aiTwin.paused":"settings.aiTwin.private")}
           {twin.style && <p dir="auto" className="mt-1 whitespace-pre-wrap">{twin.style}</p>}</div>
         <div className={row}>
-          <button className={secondary} disabled={sourceEditing} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
-          <button className={secondary} disabled={sourceEditing} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
+          <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
+          <button className={secondary} disabled={sourceEditing || lessonDirty} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
         </div>
         {!twin.paused && <>
           <h3 className="border-t border-hairline pt-3 font-medium">{t("settings.aiTwin.preview")}</h3>
@@ -138,14 +153,18 @@ export function BrowserTwin() {
           <summary dir="auto" className="cursor-pointer py-2">{item.question}</summary>
           <p className="mb-2 whitespace-pre-wrap" dir="auto">{item.answer}</p>
           <div className={row}>
-            {!twin.paused && <button className={secondary} onClick={()=>select(item)}>{t("settings.aiTwin.editLesson")}</button>}
+            {!twin.paused && <button className={secondary} disabled={lessonDirty} onClick={()=>select(item)}>{t("settings.aiTwin.editLesson")}</button>}
             {forget===item.id ? <>
               <button className={secondary} ref={focusCancel} onClick={()=>forgetId("")}>{t("common.cancel")}</button>
-              <button disabled={sourceEditing} className={secondary+" text-danger!"} onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetSelected")}</button>
-            </> : <button className={secondary} onClick={()=>forgetId(item.id)}>{t("settings.aiTwin.forgetLesson")}</button>}
+              <button disabled={sourceEditing || lessonDirty} className={secondary+" text-danger!"} onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetSelected")}</button>
+            </> : <button className={secondary} disabled={lessonDirty} onClick={()=>forgetId(item.id)}>{t("settings.aiTwin.forgetLesson")}</button>}
           </div>
         </details>)}
-        {!twin.paused && <form key={lesson?.id??view.version} className="grid gap-3" onSubmit={e=>{
+        {!twin.paused && <form key={(lesson?.id??view.version)+":"+formKey} className="grid gap-3"
+          onInput={event=>{
+            const values=new FormData(event.currentTarget);
+            markLessonDirty(values.get("question")!==(lesson?.question??"") || values.get("answer")!==(lesson?.answer??""));
+          }} onSubmit={e=>{
           e.preventDefault();
           const fields=new FormData(e.currentTarget);
           void submit("lesson",{id:lesson?.id,question:fields.get("question"),answer:fields.get("answer")});
@@ -157,14 +176,16 @@ export function BrowserTwin() {
             <textarea name="answer" className={area} dir="auto" maxLength={AI_TWIN_LESSON_ANSWER_MAX} required defaultValue={lesson?.answer}/>
           </label>
           <div className={row}><button disabled={sourceEditing} className={secondary}>{t("settings.aiTwin.saveLesson")}</button>
-            {lesson && <button type="button" className={secondary} onClick={()=>select(undefined)}>{t("common.cancel")}</button>}</div>
+            {(lesson || lessonDirty) && <button type="button" className={secondary} onClick={()=>{
+              select(undefined); markLessonDirty(false); resetLesson(n=>n+1);
+            }}>{t("common.cancel")}</button>}</div>
         </form>}
-        {!confirm ? <button disabled={sourceEditing} className="settings-quiet min-h-10 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
+        {!confirm ? <button disabled={sourceEditing || lessonDirty} className="settings-quiet min-h-10 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
           <p>{t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}</p>
           <div className={row}>
             <button className={secondary} ref={focusCancel} onClick={()=>remove(false)}>{t("common.cancel")}</button>
-            <button disabled={sourceEditing} className={secondary+" text-danger!"} onClick={()=>void submit("delete")}>
+            <button disabled={sourceEditing || lessonDirty} className={secondary+" text-danger!"} onClick={()=>void submit("delete")}>
               {t("settings.aiTwin.delete")}
             </button>
           </div>
@@ -173,7 +194,7 @@ export function BrowserTwin() {
       {view && !editing && <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
-        <button disabled={sourceEditing} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+        <button disabled={sourceEditing || lessonDirty} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
       </div>}
     </fieldset>
   </SettingsGroup>;

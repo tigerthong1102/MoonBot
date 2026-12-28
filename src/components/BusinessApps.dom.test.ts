@@ -290,7 +290,8 @@ it("retires a queued print notice when the counter acknowledges that order",asyn
       state="queued";
     }
     const data=b.action==="identity"?{binding:"session"}:b.action==="list"?{links:[],sources:[store]}:{
-      ...store,orders:[{id:"DH021",phase:"kitchen",total:81000,pickup:true,printState:state}],
+      ...store,orders:[{id:"DH020",phase:"kitchen",total:30000,pickup:true},
+        {id:"DH021",phase:"kitchen",total:81000,pickup:true,printState:state}],
       printer:{enabled:true,remembered:true,automatic:false,waiting:state==="queued"?1:0,uncertain:[],
         last:state==="submitted"?{order:"DH021",state}:undefined}
     };
@@ -299,9 +300,17 @@ it("retires a queued print notice when the counter acknowledges that order",asyn
   const root=createRoot(document.body.appendChild(document.createElement("div")));
   try{
     await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"printer",close:vi.fn()})));
+    const selected=()=>Array.from(dialog()!.querySelectorAll("[data-selected-order] bdi"),node=>node.textContent);
+    const amount=(value:number)=>new Intl.NumberFormat(intlLocale(),{style:"currency",currency:"VND"}).format(value);
+    expect(selected()).toEqual([]);
+    await pickOption('button[aria-label="Đơn hàng"]',"DH020",dialog()!);
+    expect(selected()).toEqual(["DH020",amount(30000)]);
     await pickOption('button[aria-label="Đơn hàng"]',"DH021",dialog()!);
+    expect(selected()).toEqual(["DH021",amount(81000)]);
+    expect(prints).toBe(0);
     await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="In phiếu")!.click());
     expect(dialog()?.textContent).toContain("Đã xếp in");
+    expect(selected()).toEqual([]);
     state="submitted";
     await act(async()=>{await vi.advanceTimersByTimeAsync(6000);});
     expect(dialog()?.textContent).toContain("DH021 · Đã gửi tới máy in");

@@ -240,13 +240,21 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const previous=s?.orders.filter(o=>o.printState==="submitted" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
   const [replacement,setReplacement]=useState("");
   useEffect(()=>setReplacement(""),[s?.thread]);
+  // A closed native picker can truncate two different orders to the same prefix.
+  const selectedOrder=(items:Counter["orders"],id:string)=>{
+    const selected=items.find(o=>o.id===id);
+    return selected && <span data-selected-order="" aria-live="polite" className="mt-1 flex flex-wrap justify-between gap-x-2 font-medium tabular-nums">
+      <bdi>{selected.id}</bdi><bdi>{money(selected.total)}</bdi>
+    </span>;
+  };
   const selection=(items:Counter["orders"])=><label>{t("business.order.label")}
     <Select size="body" className={picker} aria-label={t("business.order.label")} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
       <option value="">{t("business.order.choose")}</option>
-      {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select></label>;
+      {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select>
+    {selectedOrder(items,order)}</label>;
   return createPortal(<div ref={ref} role="dialog" aria-modal="true" aria-labelledby="counter-title" tabIndex={-1}
-    className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-base text-ink [overflow-wrap:anywhere] [&_.ui-button]:text-base">
+    className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-[min(3vw,0.75rem)] sm:p-6">
+    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-[min(4vw,1rem)] text-base text-ink [overflow-wrap:anywhere] [&_.ui-button]:text-base">
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         <h2 id="counter-title" className="min-w-0 grow basis-[10rem] font-semibold">{title(panel)} <span className="font-normal text-ink-secondary">{t("business.beta")}</span></h2>
         <div className="flex shrink-0 gap-2">
@@ -276,6 +284,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
                   <option value="">{t("business.printer.chooseSubmitted")}</option>
                   {previous.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}
                 </Select>
+                {selectedOrder(previous,replacement)}
               </label>
               <button className={button} disabled={!previous.some(o=>o.id===replacement)} onClick={()=>{
                 command("checkHandoff",{order:replacement,kind:"print"});setReplacement("");
@@ -290,7 +299,8 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             <button className={button} onClick={()=>command("posStop")}>{t("business.printer.stop")}</button></>:
             web?<p>{t("business.printer.pairOnDesktop")}</p>:
             devices.length?<><label>{t("business.printer.device")}<Select size="body" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
-              <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select></label>
+              <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select>
+              {device && devices.includes(device) && <bdi className="mt-1 block text-ink-secondary">{device}</bdi>}</label>
               <label>{t("business.printer.paperWidth")}<Select size="body" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
                 <option value={210}>A4</option>{[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
               <button className={button} disabled={!device} onClick={()=>void run(async()=>{
@@ -330,7 +340,8 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             <p>{title(provider)} · {link.store}</p>
             {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{t("business.transfer.loadCatalog")}</button>:<>
               {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="body" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
-                <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select></label>:<p>{t("business.transfer.sapoDestination")}</p>}
+                <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select>
+                {catalog.branches.map(a=>a.id===branch && <bdi key={a.id} className="mt-1 block text-ink-secondary">{a.name} #{a.id}</bdi>)}</label>:<p>{t("business.transfer.sapoDestination")}</p>}
               {eligible.length?<>{selection(eligible)}
                 <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{t("business.transfer.preview")}</button></>:
                 <p>{t("business.transfer.eligible")}</p>}

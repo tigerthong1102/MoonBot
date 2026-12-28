@@ -2,9 +2,13 @@ import CompanionCore
 import SwiftUI
 
 enum PlanTeamFailure {
-    case notSent, unconfirmed
+    case notSent, unconfirmed, statusUnavailable
 
-    static func classify(_ error: Error, operation: PlanTeamReview.Operation, dispatched: Bool) -> Self? {
+    static func classify(_ error: Error, operation: PlanTeamReview.Operation, dispatched: Bool, previous: Self? = nil) -> Self? {
+        if operation == .status {
+            if error is CancellationError || previous == .unconfirmed { return previous }
+            return .statusUnavailable
+        }
         guard operation == .step, !dispatched else { return .unconfirmed }
         return error is CancellationError ? nil : .notSent
     }
@@ -204,6 +208,9 @@ struct PlanTeamView: View {
                 .disabled(stopRequested || running == .status || running == .stop)
                 .accessibilityIdentifier("managed-team-stop")
         }
+        if failure == .statusUnavailable {
+            Text("Data unavailable", tableName: "StartupBotMobile").foregroundStyle(.red)
+        }
         Button { run(team, .status) } label: { Text("Check status", tableName: "StartupBotMobile") }
             .disabled(running != nil)
             .accessibilityIdentifier("managed-team-status")
@@ -291,7 +298,7 @@ struct PlanTeamView: View {
         running = operation
         automatic = approval != nil
         review = team
-        failure = nil
+        if operation != .status { failure = nil }
         Task { @MainActor in
             var updated = team
             var current = plan
@@ -316,9 +323,11 @@ struct PlanTeamView: View {
                         try await client.teamReview(job, operation: operation, account: account, plan: usage,
                                                     correction: update, historyGeneration: generation, beforeDispatch: authorize)
                     }
+                    failure = nil
                 } catch {
                     if operation == .step && dispatched { updated.markUnconfirmed() }
-                    failure = PlanTeamFailure.classify(error, operation: operation, dispatched: dispatched)
+                    failure = PlanTeamFailure.classify(error, operation: operation, dispatched: dispatched, previous: failure)
+                    if operation == .status { return }
                     automatic = false
                 }
                 guard revision == session.clientRevision, session.connection?.id == connectionID else { return }

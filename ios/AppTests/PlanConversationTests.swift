@@ -134,6 +134,18 @@ final class PlanConversationTests: XCTestCase {
         XCTAssertEqual(PlanTeamFailure.classify(CancellationError(), operation: .stop, dispatched: false), .unconfirmed)
     }
 
+    func testInterruptedStatusReadPreservesTheLastDeliveryState() {
+        for sent in [false, true] {
+            for previous: PlanTeamFailure? in [nil, .notSent, .unconfirmed, .statusUnavailable] {
+                let result = PlanTeamFailure.classify(CancellationError(), operation: .status, dispatched: sent, previous: previous)
+                XCTAssertEqual(result, previous)
+            }
+            let timeout = URLError(.timedOut)
+            XCTAssertEqual(PlanTeamFailure.classify(timeout, operation: .status, dispatched: sent), .statusUnavailable)
+            XCTAssertEqual(PlanTeamFailure.classify(timeout, operation: .status, dispatched: sent, previous: .unconfirmed), .unconfirmed)
+        }
+    }
+
     @MainActor
     func testQueuedStopCanOnlyUseTheRenewedPermitOfTheSameConversation() throws {
         let verification = PlanVerification()

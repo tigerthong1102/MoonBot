@@ -297,14 +297,10 @@ class Session(
                 if (client !== origin || streamJob !== job || streamGeneration != generation) return
                 invalidatePairedReadLocked()
                 if (client === origin && streamJob === job && streamGeneration == generation) {
+                    val revoked = origin?.connection?.id?.let(::capturedMobileSession)
+                    val version = revoked?.let { credentialVersions[it.connection.id] }
                     _status.value = Status.Unauthorized
-                    if (origin?.connection?.isMobileAccount == true) {
-                        scope.launch {
-                            gate.withLock {
-                                if (client === origin && _status.value == Status.Unauthorized) forgetBotLooks(origin.connection.id)
-                            }
-                        }
-                    }
+                    if (revoked != null) scope.launch { clearRevokedPortraits(revoked, version) }
                     if (origin?.connection?.isMobileAccount == true &&
                         client === origin && streamJob === job && streamGeneration == generation) {
                         // A cancelled finally block cannot reliably reacquire gate.
@@ -704,6 +700,16 @@ class Session(
         val active = _connection.value ?: return null
         val bearer = token ?: return null
         return if (active.id == id && active.isMobileAccount) MobileSession(active, bearer) else null
+    }
+
+    private suspend fun clearRevokedPortraits(revoked: MobileSession, version: Any?) = gate.withLock {
+        val id = revoked.connection.id
+        if (registry.connection(id)?.isMobileAccount != true) return@withLock
+        if (credentialVersions[id] !== version) {
+            val saved = tokenStore.read(id) as? TokenStore.ReadResult.Found ?: return@withLock
+            if (saved.token != revoked.bearer) return@withLock
+        }
+        forgetBotLooks(id)
     }
 
     fun forgetConnection(id: String) = prepareRemoval(id, signOut = false).invoke()

@@ -177,13 +177,13 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
     private enum class Period { MONTH, YEAR }
     private data class Rate(val unit:Period, val rest:String)
     private val amount=Regex("""\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]""",RegexOption.IGNORE_CASE)
-    private val currencySymbols=mapOf("€" to "eur","₫" to "vnd","£" to "gbp","₹" to "inr","₩" to "krw","฿" to "thb","₽" to "rub","₺" to "try","₪" to "ils","₱" to "php")
+    private val currencySymbols=mapOf("€" to "eur","₫" to "vnd","£" to "gbp","₹" to "inr","₩" to "krw","฿" to "thb","₽" to "rub","₺" to "try","₪" to "ils","₱" to "php","₦" to "ngn","₴" to "uah","₡" to "crc","₲" to "pyg","₭" to "lak","₮" to "mnt","₸" to "kzt","₾" to "gel","₼" to "azn","₵" to "ghs","৳" to "bdt","៛" to "khr","؋" to "afn")
     private val currencyAmount=Regex("""(?:[0-9]\s*([a-z]{3}\b|(?!\$)\p{Sc})|(\b[a-z]{3}|(?!\$)\p{Sc})(?=\s*[0-9]))""")
     private fun priceEvidence(text:String):Boolean = amount.containsMatchIn(text) || amount.containsMatchIn(period(text)?.rest.orEmpty()) || hasCurrencyAmount(text)
     private fun hasCurrencyAmount(text:String,wanted:Collection<String>?=null)=
         currencyAmount.findAll(text.lowercase()).any {
             val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
-            wanted?.contains(currencySymbols[code] ?: code) ?: (code.length!=3 || runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess)
+            wanted?.contains(currencySymbols[code] ?: code) ?: (code in currencySymbols || runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess)
         }
     private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
@@ -319,7 +319,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var heading:String?=null
         var currency:String?=null
         val params=arrayOf(source.toString(),part.toString())
-        if (part>0) db.rawQuery("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0 OR t.body LIKE '% in %' OR instr(t.body,'bằng')>0) ORDER BY p.part DESC",params).use { c ->
+        if (part>0) db.rawQuery("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0 OR instr(t.body,'=')>0 OR t.body LIKE '% in %' OR instr(t.body,'bằng')>0) ORDER BY p.part DESC",params).use { c ->
             while (c.moveToNext()) {
                 val page=c.getString(0)
                 val title=if (heading==null) lastPriceHeading(page) else null
@@ -388,14 +388,15 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         return rows.joinToString("\n").takeIf { it.toByteArray().size<=1200 }
     }
     private val currencyLine=Regex("""^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$""")
-    private val alternative=Regex("""(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])""")
+    private val alternative=Regex("""(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])""")
     private fun priceOptions(clause:String):List<String> {
         val options=mutableListOf<String>()
         var start=0
-        for (hit in alternative.findAll(clause)) {
+        val separators=alternative.findAll(clause).toList()
+        for ((i,hit) in separators.withIndex()) {
             val left=clause.substring(start,hit.range.first)
             val next=hit.range.last+1
-            if (!priceEvidence(left) || !priceEvidence(clause.substring(next).substringBefore('/').substringBefore('('))) continue
+            if (!priceEvidence(left) || !priceEvidence(clause.substring(next,separators.getOrNull(i+1)?.range?.first ?: clause.length))) continue
             options.add(left)
             start=next
         }
@@ -410,7 +411,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var rate:String?=null
         var prefix=""
         var beforeRows=false
-        for (clause in offerClauses(text).flatMap(::priceOptions)) {
+        val rows=text.replace(Regex("""([,;；][ \t]*)currency[ \t]*[:=][ \t]*(?=[a-z]{3}\b)""",RegexOption.IGNORE_CASE),"$1billed in ")
+        for (clause in offerClauses(rows).flatMap(::priceOptions)) {
             val title=rateHeading.find(clause)
             if (title!=null) {
                 rate=title.groupValues[1]
@@ -444,7 +446,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         }
         for ((i,code) in defaults) {
             val part=parts[i]
-            if (priceEvidence(part) && !hasCurrencyAmount(part) && !Regex("""\b(?:in|bằng)\s+[a-z]{3}\b""").containsMatchIn(part)) parts[i]=part+" "+code
+            if (priceEvidence(part) && !hasCurrencyAmount(part) && (('¥' !in part && '￥' !in part) || code=="jpy" || code=="cny") && !Regex("""\b(?:in|bằng)\s+[a-z]{3}\b""").containsMatchIn(part)) parts[i]=part+" "+code
         }
         for ((i,title) in rates) {
             if (priceEvidence(parts[i]) && period(parts[i])==null) parts[i]=parts[i]+"; "+title
@@ -477,8 +479,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
     private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))""")
     private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?!all\b)(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
-    private val sharedPredicate=Regex("""^\s*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)""")
+    private val sharedPredicate=Regex("""(?:^|(?<=[.;:!?。！？；\r\n]))[ \t]*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))([ \t]+(?:(?!\.(?:\s|$))[^;!?。！？；\r\n])+)""")
     private fun offerSupports(text:String, unit:Period?, plans:Set<String>, requested:Map<String,Set<String>>, currency:List<String>, query:String): Boolean {
+        val lek=Regex("""\bALL[ \t]+(?=[0-9])""")
+        val featureQuery=query.split(Regex("""[!?。！？]|\.(?=\s)""")).filter { queryTerms(it).any { key -> ' ' in key } }.joinToString("; ").lowercase()
         val clients=mutableMapOf<String,String>()
         var target:String?=null
         var introductory:String?=null
@@ -488,16 +492,16 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val comparison=queryTerms(query).filter { ' ' in it }.toSet().size>1
         if (comparison || customer.containsMatchIn(query.lowercase())) for (clause in offerClauses(query)) {
             target=queryTerms(clause).firstOrNull { ' ' in it } ?: target
-            if (target==null) shared.add(clause)
+            if (target==null && clause.trim() in featureQuery) shared.add(clause)
             if (comparison && target!=null) byPlan.getOrPut(target) { mutableListOf() }.add(clause)
             val name=customer.find(clause)?.groupValues?.get(1)
             if (name!=null) {
                 if (target!=null) clients[target]=name else introductory=name
             }
         }
-        val allYears=year.findAll(query.lowercase()).map { it.value }.toSet()
+        val allYears=year.findAll(query.replace(lek,"ALL").lowercase()).map { it.value }.toSet()
         val byIdentity=allYears.isNotEmpty() || introductory!=null || clients.isNotEmpty()
-        val schedule=featureSchedule.containsMatchIn(query.lowercase())
+        val schedule=featureSchedule.containsMatchIn(featureQuery)
         if (!schedule && !comparison && !byIdentity && unit==null && requested.isEmpty() && currency.isEmpty()) return true
         var years=allYears
         var codes=currency
@@ -507,7 +511,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val needsAmount=byIdentity && unit==null && currency.isEmpty() && asksPrice && priced
         val pending=plans.toMutableSet()
         var provisional=false
-        val offers=text.lowercase().replaceFirst(sharedPredicate,"$1$3;$2$3")
+        val offers=text.replace(lek,"ALL").lowercase().replace(sharedPredicate,"$1$3;$2$3")
         var plan:String?=null
         var limit:IntRange?=null
         var dates=emptySet<String>()
@@ -526,7 +530,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             }
             for (id in plans) {
                 val section=sections[id].orEmpty().joinToString(" ")
-                val request=byPlan[id]?.joinToString(" ") ?: query.lowercase()
+                val request=byPlan[id]?.joinToString(" ") ?: featureQuery
                 if (featureSchedule.findAll(request).any { it.value !in section }) return false
             }
         }
@@ -682,7 +686,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                                 possessive.add(row)
                             }
                         }
-                        if ((row.kind!="skill" || ids.isNotEmpty()) && features.any { !row.text.contains(it,ignoreCase=true) }) continue
+                        if (row.kind!="skill" && ids.isEmpty() && features.any { !row.text.contains(it,ignoreCase=true) }) continue
                         if (generic && row.kind!="skill" && !priceEvidence(row.text)) continue
                         if (ids.isNotEmpty()) {
                             val sourceIds=queryTerms(body).filter { ' ' in it }

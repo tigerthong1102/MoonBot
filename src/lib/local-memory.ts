@@ -203,7 +203,7 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
       const pages=memoryPassages(data);
       for (const [part,text] of pages.entries()) {
         parts.add({id,scope,kind,name,part,text,sheetHeading,sheetCurrency,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
-        if (!part || text.includes(":") || /\bin\s|bằng\s/iu.test(text)) {
+        if (!part || text.includes(":") || text.includes("=") || /\bin\s|bằng\s/iu.test(text)) {
           const following=pages.slice(part+1,part+3).join("");
           sheetHeading=lastPriceHeading(text,following,sheetCurrency) ?? sheetHeading;
           sheetCurrency=lastSheetCurrency(text,!part,following) ?? sheetCurrency;

@@ -244,6 +244,23 @@ test("short sheet terms and individual currency options stay attached to their p
   assert.ok(!match("Prices in USD:\nPlan A £20 monthly","Plan A monthly in USD?"));
   assert.ok(!match("Plan A $10 monthly for all 2025 renewals","Plan A monthly price in 2027?"));
   assert.ok(!match("Plan A supports search. Plan B includes chat.","Which has monthly reports, Plan A or Plan B?"));
+  for (const [text,positive,negative] of [
+    ["Plan 610 $10 monthly, Currency: USD\nPlan 611 $20 monthly, Currency: EUR","Plan 611 monthly in EUR?","Plan 611 monthly in USD?"],
+    ["Prices in USD:\nPlan 612 10 EUR/month / 120/year","Plan 612 yearly in USD?","Plan 612 yearly in EUR?"],
+    ["Prices in JPY:\nPlan 613 ¥100 monthly","Plan 613 monthly in JPY?","Plan 613 monthly in USD?"],
+    ["Plan 614 ₦100 monthly","Plan 614 monthly in NGN?","Plan 614 monthly in EUR?"],
+    ["10 USD for Plan/615 monthly","Plan 615 monthly in USD?","Plan 615 monthly in EUR?"],
+    ["Plan 616 ALL 1999 monthly","Plan 616 monthly in 2026?","Plan 616 yearly?"],
+    ["Both Plan 617 and Plan 618 include chat. Only the latter includes monthly reports.","Does Plan 618 include monthly reports?","Does Plan 617 include monthly reports?"],
+  ]) {
+    assert.ok(match(text,positive),positive);
+    assert.ok(!match(text,negative),negative);
+  }
+  assert.ok(match("Plan A costs $10. Plan B costs $20.","Do you send monthly reports? What do Plan A and Plan B cost?"));
+  for (const prefix of ["Features:\n","Plan A includes email. ","Plan C and Plan D offer chat. "]) {
+    assert.ok(match(prefix+"Both Plan A and Plan B include monthly reports.","Does Plan A include monthly reports?"));
+    assert.ok(!match(prefix+"Plan A and Plan B offer support. Plan C includes monthly reports.","Does Plan A include monthly reports?"));
+  }
   assert.ok(match("Both Plan A and Plan B include monthly reports.","Does Plan A include monthly reports?"));
   assert.ok(match("Plan/9 $10 monthly","Plan 9 monthly?"));
   for (const text of ["Plan A 10 USD monthly/99 EUR annually","Plan A 10 USD monthly (EUR 99 annually)"]) {

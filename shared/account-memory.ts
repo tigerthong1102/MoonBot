@@ -77,12 +77,12 @@ export function priceEvidence(text:string) {
   return amount.test(text) || amount.test(memoryRate(text)?.rest ?? "") || currencyAmount(text);
 }
 // A bare dollar sign uses the sheet currency. Other symbols must touch an amount.
-const currencySymbols=new Map([["€","eur"],["₫","vnd"],["£","gbp"],["₹","inr"],["₩","krw"],["฿","thb"],["₽","rub"],["₺","try"],["₪","ils"],["₱","php"]]);
+const currencySymbols=new Map([["€","eur"],["₫","vnd"],["£","gbp"],["₹","inr"],["₩","krw"],["฿","thb"],["₽","rub"],["₺","try"],["₪","ils"],["₱","php"],["₦","ngn"],["₴","uah"],["₡","crc"],["₲","pyg"],["₭","lak"],["₮","mnt"],["₸","kzt"],["₾","gel"],["₼","azn"],["₵","ghs"],["৳","bdt"],["៛","khr"],["؋","afn"]]);
 function currencyAmount(text:string, wanted?:readonly string[]) {
   for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3}\b|(?!\$)\p{Sc})|(\b[a-z]{3}|(?!\$)\p{Sc})(?=\s*[0-9]))/gu)) {
     currencies ??= new Set(Intl.supportedValuesOf("currency"));
     const token=hit[1]??hit[2];
-    if (token.length!==3 && !wanted) return true;
+    if (!wanted && currencySymbols.has(token)) return true;
     const code=currencySymbols.get(token) ?? token;
     if (wanted ? wanted.includes(code) : currencies.has(code.toUpperCase())) return true;
   }
@@ -252,9 +252,10 @@ const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?
 function priceOptions(clause:string) {
   const options:string[]=[];
   let start=0;
-  for (const hit of clause.matchAll(/(?:\/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/gu)) {
+  const separators=Array.from(clause.matchAll(/(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:\/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/gu));
+  for (const [i,hit] of separators.entries()) {
     const left=clause.slice(start,hit.index);
-    if (!priceEvidence(left) || !priceEvidence(clause.slice(hit.index+hit[0].length).split(/[/(]/u,1)[0])) continue;
+    if (!priceEvidence(left) || !priceEvidence(clause.slice(hit.index+hit[0].length,separators[i+1]?.index))) continue;
     options.push(left);
     start=hit.index+hit[0].length;
   }
@@ -267,7 +268,8 @@ function sourceClauses(text:string) {
   const rates=new Map<number,string>();
   let heading:string|undefined, rate:string|undefined;
   let prefix="", beforeRows=false;
-  for (const clause of offerClauses(text).flatMap(priceOptions)) {
+  const rows=text.replace(/([,;；][ \t]*)currency[ \t]*[:=][ \t]*(?=[a-z]{3}\b)/giu,"$1billed in ");
+  for (const clause of offerClauses(rows).flatMap(priceOptions)) {
     const title=rateHeading.exec(clause);
     if (title) { rate=title[1]; prefix=""; beforeRows=true; }
     let part=title ? clause.slice(title[0].length) : clause;
@@ -298,7 +300,7 @@ function sourceClauses(text:string) {
   }
   for (const [i,code] of defaults) {
     const part=parts[i];
-    if (priceEvidence(part) && !currencyAmount(part) && !/\b(?:in|bằng)\s+[a-z]{3}\b/u.test(part)) parts[i]=part+" "+code;
+    if (priceEvidence(part) && !currencyAmount(part) && (!/[¥￥]/u.test(part) || code==="jpy" || code==="cny") && !/\b(?:in|bằng)\s+[a-z]{3}\b/u.test(part)) parts[i]=part+" "+code;
   }
   for (const [i,title] of rates) {
     if (priceEvidence(parts[i]) && !memoryRate(parts[i])) parts[i]+="; "+title;
@@ -333,6 +335,10 @@ const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|
 const calendarYear=new RegExp(String.raw`(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?!all\b)(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))`,"gu");
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
   const pending=new Set(plans);
+  // Preserve the explicit lek prefix before folding case ("all 2025 renewals" is prose).
+  const normalizeCode=(s:string)=>s.replace(/\bALL[ \t]+(?=[0-9])/gu,"ALL");
+  query=normalizeCode(query);
+  const featureQuery=query.split(/[!?。！？]|\.(?=\s)/u).filter(part=>labels(fold(part)).length).join("; ");
   const clients=new Map<string,string>();
   let target:string | undefined, introductory:string | undefined;
   const byPlan=new Map<string,string[]>();
@@ -340,7 +346,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const shared:string[]=[];
   if (comparison || customer.test(query.toLowerCase())) for (const clause of offerClauses(query)) {
     target=labels(fold(clause))[0] ?? target;
-    if (!target) shared.push(clause);
+    if (!target && featureQuery.toLowerCase().includes(clause.trim())) shared.push(clause);
     if (comparison && target) {
       if (!byPlan.has(target)) byPlan.set(target,[]);
       byPlan.get(target)?.push(clause);
@@ -351,13 +357,13 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   }
   const allYears=query.toLowerCase().match(calendarYear);
   const byIdentity=!!(allYears || introductory || clients.size);
-  const schedule=!!query.toLowerCase().match(featureSchedule);
+  const schedule=!!featureQuery.toLowerCase().match(featureSchedule);
   if (!schedule && !comparison && !byIdentity && !unit && !requested.size && !currency.length) return true;
   let years=allYears, codes=currency, billing=unit;
   const priced=priceEvidence(text);
   const asksPrice=/(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query);
   const needsAmount=byIdentity && !unit && !currency.length && asksPrice && priced;
-  const offers=text.toLowerCase().replace(/^\s*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
+  const offers=normalizeCode(text).toLowerCase().replace(/(?:^|(?<=[.;:!?。！？；\r\n]))[ \t]*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))([ \t]+(?:(?!\.(?:\s|$))[^;!?。！？；\r\n])+)/gu,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
   let provisional=false;
   let plan:string | undefined, limit:ReturnType<typeof seatLimits>, counts=new Set<string>();
@@ -373,7 +379,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     }
     if (shared.length && !matchesSchedule(plans.flatMap(id=>sections.get(id) ?? []).join(" "),shared.join(" "))) return false;
     for (const id of plans) {
-      if (!matchesSchedule(sections.get(id)?.join(" ") ?? "",byPlan.get(id)?.join(" ") ?? query)) return false;
+      if (!matchesSchedule(sections.get(id)?.join(" ") ?? "",byPlan.get(id)?.join(" ") ?? featureQuery)) return false;
     }
   }
   for (const part of clauses) {

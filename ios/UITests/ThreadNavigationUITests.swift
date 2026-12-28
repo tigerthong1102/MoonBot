@@ -58,8 +58,14 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["switch.more"].tap()
         XCTAssertTrue(app.buttons["switch.open.preview-weekend"].waitForExistence(timeout: 4))
         app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
         app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         let again = launchPreview(standalone: true)
+        defer {
+            again.terminate()
+            XCTAssertTrue(again.wait(for: .notRunning, timeout: 10))
+        }
         again.buttons["roster-shortcuts"].tap()
         XCTAssertTrue(again.staticTexts["Favorites on this device"].waitForExistence(timeout: 5))
         XCTAssertFalse(again.buttons["Clear recents"].exists)
@@ -74,7 +80,12 @@ final class ThreadNavigationUITests: XCTestCase {
         again.buttons["switch.star.preview-icloud"].tap()
         XCTAssertFalse(again.staticTexts["Favorites on this device"].exists)
         again.buttons["Done"].tap()
-        again.buttons["Settings"].tap()
+        XCTAssertTrue(again.buttons["Done"].waitForNonExistence(timeout: 5))
+        let settings = again.buttons["Settings"]
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertGreaterThanOrEqual(settings.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
+        settings.tap()
         XCTAssertTrue(again.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
@@ -176,10 +187,9 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
         let result = app.buttons["thread.preview-icloud"]
-        if !result.isHittable || result.frame.maxY > app.keyboards.firstMatch.frame.minY {
-            search.typeText("\n")
-            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        }
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "Email")
         XCTAssertTrue(result.isHittable)
         XCTAssertGreaterThanOrEqual(result.frame.minY, search.frame.maxY)
         recordScreenshot("Home search for Email folder", in: app)
@@ -307,6 +317,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 5))
         create.tap()
         XCTAssertTrue(app.buttons["New thread"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["New thread"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertFalse(app.buttons["New bot"].exists)
         XCTAssertFalse(app.buttons["New group"].exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.22)).tap()
@@ -716,7 +727,10 @@ final class ThreadNavigationUITests: XCTestCase {
     private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.terminate()
+        if app.state != .notRunning {
+            app.terminate()
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        }
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-threads-preview",

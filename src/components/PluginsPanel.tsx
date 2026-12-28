@@ -619,8 +619,11 @@ export function PluginsPanel() {
         aria-modal="true"
         aria-labelledby="plugins-title"
         tabIndex={-1}
-        className={cn("glass-surface glass-popup animate-pop-in relative flex flex-col overflow-hidden rounded-2xl",
-          selected ? "max-w-md outline-none [&_button]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_input]:text-base [&_textarea]:text-base" : "max-w-[780px]")}
+        className="glass-surface glass-popup animate-pop-in relative flex max-w-[780px] flex-col overflow-hidden rounded-2xl
+          data-[linked-connector]:max-w-md data-[linked-connector]:outline-none
+          data-[linked-connector]:[&_button]:min-h-11 data-[linked-connector]:[&_button]:min-w-11
+          data-[linked-connector]:[&_input]:min-h-11 data-[linked-connector]:[&_input]:text-base
+          data-[linked-connector]:[&_textarea]:text-base"
       >
         <header className="flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
           <div>

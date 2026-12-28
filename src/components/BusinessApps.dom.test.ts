@@ -168,6 +168,45 @@ it("opens only the requested catalog screen from a mobile link", () => {
   }
 });
 
+it("matches the iOS shop code when reconciling identical orders after a POS link",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("en");
+  const sources=[
+    {...store,thread:"counter-test-001",inboxOnly:true,automatic:false,name:"  BẾP   MÂY  "},
+    {...store,slot:"shop2",thread:"counter-test-002"},
+    {...store,slot:"shop3",thread:"counter-test-003"},
+    {...store,slot:"shop4",thread:"counter-test-004",name:"Bếp Nắng"},
+    {...store,slot:"shop5",thread:"counter-test-005",name:"57493015"},
+  ];
+  const order={id:"DH001",phase:"kitchen",total:50000,transfer:{provider:"sapo",state:"unknown",destination:{store:"qa"}}};
+  const checked:unknown[]=[];
+  send.mockImplementation(async (_:string,options:RequestInit)=>{
+    const command=JSON.parse(String(options.body));
+    const source=sources.find(a=>a.thread===command.thread);
+    if(command.action==="checkHandoff")checked.push(command);
+    const data=command.action==="identity"?{binding:"owner"}:command.action==="list"?{sources,links:[]}:{...source,orders:[order]};
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  const confirm=()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="I checked · DH001")!;
+  try{
+    await act(async()=>root.render(createElement(Apps,{web:true,initial:shopSearchFromLink("#counter-pos")})));
+    await vi.waitFor(()=>expect(confirm()?.parentElement?.textContent).toContain("Bếp Mây · D8464BE576"));
+    expect(dialog()?.innerHTML).not.toContain("counter-test-");
+    expect(dialog()?.textContent).not.toContain("57493015");
+    expect(dialog()?.textContent).toContain("BẾP MÂY · B14765C09B");
+    expect(dialog()?.textContent).not.toContain("Bếp Nắng · ");
+    const label="Bếp Mây · 0328878596";
+    const option=[...dialog()!.querySelectorAll("option")].find(o=>o.textContent===label)!;
+    sources.reverse();
+    await pickOption('button[aria-label="Order source"]',option.value,dialog()!);
+    await vi.waitFor(()=>expect(confirm()?.parentElement?.textContent).toContain(label));
+    expect(checked).toEqual([]);
+    await act(async()=>confirm().click());
+    expect(checked).toMatchObject([{order:"DH001",kind:"transfer",thread:"counter-test-003",slot:"shop3",consent:true}]);
+  }finally{await act(async()=>root.unmount());}
+});
+
 it.each([true,false])("rechecks an early pageshow safely, same account = %s",async same=>{
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   vi.stubGlobal("ogb",undefined);

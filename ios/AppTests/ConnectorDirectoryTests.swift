@@ -20,6 +20,23 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertEqual(zaloPaperLabel(name: nil, thread: "counter-test-001"), "B14765C09B")
     }
 
+    func testRetailReconciliationUsesPaperCodesAcrossInboxFilteringAndReordering() throws {
+        let records = """
+        [
+            {"name":"Bếp Mây","thread":"counter-test-001","slot":"main","inboxOnly":true},
+            {"name":"Bếp Mây","thread":"counter-test-002","slot":"shop2"},
+            {"name":"Bếp Mây","thread":"counter-test-003","slot":"shop3"},
+            {"name":"Bếp Nắng","thread":"counter-test-004","slot":"shop4"}
+        ]
+        """
+        let sources = try JSONDecoder().decode([RetailConnection.Source].self, from: Data(records.utf8))
+        let shops = sources.filter { $0.inboxOnly != true }
+        XCTAssertEqual(shops[0].counterLabel(in: sources), "Bếp Mây · D8464BE576")
+        XCTAssertEqual(shops[1].counterLabel(in: Array(sources.reversed())), "Bếp Mây · 0328878596")
+        XCTAssertEqual(shops[1].counterLabel(in: [sources[0], shops[1]]), "Bếp Mây · 0328878596")
+        XCTAssertEqual(shops[2].counterLabel(in: sources), "Bếp Nắng")
+    }
+
     func testConfirmationReadExcludesManualRefreshAndOtherOperations() {
         let operation = UUID()
         XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: nil, refreshing: false))

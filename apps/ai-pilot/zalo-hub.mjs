@@ -92,6 +92,17 @@ export function createShop(options) {
       return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,...(row.data.printer?.until>now()?{printing:true}:{}),thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
+    // Match the counter receipt for names that cannot identify a single account.
+    // Compute over the entire list, before the client filters or pages it.
+    const key=a=>(a.name??"").normalize("NFC").replace(/[\p{Z}\p{Cc}\p{Cf}]+/gu," ").trim().toLowerCase();
+    const names=new Set(),duplicates=new Set();
+    for(const account of accounts){
+      const name=key(account);
+      if(names.has(name))duplicates.add(name);
+      names.add(name);
+    }
+    for(const account of accounts)if(account.thread && (/^\d*$/.test(key(account)) || duplicates.has(key(account))))
+      account.shopCode=digest(account.thread).slice(0,10).toUpperCase();
     if(picker)lastOverview={snapshot,expires};
     return {phase:"overview",totals,accounts,...(picker?{addSlot:vacant(rows),snapshot}:{})};
   }

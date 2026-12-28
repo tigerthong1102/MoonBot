@@ -60,14 +60,15 @@ struct ZaloConnectionSheet: View {
                                         ZaloDashboard(revision: revision, owner: owner, shop: shop)
                                     } label: {
                                         VStack(alignment: .leading, spacing: 5) {
-                                            Text(verbatim: shop.name ?? "Zalo").font(CompanionType.content.weight(.medium))
+                                            Text(verbatim: owner.shopLabel(shop)).font(CompanionType.content.weight(.medium))
+                                                .fixedSize(horizontal: false, vertical: true)
                                             Text(verbatim: shopSummary(shop))
                                                 .font(CompanionType.detail).foregroundStyle(.secondary)
                                         }
                                     }
                                     .accessibilityIdentifier("zalo-dashboard-" + shop.slot)
                                 } else {
-                                    LabeledContent(shop.name ?? "Zalo", value: shop.phase == "active"
+                                    LabeledContent(owner.shopLabel(shop), value: shop.phase == "active"
                                         ? tr("Đã kết nối", "Connected") : tr("Cần kiểm tra", "Check connection"))
                                 }
                             }

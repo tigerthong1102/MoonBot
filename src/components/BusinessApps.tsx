@@ -10,6 +10,7 @@ import { useActiveLocale } from "@/lib/use-active-locale";
 import type { LocaleKey } from "@/locales";
 import { businessRequest, type AppKey, type Catalog, type Counter, type Inventory, type Proof, type Provider } from "@/lib/business-client";
 import { copyText } from "@/lib/copy-text";
+import { sha256Hex } from "@/lib/sha256";
 import { Select } from "./Select";
 import ZaloShopPanel from "./ZaloShopPanel";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
@@ -25,6 +26,21 @@ const picker="mt-1 min-h-12 w-full";
 const button="ui-button min-h-12 max-w-full whitespace-normal";
 const disconnectButton=button+" mt-2 w-full border-danger";
 const blank:Inventory={links:[],sources:[]};
+async function counterSources(sources:Inventory["sources"]){
+  const names=sources.map(s=>s.name?.replace(/[\p{Cc}\p{Cf}\s]+/gu," ").trim().normalize("NFC") ?? "");
+  const counts=new Map<string,number>();
+  for(const name of names){
+    const key=name.toLowerCase();
+    counts.set(key,(counts.get(key)??0)+1);
+  }
+  return Promise.all(sources.map(async(source,i)=>{
+    const title=names[i]!;
+    const anonymous=!title || /^[0-9]+$/.test(title);
+    if(!anonymous && counts.get(title.toLowerCase())===1)return {...source,name:title};
+    const code=(await sha256Hex(new TextEncoder().encode(source.thread))).slice(0,10).toUpperCase();
+    return {...source,name:(anonymous?"Zalo":title)+" · "+code};
+  }));
+}
 type Props={web:boolean;enabled:boolean;search:string;category:string|null;connected:boolean;initial?:string};
 export function useBusinessApps({web,enabled,search,category,connected,initial}:Props){
   useActiveLocale();
@@ -140,7 +156,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
   async function refresh(thread=s?.thread){
     const list=await api<Inventory>("list");
     const source=list.sources.find(x=>x.thread===thread)??list.sources.find(x=>!x.inboxOnly)??list.sources[0];
-    setData(list);
+    setData({...list,sources:await counterSources(list.sources)});
     if(!list.links.some(l=>l.provider===provider) && panel==="pos" && list.links[0])setProvider(list.links[0].provider);
     setCatalog(undefined);setProof(undefined);setOrder("");setBranch(0);
     if(source?.thread!==s?.thread){clear();setShop(undefined);}
@@ -254,12 +270,14 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
     },"business.retail.checkConnection");
   }
   const printer=s?.printer;
-  const sourceOptions=data.sources.map((a,i)=><option value={a.thread} key={a.thread}>
-    {data.sources.length>1?"#"+(i+1)+" · ":""}Zalo · {a.name}
-  </option>);
+  const sourceOptions=data.sources.map((a,i)=><option value={i} key={a.thread}>{a.name}</option>);
   const sourceIndex=data.sources.findIndex(a=>a.thread===s?.thread);
+  function selectSource(index:string){
+    const source=data.sources[Number(index)];
+    if(source)void run(()=>refresh(source.thread));
+  }
   const selectedSource=sourceIndex>=0 && <span className="mt-1 block text-ink-secondary">
-    {data.sources.length>1?"#"+(sourceIndex+1)+" · ":""}{data.sources[sourceIndex]?.name}
+    <bdi>{data.sources[sourceIndex]?.name}</bdi>
   </span>;
   const noticeVisible=!notice?.queuedOrder || s?.orders.some(o=>o.id===notice.queuedOrder && o.printState==="queued");
   const message=<div ref={status} id="counter-status" role="status" aria-live="polite" className="shrink-0 scroll-my-2">
@@ -305,7 +323,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
           {t("business.webAccount",{account:webAccount})}
         </p>}
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
-          <Select size="body" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
+          <Select size="body" className={picker} aria-label={t("business.order.source")} value={sourceIndex} onChange={e=>selectSource(e.target.value)}>
             {sourceOptions}</Select>{selectedSource}</label>:
           <button type="button" className={button} onClick={()=>openZalo(panel)}>{t("zaloConnect.title")}</button>)}
         {!data.sources.length && link && (panel==="kiotviet" || panel==="sapo") &&
@@ -366,6 +384,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
               <p>{t("business.printer.install")}</p>}
           {!!printer?.uncertain.length && <section>
             <strong>{t("business.printer.review",{count:printer.uncertain.length.toLocaleString(numberLocale)})}</strong>
+            {selectedSource}
             <p>{t("business.printer.reviewBeforeClose")}</p>
             {printer.uncertain.map(id=><div key={id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <bdi>{id}</bdi>
@@ -428,6 +447,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
               {l.state==="checked" || l.state==="submitted"?<> · {t(l.state==="checked"?"business.transfer.checked":"business.transfer.submitted")}</>:
                 <><p>{l.state==="changed"?t("business.transfer.orderChanged"):
                   t("business.transfer.wait")}</p>
+                  {selectedSource}
                   <button className={button} onClick={()=>command("checkHandoff",{order:o.id,kind:"transfer"})}>{t("business.order.checked")} · {o.id}</button></>}</div>;
           })}
         </>}
@@ -449,7 +469,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
             {catalog && <details open><summary>{t("business.retail.items",{count:catalog.products.length.toLocaleString(numberLocale)})}</summary>
               {catalog.products.slice(0,50).map(p=><p key={p.code}>{p.name} · {p.code} · {money(p.price)}</p>)}
               {catalog.products.length>50 && <p>{t("business.retail.firstFifty")}</p>}</details>}
-            {s && <><label>{t("business.retail.priceDestination")}<Select size="body" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
+            {s && <><label>{t("business.retail.priceDestination")}<Select size="body" className={picker} aria-label={t("business.retail.priceDestination")} value={sourceIndex} onChange={e=>selectSource(e.target.value)}>
               {sourceOptions}</Select>{selectedSource}</label>
               <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{t("business.retail.compare")}</button></>}
             {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}

@@ -188,8 +188,8 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
   function cancelPending(row,orderId) {
-    db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
-      .run(row.endpoint,orderId ?? null,orderId ?? null);
+    return db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
+      .run(row.endpoint,orderId ?? null,orderId ?? null).changes;
   }
   function migrate() {
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {

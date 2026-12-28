@@ -1,6 +1,12 @@
 import CompanionCore
 import SwiftUI
 
+extension RetailConnection.Source {
+    func counterLabel(in sources: [RetailConnection.Source]) -> String {
+        zaloShopLabel(name: name, thread: thread, choices: sources.map { ($0.name, $0.thread) })
+    }
+}
+
 struct RetailConnectionSheet: View {
     let kind: String
     let title: String
@@ -45,14 +51,8 @@ struct RetailConnectionSheet: View {
     private var link: RetailConnection.Link? { links.first { $0.provider == provider } }
     private var sources: [RetailConnection.Source] { (inventory?.sources ?? []).filter { $0.inboxOnly != true } }
     private var source: RetailConnection.Source? { sources.first { $0.thread == thread } }
-    private func sourceLabel(name: String, slot: String, choices: [(String, String)]) -> String {
-        let matching = choices.filter { $0.0.localizedCaseInsensitiveCompare(name) == .orderedSame }
-        guard matching.count > 1 else { return name }
-        let position = matching.filter { $0.1 < slot }.count + 1
-        return name + " · " + tr("Tài khoản ", "Account ") + String(position)
-    }
     private func sourceLabel(_ item: RetailConnection.Source) -> String {
-        sourceLabel(name: item.name, slot: item.slot, choices: sources.map { ($0.name, $0.slot) })
+        item.counterLabel(in: inventory?.sources ?? [])
     }
     private func brand(_ id: String) -> String { id == "kiotviet" ? "KiotViet Retail" : "Sapo Web" }
     private func money(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: vi ? "vi_VN" : "en_US"))) + " ₫" }
@@ -169,8 +169,7 @@ struct RetailConnectionSheet: View {
                     NavigationLink {
                         ZaloDashboard(revision: revision, owner: owner, shop: shop, air: air)
                     } label: {
-                        let choices = (owner.accounts ?? []).filter { $0.phase == "active" }.map { ($0.name ?? "Zalo", $0.slot) }
-                        Label(sourceLabel(name: shop.name ?? "Zalo", slot: shop.slot, choices: choices), systemImage: "doc.text")
+                        Label(owner.shopLabel(shop), systemImage: "doc.text")
                     }
                 }
                 Button { setup = Setup(id: "zalo") } label: {
@@ -407,6 +406,9 @@ struct RetailConnectionSheet: View {
         let history = transfers.filter { !["unknown", "claimed", "changed"].contains($0.transfer?.state ?? "") }
         if !pending.isEmpty {
             Section {
+                if let source {
+                    Text(verbatim: sourceLabel(source)).fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(pending) { transferRow($0) }
                 Text(tr("Kiểm tra tại nơi nhận trước khi xác nhận. Không gửi lại đơn. Nếu đơn đang chuyển, chờ 2 phút.",
                         "Check the destination before confirming. Do not resend the order. If a transfer is in progress, wait two minutes."))

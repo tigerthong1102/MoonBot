@@ -49,6 +49,18 @@ class ZaloDashboardTest {
     private val owner = ZaloConnection("ready", "owner", accounts = listOf(shop))
     private val requests = CopyOnWriteArrayList<JsonObject>()
 
+    @Test fun duplicateShopNamesUseThePaperCodeWithoutExposingTheThread() {
+        val first = shop.copy(name = "Bếp Mai", thread = "counter-test-001")
+        val second = shop.copy(slot = "shop2", name = " BẾP   MAI ", thread = "counter-test-002")
+        val stores = ZaloConnection("overview", accounts = listOf(second, shop, first))
+        assertEquals("Bếp Mai · B14765C09B", stores.shopLabel(first))
+        assertEquals("BẾP MAI · D8464BE576", stores.shopLabel(second))
+        assertEquals("Quán", stores.shopLabel(shop))
+        for (name in listOf(null, "  ", "12345678")) {
+            assertEquals("Zalo · B14765C09B", stores.shopLabel(first.copy(name = name)))
+        }
+    }
+
     private fun snapshot(request: Int): String {
         fun order(
             id: String, item: String, phase: String, paid: Long,
@@ -178,7 +190,8 @@ class ZaloDashboardTest {
             val result = when (request["action"]) {
                 JsonPrimitive("attention") -> ZaloConnection("attention", binding = owner.binding, connected = true,
                     attention = ZaloAttention("shop", id, "question", 1))
-                JsonPrimitive("list") -> ZaloConnection("overview", binding = owner.binding, accounts = owner.accounts)
+                JsonPrimitive("list") -> ZaloConnection("overview", binding = owner.binding,
+                    accounts = listOf(shop.copy(slot = "shop2", thread = "other"), shop))
                 JsonPrimitive("desk") -> {
                     val focused = request["focusTicket"] == JsonPrimitive(id)
                     val desk = ZaloDesk(
@@ -208,6 +221,8 @@ class ZaloDashboardTest {
             waitFor(notice)
             compose.onNodeWithText(notice).assertIsDisplayed().performClick()
             waitFor(answer)
+            compose.onNodeWithText("Quán · 8D9001D32C").assertIsDisplayed()
+            assertEquals(JsonPrimitive("shop"), requests.last()["thread"])
             assertEquals(JsonPrimitive(id), requests.last()["focusTicket"])
             compose.onNodeWithText("Khách đang chờ").assertIsDisplayed()
             compose.onNodeWithText("Hội thoại 123456 · Mới").assertIsDisplayed()

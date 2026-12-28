@@ -1,6 +1,26 @@
 import CompanionCore
 import SwiftUI
 
+struct ZaloAttentionTarget: Equatable {
+    let id: String
+    let thread: String
+    let binding: String
+    let revision: UUID
+
+    init(_ notice: ZaloConnection.Attention, binding: String, revision: UUID) {
+        id = notice.id
+        thread = notice.thread
+        self.binding = binding
+        self.revision = revision
+    }
+
+    func shop(in owner: ZaloConnection, currentRevision: UUID) -> ZaloConnection.Shop? {
+        guard revision == currentRevision, owner.binding == binding,
+              let matches = owner.accounts?.filter({ $0.thread == thread }), matches.count == 1 else { return nil }
+        return matches.first
+    }
+}
+
 struct ZaloAttentionBanner: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scene
@@ -8,8 +28,8 @@ struct ZaloAttentionBanner: View {
     @State private var notice: ZaloConnection.Attention?
     @State private var binding: String?
     @State private var selection: Destination?
-    @State private var requested = false
-    @State private var failed = false
+    @State private var requested: ZaloAttentionTarget?
+    @State private var failed: ZaloAttentionTarget?
 
     private struct Destination: Identifiable {
         let id: String
@@ -34,8 +54,9 @@ struct ZaloAttentionBanner: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let notice {
-                Button { requested = true } label: {
+            if let notice, let binding {
+                let target = ZaloAttentionTarget(notice, binding: binding, revision: revision)
+                Button { if requested == nil { requested = target } } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "bell.badge.fill").foregroundStyle(.red).accessibilityHidden(true)
                         Text(verbatim: "Ken · Zalo · \(notice.count)\n" + summary(notice))
@@ -43,9 +64,9 @@ struct ZaloAttentionBanner: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
                     }.padding(.horizontal).padding(.vertical, 8).frame(minHeight: 48)
-                }.buttonStyle(.plain).disabled(requested).accessibilityIdentifier("zalo-attention")
+                }.buttonStyle(.plain).disabled(requested != nil).accessibilityIdentifier("zalo-attention")
                 Divider()
-                if failed { Text(vi ? "Chưa mở được. Chạm để thử lại." : "Couldn’t open. Tap to retry.").font(CompanionType.detail) }
+                if failed == target { Text(vi ? "Chưa mở được. Chạm để thử lại." : "Couldn’t open. Tap to retry.").font(CompanionType.detail) }
             }
         }
         .sheet(item: $selection) { target in
@@ -68,7 +89,7 @@ struct ZaloAttentionBanner: View {
                     guard revision == session.clientRevision, result.phase == "attention",
                           let key = result.binding, binding == nil || key == binding else { return }
                     binding = key
-                    if notice?.id != result.attention?.id { failed = false }
+                    if notice?.id != result.attention?.id || notice?.thread != result.attention?.thread { failed = nil }
                     notice = result.attention
                     if result.connected != true { delay = 300 }
                 } catch {
@@ -81,17 +102,15 @@ struct ZaloAttentionBanner: View {
             }
         }
         .task(id: requested) {
-            guard requested else { return }
-            defer { requested = false }
-            guard let item = notice, let binding else { return }
+            guard let request = requested else { return }
+            defer { if requested == request { requested = nil } }
             do {
-                let owner = try await session.reviewClient(revision).zaloConnection(.list)
+                let owner = try await session.reviewClient(request.revision).zaloConnection(.list)
                 try Task.checkCancellation()
-                guard revision == session.clientRevision, owner.binding == binding,
-                      let shop = owner.accounts?.first(where: { $0.thread == item.thread }) else { throw APIError.badURL }
-                selection = Destination(id: item.id, owner: owner, shop: shop)
-                failed = false
-            } catch { failed = !Task.isCancelled }
+                guard let shop = request.shop(in: owner, currentRevision: session.clientRevision) else { throw APIError.badURL }
+                selection = Destination(id: request.id, owner: owner, shop: shop)
+                failed = nil
+            } catch { if !Task.isCancelled { failed = request } }
         }
     }
 }

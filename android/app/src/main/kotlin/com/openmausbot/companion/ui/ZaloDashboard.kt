@@ -44,6 +44,7 @@ internal fun ZaloDashboard(
     session: Session, epoch: Long, owner: ZaloConnection, shop: ZaloShopSummary, vi: Boolean, focus: String? = null, back: () -> Unit,
 ) {
     fun tr(local: String, en: String) = if (vi) local else en
+    val shopLabel = remember(owner, shop) { owner.shopLabel(shop) }
     val format = remember(vi) { NumberFormat.getNumberInstance(if (vi) Locale.forLanguageTag("vi-VN") else Locale.US) }
     fun money(n: Long) = format.format(n) + " ₫"
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -130,7 +131,7 @@ internal fun ZaloDashboard(
     BackHandler(onBack = back)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Quay lại", "Back")) }
-        Text(shop.name ?: "Zalo", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(shopLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         IconButton(onClick = { scope.launch { load() } }, enabled = !busy) { Icon(Icons.Filled.Refresh, tr("Làm mới", "Refresh")) }
     }
     val view = data
@@ -195,7 +196,7 @@ internal fun ZaloDashboard(
                             TextButton(onClick = {
                                 val keepQueue = if (view.printing == "auto" && mode != "auto")
                                     tr(" Các phiếu đã xếp hàng vẫn có thể được in.", " Queued slips may still print.") else ""
-                                confirm = (title + " · " + (shop.name ?: "Zalo") + "?" + keepQueue) to ZaloRequest.PrintMode(mode)
+                                confirm = (title + " · " + shopLabel + "?" + keepQueue) to ZaloRequest.PrintMode(mode)
                             }, enabled = write && mode != view.printing) {
                                 Text(if (view.printing == mode) "✓ " + title else title)
                             }

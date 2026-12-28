@@ -27,9 +27,29 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.ZaloConnection
 import com.openmausbot.companion.core.ZaloRequest
+import java.security.MessageDigest
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+private val shopWhitespace = Regex("[\\p{Z}\\p{Cc}\\p{Cf}]+")
+
+internal fun ZaloConnection.shopLabel(shop: ZaloShopSummary): String {
+    fun title(name: String?): String {
+        val clean = shopWhitespace.replace(name.orEmpty(), " ").trim()
+        return Normalizer.normalize(clean, Normalizer.Form.NFC)
+    }
+    val name = title(shop.name)
+    val fallback = name.all { it in '0'..'9' }
+    val label = if (fallback) "Zalo" else name
+    val thread = shop.thread?.takeIf { it.isNotBlank() } ?: return label
+    if (!fallback && accounts.none { it.thread != thread && title(it.name).equals(name, ignoreCase = true) }) return label
+    val code = MessageDigest.getInstance("SHA-256").digest(thread.toByteArray(Charsets.UTF_8))
+        .take(5).joinToString("") { "%02X".format(Locale.ROOT, it) }
+    return "$label · $code"
+}
 
 @Composable
 internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () -> Unit) {
@@ -178,7 +198,7 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                             enabled = item.thread != null && item.phase in listOf("active", "paused", "repair"),
                             modifier = Modifier.testTag("zalo-dashboard-" + item.slot),
                         ) {
-                            Text((item.name ?: "Zalo") + " · " + if (item.phase == "active") tr("Đã kết nối", "Connected")
+                            Text(user.shopLabel(item) + " · " + if (item.phase == "active") tr("Đã kết nối", "Connected")
                                 else tr("Cần kiểm tra", "Check connection"))
                         }
                     }

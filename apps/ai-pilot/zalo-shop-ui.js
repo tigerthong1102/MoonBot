@@ -10,7 +10,7 @@ import {paymentPanel,transferImage,eligibleQr} from "./zalo-payment-ui.js";
 import { actionIcon,shareText,shareOrder } from "./zalo-share-ui.js";
 import { drawStatement } from "./zalo-statement-ui.js";
 import { fileTools } from "./zalo-files-ui.js";
-import { drawOverview,drawAudit,assignment,deskNav,shiftSummary,shiftBalances,botApiField,sendLimit } from "./zalo-hub-ui.js";
+import { accountTitle,drawOverview,drawAudit,assignment,deskNav,shiftSummary,shiftBalances,botApiField,sendLimit } from "./zalo-hub-ui.js";
 import { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget, zaloExportQuestion } from "./zalo-command.mjs";
 
 const phaseLabels=()=>({missing:tr("Chờ bổ sung","Missing details"),quote:tr("Chờ chốt","Awaiting confirmation"),review:tr("Cần duyệt","Needs review"),kitchen:tr("Chuẩn bị","Preparing"),shipping:tr("Chờ giao hoặc lấy","Ready for delivery or pickup"),done:tr("Hoàn tất","Completed"),cancelled:tr("Đã hủy","Cancelled")});
@@ -434,6 +434,7 @@ function printingPanel(parent,s,request,pictures) {
 export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent}) {
   const panel=el("zaloPanel"),content=el("zaloContent"),notice=el("zaloNotice"),launch=el("zaloShop");
   let showWork=false,slip,focusItem,conversations=false;
+  const shopCodes=new Map();
   let enabled=false,version=0,state,task,polling=false,timer,roleCode,deferred,search="",filter="work",limit=20;
   const announce=(s="")=>{notice.textContent=s;};
   const language=tr("vi","en");
@@ -473,6 +474,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
   }
   const files=fileTools({api,owner,request,announce,active:()=>panel.open?version:null});
   const reset=()=>{
+    shopCodes.clear();
     version++;task?.abort();task=undefined;state=roleCode=deferred=undefined;search="";filter="work";limit=20;
     showWork=false;slip=focusItem=undefined;conversations=false;clearTimeout(timer);nav.reset();content.replaceChildren();content.classList.remove("board");announce();
     el("zaloTitle").textContent=tr("StartupBot · Kết nối Zalo","StartupBot · Connect Zalo");
@@ -705,11 +707,14 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     content.replaceChildren();content.classList.toggle("board",s.phase!=="off");
     if (s.phase==="statement") {el("zaloTitle").textContent=tr("Doanh thu và công nợ","Sales and receivables");drawStatement(content,s,request,files,previousQuery);return;}
     if (s.phase==="overview") {
+      shopCodes.clear();
+      for(const a of s.accounts)if(a.shopCode)shopCodes.set(a.thread,a.shopCode);
       el("zaloTitle").textContent=tr("Điều hành · StartupBot","Operations · StartupBot");
       drawOverview(content,s,request);files(content.lastElementChild);return;
     }
+    const shopName=accountTitle({name:s.name,thread:s.thread,shopCode:shopCodes.get(s.thread)});
     if (s.phase==="audit") {
-      el("zaloTitle").textContent=tr("Nhật ký · ","Activity · ")+s.name;
+      el("zaloTitle").textContent=tr("Nhật ký · ","Activity · ")+shopName;
       content.classList.remove("board");
       drawAudit(content,s,request);panel.scrollTop=0;return;
     }
@@ -724,7 +729,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       return;
     }
     const inbox=s.shop?.automatic===false;
-    el("zaloTitle").textContent=(s.canManage!==undefined&&/^bot\.[a-z0-9_-]+$/i.test(s.name)?"StartupBot":s.name)+" · "+(s.phase==="active"?(inbox?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):s.phase==="paused"?tr("Đã tạm dừng","Paused"):tr("Cần kiểm tra kết nối","Check connection"));
+    el("zaloTitle").textContent=(s.canManage!==undefined&&/^bot\.[a-z0-9_-]+$/i.test(s.name)?"StartupBot":shopName)+" · "+(s.phase==="active"?(inbox?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):s.phase==="paused"?tr("Đã tạm dừng","Paused"):tr("Cần kiểm tra kết nối","Check connection"));
     const main=node(content,"div"),right=node(content,"div");
     if(s.addSlot)button(right,tr("＋ Thêm tài khoản Zalo","＋ Add Zalo account"),()=>request("sync",{slot:s.addSlot,thread:undefined,revision:undefined,ticketPage:undefined}));
     if (s.held) {

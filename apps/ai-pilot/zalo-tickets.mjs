@@ -20,9 +20,14 @@ function topic(text){
 export function afterSaleFollowUp(raw,products,activeId){
   const text=normalizeOrderText(raw);
   const category=topic(raw);
-  if(category==="support")return !activeId;
-  if(category!=="payment")return false;
+  if(category!=="payment" && category!=="support")return false;
   const refs=text.match(/\bdh\d+\b/g);
+  if(!activeId && (category==="support" || refs)){
+    const purchase=/(?<!\b(?:da|vua|chua|khong|don|not) )\b(?:dat(?! (?:coc|lich|ban|cho)\b)|mua|buy|reorder)\b/.test(text) ||
+      /(?:^|[.,;:!?] ?| (?:please|to|and|then|also) )order (?!dh\d+\b)/.test(text);
+    return !purchase;
+  }
+  if(category==="support")return false;
   // A customer-supplied reference never identifies an order to update.
   if(refs && activeId){
     if(refs.length!==1 || refs[0]===activeId.toLowerCase())return false;
@@ -156,7 +161,13 @@ function continuation(item,text,category,now,at){
 export function syncOrderTicket(store,row,order,notes,now){
   if(!order.sender || order.contactExpired)return;
   const item=store.inbox.find(row,order.sender);
-  if(!item || item.state==="closed")return;
+  if(!item)return;
+  const changed=notes.some(n=>n.order===order.id && (n.to==="inbound" || n.to==="customer"));
+  if(changed && store.cancelPending(row,item.id)){
+    item.state="open";
+    item.updated=now;
+  }
+  if(item.state==="closed")return;
   for(const message of notes){
     if(message.order===order.id && message.to==="inbound"){
       item.messages.push({from:"customer",text:message.text,at:order.at});

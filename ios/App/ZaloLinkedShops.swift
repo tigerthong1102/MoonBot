@@ -17,7 +17,8 @@ struct ZaloLinkedShops: View {
                                 Image("shop-zalo").resizable().scaledToFit().frame(width: 28, height: 28)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(verbatim: shop.name ?? "Zalo").font(CompanionType.content.weight(.medium))
+                                    Text(verbatim: owner.shopLabel(shop)).font(CompanionType.content.weight(.medium))
+                                        .fixedSize(horizontal: false, vertical: true)
                                     Text(verbatim: "Zalo · " + status(shop))
                                         .font(CompanionType.detail).foregroundStyle(.secondary)
                                 }

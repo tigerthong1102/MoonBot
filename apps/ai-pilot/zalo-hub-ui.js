@@ -23,6 +23,13 @@ export function assignment(parent,s,request) {
     add(group,"button",tr("Giao cho ","Assign to ")+name,()=>request("assign",{assistant,consent:true}));
 }
 
+export function accountTitle(a){
+  const name=(a.name??"").replace(/[\p{Z}\p{Cc}\p{Cf}]+/gu," ").trim();
+  const label=!a.thread ? shopLabel(a.slot==="self"?"self":a.label)
+    : a.label!==a.slot && a.slot!=="self" && a.label && a.label!==name?a.label:"";
+  const title=/^\d*$/.test(name)?"":name;
+  return [label,title || (!label?"Zalo":""),a.shopCode].filter(Boolean).join(" · ");
+}
 export function drawOverview(root,state,request) {
   const actors=actorNames();
   const phase={active:tr("Đang nhận","Active"),repair:tr("Cần kết nối lại","Reconnect required"),paused:tr("Đã dừng","Paused"),off:tr("Chưa nối","Disconnected"),registering:tr("Chờ xác minh","Awaiting verification"),disconnecting:tr("Chờ gỡ kết nối","Disconnecting")};
@@ -51,7 +58,7 @@ export function drawOverview(root,state,request) {
     if(reset){
       list.replaceChildren();
       const key=normalize(filter.value.trim());
-      rows=sorted.filter(a=>normalize([a.name,a.bot,shopLabel(a.label)].join(" ")).includes(key));
+      rows=sorted.filter(a=>normalize([accountTitle(a),a.bot,shopLabel(a.label)].join(" ")).includes(key));
       offset=0;
       if(!rows.length)add(list,"p",tr("Không tìm thấy tài khoản.","No matching accounts."));
     }
@@ -63,8 +70,9 @@ export function drawOverview(root,state,request) {
   function cardFor(a){
     const card=add(list,"article","");
     const target={slot:a.slot,thread:a.thread};
-    add(card,"strong",a.channel+" · "+shopLabel(a.slot==="self"?"self":a.label)+(a.name && a.name!==a.label?" · "+a.name:""));
-    add(card,"p",actors[a.assistant]+" · "+(a.phase==="active"?(a.inboxOnly?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):phase[a.phase])+(a.bot?" · Bot "+a.bot:""));
+    const title=accountTitle(a);
+    add(card,"strong",title.startsWith(a.channel+" · ") || title===a.channel ? title : a.channel+" · "+title);
+    add(card,"p",actors[a.assistant]+" · "+(a.phase==="active"?(a.inboxOnly?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):phase[a.phase]));
     if (a.summary) {
       if(a.messages)add(card,"strong",tr("Cuộc trò chuyện cần trả lời","Conversations awaiting a reply")+" · "+a.messages);
       if (a.queue.unknown) add(card,"p",tr("Đã ngừng gửi. Cần đối chiếu biên nhận.","Sending paused. Check receipts first.")).className="danger";

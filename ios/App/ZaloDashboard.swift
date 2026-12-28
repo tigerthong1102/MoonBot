@@ -11,6 +11,27 @@ func zaloPaperLabel(name: String?, thread: String) -> String {
     return title.isEmpty ? code : String(title.prefix(48)) + " · " + code
 }
 
+func zaloShopLabel(name: String?, thread: String?, choices: [(String?, String?)]) -> String {
+    func title(_ value: String?) -> String {
+        (value ?? "").components(separatedBy: .controlCharacters)
+            .joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    let clean = title(name)
+    let fallback = clean.utf8.allSatisfy { (48...57).contains($0) }
+    let label = fallback ? "Zalo" : clean
+    guard let thread, !thread.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return label }
+    guard fallback || choices.contains(where: {
+        $0.1 != thread && title($0.0).caseInsensitiveCompare(clean) == .orderedSame
+    }) else { return label }
+    return label + " · " + zaloPaperLabel(name: nil, thread: thread)
+}
+
+extension ZaloConnection {
+    func shopLabel(_ shop: Shop) -> String {
+        zaloShopLabel(name: shop.name, thread: shop.thread, choices: (accounts ?? []).map { ($0.name, $0.thread) })
+    }
+}
+
 struct ZaloDashboard: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scene
@@ -147,9 +168,13 @@ struct ZaloDashboard: View {
         }
         .id(section)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(shop.name ?? "Zalo")
+        .navigationTitle(Text(verbatim: owner.shopLabel(shop)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(verbatim: owner.shopLabel(shop))
+                    .font(.headline).lineLimit(1).truncationMode(.head).accessibilityAddTraits(.isHeader)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { requestRefresh(desk?.ticketPage ?? 0) } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel(tr("Làm mới", "Refresh")).disabled(busy)
@@ -307,7 +332,7 @@ struct ZaloDashboard: View {
         case let .printMode(mode):
             let keepQueue = desk?.printing == "auto" && mode != "auto"
                 ? tr(" Các phiếu đã xếp hàng vẫn có thể được in.", " Queued slips may still print.") : ""
-            return printModeLabel(mode) + " · " + (shop.name ?? "Zalo") + "?" + keepQueue
+            return printModeLabel(mode) + " · " + owner.shopLabel(shop) + "?" + keepQueue
         case let .refund(o):
             return o.id + " · " + tr("Bạn đã kiểm tra và hoàn đủ ", "Have you verified the full refund of ") +
                 money(o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the refund only. No money will be sent.")

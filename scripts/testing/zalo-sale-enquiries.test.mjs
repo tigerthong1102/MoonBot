@@ -70,7 +70,37 @@ it("invalidates only the affected buyer's old reply when they order, edit and ca
   expect(bot.sent.at(-1).chat_id).toBe("room-friend");
 });
 
+it.each(["hủy đơn","đổi thành 1"])("withdraws only the affected queued inbox reply after %s",async change=>{
+  const {hook,event,command,bot,f}=await setup("manual");
+  for(const buyer of ["buyer","friend"])await hook(event(buyer,"Cho hỏi, 2 cơm gà giảm giá được không?"));
+  await hook(event("buyer","2 cơm gà tự lấy"));
+  bot.lose=true;
+  await hook(event("other","Menu"));
+  bot.lose=false;
+  const before=await command("sync");
+  const buyer=before.tickets.find(t=>t.messages.length===2),friend=before.tickets.find(t=>t.id!==buyer.id);
+  const stale="Hai phần đang chuẩn bị",fresh="Để mình kiểm tra.";
+  for(const [ticket,text] of [[buyer,stale],[friend,fresh]]){
+    await command("ticketReply",{authority:before.authority,consent:true,id:ticket.id,ticketVersion:ticket.version,text},before);
+  }
+  expect((await command("sync")).queue.pending).toBe(2);
+  await hook(event("buyer",change));
+  await f.reopen();
+  const row=await command("sync");
+  expect(row.tickets.find(t=>t.id===buyer.id)).toMatchObject({state:"open",delivery:"cancelled"});
+  expect(row.tickets.find(t=>t.id===friend.id)).toMatchObject({state:"waiting",delivery:"pending"});
+  const n=bot.sent.length;
+  await command("resolve",{id:row.held.id,verdict:"received",consent:true},row);
+  await vi.waitFor(()=>expect(bot.sent.slice(n).some(m=>m.chat_id==="room-buyer")).toBe(true));
+  expect(bot.sent.slice(n)).toMatchObject([{chat_id:"room-friend",text:fresh},
+    {chat_id:"room-buyer",text:expect.stringMatching(change==="hủy đơn"?/Đã hủy/:/45\.000/)}]);
+  expect(bot.sent.some(m=>m.text===stale)).toBe(false);
+  expect(f.generations).toHaveLength(0);
+});
+
 it.each([
+  ["Đã CK đơn tự lấy DH001 rồi","payment"],["I already paid for pickup order DH001","payment"],
+  ["Đã thanh toán đơn DH001: 1 cơm gà","payment"],["Xin hủy đơn đã đặt DH001","support"],
   ["hoàn tiền đơn DH001","support"],["Đã cọc 20k đơn DH001","payment"],
   ["mình đã nhận hoàn tiền cọc đơn DH001 rồi","support"],["xin hủy đơn vừa rồi","support"],
   ["chuyển rồi nha","payment"],["coc 20k don DH001","payment"],["deposit for DH001","payment"],
@@ -114,16 +144,22 @@ it.each([true,"manual"])("keeps payment follow-ups out of sales and permits norm
   expect(f.generations).toHaveLength(0);
 });
 
-it("keeps an explicit new purchase with a prior payment reference for order review",async()=>{
-  const {hook,event,command}=await setup();
+it.each([
+  "Mình đã CK đơn DH001, đặt 2 cơm gà tự lấy",
+  "Xin hoàn tiền đơn DH001, đặt 2 cơm gà tự lấy",
+  "I want to return my previous order and buy 2 cơm gà pickup",
+  "I paid for DH001, please order 2 cơm gà pickup",
+])("keeps an explicit new purchase with an after-sales request for order review · %s",async text=>{
+  const {hook,event,command,f}=await setup();
   const previous=await delivered();
-  await hook(event("buyer","Mình đã CK đơn DH001, đặt 2 cơm gà tự lấy"));
+  await hook(event("buyer",text));
   const s=await command("sync");
   expect(s.orders).toHaveLength(2);
   expect(s.orders.find(o=>o.id==="DH001")).toEqual(previous.orders[0]);
   expect(s.orders.find(o=>o.id==="DH002")).toMatchObject({phase:"review"});
   expect(s.tickets).toHaveLength(0);
   expect((await command("report",{period:"all"})).totals.received).toBe(0);
+  expect(f.generations).toHaveLength(0);
 });
 
 it("does not confuse an accented cup with a customer deposit",async()=>{

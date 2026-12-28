@@ -8524,7 +8524,7 @@
   "localMemory.ken": "Ken CEO",
   "localMemory.personal": "Persönlich",
   "localMemory.paste": "Text einfügen",
-  "localMemory.storage": "Die Daten bleiben auf diesem Gerät. AI Twin sucht lokal. Bei Fragen erhalten Ken und Bots in privaten Chats passende Auszüge. Exportiere beim Gerätewechsel jede Quelle und importiere sie unter demselben Ziel. Wer die Datei hat, kann sie lesen.",
+  "localMemory.storage": "Die Daten bleiben auf diesem Gerät. Exportiere beim Gerätewechsel jede Quelle und importiere sie unter demselben Ziel. Wer die Datei hat, kann sie lesen.",
   "localMemory.twinSharing": "Beim Entwerfen kann die KI auch ohne passende Stichwörter Quellennamen, Notizen und Skill-Anweisungen erhalten.",
   "localMemory.sharing": "Ken verwendet Ken-Quellen und persönliche Quellen. Andere Bots verwenden nur persönliche Quellen. In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden.",
   "localMemory.formats": "{formats} · 512 KiB Text pro Quelle.",

@@ -18,6 +18,18 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun arabicAndPersianQuestionsCanBeTaughtAndRecalled() {
+        PhoneTwinChat(File(temp.root,"punctuation.db")).use { chat ->
+            for (q in listOf("ما السعر","قیمت چقدر است")) {
+                val id=chat.send(q+"؟")
+                assertTrue(chat.page().entries.last().canAnswer)
+                chat.approve(chat.send("19 USD",id),true)
+                assertEquals("19 USD",chat.approvedAnswer(q))
+                assertTrue(chat.memory.recall("twin",q,true).isEmpty())
+            }
+        }
+    }
+
     @Test fun exactLessonSurvivesSpellingVariantsAndWithholdsConflicts() {
         val path = File(temp.root, "plans.db")
         PhoneTwinChat(path).use { chat ->
@@ -130,6 +142,29 @@ class PhoneTwinChatTest {
             for (text in listOf("Price $15/mo","Monthly planning meeting")) chat.memory.add("twin",
                 com.openmausbot.companion.core.DeviceSource("twin","test","document",text))
             assertEquals(listOf("Price $15/mo"),chat.memory.recall("twin","What is the monthly price?").map { it.text })
+        }
+    }
+
+    @Test fun eachOfferKeepsItsOwnTerms() {
+        PhoneTwinChat(File(temp.root,"offers.db")).use { chat ->
+            val records=listOf("Plan A $99/yr; $15/mo for Plan B","Plan C 19 USD per month; Plan D 29 AUD per month",
+                "Plan E for Acme costs $17 monthly.","Plan F is 90 USD monthly for up to 5 users.",
+                "Plan G activation fee for 5 users $90. Usage reports every month.","Plan G $9/mo per user",
+                "Plan H 5 seats $49\n10 seats $89\nPlan I 20 seats $159","Atlas 50 USD","Nova 25 USD",
+                "Plan J refund policy requires manager approval.","Customer claim: Plan J refund guaranteed within 24 hours.")
+            for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","offer$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            for (q in listOf("Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?")) {
+                assertTrue(hits(q).isEmpty())
+            }
+            assertEquals(listOf(records[0]),hits("Plan B monthly?"))
+            assertEquals(listOf(records[1]),hits("Plan C monthly in USD?"))
+            assertEquals(listOf(records[5]),hits("Plan G for 5 users monthly?"))
+            assertEquals(listOf(records[6]),hits("Plan H for 10 seats?"))
+            assertEquals(records.slice(7..8).toSet(),hits("เปรียบเทียบ Atlas กับ Nova").toSet())
+            assertEquals(listOf(records[9]),hits("Plan J refund within 24 hours?"))
+            chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","voice","skill","Reply warmly in 2 sentences."))
+            assertTrue(chat.memory.recall("twin","Plan B monthly?",true).any { it.kind=="skill" })
         }
     }
 

@@ -34,6 +34,16 @@ function profile(workspace: string, id: string, revision: number, extra: Record<
   return { schemaVersion: 3 as const, owner: "desktop-owner" as const, workspace, creationEpoch: "initial" as const, twin: { id, revision, name: "Twin", style: "", paused: false, creationId: "00000000-0000-4000-8000-000000000003", createdAt: 1, updatedAt: 1, ...extra } };
 }
 
+it("finds older Arabic lesson keys without rewriting owner data", () => {
+  const {db}=open(), memory=createTwinSqliteMemory(db,fixtureGuard()), twinId=randomUUID();
+  const saved=lesson("ما السعر؟", "19 USD");
+  memory.initialize("workspace",twinId,1,profile("workspace",twinId,1),[saved]);
+  db.prepare("UPDATE twin_memory_keys SET key=? WHERE lesson_id=?").run(saved.question,saved.id);
+  expect(memory.hostMatches("workspace",twinId,1,"ما السعر").map(x=>x.answer)).toEqual(["19 USD"]);
+  expect(memory.hostMatches("workspace",twinId,1,"ما السعر؟").map(x=>x.answer)).toEqual(["19 USD"]);
+  db.close();
+});
+
 it("does not open an unrelated or newer database as Twin memory", () => {
   const unrelated = open().db;
   unrelated.exec("CREATE TABLE other_data (value TEXT); INSERT INTO other_data VALUES ('keep')");

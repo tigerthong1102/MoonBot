@@ -45,7 +45,10 @@ internal class PhoneTwinChat(file: File) : Closeable {
                     while (rows.moveToNext()) if (rows.getString(1) == "lesson_key") found = true
                     found
                 }
-                if (indexed) continue
+                if (indexed) {
+                    db.execSQL("UPDATE $table SET lesson_key=rtrim(lesson_key,' ؟?.!？。！') WHERE substr(lesson_key,-1)='؟'")
+                    continue
+                }
                 db.execSQL("ALTER TABLE $table ADD COLUMN lesson_key TEXT")
                 db.rawQuery("SELECT rowid,question FROM $table WHERE question IS NOT NULL", null).use { rows ->
                     while (rows.moveToNext()) db.execSQL("UPDATE $table SET lesson_key=? WHERE rowid=?",
@@ -78,7 +81,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
             return db.compileStatement("""
                 INSERT INTO chat(body,parent,question,answer,lesson_key)
                 SELECT ?,id,body,?,? FROM chat WHERE id=? AND parent IS NULL AND question IS NULL
-                AND substr(body,-1) IN ('?','？')
+                AND substr(body,-1) IN ('?','？','؟')
             """.trimIndent()).use {
                 it.bindString(1, body)
                 it.bindString(2, body)
@@ -294,7 +297,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
                 val candidate = it.getInt(4) != 0
                 val root = it.isNull(2)
                 entries += PhoneTwinEntry(id, body, prompt, candidate, it.getInt(5) != 0,
-                    root && !candidate && (body.endsWith("?") || body.endsWith("？")),
+                    root && !candidate && (body.endsWith("?") || body.endsWith("？") || body.endsWith("؟")),
                     if (canRecall && root && !candidate) recall(body, id) else null, it.getString(6))
             }
         }
@@ -305,7 +308,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
         const val PAGE_SIZE = 30
         private val spaces = Regex("[\\s\\p{Z}]+")
         fun lessonKey(question: String): String = java.text.Normalizer.normalize(question, java.text.Normalizer.Form.NFC)
-            .lowercase().trim().trimEnd { it in "?.!？。！" }.trimEnd().replace(spaces, " ")
+            .lowercase().trim().trimEnd { it in "?.!？。！؟" }.trimEnd().replace(spaces, " ")
         private fun inlineLesson(body: String): Pair<String, String>? {
             val lines = body.split('\n')
             if (lines.size != 2) return null

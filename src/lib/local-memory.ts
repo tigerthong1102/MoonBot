@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, mixedRateSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -420,6 +420,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
   const pairs=/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
   const unsegmented=/[\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
   const subjects=pairs && !labels.length ? thaiSubjects(period?.rest ?? query.slice(0,2048)) : undefined;
+  const names=subjects?.size ? topics.filter(word=>/^[a-z]{2,}$/u.test(word) &&
+    !["vs","versus","compare","or","and","price","cost"].includes(word) && !requestedCurrencies(word.toUpperCase()).length) : [];
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
   try {
@@ -509,18 +511,14 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           const context=new Set(memoryKeywords(row.text));
           if (row.kind==="document" && subjects?.size) {
             const found=thaiSubjects(row.text);
-            if (![...subjects].some(word=>found.has(word))) return discard();
+            if (![...subjects].some(word=>found.has(word)) && !names.some(word=>context.has(word))) return discard();
           }
           normalized.set(row,context);
         }
         if (period && (row.kind!=="skill" || labels.length)) {
-          if (generic && !/[\p{N}\p{Sc}]/u.test(row.text)) return discard();
+          if (generic && !priceEvidence.test(row.text)) return discard();
           const rate=memoryRate(row.text,period.unit);
           if (rate ? rate.unit!==period.unit : labels.length || !topics.length) return discard();
-          if (rate?.mixed && labels.length) {
-            const present=labels.filter(label=>memoryKeywords(row.text).includes(label));
-            if (!mixedRateSupports(row.text,period.unit,present,seats)) return discard();
-          }
           const context=new Set(memoryKeywords(rate?.rest ?? row.text));
           if (topics.length && !topics.some(word=>context.has(word))) return discard();
           normalized.set(row,context);
@@ -533,6 +531,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         // for a second product mentioned in the same passage.
         if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();
         if (!present.length || currency.length && !currency.some(code=>row.terms.includes(audience+"/"+code))) return discard();
+        if ((currency.length || period || seats.size) &&
+            !offerSupports(row.text,period?.unit,present,seats,currency,query.slice(0,2048))) return discard();
         const offered=seats.size ? seatsByPlan(row.text,ids,false) : undefined;
         // A mixed passage cannot be redacted per label, so every requested
         // identifier it mentions must be inside the inspected range.
@@ -565,14 +565,16 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       const best=Math.max(0,...candidates.map(hit=>hit.matches));
       // With a named plan, use a general writing preference only alongside
       // evidence for that plan. A numbered quote belongs to the facts.
-      if (voice && labels.length && best && !/\p{N}/u.test(voice.text) &&
+      if (voice && labels.length && best && !/\p{N}/u.test(voice.text.replace(/[0-9]{1,4}\s*(?:sentences?|words?|lines?|paragraphs?|bullets?|characters?|câu|từ|dòng|đoạn|ký tự)(?![\p{L}\p{N}])/giu,"")) &&
           !memoryKeywords(voice.text).some(word=>word.includes(" "))) add(voice,100);
       // A comparison can have differently worded evidence for each plan.
       // Rank within each requested label, then reserve one slot per label.
       if (labels.length) {
         const winners=new Set<Part>();
         for (const label of labels) {
-          const pool=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
+          const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
+          const policy=matching.filter(hit=>/(?:policy|policies|requires? (?:manager )?approval|chính sách|cần phê duyệt)/iu.test(hit.row.text) && !/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text));
+          const pool=policy.length ? matching.filter(hit=>!/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text)) : matching;
           // An exact quantity must not override a different business or year.
           // Count the current identifier only once in a multi-plan passage.
           const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;

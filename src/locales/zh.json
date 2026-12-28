@@ -14757,7 +14757,7 @@
   "localMemory.ken": "Ken CEO",
   "localMemory.personal": "个人",
   "localMemory.paste": "粘贴文本",
-  "localMemory.storage": "数据保存在此设备上。AI Twin 在本机查找文本。提问时，Ken 和私聊中的机器人会收到相关片段。更换设备时，请逐个导出来源，在新设备的同一栏目导入。任何拿到文件的人都能阅读。",
+  "localMemory.storage": "数据保存在此设备上。更换设备时，请逐个导出来源，在新设备的同一栏目导入。任何拿到文件的人都能阅读。",
   "localMemory.twinSharing": "生成草稿时，即使关键词不匹配，AI 也可能收到来源名称、笔记和 Skill 指令。",
   "localMemory.sharing": "Ken 会使用 Ken 和个人两个栏目的来源，其他机器人只使用个人来源。 每轮私聊都可能向 AI 发送来源名称、笔记和Skill，即使与问题不匹配。删除来源即可停用。",
   "localMemory.formats": "支持 {formats}，每个来源最多 512 KiB 文本。",

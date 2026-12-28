@@ -85,7 +85,7 @@ public final class PhoneTwinChat {
     static func lessonKey(_ value: String) -> String {
         let text = value.precomposedStringWithCanonicalMapping.lowercased()
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        return String(text.reversed().drop(while: { "?.!？。！".contains($0) }).reversed())
+        return String(text.reversed().drop(while: { "?.!？。！؟".contains($0) }).reversed())
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -97,7 +97,10 @@ public final class PhoneTwinChat {
         do {
             for table in ["chat","import_lessons"] {
                 let indexed = try statement("SELECT 1 FROM pragma_table_info('\(table)') WHERE name='lesson_key'") { try step($0) }
-                if indexed { continue }
+                if indexed {
+                    try exec("UPDATE \(table) SET lesson_key=rtrim(lesson_key,' ؟?.!？。！') WHERE substr(lesson_key,-1)='؟'")
+                    continue
+                }
                 try exec("ALTER TABLE \(table) ADD COLUMN lesson_key TEXT")
                 try statement("SELECT rowid,question FROM \(table) WHERE question IS NOT NULL") { rows in
                     try statement("UPDATE \(table) SET lesson_key=? WHERE rowid=?") { update in
@@ -116,7 +119,7 @@ public final class PhoneTwinChat {
         } catch { try? exec("ROLLBACK"); throw error }
     }
 
-    private static func question(_ text: String) -> Bool { text.hasSuffix("?") || text.hasSuffix("？") }
+    private static func question(_ text: String) -> Bool { text.hasSuffix("?") || text.hasSuffix("？") || text.hasSuffix("؟") }
     private static func inlineLesson(_ body: String) -> (String, String)? {
         let lines = body.components(separatedBy: "\n")
         guard lines.count == 2 else { return nil }
@@ -153,7 +156,7 @@ public final class PhoneTwinChat {
             try statement("""
                 INSERT INTO chat(body,parent,question,answer,lesson_key)
                 SELECT ?,id,body,?,? FROM chat WHERE id=? AND parent IS NULL AND question IS NULL
-                AND substr(body,-1) IN ('?','？')
+                AND substr(body,-1) IN ('?','？','؟')
                 """) { query in
                 try bind(body, to: query, at: 1)
                 try bind(body, to: query, at: 2)

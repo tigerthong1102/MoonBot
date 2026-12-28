@@ -15177,7 +15177,7 @@
   "localMemory.ken": "Ken CEO",
   "localMemory.personal": "Pribadi",
   "localMemory.paste": "Tempel teks",
-  "localMemory.storage": "Data disimpan di perangkat ini. AI Twin mencari teks secara lokal. Saat Anda bertanya, Ken dan bot dalam obrolan pribadi menerima kutipan terkait. Untuk berganti perangkat, ekspor setiap sumber dan impor ke bagian yang sama. Siapa pun yang memiliki berkas dapat membacanya.",
+  "localMemory.storage": "Data disimpan di perangkat ini. Untuk berganti perangkat, ekspor setiap sumber dan impor ke bagian yang sama. Siapa pun yang memiliki berkas dapat membacanya.",
   "localMemory.twinSharing": "Saat menyusun draf, AI dapat menerima nama sumber, catatan, dan petunjuk Skill meski kata kuncinya tidak cocok.",
   "localMemory.sharing": "Ken menggunakan sumber Ken dan sumber pribadi. Bot lain hanya menggunakan sumber pribadi. Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya.",
   "localMemory.formats": "{formats} · 512 KiB teks per sumber.",

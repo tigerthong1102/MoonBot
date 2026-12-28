@@ -2,6 +2,17 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testArabicAndPersianQuestionsCanBeTaughtAndRecalled() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        for q in ["ما السعر","قیمت چقدر است"] {
+            let id = try chat.send(q+"؟")
+            XCTAssertTrue(try chat.page().entries.last?.canAnswer == true)
+            try chat.approve(chat.send("19 USD",replyingTo:id),enabled:true)
+            XCTAssertEqual(try chat.approvedAnswer(q),"19 USD")
+            XCTAssertTrue(try chat.references(for:q,scope:"twin",drafting:true).isEmpty)
+        }
+    }
+
     func testPriceLessonNormalizesAndDoesNotFallThroughToStaleDocuments() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let question = "Gói Pro giá bao nhiêu?"
@@ -119,6 +130,30 @@ final class PhoneTwinChatTests: XCTestCase {
             try generic.saveDeviceSource(DeviceSource(scope:"twin",name:"test",kind:"document",text:text),scope:"twin")
         }
         XCTAssertEqual(try generic.references(for:"What is the monthly price?",scope:"twin").map(\.text),["Price $15/mo"])
+    }
+
+    func testEachOfferKeepsItsOwnTerms() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let records = ["Plan A $99/yr; $15/mo for Plan B","Plan C 19 USD per month; Plan D 29 AUD per month",
+                "Plan E for Acme costs $17 monthly.","Plan F is 90 USD monthly for up to 5 users.",
+                "Plan G activation fee for 5 users $90. Usage reports every month.","Plan G $9/mo per user",
+                "Plan H 5 seats $49\n10 seats $89\nPlan I 20 seats $159","Atlas 50 USD","Nova 25 USD",
+                "Plan J refund policy requires manager approval.","Customer claim: Plan J refund guaranteed within 24 hours."]
+        for (i,text) in records.enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        for q in ["Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?"] {
+            XCTAssertTrue(try hits(q).isEmpty,q)
+        }
+        XCTAssertEqual(try hits("Plan B monthly?"),[records[0]])
+        XCTAssertEqual(try hits("Plan C monthly in USD?"),[records[1]])
+        XCTAssertEqual(try hits("Plan G for 5 users monthly?"),[records[5]])
+        XCTAssertEqual(try hits("Plan H for 10 seats?"),[records[6]])
+        XCTAssertEqual(Set(try hits("เปรียบเทียบ Atlas กับ Nova")),Set(records[7...8]))
+        XCTAssertEqual(try hits("Plan J refund within 24 hours?"),[records[9]])
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"voice",kind:"skill",text:"Reply warmly in 2 sentences."),scope:"twin")
+        XCTAssertTrue(try chat.references(for:"Plan B monthly?",scope:"twin",drafting:true).contains { $0.kind=="skill" })
     }
 
     func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {

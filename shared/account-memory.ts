@@ -81,7 +81,7 @@ export function priceEvidence(text:string) {
   }
   return false;
 }
-const billed=/\b(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?)\b|(?:giá|thanh toán|tính phí|thu phí)/u;
+const billed=/(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क/u;
 const featureSchedule=/\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)/gu;
 export function memoryRate(text: string, desired?:string, priced?:boolean) {
   let value=text.normalize("NFKC").toLowerCase().replaceAll("_"," ").replace(/tháng\s+1\s+năm/gu,"tháng năm");
@@ -140,6 +140,13 @@ function offerClauses(text:string) {
 
 function sourceClauses(text:string) {
   const parts=offerClauses(text);
+  for (let i=1;i<parts.length;i++) {
+    const detail=parts[i], quote=parts[i-1];
+    if (billed.test(detail) && !labels(fold(detail)).length && !priceEvidence(detail) && memoryRate(detail) && priceEvidence(quote) && !memoryRate(quote)) {
+      parts[i-1]=quote+", "+detail;
+      parts[i]="";
+    }
+  }
   const first=parts.findIndex(part=>labels(fold(part)).length>0);
   if (first<=0) return parts;
   let start=first;

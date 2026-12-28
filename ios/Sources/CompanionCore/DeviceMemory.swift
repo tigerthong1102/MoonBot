@@ -244,7 +244,7 @@ extension PhoneTwinChat {
             return Locale.commonISOCurrencyCodes.contains(value[range].uppercased())
         }
     }
-    private static let billed = try? NSRegularExpression(pattern:#"\b(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?)\b|(?:giá|thanh toán|tính phí|thu phí)"#)
+    private static let billed = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क"#)
     private static let featureSchedule = try? NSRegularExpression(pattern:#"\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)"#)
     private static func period(_ text: String, desired:Period? = nil, priced:Bool? = nil) -> (unit:Period, rest:String)? {
         guard let monthlyRate, let annualRate else { return nil }
@@ -341,6 +341,15 @@ extension PhoneTwinChat {
 
     private static func sourceClauses(_ text:String) -> [String] {
         var parts = offerClauses(text)
+        for i in parts.indices.dropFirst() {
+            let detail = parts[i], quote = parts[i-1]
+            if billed?.firstMatch(in:detail,range:NSRange(detail.startIndex...,in:detail)) != nil,
+               !queryTerms(detail).contains(where:{ $0.contains(" ") }), !priceEvidence(detail), period(detail) != nil,
+               priceEvidence(quote), period(quote) == nil {
+                parts[i-1] = quote + ", " + detail
+                parts[i] = ""
+            }
+        }
         guard let first = parts.firstIndex(where:{ queryTerms($0).contains(where:{ $0.contains(" ") }) }), first > 0 else { return parts }
         var start = first
         while start > 0 {

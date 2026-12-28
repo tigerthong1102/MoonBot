@@ -158,7 +158,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
     private val chargeParts=Regex("""[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
-    private val billed=Regex("""\b(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?)\b|(?:giá|thanh toán|tính phí|thu phí)""")
+    private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
     private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
     private fun period(text: String, desired:Period?=null, priced:Boolean?=null): Rate? {
         var value=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKC).lowercase().replace('_',' ')
@@ -236,7 +236,16 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private fun sourceClauses(text:String): List<String> {
-        val parts=offerClauses(text)
+        val parts=offerClauses(text).toMutableList()
+        for (i in 1 until parts.size) {
+            val detail=parts[i]
+            val quote=parts[i-1]
+            if (billed.containsMatchIn(detail) && queryTerms(detail).none { ' ' in it } &&
+                !priceEvidence(detail) && period(detail)!=null && priceEvidence(quote) && period(quote)==null) {
+                parts[i-1]=quote+", "+detail
+                parts[i]=""
+            }
+        }
         val first=parts.indexOfFirst { part -> queryTerms(part).any { ' ' in it } }
         if (first<=0) return parts
         var start=first

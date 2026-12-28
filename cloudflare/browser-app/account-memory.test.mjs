@@ -45,7 +45,7 @@ test("keeps local period recognition aligned in browser and both native stores",
   const browser=read("shared/account-memory.ts");
   const swift=read("ios/Sources/CompanionCore/DeviceMemory.swift");
   const android=read("android/app/src/main/kotlin/com/openmausbot/companion/storage/DeviceMemory.kt");
-  for (const [,pattern] of browser.matchAll(/const (?:monthly|annual)Rate=\/(.+)\/gu;/g)) {
+  for (const [,pattern] of browser.matchAll(/const (?:(?:monthly|annual)Rate|billed|featureSchedule)=\/(.+)\/g?u;/g)) {
     assert.ok(swift.includes(pattern.replaceAll("\\/","/")));
     assert.ok(android.includes(pattern.replaceAll("\\/","/")));
   }
@@ -218,6 +218,15 @@ test("included features do not supply the billing period for a different price",
   assert.ok(matches("Plan A $120 yearly; $12 monthly"));
   assert.ok(matches("Plan A $12; billed monthly"));
   assert.ok(matches("Plan A subscription billed monthly"));
+  for (const phrase of ["facturé mensuellement","monatlich abgerechnet","cobrado mensalmente","billed monthly","thanh toán hàng tháng"]) {
+    const sheet="Plan A 19 EUR, "+phrase+".";
+    assert.equal(memoryRate(sheet,"month")?.unit,"month");
+    assert.ok(offerSupports(sheet,"month",["plan a"],new Map(),["eur"]));
+    assert.ok(!offerSupports(sheet,"year",["plan a"],new Map(),["eur"]));
+    assert.ok(!offerSupports(sheet,"month",["plan a"],new Map(),["usd"]));
+  }
+  assert.ok(!matches("Plan A 120 EUR par an, rapports envoyés mensuellement."));
+
   assert.ok(!matches("Plan A monthly reports included."));
   assert.ok(!offerSupports("Gói A 120 USD mỗi năm, kèm báo cáo hàng tháng","month",["goi a"],new Map()));
 });

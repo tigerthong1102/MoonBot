@@ -72,7 +72,7 @@ export async function webTwin({sql,transaction,selection,temporary,privacy,statu
       try {
         sql("INSERT INTO web_twin_usage(at,provider,model,input,output,nanos) VALUES(?,?,?,?,?,?)",
           Date.now(),selection.instanceId,selection.model,count(usage?.input),count(usage?.output),count(usage?.nanos));
-      } catch { /* Optional counters must not discard a completed draft or trigger a second request. */ }
+      } catch {}
     }
     if(read().version!==version)return conflict();
     return draft?json({draft}):fail(502,"preview");

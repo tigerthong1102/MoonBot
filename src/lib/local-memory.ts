@@ -314,7 +314,7 @@ function continueIndexing(owner:string) {
         window.setTimeout(advance,150);
         return;
       }
-    } catch { /* Resume from the last committed page on the next lookup. */ }
+    } catch {}
     off?.();
     scheduled.delete(owner);
   };
@@ -555,7 +555,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     const ids = new Set<string>();
     const sent = new Set<string>();
     let available=MEMORY_CONTEXT_BYTES;
-    let wire=MEMORY_WIRE_BYTES-2; // array brackets
+    let wire=MEMORY_WIRE_BYTES-2;
     const templates: {kind:Part["kind"]; terms:Set<string>}[] = [];
     const first: Part[] = [], repeats: Part[] = [];
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {

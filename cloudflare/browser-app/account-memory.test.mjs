@@ -183,6 +183,24 @@ test("separates a shared offer from unrelated claims, features and events",()=>{
   assert.ok(offerSupports("Plan A for Nam $29/mo; for Acme 5 seats $10/mo, 10 seats $20/mo.","month",["plan a"],ten,[],"Plan A monthly for Acme, 10 seats?"));
 });
 
+test("recognizes separate validity and customer restrictions without losing earlier quotes",()=>{
+  const match=(text,query,unit=undefined,id="plan a",seats=new Map())=>
+    offerSupports(text,unit,[id],seats,[],query);
+  const annual="Plan A $10 per month; valid in 2025 only; $12 per month; valid in 2026 only";
+  assert.ok(match(annual,"Price of Plan A in 2026?"));
+  assert.ok(!match(annual,"Price of Plan A in 2027?"));
+  const customer="Plan A for Nam costs $29 monthly; for Acme, $39 monthly.";
+  assert.ok(match(customer,"What is the price of Plan A for Nam?"));
+  assert.ok(!match(customer,"What is the price of Plan A for Lan?"));
+  assert.ok(match("Plan A $10 per month; valid in 2025 only; introduced in 2024.","Plan A monthly in 2025?","month"));
+  assert.ok(match("Plan A refund policy in 2026 requires approval. Plan B costs $20.","What is the Plan A refund policy in 2026?"));
+  assert.ok(match("Plan 1 for Nam costs $29 monthly.","For Nam, what is the price for Plan 1?",undefined,"plan 1"));
+  assert.ok(!match("Plan 1 for Nam costs $29 monthly.","For Lan, what is the price for Plan 1?",undefined,"plan 1"));
+  const seats=new Map([["plan a",new Set(["5"])]]);
+  assert.ok(match("Plan A 2025; $10 monthly per user; 2026; $85 yearly per user","Plan A monthly in 2025 for 5 seats?","month","plan a",seats));
+  assert.ok(match("Plan A 2025; 5 seats; $10 monthly; 10 seats; $180 yearly","Plan A monthly in 2025 for 5 seats?","month","plan a",seats));
+});
+
 test("separates complete Thai words from similar prefixes",()=>{
   for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"],["ของฝาก","ฝาก"],["ของเล่น","เล่น"],["ของขวัญ","ขวัญ"]]) {
     const terms=thaiSubjects("ราคา"+wanted+"เท่าไร?");

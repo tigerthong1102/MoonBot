@@ -300,7 +300,7 @@ extension PhoneTwinChat {
         return clauses
     }
 
-    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)"#)
+    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)"#)
     private static let maximum = try? NSRegularExpression(pattern:#"(?:up to|at most|maximum(?: of)?|tối đa)\s+([0-9]{1,7})[\s-]+(?:users?|seats?|người)"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
@@ -326,7 +326,8 @@ extension PhoneTwinChat {
         let years = calendarYears(query.lowercased())
         let byIdentity = !years.isEmpty || introductory != nil || !clients.isEmpty
         if !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
-        let needsAmount = byIdentity && unit == nil && currency.isEmpty && priceEvidence(text)
+        let needsAmount = byIdentity && unit == nil && currency.isEmpty &&
+            query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil && priceEvidence(text)
         let common = unit != nil && text.lowercased().range(of:#"^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:"#,options:.regularExpression) != nil && period(text)?.unit == unit
         let offers = text.lowercased().replacingOccurrences(of:#"^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
         var pending = plans, counts = Set<String>()
@@ -343,26 +344,32 @@ extension PhoneTwinChat {
             let recipient = field(customer,clause)
             let anotherPrice = (provisional || needsAmount) && priceEvidence(clause)
             let yearHeading = !dates.isEmpty && nextDates.contains(clause.trimmingCharacters(in:.whitespaces))
-            if provisional && (requested[plan] == nil || !counts.isEmpty || limit != nil) && (anotherPrice || yearHeading) {
+            if provisional && (yearHeading || (anotherPrice && (requested[plan] == nil || !counts.isEmpty || limit != nil))) {
                 pending.remove(plan)
                 provisional = false
                 continue
             }
-            if !nextDates.isEmpty { dates = nextDates }
-            offered = recipient ?? offered
             let seats = seatCounts(clause), cap = field(maximum,clause).flatMap(Int.init)
             let qualifiesPrice = provisional && !anotherPrice && (cap != nil || !seats.isEmpty || !nextDates.isEmpty || recipient != nil) && period(clause) == nil
+            if !qualifiesPrice {
+                if !nextDates.isEmpty { dates = nextDates }
+                offered = recipient ?? offered
+            }
+            let activeYears = nextDates.isEmpty ? dates : nextDates
+            let activeClient = recipient ?? offered
             if qualifiesPrice || cap != nil || !seats.isEmpty { provisional = false }
             if !seats.isEmpty || cap != nil { counts = seats; limit = cap }
             if needsAmount && !anotherPrice && !qualifiesPrice { continue }
             if let wanted = requested[plan], !counts.isEmpty && counts.isDisjoint(with:wanted) { continue }
             if let limit, let wanted = requested[plan],
                wanted.allSatisfy({ (Int($0) ?? 0) > limit }) { continue }
-            if !dates.isEmpty && years.isDisjoint(with:dates) { continue }
-            if let client = clients[plan] ?? introductory, let offered, client != offered { continue }
+            if !activeYears.isEmpty && years.isDisjoint(with:activeYears) { continue }
+            let client = clients[plan] ?? introductory
+            if let client, let activeClient, client != activeClient { continue }
             if !qualifiesPrice && !currency.isEmpty && currency.isDisjoint(with:lookupTerms(clause)) { continue }
             if let unit, !common, !qualifiesPrice, period(clause,desired:unit)?.unit != unit { continue }
-            if byIdentity || (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
+            if (!years.isEmpty && activeYears.isEmpty) || (client != nil && activeClient == nil) ||
+                (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
             else { pending.remove(plan) }
         }
         if let plan, provisional { pending.remove(plan) }

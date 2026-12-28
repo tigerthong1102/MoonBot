@@ -108,7 +108,7 @@ function offerClauses(text:string) {
   });
 }
 
-const customer=/(?:(?:^|\s)(?:for|cho|của)\s+([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$))/u;
+const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$))/u;
 const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
 const maximum=/(?:up to|at most|maximum(?: of)?|tối đa)\s+([0-9]{1,7})[\s-]+(?:users?|seats?|người)/u;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
@@ -124,7 +124,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const years=query.toLowerCase().match(calendarYear);
   const byIdentity=!!(years || introductory || clients.size);
   if (!byIdentity && !unit && !requested.size && !currency.length) return true;
-  const needsAmount=byIdentity && !unit && !currency.length && priceEvidence(text);
+  const needsAmount=byIdentity && !unit && !currency.length && /(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query) && priceEvidence(text);
   const common=unit && /^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:/iu.test(text) && memoryRate(text)?.unit===unit;
   const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
@@ -141,26 +141,31 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     const nextDates=years && part.match(calendarYear);
     const recipient=customer.exec(part)?.[1];
     const anotherPrice=(provisional || needsAmount) && priceEvidence(part);
-    if (provisional && (!wanted || counts.size || limit) && (anotherPrice || (dates && nextDates?.includes(part.trim())))) {
+    const yearHeading=dates && nextDates?.includes(part.trim());
+    if (provisional && (yearHeading || (anotherPrice && (!wanted || counts.size || limit)))) {
       pending.delete(plan);
       provisional=false;
       continue;
     }
-    dates=nextDates ?? dates;
-    offered=recipient ?? offered;
     const seats=memorySeats(part), cap=maximum.exec(part)?.[1];
     const qualifiesPrice=provisional && !anotherPrice && !!(cap || seats.size || nextDates || recipient) && !memoryRate(part);
+    if (!qualifiesPrice) {
+      dates=nextDates ?? dates;
+      offered=recipient ?? offered;
+    }
+    const activeYears=nextDates ?? dates;
+    const activeClient=recipient ?? offered;
     if (qualifiesPrice || cap || seats.size) provisional=false;
     if (seats.size || cap) { counts=seats; limit=cap; }
     if (needsAmount && !anotherPrice && !qualifiesPrice) continue;
     if (wanted && counts.size && ![...counts].some(count=>wanted.has(count))) continue;
     if (limit && wanted && [...wanted].every(n=>Number(n)>Number(limit))) continue;
-    if (years && dates && !dates.some(year=>years.includes(year))) continue;
+    if (years && activeYears && !activeYears.some(year=>years.includes(year))) continue;
     const client=clients.get(plan) ?? introductory;
-    if (client && offered && client!==offered) continue;
+    if (client && activeClient && client!==activeClient) continue;
     if (!qualifiesPrice && currency.length && !currency.some(code=>memoryKeywords(part).includes(code))) continue;
     if (unit && !common && !qualifiesPrice && memoryRate(part,unit)?.unit!==unit) continue;
-    if (byIdentity || (wanted && !counts.size && !limit)) provisional=true;
+    if ((years && !activeYears) || (client && !activeClient) || (wanted && !counts.size && !limit)) provisional=true;
     else pending.delete(plan);
   }
   if (plan && provisional) pending.delete(plan);

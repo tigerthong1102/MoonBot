@@ -7,27 +7,30 @@ export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
-  if(/(?:^| )(khieu nai|doi tra|hoan tien|complaint|refund|return)(?: |$)/.test(value))return "support";
+  if(/(?:^| )(khieu nai|doi tra|hoan tien|huy don|cancel (?:my |the )?order|complaint|refund|return)(?: |$)/.test(value))return "support";
   const price=/\b(?:gia|price|quote|pricing|quotation)\b/.test(value);
   const booking=/\b(?:dat lich|lich hen|lich trong|hen (?:gap|tu van|vao|luc|ngay)|book|booking|appointment|schedule)\b/.test(value);
   const money=booking||/\b(?:bao gia|hoi gia|xin gia|price|quote|pricing|quotation)\b/.test(value)?value.replace(/\b(?:chua (?:thanh toan|chuyen khoan)|(?:not|haven['’]t|hasn['’]t) paid)\b/g," "):value;
-  if(/\b(?:thanh toan|chuyen khoan|ck|da chuyen|da gui tien|da tra|tra roi|tra du|cong no|payment|paid|transfer)\b/.test(money))return "payment";
+  if(/\b(?:thanh toan|chuyen khoan|ck|da chuyen|chuyen roi|da gui tien|da tra|tra roi|tra du|cong no|payment|paid|transfer|deposit)\b/.test(money) ||
+      /\bcọc\b/iu.test(text.normalize("NFC")) || /\bcoc (?:\d|don\b|dh\d|roi\b)/.test(money))return "payment";
   if(booking)return "booking";
   if(price)return "price";
   return "message";
 }
-export function paymentFollowUp(text,products,activeId){
-  if(topic(text)!=="payment")return false;
+export function afterSaleFollowUp(raw,products,activeId){
+  const text=normalizeOrderText(raw);
+  const category=topic(raw);
+  if(category==="support")return !activeId;
+  if(category!=="payment")return false;
   const refs=text.match(/\bdh\d+\b/g);
   // A customer-supplied reference never identifies an order to update.
-  if(refs){
-    if(!activeId)return true;
+  if(refs && activeId){
     if(refs.length!==1 || refs[0]===activeId.toLowerCase())return false;
     // Only a standalone payment note may bypass the active order. A reference
     // to a previous order must never hide a cancellation, allergy or edit.
     return /^(?:(?:minh|em|toi|da|i|already) )*(?:ck|chuyen khoan|chuyen|thanh toan|tra|paid|payment|transfer) (?:(?:cho|don|for|order) )*dh\d+(?: roi)?(?: a| nhe)?[.!]*$/.test(text);
   }
-  if(activeId || /\b(?:dat|mua|tu lay|den lay|buy|pick[ -]?up|(?:giao|ship|deliver)(?: den| toi| to)? (?:so )?\d[\d/-]* [a-z]{2,})\b/.test(text))return false;
+  if(activeId || /\b(?:dat(?! coc\b)|mua|tu lay|den lay|buy|pick[ -]?up|(?:huy|doi|them|bot) \d+|(?:giao|ship|deliver)(?: den| toi| to)? (?:so )?\d[\d/-]* [a-z]{2,})\b/.test(text))return false;
   // A product name or a shipping fee can describe a payment. Keep a quantity
   // with its product on the order-review path, without treating a price as one.
   return !products.some(p=>{
@@ -146,6 +149,23 @@ function continuation(item,text,category,now,at){
   }
   const reply=acknowledgement(item.topic,prev.text+" "+text,en);
   if(!reply.includes("?"))return reply;
+}
+
+// A sale can change the conversation without taking the inbox route.
+// Keep the owner's draft bound to exactly what they read, across devices.
+export function syncOrderTicket(store,row,order,notes,now){
+  if(!order.sender || order.contactExpired)return;
+  const item=store.inbox.find(row,order.sender);
+  if(!item || item.state==="closed")return;
+  for(const message of notes){
+    if(message.order===order.id && message.to==="inbound"){
+      item.messages.push({from:"customer",text:message.text,at:order.at});
+      item.updated=now;
+    }
+  }
+  item.messages=item.messages.slice(-24);
+  item.version++;
+  store.inbox.put(row,item);
 }
 
 export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false}={}){

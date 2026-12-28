@@ -4,6 +4,22 @@ import UIKit
 import CompanionCore
 
 final class ConnectorDirectoryTests: XCTestCase {
+    func testRetailLinksOnlySelectAnApp() {
+        for id in ["printer", "pos", "kiotviet", "sapo"] {
+            XCTAssertEqual(ConnectorDirectory.retailURL(for: id)?.absoluteString, "https://app.startupbot.ai/#counter-" + id)
+        }
+        for value in ["", "sapo?order=DH001", "zalo", "pos/transfer"] {
+            XCTAssertNil(ConnectorDirectory.retailURL(for: value))
+        }
+    }
+
+    func testSharedPrinterSeparatesStoresWithoutPrintingPrivateThread() {
+        let label = zaloPaperLabel(name: "Bếp", thread: "counter-test-001")
+        XCTAssertEqual(label, "Bếp · B14765C09B")
+        XCTAssertNotEqual(label, zaloPaperLabel(name: "Bếp", thread: "counter-test-002"))
+        XCTAssertEqual(zaloPaperLabel(name: nil, thread: "counter-test-001"), "B14765C09B")
+    }
+
     func testConfirmationReadExcludesManualRefreshAndOtherOperations() {
         let operation = UUID()
         XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: nil, refreshing: false))

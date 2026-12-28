@@ -542,6 +542,15 @@ it("keeps a catalog suffix named Pickup instead of quoting the shorter item",()=
   expect(o).toMatchObject({phase:"missing",pickup:false,items:[{name:"Cơm gà Pickup",price:70000}]});
 });
 
+it.each(["2 Pizza Pickup","3 Pizza Pick up","12 Pizza Pick-up"])("asks for the quantity of the full product name · %s",name=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Pizza",price:50000,limit:20},{name,price:84000,limit:5});
+  const o=sampleMessage(b,name)!;
+  expect(o).toMatchObject({phase:"missing",pickup:false,total:0,items:[{name,count:0,price:84000}]});
+  expect(o.question).toContain("số lượng");
+  expect(sampleMessage(b,"1 Pizza pickup")).toMatchObject({phase:"quote",pickup:true,total:50000,replyLanguage:"en"});
+});
+
 it("keeps an English pickup complete when the customer thanks the shop",()=>{
   const b=newOrderBook();
   b.shop.products[0].unit="suất";

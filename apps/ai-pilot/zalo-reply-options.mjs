@@ -70,7 +70,7 @@ export function replyOptions(ticket){
       ["Yes, we offer delivery.","We currently offer pickup only."]);
   }
   if(/\b(dung (khong|ko|k|chu)|phai (khong|ko|k)|is that (correct|right))\b/.test(q)){
-    if(/\d|\b(gia|price|total|phi|fee)\b/.test(q))return [];
+    if(/\d|\b(gia|price|total|phi|fee)\b/.test(details))return [];
     return pair(["Dạ đúng rồi ạ.","Chưa đúng ạ. Mình kiểm tra lại giúp bạn nhé."],
       ["Yes, that’s right.","Not quite. Let me check that for you."]);
   }

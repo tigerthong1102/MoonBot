@@ -15,6 +15,25 @@ afterEach(async()=>{
   try {await fixture?.f.close();} finally {fixture=undefined;vi.unstubAllEnvs();vi.restoreAllMocks();}
 });
 
+it("holds an oversized answer without sending an automatic message in manual mode",async()=>{
+  const items=products.slice(0,42).map((p,i)=>({...p,name:"Sản phẩm S"+i+" phiên bản đặc biệt loại mới",limit:1}));
+  fixture=await shopFixture({shop:{products:items,fee:0}});
+  const {event,hook,activate,bot,command,f}=fixture;
+  f.settings.zaloInboxDesk="manual";
+  await f.reopen();
+  await activate();
+  const text="Giá "+items.map(p=>"2 "+p.name).join(", ");
+  expect(text.length).toBeLessThan(2000);
+  const response=serviceAnswer({orders:[],shop:{products:items,fee:0}},text);
+  expect(response.length).toBeGreaterThan(2000);
+  expect((await hook(event("buyer",text))).status).toBe(200);
+  const s=await command("sync");
+  expect(s.tickets).toMatchObject([{state:"open",topic:"price"}]);
+  expect(s.orders).toHaveLength(0);
+  expect(bot.sent).toHaveLength(0);
+  expect(f.generations).toHaveLength(0);
+});
+
 it("returns a single bounded page per request, even during an order, without losing SKUs",async()=>{
   fixture=await shopFixture({shop:{products,fee:0}});
   const {event,hook,activate,bot,command,f}=fixture;

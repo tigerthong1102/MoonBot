@@ -526,8 +526,10 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
     if(["gia bao nhieu mot "+unit,"bao nhieu tien mot "+unit,"bao nhieu mot "+unit].includes(rest))
       return p.price?p.name+" "+money(p.price)+"/"+(p.unit ?? "phần")+(stock>0?".":" · Đã hết hàng."):"Cửa hàng cần xác nhận lại giá "+p.name+".";
   }
-  const service=servicePriceQuestion(q,b.shop.products);
-  const intent=service ?? q.replace(/ la bao nhieu\b/," bao nhieu");
+  // Strip the no-purchase qualifier only in a price enquiry, never in an order.
+  const question=q.replace(/^xin bao gia /,"bao gia ").replace(/^((?:bao gia|xin gia|gia) .+?)(?:, ?| )chua dat(?: hang)?$/,"$1");
+  const service=servicePriceQuestion(question,b.shop.products);
+  const intent=service ?? question.replace(/ la bao nhieu\b/," bao nhieu");
   if (/^(?:gia |bao gia |xin gia )| (?:gia )?(?:bao nhieu|may tien|nhieu tien)(?: tien)?(?: vay| a| nhe)?$/.test(intent)) {
     const words=intent.replace(/^(?:gia |bao gia |xin gia )/,"").replace(/ (?:gia )?(?:bao nhieu|may tien|nhieu tien)(?: tien)?(?: vay| a| nhe)?$/,"");
     const detail=parse(words,b.shop.products,undefined,false,true);

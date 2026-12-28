@@ -4,7 +4,7 @@ const aliases:Record<string,Record<string,number>>={
   m:{m:1000,met:1000,cm:10},
 };
 const unitNames:Record<string,string>={
-  áo:"shirt",bộ:"set",bó:"bunch",bịch:"pouch",cái:"item",cây:"stick",chai:"bottle",chiếc:"piece",
+  áo:"shirt",bộ:"set",bó:"bunch",bịch:"pouch",cái:"item",cành:"stem",cây:"stick",chai:"bottle",chiếc:"piece",
   chậu:"pot",cốc:"cup",cuốn:"roll",đôi:"pair",gói:"pack",hộp:"box",hũ:"jar",kg:"kg",lần:"session",
   lọ:"vial",lốc:"multipack",ly:"glass",lít:"liter",m:"m",ổ:"loaf",phần:"serving",quyển:"book",sợi:"strand",
   suất:"portion",tem:"stamp",thùng:"carton",túi:"bag",tấm:"panel",tờ:"sheet",vé:"ticket",

@@ -16586,6 +16586,8 @@
   "business.printer.pos": "Máy in POS",
   "business.printer.title": "Máy in",
   "business.beta": "(Thử nghiệm)",
+  "business.webAccount": "Tài khoản nhận kết nối là {account}. Để đổi tài khoản, hãy đăng xuất trên web rồi đăng nhập lại.",
+  "business.openZalo": "Mở Zalo để thiết lập nhận đơn",
   "business.status.signIn": "Hãy đăng nhập lại bằng tài khoản cửa hàng.",
   "business.status.checkItems": "Đối chiếu tên, đơn vị, giá và mã hàng. Chỉ chuyển số lượng nguyên.",
   "business.status.unconfirmed": "Chưa xác nhận được. Kiểm tra kết nối và làm mới trước khi tiếp tục.",

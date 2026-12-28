@@ -16,6 +16,7 @@ const fixture = vi.hoisted(() => ({
   multiple:false,
   catalogFailed:false,
   accountStatus:"",
+  readback:"active",
 }));
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path:string) => {
@@ -25,7 +26,17 @@ vi.mock("@/state/store", () => ({
       source:"api", configured:fixture.configured, mode:fixture.configured ? "self-hosted" : "unavailable"
     };
     if (path === "/api/connectors/googlesheets/authorize") return {url:"https://connect.composio.dev/fixture"};
-    if (path === "/api/connectors?services=googlesheets") return {services:{googlesheets:{connected:true,accounts:[{id:"work",status:"ACTIVE"}]}}};
+    if (path === "/api/connectors/googlesheets/accounts/work") {
+      if (fixture.readback === "unknown") throw Error("Lost response");
+      return {ok:true};
+    }
+    if (path === "/api/connectors?services=googlesheets") {
+      if (fixture.readback === "offline") throw Error("Offline");
+      const accounts = fixture.readback === "empty" ? [] :
+        fixture.readback === "other" ? [{id:"home",status:"ACTIVE"}] :
+          [{id:"work",status:"ACTIVE"}, ...(fixture.readback === "both" ? [{id:"home",status:"ACTIVE"}] : [])];
+      return {services:{googlesheets:{connected:accounts.length > 0,accounts}}};
+    }
     throw Error("Unexpected request");
   }),
   useStore: () => ({state:fixture.state, dispatch:fixture.dispatch})
@@ -37,9 +48,9 @@ vi.mock("@/lib/connected-apps", () => ({
   }}),
   connectorStatusMemory:()=>null,rememberConnectorStatus:()=>{},ownAppsPossible:()=>false
 }));
-vi.mock("@/lib/connector-oauth", () => ({
+vi.mock("@/lib/connector-oauth", async load => ({
+  ...await load<object>(),
   reserveConnectionPage:()=>({open:async()=>false,cancel:()=>{}}),
-  reusableConnectionUrl:(pending?:{url:string})=>pending?.url ?? null
 }));
 vi.mock("@/lib/github-sign-in",()=>({useGithubConnected:()=>null,useGithubShown:()=>false}));
 vi.mock("@/lib/use-owner-or-admin",()=>({useOwnerOrAdmin:()=>true}));
@@ -51,7 +62,7 @@ const {api}=await import("@/state/store");
 const {PluginsPanel}=await import("./PluginsPanel");
 
 const draftId="bot:ken:"+newChatThreadId("ken");
-afterEach(() => { setDraft(localStorage,draftId,""); vi.clearAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+afterEach(() => { fixture.readback="active"; setDraft(localStorage,draftId,""); vi.clearAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
 it.each(["signed-out","ready","active","pending","stale","multiple","disabled","occupied","linking","remote"])("selects only the requested app without granting access (%s)", async state => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -196,4 +207,96 @@ it("distinguishes an unnamed account from an alias matching its generated label 
   const reversed = [...accounts].reverse();
   expect(accounts.map(account => linkedAccountName(account, accounts))).toEqual(["Account 1", "Account 2 · Account 1"]);
   expect(reversed.map(account => linkedAccountName(account, reversed))).toEqual(["Account 2 · Account 1", "Account 1"]);
+});
+
+it.each(["empty", "active"])("keeps the phone authorization link while the inventory is still %s", async before => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
+  fixture.configured = true;
+  fixture.connected = before === "active";
+  fixture.pending = fixture.stale = fixture.multiple = false;
+  fixture.state.bots[0].id = "ken";
+  fixture.state.bots[0].composio = true;
+  fixture.readback = before;
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  vi.useFakeTimers({toFake:["setInterval","clearInterval","setTimeout","clearTimeout","Date"]});
+  try {
+    await act(async () => root.render(createElement(PluginsPanel)));
+    const tile = host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!;
+    await act(async () => tile.querySelector("button")!.click());
+    const input = tile.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "second");
+      input.dispatchEvent(new Event("input", {bubbles:true}));
+    });
+    await act(async () => tile.querySelector("form")!.requestSubmit());
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(tile.querySelector("button")?.textContent).toBe("Continue");
+    expect(tile.querySelector("a")?.href).toBe("https://connect.composio.dev/fixture");
+    expect(host.querySelector("[data-linked-chat]")).toBeNull();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("blocked the connection page");
+    await act(async () => tile.querySelector("button")!.click());
+    expect(vi.mocked(api).mock.calls.filter(([url]) => url.endsWith("/authorize"))).toHaveLength(1);
+    if (before === "active") {
+      fixture.readback = "both";
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(host.querySelector("[data-linked-chat]")).toBeNull();
+      expect(tile.querySelector("button")?.textContent).toBe("Add account");
+      expect(host.querySelector("[data-web-connections] button[aria-expanded]")).toBeTruthy();
+    } else {
+      await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
+      expect(tile.querySelector("button")?.textContent).toBe("Connect");
+    }
+    expect(tile.querySelector("a")).toBeNull();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
+});
+
+it.each(["offline", "active", "unknown", "empty", "other"])("requires a confirmed account removal before offering phone actions (%s)", async readback => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
+  fixture.configured = fixture.connected = true;
+  fixture.multiple = readback === "other";
+  fixture.pending = fixture.stale = false;
+  fixture.state.bots[0].id = "ken";
+  fixture.state.bots[0].composio = true;
+  fixture.readback = readback;
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(PluginsPanel)));
+    const tile = host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!;
+    await act(async () => [...tile.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
+    const dialog = document.body.querySelector('[role="alertdialog"]')!;
+    await act(async () => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
+    expect(vi.mocked(api).mock.calls.slice(1)).toEqual([
+      ["/api/connectors/googlesheets/accounts/work",{method:"DELETE"}],
+      ...(readback === "unknown" ? [] : [["/api/connectors?services=googlesheets"]]),
+    ]);
+    if (readback === "empty") {
+      expect(host.querySelector("[data-app-tile] button")?.textContent).toBe("Connect");
+      expect(host.querySelector("[data-linked-chat]")).toBeNull();
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+    } else if (readback === "other") {
+      expect(host.querySelector("[data-linked-chat]")).toBeTruthy();
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+    } else {
+      expect(host.querySelector("[data-linked-chat]")).toBeNull();
+      expect(host.querySelector("[data-web-connections]")).toBeNull();
+      expect(host.querySelector("[data-app-tile]")).toBeNull();
+      const retry = host.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+      expect(retry.textContent).toBe("Retry");
+      fixture.connected = false;
+      await act(async () => retry.click());
+      expect(host.querySelector("[data-app-tile] button")?.textContent).toBe("Connect");
+      expect(host.querySelector("[data-linked-chat]")).toBeNull();
+      expect(vi.mocked(api).mock.calls.filter(([url]) => url.includes("/accounts/"))).toHaveLength(1);
+    }
+  } finally {
+    await act(async () => root.unmount());
+  }
 });

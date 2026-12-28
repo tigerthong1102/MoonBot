@@ -1,6 +1,15 @@
 import CompanionCore
+import CryptoKit
 import SwiftUI
 import UIKit
+
+// Match the counter's paper label without printing the underlying conversation ID.
+func zaloPaperLabel(name: String?, thread: String) -> String {
+    let title = (name ?? "").components(separatedBy: .controlCharacters)
+        .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    let code = SHA256.hash(data: Data(thread.utf8)).prefix(5).map { String(format: "%02X", $0) }.joined()
+    return title.isEmpty ? code : String(title.prefix(48)) + " · " + code
+}
 
 struct ZaloDashboard: View {
     @EnvironmentObject private var session: Session
@@ -296,7 +305,9 @@ struct ZaloDashboard: View {
         case let .printSlip(order):
             return tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") + order.id + " · " + money(order.total) + "?"
         case let .printMode(mode):
-            return printModeLabel(mode) + " · " + (shop.name ?? "Zalo") + "?"
+            let keepQueue = desk?.printing == "auto" && mode != "auto"
+                ? tr(" Các phiếu đã xếp hàng vẫn có thể được in.", " Queued slips may still print.") : ""
+            return printModeLabel(mode) + " · " + (shop.name ?? "Zalo") + "?" + keepQueue
         case let .refund(o):
             return o.id + " · " + tr("Bạn đã kiểm tra và hoàn đủ ", "Have you verified the full refund of ") +
                 money(o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the refund only. No money will be sent.")
@@ -352,10 +363,10 @@ struct ZaloDashboard: View {
         return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
     }
 
-    private func paperSlip(_ order: ZaloConnection.Order) -> String {
+    private func paperSlip(_ order: ZaloConnection.Order, thread: String) -> String {
         let payment = tr("Đã thu ", "Received ") + money(order.paid) +
             tr(" · Còn thu ", " · Due ") + money(max(0, order.total - order.paid))
-        var lines = [shop.name ?? "Zalo", receiptText(order, payment: payment)]
+        var lines = [zaloPaperLabel(name: shop.name, thread: thread), receiptText(order, payment: payment)]
         lines.append(order.pickup ? tr("Khách tự lấy", "Pickup") : tr("Giao hàng", "Delivery"))
         if let note = order.instruction, !note.isEmpty { lines.append(tr("Ghi chú · ", "Notes · ") + note) }
         return lines.joined(separator: "\n")
@@ -668,7 +679,7 @@ struct ZaloDashboard: View {
                 }
                 if beforePrinting != nil {
                     printPreview = preview
-                    (air ?? localPrinter).printSlip(paperSlip(preview.order), order: preview.order.id) {
+                    (air ?? localPrinter).printSlip(paperSlip(preview.order, thread: next.thread), order: preview.order.id) {
                         printPreview = nil
                         printError = $0 ? nil : preview.order.id
                     }

@@ -44,6 +44,8 @@ it("remembers the latest details in a burst without quoting the conversation or 
   expect(reply([address,{from:"owner",text:"Đơn hôm qua đã giao."},latest])[0]).toContain("khu vực");
   expect(reply([guest("Tối nay 7h"),guest("Mình đặt bàn nhé")])).toHaveLength(1);
   expect(reply([guest("Đã chuyển khoản"),guest("Đúng không?")])).toEqual([]);
+  expect(reply([guest("Giá 50000"),guest("Đúng không?")])).toEqual([]);
+  expect(reply([guest("Total 50000"),guest("Is that right?")])).toEqual([]);
 });
 it("uses only the current conversation and never suggests a receipt or an unsupported offer",()=>{
   expect(options("Có chỗ đậu xe không?")[0]).toContain("để xe");

@@ -410,8 +410,13 @@ function printingPanel(parent,s,request,pictures) {
     labels.forEach((label,i)=>{const option=node(choice,"option",label);option.value=String(i);option.selected=i===mode;});
     const save=button(section,tr("Lưu","Save"),()=>request("posMode",{authority:s.authority,
       automatic:choice.value==="2",showInZalo:choice.value!=="0",consent:true}));
+    const waiting=node(section,"p",tr("Các phiếu đã xếp hàng vẫn có thể được in.","Queued slips may still print."));
+    waiting.hidden=true;
     save.disabled=true;
-    choice.onchange=()=>{save.disabled=choice.value===String(mode);};
+    choice.onchange=()=>{
+      save.disabled=choice.value===String(mode);
+      waiting.hidden=mode!==2 || save.disabled;
+    };
   }
   const guide=group(section,tr("Hướng dẫn kết nối máy in", "How to connect a printer"));
   node(guide,"p",tr("1. Cắm cáp USB hoặc nối máy in và máy tính cùng mạng Wi-Fi. Thêm máy in trong cài đặt máy tính. Cài trình điều khiển của hãng nếu cần và in thử một trang.", "1. Connect by USB or put the printer and computer on the same Wi-Fi network. Add the printer in system settings. Install the manufacturer’s driver if needed and print a test page."));

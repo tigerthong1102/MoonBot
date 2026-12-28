@@ -168,8 +168,9 @@ export function possibleItem(text:string,products:Product[]){
 export function inlinePickup(text:string,products:Product[]) {
   const match=/^([1-9]\d{0,4}) (.+?)(?:, ?| )pick[ -]?up(?:,? please)?[.!]*$/.exec(text);
   if(!match)return;
-  const full=text.slice(match[1].length+1).replace(/(?:,? please)?[.!]*$/,"");
-  if(products.some(p=>normalizeOrderText(p.name)===full))return;
+  const full=text.replace(/(?:,? please)?[.!]*$/,"");
+  const names=[text,full,full.slice(match[1].length+1)];
+  if(products.some(p=>names.includes(normalizeOrderText(p.name))))return;
   const item=products.find(p=>normalizeOrderText(p.name)===match[2]);
   if(item && validQuantity(Number(match[1]),item.unit))return match[1]+" "+item.name+" tự lấy";
 }

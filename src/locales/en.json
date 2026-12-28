@@ -16586,6 +16586,8 @@
   "business.printer.pos": "POS printer",
   "business.printer.title": "Printer",
   "business.beta": "(Beta)",
+  "business.webAccount": "This connection belongs to {account}. To switch accounts, sign out on the web and sign in again.",
+  "business.openZalo": "Set up orders in Zalo",
   "business.status.signIn": "Sign in again with the shop account.",
   "business.status.checkItems": "Check name, unit, price and item code. Whole quantities only.",
   "business.status.unconfirmed": "Unconfirmed. Check the connection and refresh before continuing.",

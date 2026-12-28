@@ -16586,6 +16586,8 @@
   "business.printer.pos": "Impressora do PDV",
   "business.printer.title": "Impressora",
   "business.beta": "(Beta)",
+  "business.webAccount": "Esta conexão pertence a {account}. Para trocar de conta, saia na versão web e entre novamente.",
+  "business.openZalo": "Configurar pedidos no Zalo",
   "business.status.signIn": "Entre novamente com a conta da loja.",
   "business.status.checkItems": "Confira o nome, a unidade, o preço e o código do produto. Use apenas quantidades inteiras.",
   "business.status.unconfirmed": "Não foi possível confirmar. Verifique a conexão e atualize antes de continuar.",

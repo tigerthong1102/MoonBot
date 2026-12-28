@@ -29,6 +29,66 @@ async function delivered(){
   return s;
 }
 
+it.each(["Xin báo giá 6 cuốn Sổ tay, chưa đặt hàng","xin bao gia 6 cuon so tay chua dat hang"])(
+  "answers a price-only request without reserving items or creating work: %s",async text=>{
+    const {bot,f,hook,event,command}=await setup(true,[{name:"Sổ tay",unit:"cuốn",price:28000,limit:6}]);
+    const e=event("buyer",text);
+    for(const message of [e,e])expect((await hook(message)).status).toBe(200);
+    expect(bot.sent).toHaveLength(1);
+    expect(bot.sent[0].text).toContain("168.000 ₫");
+    expect(bot.sent[0].text).not.toMatch(/Chốt DH/);
+    expect(await command("sync")).toMatchObject({orders:[],tickets:[]});
+    expect(f.generations).toHaveLength(0);
+  },
+);
+
+it("accepts stems on a florist price list, separately from bunches",async()=>{
+  const {bot,hook,event,command}=await setup(true,[{name:"Hoa hồng",unit:"cành",price:12000,limit:10}]);
+  await hook(event("buyer","3 canh hoa hong tu lay"));
+  expect(bot.sent.at(-1).text).toContain("36.000 ₫");
+  expect((await command("sync")).orders).toMatchObject([{phase:"quote",total:36000}]);
+  await hook(event("other","3 bo hoa hong tu lay"));
+  expect((await command("sync")).orders.filter(o=>o.phase==="quote")).toHaveLength(1);
+});
+
+it("invalidates only the affected buyer's old reply when they order, edit and cancel",async()=>{
+  const {bot,f,hook,event,command}=await setup();
+  for(const who of ["buyer","friend"])await hook(event(who,"Cho hỏi, 2 cơm gà giảm giá được không?"));
+  const before=await command("sync");
+  const [friend,old]=before.tickets;
+  for(const text of ["2 cơm gà tự lấy","đổi thành 1","hủy đơn"])await hook(event("buyer",text));
+  await f.reopen();
+  const stale={authority:before.authority,consent:true,id:old.id,ticketVersion:old.version,text:"Hai phần đang chuẩn bị"};
+  await expect(command("ticketReply",stale,before)).rejects.toThrow("shop_changed");
+  expect(bot.sent.some(m=>m.text===stale.text)).toBe(false);
+  const after=await command("sync");
+  const current=after.tickets.find(t=>t.id===old.id);
+  expect(current.messages.at(-1)).toMatchObject({from:"customer",text:"hủy đơn"});
+  expect(after.orders).toMatchObject([{phase:"cancelled"}]);
+  expect(after.tickets.find(t=>t.id===friend.id)).toEqual(friend);
+  await command("ticketReply",{...stale,id:friend.id,ticketVersion:friend.version,text:"Để mình kiểm tra."},before);
+  expect(bot.sent.at(-1).chat_id).toBe("room-friend");
+});
+
+it.each([
+  ["hoàn tiền đơn DH001","support"],["Đã cọc 20k đơn DH001","payment"],
+  ["mình đã nhận hoàn tiền cọc đơn DH001 rồi","support"],["xin hủy đơn vừa rồi","support"],
+  ["chuyển rồi nha","payment"],["coc 20k don DH001","payment"],["deposit for DH001","payment"],
+])("keeps after-sales requests out of the next shift: %s",async(text,topic)=>{
+  const {hook,event,command,f}=await setup();
+  const old=await delivered(),e=event("buyer",text);
+  for(const message of [e,e])expect((await hook(message)).status).toBe(200);
+  const s=await command("sync");
+  expect(s.orders).toEqual(old.orders);
+  expect(s.tickets).toMatchObject([{topic,state:"open"}]);
+  expect((await command("report",{period:"all"})).totals).toMatchObject({gross:45000,received:0,unsettled:45000});
+  await expect(command("newShift",{consent:true,shop:s.shop},s)).rejects.toThrow("shop_unfinished");
+  const next=await command("newShift",{consent:true,shop:s.shop,carryDebt:true},s);
+  expect(next.orders).toHaveLength(0);
+  expect((await command("report",{period:"all"})).totals).toMatchObject({gross:45000,received:0,unsettled:45000});
+  expect(f.generations).toHaveLength(0);
+});
+
 it.each([true,"manual"])("keeps payment follow-ups out of sales and permits normal settlement, desk %s",async desk=>{
   const {bot,f,hook,event,command}=await setup(desk);
   const old=await delivered(),before=bot.sent.length;
@@ -52,6 +112,24 @@ it.each([true,"manual"])("keeps payment follow-ups out of sales and permits norm
   expect((await command("report",{period:"all"})).totals).toMatchObject({finished:1,gross:45000,received:45000,unsettled:0});
   expect(bot.sent.some(m=>m.text.includes("Đã hủy"))).toBe(false);
   expect(f.generations).toHaveLength(0);
+});
+
+it("keeps an explicit new purchase with a prior payment reference for order review",async()=>{
+  const {hook,event,command}=await setup();
+  const previous=await delivered();
+  await hook(event("buyer","Mình đã CK đơn DH001, đặt 2 cơm gà tự lấy"));
+  const s=await command("sync");
+  expect(s.orders).toHaveLength(2);
+  expect(s.orders.find(o=>o.id==="DH001")).toEqual(previous.orders[0]);
+  expect(s.orders.find(o=>o.id==="DH002")).toMatchObject({phase:"review"});
+  expect(s.tickets).toHaveLength(0);
+  expect((await command("report",{period:"all"})).totals.received).toBe(0);
+});
+
+it("does not confuse an accented cup with a customer deposit",async()=>{
+  const {hook,event,command}=await setup(true,[{name:"Nước cam",price:15000,limit:5,unit:"cốc"}]);
+  await hook(event("buyer","2 cốc nước cam tự lấy"));
+  expect((await command("sync")).orders).toMatchObject([{phase:"quote",total:30000}]);
 });
 
 it("never matches an order by the payment reference supplied by a different customer",async()=>{

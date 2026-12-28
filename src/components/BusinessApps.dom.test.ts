@@ -9,6 +9,7 @@ import {pickOption} from "@/testing/select";
 import {BusinessDialog,useBusinessApps} from "./BusinessApps";
 
 vi.mock("@/lib/copy-text",()=>({copyText:vi.fn()}));
+vi.mock("./ZaloShopPanel",()=>({default:({close}:{close:()=>void})=>createElement("button",{onClick:close,"data-zalo-back":""},"Back")}));
 const {send}=vi.hoisted(()=>({send:vi.fn()}));
 vi.mock("@/lib/relay-server",()=>({relayLink:()=>null,serverFetch:send}));
 const store={slot:"main",thread:"t",name:"Bếp Mây",automatic:true,revision:1,authority:2,orders:[]};
@@ -49,6 +50,56 @@ async function panel(web:boolean,lang:string,initial?:string){
   return {click,invoke,expire:()=>{active=false;},unmount:()=>act(async()=>root.unmount())};
 }
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();setLocale("en");document.body.replaceChildren();});
+
+it("shows who receives the key and counts a catalog link only once",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("vi");
+  const scope="owner-b@example.test";
+  const data={links:[{provider:"sapo",id:"verified",store:"QA"}],sources:[]};
+  send.mockImplementation(async (_path:string,options:RequestInit)=>{
+    const {action}=JSON.parse(String(options.body));
+    return {status:200,json:async()=>action==="identity"?{account:scope,binding:"opaque-binding"}:data};
+  });
+  function Connected(){
+    const {count,cards}=useBusinessApps({web:true,enabled:true,connected:true,category:null,search:""});
+    return createElement("main",null,count,cards);
+  }
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(Connected)));
+    expect(document.querySelector("main")!.textContent).toMatch(/^1/);
+    expect(document.querySelector("[data-native-card=pos]")).toBeNull();
+    await act(async()=>document.querySelector<HTMLButtonElement>("[data-native-card=sapo]")!.click());
+    expect(dialog()?.querySelector("[data-retail-account]")?.textContent).toContain(scope);
+    expect(dialog()?.textContent).not.toContain("opaque-binding");
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"kiotviet",close:vi.fn()})));
+    expect(dialog()?.querySelector("[data-retail-account]")?.textContent).toContain(scope);
+    expect(dialog()?.querySelector("form")).toBeTruthy();
+    expect(send.mock.calls.every(([,options])=>["identity","list"].includes(JSON.parse(String(options.body)).action))).toBe(true);
+  }finally{await act(async()=>root.unmount());}
+});
+
+it.each(["pos","printer"] as const)("returns to %s with fresh sources after Zalo setup",async initial=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("vi");
+  let connected=false;
+  send.mockImplementation(async (_path:string,options:RequestInit)=>{
+    const {action}=JSON.parse(String(options.body));
+    expect(["identity","list","details"]).toContain(action);
+    return {status:200,json:async()=>action==="identity"?{binding:"owner"}:
+      action==="list"?{links:[],sources:connected?[store]:[]}:store};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial,close:vi.fn()})));
+    await act(async()=>[...dialog()!.querySelectorAll("button")].find(el=>el.textContent==="Kết nối Zalo")!.click());
+    expect(dialog()).toBeNull();
+    connected=true;
+    await act(async()=>document.querySelector<HTMLButtonElement>("[data-zalo-back]")!.click());
+    expect(dialog()?.textContent).toContain(store.name);
+    expect(dialog()?.textContent).not.toContain("Kết nối Zalo");
+  }finally{await act(async()=>root.unmount());}
+});
 
 it.each(["vi","en"])("offers independent experimental apps on web in %s, without local device access",async lang=>{
   const p=await panel(true,lang);

@@ -11,6 +11,7 @@ import type { LocaleKey } from "@/locales";
 import { businessRequest, type AppKey, type Catalog, type Counter, type Inventory, type Proof, type Provider } from "@/lib/business-client";
 import { copyText } from "@/lib/copy-text";
 import { Select } from "./Select";
+import ZaloShopPanel from "./ZaloShopPanel";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { matchesCatalogSearch } from "../../shared/app-suggestions";
 
@@ -41,8 +42,10 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
       .then(data=>{if(!c.signal.aborted)setInventory(data);}).catch(()=>{if(!c.signal.aborted)setInventory(blank);});
     return ()=>{c.abort();off?.();};
   },[available,version,web]);
+  // POS is a transfer workflow. A linked catalog is not a second connection
+  // and doesn't prove that order creation was authorized.
   const linked=(key:AppKey)=>key==="printer"?inventory.sources.some(s=>s.printing):
-    key==="pos"?inventory.links.length>0:inventory.links.some(s=>s.provider===key);
+    key!=="pos" && inventory.links.some(s=>s.provider===key);
   const shown=available && (!category || ["sales and crm","productivity","business","finance"].includes(category.toLowerCase()))?
     keys.filter(key=>(!connected || linked(key)) && matchesCatalogSearch(title(key)+" "+(key==="printer"?"máy in printer phiếu receipt":"POS bán hàng sales"),search)):[];
   const close=useCallback(()=>{setOpen(undefined);setVersion(n=>n+1);},[]);
@@ -64,7 +67,16 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
     </>};
 }
 
-export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;close:()=>void}){
+type DialogProps={web:boolean;initial:AppKey;close:()=>void};
+export function BusinessDialog(props:DialogProps){
+  const [back,setBack]=useState<AppKey>();
+  const [inZalo,setInZalo]=useState(false);
+  // Unmount the counter form, including credentials and approval previews.
+  // On return re-read the authenticated account and its current sources.
+  if(inZalo)return <ZaloShopPanel web={props.web} intent="" close={()=>setInZalo(false)}/>;
+  return <CounterDialog {...props} initial={back??props.initial} openZalo={panel=>{setBack(panel);setInZalo(true);}}/>;
+}
+function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(panel:AppKey)=>void}){
   const locale=useActiveLocale();
   const numberLocale=intlLocale();
   const money=useMemo(()=>new Intl.NumberFormat(numberLocale,{style:"currency",currency:"VND"}).format,[numberLocale]);
@@ -74,6 +86,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const startup=useRef<Promise<void>|null>(null);
   const working=useRef(false),binding=useRef("");
   const [panel,setPanel]=useState(initial);
+  const [webAccount,setWebAccount]=useState("");
   const [data,setData]=useState<Inventory>(blank),[s,setShop]=useState<Counter>();
   const [provider,setProvider]=useState<Provider>(initial==="sapo"?"sapo":"kiotviet");
   const [catalog,setCatalog]=useState<Catalog>(),[proof,setProof]=useState<Proof>();
@@ -153,8 +166,9 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     });
   }
   async function initialize(){
-    const identity=await api<{binding:string}>("identity");
+    const identity=await api<{binding:string;account?:string}>("identity");
     if(!identity.binding || binding.current && identity.binding!==binding.current)throw Error("account_changed");
+    setWebAccount(web && typeof identity.account==="string" && identity.account.includes("@") ? identity.account : "");
     binding.current=identity.binding;await refresh();setReady(true);
   }
   useEffect(()=>{
@@ -287,11 +301,19 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       {!invalidStore && message}
       {ready && <div className="min-h-0 min-w-0 overflow-y-auto px-1 pb-3 @max-xs:shrink-0 @max-xs:overflow-visible">
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
+        {webAccount && <p className="break-words text-ink-secondary" data-retail-account="">
+          {t("business.webAccount",{account:webAccount})}
+        </p>}
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
           <Select size="body" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
             {sourceOptions}</Select>{selectedSource}</label>:
-          <p>{t("business.order.connectZalo")}</p>)}
-        {s && !s.automatic && <p>{t("business.order.enableOrdering")}</p>}
+          <button type="button" className={button} onClick={()=>openZalo(panel)}>{t("zaloConnect.title")}</button>)}
+        {!data.sources.length && link && (panel==="kiotviet" || panel==="sapo") &&
+          <button type="button" className={button} onClick={()=>openZalo(panel)}>{t("zaloConnect.title")}</button>}
+        {s && !s.automatic && (panel==="printer" || panel==="pos" || link) && <>
+          <p>{t("business.order.enableOrdering")}</p>
+          <button type="button" className={button} onClick={()=>openZalo(panel)}>{t("business.openZalo")}</button>
+        </>}
         {panel==="printer" ? <>
           <p>{t("business.printer.desktopGuide")}</p>
           {printer?.enabled?<><div>

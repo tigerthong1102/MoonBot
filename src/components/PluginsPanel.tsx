@@ -10,9 +10,9 @@ import { activeLocale, intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { readCachedInventory } from "@/lib/connected-apps-cache";
 import { connectorStatusMemory, ownAppsPossible, preloadConnectedApps, rememberConnectorStatus } from "@/lib/connected-apps";
-import { reserveConnectionPage, type PendingAuthorization } from "@/lib/connector-oauth";
+import { AUTHORIZATION_LINK_MS, reserveConnectionPage, type PendingAuthorization } from "@/lib/connector-oauth";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
-import { pollConnector } from "@/lib/connector-poll";
+import { connectorPollEnd, pollConnector } from "@/lib/connector-poll";
 import { connectorConnect } from "@/lib/product-events";
 import { managedConnectorUnavailableReason } from "../../shared/connector-availability";
 import { isConnectorToolGrantShape } from "@/lib/connector-grants";
@@ -55,6 +55,13 @@ import { appCatalogMemory, loadAppCatalog, onAppCatalog, type AppCatalog, type C
 export { ServiceIcon, type ToolkitCard } from "./ServiceIcon";
 
 export { preloadConnectedApps, type ConnectorInventory } from "@/lib/connected-apps";
+
+function withoutService<T>(current: Record<string, T>, slug: string) {
+  if (!Object.hasOwn(current, slug)) return current;
+  const next = { ...current };
+  delete next[slug];
+  return next;
+}
 
 const connectedOnlyCard = (slug: string): ToolkitCard => ({ slug, label: composioAppName(slug), blurb: "", logo: null, domain: null });
 
@@ -139,13 +146,22 @@ export function PluginsPanel() {
   const [configured, setConfigured] = useState(() => appCatalogMemory()?.configured ?? false);
   const [mode, setMode] = useState<AppCatalog["mode"]>(() => appCatalogMemory()?.mode ?? "unavailable");
   const [setup, setSetup] = useState<ConnectorSetup | undefined>(() => appCatalogMemory()?.setup);
-  const [status, setStatus] = useState<Record<string, ConnectorStatus>>(
+  const [inventory, setInventory] = useState<Record<string, ConnectorStatus>>(
     () => linked ? {} : connectorStatusMemory()?.services ?? readCachedInventory()?.services ?? {},
   );
   const [stale, setStale] = useState(
     connectorStatusMemory()?.authoritative === false,
   );
-  const [pendingUrls, setPendingUrls] = useState<Record<string, PendingAuthorization>>({});
+  const [pendingUrls, setPendingUrls] = useState<Record<string, PendingAuthorization & { before?: ConnectorStatus }>>({});
+  // Composio may still list only the old accounts before the user opens the authorization page.
+  const status = useMemo(() => {
+    if (!web || !Object.keys(pendingUrls).length) return inventory;
+    const display = { ...inventory };
+    for (const slug of Object.keys(pendingUrls)) {
+      display[slug] = { ...inventory[slug], connected: inventory[slug]?.connected ?? false, pending: true, status: "INITIATED" };
+    }
+    return display;
+  }, [inventory, pendingUrls]);
   const [aliasSlug, setAliasSlug] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState("");
   const [busySlug, setBusySlug] = useState<string | null>(null);
@@ -174,11 +190,27 @@ export function PluginsPanel() {
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
   const reconnecting = useRef(new Set<string>());
 
-  /** A connection that finished or failed since a request no newer than this one no longer needs its sign-in page. */
+  useEffect(() => {
+    if (!web) return;
+    const timers = Object.entries(pendingUrls).map(([slug, page]) => setTimeout(() => {
+      setPendingUrls(current => current[slug] === page ? withoutService(current, slug) : current);
+    }, Math.max(0, page.createdAt + AUTHORIZATION_LINK_MS - Date.now())));
+    return () => timers.forEach(clearTimeout);
+  }, [pendingUrls]);
+
   const forgetSettledUrls = (services: Record<string, ConnectorStatus>, requestGenerations: ReadonlyMap<string, number>) => {
-    const settled = Object.entries(services).filter(([slug, state]) => (statusGenerations.current.get(slug) ?? 0) === (requestGenerations.get(slug) ?? 0)
-      && ((state.connected && !state.pending) || /^(expired|failed)$/i.test(state.status ?? ""))).map(([slug]) => slug);
-    if (settled.length) setPendingUrls((current) => settled.some((slug) => current[slug]) ? Object.fromEntries(Object.entries(current).filter(([slug]) => !settled.includes(slug))) : current);
+    setPendingUrls(current => {
+      let next = current;
+      for (const [slug, page] of Object.entries(current)) {
+        const state = services[slug];
+        if (!state || (statusGenerations.current.get(slug) ?? 0) !== (requestGenerations.get(slug) ?? 0)) continue;
+        const settled = web ? connectorPollEnd(page.before, state, 0) :
+          (state.connected && !state.pending) || /^(expired|failed)$/i.test(state.status ?? "");
+        if (!settled) continue;
+        next = withoutService(next, slug);
+      }
+      return next;
+    });
   };
   const refreshStatus = useCallback((slugs: string[]): Promise<Record<string, ConnectorStatus>> => {
     if (!slugs.length) return Promise.resolve({});
@@ -197,7 +229,7 @@ export function PluginsPanel() {
         );
         // A one-service poll must not erase other apps' state, and a request older than Connect must not erase the
         // newer INITIATED state.
-        setStatus((current) => mergeCurrentConnectorStatus(
+        setInventory((current) => mergeCurrentConnectorStatus(
           current,
           services,
           statusGenerations.current,
@@ -216,7 +248,7 @@ export function PluginsPanel() {
       .then(({ services, authoritative, refused }) => {
         setStale(!authoritative || Boolean(linked && refused));
         if (refused) setError({ key: "connectors.adminOnly" });
-        setStatus((current) => mergeCompleteConnectorStatus(
+        setInventory((current) => mergeCompleteConnectorStatus(
           current,
           services,
           statusGenerations.current,
@@ -255,8 +287,8 @@ export function PluginsPanel() {
 
   useEffect(() => {
     if (inventoryPhase !== "ready") return;
-    rememberConnectorStatus(status, !stale);
-  }, [inventoryPhase, stale, status]);
+    rememberConnectorStatus(inventory, !stale);
+  }, [inventoryPhase, stale, inventory]);
 
   useEffect(() => {
     let alive = true;
@@ -377,8 +409,8 @@ export function PluginsPanel() {
       if (opening.current !== launch) return;
       const url = mcpSignInLink(typeof result.url === "string" ? result.url : null);
       if (!url) throw new Error(t("connectors.invalidAuthorizationUrl"));
-      setPendingUrls((current) => ({ ...current, [slug]: { url, createdAt } }));
-      setStatus((current) => ({
+      setPendingUrls((current) => ({ ...current, [slug]: { url, createdAt, before: status[slug] } }));
+      if (!web) setInventory((current) => ({
         ...current,
         [slug]: {
           ...current[slug],
@@ -413,17 +445,38 @@ export function PluginsPanel() {
     }
   };
 
-  const disconnectAccount = (slug: string, accountId: string) => {
+  const disconnectAccount = async (slug: string, accountId: string) => {
     setBusySlug(slug);
-    api(`/api/connectors/${slug}/accounts/${encodeURIComponent(accountId)}`, { method: "DELETE" })
-      .then(() => refreshStatus([slug]))
-      .catch((e) => setError(e.message))
-      .finally(() => setBusySlug(null));
+    if (web) {
+      setError(null);
+      polls.current.get(slug)?.();
+      polls.current.delete(slug);
+      statusGenerations.current.set(slug, (statusGenerations.current.get(slug) ?? 0) + 1);
+      setPendingUrls(current => withoutService(current, slug));
+      setInventoryPhase("loading");
+      rememberConnectorStatus(withoutService(inventory, slug), false);
+      setInventory(current => withoutService(current, slug));
+    }
+    try {
+      await api(`/api/connectors/${slug}/accounts/${encodeURIComponent(accountId)}`, { method: "DELETE" });
+      const updated = (await refreshStatus([slug]))[slug];
+      if (web) {
+        if (!Array.isArray(updated?.accounts) || updated.accounts.some(a => a.id === accountId)) throw Error("Removal unconfirmed");
+        setInventoryPhase("ready");
+      }
+    } catch (cause) {
+      if (web) {
+        setInventoryPhase("error");
+        setInventory(current => withoutService(current, slug));
+      } else setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusySlug(null);
+    }
   };
 
   const search = useDeferredValue(typed);
   const selected = linked?.slug;
-  const unavailable = selected && (stale || inventoryPhase === "error" || (cards !== null && !cards.some(card => card.slug === selected)));
+  const unavailable = (web && inventoryPhase === "error") || (selected && (stale || (cards !== null && !cards.some(card => card.slug === selected))));
   const reloadCatalog = () => void loadAppCatalog().catch(e => selected ? setCards([]) : setError(e.message));
   const stalePopup = selected && typeof error === "object" && error?.key === "connectors.popupBlockedContinue" && !pendingUrls[selected];
   const shownCards = useMemo(() => cards ? withConnectedCards(cards, status, connectedOnlyCard) : null, [cards, status]);
@@ -586,7 +639,7 @@ export function PluginsPanel() {
               </button>}
               <button
                 onClick={() => { setCardsRefresh((value) => value + 1); void loadConnectionInventory(true); if(web)reloadCatalog(); }}
-                disabled={refreshing}
+                disabled={refreshing || (web && !!busySlug)}
                 className="flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-50"
                 title={t("connectors.refreshTitle")}
                 aria-label={t("connectors.refreshTitle")}
@@ -672,7 +725,7 @@ export function PluginsPanel() {
             refresh={(signedIn) => {
               for(const stop of polls.current.values()) stop();
               polls.current.clear();
-              setPendingUrls({});setStatus({});setError(null);setAliasDraft("");
+              setPendingUrls({});setInventory({});setError(null);setAliasDraft("");
               setAliasSlug(signedIn?requestedApp.current:null);requestedApp.current=null;
               if(!signedIn){setConfigured(false);setTab("marketplace");setSearch(linked?.label ?? "");setCategory(null);}
               void loadConnectionInventory(true);

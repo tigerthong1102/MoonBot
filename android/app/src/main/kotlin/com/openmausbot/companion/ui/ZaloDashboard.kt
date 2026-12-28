@@ -114,7 +114,9 @@ internal fun ZaloDashboard(
                         query = ""
                     }
                     if (edit is ZaloRequest.Reply) drafts.remove(edit.ticket.id)
-                    if (page != null) list.scrollToItem(0)
+                    // Let the next layout pass use the new page. A synchronous scroll
+                    // remeasures the old rows while their reply fields are being replaced.
+                    if (page != null) list.requestScrollToItem(0)
                 }
                 else -> warning = tr("Chưa xác nhận được dữ liệu. Làm mới để kiểm tra.", "Unconfirmed result. Refresh to check.")
             }
@@ -191,7 +193,9 @@ internal fun ZaloDashboard(
                             Text(tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."))
                         } else if (view.printing != null) modes.forEach { (mode, title) ->
                             TextButton(onClick = {
-                                confirm = (title + " · " + (shop.name ?: "Zalo") + "?") to ZaloRequest.PrintMode(mode)
+                                val keepQueue = if (view.printing == "auto" && mode != "auto")
+                                    tr(" Các phiếu đã xếp hàng vẫn có thể được in.", " Queued slips may still print.") else ""
+                                confirm = (title + " · " + (shop.name ?: "Zalo") + "?" + keepQueue) to ZaloRequest.PrintMode(mode)
                             }, enabled = write && mode != view.printing) {
                                 Text(if (view.printing == mode) "✓ " + title else title)
                             }

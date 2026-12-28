@@ -124,6 +124,11 @@ enum ConnectorDirectory {
     static let order = ["Productivity", "Developer tools", "Communication", "Files",
                         "Automation", "Sales and CRM", "Design", "Social", "Finance", "Other apps"]
 
+    static func retailURL(for kind: String) -> URL? {
+        guard ["printer", "pos", "kiotviet", "sapo"].contains(kind) else { return nil }
+        return URL(string: "https://app.startupbot.ai/#counter-" + kind)
+    }
+
     static func browserURL(for slug: String) -> URL? {
         guard featured.contains(where: { $0.slug == slug }),
               slug.range(of: #"^[a-z][a-z0-9_-]{0,84}$"#, options: .regularExpression) != nil else { return nil }
@@ -219,6 +224,8 @@ private extension EnvironmentValues {
 }
 
 private struct ShopShortcuts: View {
+    @EnvironmentObject private var session: Session
+    @State private var browserService: ShopShortcut?
     @Environment(\.shopSelection) private var selection
     let services: [ShopShortcut]
 
@@ -226,13 +233,26 @@ private struct ShopShortcuts: View {
         if !services.isEmpty {
             Section {
                 ForEach(services) { service in
-                    Button { selection.wrappedValue = service } label: { row(service) }
+                    Button {
+                        if !session.isMobileAccount, service.id != "printer",
+                           ConnectorDirectory.retailURL(for: service.id) != nil {
+                            browserService = service
+                        } else {
+                            selection.wrappedValue = service
+                        }
+                    } label: { row(service) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("shop-open-" + service.id)
                         .accessibilityHint(Text("Connect"))
                         .listRowInsets(ConnectorListStyle.rowInsets)
                 }
             }
+            .sheet(item: $browserService) { service in
+                if let url = ConnectorDirectory.retailURL(for: service.id) {
+                    CloudDesktopBrowser(url: url).ignoresSafeArea()
+                }
+            }
+            .onChange(of: session.clientRevision) { _, _ in browserService = nil }
         }
     }
 

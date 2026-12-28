@@ -1,7 +1,7 @@
 import {operatorEvent} from "../business-api/operator.mjs";
 import {prepareReceipt} from "../business-api/print-jobs.mjs";
 import {repeatQuote} from "./zalo-favorites.mjs";
-import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply,paymentFollowUp} from "./zalo-tickets.mjs";
+import {afterSaleFollowUp,captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply,syncOrderTicket} from "./zalo-tickets.mjs";
 import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
@@ -27,6 +27,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     store.record(row,o);
     const notes=book.notes.slice(start);
+    syncOrderTicket(store,row,o,notes,clock());
     const reason=o.paymentReview?"Cần đối soát":o.hold?"Cần kiểm tra":
       o.phase==="missing" && !o.address && !o.pickup?"Chờ khách bổ sung địa chỉ hoặc chọn tự lấy":phases[o.phase];
     const messages=[];
@@ -136,7 +137,7 @@ export function shopEvents(store,clock,desk=false) {
       : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
     if (info) {
       if(info.length+automaticLabel.length>2000){
-        captureTicket(store,row,customer,e,admitted,clock(),true);return true;
+        captureTicket(store,row,customer,e,admitted,clock(),desk===true && !store.atLimit(row));return true;
       }
       if(!store.recentAnswer(row,e.conversationId,info)) {
         if(desk && store.atLimit(row)){
@@ -149,7 +150,7 @@ export function shopEvents(store,clock,desk=false) {
       }
       store.save(row);return true;
     }
-    if(paymentFollowUp(text,book.shop.products,active?latest.id:undefined)){
+    if(afterSaleFollowUp(admitted,book.shop.products,active?latest.id:undefined)){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);
       return true;
     }

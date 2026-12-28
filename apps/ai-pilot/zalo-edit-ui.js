@@ -16,6 +16,32 @@ export function editPreview(lines,fee,paid) {
   return {total,remaining:total-paid};
 }
 
+export function retainOrderDrafts(root,before,after){
+  const drafts=new Map();
+  const focused=root.getRootNode().activeElement;
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const sameShop=["slot","thread","authority","phase","canManage"].every(key=>before[key]===after[key]);
+  if(sameShop && before.orders && after.orders && same(before.shop,after.shop)){
+    const previous=new Map(before.orders.map(o=>[o.id,o])),current=new Map(after.orders.map(o=>[o.id,o]));
+    for(const card of root.querySelectorAll(".zalo-ticket[data-order]:not([data-stale])")){
+      const id=card.dataset.order,order=current.get(id);
+      if(!order || order.contactExpired || !same(order,previous.get(id)))continue;
+      const parts=[];
+      if(card.querySelector(".zalo-edit:not([hidden])"))parts.push(".zalo-edit",".zalo-pencil");
+      if(card.querySelector("[data-slip][open]"))parts.push("[data-slip]");
+      if(parts.length)drafts.set(id,parts.map(selector=>[selector,card.querySelector(selector)]));
+    }
+  }
+  return ()=>{
+    for(const card of root.querySelectorAll(".zalo-ticket[data-order]")){
+      for(const [selector,draft] of drafts.get(card.dataset.order)??[]){
+        if(draft)card.querySelector(selector)?.replaceWith(draft);
+      }
+    }
+    if(focused && root.contains(focused))focused.focus({preventScroll:true});
+  };
+}
+
 export function editTicket(head,parent,o,data,act,{group,node,field,button}) {
   if(!["review","missing","quote","kitchen"].includes(o.phase) || o.contactExpired || o.proposedAddress)return;
   const started=o.phase==="kitchen";

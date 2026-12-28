@@ -397,6 +397,21 @@ it("keeps a short product request attached to its quantity and the original addr
   expect(b.notes.filter(n=>n.to==="kitchen")).toHaveLength(1);
 });
 
+it.each(["nhiều đường","tach dau phong","dị-ứng lạc","di‑ung lac","ít đường","it da"])("holds a second request after the address: %s",extra=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Trà sữa",price:30000,unit:"ly",limit:20});
+  const o=sampleMessage(b,"1 tra sua it da giao 12 Le Loi "+extra)!;
+  expect(o.phase).toBe("review");
+  sampleMessage(b,confirmation(o),o);
+  expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
+it.each(["12 Lý Tự Trọng","12 Phan Xích Long"])("keeps a drink request and a complete street name: %s",address=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Trà sữa",price:30000,unit:"ly",limit:20});
+  expect(sampleMessage(b,"1 trà sữa ít đá giao "+address)).toMatchObject({phase:"quote",address,instruction:"Ít đá"});
+});
+
 it("keeps the drink note in the quote and the confirmed preparation slip",()=>{
   const b=newOrderBook();
   b.shop.products.push({name:"Bạc xỉu",price:27000,unit:"ly",limit:20});

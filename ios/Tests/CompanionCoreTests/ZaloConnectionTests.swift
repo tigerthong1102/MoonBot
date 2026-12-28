@@ -4,15 +4,19 @@ import XCTest
 
 final class ZaloConnectionTests: XCTestCase {
     func testShareOnlyPricedCurrentSlipsAndClearSettledAlerts() throws {
-        func order(_ fields: String) throws -> ZaloConnection.Order {
+        func order(_ fields: String, revision: Int = 1) throws -> ZaloConnection.Order {
             let json = """
-            {"id":"DH001","customer":"Customer","at":1,"revision":1,"fee":15000,"pickup":false,
+            {"id":"DH001","customer":"Customer","at":1,"revision":\(revision),"fee":15000,"pickup":false,
              "dispatched":false,"offerQr":false,"items":[{"name":"Rice","count":1}],\(fields)}
             """
             return try JSONDecoder().decode(ZaloConnection.Order.self, from: Data(json.utf8))
         }
         let priced = #""phase":"quote","paid":0,"total":60000,"hold":false"#
         XCTAssertTrue(try order(priced).canShareSlip)
+        XCTAssertEqual(try order(priced).confirmationCode, "DH001-1")
+        XCTAssertEqual(try order(priced, revision: 7).confirmationCode, "DH001-7")
+        XCTAssertNil(try order(priced + #","paymentReview":true"#).confirmationCode)
+        XCTAssertNil(try order(priced.replacingOccurrences(of: "quote", with: "kitchen")).confirmationCode)
         XCTAssertFalse(try order(priced + #","contactExpired":true"#).canShareSlip)
         XCTAssertFalse(try order(priced + #","paymentReview":true"#).canShareSlip)
         XCTAssertFalse(try order(#""phase":"details","paid":0,"total":0,"hold":false"#).hasPricedItems)

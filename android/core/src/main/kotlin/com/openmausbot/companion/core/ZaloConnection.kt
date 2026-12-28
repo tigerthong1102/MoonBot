@@ -51,6 +51,7 @@ class ZaloDesk(
         val hasPricedItems: Boolean get() = total > 0 && items.isNotEmpty() && items.all { it.count > 0 } &&
             phase in listOf("quote", "kitchen", "shipping", "done")
         val canShareSlip: Boolean get() = hasPricedItems && !hold && !paymentReview && !contactExpired && paid in 0L..total
+        val confirmationCode: String? get() = if (canShareSlip && phase == "quote" && revision > 0) "$id-$revision" else null
         val needsAttention: Boolean get() = paymentReview || (phase == "cancelled" && paid > 0 && !refunded) ||
             (hold && !contactExpired)
     }

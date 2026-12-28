@@ -12,6 +12,11 @@ const labels=()=>({
   sale:tr("Đã giao","Delivered")
 });
 
+export function stockFigures(s){
+  if(s.inventory?.enabled)return [true,s.inventory.rows];
+  return [false,s.shop?.products,s.orders.filter(o=>["kitchen","shipping","done"].includes(o.phase)).map(o=>o.items)];
+}
+
 export function inventoryPanel(parent,s,request,{node,group,button,field}){
   const state=s.inventory,enabled=!!state?.enabled;
   const rows=state?.rows??[];
@@ -23,6 +28,8 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
   const send=(operation,data={})=>request("inventory",{operation,authority:s.authority,consent:true,...data});
   const list=[];
   function renderShare(parent,lines) {
+    if(parent.dataset.stale)return;
+    parent.dataset.summary="stock";
     parent.replaceChildren();
     if(lines.length)shareText(parent,[tr("Kho","Stock"),...lines].join("\n"),undefined,false,true);
   }

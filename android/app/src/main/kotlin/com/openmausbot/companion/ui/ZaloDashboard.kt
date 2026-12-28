@@ -295,7 +295,12 @@ internal fun ZaloDashboard(
                                 }
                             }
                         }
-                        if (order.canShareSlip) ZaloShareTools(listOfNotNull(summary, payment).joinToString("\n"), vi)
+                        if (order.canShareSlip) {
+                            val instruction = order.confirmationCode?.let { code ->
+                                tr("Trả lời “Chốt $code” để xác nhận.", "Reply “Confirm $code” to confirm.")
+                            }
+                            ZaloShareTools(listOfNotNull(summary, payment, instruction).joinToString("\n"), vi)
+                        }
                     }
                 }
             }

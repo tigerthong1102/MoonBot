@@ -340,6 +340,9 @@ struct ZaloDashboard: View {
         if order.fee > 0 { lines.append(tr("Phí giao ", "Delivery ") + money(order.fee)) }
         lines.append(tr("Tổng ", "Total ") + money(order.total))
         if let payment { lines.append(payment) }
+        if let code = order.confirmationCode {
+            lines.append(tr("Trả lời “Chốt \(code)” để xác nhận.", "Reply “Confirm \(code)” to confirm."))
+        }
         return lines.joined(separator: "\n")
     }
 

@@ -1,6 +1,6 @@
-import {inventoryPanel} from "./zalo-inventory-ui.js";
+import {inventoryPanel,stockFigures} from "./zalo-inventory-ui.js";
 import {inboxDesk,retainReplies} from "./zalo-tickets-ui.js";
-import {editTicket} from "./zalo-edit-ui.js";
+import {editTicket,retainOrderDrafts} from "./zalo-edit-ui.js";
 import { unitLabel,catalogUnit,customerLabel,shopText as tr } from "./zalo-language.js";
 import { extraFilters,shiftTasks,pickSheet,paymentDraft,remaining } from "./zalo-priorities.js";
 import { zaloIcon } from "./zalo-mark.mjs";
@@ -142,6 +142,7 @@ function ticket(list,o,data,request,files,requestedRole) {
   if(data.phase==="active")editTicket(head,options,o,data,act,{group,node,field,button});
   if (!o.hold && !o.contactExpired && !o.paymentReview && ["quote","kitchen","shipping","done"].includes(o.phase)) {
     const share=group(options,tr("Chia sẻ phiếu","Share slip"));actionIcon(share.firstChild,"share",o.id);
+    share.dataset.slip="";
     let mounted=false;
     const mount=()=>{if(!mounted && share.open){mounted=true;shareOrder(share,o,requestedRole);}};
     share.ontoggle=mount;
@@ -249,8 +250,8 @@ export function invalidateSlips(content,previous,next){
   const old=new Map(previous.orders.map(o=>[o.id,o]));
   let stale=false;
   for(const summary of content.querySelectorAll("[data-summary]")){
-    const shift=summary.dataset.summary==="shift";
-    const source=s=>shift?[s.name,shiftBalances(s.orders)]:pickSheet(s.orders);
+    const kind=summary.dataset.summary;
+    const source=s=>kind==="stock"?stockFigures(s):kind==="shift"?[s.name,shiftBalances(s.orders)]:pickSheet(s.orders);
     if(JSON.stringify(source(previous))===JSON.stringify(source(next)))continue;
     stale=true;
     if(summary.dataset.stale)continue;
@@ -509,15 +510,15 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && next.revision===state.revision && next.used===state.used && !deferred && JSON.stringify(next.binding)===JSON.stringify(state.binding)) return;
       if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && editing()) {
         if(historyRemoved(state,next)){
-          const restore=retainReplies(content,state,next);
+          const restore=retainReplies(content,state,next),orders=retainOrderDrafts(content,state,next);
           apply(next);
-          restore();
+          orders();restore();
           announce(tr("Đã cập nhật lịch sử tin nhắn.","Message history updated."));
           return;
         }
         deferred=next;
         if(invalidateSlips(content,state,next)){
-          announce(tr("Có đơn vừa thay đổi. Tải lại sẽ bỏ bản nháp đang sửa.","An order changed. Refreshing will discard unsaved edits."));
+          announce(tr("Số liệu vừa thay đổi. Tải lại sẽ bỏ bản nháp đang sửa.","Figures changed. Refreshing will discard unsaved edits."));
           button(notice,tr("Tải lại","Reload"),()=>{if(deferred){apply(deferred);schedule();}});
           return;
         }

@@ -128,6 +128,42 @@ it("blocks sharing stale preparation lists and refunds even with all order cards
   expect(share).not.toHaveBeenCalled();
 });
 
+it("retains edits and slip text across unrelated message rotation only for the same order and authority",async()=>{
+  const {retainOrderDrafts}=await import("../../apps/ai-pilot/zalo-edit-ui.js");
+  const before={slot:"main",thread:"one",authority:2,orders:[order],shop:{products:order.items}};
+  const root=document.body;
+  const draw=()=>{
+    root.innerHTML='<article class="zalo-ticket" data-order="DH012"><button class="zalo-pencil"></button><div class="zalo-edit"><input type="number"></div><details data-slip open><textarea></textarea></details></article>';
+  };
+  for(const change of [{},{slot:"other"},{thread:"other"},{authority:3},{shop:{products:[]}},
+      {orders:[{...order,revision:5}]},{orders:[{...order,contactExpired:true}]},{orders:[]}]){
+    draw();
+    root.querySelector("input").value="7";
+    root.querySelector("textarea").value="Draft";
+    const restore=retainOrderDrafts(root,before,{...before,...change});
+    draw();restore();
+    const keep=!Object.keys(change).length;
+    expect(root.querySelector("input").value).toBe(keep?"7":"");
+    expect(root.querySelector("textarea").value).toBe(keep?"Draft":"");
+  }
+});
+
+it.each([true,false])("blocks outdated stock figures during editing, tracking enabled: %s",async enabled=>{
+  const {invalidateSlips}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const root=document.body,share=vi.fn();
+  vi.stubGlobal("navigator",{share});
+  const panel=document.createElement("div");panel.dataset.summary="stock";root.append(panel);
+  shareText(panel,"8");
+  const state=n=>({orders:[],shop:{products:[{name:"Bread",limit:n}]},inventory:{enabled,rows:[{name:"Bread",available:n}]}});
+  expect(invalidateSlips(root,state(8),state(8))).toBe(false);
+  expect(invalidateSlips(root,state(8),state(0))).toBe(true);
+  for(const button of panel.querySelectorAll("button")){
+    expect(button.disabled).toBe(true);
+    await button.onclick();
+  }
+  expect(share).not.toHaveBeenCalled();
+});
+
 it("retains unsent replies only on matching conversations after messages leave the history window",async()=>{
   const {retainReplies}=await import("../../apps/ai-pilot/zalo-tickets-ui.js");
   const root=document.body;

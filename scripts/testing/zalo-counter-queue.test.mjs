@@ -38,6 +38,16 @@ it("stops pending automatic slips on opt-out without cancelling manual or claime
   expect(station(data,claim,10).job).toBeUndefined();
   expect(manualPrint(data,second.id,11)).toBe(true);
 });
+it.each([false,true])("does not print an unmarked legacy slip after opt-out, already disabled: %s",disabled=>{
+  const data=start(),item=enqueue(data,2);
+  delete item.pos.automatic;
+  if(disabled)data.printer.automatic=false;
+  else expect(station(data,{action:"posMode",consent:true,automatic:false},3).skipped).toEqual([item]);
+  expect(station(data,claim,4).job).toBeUndefined();
+  expect(handoffView(item).printState).toBe("skipped");
+  expect(manualPrint(data,item.id,5)).toBe(true);
+  expect(station(data,claim,6).job.order).toBe(item.id);
+});
 it("skips 1,000 expired slips in one poll, returns only the oldest live order and records every expiry",()=>{
   const data=start();
   for(let i=0;i<1000;i++)enqueue(data,20+i,{id:"DH"+(1000+i)});

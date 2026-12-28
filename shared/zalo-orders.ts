@@ -119,9 +119,9 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
     const draft=Number.isNaN(n)?quantity(part.slice(0,part.indexOf(" "+hit.key+" ")),p.unit):n;
     items.push({name:p.name,price:p.price,count:draft || 0,...(p.unit?{unit:p.unit}:{})});
   }
-  const preparation=/\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)\s+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/.test(normalized) ||
-      /(?:^|[,;]\s*)(?:bỏ|bớt|ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw);
-  const unsafe=(preparation && !instruction) || addressNeedsReview(address) || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
+  const unhandled=instruction?normalized.replace(/\bit (?:da|duong)\b/,""):normalized;
+  const preparation=hasPreparation(unhandled) || /(?:^|[,;]\s*)(?:bỏ|bớt|ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw);
+  const unsafe=preparation || addressNeedsReview(address) || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
       /\b(?:suat|phan|hop|them|gia|tien|dong|thay|luc|truoc|sau|khong|huy|doi|sua|di ung|ck|tra truoc|chuyen khoan|mien phi|ngay mai|gio)\b|\d(?:k\b|d\b|[.:]\d|h\d*)/.test(addressWords(address)))) ||
       /\b(?:huy|khong|di ung|chuyen khoan|mien phi|giam gia|ngay mai|hom sau)\b|[?₫]/.test(normalized) || /đổi/iu.test(raw);
   if(unsafe)conflict=true;
@@ -129,7 +129,11 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
   return { items, loose, measure, pickup, address, conflict, clarify, choices, instruction:packed.instruction ?? instruction, spelling };
 }
 
-// Preserve common street names which would otherwise look like the units ly and phần.
+function hasPreparation(text:string) {
+  return /\bdi[\s\p{Pd}.,/_]*ung\b/u.test(text) ||
+    /\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)[\s\p{Pd}]+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/u.test(text);
+}
+
 function addressWords(address:string) {
   return normalizeOrderText(address)
     .replace(/\bly (?=(?:tu trong|thuong kiet|chinh thang|nam de|thai to)\b)/,"ly")
@@ -139,6 +143,7 @@ function addressWords(address:string) {
 function addressNeedsReview(address:string) {
   if(!address)return false;
   const normalized=addressWords(address);
+  if(hasPreparation(normalized))return true;
   if(/\b(?:(?:sang|trua|chieu|toi|dem) (?:nay|mai)|hom nay|an (?:nhat|man|cay|it|kieng|chay)|trung (?:op la|chien|ran|luoc|long dao))\b/.test(normalized))return true;
   if(/\b(?:chay|di ?u(?:n|g|ng)|(?:em|be|minh|toi|con|khach) (?:an|bi|so|khong|k|ko)|allerg\w*|vegan|vegetarian|without|no (?:peanuts?|nuts?|shrimp))\b/.test(normalized))return true;
   if(/\b(?:dung (?:cho|bo|them|lay|dung|an|dau|lac|hanh|ot|toi|trung|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot)|het (?:bao )?nhieu|bao nhieu tien|may tien)\b/.test(normalized))return true;

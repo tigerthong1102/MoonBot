@@ -75,6 +75,10 @@ public struct ZaloConnection: Decodable, Sendable {
         public var canShareSlip: Bool {
             hasPricedItems && !hold && paymentReview != true && contactExpired != true && paid >= 0 && paid <= total
         }
+        public var confirmationCode: String? {
+            guard canShareSlip, phase == "quote", revision > 0 else { return nil }
+            return "\(id)-\(revision)"
+        }
         public var needsAttention: Bool {
             paymentReview == true || (phase == "cancelled" && paid > 0 && refunded != true) ||
                 (hold && contactExpired != true)

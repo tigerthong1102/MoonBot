@@ -43,6 +43,7 @@ export function manualPrint(data,id,now,copy=false){
   o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",reviewed:paperVersion(o),...(copy?{copy:true}:{})};
   return true;
 }
+const automaticSlip=job=>job.automatic===true || (job.automatic===undefined && !job.reviewed && !job.copy);
 export function station(data,cmd,now,thread){
   const p=data.printer;
   if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now,cmd.copy===true)};
@@ -54,7 +55,7 @@ export function station(data,cmd,now,thread){
     const skipped=[];
     if(!cmd.automatic){
       for(const o of data.book.orders){
-        if(o.pos?.station===p.id && o.pos.automatic===true && o.pos.state==="queued"){
+        if(o.pos?.station===p.id && o.pos.state==="queued" && automaticSlip(o.pos)){
           o.pos.state="skipped";
           skipped.push(o);
         }
@@ -96,7 +97,10 @@ export function station(data,cmd,now,thread){
   const skipped=[];
   let o;
   for(const item of queued){
-    if(now-item.pos.queued>900000 || ((item.pos.copy || item.pos.reviewed) && item.pos.reviewed!==paperVersion(item))){
+    if(p.automatic===false && automaticSlip(item.pos)){
+      item.pos.state="skipped";
+      skipped.push(item);
+    }else if(now-item.pos.queued>900000 || ((item.pos.copy || item.pos.reviewed) && item.pos.reviewed!==paperVersion(item))){
       item.pos.state=item.pos.copy?"changed":"missed";
       p.last={state:item.pos.state,order:item.id,at:now};
       skipped.push(item);

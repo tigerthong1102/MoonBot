@@ -15,12 +15,16 @@ class ZaloPrintingTest {
     )
     private val order = item()
     @Test fun onlySharesPricedCurrentSlipsAndClearsSettledAlerts() {
-        fun row(fields: String) = kotlinx.serialization.json.Json.decodeFromString<ZaloDesk.Order>(
-            """{"id":"DH001","customer":"Customer","at":1,"revision":1,"fee":15000,"pickup":false,
+        fun row(fields: String, revision: Int = 1) = kotlinx.serialization.json.Json.decodeFromString<ZaloDesk.Order>(
+            """{"id":"DH001","customer":"Customer","at":1,"revision":$revision,"fee":15000,"pickup":false,
             "dispatched":false,"offerQr":false,"items":[{"name":"Rice","count":1}],$fields}"""
         )
         val priced = """"phase":"quote","paid":0,"total":60000,"hold":false"""
         assertEquals(true, row(priced).canShareSlip)
+        assertEquals("DH001-1", row(priced).confirmationCode)
+        assertEquals("DH001-7", row(priced, 7).confirmationCode)
+        assertEquals(null, row(priced + ""","paymentReview":true""").confirmationCode)
+        assertEquals(null, row(priced.replace("quote", "kitchen")).confirmationCode)
         assertEquals(false, row(priced + ""","contactExpired":true""").canShareSlip)
         assertEquals(false, row(priced + ""","paymentReview":true""").canShareSlip)
         assertEquals(false, row(""""phase":"details","paid":0,"total":0,"hold":false""").hasPricedItems)

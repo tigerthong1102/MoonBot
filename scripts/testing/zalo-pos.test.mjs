@@ -50,6 +50,7 @@ it.each([
   ["cancel after confirmation",["2ga tu lay","chot DH001-1","chot nham, huy don dum minh"]],
   ["condition attached to confirmation",["2ga tu lay","chot DH001-1 nhung dung cho lac","chot DH001-1"]],
   ["unaccented instruction in address",["2ga giao 12 Le Loi dung dau phong","chot DH001-1"]],
+  ["hyphenated allergy in address",["2ga giao 12 Le Loi dị-ứng lạc","chot DH001-1"]],
   ["instruction as a delivery question",["2ga giao 12 Le Loi","giao khong hanh duoc khong?","chot DH001-1"]],
   ["instruction mixed with price",["2ga tu lay","gia bao nhieu, dung cho lac?","chot DH001-1"]],
   ["unknown item instead of an address",["2ga","2 kem dua","chot DH001-2"]],
@@ -313,11 +314,15 @@ function providerMock(provider,posts,timeout=false,details={}){
     return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
   };
 }
+it.each(["Đang vận chuyển","Dang van chuyen"])("recognizes %s as a transfer, not a cancellation",async statusValue=>{
+  const {catalog,submit}=await retailApi(credentials,providerMock("kiotviet",[],false,{statusValue}));
+  expect(await submit(salePlan("kiotviet",catalog,catalog.branches[0].id,order))).toEqual({result:"submitted",remote:"19"});
+});
 it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",async provider=>{
   const cancelled="Đã hủy".normalize("NFD");
   const bad=provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true},{statusValue:cancelled},{total:[90000]},{totalPayment:[0]}]:
     [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"},{status:cancelled},{total_price:[90000]}];
-  for(const details of [...bad,{canceled:true},{cancelled:true}]){
+  for(const details of [...bad,{statusValue:"Da huy"},{statusValue:"Đã huỷ"},{status:"cancelled"},{canceled:true},{cancelled:true}]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,details));
     expect(await submit(salePlan(provider,catalog,catalog.branches[0]?.id,order))).toEqual({result:"unknown"});

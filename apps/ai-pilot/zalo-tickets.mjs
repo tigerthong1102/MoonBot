@@ -59,7 +59,6 @@ export function needsOwnerReply(store,row,customer,text,active){
   // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
   // payment claims and safety instructions on the order for reconciliation.
   if(active){
-    // Only an entire, unrelated question can bypass the active order.
     const query=text.replace(/[.?!？]+$/u,"").trim().replace(/^(?:cho (?:em|minh) (?:hoi|xin)|xin hoi|cho hoi|xin) /,"");
     return /^(?:(?:quan|shop|ben minh|cua hang|o day) )?(?:co )?(?:cho ngoi(?: cho em be)?|ghe em be|cho dau xe|cho de xe|(?:mat khau |pass )?wi-?fi|nha ve sinh)(?: o day| cua quan)?(?: khong| ko| k| o dau| la gi)?(?: a| nhe| voi)?$/.test(query) ||
       /^(?:(?:do you have|is there|where is|what is) )?(?:a |the )?(?:parking|high chair|wheelchair|wi-?fi(?: password)?)(?: please)?$/.test(query);

@@ -28,7 +28,6 @@ async function json(fetcher,deadline,url,headers,body){
   }
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
-// Some receipts only contain the new order ID and totals.
 function verifyDetails(retail,order,lines){
   const key=retail?"orderDetails":"line_items";
   if(!Object.hasOwn(order,key))return;
@@ -108,7 +107,7 @@ async function connect(input,fetcher){
       const expected=retail?plan.body.description:plan.body.order.note;
       if((reference!=null && reference!==expected) || (order.currency!=null && order.currency!=="VND") ||
         order.cancelled_at!=null || order.canceled_at!=null || order.isDeleted || order.cancelled || order.canceled ||
-        /(?:hủy|huỷ|huy|cancel|void|reject)/iu.test(norm(String(order.statusValue??"")+" "+String(order.status??""))))fail();
+        /(?:hủy|huỷ|(?<!c)huy|cancel|void|reject)/iu.test(norm(String(order.statusValue??"")+" "+String(order.status??""))))fail();
       verifyDetails(retail,order,plan.lines);
       return {result:"submitted",remote:String(order.id)};
     }catch{return {result:"unknown"};}

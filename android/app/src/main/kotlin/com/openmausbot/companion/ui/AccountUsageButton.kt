@@ -43,15 +43,15 @@ internal fun usageAmount(micros: Long, locale: Locale): String {
     return "USD " + format.format(BigDecimal.valueOf(micros, 6))
 }
 
-// Private drafts survive a pause or a failed poll in memory only. A verified
-// account, history generation and plan period must match before reuse.
+private fun CompanionClient.MobileHistoryScope.sameHistory(other: CompanionClient.MobileHistoryScope) =
+    historyGeneration >= 0 && account == other.account && historyGeneration == other.historyGeneration
+
 private class PlanConversation(private val owner: CompanionClient.MobileHistoryScope, val period: String) {
     val text = mutableStateOf("")
     val reply = mutableStateOf("")
     val prior = mutableStateOf<CompanionClient.PlanTurn?>(null)
 
-    fun matches(identity: CompanionClient.MobileHistoryScope) =
-        owner.account == identity.account && owner.historyGeneration == identity.historyGeneration
+    fun matches(identity: CompanionClient.MobileHistoryScope) = owner.sameHistory(identity)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,7 +109,9 @@ private fun UsageSnapshot(
                 val result = try {
                     session.mobileAccountRequest(connectionId) { client ->
                         val owner = client.mobileHistoryScope()
-                        owner to client.accountUsage(owner.account)
+                        val snapshot = client.accountUsage(owner.account)
+                        val verified = snapshot.commercial == null || owner.sameHistory(client.mobileHistoryScope())
+                        owner to snapshot.takeIf { verified }
                     }
                 } catch (error: CancellationException) {
                     currentCoroutineContext().ensureActive()
@@ -120,7 +122,7 @@ private fun UsageSnapshot(
                 usage = result?.second
                 if (result != null) {
                     val (owner, snapshot) = result
-                    retained.value = snapshot.commercial?.let { plan ->
+                    retained.value = snapshot?.commercial?.let { plan ->
                         retained.value?.takeIf { it.matches(owner) && it.period == plan.period }
                             ?: PlanConversation(owner, plan.period)
                     }

@@ -372,6 +372,28 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun planChatDiscardsTheDraftIfHistoryIsErasedDuringTheUsageRequest() {
+        val eraseDuringUsage = AtomicBoolean(false)
+        answerAction = {
+            if (eraseDuringUsage.getAndSet(false)) historyGeneration++
+            planUsage("period")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("mini")
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Before erase")
+        compose.onNodeWithText("Before erase").assertExists()
+        eraseDuringUsage.set(true)
+        refreshUsage()
+        awaitUsage("Balance and usage are unavailable.", substring = true)
+        compose.onNodeWithText("Before erase").assertDoesNotExist()
+        refreshUsage()
+        awaitUsage("mini")
+        compose.onNodeWithText("Before erase").assertDoesNotExist()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
     fun planChatRefusesDispatchIfTheAccountChangesWhileEditing() {
         answerAction = { planUsage("period") }
         mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }

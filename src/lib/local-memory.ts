@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, memoryQueryTerms, memorySeats, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, memoryQueryTerms, memorySeats, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -401,9 +401,10 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
   const words = memoryQueryTerms(query);
   const labels=words.filter(word=>word.includes(" "));
   const period=memoryRate(query.slice(0,2048));
-  // Only the actual phrase describes the rate. Nam and Theo can be names.
-  const rateWords=period ? memoryKeywords(period.phrase) : [];
-  const topics=words.filter(word=>!rateWords.includes(word));
+  // Strip the actual phrases before folding. “năm” is not the customer Nam.
+  const cleaned=period ? new Set(memoryKeywords(period.rest)) : undefined;
+  const topics=cleaned ? words.filter(word=>cleaned.has(word)) : words;
+  const seats=seatsByPlan(query.slice(0,2048),labels);
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
   try {
@@ -436,7 +437,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     }
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
     const currency=labels.length ? requestedCurrencies(query) : [];
-    const seats=labels.length ? memorySeats(query.slice(0,2048)) : undefined;
     function add(row: Part, score: number) {
       const key = row.id+"/"+row.part;
       scores.set(key,{row,score:score+(scores.get(key)?.score??0),matches:0});
@@ -454,7 +454,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         // A page of annual prices can precede the matching monthly one.
         // Examine more candidates for the exact identifier, keeping the
         // same limits on excerpts and bytes sent to the provider.
-        const qualified=term.includes(" ") && (period || currency.length || seats?.size);
+        const qualified=term.includes(" ") && (period || currency.length || seats.size);
         const indexed=await recent(parts.index("tokens"),term,qualified ? 32 : 8);
         for (const row of indexed) add(row,0);
         if (readOnlyFallback && term.includes(" ")) {
@@ -483,44 +483,45 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       }
       // Only candidate discovery is recency-limited. A passage found via a
       // rare word must still get credit for its other matches beyond that cap.
-      const samePeriod=new Set<Part>();
-      const candidates=[...scores.values()].filter(({row})=>{
+      const normalized=new Map<Part,Set<string>>();
+      const sized=new Set<Part>();
+      const candidates=[...scores.values()].filter(hit=>{
+        const {row}=hit;
         if (row.scope!==audience) return false;
-        for (const label of labels) {
-          if (!row.terms.includes(audience+"/"+label) && memoryKeywords(row.text).includes(label)) row.terms.push(audience+"/"+label);
-        }
+        const discard=()=>{ scores.delete(row.id+"/"+row.part); return false; };
         if (period && (row.kind==="document" || labels.length)) {
-          const includes=(term:string)=>row.terms.includes(audience+"/"+term);
-          const sourcePeriod=memoryRate(row.text);
-          if (sourcePeriod?.unit===period.unit) samePeriod.add(row);
-          // Matching a billing period alone is not evidence for the topic.
-          if (topics.length && !topics.some(includes) || sourcePeriod && sourcePeriod.unit!==period.unit) {
-            scores.delete(row.id+"/"+row.part);
-            return false;
-          }
+          const rate=memoryRate(row.text);
+          if (rate && rate.unit!==period.unit) return discard();
+          const context=new Set(memoryKeywords(rate?.rest ?? row.text));
+          if (topics.length && !topics.some(word=>context.has(word))) return discard();
+          normalized.set(row,context);
+          if (rate) { hit.matches++; hit.score+=6; }
         }
         if (!labels.length) return true;
-        if (seats?.size) {
-          const counts=memorySeats(row.text);
-          if (counts.size && ![...counts].some(count=>seats.has(count))) {
-            scores.delete(row.id+"/"+row.part);
-            return false;
+        const present=labels.filter(label=>row.terms.includes(audience+"/"+label) || memoryKeywords(row.text).includes(label));
+        if (!present.length || currency.length && !currency.some(code=>row.terms.includes(audience+"/"+code))) return discard();
+        const counts=seats.size ? memorySeats(row.text) : undefined;
+        // A mixed passage cannot be redacted per label, so every requested
+        // identifier it mentions must be inside the inspected range.
+        for (const label of present) {
+          const token=audience+"/"+label;
+          if (!row.terms.includes(token)) row.terms.push(token);
+          const key=readOnlyFallback ? token : audience+"/"+label.split(" ")[0];
+          if (floors.has(key)) {
+            const floor=floors.get(key);
+            if (!floor || indexedDB.cmp([row.id,row.part],floor)<0) return discard();
+          }
+          const requested=seats.get(label);
+          if (requested && counts?.size) {
+            if (![...counts].some(count=>requested.has(count))) return discard();
+            sized.add(row);
           }
         }
-        if (labels.some(label=>{
-          if (!row.terms.includes(audience+"/"+label)) return false;
-          const key=audience+"/"+(readOnlyFallback ? label : label.split(" ")[0]);
-          if (!floors.has(key)) return true;
-          const floor=floors.get(key);
-          return floor!==undefined && indexedDB.cmp([row.id,row.part],floor)>=0;
-        }) &&
-            (!currency.length || currency.some(code=>row.terms.includes(audience+"/"+code)))) return true;
-        scores.delete(row.id+"/"+row.part);
-        return false;
+        return true;
       });
-      for (const term of terms) {
-        const rateTerm=rateWords.some(word=>term===audience+"/"+word);
-        const hits=candidates.filter(({row})=>row.terms.includes(term) || rateTerm && samePeriod.has(row));
+      for (const word of topics) {
+        if (seats.size && /^(?:\d+|seats?|users?|nguoi|dung)$/.test(word)) continue;
+        const hits=candidates.filter(({row})=>normalized.get(row)?.has(word) ?? row.terms.includes(audience+"/"+word));
         for (const hit of hits) {
           hit.score+=6+12/hits.length;
           hit.matches++;
@@ -536,7 +537,9 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       if (labels.length) {
         const winners=new Set<Part>();
         for (const label of labels) {
-          const group=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
+          const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
+          const exact=matching.filter(hit=>sized.has(hit.row));
+          const group=exact.length ? exact : matching;
           const top=Math.max(0,...group.map(hit=>hit.matches));
           for (const hit of group) if (hit.matches===top) winners.add(hit.row);
         }

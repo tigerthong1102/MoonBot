@@ -1,7 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryRate,memoryQueryTerms,memorySeats,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryRate,memoryQueryTerms,memorySeats,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
@@ -11,9 +12,31 @@ const personal={scope:"personal",name:"me.txt",kind:"text",text:"Use a numbered 
 test("recognizes seat counts without converting ranges or unit prices to fixed team sizes",()=>{
   assert.deepEqual([...memorySeats("Plan A for 5 users or 10 seats")],["5","10"]);
   assert.deepEqual([...memorySeats("Gói 5 người dùng")],["5"]);
-  for (const text of ["Plan A $5 per user", "up to 10 users", "2–5 seats", "3 - 10 seats", "tối đa 10 người"]) {
+  assert.deepEqual([...memorySeats("Upgrade Plan A to 5 seats")],["5"]);
+  assert.deepEqual(seatsByPlan("Plan A for 10 users vs Plan B for 5 seats",["plan a","plan b"]),
+    new Map([["plan a",new Set(["10"])],["plan b",new Set(["5"])]]));
+  for (const text of ["Plan A $5 per user", "up to 10 users", "2–5 seats", "3 - 10 seats", "10 - 25 seats", "2 to 5 users", "tối đa 10 người"]) {
     assert.equal(memorySeats(text).size,0);
   }
+});
+
+test("keeps local period recognition aligned in browser and both native stores",()=>{
+  const read=path=>readFileSync(new URL("../../"+path, import.meta.url),"utf8");
+  const browser=read("shared/account-memory.ts");
+  const swift=read("ios/Sources/CompanionCore/DeviceMemory.swift");
+  const android=read("android/app/src/main/kotlin/com/openmausbot/companion/storage/DeviceMemory.kt");
+  for (const [,pattern] of browser.matchAll(/const (?:monthly|annual)Rate=\/(.+)\/gu;/g)) {
+    assert.ok(swift.includes(pattern.replaceAll("\\/","/")));
+    assert.ok(android.includes(pattern.replaceAll("\\/","/")));
+  }
+  for (const [month,year] of [["pro Monat","pro Jahr"],["par mois","par an"],["pe lună","pe an"],["月額","年額"],
+    ["شهريًا","سنويًا"],["ต่อเดือน","ต่อปี"],["mỗi tháng","mỗi năm"]]) {
+    assert.equal(memoryRate("Plan A 19 USD "+month)?.unit,"month");
+    assert.equal(memoryRate("Plan A 180 USD "+year)?.unit,"year");
+  }
+  assert.equal(memoryRate("Gói A 100 USD/tháng từ tháng 1 năm nay")?.unit,"month");
+  assert.equal(memoryRate("Atlas per month if billed monthly")?.rest.trim().endsWith("billed"),true);
+  assert.deepEqual(memoryKeywords(memoryRate("Gói A giá mỗi năm cho Nam?").rest).filter(w=>w==="nam"),["nam"]);
 });
 
 test("distinguishes explicit price periods without treating dates as rates",()=>{
@@ -39,7 +62,7 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal with the customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal with a customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal meeting?"),["renewal","meeting"]);
-  for (const modifier of ["monthly in USD", "monthly with VAT", "monthly for 10 users", "yearly in GBP"]) {
+  for (const modifier of ["monthly in USD", "monthly with VAT", "monthly for 10 users", "yearly in GBP", "monthly for Kim", "monthly in aud"]) {
     assert.equal(memoryQueryTerms("How much is plan a "+modifier+"?")[0],"plan a");
   }
   assert.equal(memoryQueryTerms("How much is plan a monthly with tax?")[0],"plan a");

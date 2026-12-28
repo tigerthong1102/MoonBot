@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/state/api";
+import { t } from "@/lib/i18n";
 import { AiTwinSettings } from "./AiTwinSettings";
 
 vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() }));
@@ -16,12 +17,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount() {
+async function mount(localWorkspace = true) {
   const target = document.createElement("div");
   document.body.append(target);
   const root = createRoot(target);
   renders.push(root);
-  await act(async () => root.render(createElement(AiTwinSettings)));
+  await act(async () => root.render(createElement(AiTwinSettings, { localWorkspace })));
   return target;
 }
 
@@ -40,6 +41,13 @@ function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
 it("is absent when the desktop does not enable the feature", async () => {
   apiMock.mockRejectedValueOnce(new ApiError("not_found", 404));
   expect((await mount()).textContent).toBe("");
+});
+
+it.each([true, false])("limits the installation notice to a local workspace (local=%s)", async local => {
+  apiMock.mockResolvedValueOnce({ twin: null, creationEpoch: "initial" });
+  const profile = await mount(local);
+  expect(profile.textContent).toContain(t("settings.aiTwin.title"));
+  expect(profile.textContent?.includes(t("localMemory.workspace"))).toBe(local);
 });
 
 it("explains why a lesson containing a recognized credential was not saved", async () => {

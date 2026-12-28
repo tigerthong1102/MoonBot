@@ -369,7 +369,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     memoryId(workspace: string) {
       return readSnapshot(workspace, () => db.prepare("SELECT memory_id FROM twin_memory_profile WHERE workspace=?").get(workspace)?.memory_id);
     },
-    hostState(workspace: string, includeLessons = true) {
+    hostState(workspace: string, includeLessons: boolean | { id: string } = true) {
       return readSnapshot(workspace, () => {
         const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE workspace=?").get(workspace);
         if (typeof row?.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
@@ -379,7 +379,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twin.id);
         const scope = sourceContext(workspace, twin.id, "");
         const enabled = db.prepare("SELECT all_personal FROM twin_memory_scope WHERE singleton=1").get()?.all_personal === 1;
-        const stored = includeLessons ? db.prepare("SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY rowid").all().map(parseStoredRow) : undefined;
+        const select = "SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)";
+        const stored = !includeLessons ? undefined : (includeLessons === true
+          ? db.prepare(select + " ORDER BY rowid").all()
+          : db.prepare(select + " AND l.id=?").all(includeLessons.id)).map(parseStoredRow);
         const lessons = stored && (guard.visibleLessons?.(twin.id, stored) ?? stored.filter(lesson => lessonAllowed(twin.id, lesson)));
         return { ...state, twin: { ...twin, lessons }, allPersonal: enabled, scopeEpoch: scope.automaticEpoch };
       });

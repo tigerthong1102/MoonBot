@@ -141,6 +141,16 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 150 monthly price?"),["Monthly prices:\nPlan 150 $159"])
         XCTAssertTrue(try hits("Plan 150 yearly price?").isEmpty)
         XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources.first?.text,sheet)
+        let priced = try PhoneTwinChat(path:":memory:")
+        let usdHeading = "Prices in USD:\n"
+        let newer = "Prices in EUR:\nAnnual prices:\nPlan 180 $199"
+        try priced.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:usdHeading+sheet+newer),scope:"twin")
+        func prices(_ q:String) throws -> [String] { try priced.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try prices("Plan 1 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 1 $10"])
+        XCTAssertEqual(try prices("Plan 150 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 150 $159"])
+        XCTAssertTrue(try prices("Plan 150 monthly in EUR?").isEmpty)
+        XCTAssertEqual(try prices("Plan 180 yearly in EUR?"),[newer])
+        XCTAssertTrue(try prices("Plan 180 yearly in USD?").isEmpty)
         let extended = "Monthly prices:\n" + (1...220).map { "Plan \($0) $\($0+9)\n" + ($0 == 151 ? "for Acme only\n" : "") }.joined()
         let other = try PhoneTwinChat(path:":memory:")
         try other.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:extended),scope:"twin")
@@ -176,6 +186,19 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 750 monthly in USD?"),["Monthly prices:\nCurrency: USD\nPlan 750\n$759"])
         XCTAssertTrue(try hits("Plan 750 yearly in USD?").isEmpty)
         XCTAssertTrue(try hits("Plan 75 monthly in USD?").isEmpty)
+        for (source,positive,negative) in [
+            ("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
+            ("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
+            ("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),
+            ("Plan R USD 1999 monthly","Plan R monthly in 2026?","Plan R yearly?"),
+            ("Plan S for Acme only; $10 monthly for up to 10 seats","Plan S monthly for Acme, 5 seats?","Plan S monthly for Beta, 5 seats?"),
+            ("Prices in USD:\nPlan T €19 monthly","Plan T monthly in EUR?","Plan T monthly in USD?"),
+            ("Plan U includes support. Plan V includes monthly reports.","Does Plan V include monthly reports?","Does Plan U include monthly reports?")
+        ] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Options",kind:"document",text:source),scope:"twin")
+            XCTAssertEqual(try hits(positive),[source],positive)
+            XCTAssertTrue(try hits(negative).isEmpty,negative)
+        }
         let scoped = "Monthly prices:\nFor Acme only\nPlan K $19\nPlan L $29"
         let mixed = "Plan M 99 EUR monthly / 799 USD annually"
         let reports = "Plan D $120 annually includes monthly reports."
@@ -713,7 +736,8 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(ids.count, 1202)
     }
 
-    func testMigratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() throws {
+    @MainActor
+    func testMigratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() async throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: path) }
         let question = "ما السعر؟ ؟", other = "ما التكلفة؟؟"
@@ -727,8 +751,14 @@ final class PhoneTwinChatTests: XCTestCase {
                 try chat.statement(sql) { _ = try chat.step($0) }
             }
         }
+        let cancelled = Task {
+            _ = try await PhoneTwinChatOpener.shared.open(path: path)
+        }
+        cancelled.cancel()
+        do { try await cancelled.value; XCTFail("Cancelled open returned a store") }
+        catch is CancellationError { }
         for attempt in 1...2 {
-            let chat = try PhoneTwinChat(path: path)
+            let chat = try await PhoneTwinChatOpener.shared.open(path: path)
             XCTAssertEqual(try chat.approvedAnswer(question), "19 USD")
             XCTAssertEqual(try chat.approvedAnswer("ما التكلفة"), "29 USD")
             XCTAssertEqual(try chat.references(for:"ราคาขนมปลาเท่าไร?",scope:"twin").first?.text,"ขนมปลา 50")

@@ -191,7 +191,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     return openDatabase(databaseDir, fn, false, active.memoryId);
   }
 
-  function read(rememberGrant?: (fingerprint: string, epoch?: string) => void, includeLessons = true): StoredState {
+  function read(rememberGrant?: (fingerprint: string, epoch?: string) => void, includeLessons: boolean | { id: string } = true): StoredState {
     const active = sqliteMarker();
     if (!active) {
       if (existsSync(databaseDir)) activateDatabase();
@@ -435,9 +435,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const state = read(undefined, false);
       return state.allPersonal && state.twin && !state.twin.paused ? state.scopeEpoch : undefined;
     },
-    reviewContext() {
-      const { twin, allPersonal, scopeEpoch } = read(undefined, false);
+    reviewContext(editLessonId?: string) {
+      const { twin, allPersonal, scopeEpoch } = read(undefined, editLessonId ? { id: editLessonId } : false);
       return { allPersonal, scopeEpoch, twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
+        ...(editLessonId && { manualLesson: twin?.lessons?.find(lesson => lesson.id === editLessonId)?.origin === "manual" }),
         phoneEnabled: twin?.controls?.phone === true, sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {

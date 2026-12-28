@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, lastPriceHeading, pricePassage, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, matchesSchedule, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, lastPriceHeading, lastSheetCurrency, pricePassage, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, matchesSchedule, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -36,7 +36,7 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-type Part = MemoryExcerpt & { id: string; part: number; sheetHeading?:string; terms: string[] };
+type Part = MemoryExcerpt & { id: string; part: number; sheetHeading?:string; sheetCurrency?:string; terms: string[] };
 type Info = MemoryItem & { hash: string };
 
 async function access<T>(owner: string, write: boolean, work: (files: IDBObjectStore, parts: IDBObjectStore, state: IDBObjectStore) => Promise<T>) {
@@ -199,11 +199,15 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
       if (used>limit) throw Error("full");
       const id = position+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
       await result(files.add({id,scope,kind,name,hash,created,bytes:data.length}));
-      let sheetHeading="";
+      let sheetHeading="", sheetCurrency="";
       const pages=memoryPassages(data);
       for (const [part,text] of pages.entries()) {
-        parts.add({id,scope,kind,name,part,text,sheetHeading,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
-        if (text.includes(":")) sheetHeading=lastPriceHeading(text,pages.slice(part+1,part+3).join("")) ?? sheetHeading;
+        parts.add({id,scope,kind,name,part,text,sheetHeading,sheetCurrency,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+        if (!part || text.includes(":")) {
+          const following=pages.slice(part+1,part+3).join("");
+          sheetHeading=lastPriceHeading(text,following,sheetCurrency) ?? sheetHeading;
+          sheetCurrency=lastSheetCurrency(text,!part,following) ?? sheetCurrency;
+        }
       }
     }
     await result(state.put(used,"bytes"));
@@ -257,17 +261,24 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
 }
 
 async function previousHeading(parts:IDBObjectStore, row:Part) {
-  if (row.sheetHeading!==undefined) return row.sheetHeading;
+  let currency=row.sheetCurrency, heading=currency===undefined ? undefined : row.sheetHeading;
+  if (heading!==undefined && currency!==undefined) return {heading,currency};
   for (let end=row.part;end>0;end-=16) {
     const key=IDBKeyRange.bound([row.id,Math.max(0,end-16)],[row.id,end],false,true);
     const page:Part[]=await result(parts.getAll(key));
     for (const item of page.reverse()) {
-      if (item.scope!==row.scope) return;
-      if (!item.text.includes(":") || !lastPriceHeading(item.text)) continue;
-      const next:Part[]=await result(parts.getAll(IDBKeyRange.bound([row.id,item.part+1],[row.id,item.part+2])));
-      return lastPriceHeading(item.text,next.filter(p=>p.scope===row.scope).map(p=>p.text).join(""));
+      if (item.scope!==row.scope) return {};
+      let following="";
+      if (heading===undefined && item.text.includes(":") && lastPriceHeading(item.text)) {
+        const next:Part[]=await result(parts.getAll(IDBKeyRange.bound([row.id,item.part+1],[row.id,item.part+2])));
+        following=next.filter(p=>p.scope===row.scope).map(p=>p.text).join("");
+        heading=lastPriceHeading(item.text,following);
+      }
+      currency??=lastSheetCurrency(item.text,!item.part,following);
+      if (heading!==undefined && currency!==undefined) return {heading,currency};
     }
   }
+  return {heading,currency};
 }
 
 function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) {
@@ -495,7 +506,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           const prior:Part|undefined=fromPrefix ? part : await result(parts.get([part.id,index-1]));
           if (prior?.scope!==audience) continue;
           const tail=prior.text.split(/[\n\r\f]/u).at(-1)?.trimStart();
-          if (!tail || !/^[\p{L}\p{M}]+[ \t]+$/u.test(tail) || !memoryKeywords(tail+code).includes(label) || !await previousHeading(parts,row)) continue;
+          if (!tail || !/^[\p{L}\p{M}]+[ \t]+$/u.test(tail) || !memoryKeywords(tail+code).includes(label) || !(await previousHeading(parts,row)).heading) continue;
           const text=tail+row.text;
           const terms=memoryKeywords(text).map(word=>audience+"/"+word);
           if (terms.includes(audience+"/"+label)) add({...row,text,terms},0);
@@ -505,13 +516,13 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         if (row.scope!==audience) continue;
         if (!labels.some(label=>row.terms.includes(audience+"/"+label)) &&
             !(readOnlyFallback && memoryKeywords(row.text).some(term=>labels.includes(term)))) continue;
-        const title=await previousHeading(parts,row);
+        const {heading:title,currency}=await previousHeading(parts,row);
         if (!title && !lastPriceHeading(row.text)) continue;
         const key=IDBKeyRange.bound([row.id,row.part+1],[row.id,row.part+2]);
         const next:Part[]=await result(parts.getAll(key));
         if (!row.part && !next.length) continue;
         const following=next.filter(item=>item.scope===audience).map(item=>item.text).join("");
-        const excerpt=pricePassage(row.text,title,labels,following);
+        const excerpt=pricePassage(row.text,title,labels,following,currency || undefined);
         if (!excerpt) {
           scores.delete(row.id+"/"+row.part);
           continue;

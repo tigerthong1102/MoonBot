@@ -15,6 +15,7 @@ export async function webTwin({sql,transaction,selection,temporary,privacy,statu
   const read=()=>sql("SELECT version,profile FROM web_twin WHERE id=1")[0]??{version:"initial",profile:null};
   const {version,profile}=read();
   const twin=profile?JSON.parse(profile):null;
+  if(twin && !twin.id)twin.id=version;
   const allowReferences=privacy?.includeNotes!==false && privacy?.includeProfile!==false;
   const view=(version,twin)=>json({version,twin,selection,temporary,allowReferences});
   if(method==="GET")return statusOnly ? json({version,paused:!!twin?.paused,allowReferences}) : view(version,twin);
@@ -22,7 +23,6 @@ export async function webTwin({sql,transaction,selection,temporary,privacy,statu
   if(data.version!==version)return conflict();
   const save=next=>{
     const revision=crypto.randomUUID();
-    if (next && !next.id) next={...next,id:twin?version:crypto.randomUUID()};
     transaction(()=>sql("INSERT OR REPLACE INTO web_twin VALUES(1,?,?)",revision,next?JSON.stringify(next):null));
     return view(revision,next);
   };
@@ -30,7 +30,7 @@ export async function webTwin({sql,transaction,selection,temporary,privacy,statu
     const name=field(data.name,AI_TWIN_NAME_MAX),style=field(data.style,AI_TWIN_STYLE_MAX);
     if(!name||typeof data.style!=="string"||data.style.length>AI_TWIN_STYLE_MAX)return fail(400,"Invalid profile");
     if(sensitiveTwinLesson({question:name,answer:style}))return fail(422,"sensitive");
-    return save({...twin,name,style,paused:twin?.paused??false,lessons:twin?.lessons??[]});
+    return save({...twin,id:twin?.id??crypto.randomUUID(),name,style,paused:twin?.paused??false,lessons:twin?.lessons??[]});
   }
   if(!twin)return conflict();
   if(data.action==="delete")return save(null);

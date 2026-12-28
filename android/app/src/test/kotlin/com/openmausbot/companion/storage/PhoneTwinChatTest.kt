@@ -6,6 +6,7 @@ import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -155,6 +156,17 @@ class PhoneTwinChatTest {
             save("Prices",sheet)
             assertEquals(listOf("Monthly prices:\nPlan 150 $159"),hits("Plan 150 monthly price?"))
             assertTrue(hits("Plan 150 yearly price?").isEmpty())
+            PhoneTwinChat(File(temp.root,"priced.db")).use { other ->
+                val prefix="Prices in USD:\n"
+                val newer="Prices in EUR:\nAnnual prices:\nPlan 180 $199"
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rates","document",prefix+sheet+newer))
+                fun prices(q:String)=other.memory.recall("twin",q).map { it.text }
+                assertEquals(listOf(prefix+"Monthly prices:\nPlan 1 $10"),prices("Plan 1 monthly in USD?"))
+                assertEquals(listOf(prefix+"Monthly prices:\nPlan 150 $159"),prices("Plan 150 monthly in USD?"))
+                assertTrue(prices("Plan 150 monthly in EUR?").isEmpty())
+                assertEquals(listOf(newer),prices("Plan 180 yearly in EUR?"))
+                assertTrue(prices("Plan 180 yearly in USD?").isEmpty())
+            }
             val extended="Monthly prices:\n"+(1..220).joinToString("") { "Plan $it $"+(it+9)+"\n"+(if (it==151) "for Acme only\n" else "") }
             PhoneTwinChat(File(temp.root,"extended.db")).use { other ->
                 other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sheet","document",extended))
@@ -191,6 +203,19 @@ class PhoneTwinChatTest {
             assertEquals(listOf("Monthly prices:\nCurrency: USD\nPlan 750\n$759"),hits("Plan 750 monthly in USD?"))
             assertTrue(hits("Plan 750 yearly in USD?").isEmpty())
             assertTrue(hits("Plan 75 monthly in USD?").isEmpty())
+            for ((source,positive,negative) in listOf(
+                Triple("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
+                Triple("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
+                Triple("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),
+                Triple("Plan R USD 1999 monthly","Plan R monthly in 2026?","Plan R yearly?"),
+                Triple("Plan S for Acme only; $10 monthly for up to 10 seats","Plan S monthly for Acme, 5 seats?","Plan S monthly for Beta, 5 seats?"),
+                Triple("Prices in USD:\nPlan T €19 monthly","Plan T monthly in EUR?","Plan T monthly in USD?"),
+                Triple("Plan U includes support. Plan V includes monthly reports.","Does Plan V include monthly reports?","Does Plan U include monthly reports?")
+            )) {
+                save("Options",source)
+                assertEquals(listOf(source),hits(positive),positive)
+                assertTrue(hits(negative).isEmpty(),negative)
+            }
             val scoped="Monthly prices:\nFor Acme only\nPlan K $19\nPlan L $29"
             val mixed="Plan M 99 EUR monthly / 799 USD annually"
             val reports="Plan D $120 annually includes monthly reports."
@@ -669,7 +694,7 @@ class PhoneTwinChatTest {
         }
     }
 
-    @Test fun migratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() {
+    @Test fun migratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() = runBlocking {
         val path = File(temp.root, "legacy-keys.db")
         val question = "ما السعر؟ ؟"
         val other = "ما التكلفة؟؟"
@@ -685,8 +710,15 @@ class PhoneTwinChatTest {
             db.execSQL("UPDATE import_lessons SET lesson_key=question")
             db.version = 0
         }
+        val caller = Thread.currentThread()
         repeat(2) { attempt ->
-            PhoneTwinChat(path).use { chat ->
+            PhoneTwinChat.open {
+                assertTrue(Thread.currentThread() !== caller)
+                path
+            }.use { chat ->
+                android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+                    assertEquals(2, db.version)
+                }
                 assertEquals("19 USD", chat.approvedAnswer(question))
                 assertEquals("29 USD", chat.approvedAnswer("ما التكلفة"))
                 assertEquals("ขนมปลา 50",chat.memory.recall("twin","ราคาขนมปลาเท่าไร?").first().text)

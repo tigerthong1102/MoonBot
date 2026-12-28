@@ -63,6 +63,33 @@ it("uses the owner's sources even before the list has finished opening",async()=
   } finally { await act(async()=>root.unmount());host.remove(); }
 });
 
+it.each(["same","recreated","paused"])("keeps a legacy tab’s note bound to its original Twin (%s)",async change=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const legacy={...webProfile,twin:{...webProfile.twin,id:undefined,lessons:[]}};
+  const current={...webProfile,version:"v2",twin:{...webProfile.twin,id:change==="recreated"?"other":legacy.version,paused:change==="paused"}};
+  vi.mocked(api).mockResolvedValueOnce(legacy)
+    .mockResolvedValueOnce({version:current.version,paused:false})
+    .mockResolvedValueOnce(current);
+  try {
+    await act(async()=>root.render(createElement(BrowserTwin)));
+    const note=host.querySelector<HTMLTextAreaElement>("textarea[aria-label]")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(note,"Tuesday hours");
+      note.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async()=>button(host,t("common.save")).click());
+    if(change==="same"){
+      expect(add).toHaveBeenCalledExactlyOnceWith("test-owner",expect.objectContaining({text:"Tuesday hours",scope:"twin"}),undefined,"initial");
+      expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label]")?.value).toBe("");
+    }else{
+      expect(add).not.toHaveBeenCalled();
+      expect(host.textContent).toContain(t("settings.aiTwin.conflict"));
+      expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label]")?.value).toBe("Tuesday hours");
+    }
+  }finally{await act(async()=>root.unmount());host.remove();}
+});
+
 it("never adopts a refreshed revision under an editor opened during a note save",async()=>{
   const host=document.body.appendChild(document.createElement("div"));
   const root=createRoot(host);

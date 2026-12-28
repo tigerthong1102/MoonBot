@@ -23,6 +23,8 @@ private struct ScopedPhoneTwinChatView: View {
     private var canAccess: Bool { presented && session.phoneTwinScope == scope && phase != .background }
     @State private var legacyData = false
     @State private var store: PhoneTwinChat?
+    @State private var opening: Task<Void, Never>?
+    @State private var showProgress = false
     @State private var lessonRevision = 0
     @State private var entries = [PhoneTwinEntry]()
     @State private var cursors = [Int64]()
@@ -72,6 +74,11 @@ private struct ScopedPhoneTwinChatView: View {
             if failed { Text("Could not read or save this chat.", tableName: "PhoneTwin") }
             if store == nil && failed && canAccess {
                 Button { openStore() } label: { Text("Retry", tableName: "PhoneTwin") }
+            } else if opening != nil {
+                ProgressView().opacity(showProgress ? 1 : 0).task {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if !Task.isCancelled { showProgress = true }
+                }
             } else if let store, canAccess {
                 if legacyData {
                     Text("Older lessons on this phone were not assigned to an account and have not been imported.", tableName: "PhoneTwinAccount")
@@ -154,19 +161,27 @@ private struct ScopedPhoneTwinChatView: View {
     }
 
     @MainActor private func openStore() {
-        guard canAccess, phase == .active, store == nil else { return }
-        do {
-            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            let opened = try PhoneTwinChat(path: scope.owner.database(in: support).path)
-            legacyData = PhoneTwinOwner.hasUnassignedLegacyData(in: support)
-            let saved = try opened.draft()
-            draft = saved.body
-            replyTo = saved.parent
-            prompt = saved.prompt
-            store = opened
-            load([])
+        guard canAccess, phase == .active, store == nil, opening == nil else { return }
+        failed = false
+        showProgress = false
+        opening = Task {
+            defer { if !Task.isCancelled { opening = nil } }
+            do {
+                try Task.checkCancellation()
+                let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                let opened = try await PhoneTwinChatOpener.shared.open(path: scope.owner.database(in: support).path)
+                guard !Task.isCancelled, canAccess, store == nil else { return }
+                let saved = try opened.draft()
+                legacyData = PhoneTwinOwner.hasUnassignedLegacyData(in: support)
+                draft = saved.body
+                replyTo = saved.parent
+                prompt = saved.prompt
+                store = opened
+                load([])
+            } catch {
+                if !Task.isCancelled && canAccess { failed = true }
+            }
         }
-        catch { failed = true }
     }
 
     private var draftBinding: Binding<String> {
@@ -184,6 +199,8 @@ private struct ScopedPhoneTwinChatView: View {
     }
 
     private func closeStore(saveDraft: Bool = true) {
+        opening?.cancel()
+        opening = nil
         preview = nil
         failed = false
         if !saveDraft || !presented || session.phoneTwinScope != scope { memoryInput = DeviceMemoryInput() }

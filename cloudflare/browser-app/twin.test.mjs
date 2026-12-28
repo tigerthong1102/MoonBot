@@ -1,6 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
 import {sqlite} from "./sqlite.mjs";
+import {webTwin} from "./twin.mjs";
 
 function fixture(t) {
   const db=sqlite();
@@ -15,6 +17,29 @@ function fixture(t) {
   const create=()=>twin({version:"initial",action:"profile",name:"Writer",style:"Use short paragraphs"});
   return {send,twin,create,db};
 }
+test("legacy tabs see the same Twin identity before and after the first edit, never after recreation",async t=>{
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  const sql=(query,...args)=>db.prepare(query).all(...args);
+  const read=async data=>(await webTwin({sql,transaction:fn=>fn()},data?"POST":"GET",data)).json();
+  await read();
+  const legacy=JSON.stringify({name:"Writer",style:"",paused:false,lessons:[]});
+  const version=crypto.randomUUID();
+  sql("INSERT INTO web_twin VALUES(1,?,?)",version,legacy);
+  const first=await read(), second=await read();
+  assert.equal(first.twin.id,version);
+  assert.deepEqual(second,first);
+  assert.equal(sql("SELECT profile FROM web_twin")[0].profile,legacy);
+  const saved=await read({action:"lesson",version:first.version,question:"When?",answer:"Monday."});
+  assert.notEqual(saved.version,version);
+  assert.equal(saved.twin.id,second.twin.id);
+  assert.deepEqual(await read(),saved);
+  assert.equal((await read({action:"delete",version:second.version})).error,"twin_changed");
+  const deleted=await read({action:"delete",version:saved.version});
+  const replacement=await read({action:"profile",version:deleted.version,name:"Writer",style:""});
+  assert.ok(replacement.twin.id);
+  assert.notEqual(replacement.twin.id,first.twin.id);
+});
 test("Twin retains private lessons, guards revisions, and deletes without reviving stale tabs",async t=>{
   const {twin,create,db,send}=fixture(t);
   const first=await create();

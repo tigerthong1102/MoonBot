@@ -77,6 +77,8 @@ export function priceEvidence(text:string) {
   return amount.test(text) || amount.test(memoryRate(text)?.rest ?? "") || currencyAmount(text);
 }
 function currencyAmount(text:string, wanted?:readonly string[]) {
+  if ((text.includes("€") && (!wanted || wanted.includes("eur"))) ||
+      (text.includes("₫") && (!wanted || wanted.includes("vnd")))) return true;
   for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))/gu)) {
     currencies ??= new Set(Intl.supportedValuesOf("currency"));
     const code=hit[1]??hit[2];
@@ -159,7 +161,28 @@ function offerClauses(text:string) {
 
 const rateHeading=/^\s*((?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:\s*/u;
 const sheetTitle=/^(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:$/iu;
-export function lastPriceHeading(text:string, following="") {
+function sheetCurrency(line:string) {
+  const code=currencyLine.exec(line.toLowerCase())?.[1];
+  return !!code && requestedCurrencies(code.toUpperCase()).length>0;
+}
+
+export function lastSheetCurrency(text:string, firstPage:boolean, following="") {
+  let beforeRows=firstPage, currency:string|undefined;
+  for (const raw of text.split(/[\n\r\f]/u)) {
+    const line=raw.trim();
+    if (sheetTitle.test(line)) beforeRows=true;
+    else if ((beforeRows || line.endsWith(":")) && sheetCurrency(line)) currency=line;
+    else if (beforeRows && labels(fold(line)).length) beforeRows=false;
+  }
+  if (beforeRows && following) for (const raw of following.split(/[\n\r\f]/u)) {
+    const line=raw.trim();
+    if (sheetTitle.test(line) || labels(fold(line)).length) break;
+    if (sheetCurrency(line)) currency=line;
+  }
+  return currency;
+}
+
+export function lastPriceHeading(text:string, following="", previousCurrency?:string) {
   const lines=text.split(/[\n\r\f]/u);
   const start=lines.findLastIndex(line=>sheetTitle.test(line.trim()));
   if (start<0) return;
@@ -168,12 +191,15 @@ export function lastPriceHeading(text:string, following="") {
     if (sheetTitle.test(line.trim()) || labels(fold(line)).length) break;
     if (line.trim()) intro.push(line.trim());
   }
+  const currency=lastSheetCurrency(lines.slice(0,start).join("\n"),true) ?? previousCurrency;
+  if (currency && !intro.some(sheetCurrency)) intro.unshift(currency);
   return intro.join("\n");
 }
 
-export function pricePassage(text:string, title:string|undefined, wanted:readonly string[], following="") {
-  let heading=title && sheetTitle.test(title.split("\n",1)[0]) ? title : undefined;
-  let intro=false;
+export function pricePassage(text:string, title:string|undefined, wanted:readonly string[], following="", previousCurrency?:string) {
+  let heading=title?.split("\n").some(line=>sheetTitle.test(line)) ? title : undefined;
+  let currency=previousCurrency ?? heading?.split("\n").findLast(sheetCurrency);
+  let intro=false, beforeRows=!heading;
   const rows:string[]=[];
   let selected=false, offset=0, included:string|undefined;
   for (const line of (text+following).split(/[\n\r\f]/u)) {
@@ -183,19 +209,27 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
     if (sheetTitle.test(line.trim())) {
       if (continuation) break;
       heading=line.trim();
-      intro=true;
+      intro=beforeRows=true;
       selected=false;
       continue;
+    }
+    if ((beforeRows || line.trim().endsWith(":")) && sheetCurrency(line.trim())) {
+      if (continuation) break;
+      currency=line.trim();
+      if (!intro) { selected=false; continue; }
     }
     const ids=labels(fold(line));
     if (ids.length) {
       if (continuation) break;
-      intro=false;
+      intro=beforeRows=false;
       selected=ids.some(id=>wanted.includes(id));
       if (selected) {
         if (!heading) return text;
-        if (included!==heading) rows.push(heading);
-        included=heading;
+        const lines=heading.split("\n").filter(line=>!sheetCurrency(line) || line===currency);
+        if (currency && !lines.includes(currency)) lines.unshift(currency);
+        const context=lines.join("\n");
+        if (included!==context) rows.push(context);
+        included=context;
       }
     }
     if (intro) heading+="\n"+line.trim();
@@ -213,7 +247,7 @@ function sourceClauses(text:string) {
   const rates=new Map<number,string>();
   let heading:string|undefined, rate:string|undefined;
   let prefix="", beforeRows=false;
-  for (const clause of offerClauses(text.replace(/\s+\/\s+(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/giu,"; "))) {
+  for (const clause of offerClauses(text.replace(/(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:\/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/giu,"; "))) {
     const title=rateHeading.exec(clause);
     if (title) { rate=title[1]; prefix=""; beforeRows=true; }
     let part=title ? clause.slice(title[0].length) : clause;
@@ -274,10 +308,10 @@ function sourceClauses(text:string) {
   return parts.slice(first);
 }
 
-const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${Intl.supportedValuesOf?.("currency").join("|").toLowerCase() ?? "(?!)"})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))`,"u");
-const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
+const currencyCodes=Intl.supportedValuesOf?.("currency").join("|").toLowerCase() ?? "(?!)";
+const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))`,"u");
+const calendarYear=new RegExp(String.raw`(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))`,"gu");
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
-  if (!matchesSchedule(text,query)) return false;
   const pending=new Set(plans);
   const clients=new Map<string,string>();
   let target:string | undefined, introductory:string | undefined;
@@ -295,7 +329,8 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   }
   const allYears=query.toLowerCase().match(calendarYear);
   const byIdentity=!!(allYears || introductory || clients.size);
-  if (!comparison && !byIdentity && !unit && !requested.size && !currency.length) return true;
+  const schedule=!!query.toLowerCase().match(featureSchedule);
+  if (!schedule && !comparison && !byIdentity && !unit && !requested.size && !currency.length) return true;
   let years=allYears, codes=currency, billing=unit;
   const priced=priceEvidence(text);
   const asksPrice=/(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query);
@@ -304,7 +339,21 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   let offered:string | undefined, dates:readonly string[] | undefined;
   let provisional=false;
   let plan:string | undefined, limit:ReturnType<typeof seatLimits>, counts=new Set<string>();
-  for (const part of sourceClauses(offers)) {
+  const clauses=sourceClauses(offers);
+  if (schedule) {
+    const sections=new Map<string,string[]>();
+    let current:string|undefined;
+    for (const clause of clauses) {
+      current=labels(fold(clause))[0] ?? current;
+      if (!current) continue;
+      if (!sections.has(current)) sections.set(current,[]);
+      sections.get(current)?.push(clause);
+    }
+    for (const id of plans) {
+      if (!matchesSchedule(sections.get(id)?.join(" ") ?? "",byPlan.get(id)?.join(" ") ?? query)) return false;
+    }
+  }
+  for (const part of clauses) {
     const id=labels(fold(part))[0];
     if (id) {
       if (plan && provisional) pending.delete(plan);

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +38,9 @@ import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
 import com.openmausbot.companion.storage.PhoneTwinChat
 import com.openmausbot.companion.core.PhoneTwinOwner
 import com.openmausbot.companion.core.PhoneTwinScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 @Composable
 internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> PhoneTwinScope?, session: com.openmausbot.companion.core.Session? = null, onBack: () -> Unit) {
@@ -136,25 +140,32 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
             failed = false
         } catch (_: Exception) { page = PhoneTwinChat.Page(emptyList(), false); failed = true }
     }
-    LaunchedEffect(resumed, retry) {
-        if (!resumed || !isCurrent()) return@LaunchedEffect
+    val attempt = retry
+    LaunchedEffect(resumed, attempt) {
+        if (!resumed || !canReceiveDocument() || attempt != retry) return@LaunchedEffect
         try {
             if (chat == null) {
-                val store = PhoneTwinChat(scope.owner.database(context.noBackupFilesDir))
+                failed = false
+                val store = PhoneTwinChat.open { scope.owner.database(context.noBackupFilesDir) }
                 try {
+                    if (!resumed || !canReceiveDocument() || attempt != retry) return@LaunchedEffect
                     val saved = store.draft()
                     legacyData = PhoneTwinOwner.hasUnassignedLegacyData(context.noBackupFilesDir)
                     draft = saved.body
                     replyTo = saved.parent
                     prompt = saved.prompt
                     chat = store
-                } catch (error: Exception) {
-                    store.close()
-                    throw error
+                } finally {
+                    if (chat !== store) store.close()
                 }
             }
             load(cursors)
-        } catch (_: Exception) { failed = true }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            coroutineContext.ensureActive()
+            if (resumed && canReceiveDocument() && attempt == retry) failed = true
+        }
     }
     fun update(latest: Boolean = false, change: (PhoneTwinChat) -> Unit): Boolean {
         if (!access()) return false
@@ -178,6 +189,11 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
             if (access() && legacyData) Text(stringResource(R.string.phone_twin_unassigned_legacy))
         }
         if (access() && sensitive) item { Text(stringResource(R.string.phone_twin_sensitive)) }
+        if (resumed && isCurrent() && chat == null && !failed) item {
+            var visible by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { delay(300); visible = true }
+            if (visible) LinearProgressIndicator()
+        }
         if (resumed && isCurrent() && failed) item {
             Text(stringResource(R.string.phone_twin_failed))
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.phone_twin_retry)) }

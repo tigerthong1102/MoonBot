@@ -25,6 +25,17 @@ public struct PhoneTwinImportDraft: Codable {
     public init() {}
 }
 
+public actor PhoneTwinChatOpener {
+    public static let shared = PhoneTwinChatOpener()
+
+    public func open(path: String) throws -> sending PhoneTwinChat {
+        try Task.checkCancellation()
+        let store = try PhoneTwinChat(path: path)
+        try Task.checkCancellation()
+        return store
+    }
+}
+
 public final class PhoneTwinChat {
     var db: OpaquePointer?
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -52,6 +63,8 @@ public final class PhoneTwinChat {
             ] + Self.memoryTables {
                 guard sqlite3_exec(db, command, nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
             }
+            sqlite3_progress_handler(db, 1000, { _ in Task.isCancelled ? 1 : 0 }, nil)
+            defer { sqlite3_progress_handler(db, 0, nil, nil) }
             try indexLessonKeys()
             try indexDeviceTerms()
         } catch {

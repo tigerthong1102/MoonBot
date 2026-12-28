@@ -236,6 +236,24 @@ test("short sheet terms and individual currency options stay attached to their p
   assert.ok(!match(mixed,"Plan A yearly in EUR?"));
   assert.ok(match(mixed,"Plan A monthly in EUR?"));
   assert.ok(match(mixed,"Plan A yearly in USD?"));
+  assert.ok(match("Plan/9 $10 monthly","Plan 9 monthly?"));
+  for (const text of ["Plan A 10 USD monthly/99 EUR annually","Plan A 10 USD monthly (EUR 99 annually)"]) {
+    assert.ok(!match(text,"Plan A monthly in EUR?"));
+    assert.ok(!match(text,"Plan A yearly in USD?"));
+    assert.ok(match(text,"Plan A yearly in EUR?"));
+    assert.ok(match(text,"Plan A monthly in USD?"));
+  }
+  assert.ok(!match("Plan A 2025 fee: $19 monthly","Plan A monthly price in 2026?"));
+  assert.ok(match("Plan A USD 1999 monthly","Plan A monthly price in 2026?"));
+  assert.ok(!match("Prices in USD:\nPlan A €19 monthly","Plan A monthly in USD?"));
+  assert.ok(match("Prices in USD:\nPlan A €19 monthly","Plan A monthly in EUR?"));
+  assert.ok(match("Plan A 19000₫ monthly","Plan A monthly in VND?"));
+  assert.ok(!match("Plan A includes email support. Plan B includes monthly reports.","Does Plan A include monthly reports?"));
+  assert.ok(match("Plan A includes email support; monthly reports. Plan B includes support.","Does Plan A include monthly reports?"));
+  const capacity="Plan A for Acme only; $10 monthly for up to 10 seats";
+  const seats=new Map([["plan a",new Set(["5"])]]);
+  assert.ok(offerSupports(capacity,"month",["plan a"],seats,[],"Plan A monthly for Acme, 5 seats?"));
+  assert.ok(!offerSupports(capacity,"month",["plan a"],seats,[],"Plan A monthly for Beta, 5 seats?"));
   const question="Does Plan A include monthly reports?";
   assert.equal(memoryRate(question),undefined);
   assert.ok(match("Plan A $120 annually includes monthly reports.",question));

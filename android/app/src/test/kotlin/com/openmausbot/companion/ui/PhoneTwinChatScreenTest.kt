@@ -257,6 +257,13 @@ class PhoneTwinChatScreenTest {
         assertTrue(!picker.awaiting && !picker.skill && !picker.expanded && !picker.exportFailed)
     }
 
+    private fun awaitOpenStore() {
+        compose.waitForIdle()
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("Twin profile and permissions") or hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun accountChangesSwitchStoresWithoutCredentialsAndKeepLegacyUnassigned() {
         val credential = Credentials()
         val root = compose.activity.noBackupFilesDir
@@ -276,7 +283,7 @@ class PhoneTwinChatScreenTest {
         }
         val list = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
         fun expectAccountADraft() {
-            compose.waitForIdle()
+            awaitOpenStore()
             list.performScrollToNode(hasSetTextAction())
             compose.onNode(hasSetTextAction() and hasText("Private account A")).assertExists()
             compose.onNodeWithText("Unlock chat").assertDoesNotExist()
@@ -286,7 +293,7 @@ class PhoneTwinChatScreenTest {
         compose.runOnIdle { active.value = PhoneTwinScope(accountA, 2) }
         expectAccountADraft()
         compose.runOnIdle { active.value = PhoneTwinScope(accountB, 3) }
-        compose.waitForIdle()
+        awaitOpenStore()
         list.performScrollToNode(hasSetTextAction())
         compose.onNode(hasSetTextAction() and hasText("")).assertExists()
         compose.onNodeWithText("Private account A").assertDoesNotExist()
@@ -325,6 +332,7 @@ class PhoneTwinChatScreenTest {
         }
         compose.onNodeWithText("Unlock chat").assertDoesNotExist()
         assertEquals(-1, credential.requestCode)
+        awaitOpenStore()
         type(question)
         tap("Send")
         tap("Answer this question")
@@ -340,7 +348,7 @@ class PhoneTwinChatScreenTest {
         PhoneTwinChat(file).use { assertEquals(draft, it.draft().body) }
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.waitForIdle()
+        awaitOpenStore()
         compose.onNodeWithText("Unlock chat").assertDoesNotExist()
         assertEquals(-1, credential.requestCode)
         list.performScrollToNode(hasSetTextAction())

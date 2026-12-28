@@ -81,6 +81,7 @@ export function BrowserTwin() {
     });
   }, [version]);
   const twin=view?.twin;
+  const twinId=twin && (twin.id??version);
   const clearStorageError=useCallback(()=>{
     setError(current=>current===t("localMemory.unavailable")?"":current);
   },[]);
@@ -111,7 +112,7 @@ export function BrowserTwin() {
       if (status.paused) throw Error("changed");
       if (status.version!==view?.version) {
         const fresh=await api<View>(path,{cache:"no-store"});
-        if (!twin?.id || fresh.twin?.id!==twin.id || fresh.twin.paused) throw Error("changed");
+        if (!twinId || fresh.twin?.id!==twinId || fresh.twin.paused) throw Error("changed");
         remove(false); find(false); show("");
         if (version && refreshableVersion.current===version) setView(fresh);
       }
@@ -322,7 +323,7 @@ export function BrowserTwin() {
               select(undefined); markLessonDirty(false); resetLesson(n=>n+1);
             }}>{t("common.cancel")}</button>}</div>
         </form>}
-        <LocalMemory {...memoryProps} ownerRef={owner} key={(twin?.id??view.version)+":"+cleanupRevision}/>
+        <LocalMemory {...memoryProps} ownerRef={owner} key={(twinId??view.version)+":"+cleanupRevision}/>
         {!confirm ? <button disabled={sourceEditing || lessonDirty} className="settings-quiet min-h-10 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
           <p>{t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}</p>

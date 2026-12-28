@@ -1,13 +1,14 @@
 package com.openmausbot.companion.storage
 
 import android.database.sqlite.SQLiteDatabase
+import android.os.CancellationSignal
 import android.util.Base64
 import com.openmausbot.companion.core.DeviceSource
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class DeviceMemory(private val db: SQLiteDatabase) {
+internal class DeviceMemory(private val db: SQLiteDatabase, migration: CancellationSignal? = null) {
     companion object {
         private val fillerTerms = "the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
         private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
@@ -33,23 +34,25 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
           DELETE FROM device_text WHERE docid IN (SELECT id FROM device_parts WHERE source=OLD.id);
           DELETE FROM device_parts WHERE source=OLD.id;
         END""")
-        if (db.version==1) indexDeviceTerms()
+        if (db.version==1) indexDeviceTerms(migration)
     }
 
-    private fun indexDeviceTerms() {
+    private fun indexDeviceTerms(migration: CancellationSignal?) {
         db.beginTransaction()
         try {
             if (db.version==1) {
                 val query="SELECT docid,body FROM device_text WHERE body GLOB '*[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]*'"
-                db.rawQuery(query,null).use { rows ->
+                db.rawQuery(query,null,migration).use { rows ->
                     db.compileStatement("INSERT OR REPLACE INTO device_terms(docid,terms) VALUES(?,?)").use { update ->
                         while (rows.moveToNext()) {
+                            migration?.throwIfCanceled()
                             update.bindLong(1,rows.getLong(0))
                             update.bindString(2,lookupTerms(rows.getString(1)).joinToString(" "))
                             update.executeInsert()
                         }
                     }
                 }
+                migration?.throwIfCanceled()
                 db.version=2
             }
             db.setTransactionSuccessful()
@@ -176,10 +179,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private val amount=Regex("""\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]""",RegexOption.IGNORE_CASE)
     private val currencyAmount=Regex("""(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))""")
     private fun priceEvidence(text:String):Boolean = amount.containsMatchIn(text) || amount.containsMatchIn(period(text)?.rest.orEmpty()) || hasCurrencyAmount(text)
-    private fun hasCurrencyAmount(text:String,wanted:Collection<String>?=null)=currencyAmount.findAll(text.lowercase()).any {
-        val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
-        wanted?.contains(code) ?: runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
-    }
+    private fun hasCurrencyAmount(text:String,wanted:Collection<String>?=null)=
+        ('€' in text && (wanted==null || "eur" in wanted)) || ('₫' in text && (wanted==null || "vnd" in wanted)) ||
+        currencyAmount.findAll(text.lowercase()).any {
+            val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
+            wanted?.contains(code) ?: runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
+        }
     private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
     private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?:(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
@@ -273,6 +278,26 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private val rateHeading=Regex("""^\s*((?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:\s*""")
     private val sheetTitle=Regex("""^(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:$""",RegexOption.IGNORE_CASE)
     private fun lastPriceHeading(body:String)=body.lineSequence().map { it.trim() }.lastOrNull { ':' in it && sheetTitle.matches(it) }
+    private fun sheetCurrency(line:String):Boolean {
+        val code=currencyLine.matchEntire(line.lowercase())?.groupValues?.get(1) ?: return false
+        return runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
+    }
+    private fun lastSheetCurrency(page:String,firstPage:Boolean,following:String):String? {
+        var beforeRows=firstPage
+        var currency:String?=null
+        for (raw in page.lineSequence()) {
+            val line=raw.trim()
+            if (line.endsWith(':') && sheetTitle.matches(line)) beforeRows=true
+            else if ((beforeRows || line.endsWith(':')) && sheetCurrency(line)) currency=line
+            else if (beforeRows && queryTerms(line).any { ' ' in it }) beforeRows=false
+        }
+        if (beforeRows && following.isNotEmpty()) for (raw in following.lineSequence()) {
+            val line=raw.trim()
+            if (sheetTitle.matches(line) || queryTerms(line).any { ' ' in it }) break
+            if (sheetCurrency(line)) currency=line
+        }
+        return currency
+    }
     private fun followingParts(source:Long,part:Long)=db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part>? ORDER BY p.part LIMIT 2",arrayOf(source.toString(),part.toString())).use { c ->
             buildString { while (c.moveToNext()) append(c.getString(0)) }
         }
@@ -290,17 +315,25 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         }
         if (wanted.isEmpty() || queryTerms(body).none { it in wanted }) return if (split==null) original else null
         var heading:String?=null
+        var currency:String?=null
         val params=arrayOf(source.toString(),part.toString())
-        if (part>0) db.rawQuery("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC",params).use { c ->
+        if (part>0) db.rawQuery("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0) ORDER BY p.part DESC",params).use { c ->
             while (c.moveToNext()) {
                 val page=c.getString(0)
-                val title=lastPriceHeading(page) ?: continue
+                val title=if (heading==null) lastPriceHeading(page) else null
+                val following=if (title==null) "" else followingParts(source,c.getLong(1))
+                currency=currency ?: lastSheetCurrency(page,c.getLong(1)==0L,following)
+                if (heading!=null) {
+                    if (currency!=null) break
+                    continue
+                }
+                if (title==null) continue
                 val lines=page.lines()
-                val rest=lines.drop(lines.indexOfLast { it.trim()==title }+1).joinToString("\n")+followingParts(source,c.getLong(1))
+                val rest=lines.drop(lines.indexOfLast { it.trim()==title }+1).joinToString("\n")+following
                 val intro=rest.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
                     .takeWhile { !sheetTitle.matches(it) && queryTerms(it).none { key -> ' ' in key } }
                 heading=(sequenceOf(title)+intro).joinToString("\n")
-                break
+                if (currency!=null) break
             }
         }
         if (split!=null && heading==null) return null
@@ -310,6 +343,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val rows=mutableListOf<String>()
         var selected=false
         var intro=false
+        var beforeRows=heading==null && part==0L
         var offset=0
         var included:String?=null
         for (line in full.split('\n','\r','\u000c')) {
@@ -320,18 +354,29 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 if (continuation) break
                 heading=line.trim()
                 intro=true
+                beforeRows=true
                 selected=false
                 continue
+            }
+            val clean=line.trim()
+            if ((beforeRows || clean.endsWith(':')) && sheetCurrency(clean)) {
+                if (continuation) break
+                currency=clean
+                if (!intro) { selected=false; continue }
             }
             val ids=queryTerms(line).filter { ' ' in it }
             if (ids.isNotEmpty()) {
                 if (continuation) break
                 intro=false
+                beforeRows=false
                 selected=ids.any { it in wanted }
                 if (selected) {
                     val title=heading ?: return body
-                    if (included!=title) rows.add(title)
-                    included=title
+                    val lines=title.lines().filter { !sheetCurrency(it) || it==currency }.toMutableList()
+                    currency?.let { if (it !in lines) lines.add(0,it) }
+                    val context=lines.joinToString("\n")
+                    if (included!=context) rows.add(context)
+                    included=context
                 }
             }
             if (intro) heading=heading+"\n"+line.trim()
@@ -349,7 +394,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var rate:String?=null
         var prefix=""
         var beforeRows=false
-        val offers=text.replace(Regex("""\s+/\s+(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])""",RegexOption.IGNORE_CASE),"; ")
+        val offers=text.replace(Regex("""(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])""",RegexOption.IGNORE_CASE),"; ")
         for (clause in offerClauses(offers)) {
             val title=rateHeading.find(clause)
             if (title!=null) {
@@ -413,8 +458,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return listOf(parts.subList(start,first+1).joinToString(", "))+parts.drop(first+1)
     }
 
-    private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${java.util.Currency.getAvailableCurrencies().joinToString("|") { it.currencyCode.lowercase() }})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))""")
-    private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
+    private val currencyCodes=java.util.Currency.getAvailableCurrencies().joinToString("|") { it.currencyCode.lowercase() }
+    private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))""")
+    private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
     private val sharedPredicate=Regex("""^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)""")
     private fun offerSupports(text:String, unit:Period?, plans:Set<String>, requested:Map<String,Set<String>>, currency:List<String>, query:String): Boolean {
@@ -434,7 +480,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         }
         val allYears=year.findAll(query.lowercase()).map { it.value }.toSet()
         val byIdentity=allYears.isNotEmpty() || introductory!=null || clients.isNotEmpty()
-        if (!comparison && !byIdentity && unit==null && requested.isEmpty() && currency.isEmpty()) return true
+        val schedule=featureSchedule.containsMatchIn(query.lowercase())
+        if (!schedule && !comparison && !byIdentity && unit==null && requested.isEmpty() && currency.isEmpty()) return true
         var years=allYears
         var codes=currency
         var billing=unit
@@ -448,7 +495,21 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var limit:IntRange?=null
         var dates=emptySet<String>()
         var counts=emptySet<String>()
-        for (part in sourceClauses(offers)) {
+        val clauses=sourceClauses(offers)
+        if (schedule) {
+            val sections=mutableMapOf<String,MutableList<String>>()
+            var currentId:String?=null
+            for (part in clauses) {
+                currentId=queryTerms(part).firstOrNull { ' ' in it } ?: currentId
+                if (currentId!=null) sections.getOrPut(currentId) { mutableListOf() }.add(part)
+            }
+            for (id in plans) {
+                val section=sections[id].orEmpty().joinToString(" ")
+                val request=byPlan[id]?.joinToString(" ") ?: query.lowercase()
+                if (featureSchedule.findAll(request).any { it.value !in section }) return false
+            }
+        }
+        for (part in clauses) {
             val id=queryTerms(part).firstOrNull { ' ' in it }
             if (id!=null) {
                 if (plan!=null && provisional) pending.remove(plan)

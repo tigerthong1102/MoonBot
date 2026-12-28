@@ -263,6 +263,8 @@ extension PhoneTwinChat {
         return hasCurrencyAmount(value)
     }
     private static func hasCurrencyAmount(_ value:String, wanted:Set<String>? = nil) -> Bool {
+        if value.contains("€") && (wanted?.contains("eur") ?? true) { return true }
+        if value.contains("₫") && (wanted?.contains("vnd") ?? true) { return true }
         let codes = currencyAmount?.matches(in:value,range:NSRange(value.startIndex...,in:value)) ?? []
         return codes.contains { match in
             let slot = match.range(at:1).location == NSNotFound ? 2 : 1
@@ -391,6 +393,27 @@ extension PhoneTwinChat {
         }
         return nil
     }
+    private static func sheetCurrency(_ line:String) -> Bool {
+        guard let code = field(currencyLine,line.lowercased()) else { return false }
+        return Locale.commonISOCurrencyCodes.contains(code.uppercased())
+    }
+    private static func lastSheetCurrency(_ page:String,firstPage:Bool,following:String) -> String? {
+        var beforeRows = firstPage, currency:String?
+        for raw in page.components(separatedBy:.newlines) {
+            let line = raw.trimmingCharacters(in:.whitespaces)
+            if line.hasSuffix(":"), lastPriceHeading(line) != nil { beforeRows = true }
+            else if (beforeRows || line.hasSuffix(":")) && sheetCurrency(line) { currency = line }
+            else if beforeRows && queryTerms(line).contains(where: { $0.contains(" ") }) { beforeRows = false }
+        }
+        if beforeRows && !following.isEmpty {
+            for raw in following.components(separatedBy:.newlines) {
+                let line = raw.trimmingCharacters(in:.whitespaces)
+                if lastPriceHeading(line) != nil || queryTerms(line).contains(where: { $0.contains(" ") }) { break }
+                if sheetCurrency(line) { currency = line }
+            }
+        }
+        return currency
+    }
     private func followingParts(_ source:Int64,_ part:Int64) throws -> String {
         var full = ""
         try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part>? ORDER BY p.part LIMIT 2") { q in
@@ -416,18 +439,26 @@ extension PhoneTwinChat {
             body = String(tail)+original
         }
         guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return split == nil ? original : nil }
-        var heading:String?
+        var heading:String?, currency:String?
         if part > 0 {
-            try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC") { q in
+            try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0) ORDER BY p.part DESC") { q in
                 sqlite3_bind_int64(q,1,source)
                 sqlite3_bind_int64(q,2,part)
                 while try step(q) {
                     try Task.checkCancellation()
                     let page = text(q,0) ?? ""
-                    guard let title = Self.lastPriceHeading(page) else { continue }
+                    let title = heading == nil ? Self.lastPriceHeading(page) : nil
+                    let indexPart = sqlite3_column_int64(q,1)
+                    let following = title == nil ? "" : try followingParts(source,indexPart)
+                    currency = currency ?? Self.lastSheetCurrency(page,firstPage:indexPart==0,following:following)
+                    if heading != nil {
+                        if currency != nil { break }
+                        continue
+                    }
+                    guard let title else { continue }
                     let lines = page.components(separatedBy:.newlines)
                     guard let index = lines.lastIndex(where: { $0.trimmingCharacters(in:.whitespaces) == title }) else { continue }
-                    let rest = lines.dropFirst(index+1).joined(separator:"\n") + (try followingParts(source,sqlite3_column_int64(q,1)))
+                    let rest = lines.dropFirst(index+1).joined(separator:"\n") + following
                     var prefix = [title]
                     for raw in rest.components(separatedBy:.newlines) {
                         let line = raw.trimmingCharacters(in:.whitespaces)
@@ -435,7 +466,7 @@ extension PhoneTwinChat {
                         if !line.isEmpty { prefix.append(line) }
                     }
                     heading = prefix.joined(separator:"\n")
-                    break
+                    if currency != nil { break }
                 }
             }
         }
@@ -444,7 +475,7 @@ extension PhoneTwinChat {
         let full = body + (try followingParts(source,part))
         guard part>0 || full != body else { return body }
         var rows = [String](), included:String?
-        var selected = false, intro = false, offset = 0
+        var selected = false, intro = false, beforeRows = heading == nil && part == 0, offset = 0
         for line in full.components(separatedBy:.newlines) {
             let continuation = offset >= body.utf8.count
             offset += line.utf8.count + 1
@@ -453,18 +484,29 @@ extension PhoneTwinChat {
                 if continuation { break }
                 heading = title
                 intro = true
+                beforeRows = true
                 selected = false
                 continue
+            }
+            let clean = line.trimmingCharacters(in:.whitespaces)
+            if (beforeRows || clean.hasSuffix(":")) && Self.sheetCurrency(clean) {
+                if continuation { break }
+                currency = clean
+                if !intro { selected = false; continue }
             }
             let ids = Self.queryTerms(line).filter { $0.contains(" ") }
             if !ids.isEmpty {
                 if continuation { break }
                 intro = false
+                beforeRows = false
                 selected = ids.contains(where:wanted.contains)
                 if selected {
                     guard let heading else { return body }
-                    if included != heading { rows.append(heading) }
-                    included = heading
+                    var lines = heading.components(separatedBy:.newlines).filter { !Self.sheetCurrency($0) || $0 == currency }
+                    if let currency, !lines.contains(currency) { lines.insert(currency,at:0) }
+                    let context = lines.joined(separator:"\n")
+                    if included != context { rows.append(context) }
+                    included = context
                 }
             }
             if intro { heading?.append("\n" + line.trimmingCharacters(in:.whitespaces)) }
@@ -480,7 +522,7 @@ extension PhoneTwinChat {
         var rates = [Int:String]()
         var heading:String?, rate:String?
         var prefix = "", beforeRows = false
-        let offers = text.replacingOccurrences(of:#"\s+/\s+(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#,with:"; ",options:[.regularExpression,.caseInsensitive])
+        let offers = text.replacingOccurrences(of:#"(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#,with:"; ",options:[.regularExpression,.caseInsensitive])
         for clause in offerClauses(offers) {
             var part = clause
             if let title = field(rateHeading,clause), let colon = clause.firstIndex(of:":") {
@@ -546,13 +588,14 @@ extension PhoneTwinChat {
         return Array(parts.dropFirst(first))
     }
 
-    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:\#(Locale.commonISOCurrencyCodes.joined(separator:"|").lowercased()))\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
+    private static let currencyCodes = Locale.commonISOCurrencyCodes.joined(separator:"|").lowercased()
+    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:\#(currencyCodes))\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
               let range = Range(hit.range(at:1),in:text) else { return nil }
         return String(text[range])
     }
-    private static let calendarYear = try? NSRegularExpression(pattern:#"(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))"#)
+    private static let calendarYear = try? NSRegularExpression(pattern:#"(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?:\#(currencyCodes))\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:\#(currencyCodes))\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))"#)
     private static func calendarYears(_ text:String) -> Set<String> {
         let matches = calendarYear?.matches(in:text,range:NSRange(text.startIndex...,in:text)) ?? []
         return Set(matches.map { (text as NSString).substring(with:$0.range) })
@@ -580,7 +623,8 @@ extension PhoneTwinChat {
         }
         let allYears = calendarYears(query.lowercased())
         let byIdentity = !allYears.isEmpty || introductory != nil || !clients.isEmpty
-        if !comparison && !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
+        let schedule = !matchesSchedule("",query)
+        if !schedule && !comparison && !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
         var years = allYears, codes = currency, billing = unit
         let priced = priceEvidence(text)
         let asksPrice = query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil
@@ -590,7 +634,18 @@ extension PhoneTwinChat {
         var provisional = false
         var plan:String?, limit:(low:Int,high:Int)?
         var dates = Set<String>()
-        for clause in sourceClauses(offers) {
+        let clauses = sourceClauses(offers)
+        if schedule {
+            var sections = [String:[String]](), current:String?
+            for clause in clauses {
+                current = queryTerms(clause).first(where:{ $0.contains(" ") }) ?? current
+                if let current { sections[current,default:[]].append(clause) }
+            }
+            for id in plans {
+                if !matchesSchedule(sections[id]?.joined(separator:" ") ?? "",byPlan[id]?.joined(separator:" ") ?? query) { return false }
+            }
+        }
+        for clause in clauses {
             if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) {
                 if let plan, provisional { pending.remove(plan) }
                 let terms = byPlan[id]?.joined(separator:"; ")

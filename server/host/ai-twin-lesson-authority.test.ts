@@ -1743,8 +1743,10 @@ it("accepts owner settings in the local app without asking again and keeps separ
   expect((await form()).data.twin?.name).toBe("Fixture");
   expect((await form("", { ...f.version(), name: "My Twin", style: "Short replies", paused: false }, "PATCH")).status).toBe(200);
   const question = "When do we open?";
-  expect((await form("/lessons", { ...f.version(), question, answer: "At nine.", saveAsLesson: true })).status).toBe(200);
-  expect((await form("/lookup", { ...f.version(), question })).data.lesson?.answer).toBe("At nine.");
+  const manual = await form("/lessons", { ...f.version(), question, answer: "At nine.", saveAsLesson: true });
+  expect(manual.status).toBe(200);
+  expect((await form("/lessons", { ...f.version(), lessonId: manual.data.lessons[0]!.id, question, answer: "At ten.", saveAsLesson: true })).status).toBe(200);
+  expect((await form("/lookup", { ...f.version(), question })).data.lesson?.answer).toBe("At ten.");
   expect(f.review).not.toHaveBeenCalled();
   const version = f.version();
   const key = (await form()).data.preview!.key;
@@ -1757,6 +1759,22 @@ it("accepts owner settings in the local app without asking again and keeps separ
   ]) expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
   expect(f.writer).not.toHaveBeenCalled();
   expect(f.version()).toEqual(version);
+
+  f.review.mockResolvedValueOnce(true);
+  const learned = await form("/lessons", { ...f.approved, ...version, allowProvider: false });
+  const lesson = learned.data.lessons.find(item => item.origin === "conversation")!;
+  const edit = { ...f.version(), lessonId: lesson.id, question: lesson.question, answer: "Third Tuesday.", saveAsLesson: true };
+  f.review.mockClear();
+  f.ownerThread.mockClear();
+  expect(await form("/lessons", edit)).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
+  expect(f.review).toHaveBeenCalledTimes(1);
+  expect(f.ownerThread).not.toHaveBeenCalled();
+  expect(f.version().revision).toBe(edit.revision);
+  f.review.mockResolvedValueOnce(true);
+  const edited = await form("/lessons", edit);
+  expect(edited.data.lessons.find(item => item.id === lesson.id)).toMatchObject({ origin: "conversation", answer: edit.answer });
+  expect(f.review).toHaveBeenCalledTimes(2);
+  expect(f.writer).not.toHaveBeenCalled();
 });
 
 it("requires independent review for exact lookups", async () => {

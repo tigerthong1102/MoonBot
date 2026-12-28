@@ -1,8 +1,12 @@
 package com.openmausbot.companion.storage
 
 import android.database.sqlite.SQLiteDatabase
+import android.os.CancellationSignal
 import java.io.Closeable
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 internal data class PhoneTwinEntry(
     val id: Long, val text: String, val prompt: String?, val candidate: Boolean,
@@ -11,7 +15,7 @@ internal data class PhoneTwinEntry(
 
 internal class PhoneTwinSensitiveContent : IllegalArgumentException()
 
-internal class PhoneTwinChat(file: File) : Closeable {
+internal class PhoneTwinChat(file: File, migration: CancellationSignal? = null) : Closeable {
     data class Page(val entries: List<PhoneTwinEntry>, val hasOlder: Boolean)
     private val db = SQLiteDatabase.openOrCreateDatabase(file, null)
 
@@ -30,13 +34,13 @@ internal class PhoneTwinChat(file: File) : Closeable {
             db.execSQL("CREATE INDEX IF NOT EXISTS chat_questions ON chat(question) WHERE question IS NOT NULL")
             db.execSQL("CREATE INDEX IF NOT EXISTS chat_parent ON chat(parent) WHERE parent IS NOT NULL")
             db.execSQL("CREATE TRIGGER IF NOT EXISTS withdraw_source AFTER DELETE ON chat BEGIN UPDATE chat SET question=NULL,answer=NULL,approved=0 WHERE parent=OLD.id; END")
-            indexLessonKeys()
+            indexLessonKeys(migration)
         } catch (error: Exception) { db.close(); throw error }
     }
-    val memory by lazy { DeviceMemory(db) }
+    val memory by lazy { DeviceMemory(db, migration) }
     override fun close() = db.close()
 
-    private fun indexLessonKeys() {
+    private fun indexLessonKeys(migration: CancellationSignal?) {
         db.beginTransaction()
         try {
             if (db.version != 0) {
@@ -50,9 +54,12 @@ internal class PhoneTwinChat(file: File) : Closeable {
                     found
                 }
                 if (!indexed) db.execSQL("ALTER TABLE $table ADD COLUMN lesson_key TEXT")
-                db.rawQuery("SELECT rowid,question FROM $table WHERE question IS NOT NULL", null).use { rows ->
-                    while (rows.moveToNext()) db.execSQL("UPDATE $table SET lesson_key=? WHERE rowid=?",
-                        arrayOf<Any>(lessonKey(rows.getString(1)), rows.getLong(0)))
+                db.rawQuery("SELECT rowid,question FROM $table WHERE question IS NOT NULL", null, migration).use { rows ->
+                    while (rows.moveToNext()) {
+                        migration?.throwIfCanceled()
+                        db.execSQL("UPDATE $table SET lesson_key=? WHERE rowid=?",
+                            arrayOf<Any>(lessonKey(rows.getString(1)), rows.getLong(0)))
+                    }
                 }
                 db.execSQL("CREATE INDEX IF NOT EXISTS ${table}_lesson_key ON $table(lesson_key) WHERE lesson_key IS NOT NULL")
             }
@@ -307,6 +314,29 @@ internal class PhoneTwinChat(file: File) : Closeable {
 
     companion object {
         const val PAGE_SIZE = 30
+
+        suspend fun open(file: () -> File): PhoneTwinChat {
+            var pending: PhoneTwinChat? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    suspendCancellableCoroutine<Unit> { task ->
+                        val signal = CancellationSignal()
+                        task.invokeOnCancellation { signal.cancel() }
+                        task.resumeWith(runCatching {
+                            signal.throwIfCanceled()
+                            val store = PhoneTwinChat(file(), signal)
+                            pending = store
+                            store.memory
+                            Unit
+                        })
+                    }
+                }
+                return checkNotNull(pending).also { pending = null }
+            } finally {
+                pending?.close()
+            }
+        }
+
         private val spaces = Regex("[\\s\\p{Z}]+")
         fun lessonKey(question: String): String = java.text.Normalizer.normalize(question, java.text.Normalizer.Form.NFC)
             .lowercase().trim().trimEnd { it in "?.!？。！؟" }.trimEnd().replace(spaces, " ")

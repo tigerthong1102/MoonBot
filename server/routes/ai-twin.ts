@@ -123,11 +123,12 @@ export function createAiTwinRoutes(deps: {
     function assertLive() {
       if (res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
     }
-    async function review(input: object, localForm?: { body: unknown }) {
+    async function review(input: object, localForm?: { body: unknown; lessonId?: string }) {
       if (!deps.desktop) { assertLive(); return; }
       if ("revision" in input && "id" in input) {
-        const current = store.reviewContext().twin;
+        const { twin: current, manualLesson } = store.reviewContext(localForm?.lessonId);
         if (!current || current.id !== input.id || current.revision !== input.revision) throw new TwinConflict();
+        if (localForm?.lessonId && !manualLesson) localForm = undefined;
       }
       if (localForm && owner && ownerStyleAllowed(auth) && desktopInboxAuthority.consume(
         req.headers["x-twin-inbox-proof"], method, ctx.url.pathname + ctx.url.search, localForm.body)) {
@@ -247,8 +248,9 @@ export function createAiTwinRoutes(deps: {
         const next = method === "POST" ? saveTwinLessonInput.safeParse(body) : deleteTwinLessonInput.safeParse(body);
         if (!next.success) return json(res, 400, { error: "invalid_twin" });
         if (method === "POST") {
-          const manual = "saveAsLesson" in next.data && !next.data.example && !next.data.allowProvider;
-          await review(next.data, manual ? { body } : undefined);
+          const localForm = "saveAsLesson" in next.data && !next.data.example && !next.data.allowProvider
+            ? { body, lessonId: next.data.lessonId } : undefined;
+          await review(next.data, localForm);
           assertLive();
         }
         let source: TwinExampleSource | undefined;

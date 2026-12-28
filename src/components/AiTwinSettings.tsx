@@ -27,7 +27,7 @@ function applyProfile(previous: ProfileState, read: ProfileRead): ProfileState {
   return { view: read.view, lessonKey: onlyAdded ? previous.lessonKey : [...ids].join(",") };
 }
 
-export function AiTwinSettings() {
+export function AiTwinSettings({ localWorkspace }: { localWorkspace: boolean }) {
   useEffect(() => { track("ai_twin_opened"); }, []);
   const [{ view, lessonKey: visibleLessons }, dispatchView] = useReducer(applyProfile, { view: null, lessonKey: "" });
   const setView = (next: AiTwinView | null) => dispatchView({ view: next });
@@ -294,7 +294,7 @@ export function AiTwinSettings() {
     error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
-      <p className="text-sm text-ink-secondary">{t("localMemory.workspace")}</p>
+      {localWorkspace && <p className="text-sm text-ink-secondary">{t("localMemory.workspace")}</p>}
       {activeDraft ? (
         <form onSubmit={save} className="flex flex-col gap-3">
           <SettingsField label={t("settings.aiTwin.name")}>

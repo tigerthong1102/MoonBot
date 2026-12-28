@@ -91,10 +91,13 @@ class SimulatorTest(unittest.TestCase):
                 self.assertFalse(boot_failed_before_tests(incident, "phone"))
         incident = self.startup_failure()
         self.assertFalse(boot_failed_before_tests(incident, "other"))
-        incident["devices"][0]["architecture"] = "x86_64"
-        self.assertFalse(boot_failed_before_tests(incident, "phone"))
         self.assertFalse(boot_failed_before_tests({}, "phone"))
         incident["testNodes"][0]["children"][0]["children"].append({"name": "UserTests", "children": []})
+        self.assertFalse(boot_failed_before_tests(incident, "phone"))
+
+    def test_never_restart_on_an_intel_simulator(self):
+        incident = self.startup_failure()
+        incident["devices"][0]["architecture"] = "x86_64"
         self.assertFalse(boot_failed_before_tests(incident, "phone"))
 
     @patch("run_simulator.subprocess.check_output")

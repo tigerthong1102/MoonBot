@@ -56,6 +56,16 @@ final class ZaloConnectionTests: XCTestCase {
         let prior = try XCTUnwrap(decode(json).desk)
         let drafts = ["YC1": "answer", "YC2": "withdrawn"]
         XCTAssertEqual(prior.retainedReplies(from: prior, drafts: drafts), ["YC1": "answer"])
+        func offPage(_ version: Int) throws -> ZaloConnection.Desk {
+            let page = json.replacingOccurrences(of: #""tickets":[{"id":"YC1","version":1,"state":"open","canReply":true,"messages":[{"text":"Hello"}]}]"#,
+                 with: "\"tickets\":[],\"draftVersions\":{\"YC1\":\(version)}")
+            return try XCTUnwrap(decode(page).desk)
+        }
+        let away = try offPage(1)
+        XCTAssertTrue(away.tickets.isEmpty)
+        XCTAssertEqual(away.retainedReplies(from: prior, drafts: drafts), ["YC1": "answer"])
+        XCTAssertEqual(prior.retainedReplies(from: away, drafts: drafts), ["YC1": "answer"])
+        XCTAssertTrue(try offPage(2).retainedReplies(from: away, drafts: drafts).isEmpty)
         for (old, new) in [(#"{"text":"Hello"}"#, ""), ("store", "other"), (#""authority":9"#, #""authority":10"#),
                            (#""version":1"#, #""version":2"#), (#""canReply":true"#, #""canReply":false"#)] {
             let desk = try XCTUnwrap(decode(json.replacingOccurrences(of: old, with: new)).desk)

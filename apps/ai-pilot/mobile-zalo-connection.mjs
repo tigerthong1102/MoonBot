@@ -94,6 +94,11 @@ async function desk(input,call,counter) {
   if(!valid(thread,/^[a-zA-Z0-9_-]{1,128}$/) || !natural(ticketPage) || ticketPage>100000 ||
     (revision!==undefined && !natural(revision)))bad();
   const target={binding,slot,thread,ticketPage};
+  if(input.draftIds!==undefined){
+    if(!Array.isArray(input.draftIds) || input.draftIds.length>128 ||
+        input.draftIds.some(id=>!valid(id,/^YC-[a-z0-9-]{1,64}$/i)))bad();
+    target.draftIds=input.draftIds;
+  }
   let command;
   if(action==="desk")command={...target,action:"sync",revision,changePage:input.changePage===true};
   else {
@@ -161,6 +166,7 @@ async function desk(input,call,counter) {
     .map(u=>[u,[unitLabel(u,1,en),unitLabel(u,2,en)]]));
   const {completed,gross,received,due,cod,advances,refund}=shiftBalances(r.orders);
   return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,printing,printBlock,revision:r.revision,authority:r.authority,
+    ...(r.draftVersions?{draftVersions:r.draftVersions}:{}),
     active:r.phase==="active",automatic:!!r.shop.automatic,pricing:!!r.shop.automatic||r.authorization?.mode==="ready",orders,tickets,messages,stock,ticketPage:r.ticketPage??0,ticketPages:r.ticketPages??1,
     totals:{finished:completed,gross,received,unsettled:due,cod,advances,refund}}};
 }

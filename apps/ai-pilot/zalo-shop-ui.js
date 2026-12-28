@@ -1,6 +1,6 @@
 import {inventoryPanel,retainStockDrafts,sameDeskAccess,stockFigures} from "./zalo-inventory-ui.js";
 import {inboxDesk,retainReplies} from "./zalo-tickets-ui.js";
-import {editTicket,retainOrderDrafts} from "./zalo-edit-ui.js";
+import {editTicket,retainOrderDrafts,retainShopForms} from "./zalo-edit-ui.js";
 import { unitLabel,catalogUnit,customerLabel,shopText as tr } from "./zalo-language.js";
 import { extraFilters,shiftTasks,pickSheet,paymentDraft,remaining } from "./zalo-priorities.js";
 import { zaloIcon } from "./zalo-mark.mjs";
@@ -254,7 +254,7 @@ export function onlyOrderMessagesChanged(before,after){
   if(!Array.isArray(before.messages) || !Array.isArray(after.messages))return false;
   const fields=new Set([...Object.keys(before),...Object.keys(after)]);
   for(const key of fields){
-    if(["revision","used","messages"].includes(key))continue;
+    if(["revision","messages"].includes(key))continue;
     if(JSON.stringify(before[key])!==JSON.stringify(after[key]))return false;
   }
   return true;
@@ -543,9 +543,9 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
             return;
           }
           const restore=retainReplies(content,state,next),orders=retainOrderDrafts(content,state,next);
-          const stock=retainStockDrafts(content,state,next);
+          const stock=retainStockDrafts(content,state,next),forms=retainShopForms(content,state,next);
           apply(next);
-          orders();restore();stock?.();
+          orders();restore();stock?.();forms();
           announce(tr("Đã cập nhật lịch sử tin nhắn.","Message history updated."));
           return;
         }
@@ -811,7 +811,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
         .sort((a,b)=>Number(Boolean(b.hold))-Number(Boolean(a.hold)) || (["kitchen","shipping","ready","debt","refund"].includes(filter)?a.at-b.at:b.at-a.at));
       if (q) node(list,"small",rows.length+tr(" kết quả trong tất cả đơn"," matches across all orders"));
       if (!rows.length && !q) node(list,"h3",s.orders.length?tr("Chưa có đơn trong mục này.","No orders in this view."):tr("Khi khách nhắn bot, đơn sẽ xuất hiện ở đây.","Orders appear here when customers message your bot."),"zalo-empty");
-      for (const o of rows.slice(0,limit)) ticket(list,o,s,request,files,draft?.order===o.id?draft.role:undefined);
+      for (const o of rows.slice(0,limit)) ticket(list,o,state,request,files,draft?.order===o.id?draft.role:undefined);
       if(deferred)invalidateSlips(list,s,deferred);
       if (rows.length>limit) button(list,tr("Xem thêm đơn","Show more orders"),()=>{limit+=20;results();});
       tabs.hidden=compact.hidden=!!q;
@@ -850,12 +850,14 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       team(right,s,request,roleCode);
       const extra=group(right,tr("Thêm mặt hàng trong ca","Add item during shift"));
       extra.className="zalo-add-item";
+      extra.dataset.shopForm="product";
       const name=field(extra,tr("Tên mặt hàng","Item name")),price=field(extra,tr("Đơn giá (₫)","Unit price (₫)"),"","number"),stock=field(extra,tr("Số lượng bán","Stock for sale"),"","number");
       stock.step="any";stock.inputMode="decimal";
       const unit=field(extra,tr("Đơn vị nếu có, ví dụ kg, lít, tờ hoặc hộp","Optional unit, such as kg, liter, sheet or box"));
       button(extra,tr("Thêm vào bảng hàng","Add item"),()=>request("addProduct",{consent:true,product:{
         name:name.value,price:price.valueAsNumber,limit:stock.valueAsNumber,unit:catalogUnit(unit.value.trim()) || undefined}}));
       const next=group(right,tr("Mở ca mới","Open a new shift"));
+      next.dataset.shopForm="shift";
       const carry=s.inventory?.enabled;
       node(next,"p",carry?tr("Hàng còn lại tự chuyển sang ca mới. Mọi khoản phải thu vẫn được giữ.",
         "Remaining stock carries to the new shift. Outstanding balances are retained."):

@@ -24,6 +24,7 @@ function party(parent,p,required){
 export function sellerPanel(parent,s,request) {
   if(s.phase!=="active")return;
   const box=add(parent,"details");
+  box.dataset.shopForm="seller";
   add(box,"summary",tr("Mẫu phiếu · ","Slip template · ")+(s.seller?sellerType(s.seller):tr("Chưa thiết lập","Not set up")));
   add(box,"p",tr("Thông tin dưới đây sẽ in trên phiếu bán hàng và giao hàng của cửa hàng này. Chỉ nhập dữ liệu bạn muốn chia sẻ.","These details will appear on sales and delivery slips for new orders."));
   const kind=choice(box,tr("Loại hình","Business type"),[["",tr("Chọn loại hình","Choose a business type")],["household",tr("Hộ kinh doanh","Household business")],["company",tr("Doanh nghiệp","Company")]],s.seller?.kind);

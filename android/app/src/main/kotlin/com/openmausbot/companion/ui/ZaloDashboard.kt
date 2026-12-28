@@ -88,8 +88,9 @@ internal fun ZaloDashboard(
     suspend fun load(page: Int? = null, edit: ZaloRequest.Edit? = null) {
         if (busy || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val prior = data
-        val action = if (edit == null) ZaloRequest.Desk(owner, shop, page ?: prior?.ticketPage ?: 0, if (page == null) prior?.revision else null)
-        else ZaloRequest.Change(owner, prior ?: return, edit)
+        val draftIds = drafts.filterValues { it.isNotEmpty() }.keys.sorted()
+        val action = if (edit == null) ZaloRequest.Desk(owner, shop, page ?: prior?.ticketPage ?: 0, if (page == null) prior?.revision else null, draftIds)
+        else ZaloRequest.Change(owner, prior ?: return, edit, draftIds)
         busy = true
         try {
             val result = session.zaloConnection(epoch, action)
@@ -294,7 +295,10 @@ internal fun ZaloDashboard(
                                         qr -> tr(" · Gửi QR ", " · Send QR ") + money(order.total - order.paid)
                                         else -> ""
                                     }
-                                    TextButton(onClick = { confirm = order.id + " · " + text + tr(". Báo khách?", ". Notify customer?") to ZaloRequest.Step(order, step, skip) }, enabled = write) { Text(text) }
+                                    val question = if (order.contactExpired)
+                                        tr(". Chỉ cập nhật nội bộ, không báo khách. Tiếp tục?", ". Update records without notifying the customer?")
+                                    else tr(". Báo khách?", ". Notify customer?")
+                                    TextButton(onClick = { confirm = order.id + " · " + text + question to ZaloRequest.Step(order, step, skip) }, enabled = write) { Text(text) }
                                 }
                             }
                         }

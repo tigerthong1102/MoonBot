@@ -49,12 +49,14 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
     cards:available && <>
       {shown.length>0 && <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{shown.map(key=>{
         return <button key={key} type="button" data-native-card={key} aria-haspopup="dialog" onClick={()=>setOpen(key)}
-          className="flex min-h-[64px] w-full min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
-          <img src={marks[key]} alt="" className="size-10 shrink-0 object-contain" />
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
-            <span className="block text-ink-secondary">{t("business.beta")}</span></span>
-          <span className="flex min-h-12 max-w-[46%] items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
-            {!linked(key) && <Plus size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
+          className="flex min-h-[64px] w-full min-w-0 flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
+          <span className="flex min-w-0 grow basis-[10rem] items-center gap-2">
+            <img src={marks[key]} alt="" className="size-[40px] shrink-0 object-contain" />
+            <span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
+              <span className="block text-ink-secondary">{t("business.beta")}</span></span>
+          </span>
+          <span className="ms-auto flex min-h-12 max-w-full items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
+            {!linked(key) && <Plus className="shrink-0" size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
         </button>;
       })}</div>}
       {open && <BusinessDialog web={web} initial={open} close={close}/>}
@@ -225,6 +227,13 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     });
   }
   const printer=s?.printer;
+  const sourceOptions=data.sources.map((a,i)=><option value={a.thread} key={a.thread}>
+    {data.sources.length>1?"#"+(i+1)+" · ":""}Zalo · {a.name}
+  </option>);
+  const sourceIndex=data.sources.findIndex(a=>a.thread===s?.thread);
+  const selectedSource=sourceIndex>=0 && <span className="mt-1 block text-ink-secondary">
+    {data.sources.length>1?"#"+(sourceIndex+1)+" · ":""}{data.sources[sourceIndex]?.name}
+  </span>;
   const noticeVisible=!notice?.queuedOrder || s?.orders.some(o=>o.id===notice.queuedOrder && o.printState==="queued");
   const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
   const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
@@ -237,18 +246,20 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select></label>;
   return createPortal(<div ref={ref} role="dialog" aria-modal="true" aria-labelledby="counter-title" tabIndex={-1}
     className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-    <div className="ui-modal flex max-h-[90dvh] w-full max-w-lg flex-col gap-3 p-4 text-base text-ink [overflow-wrap:anywhere]">
-      <div className="flex shrink-0 items-center gap-2">
-        <h2 id="counter-title" className="min-w-0 flex-1 font-semibold">{title(panel)} <span className="inline-block font-normal text-ink-secondary">{t("business.beta")}</span></h2>
-        <button type="button" className={button} aria-label={t("organization.refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
-        <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
+    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-base text-ink [overflow-wrap:anywhere]">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <h2 id="counter-title" className="min-w-0 grow basis-[10rem] font-semibold">{title(panel)} <span className="font-normal text-ink-secondary">{t("business.beta")}</span></h2>
+        <div className="flex shrink-0 gap-2">
+          <button type="button" className={button} aria-label={t("organization.refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
+          <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
+        </div>
       </div>
       <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && noticeVisible && t(notice.key,notice.values)}</div>
-      {ready && <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1 pb-3">
+      {ready && <div className="min-h-0 min-w-0 overflow-y-auto px-1 pb-3 @max-xs:shrink-0 @max-xs:overflow-visible">
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
           <Select size="lg" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
-            {data.sources.map((a,i)=><option value={a.thread} key={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</Select></label>:
+            {sourceOptions}</Select>{selectedSource}</label>:
           <p>{t("business.order.connectZalo")}</p>)}
         {s && !s.automatic && <p>{t("business.order.enableOrdering")}</p>}
         {panel==="printer" ? <>
@@ -359,7 +370,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
               {catalog.products.slice(0,50).map(p=><p key={p.code}>{p.name} · {p.code} · {money(p.price)}</p>)}
               {catalog.products.length>50 && <p>{t("business.retail.firstFifty")}</p>}</details>}
             {s && <><label>{t("business.retail.priceDestination")}<Select size="lg" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
-              {data.sources.map((a,i)=><option key={a.thread} value={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</Select></label>
+              {sourceOptions}</Select>{selectedSource}</label>
               <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{t("business.retail.compare")}</button></>}
             {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}
               <button className={button} onClick={()=>void run(async()=>{

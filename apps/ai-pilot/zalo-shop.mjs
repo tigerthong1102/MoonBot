@@ -92,8 +92,17 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     return row;
   };
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
-  function view(row,page=0,before) {
+  function view(row,page=0,before,draftIds) {
     const data=store.view(row,page);
+    if(Array.isArray(draftIds) && draftIds.length && draftIds.length<=128){
+      const visible=new Set(data.tickets.map(t=>t.id));
+      data.draftVersions={};
+      for(const id of new Set(draftIds)){
+        if(typeof id!=="string" || !/^YC-[a-z0-9-]{1,64}$/i.test(id) || visible.has(id))continue;
+        const ticket=store.inbox.byId(row,id);
+        if(ticket && ticket.state!=="closed")data.draftVersions[id]=ticket.version;
+      }
+    }
     if(row.data.operator || row.data.counterLink)data.cashier=cashierView(row.data,clock());
     if(row.data.printer){
       data.printer=printerStatus(row.data,clock());
@@ -239,7 +248,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     }
     if (b.action==="sync") {
       if (!row) return off(configFor(owner));
-      return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage,b.inventoryBefore);
+      return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage,b.inventoryBefore,b.draftIds);
     }
     if (busy.has(owner)) fail("shop_busy");
     if(["cashierInvite","cashierPair","cashierForget","posMode","posPrint","posStart","posStop","posClaim","posReceipt","saleClaim","saleReceipt","checkHandoff"].includes(b.action)){
@@ -275,7 +284,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         let extra;
         if(["ticketState","ticketReply"].includes(b.action)){
           updateTicket(store,fresh,b,clock());
-          return view(fresh,b.ticketPage);
+          return view(fresh,b.ticketPage,undefined,b.draftIds);
         }
         const waiting=!fresh.data.book.shop.automatic;
         const prepared=waiting && fresh.data.authorization?.mode==="ready" && fresh.data.authorization.version===termsVersion;
@@ -379,7 +388,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           store.save(fresh);
         } else if (b.action==="resolve") delivery.resolve(fresh,b);
         else extra=events.act(fresh,b);
-        return {...view(fresh),...extra};
+        return {...view(fresh,b.ticketPage,undefined,b.draftIds),...extra};
       });
       delivery.start(owner);
       return result;

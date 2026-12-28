@@ -56,6 +56,14 @@ class ZaloPrintingTest {
         )
         val drafts = mapOf("YC1" to "answer", "YC2" to "withdrawn")
         assertEquals(mapOf("YC1" to "answer"), view().retainedReplies(view(), drafts))
+        fun otherPage(version: Long) = ZaloDesk(
+            "main", "shop", 4, 1, true, true, 1, 2, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
+            orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList(),
+            draftVersions = mapOf("YC1" to version)
+        )
+        assertEquals(mapOf("YC1" to "answer"), otherPage(1).retainedReplies(view(), drafts))
+        assertEquals(mapOf("YC1" to "answer"), view().retainedReplies(otherPage(1), drafts))
+        assertEquals(emptyMap(), otherPage(2).retainedReplies(otherPage(1), drafts))
         for (changed in listOf(view(authority = 2), view(version = 2), view(allowed = false), view(text = null), shop(null))) {
             assertEquals(emptyMap(), changed.retainedReplies(view(), drafts))
         }

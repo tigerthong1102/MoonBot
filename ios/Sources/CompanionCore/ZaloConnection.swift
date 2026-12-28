@@ -52,12 +52,17 @@ public struct ZaloConnection: Decodable, Sendable {
         public let orders: [Order]
         public let tickets: [Ticket]
         public let messages: [Message]
+        public let draftVersions: [String: Int]?
         public func retainedReplies(from previous: Desk?, drafts: [String: String]) -> [String: String] {
             guard let previous, active, previous.slot == slot, previous.thread == thread,
                   previous.authority == authority else { return [:] }
             return drafts.filter { id, _ in
-                guard let ticket = tickets.first(where: { $0.id == id && $0.canReply }) else { return false }
-                return previous.tickets.contains(ticket)
+                let old = previous.tickets.first { $0.id == id }
+                let ticket = tickets.first { $0.id == id }
+                if let old, let ticket { return ticket.canReply && old == ticket }
+                if old?.canReply == false || ticket?.canReply == false { return false }
+                guard let version = old?.version ?? previous.draftVersions?[id] else { return false }
+                return version == (ticket?.version ?? draftVersions?[id])
             }
         }
     }
@@ -125,8 +130,8 @@ public struct ZaloConnection: Decodable, Sendable {
         case list
         case attention(binding: String?)
         case oa(binding: String, OA)
-        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?)
-        case change(owner: ZaloConnection, desk: Desk, change: Change)
+        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?, draftIds: [String] = [])
+        case change(owner: ZaloConnection, desk: Desk, change: Change, draftIds: [String] = [])
         case verify(owner: ZaloConnection, token: String, language: String)
         case approve(owner: ZaloConnection, candidate: ZaloConnection)
 
@@ -154,20 +159,22 @@ public struct ZaloConnection: Decodable, Sendable {
                     body["version"] = profile.version
                 }
                 return body
-            case let .desk(owner, shop, page, known):
+            case let .desk(owner, shop, page, known, draftIds):
                 guard let binding = owner.binding, let thread = shop.thread, ["active", "paused", "repair"].contains(shop.phase),
                       owner.accounts?.contains(where: { $0.slot == shop.slot && $0.thread == thread }) == true,
                       page >= 0 else { throw APIError.badURL }
                 var b: [String: Any] = ["action": "desk", "binding": binding, "thread": thread,
                                       "slot": shop.slot, "ticketPage": page]
                 if let known { b["revision"] = known }
+                if !draftIds.isEmpty { b["draftIds"] = Array(draftIds.prefix(128)) }
                 return b
-            case let .change(owner, desk, change):
+            case let .change(owner, desk, change, draftIds):
                 guard desk.active, let binding = owner.binding, owner.accounts?.contains(where: {
                     $0.slot == desk.slot && $0.thread == desk.thread && $0.phase == "active"
                 }) == true else { throw APIError.badURL }
                 var b: [String: Any] = ["binding": binding, "thread": desk.thread, "slot": desk.slot,
                     "ticketPage": desk.ticketPage, "authority": desk.authority, "revision": desk.revision, "consent": true]
+                if !draftIds.isEmpty { b["draftIds"] = Array(draftIds.prefix(128)) }
                 switch change {
                 case let .printMode(mode):
                     guard desk.printing != nil, ["off", "manual", "auto"].contains(mode) else { throw APIError.badURL }

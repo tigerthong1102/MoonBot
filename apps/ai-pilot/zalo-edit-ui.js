@@ -16,6 +16,34 @@ export function editPreview(lines,fee,paid) {
   return {total,remaining:total-paid};
 }
 
+export function retainShopForms(root,before,after){
+  const focus=root.getRootNode().activeElement;
+  const inputs=section=>[...section.querySelectorAll("input,select,textarea")];
+  const drafts=[];
+  for(const box of root.querySelectorAll("details[open][data-shop-form]")){
+    const kind=box.dataset.shopForm;
+    const source=s=>kind==="seller"?s.seller:[s.shop,s.inventory?.enabled];
+    if(JSON.stringify(source(before))!==JSON.stringify(source(after)))continue;
+    drafts.push({kind,fields:inputs(box)});
+  }
+  return ()=>{
+    for(const box of root.querySelectorAll("details[data-shop-form]")){
+      const fields=drafts.find(d=>d.kind===box.dataset.shopForm)?.fields;
+      if(!fields)continue;
+      const current=inputs(box);
+      if(current.length!==fields.length || current.some((input,i)=>input.type!==fields[i].type))continue;
+      box.open=true;
+      current.forEach((input,i)=>{
+        const previous=fields[i];
+        input.value=previous.value;
+        if(previous!==focus)return;
+        input.focus({preventScroll:true});
+        if(previous.selectionStart!=null)input.setSelectionRange(previous.selectionStart,previous.selectionEnd);
+      });
+    }
+  };
+}
+
 export function retainOrderDrafts(root,before,after){
   const drafts=new Map();
   const focused=root.getRootNode().activeElement;

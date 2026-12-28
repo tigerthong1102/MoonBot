@@ -1,6 +1,8 @@
 package com.openmausbot.companion.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -32,6 +34,7 @@ class ZaloDesk(
     val printBlock: String? = null,
     val unitNames: Map<String, List<String>> = emptyMap(),
     val orders: List<Order>, val stock: List<Stock>, val tickets: List<Ticket>, val messages: List<Message>,
+    val draftVersions: Map<String, Long> = emptyMap(),
 ) {
     @Serializable
     class Totals(val finished: Long, val gross: Long, val received: Long, val unsettled: Long, val cod: Long, val advances: Long, val refund: Long)
@@ -63,8 +66,13 @@ class ZaloDesk(
         if (previous == null || !active || slot != previous.slot || thread != previous.thread ||
             authority != previous.authority) return emptyMap()
         return drafts.filterKeys { id ->
-            val ticket = tickets.firstOrNull { it.id == id && it.canReply } ?: return@filterKeys false
-            val prior = previous.tickets.firstOrNull { it.id == id } ?: return@filterKeys false
+            val ticket = tickets.firstOrNull { it.id == id }
+            val prior = previous.tickets.firstOrNull { it.id == id }
+            if (ticket?.canReply == false || prior?.canReply == false) return@filterKeys false
+            if (ticket == null || prior == null) {
+                val version = prior?.version ?: previous.draftVersions[id] ?: return@filterKeys false
+                return@filterKeys version == (ticket?.version ?: draftVersions[id])
+            }
             ticket.version == prior.version && ticket.state == prior.state && prior.canReply &&
                 ticket.delivery == prior.delivery && ticket.messages.size == prior.messages.size &&
                 ticket.messages.zip(prior.messages).all { (a, b) ->
@@ -78,8 +86,8 @@ sealed interface ZaloRequest {
     class Attention(val binding: String?) : ZaloRequest
     class Add(val name: String, val price: Long, val limit: Double, val unit: String) : Edit
     class OA(val owner: ZaloConnection, val action: String, val id: String? = null, val version: String? = null, val token: String? = null) : ZaloRequest
-    class Desk(val owner: ZaloConnection, val shop: ZaloShopSummary, val page: Int, val known: Long?) : ZaloRequest
-    class Change(val owner: ZaloConnection, val desk: ZaloDesk, val edit: Edit) : ZaloRequest
+    class Desk(val owner: ZaloConnection, val shop: ZaloShopSummary, val page: Int, val known: Long?, val draftIds: List<String> = emptyList()) : ZaloRequest
+    class Change(val owner: ZaloConnection, val desk: ZaloDesk, val edit: Edit, val draftIds: List<String> = emptyList()) : ZaloRequest
     sealed interface Edit
     class Step(val order: ZaloDesk.Order, val step: String, val skipQr: Boolean) : Edit
     class Receipt(val order: ZaloDesk.Order) : Edit
@@ -122,6 +130,7 @@ internal fun ZaloRequest.payload() = buildJsonObject {
             put("slot", input.shop.slot)
             put("thread", requireNotNull(input.shop.thread))
             put("ticketPage", input.page)
+            if (input.draftIds.isNotEmpty()) put("draftIds", JsonArray(input.draftIds.take(128).map { JsonPrimitive(it) }))
             input.known?.let { put("revision", it) }
         }
         is ZaloRequest.Change -> {
@@ -133,6 +142,7 @@ internal fun ZaloRequest.payload() = buildJsonObject {
             put("authority", desk.authority)
             put("revision", desk.revision)
             put("ticketPage", desk.ticketPage)
+            if (input.draftIds.isNotEmpty()) put("draftIds", JsonArray(input.draftIds.take(128).map { JsonPrimitive(it) }))
             put("consent", true)
             when (val change = input.edit) {
                 is ZaloRequest.Add -> {

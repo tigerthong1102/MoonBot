@@ -19,6 +19,7 @@ struct ZaloDashboard: View {
     @State private var change: ZaloConnection.Change?
     @State private var asked = false
     @State private var drafts: [String: String] = [:]
+    private var draftIds: [String] { drafts.compactMap { $0.value.isEmpty ? nil : $0.key }.sorted() }
     @State private var sending: Task<Void, Never>?
     private var vi: Bool { AppLanguage.currentLocale.language.languageCode?.identifier == "vi" }
     private func tr(_ a: String, _ b: String) -> String { vi ? a : b }
@@ -152,7 +153,7 @@ struct ZaloDashboard: View {
             Button(tr("Xác nhận", "Confirm")) {
                 if let change, let desk, !busy, warning == nil {
                     self.change = nil
-                    sending = Task { await load(.change(owner: owner, desk: desk, change: change)) }
+                    sending = Task { await load(.change(owner: owner, desk: desk, change: change, draftIds: draftIds)) }
                 }
             }.disabled(busy || warning != nil)
             Button(tr("Hủy", "Cancel"), role: .cancel) { change = nil }
@@ -292,6 +293,9 @@ struct ZaloDashboard: View {
         case let .step(o, step, skipQr):
             let action = step == "ready" ? tr("Đã chuẩn bị xong", "Ready") : step == "dispatch" ?
                 tr("Bắt đầu giao", "Start delivery") : o.pickup ? tr("Khách đã lấy", "Picked up") : tr("Đã giao", "Delivered")
+            if o.contactExpired == true {
+                return o.id + " · " + action + tr(". Chỉ cập nhật nội bộ, không báo khách. Tiếp tục?", ". Update records without notifying the customer?")
+            }
             let qr = step == "delivered" && o.offerQr && !skipQr ? tr(" kèm QR ", " with QR for ") + money(o.total - o.paid) : ""
             return o.id + " · " + action + tr(". Báo khách", ". Notify the customer") + qr + "?"
         case let .product(name, price, limit, unit):
@@ -559,7 +563,8 @@ struct ZaloDashboard: View {
     }
 
     private func refresh(_ page: Int? = nil) async {
-        await load(.desk(owner: owner, shop: shop, page: page ?? desk?.ticketPage ?? 0, known: page == nil ? desk?.revision : nil))
+        await load(.desk(owner: owner, shop: shop, page: page ?? desk?.ticketPage ?? 0,
+                         known: page == nil ? desk?.revision : nil, draftIds: draftIds))
     }
 
     private func load(_ request: ZaloConnection.Request) async {
@@ -576,8 +581,8 @@ struct ZaloDashboard: View {
             asked = false
             change = nil
             drafts = next.retainedReplies(from: desk, drafts: drafts)
-            if case .change(_, _, .reply(let ticket, _)) = request { drafts[ticket.id] = nil }
-            if case .change(_, _, .product) = request { item = ZaloNewProduct(); adding = false; query = "" }
+            if case .change(_, _, .reply(let ticket, _), _) = request { drafts[ticket.id] = nil }
+            if case .change(_, _, .product, _) = request { item = ZaloNewProduct(); adding = false; query = "" }
             desk = next
             warning = nil
         } catch {

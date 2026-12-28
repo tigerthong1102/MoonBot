@@ -18,6 +18,57 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun unspacedAndAccentInsensitiveDeviceReferences() {
+        PhoneTwinChat(File(temp.root,"terms.sqlite")).use { chat ->
+            val src=com.openmausbot.companion.core.DeviceSource("twin","schedule","document","Hợp đồng\u000c團隊的開會時間已確定 資料は来週公開されます")
+            chat.memory.add("twin",src)
+            for (word in listOf("hop","dong","開會","資料")) {
+                assertEquals(listOf(src),chat.memory.recall("twin",word),word)
+                assertTrue(chat.memory.recall("ken",word).isEmpty())
+            }
+            val item=chat.memory.list("twin",1).single()
+            assertEquals(src,chat.memory.read(item))
+            chat.memory.forget(item)
+            chat.memory.add("twin",src)
+            assertEquals(listOf(src),chat.memory.recall("twin","開會"))
+        }
+    }
+
+    @Test fun memoryRetrievalTransferAndErasure() {
+        val file=File(temp.root,"sources.sqlite")
+        val body="Áo xanh ".repeat(500)+"Horizon sales 43"
+        val source=com.openmausbot.companion.core.DeviceSource("twin","FAQ.md","document",body)
+        PhoneTwinChat(file).use { chat ->
+            chat.memory.add("twin",source)
+            assertFails { chat.memory.add("twin",source) }
+            assertFails { chat.memory.add("ken",source) }
+            assertFails { chat.memory.add("twin",source.copy(text="OTP 413523")) }
+            assertEquals(body.toByteArray().size.toLong(),chat.memory.usage())
+            assertTrue(chat.memory.recall("ken","Horizon").isEmpty())
+            assertTrue(chat.memory.recall("twin","Horizon").first().text.contains("43"))
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertEquals(source,chat.memory.read(chat.memory.list("twin",1).single()))
+            repeat(6) { chat.memory.add("twin",source.copy(text="Lịch văn phòng $it")) }
+            chat.memory.add("twin",source.copy(name="rail",text="Lịch họp Monorail là ngày mai"))
+            chat.memory.add("twin",source.copy(kind="skill",text="End with an apricot."))
+            val draft=chat.memory.recall("twin","Lịch họp Monorail",drafting=true)
+            assertEquals("skill",draft.first().kind)
+            assertEquals("rail",draft[1].name)
+            assertEquals("rail",chat.memory.recall("twin","Lịch họp Monorail").first().name)
+            chat.memory.add("ken",source.copy(scope="ken"))
+            assertTrue(chat.memory.recall("ken","unrelated").isEmpty())
+            assertTrue(chat.memory.recall("ken","Horizon").isNotEmpty())
+            chat.memory.add("ken",source.copy(scope="ken",kind="skill",text="Short paragraphs"))
+            chat.memory.add("personal",source.copy(scope="personal",kind="text",text="Plain text"))
+            assertEquals(2,chat.memory.recall("ken","hello").size)
+            assertEquals(1,chat.memory.recall("personal","hello").size)
+            chat.deleteTwin()
+            assertTrue(chat.memory.recall("twin","Horizon").isEmpty())
+            assertEquals(2,chat.memory.recall("ken","hello").size)
+        }
+    }
+
     @Test fun sensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() {
         val file = File(temp.root, "safe.sqlite")
         PhoneTwinChat(file).use { chat ->

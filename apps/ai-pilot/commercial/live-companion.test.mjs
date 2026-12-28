@@ -155,7 +155,7 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
   await request("/mobile/login", null, { client: "desktop-account" }, 400);
   const stream = await fetch(url + "/api/events?mobileStream=1", { headers: { authorization: "Bearer " + token } });
   assert.match(new TextDecoder().decode((await stream.body.getReader().read()).value), /"hello"/);
-  assert.deepEqual(await request("/api/bots?messages=50", token), { bots: [], groups: [] });
+  assert.deepEqual(await request("/api/bots?messages=50", token), { bots: [], groups: [], planOnly: true });
   assert.deepEqual(await request("/api/instances", token), { instances: [] });
   const { account } = await request("/api/mobile-history", token);
   const usage = await request("/api/account-usage", token);

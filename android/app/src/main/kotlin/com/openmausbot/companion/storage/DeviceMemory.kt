@@ -1,0 +1,133 @@
+package com.openmausbot.companion.storage
+
+import android.database.sqlite.SQLiteDatabase
+import android.util.Base64
+import com.openmausbot.companion.core.DeviceSource
+import java.security.MessageDigest
+import org.json.JSONObject
+
+internal class DeviceMemory(private val db: SQLiteDatabase) {
+    data class Item(val id: Long, val scope: String, val name: String, val kind: String, val bytes: Int)
+    init {
+        db.execSQL("CREATE TABLE IF NOT EXISTS device_sources(id INTEGER PRIMARY KEY AUTOINCREMENT,scope TEXT,name TEXT,kind TEXT,size INTEGER,hash TEXT,UNIQUE(scope,kind,hash))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS device_parts(id INTEGER PRIMARY KEY,source INTEGER,part INTEGER,UNIQUE(source,part))")
+        db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS device_text USING fts4(body,tokenize=unicode61)")
+        db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS device_terms USING fts4(terms,tokenize=unicode61)")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS drop_device_terms BEFORE DELETE ON device_parts BEGIN
+          DELETE FROM device_terms WHERE docid=OLD.id;
+        END""")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS drop_device_parts BEFORE DELETE ON device_sources BEGIN
+          DELETE FROM device_text WHERE docid IN (SELECT id FROM device_parts WHERE source=OLD.id);
+          DELETE FROM device_parts WHERE source=OLD.id;
+        END""")
+    }
+
+    fun usage(): Long = db.compileStatement("SELECT coalesce(sum(size),0) FROM device_sources").use { it.simpleQueryForLong() }
+
+    fun list(scope: String, limit: Int): List<Item> = db.rawQuery(
+        "SELECT id,name,kind,size FROM device_sources WHERE scope=? ORDER BY id DESC LIMIT ?", arrayOf(scope,limit.toString())
+    ).use { c -> buildList {
+        while (c.moveToNext()) add(Item(c.getLong(0),scope,c.getString(1),c.getString(2),c.getInt(3)))
+    } }
+
+    // unicode61 alone misses Vietnamese accents and words without spaces.
+    // Additional search terms never replace the original passage or exported text.
+    private fun lookupTerms(text: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKD)
+            .lowercase().replace(Regex("\\p{M}"),"").replace('đ','d')
+        val terms = Regex("[\\p{L}\\p{N}]{2,48}").findAll(normalized).map { it.value }.toMutableSet()
+        for (run in Regex("[\\u3040-\\u30ff\\u3400-\\u9fff]{2,}").findAll(normalized)) {
+            terms.addAll(run.value.windowed(2))
+        }
+        return terms.toList()
+    }
+
+    fun add(scope: String, source: DeviceSource) {
+        val bytes = source.text.toByteArray()
+        require(source.scope == scope && scope in listOf("ken","twin","personal"))
+        require(source.kind in listOf("skill","text","document") && source.name.isNotBlank() && source.name.length <= 180)
+        require(source.name.none { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' || it == '/' || it == '\\' })
+        require(source.text.isNotBlank() && source.text.none { it.isISOControl() && it !in "\t\n\r\u000c" } && bytes.size <= DeviceSource.MAX_BYTES)
+        if (PhoneTwinSensitive.blocks(source.text) || PhoneTwinSensitive.blocks(source.name)) throw PhoneTwinSensitiveContent()
+        val hash = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(bytes),Base64.NO_WRAP)
+        db.beginTransaction()
+        try {
+            if (scope == "twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { check(!it.moveToFirst() || it.getInt(0)==0) }
+            require(usage()+bytes.size<=DeviceSource.LOCAL_ALLOWANCE)
+            val id = db.compileStatement("INSERT INTO device_sources(scope,name,kind,size,hash) VALUES(?,?,?,?,?)").use {
+                it.bindString(1,scope); it.bindString(2,source.name); it.bindString(3,source.kind)
+                it.bindLong(4,bytes.size.toLong()); it.bindString(5,hash)
+                it.executeInsert().also { row -> check(row>0) }
+            }
+            var index=0
+            var part=0L
+            while (index<source.text.length) {
+                var end=index
+                var size=0
+                while (end<source.text.length) {
+                    val point=source.text.codePointAt(end)
+                    val next=size+when { point<128 -> 1; point<2048 -> 2; point<65536 -> 3; else -> 4 }
+                    if (next>1200) break
+                    end+=Character.charCount(point)
+                    size=next
+                    if (size>960 && Character.isWhitespace(point)) break
+                }
+                val row=db.compileStatement("INSERT INTO device_parts(source,part) VALUES(?,?)").use {
+                    it.bindLong(1,id); it.bindLong(2,part++); it.executeInsert()
+                }
+                val body=source.text.substring(index,end)
+                db.execSQL("INSERT INTO device_text(docid,body) VALUES(?,?)", arrayOf<Any>(row,body))
+                if (body.any { it.code>=128 }) {
+                    db.execSQL("INSERT INTO device_terms(docid,terms) VALUES(?,?)",arrayOf<Any>(row,lookupTerms(body).joinToString(" ")))
+                }
+                index=end
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun forget(item: Item) = db.delete("device_sources","id=? AND scope=?",arrayOf(item.id.toString(),item.scope))
+
+    fun read(item: Item): DeviceSource {
+        val body=db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? ORDER BY p.part",arrayOf(item.id.toString())).use { c ->
+            buildString { while (c.moveToNext()) append(c.getString(0)) }
+        }
+        check(body.isNotBlank() && body.toByteArray().size == item.bytes)
+        return DeviceSource(item.scope,item.name,item.kind,body)
+    }
+
+    fun export(item: Item): ByteArray = JSONObject().put("format",DeviceSource.FORMAT).put("name",item.name)
+        .put("scope",item.scope).put("kind",item.kind).put("text",read(item).text).toString().toByteArray()
+
+    fun recall(scope: String, question: String, drafting: Boolean = false): List<DeviceSource> {
+        if (scope=="twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { if (it.moveToFirst() && it.getInt(0)!=0) return emptyList() }
+        val words=Regex("[\\p{L}\\p{N}]{2,48}").findAll(question.take(2048)).map { it.value }.sortedByDescending { it.length }
+            .distinct().take(12).map { "\"$it\"" }
+            .toList()
+        val query="SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
+        val found=linkedSetOf<DeviceSource>()
+        fun collect(condition: String, vararg params: String) {
+            db.rawQuery(query+condition,arrayOf(scope,if (scope=="ken") "personal" else scope,*params)).use { c ->
+                while (found.size<4 && c.moveToNext()) {
+                    val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),c.getString(3))
+                    if (!PhoneTwinSensitive.blocks(row.text)) found.add(row)
+                }
+            }
+        }
+        val guidance = scope!="twin" || drafting
+        if (guidance) collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1")
+        if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joinToString(" AND "))
+        for (word in words) {
+            if (found.size>=4) break
+            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+        }
+        if (found.size<4) {
+            for (term in lookupTerms(question.take(2048)).sortedByDescending { it.length }.take(12)) {
+                if (found.size>=4) break
+                collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\"$term\"")
+            }
+        }
+        if (guidance) collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
+        return found.toList()
+    }
+}

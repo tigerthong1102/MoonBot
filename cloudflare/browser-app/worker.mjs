@@ -272,7 +272,7 @@ async function route(request,env,ctx) {
       // No credentials on reads, model choices, notes, exports or unrelated routes.
       // The workspace checks the expected selection again against its saved state.
       if(path==="/api/web/twin" && request.method==="POST"){
-        const data=await readBody(request,16384);
+        const data=await readBody(request,32768);
         if(!data)return fail(400,"Invalid request");
         if(data.action==="preview")headers.set("x-model-keys",JSON.stringify([[connection.id,connection.key]]));
         body=JSON.stringify(data);
@@ -327,7 +327,7 @@ async function route(request,env,ctx) {
   res.headers.set("referrer-policy","no-referrer");
   if (res.headers.get("content-type")?.includes("text/html")) {
     res.headers.set("cache-control","private, no-store");
-    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
   }
   return res;
 }

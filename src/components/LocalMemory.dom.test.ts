@@ -1,0 +1,184 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
+import { LocalMemory, type MemoryNote } from "./LocalMemory";
+import { BrowserTwin } from "./BrowserTwin";
+import { api } from "@/state/api";
+import { watchReferencePermission } from "@/lib/browser-reference-permission";
+
+const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
+vi.mock("@/lib/browser-reference-permission", () => ({ watchReferencePermission: vi.fn() }));
+vi.mock("@/lib/local-memory", () => ({
+  memoryOwner: async () => "test-owner",
+  listMemory: async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9 }),
+  addMemory: add, removeMemory: remove,
+}));
+vi.mock("@/lib/browser-chat-files", () => ({ readMemoryText: async (file:File) => file.name }));
+
+afterEach(() => { setLocale("en"); vi.clearAllMocks(); });
+
+async function withMemory(check: (host:HTMLElement, editing:ReturnType<typeof vi.fn>)=>Promise<void>) {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const editing = vi.fn();
+  try {
+    await act(async () => root.render(createElement(LocalMemory, { expanded: true, onEditingChange: editing })));
+    await check(host,editing);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+}
+const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("button")].find(element => element.textContent === label)!;
+
+it.each([true, false])("keeps the sharing notice current in the profile form (existing: %s)", async existing => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  vi.mocked(api).mockResolvedValueOnce({
+    version: "v1", temporary: false, allowReferences: false,
+    selection: { instanceId: "example", model: "model" },
+    twin: existing ? { name: "Twin", style: "", paused: false, lessons: [] } : null,
+  });
+  try {
+    await act(async () => root.render(createElement(BrowserTwin)));
+    const update = vi.mocked(watchReferencePermission).mock.calls[0]![0];
+    await act(async () => button(host, t(existing ? "settings.aiTwin.edit" : "settings.aiTwin.create")).click());
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(t("localMemory.twinSharing"));
+    const style = host.querySelector<HTMLTextAreaElement>("textarea[name=style]")!;
+    style.value = "Keep my style";
+    await act(async () => update(true));
+    expect(host.textContent).toContain(t("localMemory.twinSharing"));
+    await act(async () => update(false));
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(t("localMemory.twinSharing"));
+    expect(host.querySelector<HTMLTextAreaElement>("textarea[name=style]")!.value).toBe("Keep my style");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it("updates the sharing disclosure without closing the editor or losing the unsaved note", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const render = (allowReferences: boolean) => act(async () => root.render(createElement(LocalMemory, { expanded: true, allowReferences })));
+  try {
+    await render(true);
+    const input = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input, "Keep this note");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await render(false);
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(t("localMemory.twinSharing"));
+    expect(host.querySelector("textarea")?.value).toBe("Keep this note");
+    await render(true);
+    expect(host.textContent).toContain(t("localMemory.twinSharing"));
+    expect(host.querySelector("textarea")).toBe(input);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it("restores an unsaved note after revalidation only within its owner and Twin profile", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const ref: {current:MemoryNote | undefined} = {current:undefined};
+  const render = async (key:string,profile:string) => act(async () => {
+    root.render(createElement(LocalMemory, {key, profile, note:ref, expanded:true}));
+  });
+  try {
+    await render("initial","one");
+    await act(async () => button(host,"Ken CEO").click());
+    await act(async () => {
+      const input=host.querySelector("textarea")!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"unsubmitted note");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await render("visible","one");
+    expect(host.querySelector("textarea")?.value).toBe("unsubmitted note");
+    expect(button(host,"Ken CEO").getAttribute("aria-pressed")).toBe("true");
+    const original = ref.current!;
+    ref.current = {...original,owner:"another-user"};
+    await render("owner","one");
+    expect(host.querySelector("textarea")?.value).toBe("");
+    expect(ref.current).toBeUndefined();
+    ref.current = original;
+    await render("profile","two");
+    expect(host.querySelector("textarea")?.value).toBe("");
+    expect(ref.current).toBeUndefined();
+    expect(add).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it("localizes labels and privacy copy, keeps Skill unchanged and offers direct paste", async () => {
+  expect(await loadLocale("fr")).toBe("fr");
+  await withMemory(async (host,editing) => {
+    expect(host.textContent).toContain("Mémoire");
+    expect(host.textContent).toContain(t("localMemory.twinSharing"));
+    expect(button(host, "+ Skill")).toBeDefined();
+    expect(button(host, "Coller du texte")).toBeUndefined();
+    expect(button(host,t("common.save"))).toBeUndefined();
+    const ken=button(host,"Ken CEO");
+    ken.focus();
+    await act(async () => ken.click());
+    expect(document.activeElement).toBe(ken);
+    expect(host.textContent).toContain(t("localMemory.sharing"));
+    const input=host.querySelector("textarea")!;
+    expect(input.getAttribute("aria-label")).toBe("Coller du texte");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Test");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    expect(editing).toHaveBeenLastCalledWith(true);
+    expect(button(host,"AI Twin").disabled).toBe(true);
+    expect(add).not.toHaveBeenCalled();
+    await act(async () => button(host,t("common.save")).click());
+    expect(add).toHaveBeenCalledWith("test-owner",expect.objectContaining({scope:"ken",text:"Test"}));
+    expect(editing).toHaveBeenLastCalledWith(false);
+    expect(t("localMemory.draft", { provider: "Test AI" })).toContain("Test AI reçoit");
+    expect(t("localMemory.delete")).not.toContain("Export each source");
+  });
+});
+
+it("focuses Cancel on destructive actions and links each preview to its disclosure", async () => {
+  await withMemory(async host=>{
+    const id=host.querySelector("[aria-expanded]")!.getAttribute("aria-controls");
+    expect(document.getElementById(id!)?.hidden).toBe(true);
+    const del=button(host,t("common.delete"));
+    del.focus();
+    await act(async ()=>del.click());
+    expect(document.activeElement).toBe(button(host,t("common.cancel")));
+    await act(async ()=>(document.activeElement as HTMLElement).click());
+    expect(remove).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button(host,t("common.delete")));
+    expect(document.getElementById(del.getAttribute("aria-describedby")!)?.textContent).toBe("sample.md");
+    await act(async ()=>del.click());
+    await act(async ()=>{document.activeElement!.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));});
+    expect(document.activeElement).toBe(del);
+    expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+it("saves valid files after an error and only retries failed files as the chosen kind", async () => {
+  await withMemory(async host=>{
+    const input=host.querySelectorAll("input")[1]!;
+    add.mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("read"));
+    Object.defineProperty(input,"files",{value:["a","b","c"].map(name=>new File([name],name+".md"))});
+    await act(async ()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("b.md");
+    await act(async ()=>button(host,t("common.tryAgain")).click());
+    expect(add.mock.calls.map(args=>args[1].name)).toEqual(["a.md","b.md","c.md","b.md"]);
+    expect(add.mock.calls.every(args=>args[1].kind==="skill")).toBe(true);
+    expect(host.querySelector("[role=alert]")).toBeNull();
+  });
+});

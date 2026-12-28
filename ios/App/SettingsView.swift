@@ -162,7 +162,7 @@ struct SettingsView: View {
 
                 if session.isMobileAccount {
                     NavigationLink { PhoneTwinChatView() } label: {
-                        Label { Text("AI Twin") } icon: {
+                        Label { Text("AI Twin") + Text(verbatim:" · ") + Text("Memory", tableName: "DeviceMemory") } icon: {
                             SettingsIcon(symbol: "sparkles", color: .teal)
                         }
                     }

@@ -27,6 +27,8 @@ import type { RequestAuth } from "../request-auth.ts";
 import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
+import { allowedMemory } from "../../shared/account-memory.ts";
+
 class TwinReviewDeclined extends Error {}
 
 const providerFields = { key: z.uuid(), useProvider: z.literal(true) };
@@ -34,6 +36,9 @@ const previewInput = twinVersionInput.extend({
   question: z.string().trim().min(1).max(AI_TWIN_QUESTION_MAX),
   ...providerFields,
   useMemory: z.literal(true).optional(),
+  localMemory: z.array(z.strictObject({
+    name:z.string().max(180), scope:z.literal("twin"), kind:z.enum(["document","skill","text"]), text:z.string().max(4800),
+  })).min(1).max(5).optional(),
   zaloEvidence: z.strictObject({ citation: z.string().trim().min(1).max(180), quote: z.string().trim().min(1).max(1000) }).optional(),
   zaloRecipe: z.enum(ZALO_RECIPES).optional(),
   zaloSource: z.strictObject({ source: z.string().trim().min(1).max(120), line: z.int().min(1).max(5_000) }).optional(),
@@ -204,7 +209,8 @@ export function createAiTwinRoutes(deps: {
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) {
         return json(res, 415, { error: "unsupported_media_type" });
       }
-      const body = await readBody(req, (path === AI_TWIN_LESSONS_PATH && method === "POST") || path === TWIN_ROUTINES_PATH ? 24_576 : 8_192);
+      const largeBody = (path === AI_TWIN_LESSONS_PATH && method === "POST") || path === TWIN_ROUTINES_PATH || path === AI_TWIN_PREVIEW_PATH;
+      const body = await readBody(req, largeBody ? 24_576 : 8_192);
       if (!authorized()) return json(res, 404, { error: "not_found" });
       if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
       if (path === TWIN_ROUTINE_QUESTION) {
@@ -292,6 +298,11 @@ export function createAiTwinRoutes(deps: {
 
         const input = (isLookup ? semanticInput : previewInput).safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
+        const desktopSource = owner && auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice;
+        const references = "localMemory" in input.data ? input.data.localMemory : undefined;
+        if (references && (!desktopSource || input.data.zaloSource)) return json(res, 403, { error: "source_unavailable" });
+        const localMemory = allowedMemory(references, "twin");
+        if (references && !localMemory.length) return json(res, 400, { error: "invalid_twin" });
         await review(input.data);
         assertLive();
         const { id, revision, question, key } = input.data;
@@ -300,7 +311,6 @@ export function createAiTwinRoutes(deps: {
         if (!twin || twin.paused || id !== twin.id || revision !== twin.revision) throw new TwinConflict();
         const { zaloRecipe: recipeId, zaloSource, zaloEvidence } = input.data;
         if (Boolean(recipeId || zaloEvidence) !== Boolean(zaloSource) || (zaloEvidence && (recipeId || ("useMemory" in input.data && input.data.useMemory)))) return json(res, 400, { error: "invalid_zalo_source" });
-        const desktopSource = owner && auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice;
         if (zaloEvidence && !desktopSource) return json(res, 403, { error: "source_unavailable" });
         const recipe = recipeId && desktopSource ? deps.zaloRecipe?.(recipeId) : undefined;
         if (recipeId && !recipe) return json(res, 403, { error: "recipe_unavailable" });
@@ -362,7 +372,7 @@ export function createAiTwinRoutes(deps: {
             assertCurrent();
             if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) throw new TwinConflict();
           };
-          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence }, assertDraftCurrent);
+          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence, ...(localMemory.length && {localMemory}) }, assertDraftCurrent);
           assertDraftCurrent();
           return json(res, 200, { draft, ...(lesson ? { lesson: visibleLesson(lesson), match: exactMatch ? "exact" : "semantic" } : {}) });
         } catch (error) {

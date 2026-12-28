@@ -26,7 +26,7 @@ public struct PhoneTwinImportDraft: Codable {
 }
 
 public final class PhoneTwinChat {
-    private var db: OpaquePointer?
+    var db: OpaquePointer?
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     public static let pageSize = 30
 
@@ -49,7 +49,7 @@ public final class PhoneTwinChat {
                 "CREATE INDEX IF NOT EXISTS chat_questions ON chat(question) WHERE question IS NOT NULL",
                 "CREATE INDEX IF NOT EXISTS chat_parent ON chat(parent) WHERE parent IS NOT NULL",
                 "CREATE TRIGGER IF NOT EXISTS withdraw_source AFTER DELETE ON chat BEGIN UPDATE chat SET question=NULL,answer=NULL,approved=0 WHERE parent=OLD.id; END",
-            ] {
+            ] + Self.memoryTables {
                 guard sqlite3_exec(db, command, nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
             }
         } catch {
@@ -60,21 +60,21 @@ public final class PhoneTwinChat {
     }
     deinit { sqlite3_close(db) }
 
-    private func statement<T>(_ sql: String, _ work: (OpaquePointer) throws -> T) throws -> T {
+    func statement<T>(_ sql: String, _ work: (OpaquePointer) throws -> T) throws -> T {
         var raw: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &raw, nil) == SQLITE_OK, let raw else { throw ChatError.storage }
         defer { sqlite3_finalize(raw) }
         return try work(raw)
     }
-    private func bind(_ value: String?, to statement: OpaquePointer, at index: Int32) throws {
+    func bind(_ value: String?, to statement: OpaquePointer, at index: Int32) throws {
         if let value {
             guard sqlite3_bind_text(statement, index, value, -1, transient) == SQLITE_OK else { throw ChatError.storage }
         } else if sqlite3_bind_null(statement, index) != SQLITE_OK { throw ChatError.storage }
     }
-    private func text(_ statement: OpaquePointer, _ index: Int32) -> String? {
+    func text(_ statement: OpaquePointer, _ index: Int32) -> String? {
         sqlite3_column_text(statement, index).map { String(cString: $0) }
     }
-    private func step(_ statement: OpaquePointer) throws -> Bool {
+    func step(_ statement: OpaquePointer) throws -> Bool {
         switch sqlite3_step(statement) {
         case SQLITE_ROW: return true
         case SQLITE_DONE: return false
@@ -198,7 +198,7 @@ public final class PhoneTwinChat {
     }
 
     public func deleteTwin() throws {
-        let sql = "BEGIN IMMEDIATE; DELETE FROM import_lessons; DELETE FROM import_draft; DELETE FROM chat; DELETE FROM draft; DELETE FROM twin_profile; COMMIT;"
+        let sql = "BEGIN IMMEDIATE; DELETE FROM import_lessons; DELETE FROM import_draft; DELETE FROM chat; DELETE FROM draft; DELETE FROM twin_profile; DELETE FROM device_sources WHERE scope='twin'; COMMIT;"
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
             sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
             throw ChatError.storage

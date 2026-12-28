@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">निजी</string>
+    <string name="device_memory_text">टेक्स्ट पेस्ट करें</string>
+    <string name="device_memory_save">सहेजें</string>
+    <string name="device_memory_delete">हटाएँ</string>
+    <string name="device_memory_more">और दिखाएँ</string>
+    <string name="device_memory_export">निर्यात करें</string>
+    <string name="device_memory_notice">डेटा इसी डिवाइस पर सहेजा जाता है। AI Twin यहीं खोजता है। आपके सवाल पूछने पर Ken और निजी चैट के बॉट को संबंधित अंश मिलते हैं। डिवाइस बदलने के लिए हर स्रोत निर्यात करें और नए डिवाइस पर उसी अनुभाग में आयात करें। फ़ाइल पाने वाला कोई भी व्यक्ति इसे पढ़ सकता है। TXT, MD, DOCX, .sbmemory.json · प्रति स्रोत 512 KiB टेक्स्ट।</string>
+    <string name="device_memory_error">सहेजा नहीं जा सका। फ़ॉर्मैट, आकार, डुप्लिकेट और आयात का स्थान जाँचें।</string>
+    <string name="device_online_draft">ऑनलाइन AI से ड्राफ़्ट बनाएँ</string>
+    <string name="device_draft_notice">भेजने से पहले जाँचें। सिर्फ़ नीचे का सवाल, स्रोतों के नाम और दिखाए गए अंश StartupBot के ज़रिए डिफ़ॉल्ट AI मॉडल को भेजे जाते हैं। इसमें आपका AI बैलेंस खर्च होगा। ड्राफ़्ट चैट इतिहास में नहीं सहेजा जाता।</string>
+    <string name="device_draft_question">उदाहरण सवाल</string>
+    <string name="device_draft_review">अंश जाँचें</string>
+    <string name="device_draft_send">एक बार भेजें और ड्राफ़्ट बनाएँ</string>
+    <string name="device_draft_error">संबंधित स्रोत, AI से साझा करने की अनुमति, कनेक्शन और बैलेंस जाँचें। अनुरोध भेजा गया है तो बैलेंस खर्च हो सकता है।</string>
+    <string name="device_memory_sharing">Ken अपने और निजी, दोनों तरह के स्रोतों का उपयोग करता है। दूसरे बॉट सिर्फ़ निजी स्रोतों का उपयोग करते हैं। निजी चैट में हर बार स्रोतों के नाम, नोट और Skills AI को भेजे जा सकते हैं, भले ही वे सवाल से मेल न खाएँ। उपयोग रोकने के लिए स्रोत हटाएँ।</string>
+    <string name="device_memory_deletion">इससे डिवाइस पर Twin की सभी फ़ाइलें, नोट और Skills भी हट जाएँगे। पहले हर स्रोत निर्यात कर लें। Ken और निजी स्रोत बने रहेंगे।</string>
+</resources>

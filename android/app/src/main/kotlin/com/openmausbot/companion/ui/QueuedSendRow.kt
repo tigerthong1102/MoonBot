@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -29,10 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.QueuedSend
+import java.text.NumberFormat
 
 @Composable
 fun QueuedSendRow(
     send: QueuedSend,
+    queueSize: Int,
     onSteer: (() -> Unit)?,
     steering: Boolean,
     onEdit: () -> Unit,
@@ -77,8 +80,10 @@ fun QueuedSendRow(
                         modifier = Modifier.size(13.dp),
                     )
                 }
+                val action = stringResource(if (steering) R.string.ui_steering else R.string.ui_steer)
+                val count = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(queueSize)
                 Text(
-                    text = if (steering) stringResource(R.string.ui_steering) else stringResource(R.string.ui_steer),
+                    text = if (queueSize > 1) "$action ($count)" else action,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                 )

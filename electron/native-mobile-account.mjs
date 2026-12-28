@@ -523,9 +523,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         "invalid",
         "removed",
       ];
-      return {
-        error: lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable",
-      };
+      const error = lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable";
+      if (op === "login" && direct && device?.poll && error === "unavailable") return {step:"pending"};
+      return { error };
     } finally {
       if (!independent) busy = false;
     }

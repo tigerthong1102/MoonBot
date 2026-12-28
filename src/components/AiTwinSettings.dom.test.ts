@@ -164,6 +164,8 @@ it("shows a failed deletion inside the confirmation and allows another attempt",
   const profile = await mount();
   await act(async () => button(profile, "Delete AI Twin").click());
   const dialog = document.querySelector('[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain("Export each source first");
+  expect(dialog.textContent).toContain("Ken and personal sources are kept");
   apiMock.mockRejectedValueOnce(new ApiError("temporary", 503));
   await act(async () => button(dialog, "Delete AI Twin").click());
   expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("Couldn’t save your changes. Try again.");

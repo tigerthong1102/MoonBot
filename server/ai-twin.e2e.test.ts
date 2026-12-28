@@ -177,13 +177,21 @@ it("only makes a consented, tool-free text preview through the selected provider
       expect(recorded()).toContain("Đối soát theo chu kỳ 17 ngày.");
       expect(recorded()).toContain("Quy trình mẫu · trang 2");
 
-      const response = await preview(input);
+      const skill = {scope:"twin",kind:"skill",name:"SKILL.md",text:"Prefer a clear greeting."};
+      expect((await preview({...input,localMemory:[{...skill,scope:"personal"}]})).status).toBe(400);
+      const long = {...skill, name:"資料".repeat(70)+".md", text:"Xin chào...".repeat(400)};
+      const full = {...input, question:"你好".repeat(500), localMemory:[long]};
+      expect((await preview({...full,localMemory:[{...long,text:long.text+"x"}]})).status).toBe(400);
+      expect((await preview(full)).status).toBe(200);
+      const response = await preview({...input,localMemory:[skill]});
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(await response.json()).toEqual({ draft: sample });
       expect(recorded()).toContain("Viết lịch sự, ngắn gọn.");
       expect(recorded().match(/PROBE_TWIN/g)).toHaveLength(1);
       const archived = readFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "profile.json"), "utf8");
+      expect(recorded()).toContain(skill.text);
+      expect(archived).not.toContain(skill.text);
       expect(archived).not.toContain("PROBE_TWIN");
       expect(archived).not.toContain(sample);
 

@@ -24,6 +24,7 @@ public struct QueuedSend: Decodable, Identifiable, Hashable, Sendable {
 
 public struct CompanionState: Sendable {
     public var bots: [Bot] = []
+    public private(set) var planOnly = false
     public var rooms: [Room] = []
     public var messages: [String: [Message]] = [:]
     public var hasMore: [String: Bool] = [:]
@@ -31,6 +32,7 @@ public struct CompanionState: Sendable {
     public var activeLeafIds: [String: String] = [:]
     public var cursor: String?
     public var notifications: [NotificationFrame] = []
+    public private(set) var liveTurns: [String: String] = [:]
     public var streaming: [String: String] = [:]
     public var reasoning: [String: String] = [:]
     public var screens: [String: ScreenFrame] = [:]
@@ -234,6 +236,7 @@ public struct CompanionState: Sendable {
     }
 
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {
+        planOnly = fleet.planOnly
         bots = fleet.bots
         rooms = fleet.groups
         messages.removeAll()
@@ -488,7 +491,13 @@ public struct CompanionState: Sendable {
         if let turn = event.mobileTurnId,
            bot(forThread: event.threadId)?.tasks?.first(where: { $0.threadId == event.threadId })?.mobileTurnId != turn { return }
         switch event.type {
+        case "turn.started":
+            if let previous = liveTurns[event.threadId], let next = event.turnId, previous != next {
+                clearStream(event.threadId)
+            }
+            liveTurns[event.threadId] = event.turnId
         case "content.delta":
+            if let current = liveTurns[event.threadId], let turn = event.turnId, current != turn { return }
             guard let delta = event.delta, !delta.isEmpty else { return }
             switch event.streamKind {
             case "assistant_text":
@@ -499,6 +508,8 @@ public struct CompanionState: Sendable {
                 break
             }
         case "turn.completed", "turn.failed", "turn.aborted":
+            if let current = liveTurns[event.threadId], let turn = event.turnId, current != turn { return }
+            liveTurns.removeValue(forKey: event.threadId)
             clearStream(event.threadId)
         default:
             break
@@ -583,6 +594,7 @@ public struct CompanionState: Sendable {
 extension CompanionState {
     public mutating func resetCursor(_ cursor: String, replayMobileText: Bool = false) {
         self.cursor = cursor
+        liveTurns.removeAll()
         if replayMobileText { streaming.removeAll() }
     }
 

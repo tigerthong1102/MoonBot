@@ -41,7 +41,7 @@ import com.openmausbot.companion.core.PhoneTwinOwner
 import com.openmausbot.companion.core.PhoneTwinScope
 
 @Composable
-internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> PhoneTwinScope?, onBack: () -> Unit) {
+internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> PhoneTwinScope?, session: com.openmausbot.companion.core.Session? = null, onBack: () -> Unit) {
     if (scope == null) {
         BackHandler(onBack = onBack)
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -51,11 +51,11 @@ internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> Pho
         }
         return
     }
-    key(scope) { ScopedPhoneTwinChatScreen(scope, currentScope, onBack) }
+    key(scope) { ScopedPhoneTwinChatScreen(scope, currentScope, session, onBack) }
 }
 
 @Composable
-private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () -> PhoneTwinScope?, onBack: () -> Unit) {
+private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () -> PhoneTwinScope?, session: com.openmausbot.companion.core.Session?, onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.LocalTwin) }
     BackHandler(onBack = onBack)
     val window = LocalActivity.current?.window
@@ -85,6 +85,8 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
     var legacyData by remember { mutableStateOf(false) }
     fun isCurrent() = alive && currentScope() == scope
     fun access() = isCurrent() && unlocked && chat != null
+    var memoryRevision by remember { mutableStateOf(0) }
+    val memoryPicker=rememberMemoryPicker { isCurrent() }
     DisposableEffect(scope) {
         onDispose { alive = false }
     }
@@ -118,6 +120,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
             page = PhoneTwinChat.Page(emptyList(), false)
             cursors = emptyList()
             draft = ""
+            memoryPicker.first.draftState.value = ""
             replyTo = null
             prompt = null
         }
@@ -193,19 +196,23 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                 Column {
                     PhoneTwinProfile(store, pendingExport, {
                         if (access() && chat === store) { exportRequested = true; exportDocument.launch("startupbot-twin.json") }
-                    }, { pendingExport = null }, { load(cursors) }, { access() && chat === store }) {
+                    }, { pendingExport = null }, { load(cursors) }, { access() && chat === store }, deleted = {
+                        memoryPicker.first.draftState.value = ""
                         chat = null; store.close(); unlocked = false; draft = ""; prompt = null; replyTo = null; cursors = emptyList()
                         page = PhoneTwinChat.Page(emptyList(), false); pendingExport = null; pendingFile = null
-                    }
+                    }, memoryEditing = memoryPicker.first.draftState.value.isNotEmpty())
                     if (paused) Text(stringResource(R.string.twin_profile_paused))
                 }
+            } }
+            item { chat?.let { store ->
+                DeviceMemoryPanel(store,memoryPicker,paused,session,scope,memoryRevision,{access() && chat===store}) { memoryRevision++; load(cursors) }
             } }
             item { chat?.let { store -> PhoneTwinImport(store, pendingFile, {
                 if (access() && chat === store) {
                     importRequested = true
                     document.launch(arrayOf("text/*", "text/markdown", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"))
                 }
-            }, { pendingFile = null }, { load(cursors) }, { access() && chat === store }, paused) } }
+            }, { pendingFile = null }, { load(cursors) }, { access() && chat === store }, paused, memoryEditing = memoryPicker.first.draftState.value.isNotEmpty()) } }
             item {
                 if (page.hasOlder) TextButton(onClick = { page.entries.firstOrNull()?.let { load(cursors + it.id) } }) {
                     Text(stringResource(R.string.phone_twin_older))
@@ -229,6 +236,10 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     } else entry.recalled?.let { answer ->
                         Text(stringResource(R.string.ai_twin_title))
                         Text(answer)
+                    }
+                    if (!paused && entry.id==page.entries.lastOrNull()?.id && !entry.candidate && entry.recalled==null && entry.prompt==null) {
+                        val rows = remember(page.entries,entry.id,chat,memoryRevision) { runCatching { chat?.memory?.recall("twin",entry.text) }.getOrNull().orEmpty() }
+                        for (row in rows) { Text(row.name); Text(row.text) }
                     }
                     TextButton(onClick = { if (update { it.remove(entry.id) } && replyTo == entry.id) setDraft(draft, null, null) }) { Text(stringResource(R.string.phone_twin_delete)) }
                 }

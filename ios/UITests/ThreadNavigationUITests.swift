@@ -38,6 +38,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].exists)
         recordScreenshot("Quick switch in the Bots header", in: app)
         shortcut.tap()
+        XCTAssertTrue(app.buttons["review-shelf"].waitForExistence(timeout: 5))
         if app.buttons["switch.more"].waitForExistence(timeout: 2) { app.buttons["switch.more"].tap() }
         let favorite = app.buttons["switch.star.preview-icloud"]
         XCTAssertTrue(favorite.waitForExistence(timeout: 5))
@@ -163,6 +164,33 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() {
+        let app = launchPreview()
+        let threads = app.buttons["threads-toggle.preview-pepper"]
+        threads.tap()
+        let open = app.buttons["open-roster-search"]
+        open.tap()
+        let search = app.textFields["roster-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("iCloud")
+        XCTAssertTrue(app.buttons["thread.preview-icloud"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(threads.value as? String, "Expanded, 3 threads")
+        open.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Email")
+        XCTAssertEqual(search.value as? String, "Email")
+        XCTAssertTrue(app.buttons["thread.preview-gmail"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["thread.preview-icloud"].exists)
+    }
+
+    @MainActor
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
@@ -177,8 +205,14 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-gmail"].exists)
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
 
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "iCloud")
         app.buttons["Cancel"].tap()
-        app.buttons["open-roster-search"].tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        let reopen = app.buttons["open-roster-search"]
+        XCTAssertTrue(reopen.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reopen.tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
@@ -446,6 +480,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(welcome.waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Ken"].exists)
         XCTAssertTrue(app.staticTexts["Build your team of AI Agents"].exists)
+        XCTAssertFalse(app.buttons["review-shelf"].exists)
         XCTAssertFalse(app.staticTexts["StartupBot"].exists)
         XCTAssertFalse(app.buttons["home-thread.fixture-chief"].exists)
         let input = app.textFields["home-chat-input"]
@@ -529,45 +564,27 @@ final class ThreadNavigationUITests: XCTestCase {
             XCTAssertTrue(avatar.waitForExistence(timeout: 6))
             XCTAssertTrue(tab.isHittable)
         }
-        func signature() throws -> [UInt8] {
-            let raw = try XCTUnwrap(tab.screenshot().image.cgImage)
-            let w = CGFloat(raw.width), h = CGFloat(raw.height), size = min(w * 0.55, h * 0.5)
-            let box = CGRect(x: (w - size) / 2, y: h * 0.08, width: size, height: size).integral
-            let image = try XCTUnwrap(raw.cropping(to: box))
-            var bytes = [UInt8](repeating: 0, count: 24 * 24 * 4)
-            try bytes.withUnsafeMutableBytes { storage in
-                let ctx = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 24, height: 24,
-                    bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                ctx.interpolationQuality = .high
-                ctx.draw(image, in: CGRect(x: 0, y: 0, width: 24, height: 24))
-            }
-            return bytes.enumerated().compactMap { i, component in i % 4 == 3 ? nil : component }
-        }
-        func distance(_ a: [UInt8], _ b: [UInt8]) -> Double {
-            return Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
-        }
         select("cat")
         let catImage = tab.screenshot().pngRepresentation
-        let cat = try signature()
+        let cat = try tabSignature(tab)
         select("dog")
         let dogImage = tab.screenshot().pngRepresentation
         XCTAssertNotEqual(catImage, dogImage, "The actual native AI Agents tab image must update")
-        let dog = try signature()
-        let different = distance(cat, dog)
+        let dog = try tabSignature(tab)
+        let different = iconDistance(cat, dog)
         XCTAssertGreaterThan(different, 4, "Two chosen mascots should be visibly distinct on the actual AI Agents tab: " + String(different))
         app.terminate(); app.launch()
         XCTAssertTrue(avatar.waitForExistence(timeout: 8))
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        var repeated = try signature()
-        if distance(repeated, dog) >= different * 0.5 {
+        var repeated = try tabSignature(tab)
+        if iconDistance(repeated, dog) >= different * 0.5 {
             let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                if let next = try? signature() { repeated = next }
-                return distance(repeated, dog) < different * 0.5
+                if let next = try? tabSignature(tab) { repeated = next }
+                return iconDistance(repeated, dog) < different * 0.5
             }, object: nil)
             _ = XCTWaiter.wait(for: [loaded], timeout: 5)
         }
-        let toDog = distance(dog, repeated), toCat = distance(cat, repeated)
+        let toDog = iconDistance(dog, repeated), toCat = iconDistance(cat, repeated)
         print("DECODED_TAB_MASCOT cat_dog=\(different), relaunch_dog=\(toDog), relaunch_cat=\(toCat)")
         XCTAssertLessThan(toDog, toCat * 0.5)
         XCTAssertLessThan(toDog, min(15, different * 0.5))
@@ -724,7 +741,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
+    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         if app.state != .notRunning {
@@ -739,6 +756,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if queue { app.launchArguments.append("-queue-preview") }
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if quietHome { app.launchArguments.append("-quiet-home-preview") }
         if emptyHome { app.launchArguments.append("-empty-home-preview") }
@@ -758,6 +776,20 @@ final class ThreadNavigationUITests: XCTestCase {
         }
         return app
     }
+
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testOneSteerActionForTwoQueuedMessages() {
+        let app = launchPreview(queue: true)
+        openGmail(in: app)
+        let action = app.buttons["steer-queue"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.label.contains("Steer"))
+        XCTAssertTrue(action.label.contains("2"))
+        XCTAssertEqual(app.buttons.matching(identifier: "steer-queue").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "Delete this queued message").count, 2)
+    }
+    #endif
 
     @MainActor
     private func openGmail(in app: XCUIApplication) {
@@ -786,10 +818,10 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     private func assertThread(_ title: String, in app: XCUIApplication) {
-        let header = app.buttons["thread-switcher"]
-        let expected = NSPredicate(format: "label == %@", "Switch thread: \(title)")
-        let appeared = XCTNSPredicateExpectation(predicate: expected, object: header)
-        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 15), .completed)
+        let expected = "Switch thread: \(title)"
+        let header = app.buttons.matching(identifier: "thread-switcher")
+            .matching(NSPredicate(format: "label == %@", expected)).element
+        XCTAssertTrue(header.waitForExistence(timeout: 15), "Missing thread header \(expected)")
     }
 
     @MainActor
@@ -799,4 +831,24 @@ final class ThreadNavigationUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+@MainActor
+func tabSignature(_ tab: XCUIElement) throws -> [UInt8] {
+    let raw = try XCTUnwrap(tab.screenshot().image.cgImage)
+    let w = CGFloat(raw.width), h = CGFloat(raw.height), size = min(w * 0.55, h * 0.5)
+    let box = CGRect(x: (w - size) / 2, y: h * 0.08, width: size, height: size).integral
+    let image = try XCTUnwrap(raw.cropping(to: box))
+    var bytes = [UInt8](repeating: 0, count: 24 * 24 * 4)
+    try bytes.withUnsafeMutableBytes { storage in
+        let ctx = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 24, height: 24,
+            bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: 24, height: 24))
+    }
+    return bytes.enumerated().compactMap { i, component in i % 4 == 3 ? nil : component }
+}
+func iconDistance(_ a: [UInt8], _ b: [UInt8]) -> Double {
+    return Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
 }

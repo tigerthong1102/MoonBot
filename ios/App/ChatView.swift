@@ -40,6 +40,7 @@ struct ChatView: View {
     @State private var confirmedRequest: SendApproval?
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
+    @State private var oversizedPaste = false
     @State private var excludedDraft: String?
 
     private func restoreDraft(_ request: DraftRequest) async {
@@ -92,9 +93,15 @@ struct ChatView: View {
         try? request.store?.clear(request.thread, scope: scope)
     }
 
-    private func replaceComposerText(_ text: String) {
+    @discardableResult
+    private func replaceComposerText(_ text: String) -> Bool {
+        guard draftRequest.store == nil || LocalChatDrafts.accepts(text) else {
+            oversizedPaste = true
+            return false
+        }
         draft = text
         persistDraft(text)
+        return true
     }
 
     private func persistDraft(_ text: String) {
@@ -156,7 +163,6 @@ struct ChatView: View {
     @State private var fileDownloadRequestID: UUID?
     @State private var threadOpenTask: Task<Void, Never>?
     @State private var acceptsNextHardwareLineBreak = false
-    private var steerSettled: Bool { queuedSends.isEmpty || !current.busy }
 
     @State private var steering = false
     @FocusState private var composerFocused: Bool
@@ -184,8 +190,8 @@ struct ChatView: View {
               request.store == nil || (verifiedDraft == request && draftScope != nil && !draftUnavailable),
               let incoming = launch.payload.take() else { return }
         let merged = HomeChatLaunch.combinedDraft(existing: draft, incoming: incoming)
+        guard replaceComposerText(merged.text) else { return }
         launch.payload.stage(merged.text)
-        replaceComposerText(merged.text)
         if merged.send, !launch.reviewOnly, !draftUnavailable, canSend { submit() }
     }
 
@@ -506,9 +512,6 @@ struct ChatView: View {
 
     private var conversation: some View {
         threadContent
-        .onChange(of: steerSettled) { _, settled in
-            if settled { steering = false }
-        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
             if phase == .background { accountRequest = nil; confirmedRequest = nil; permissionRequest = nil; personalApproval = nil; textImport = nil }
@@ -578,8 +581,13 @@ struct ChatView: View {
                 textImport = nil
             }
         }
+        .alert(Text("Size limit", tableName: "BotMemoryUsage"), isPresented: $oversizedPaste) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Shorten your question or remove an attachment.")
+        }
         .sheet(item: $shareFile) { file in
-            ActivityShareSheet(items: [file.url])
+            ActivityShareSheet(file: file)
         }
         .photosPicker(
             isPresented: $showingPhotoPicker,
@@ -872,11 +880,13 @@ struct ChatView: View {
                 }
             }
         })
-        if current.busy, case let .bot(bot) = current {
+        if current.busy, case let .bot(bot) = current,
+           session.isMobileAccount || session.state.liveTurns[bot.threadId] != nil || queuedSends.isEmpty {
+            let observed = session.state.liveTurns[bot.threadId]
             out.append(PlusAction(
                 id: "stop", systemImage: "stop.fill", title: "Interrupt",
                 subtitle: "Stop the current turn", destructive: true
-            ) { Task { await session.interrupt(bot: bot) } })
+            ) { Task { await session.interrupt(bot: bot, observedTurn: observed) } })
         }
         return session.isMobileAccount ? out.filter { $0.id != "photos" } : out
     }
@@ -924,6 +934,8 @@ struct ChatView: View {
                                         request == draftRequest && scope == draftScope &&
                                         (request.store == nil || verifiedDraft == request)
                                     },
+                                    byteLimit: request.store == nil ? nil : LocalChatDrafts.maxBytes,
+                                    onOverflow: { oversizedPaste = true },
                                     save: { value in
                                         persistDraft(value)
                                         typedCommandQuery = value.hasPrefix("/") && !CommandSkillHUDView.matching(commandOptions, text: value).isEmpty ? value : nil
@@ -933,6 +945,7 @@ struct ChatView: View {
 
     static func composerBinding(text: Binding<String>, lineBreak: Binding<Bool>,
                                 isCurrent: @escaping () -> Bool,
+                                byteLimit: Int? = nil, onOverflow: @escaping () -> Void = {},
                                 save: @escaping (String) -> Void, submit: @escaping () -> Void) -> Binding<String> {
         Binding(get: { text.wrappedValue }, set: { proposed in
             guard isCurrent() else { return }
@@ -940,6 +953,10 @@ struct ChatView: View {
                 lineBreak.wrappedValue = false
             } else if ComposerKeyboard.shouldSubmit(previousText: text.wrappedValue, proposedText: proposed) {
                 submit()
+                return
+            }
+            if !LocalChatDrafts.accepts(proposed, limit: byteLimit), proposed.utf8.count >= text.wrappedValue.utf8.count {
+                onOverflow()
                 return
             }
             text.wrappedValue = proposed
@@ -960,16 +977,17 @@ struct ChatView: View {
         return session.steeringInstanceIds.contains(bot.modelSelection.instanceId)
     }
 
-    private var injectNow: (() -> Void)? {
-        guard case let .bot(bot) = current else { return nil }
+    private func steer(_ send: QueuedSend) -> (() -> Void)? {
+        guard case let .bot(bot) = current, engineCanSteer, current.busy, !session.isMobileAccount else { return nil }
+        let revision = session.clientRevision
         return {
+            guard !steering else { return }
             Haptics.impact(.medium)
             dictation.stop()
             steering = true
             Task {
-                await session.interrupt(bot: bot)
-                try? await Task.sleep(for: .seconds(20))
-                steering = false
+                defer { steering = false }
+                await session.steerQueued(send, bot: bot, revision: revision)
             }
         }
     }
@@ -1542,7 +1560,8 @@ struct ChatView: View {
                     Text(preparingAttachments ? "Preparing attachments…" : "Sending…")
                         .font(CompanionType.detail.weight(.medium))
                     if sendingMessage, session.isMobileAccount, current.busy, case let .bot(bot) = current {
-                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot) } }
+                        let observed = session.state.liveTurns[bot.threadId]
+                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot, observedTurn: observed) } }
                             .accessibilityIdentifier("mobile-stop-turn")
                     }
                 }
@@ -1646,11 +1665,12 @@ struct ChatView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
+            if let first = queuedSends.first, let action = steer(first) {
+                SteerQueueButton(count: queuedSends.count, isSteering: steering, onSteer: action)
+            }
             ForEach(queuedSends) { send in
                 QueuedSendRow(
                     send: send,
-                    onSteer: injectNow,
-                    isSteering: steering,
                     onCancel: { Task { await session.cancelQueued(send, in: current) } }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -1940,7 +1960,7 @@ struct MessageRow: View {
                     useDraftText?(text)
                 } : nil
                 NativeDraftBlockCard(block: block, canEdit: canEdit, useText: guardedInsert) { text in
-                    try await session.saveDraftBlock(threadId: chat.threadId, messageId: message.id, botId: block.botId, text: text, scope: scope)
+                    try await session.saveDraftBlock(threadId: chat.threadId, messageId: message.id, botId: block.botId, text: text, scope: scope, baseEditedAt: block.editedAt)
                 }
                 .id(session.draftBlockEditorIdentity)
             } else if message.role == .user, (message.text ?? "").isEmpty,
@@ -1999,9 +2019,10 @@ struct MessageRow: View {
     }
 }
 
-private struct ShareFile: Identifiable {
+private final class ShareFile: Identifiable, Sendable {
     let url: URL
-    var id: String { url.path }
+    init(url: URL) { self.url = url }
+    deinit { ChatExportFiles.remove(url) }
 }
 
 struct SelectableText: Identifiable {
@@ -2010,10 +2031,12 @@ struct SelectableText: Identifiable {
 }
 
 private struct ActivityShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
+    let file: ShareFile
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { [file] _, _, _, _ in ChatExportFiles.remove(file.url) }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

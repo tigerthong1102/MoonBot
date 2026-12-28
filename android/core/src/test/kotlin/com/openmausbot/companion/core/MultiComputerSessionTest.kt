@@ -801,6 +801,28 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun accountGatewayCannotBeEditedAsAPairedComputer() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "mobile", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val store = RegistryStore(ConnectionRegistry(listOf(mobile, air), mobile.id))
+        val session = Session(backgroundScope, store,
+            Tokens(mapOf(mobile.id to "sb_mobile_old", air.id to "air-token")),
+            InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        assertEquals(mobile, session.connection.value)
+        assertFalse(session.updateAddress("192.168.1.42"))
+        assertFalse(session.updateAddressAndAwait("https://other.example.invalid"))
+        assertFalse(session.updateAddressAndAwait("https://mobile.example.invalid:9443"))
+        assertTrue(session.updateAddressAndAwait(requireNotNull(mobile.baseUrl).toString()))
+        runCurrent()
+        assertEquals(mobile, store.registry.activeConnection)
+        assertEquals(mobile, session.connection.value)
+    }
+
+    @Test
     fun activeLogoutFinishesWhenItsStoredCredentialIsAlreadyMissing() = runTest {
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "missing-active", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",

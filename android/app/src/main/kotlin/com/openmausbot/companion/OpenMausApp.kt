@@ -75,6 +75,16 @@ class OpenMausApp : Application() {
         session = Session(
             scope = appScope,
             connectionStore = DataStoreConnectionStore(this),
+            deviceReferences = { owner,chief,question ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val file=owner.database(noBackupFilesDir)
+                        if (!file.exists()) emptyList() else com.openmausbot.companion.storage.PhoneTwinChat(file).use {
+                            it.memory.recall(if (chief) "ken" else "personal",question)
+                        }
+                    }.getOrDefault(emptyList())
+                }
+            },
             tokenStore = KeystoreTokenStore(this),
             mobileSharing = com.openmausbot.companion.core.MobileChatSharing(
                 read = { sharing.getString(it, null) },

@@ -56,6 +56,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
     val session = environment.session
     val scope = rememberCoroutineScope()
     val state by session.state.collectAsState()
+    val connection by session.connection.collectAsState()
 
     val bot = remember(state, botId) { state.bot(botId) }
     if (bot == null) {
@@ -63,6 +64,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
         return
     }
 
+    val canOpen = connection?.canAdministerComputer == true && ComputerPolicy.showsCloudDesktop(bot)
     DisposableEffect(botId) {
         val watch = ScreenWatch(
             start = session::watchScreen,
@@ -72,7 +74,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
         onDispose { watch.release() }
     }
 
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by remember(botId, connection?.id, canOpen) { mutableStateOf(false) }
     var opening by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
 
@@ -137,7 +139,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
             )
         }
 
-        if (ComputerPolicy.showsCloudDesktop(bot)) {
+        if (canOpen) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -180,7 +182,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
         }
     }
 
-    if (confirming) {
+    if (confirming && canOpen) {
         MobileFormDialog(
             close = { confirming = false },
             title = stringResource(R.string.ui_desktop_title),

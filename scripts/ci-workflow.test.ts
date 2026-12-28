@@ -115,12 +115,12 @@ describe("CI concurrency", () => {
     expect(interpolate(workflow.jobs.vitest["runs-on"], { github: { event_name: "pull_request" }, matrix: { os: "ubuntu-latest" } })).toBe("ubuntu-24.04");
   });
 
-  it("routes macOS matrix jobs to Intel even when a PR falls back to the full matrix", () => {
+  it("routes macOS matrix jobs to Apple Silicon even when a PR falls back to the full matrix", () => {
     for (const job of [workflow.jobs.vitest, workflow.jobs["browser-identity"], workflow.jobs["browser-driver"]]) {
       for (const event_name of ["pull_request", "merge_group", "schedule", "workflow_dispatch"]) {
         const runner = (os: string) => interpolate(job["runs-on"], { github: { event_name }, matrix: { os } });
-        const intel = event_name === "pull_request" || event_name === "merge_group";
-        expect(runner("macos-latest")).toBe(intel ? "macos-26-intel" : "macos-latest");
+        const review = event_name === "pull_request" || event_name === "merge_group";
+        expect(runner("macos-latest")).toBe(review ? "macos-26" : "macos-latest");
         expect(runner("windows-latest")).toBe("windows-latest");
         expect(runner("ubuntu-latest")).toBe(job === workflow.jobs.vitest ? "ubuntu-24.04" : "ubuntu-latest");
       }
@@ -166,7 +166,7 @@ describe("CI concurrency", () => {
       .filter(([, job]) => String(job["runs-on"]).startsWith("macos-") || JSON.stringify(job.strategy?.matrix?.os ?? "").includes("macos"))
       .map(([name]) => name);
     expect(macosJobs.sort()).toEqual(["electron-smokes"]);
-    expect(workflow.jobs["electron-smokes"]["runs-on"]).toBe("macos-26-intel");
+    expect(workflow.jobs["electron-smokes"]["runs-on"]).toBe("macos-26");
     const smokes = workflow.jobs["electron-smokes"].steps.map((step: { run?: string }) => step.run);
     expect(smokes).toContain("pnpm test:packaged-server");
   });

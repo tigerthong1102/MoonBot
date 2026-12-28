@@ -212,6 +212,8 @@ final class LocalizationLayoutTests: XCTestCase {
         guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
         try await typeEmail("layout@example.invalid", into: email, in: app)
         let action = app.buttons["mobile-login-send"]
+        let keyboard = app.keyboards.firstMatch
+        let usesScreenKeyboard = keyboard.exists
         action.tap()
         let code = app.buttons["login-use-email-code"]
         let password = app.buttons["login-use-password"]
@@ -222,13 +224,23 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(button.isHittable)
         }
         XCTAssertFalse(code.frame.insetBy(dx: 1, dy: 1).intersects(password.frame))
+        if usesScreenKeyboard {
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Email keyboard stayed open")
+        }
         password.tap()
         let field = app.secureTextFields["mobile-login-password"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(password.isSelected)
         XCTAssertFalse(action.isEnabled)
-        guard focusEmptyField(field, in: app) else { return XCTFail("Password field is not ready") }
-        app.typeText("temporary")
+        // At large type the label and input share a frame. Tap inside the input.
+        guard field.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            return XCTFail("Password field is not ready")
+        }
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+        if usesScreenKeyboard {
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "Password keyboard did not appear")
+        }
+        field.typeText("temporary")
         XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertFalse((field.value as? String ?? "").isEmpty)
         code.tap()

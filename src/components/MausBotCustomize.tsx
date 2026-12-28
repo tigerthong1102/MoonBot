@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { accountChief, useAccountIcons } from "@/lib/account-icons";
+import { AccountChiefPicker } from "./AccountChiefPicker";
 import { AnimalGallery } from "./AnimalGallery";
 import { useState, type RefObject } from "react";
 import { ImagePlus, Loader2, Sparkles, Trash2 } from "lucide-react";
@@ -27,6 +29,7 @@ export function MausBotCustomize({ preview, name, nameRef, image, onName, onPatc
   onPatch(patch: AvatarPatch): void;
 }) {
   const [generating, setGenerating] = useState(false);
+  const sync = useAccountIcons();
   const picture = Boolean(preview.avatarUrl) && preview.avatarCrop !== "mascot";
   const shape = (patch: AvatarPatch) => onPatch({ ...patch, avatarCrop: "mascot" });
   return (
@@ -43,6 +46,8 @@ export function MausBotCustomize({ preview, name, nameRef, image, onName, onPatc
           className="mt-1 w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink focus:outline-none"
         />
       </label>
+      {accountChief(preview) && (sync?.icons || sync?.resolving || sync?.failed)
+        ? <AccountChiefPicker bot={preview} /> : <>
       <div>
         <span className={LABEL}>{t("onboarding.bot.color")}</span>
         <div role="radiogroup" aria-label={t("onboarding.bot.color")} className="mt-1.5 flex flex-wrap gap-1.5">
@@ -110,6 +115,7 @@ export function MausBotCustomize({ preview, name, nameRef, image, onName, onPatc
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }

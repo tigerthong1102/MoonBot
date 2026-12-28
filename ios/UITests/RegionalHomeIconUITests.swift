@@ -2,7 +2,7 @@ import XCTest
 
 final class RegionalHomeIconUITests: XCTestCase {
     @MainActor
-    func testRegionAndArchitectureOverridePersistThroughRelaunch() {
+    func testRegionAndArchitectureOverridePersistThroughRelaunch() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO", "-store-preview", "-computer-help-preview",
@@ -49,12 +49,29 @@ final class RegionalHomeIconUITests: XCTestCase {
         for style in [machiya, gassho, kominka] {
             XCTAssertTrue(style.waitForExistence(timeout: 5))
         }
+        let tab = app.tabBars.buttons["Home"]
+        func reopen() throws -> [UInt8] {
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(tab.waitForExistence(timeout: 10))
+            tab.tap()
+            return try tabSignature(tab)
+        }
+        machiya.tap()
+        XCTAssertTrue(machiya.isSelected)
+        let first = try reopen()
+        openGallery()
+        XCTAssertTrue(machiya.waitForExistence(timeout: 5))
+        XCTAssertTrue(machiya.isSelected)
         gassho.tap()
         XCTAssertTrue(gassho.isSelected)
         XCTAssertFalse(machiya.isSelected)
         XCTAssertFalse(app.buttons["home-style-auto"].isSelected)
-        app.terminate()
-        app.launch()
+        let second = try reopen()
+        let delta = iconDistance(first, second)
+        XCTAssertGreaterThan(delta, 2, "The actual Home tab must change architecture")
+        let restored = try reopen()
+        XCTAssertLessThan(iconDistance(restored, second), delta / 2)
         openGallery()
         XCTAssertTrue(gassho.waitForExistence(timeout: 5))
         XCTAssertTrue(gassho.isSelected)

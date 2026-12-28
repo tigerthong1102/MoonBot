@@ -40,7 +40,8 @@ cloudflare/**
 !cloudflare/control-plane/package.json
 # electron/ and companion/ stay: the server and the web app import many of their modules.
 electron/resources/cloudflared*
-ios
+ios/**
+!ios/App/RegionalHomeCatalog.json
 android
 relay
 docs

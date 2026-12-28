@@ -200,6 +200,9 @@ internal fun MobileEmailLogin(
     val device = (requestState as? MobileCodeRequestState.Approval)?.device
     var passwordMode by rememberSaveable { mutableStateOf(false) }
     val account = remember(device, passwordMode) { AccountPasswordForm() }
+    var preparedProof by remember(account) { mutableStateOf<PreparedAccountProof?>(null) }
+    var proofFailed by remember(account) { mutableStateOf(false) }
+    var proofAttempt by remember(account) { mutableStateOf(0) }
     var nativeSent by rememberSaveable(device) { mutableStateOf(false) }
     val signingIn = sent || ((nativeSent || passwordMode) && device != null)
     val busy = verifying || requestState == MobileCodeRequestState.Pending
@@ -334,12 +337,26 @@ internal fun MobileEmailLogin(
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
                     }
                 }
-                if (device != null && (!nativeSent || passwordMode) && account.confirmation == null) {
-                    if (account.failed) {
-                        TextButton(onClick = { account.resetCheck() }) { Text(stringResource(R.string.mobile_native_retry)) }
-                    } else if (account.answer.isEmpty()) {
-                        androidx.compose.runtime.key(account.attempt) { HumanCheck(account) }
+                if (device != null && (!nativeSent || passwordMode) && account.confirmation == null && !busy) {
+                    LaunchedEffect(account, proofAttempt) {
+                        try {
+                            val started = android.os.SystemClock.elapsedRealtime()
+                            preparedProof = PreparedAccountProof(account.proof(), started)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: NativeAccountLogin.Failure) {
+                            proofFailed = true
+                        }
                     }
+                    if (proofFailed) {
+                        TextButton(onClick = { proofFailed = false; proofAttempt++ }) {
+                            Text(stringResource(R.string.mobile_native_retry))
+                        }
+                    }
+                }
+                account.pending?.let { result ->
+                    androidx.compose.material3.CircularProgressIndicator()
+                    androidx.compose.runtime.key(result) { HumanCheck(result) }
                 }
                 if (signingIn) {
                     if (account.confirmation == null) {
@@ -374,8 +391,9 @@ internal fun MobileEmailLogin(
             val grant = device
             val canSubmit = when {
                 account.confirmation != null -> true
-                grant != null && !signingIn -> account.answer.isNotEmpty()
-                passwordMode && (account.password.length !in 1..128 || account.answer.isEmpty()) -> false
+                grant != null && (!signingIn || passwordMode) && preparedProof == null -> false
+                grant != null && !signingIn -> true
+                passwordMode && account.password.length !in 1..128 -> false
                 account.needsFactor -> account.factor.isNotBlank()
                 passwordMode -> true
                 else -> code.trim().let { it.length == 8 && it.all { digit -> digit in '0'..'9' } }
@@ -384,6 +402,9 @@ internal fun MobileEmailLogin(
             // Only Privacy can enable account AI sharing. Sign-in never grants it.
             fun submit() {
                 if (verifying || !enabled || (!signingIn && grant == null)) return
+                val prepared = preparedProof
+                preparedProof = null
+                proofAttempt++
                 verifying = true
                 error = null
                 scope.launch {
@@ -393,25 +414,23 @@ internal fun MobileEmailLogin(
                             close()
                         } else {
                             val login = NativeAccountLogin()
+                            val proof = prepared?.resolve(android.os.SystemClock.elapsedRealtime()) { account.proof() }
                             if (!signingIn) {
-                                val delivery = login.send(email.trim(), grant, account.answer)
+                                val delivery = login.send(email.trim(), grant, checkNotNull(proof))
                                 if (delivery == NativeAccountLogin.Delivery.UNCONFIRMED) {
                                     error = context.getString(R.string.mobile_code_uncertain)
                                 }
                                 nativeSent = true
-                                account.resetCheck()
                                 return@launch
                             }
                             if (account.confirmation == null) {
                                 val next = login.confirm(email.trim(), grant, code.trim(), account.password, account.factor.trim(),
-                                    if (passwordMode) account.answer else null)
+                                    if (passwordMode) checkNotNull(proof) else null)
                                 if (next == NativeAccountLogin.Challenge.AUTHENTICATOR) {
                                     account.needsFactor = true
-                                    account.resetCheck()
                                     return@launch
                                 }
                                 account.confirmation = next
-                                account.resetCheck()
                                 if (next == NativeAccountLogin.Challenge.APPROVED) {
                                     account.password = ""
                                     account.factor = ""

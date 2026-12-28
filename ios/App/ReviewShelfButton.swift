@@ -15,7 +15,6 @@ struct ReviewShelfButton: View {
                 Text("Notes")
             }.frame(minHeight: 44)
         }
-        .padding(.horizontal, CompanionSpacing.section)
         .sheet(isPresented: $presented) {
             ReviewShelf(connectionID: connectionID) { chat in
                 presented = false

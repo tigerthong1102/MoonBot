@@ -156,6 +156,7 @@ object ChatActions {
         canAddAttachment: Boolean,
         desktopControls: Boolean = true,
         canImportText: Boolean = false,
+        canInterrupt: Boolean = true,
     ): List<ChatAction> {
         val bot = (chat as? Chat.BotChat)?.bot
         val out = mutableListOf<ChatAction>()
@@ -222,7 +223,7 @@ object ChatActions {
             title = R.string.chat_share_as_json,
             subtitle = R.string.chat_structured_transcript_data,
         )
-        if (chat.busy && bot != null) {
+        if (chat.busy && bot != null && canInterrupt) {
             out += ChatAction(
                 id = ChatActionId.INTERRUPT,
                 title = R.string.chat_interrupt,

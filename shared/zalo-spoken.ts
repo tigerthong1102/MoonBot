@@ -103,6 +103,8 @@ export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:bo
   const line=trimChatEnding(requestText,menu)
     .replace(/^([a-z ]+) ([1-9]\d?) (suat|phan|ly|hop|cai)$/,"$2 $3 $1");
   const request=/^([1-9]\d?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (.+)$/.exec(line);
+  const fullName=request && menu.find(item=>item.key===line);
+  if(fullName)return {hit:fullName,count:0};
   if(!request && !allowBare && !/^(?:cho|dat|lay|mua) /.test(input.trim()) &&
     !/^(?:cf|ca phe|bac xiu|com|ga|suon|pho|banh|bun|chay)\b/.test(line))return;
   if(!request && !line)return;
@@ -148,7 +150,7 @@ export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:bo
 export function possibleItem(text:string,products:Product[]){
   const first=/^\d+ ([a-z]+) /.exec(text)?.[1];
   if(!first)return false;
-  if(/^\d+ (?:banh|nuoc|bun|chao|com|xoi|mi|hu tieu|pho (?:ga|bo|tai)|pizza|ga|suon|tra|sinh to|cf|ca phe|cafe|bac xiu|bia|sua|do an|do uong)\b/.test(text))return true;
+  if(/^\d+ (?:banh|nuoc|bun|chao|com|xoi|mi|hu tieu|pho (?:ga|bo|tai)|pizza|ga|suon|tra|sinh to|cf|ca phe|cafe|bac xiu|bia|sua|kem|che|do an|do uong)\b/.test(text))return true;
   const menu=products.map(p=>({p,key:normalizeOrderText(p.name)}));
   if(chatLine(text,menu,false,true))return true;
   return !/^(?:duong|hem|ngo|ngach)$/.test(first) && menu.some(({key})=>(" "+key+" ").includes(" "+first+" "));

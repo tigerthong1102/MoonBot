@@ -127,7 +127,8 @@ export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","E
       feedback.textContent=forward?tr("Đã sao chép. Dán vào Zalo hoặc ứng dụng muốn chuyển tiếp.","Copied. Paste into Zalo or another app."):tr("Đã sao chép. Bạn có thể dán vào tin nhắn hoặc ghi chú.","Copied. Paste into a message or note.");
       return;
     }
-    if (!parent.isConnected) return;
+    if (!row.isConnected || row.parentNode!==parent || row.closest('[data-stale="true"]')) return;
+    if(!edit.isConnected)parent.insertBefore(edit,row);
     edit.open=true;area.focus();area.select();
     feedback.textContent=value?tr("Hãy chọn Sao chép trong trình đơn của thiết bị.","Choose Copy in your device menu."):tr("Nhập nội dung trước khi chia sẻ.","Enter text before sharing.");
   }

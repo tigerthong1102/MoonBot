@@ -3,6 +3,24 @@ import XCTest
 @testable import CompanionCore
 
 final class ZaloConnectionTests: XCTestCase {
+    func testShareOnlyPricedCurrentSlipsAndClearSettledAlerts() throws {
+        func order(_ fields: String) throws -> ZaloConnection.Order {
+            let json = """
+            {"id":"DH001","customer":"Customer","at":1,"revision":1,"fee":15000,"pickup":false,
+             "dispatched":false,"offerQr":false,"items":[{"name":"Rice","count":1}],\(fields)}
+            """
+            return try JSONDecoder().decode(ZaloConnection.Order.self, from: Data(json.utf8))
+        }
+        let priced = #""phase":"quote","paid":0,"total":60000,"hold":false"#
+        XCTAssertTrue(try order(priced).canShareSlip)
+        XCTAssertFalse(try order(priced + #","contactExpired":true"#).canShareSlip)
+        XCTAssertFalse(try order(priced + #","paymentReview":true"#).canShareSlip)
+        XCTAssertFalse(try order(#""phase":"details","paid":0,"total":0,"hold":false"#).hasPricedItems)
+        let cancel = #""phase":"cancelled","paid":75000,"total":0,"hold":false"#
+        XCTAssertTrue(try order(cancel).needsAttention)
+        XCTAssertFalse(try order(cancel + #","refunded":true"#).needsAttention)
+    }
+
     private func decode(_ json: String) throws -> ZaloConnection {
         try JSONDecoder().decode(ZaloConnection.self, from: Data(json.utf8))
     }

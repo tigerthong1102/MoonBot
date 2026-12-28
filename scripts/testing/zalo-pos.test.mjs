@@ -3,7 +3,7 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {mobileZaloConnection} from "../../apps/ai-pilot/mobile-zalo-connection.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 import {allowedAction} from "../../apps/ai-pilot/zalo-edge/store.mjs";
-import {printerStatus,reconcileHandoff,station,prepareReceipt} from "../../apps/business-api/print-jobs.mjs";
+import {handoffView,manualPrint,orderTransfer,printerStatus,reconcileHandoff,station,prepareReceipt} from "../../apps/business-api/print-jobs.mjs";
 import {businessCounter} from "../../electron/business-api/counter.mjs";
 import {receipt,spool} from "../../electron/business-api/receipt.mjs";
 import {destination,retailApi,salePlan} from "../../apps/business-api/retail.mjs";
@@ -44,6 +44,102 @@ it("imports only POS prices without overwriting a newer Zalo stock count",async(
   const updated=await send("importCatalog",{products,pricesOnly:true},off);
   expect(updated.shop.products[1]).toMatchObject({price:36000,limit:93,onHand:93});
   expect((await send("inventory",{operation:"enable"})).inventory.rows[1]).toMatchObject({onHand:93,available:93});
+});
+
+it.each([
+  ["cancel after confirmation",["2ga tu lay","chot DH001-1","chot nham, huy don dum minh"]],
+  ["condition attached to confirmation",["2ga tu lay","chot DH001-1 nhung dung cho lac","chot DH001-1"]],
+  ["unaccented instruction in address",["2ga giao 12 Le Loi dung dau phong","chot DH001-1"]],
+  ["instruction as a delivery question",["2ga giao 12 Le Loi","giao khong hanh duoc khong?","chot DH001-1"]],
+  ["instruction mixed with price",["2ga tu lay","gia bao nhieu, dung cho lac?","chot DH001-1"]],
+  ["unknown item instead of an address",["2ga","2 kem dua","chot DH001-2"]],
+  ["delivery time instead of an address",["1 cơm gà giao 30 phút nữa","chot DH001-1"]],
+  ["price question in delivery details",["2 cơm gà giao 12 Lê Lợi hết nhiêu","chot DH001-1"]],
+])("blocks printing and alerts the owner for %s",async(_reason,messages)=>{
+  await setup();
+  await send("posStart",{proof});
+  for(const text of messages)await message(text);
+  expect((await send("posClaim",{proof})).job).toBeUndefined();
+  expect((await fixture.command("attention")).count).toBe(1);
+  expect(fixture.f.generations).toHaveLength(0);
+});
+
+it.each(["/hủy đơn","/cancel","Xin wifi, đơn này đừng làm nữa nhé","Quán có wifi không? Bé không được ăn tôm",
+  "Xin wifi, bé k đc ăn lạc","Wifi, bé sợ cay không ớt nha","Do you have parking? No peanuts please."])(
+  "stops a confirmed sale when a later message also contains a change: %s",async text=>{
+    fixture=await shopFixture();
+    fixture.f.settings.zaloInboxDesk=true;
+    await fixture.f.reopen();
+    await fixture.activate();
+    await send("posStart",{proof});
+    await message("2ga tu lay");
+    await message("chot DH001-1");
+    expect((await sync()).printer.waiting).toBe(1);
+    expect((await fixture.hook(fixture.rawEvent("test-person",text))).status).toBe(200);
+    expect((await send("posClaim",{proof})).job).toBeUndefined();
+    expect((await fixture.command("attention")).kind).toBe("order");
+  });
+
+it.each(["Quán có Wi-Fi không?","Wifi ở đây là gì?","Cho em xin mật khẩu wifi với"])(
+  "keeps a standalone enquiry separate from an approved order: %s",async text=>{
+  fixture=await shopFixture();
+  fixture.f.settings.zaloInboxDesk=true;
+  await fixture.f.reopen();
+  await fixture.activate();
+  await send("posStart",{proof});
+  await message("2ga tu lay");
+  await message("chot DH001-1");
+  await fixture.hook(fixture.rawEvent("test-person",text));
+  expect((await fixture.command("attention")).kind).toBe("question");
+  expect((await send("posClaim",{proof})).job).toMatchObject({order:"DH001",total:90000});
+  expect(fixture.f.generations).toHaveLength(0);
+});
+
+it("updates the open desk on printer expiry and never implies another station can print the old queue",async()=>{
+  await setup();
+  await send("posStart",{proof});
+  await message("2ga tu lay");
+  await message("chot DH001-1");
+  const row=await sync();
+  expect(row.orders[0].printState).toBe("queued");
+  const after=row.printer.until+1;
+  fixture.f.settings.zaloShop.clock=()=>after;
+  await fixture.f.reopen();
+  const expired=await fixture.command("sync",{},row);
+  expect(expired.printer).toMatchObject({enabled:false,waiting:0,uncertain:["DH001"]});
+  expect(expired.orders[0].printState).toBe("unknown");
+  expect(await fixture.command("sync",{},expired)).toMatchObject({unchanged:true});
+  await send("posStart",{proof});
+  expect((await sync()).orders[0].printState).toBe("unknown");
+  expect((await send("posClaim",{proof})).job).toBeUndefined();
+});
+
+it("requires fresh approval when a manually queued slip has changed",()=>{
+  const o=structuredClone(order),data={book:{orders:[o]}};
+  station(data,{action:"posStart",proof,automatic:false,consent:true},1);
+  expect(manualPrint(data,o.id,2)).toBe(true);
+  o.items[0].count=8;o.total=360000;
+  expect(station(data,{action:"posClaim",proof},3).job).toBeUndefined();
+  expect(handoffView(o).printState).toBe("missed");
+  expect(manualPrint(data,o.id,4)).toBe(true);
+  expect(station(data,{action:"posClaim",proof},5).job.total).toBe(360000);
+});
+
+it.each(["kiotviet","sapo"])("flags new instructions and duplicate %s receipts per shop",provider=>{
+  const orders=["DH001","DH002","DH003"].map(id=>({...structuredClone(order),id,at:1,revision:2}));
+  const data={book:{orders}},[first,second,other]=orders;
+  function transfer(o,store){
+    const destination={store,name:"Shop",...(provider==="kiotviet"?{branch:4}:{})};
+    const {id}=orderTransfer(data,{action:"saleClaim",consent:true,order:o.id,orderAt:o.at,
+      orderRevision:o.revision,provider,total:o.total,destination},1);
+    return orderTransfer(data,{action:"saleReceipt",id,provider,order:o.id,remote:"16",result:"submitted"},2);
+  }
+  expect(transfer(first,"one")).toEqual({recorded:true});
+  first.instruction="Không cho đậu phộng";
+  expect(handoffView(first).transfer.state).toBe("changed");
+  expect(transfer(second,"one")).toEqual({recorded:true,result:"unknown"});
+  expect(handoffView(second).transfer.state).toBe("unknown");
+  expect(transfer(other,"two")).toEqual({recorded:true});
 });
 
 it("queues only a confirmed sale, survives duplicate delivery and only hands out one private snapshot",async()=>{
@@ -214,8 +310,10 @@ function providerMock(provider,posts,timeout=false,details={}){
   };
 }
 it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",async provider=>{
-  for(const details of provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true}]:
-      [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"}]){
+  const cancelled="Đã hủy".normalize("NFD");
+  const bad=provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true},{statusValue:cancelled},{total:[90000]},{totalPayment:[0]}]:
+    [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"},{status:cancelled},{total_price:[90000]}];
+  for(const details of [...bad,{canceled:true},{cancelled:true}]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,details));
     expect(await submit(salePlan(provider,catalog,catalog.branches[0]?.id,order))).toEqual({result:"unknown"});
@@ -225,7 +323,7 @@ it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",asyn
 it.each(["kiotviet","sapo"])("checks %s line details even when the total matches",async provider=>{
   const kiot=provider==="kiotviet",key=kiot?"orderDetails":"line_items";
   const original={quantity:2,price:"45000.00",...(kiot?{productId:12,productCode:"CG"}:{variant_id:12,sku:"CG"})};
-  for(const rows of [[original],[],null,[original,original],[{...original,quantity:1,price:90000}],
+  for(const rows of [[original],[],null,[original,original],[{...original,quantity:1,price:90000}],[{...original,price:["45000"]}],[{...original,quantity:[2]}],
     [{...original,...(kiot?{productId:29}:{variant_id:29})}],[{...original,...(kiot?{productCode:"X"}:{sku:"X"})}]]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,{[key]:rows}));

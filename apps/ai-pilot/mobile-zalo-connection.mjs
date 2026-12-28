@@ -141,6 +141,7 @@ async function desk(input,call,counter) {
   const orders=r.orders.map(o=>({
     ...(printing && printing!=="off" && printable(o)?{canPrint:true}:{}),
     ...(o.printState?{printState:o.printState}:{}),
+    ...(o.contactExpired?{contactExpired:true}:{}),
     offerQr:showQr(o),refunded:!!o.refunded,paymentReview:!!o.paymentReview,
     holdReason:o.hold||undefined,proposedAddress:o.proposedAddress,
     id:o.id,phase:o.phase,customer:o.customer,at:o.at,revision:o.revision,hold:!!o.hold,

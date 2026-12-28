@@ -81,6 +81,36 @@ it.each(["kiêng đậu phộng","kieng lac","ko hành","ko lấy nữa","k lấ
   }
 });
 
+it.each(["2 ngày nữa","12 trưa nhé","12 Lê Lợi k hạt điều","12 Lê Lợi bé dịứng tôm","12 Lê Lợi 2 kem dừa",
+  "12 Lê Lợi bo trung","12 Lê Lợi tổng bn","12 Lê Lợi khỏi ship","12 Lê Lợi 1 coca nha",
+  "12 Lê Lợi em ăn chay","12 Lê Lợi chay thôi","12 Lê Lợi bé dị ứg tôm"])(
+  "blocks unverified timing, notes and extras in a delivery address · %s",address=>{
+    const b=newOrderBook(),o=sampleMessage(b,"1 cơm gà giao "+address)!;
+    expect(o).toMatchObject({phase:"review",address:""});
+    sampleMessage(b,confirmation(o),o);
+    expect(b.notes.some(n=>n.to==="kitchen" || n.to==="driver")).toBe(false);
+  });
+
+it.each([["Nấm xào",60000,"60.000"],["Ba rọi nướng",55000,"55.000"]] as const)(
+  "treats the complete menu label as a name rather than a spoken count · %s",(name,price,label)=>{
+    const b=newOrderBook();
+    b.shop.products.push({name,price,limit:100});
+    expect(serviceAnswer(b,name+" giá bao nhiêu?")).toContain(label);
+    const incomplete=sampleMessage(b,name+" tự lấy")!;
+    expect(incomplete).toMatchObject({phase:"missing",total:0,items:[{name,count:0}]});
+    expect(sampleMessage(b,"2 "+name+" tự lấy")).toMatchObject({phase:"quote",total:price*2});
+    expect(sampleMessage(b,"năm trà tắc tự lấy")).toMatchObject({phase:"quote",total:75000});
+  });
+
+it.each(["102A Lý Tự Trọng","9 Ly Thuong Kiet","15 Phan Xích Long","22 Phan Đình Phùng, Quận 1"])(
+  "distinguishes a street name from units of measure · %s",address=>{
+    for(const separate of [true,false]){
+      const b=newOrderBook(),o=sampleMessage(b,separate?"1 cơm gà":"1 cơm gà giao "+address)!;
+      if(separate)sampleMessage(b,address,o);
+      expect(o).toMatchObject({phase:"quote",address,total:60000});
+    }
+  });
+
 it("accepts a numbered street when a different product contains the word Đường",()=>{
   const b=newOrderBook(),o=sampleMessage(b,"1 com chay")!;
   b.shop.products.push({name:"Đường phèn",unit:"kg",price:22000,limit:10});

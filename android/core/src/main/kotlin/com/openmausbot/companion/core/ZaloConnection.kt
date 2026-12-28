@@ -46,7 +46,14 @@ class ZaloDesk(
         val hold: Boolean, val offerQr: Boolean, val refunded: Boolean = false, val paymentReview: Boolean = false,
         val canPrint: Boolean = false, val printState: String? = null,
         val address: String? = null, val instruction: String? = null, val proposedAddress: String? = null,
-    )
+        val contactExpired: Boolean = false,
+    ) {
+        val hasPricedItems: Boolean get() = total > 0 && items.isNotEmpty() && items.all { it.count > 0 } &&
+            phase in listOf("quote", "kitchen", "shipping", "done")
+        val canShareSlip: Boolean get() = hasPricedItems && !hold && !paymentReview && !contactExpired && paid in 0L..total
+        val needsAttention: Boolean get() = paymentReview || (phase == "cancelled" && paid > 0 && !refunded) ||
+            (hold && !contactExpired)
+    }
     @Serializable
     class Message(val text: String, val from: String? = null, val to: String? = null, val order: String? = null)
     @Serializable

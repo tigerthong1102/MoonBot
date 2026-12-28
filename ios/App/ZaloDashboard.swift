@@ -75,7 +75,7 @@ struct ZaloDashboard: View {
         [qty(value), unit.map { displayUnit($0, count: value) }].compactMap { $0 }.joined(separator: " ")
     }
     private func itemLine(_ item: ZaloConnection.Item) -> String {
-        quantity(item.count, item.unit) + " × " + item.name
+        (item.count > 0 ? quantity(item.count, item.unit) : "?") + " × " + item.name
     }
     private func stockLine(_ row: ZaloConnection.Stock) -> String {
         let counts = tr("Có thể bán ", "Available ") + quantity(row.available, row.unit) +
@@ -208,7 +208,7 @@ struct ZaloDashboard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .accessibilityLabel(tr("Ví dụ chọn máy in Canon, khổ A4 và nút In thử", "Example showing a Canon printer, A4 paper and the Test print button"))
                     Text(verbatim: tr("4. Khi phiếu in đúng, bấm ghép và chọn chỉ in thủ công hoặc tự in khi khách chốt. Giữ StartupBot mở trên máy tính để nhận lệnh từ điện thoại.", "4. Once the test slip looks right, pair the printer and choose manual printing or automatic printing on confirmation. Keep StartupBot open on the computer to print from your phone."))
-                    Text(verbatim: tr("5. Mở lại đơn đã chốt và bấm biểu tượng máy in. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. Open a confirmed order and tap the printer icon. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."))
+                    Text(verbatim: tr("5. Nếu chọn in thủ công, mở đơn đã chốt và bấm biểu tượng máy in. Nếu chọn tự in, bạn không cần bấm thêm. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. For manual printing, open a confirmed order and tap the printer icon. Automatic printing needs no further action. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."))
                 }.padding(.vertical, 8)
             }
         } label: {
@@ -221,6 +221,9 @@ struct ZaloDashboard: View {
 
     @ViewBuilder private func printAction(_ o: ZaloConnection.Order) -> some View {
         if o.canPrint == true {
+            if o.printState == "missed" {
+                Text(verbatim: tr("Phiếu chờ quá lâu, chưa in.", "Queue expired. Not printed.")).foregroundStyle(.red)
+            }
             Button {
                 change = .printSlip(o)
                 asked = true
@@ -315,7 +318,7 @@ struct ZaloDashboard: View {
     }
 
     private func paymentLine(_ order: ZaloConnection.Order) -> String? {
-        if order.paymentReview == true || order.paid < 0 || order.paid > order.total {
+        if order.paymentReview == true || order.paid < 0 || (order.phase != "cancelled" && order.paid > order.total) {
             return tr("Cần xác minh thanh toán", "Verify payment")
         }
         if order.phase == "cancelled" {
@@ -356,15 +359,20 @@ struct ZaloDashboard: View {
         ForEach(focused(rows)) { o in
             let payment = paymentLine(o)
             Section {
-                if o.id == focus { Label(tr("Cần bạn kiểm tra", "Needs your review"), systemImage: "bell.badge").foregroundStyle(.red) }
+                if o.id == focus && o.needsAttention {
+                    Label(tr("Cần bạn kiểm tra", "Needs your review"), systemImage: "bell.badge").foregroundStyle(.red)
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 13) {
                             Text(verbatim: o.id + " · " + customer(o.customer)).fixedSize()
                             Spacer(minLength: 0)
-                            Text(verbatim: money(o.total)).monospacedDigit().fixedSize()
+                            if o.hasPricedItems { Text(verbatim: money(o.total)).monospacedDigit().fixedSize() }
                         }
-                        VStack(alignment: .leading) { Text(verbatim: o.id + " · " + customer(o.customer)); Text(verbatim: money(o.total)) }
+                        VStack(alignment: .leading) {
+                            Text(verbatim: o.id + " · " + customer(o.customer))
+                            if o.hasPricedItems { Text(verbatim: money(o.total)) }
+                        }
                     }.font(CompanionType.content.weight(.semibold))
                     Text(verbatim: status(o)).foregroundStyle(.secondary)
                     ForEach(o.items.indices, id: \.self) { i in
@@ -375,7 +383,7 @@ struct ZaloDashboard: View {
                     else if let address = o.address, !address.isEmpty { Text(verbatim: address) }
                     if let address = o.proposedAddress { Text(verbatim: tr("Địa chỉ đề xuất · ", "Proposed address · ") + address) }
                     if let payment { Text(verbatim: payment).monospacedDigit() }
-                    if o.fee > 0 { Text(verbatim: tr("Phí giao ", "Delivery ") + money(o.fee)) }
+                    if o.hasPricedItems && o.fee > 0 { Text(verbatim: tr("Phí giao ", "Delivery ") + money(o.fee)) }
                     if let note = o.instruction, !note.isEmpty { Text(verbatim: note) }
                 }.textSelection(.enabled)
                 printAction(o)
@@ -412,7 +420,7 @@ struct ZaloDashboard: View {
                     }
                     .disabled(busy || warning != nil).accessibilityIdentifier("zalo-receipt-" + o.id)
                 }
-                sharing(receiptText(o, payment: payment))
+                if o.canShareSlip { sharing(receiptText(o, payment: payment)) }
             }
         }
     }
@@ -423,7 +431,9 @@ struct ZaloDashboard: View {
             Section {
                 Text(verbatim: ticketTitle(ticket)).font(CompanionType.content.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                if ticket.id == focus { Label(tr("Khách đang chờ", "Customer waiting"), systemImage: "bell.badge").foregroundStyle(.red) }
+                if ticket.id == focus && ticket.state == "open" {
+                    Label(tr("Khách đang chờ", "Customer waiting"), systemImage: "bell.badge").foregroundStyle(.red)
+                }
                 ForEach(ticket.messages.indices, id: \.self) { i in
                     let msg = ticket.messages[i]
                     Text(verbatim: messageLine(msg)).textSelection(.enabled)

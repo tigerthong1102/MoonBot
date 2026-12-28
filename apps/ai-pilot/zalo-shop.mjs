@@ -95,7 +95,13 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   function view(row,page=0,before) {
     const data=store.view(row,page);
     if(row.data.operator || row.data.counterLink)data.cashier=cashierView(row.data,clock());
-    if(row.data.printer)data.printer=printerStatus(row.data,clock());
+    if(row.data.printer){
+      data.printer=printerStatus(row.data,clock());
+      const uncertain=new Set(data.printer.uncertain);
+      for(const o of data.orders){
+        if(o.printState==="queued" && uncertain.has(o.id))o.printState="unknown";
+      }
+    }
     if(row.data.inventory){
       data.inventory=store.inventory.view(row,before);
       const physical=data.inventory.enabled?data.inventory.rows:stockRows(row.data);

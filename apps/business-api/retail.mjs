@@ -4,6 +4,7 @@ const safeText=(s,max=100)=>typeof s==="string" && s.length<=max && !!s.trim() &
 const id=n=>Number.isSafeInteger(n) && n>0;
 const norm=s=>s.normalize("NFC").trim().toLowerCase();
 function amount(s){
+  if(typeof s!=="number" && typeof s!=="string")fail();
   if(!/^[0-9]{1,16}(?:\.0+)?$/.test(String(s)) || !Number.isSafeInteger(Number(s)))fail();
   return Number(s);
 }
@@ -38,6 +39,7 @@ function verifyDetails(retail,order,lines){
     const product=retail?row.productId:row.variant_id;
     const code=retail?row.productCode:row.sku;
     const count=amount(row.quantity),price=amount(row.price);
+    if([row.discount,row.discountRatio,row.total_discount].some(n=>n!=null && amount(n)!==0))fail();
     const index=remaining.findIndex(line=>line.productId===product && line.price===price &&
       line.quantity===count && (code==null || code===line.productCode));
     if(index<0)fail();
@@ -101,10 +103,12 @@ async function connect(input,fetcher){
       if(!id(order?.id)||amount(retail?order.total:order.total_price)!==plan.total ||
         (retail?(order.branchId!==plan.branchId || amount(order.totalPayment)!==0):(order.financial_status!=="pending")))fail();
       const reference=retail?order.description:order.note;
+      if([order.discount,order.discountRatio,order.total_discounts].some(n=>n!=null && amount(n)!==0) ||
+          (order.subtotal_price!=null && amount(order.subtotal_price)!==plan.total))fail();
       const expected=retail?plan.body.description:plan.body.order.note;
       if((reference!=null && reference!==expected) || (order.currency!=null && order.currency!=="VND") ||
-        order.cancelled_at!=null || order.canceled_at!=null || order.isDeleted || order.cancelled ||
-        /(?:hủy|huỷ|huy|cancel|void|reject)/iu.test(String(order.statusValue??"")+" "+String(order.status??"")))fail();
+        order.cancelled_at!=null || order.canceled_at!=null || order.isDeleted || order.cancelled || order.canceled ||
+        /(?:hủy|huỷ|huy|cancel|void|reject)/iu.test(norm(String(order.statusValue??"")+" "+String(order.status??""))))fail();
       verifyDetails(retail,order,plan.lines);
       return {result:"submitted",remote:String(order.id)};
     }catch{return {result:"unknown"};}

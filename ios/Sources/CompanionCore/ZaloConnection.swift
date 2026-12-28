@@ -65,9 +65,20 @@ public struct ZaloConnection: Decodable, Sendable {
         public let at, revision, total, paid, fee: Int
         public let hold, pickup, dispatched, offerQr: Bool
         public let address, instruction, proposedAddress, holdReason: String?
-        public let refunded, paymentReview, canPrint: Bool?
+        public let refunded, paymentReview, canPrint, contactExpired: Bool?
         public let printState: String?
         public let items: [Item]
+        public var hasPricedItems: Bool {
+            total > 0 && !items.isEmpty && items.allSatisfy { $0.count > 0 } &&
+                ["quote", "kitchen", "shipping", "done"].contains(phase)
+        }
+        public var canShareSlip: Bool {
+            hasPricedItems && !hold && paymentReview != true && contactExpired != true && paid >= 0 && paid <= total
+        }
+        public var needsAttention: Bool {
+            paymentReview == true || (phase == "cancelled" && paid > 0 && refunded != true) ||
+                (hold && contactExpired != true)
+        }
     }
     public struct Item: Decodable, Sendable {
         public let name: String

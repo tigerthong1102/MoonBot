@@ -69,7 +69,7 @@ export function shopEvents(store,clock,desk=false) {
       if(counter)store.save(row);
       return counter;
     }
-    if (e.text.startsWith("/")) {
+    if (e.text.startsWith("/") && !/^\/(?:huy|cancel)\b/.test(text)) {
       if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
           Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
           book.orders.some(o=>o.sender===customer)) return false;

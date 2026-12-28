@@ -4,13 +4,13 @@ import {createHash,randomUUID} from "node:crypto";
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const valid=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
 const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !o.hold && !o.paymentReview;
-const snapshot=(o,print=false)=>hash(JSON.stringify([sale(o),o.phase==="cancelled",...(print && o.instruction?[o.instruction]:[])]));
-const paperVersion=o=>hash(JSON.stringify([snapshot(o,true),o.paid??0,o.settled??0]));
+const snapshot=o=>hash(JSON.stringify([sale(o),o.phase==="cancelled",...(o.instruction?[o.instruction]:[])]));
+const paperVersion=o=>hash(JSON.stringify([snapshot(o),o.paid??0,o.settled??0]));
 function status(o,job){
   if(!job)return;
   if(job.state==="queued" && o.phase==="cancelled")return job.copy?"changed":"skipped";
   if(o.pos===job && job.state==="checked" && job.reviewed!==paperVersion(o))return "changed";
-  if(["submitted","checked"].includes(job.state) && snapshot(o,o.pos===job)!==job.snapshot)return "changed";
+  if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
   return job.state;
 }
 const expired=(o,p,now)=>o.pos?.state==="queued" && o.phase!=="cancelled" &&
@@ -40,7 +40,7 @@ export function manualPrint(data,id,now,copy=false){
     // Only an owner who has just reconciled the same version can replace a slip.
     if(status(o,previous)!=="checked" || previous.reviewed!==paperVersion(o))return false;
   }else if(previous && (previous.copy || !["missed","skipped"].includes(previous.state)))return false;
-  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",...(copy?{copy:true,reviewed:previous.reviewed}:{})};
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",reviewed:paperVersion(o),...(copy?{copy:true}:{})};
   return true;
 }
 export function station(data,cmd,now,thread){
@@ -96,14 +96,14 @@ export function station(data,cmd,now,thread){
   const skipped=[];
   let o;
   for(const item of queued){
-    if(now-item.pos.queued>900000 || (item.pos.copy && item.pos.reviewed!==paperVersion(item))){
+    if(now-item.pos.queued>900000 || ((item.pos.copy || item.pos.reviewed) && item.pos.reviewed!==paperVersion(item))){
       item.pos.state=item.pos.copy?"changed":"missed";
       p.last={state:item.pos.state,order:item.id,at:now};
       skipped.push(item);
     }else if(!o || item.pos.queued<o.pos.queued)o=item;
   }
   if(!o)return {changed:!!renewed || skipped.length>0,skipped};
-  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o,true);
+  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);
   p.last={state:"claimed",order:o.id,at:now};
   const label=String(data.name??"").replace(/[\p{Cc}\p{Cf}]/gu," ").trim().slice(0,48);
   const shop=thread?[label,hash(thread).slice(0,10).toUpperCase()].filter(Boolean).join(" · "):label;
@@ -135,6 +135,11 @@ export function orderTransfer(data,cmd,now){
     o.sale.provider!==cmd.provider || !["submitted","unknown"].includes(cmd.result))return;
   if(cmd.result==="submitted"){
     if(typeof cmd.remote!=="string" || !/^[1-9]\d{0,18}$/.test(cmd.remote))return;
+    if(data.book.orders.some(other=>other!==o && other.sale?.provider===cmd.provider &&
+        other.sale.remote===cmd.remote && other.sale.destination?.store===o.sale.destination.store)){
+      o.sale.state="unknown";
+      return {recorded:true,result:"unknown"};
+    }
     o.sale.remote=cmd.remote;
   }
   o.sale.state=cmd.result;
@@ -157,6 +162,6 @@ export function reconcileHandoff(data,cmd,now){
       (pending.state==="claimed" && now-pending.at>=120000)))return;
   if(cmd.kind==="print")pending.reviewed=paperVersion(order);
   pending.state="checked";
-  pending.at=now;pending.snapshot=snapshot(order,cmd.kind==="print");
+  pending.at=now;pending.snapshot=snapshot(order);
   return true;
 }

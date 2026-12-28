@@ -14,6 +14,20 @@ class ZaloPrintingTest {
         90000, 0, 0, dispatched = false, pickup = true, hold = false, offerQr = false, canPrint = printable
     )
     private val order = item()
+    @Test fun onlySharesPricedCurrentSlipsAndClearsSettledAlerts() {
+        fun row(fields: String) = kotlinx.serialization.json.Json.decodeFromString<ZaloDesk.Order>(
+            """{"id":"DH001","customer":"Customer","at":1,"revision":1,"fee":15000,"pickup":false,
+            "dispatched":false,"offerQr":false,"items":[{"name":"Rice","count":1}],$fields}"""
+        )
+        val priced = """"phase":"quote","paid":0,"total":60000,"hold":false"""
+        assertEquals(true, row(priced).canShareSlip)
+        assertEquals(false, row(priced + ""","contactExpired":true""").canShareSlip)
+        assertEquals(false, row(priced + ""","paymentReview":true""").canShareSlip)
+        assertEquals(false, row(""""phase":"details","paid":0,"total":0,"hold":false""").hasPricedItems)
+        val cancel = """"phase":"cancelled","paid":75000,"total":0,"hold":false"""
+        assertEquals(true, row(cancel).needsAttention)
+        assertEquals(false, row(cancel + ""","refunded":true""").needsAttention)
+    }
     private fun shop(mode: String?, row: ZaloDesk.Order = order) = ZaloDesk(
         "main", "shop", 3, 2, true, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
         printing = mode, orders = listOf(row), stock = emptyList(), tickets = emptyList(), messages = emptyList()

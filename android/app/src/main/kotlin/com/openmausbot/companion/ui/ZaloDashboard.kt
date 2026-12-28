@@ -75,7 +75,8 @@ internal fun ZaloDashboard(
         return author + " · " + m.text
     }
     fun paymentLine(order: ZaloDesk.Order): String? {
-        if (order.paymentReview || order.paid < 0 || order.paid > order.total) return tr("Cần xác minh thanh toán", "Verify payment")
+        if (order.paymentReview || order.paid < 0 || (order.phase != "cancelled" && order.paid > order.total))
+            return tr("Cần xác minh thanh toán", "Verify payment")
         if (order.phase == "cancelled") {
             if (order.paid == 0L) return null
             return (if (order.refunded) tr("Đã hoàn ", "Refunded ") else tr("Cần hoàn ", "Refund due ")) + money(order.paid)
@@ -189,7 +190,7 @@ internal fun ZaloDashboard(
                                 painterResource(if (vi) R.drawable.printer_setup_vi else R.drawable.printer_setup_en),
                                 tr("Ví dụ chọn máy in Canon, khổ A4 và nút In thử", "Example showing a Canon printer, A4 paper and the Test print button"), Modifier.widthIn(max = 252.dp).fillMaxWidth())
                             Text(tr("4. Khi phiếu in đúng, bấm ghép và chọn chỉ in thủ công hoặc tự in khi khách chốt. Giữ StartupBot mở trên máy tính để nhận lệnh từ điện thoại.", "4. Once the test slip looks right, pair the printer and choose manual printing or automatic printing on confirmation. Keep StartupBot open on the computer to print from your phone."))
-                            Text(tr("5. Mở lại đơn đã chốt và bấm biểu tượng máy in. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. Open a confirmed order and tap the printer icon. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."))
+                            Text(tr("5. Nếu chọn in thủ công, mở đơn đã chốt và bấm biểu tượng máy in. Nếu chọn tự in, bạn không cần bấm thêm. Nếu chưa ra giấy, kiểm tra tại quầy trước khi in lại. Nếu đã bật tự in ở phần mềm bán hàng, hãy chọn in thủ công ở đây để tránh trùng.", "5. For manual printing, open a confirmed order and tap the printer icon. Automatic printing needs no further action. If no paper comes out, check the counter before reprinting. Choose manual printing here if your sales software already prints automatically."))
                         }
                     }
                 }
@@ -207,7 +208,8 @@ internal fun ZaloDashboard(
                     }
                 }
                 items(rows.sortedByDescending { it.id == focus }, key = { "order-" + it.id }) { order ->
-                    if (focus == order.id) Text(tr("Cần bạn kiểm tra", "Needs your review"), color = MaterialTheme.colorScheme.error)
+                    if (focus == order.id && order.needsAttention)
+                        Text(tr("Cần bạn kiểm tra", "Needs your review"), color = MaterialTheme.colorScheme.error)
                     val status = when {
                         order.hold -> tr("Cần kiểm tra", "Needs review")
                         order.phase == "missing" -> tr("Chờ thông tin", "Missing details")
@@ -223,9 +225,11 @@ internal fun ZaloDashboard(
                     val payment = paymentLine(order)
                     val summary = buildList {
                         add(order.id + " · " + status)
-                        order.items.forEach { add(qty(it.count, it.unit) + " × " + it.name) }
-                        if (order.fee > 0) add(tr("Phí giao ", "Delivery ") + money(order.fee))
-                        add(tr("Tổng ", "Total ") + money(order.total))
+                        order.items.forEach { add((if (it.count > 0) qty(it.count, it.unit) else "?") + " × " + it.name) }
+                        if (order.hasPricedItems) {
+                            if (order.fee > 0) add(tr("Phí giao ", "Delivery ") + money(order.fee))
+                            add(tr("Tổng ", "Total ") + money(order.total))
+                        }
                     }.joinToString("\n")
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         HorizontalDivider()
@@ -235,6 +239,8 @@ internal fun ZaloDashboard(
                             Text(payment, color = if (order.paymentReview) MaterialTheme.colorScheme.error else LocalContentColor.current)
                         }
                         if (order.canPrint) {
+                            if (order.printState == "missed")
+                                Text(tr("Phiếu chờ quá lâu, chưa in.", "Queue expired. Not printed."), color = MaterialTheme.colorScheme.error)
                             IconButton(onClick = {
                                 val question = tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") +
                                     order.id + " · " + money(order.total) + "?"
@@ -281,7 +287,7 @@ internal fun ZaloDashboard(
                                 }
                             }
                         }
-                        ZaloShareTools(listOfNotNull(summary, payment).joinToString("\n"), vi)
+                        if (order.canShareSlip) ZaloShareTools(listOfNotNull(summary, payment).joinToString("\n"), vi)
                     }
                 }
             }
@@ -299,7 +305,8 @@ internal fun ZaloDashboard(
                         else -> tr("Cần kiểm tra", "Needs review")
                     }
                     val title = tr("Hội thoại ", "Conversation ") + code + " · " + state
-                    if (focus == ticket.id) Text(tr("Khách đang chờ", "Customer waiting"), color = MaterialTheme.colorScheme.error)
+                    if (focus == ticket.id && ticket.state == "open")
+                        Text(tr("Khách đang chờ", "Customer waiting"), color = MaterialTheme.colorScheme.error)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HorizontalDivider()
                         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)

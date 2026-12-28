@@ -1,11 +1,34 @@
 // @vitest-environment happy-dom
 import {it,expect,afterEach,vi} from "vitest";
 import {slipRequest} from "../../shared/zalo-command.mjs";
-import {shareOrder,orderText} from "../../apps/ai-pilot/zalo-share-ui.js";
+import {shareOrder,orderText,shareText} from "../../apps/ai-pilot/zalo-share-ui.js";
 
 const order={id:"DH012",revision:4,phase:"shipping",total:115000,paid:35000,settled:5000,fee:15000,address:"12 Lê Lợi",
   customer:"Thông",sender:"secret-id",instruction:"Dặn riêng",items:[{name:"Cơm chiên",count:2,price:50000,unit:"suất"}]};
 afterEach(()=>{vi.unstubAllGlobals();document.body.replaceChildren();});
+it("opens manual copy only for the current filtered list",async()=>{
+  vi.stubGlobal("navigator",{});
+  shareText(document.body,"visible",undefined,false,true);
+  await document.querySelector("button").onclick();
+  expect(document.querySelector("details").open).toBe(true);
+  expect(document.querySelector("textarea").value).toBe("visible");
+  const old=document.querySelector("button").onclick();
+  document.body.replaceChildren();
+  shareText(document.body,"current",undefined,false,true);
+  await old;
+  expect(document.querySelector("textarea")).toBeNull();
+});
+
+it("forces a refresh when a customer withdraws access, even with open conversations or search",async()=>{
+  const {historyRemoved}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const messages=[{from:"customer",text:"Private"}],tickets=[{id:"YC-1",version:1,messages}];
+  const before={orders:[order],tickets,messages};
+  expect(historyRemoved(before,{...before,tickets:[]})).toBe(true);
+  expect(historyRemoved(before,{...before,tickets:[{...tickets[0],version:2,messages:[]}]})).toBe(true);
+  expect(historyRemoved(before,{...before,messages:[]})).toBe(true);
+  expect(historyRemoved(before,{...before,orders:[{...order,contactExpired:true,address:""}]})).toBe(true);
+  expect(historyRemoved(before,{...before,messages:[...messages,{text:"New"}]})).toBe(false);
+});
 it("resolves a short request by ID and role only, never to an arbitrary phone, group or chat",()=>{
   expect(slipRequest("Ken, soạn phiếu DH012 cho bếp")).toEqual({order:"DH012",role:"kitchen"});
   expect(slipRequest("Gửi phiếu DH012 cho shipper qua Zalo")).toEqual({order:"DH012",role:"driver"});

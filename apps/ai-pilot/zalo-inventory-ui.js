@@ -22,6 +22,10 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
   panel.dataset.sync="";
   const send=(operation,data={})=>request("inventory",{operation,authority:s.authority,consent:true,...data});
   const list=[];
+  function renderShare(parent,lines) {
+    parent.replaceChildren();
+    if(lines.length)shareText(parent,[tr("Kho","Stock"),...lines].join("\n"),undefined,false,true);
+  }
   if(!enabled){
     node(panel,"p",tr("Dùng số lượng trong bảng giá làm tồn đầu. Đơn đã chốt được giữ hàng, giao xong mới xuất kho. Hàng còn lại chuyển sang ca sau.",
       "Start with quantities from your price list. Confirmed orders reserve stock. Delivery deducts it. Remaining stock carries to the next shift."));
@@ -112,13 +116,16 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
     const empty=node(panel,"p",tr("Không tìm thấy mặt hàng.","No matching items."));
     empty.hidden=true;
     empty.setAttribute("role","status");
+    const actions=node(panel,"div");
+    renderShare(actions,list);
     filter.oninput=()=>{
       const query=normalize(filter.value);
       for(const [item,name,low] of items)item.hidden=!name.includes(query)||(!low && restock.getAttribute("aria-pressed")==="true");
       empty.hidden=items.some(([item])=>!item.hidden);
+      renderShare(actions,list.filter((_,i)=>!items[i][0].hidden));
     };
   }
-  if(list.length)shareText(panel,[tr("Kho","Stock"),...list].join("\n"),undefined,false,true);
+  if(!enabled && list.length)renderShare(node(panel,"div"),list);
   historyPanel(panel,state,inventoryBefore=>request("sync",{changePage:true,inventoryBefore}),{node,group,button});
   if(enabled && s.canManage!==false){
     const settings=group(panel,tr("Quản lý theo dõi kho","Manage tracking"));

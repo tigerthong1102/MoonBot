@@ -2,10 +2,7 @@ import { shiftBalances } from "./zalo-balances.js";
 export { shiftBalances };
 import {shopLabel,shopText as tr} from "./zalo-language.js";
 import { actionIcon,shareText,reportText } from "./zalo-share-ui.js";
-const actors={ken:"Ken",sales:tr("Bán hàng","Sales"),marketing:tr("Tiếp thị","Marketing")};
-const phase={active:tr("Đang nhận","Active"),repair:tr("Cần kết nối lại","Reconnect required"),paused:tr("Đã dừng","Paused"),off:tr("Chưa nối","Disconnected"),registering:tr("Chờ xác minh","Awaiting verification"),disconnecting:tr("Chờ gỡ kết nối","Disconnecting")};
-const outcomes={pending:tr("Đợi gửi","Queued"),sending:tr("Đang gửi","Sending"),sent:tr("Zalo đã nhận","Accepted by Zalo"),unknown:tr("Cần đối chiếu","Check receipt"),deferred:tr("Đang giữ","On hold"),cancelled:tr("Đã hủy gửi","Cancelled"),resolved:tr("Chủ đã đối chiếu","Verified by owner")};
-const to={customer:tr("Khách","Customer"),kitchen:tr("Bếp hoặc kho","Kitchen or warehouse"),driver:tr("Bên giao hàng","Courier")};
+const actorNames=()=>({ken:"Ken",sales:tr("Bán hàng","Sales"),marketing:tr("Tiếp thị","Marketing")});
 const money=n=>n.toLocaleString(tr("vi-VN","en-US"))+" ₫";
 const time=n=>new Date(n).toLocaleString(tr("vi-VN","en-US"),{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"});
 function add(parent,tag,value,fn) {
@@ -17,6 +14,7 @@ function add(parent,tag,value,fn) {
 }
 
 export function assignment(parent,s,request) {
+  const actors=actorNames();
   if (s.phase!=="active") return;
   const group=add(parent,"details","");
   add(group,"summary",tr("Phụ trách · ","Assigned to · ")+actors[s.assistant]);
@@ -26,6 +24,8 @@ export function assignment(parent,s,request) {
 }
 
 export function drawOverview(root,state,request) {
+  const actors=actorNames();
+  const phase={active:tr("Đang nhận","Active"),repair:tr("Cần kết nối lại","Reconnect required"),paused:tr("Đã dừng","Paused"),off:tr("Chưa nối","Disconnected"),registering:tr("Chờ xác minh","Awaiting verification"),disconnecting:tr("Chờ gỡ kết nối","Disconnecting")};
   const main=add(root,"div",""),side=add(root,"div",""),t=state.totals;
   const orders=state.accounts.reduce((n,a)=>n+(a.open||0),0);
   const reviews=state.accounts.reduce((n,a)=>n+(a.review||0),0);
@@ -107,6 +107,8 @@ export function drawOverview(root,state,request) {
   actionIcon(add(side,"button",tr("Làm mới","Refresh"),()=>request("overview")),"refresh");
 }
 export function drawAudit(root,s,request) {
+  const outcomes={pending:tr("Đợi gửi","Queued"),sending:tr("Đang gửi","Sending"),sent:tr("Zalo đã nhận","Accepted by Zalo"),unknown:tr("Cần đối chiếu","Check receipt"),deferred:tr("Đang giữ","On hold"),cancelled:tr("Đã hủy gửi","Cancelled"),resolved:tr("Chủ đã đối chiếu","Verified by owner")};
+  const to={customer:tr("Khách","Customer"),kitchen:tr("Bếp hoặc kho","Kitchen or warehouse"),driver:tr("Bên giao hàng","Courier")};
   add(root,"button",tr("Tổng quan vận hành","Operations overview"),()=>request("overview"));
   add(root,"button",s.inboxOnly?tr("Quản lý tin nhắn","Manage messages"):tr("Quản lý đơn","Manage orders"),()=>request("sync",{revision:undefined}));
   add(root,"h3",tr("Biên nhận gửi","Message receipts"));

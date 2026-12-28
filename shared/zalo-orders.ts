@@ -122,17 +122,29 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
   const preparation=/\b(?:bo|bot|it|nhieu|tach|de rieng|dung cho|khong lay)\s+(?:dau phong|lac|dau|hanh|ot|duong|da|muoi|bot ngot|rau|sua|tieu|sot|nuoc mam|gia vi)\b/.test(normalized) ||
       /(?:^|[,;]\s*)(?:bỏ|bớt|ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw);
   const unsafe=(preparation && !instruction) || addressNeedsReview(address) || (loose && items.length) || (pickup && address) || (address && (products.some(p=>normalizeOrderText(address).includes(normalizeOrderText(p.name))) ||
-      /\b(?:suat|phan|hop|them|gia|tien|dong|thay|luc|truoc|sau|khong|huy|doi|sua|di ung|ck|tra truoc|chuyen khoan|mien phi|ngay mai|gio)\b|\d(?:k\b|d\b|[.:]\d|h\d*)/.test(normalizeOrderText(address)))) ||
+      /\b(?:suat|phan|hop|them|gia|tien|dong|thay|luc|truoc|sau|khong|huy|doi|sua|di ung|ck|tra truoc|chuyen khoan|mien phi|ngay mai|gio)\b|\d(?:k\b|d\b|[.:]\d|h\d*)/.test(addressWords(address)))) ||
       /\b(?:huy|khong|di ung|chuyen khoan|mien phi|giam gia|ngay mai|hom sau)\b|[?₫]/.test(normalized) || /đổi/iu.test(raw);
   if(unsafe)conflict=true;
   const clarify=conflict && !unsafe && !pickup && (!address || validAddress(address)) ? askMeasure(main,products) : undefined;
   return { items, loose, measure, pickup, address, conflict, clarify, choices, instruction:packed.instruction ?? instruction, spelling };
 }
 
+// Preserve common street names which would otherwise look like the units ly and phần.
+function addressWords(address:string) {
+  return normalizeOrderText(address)
+    .replace(/\bly (?=(?:tu trong|thuong kiet|chinh thang|nam de|thai to)\b)/,"ly")
+    .replace(/\bphan (?=(?:xich long|dang luu|dinh phung|van tri|boi chau|chu trinh|chau trinh)\b)/,"phan");
+}
+
 function addressNeedsReview(address:string) {
   if(!address)return false;
-  const normalized=normalizeOrderText(address);
-  if(/\s\d+(?:[.,]\d+)?\s*(?:tra|ca phe|cf|com|banh|pho|bun|xoi|nuoc|suat|phan|ly|coc|hop|goi|chai|ga|suon|kg|tui)\b/.test(normalized))return true;
+  const normalized=addressWords(address);
+  if(/\b(?:chay|di ?u(?:n|g|ng)|(?:em|be|minh|toi|con|khach) (?:an|bi|so|khong|k|ko)|allerg\w*|vegan|vegetarian|without|no (?:peanuts?|nuts?|shrimp))\b/.test(normalized))return true;
+  if(/\b(?:dung (?:cho|bo|them|lay|dung|an|dau|lac|hanh|ot|toi|trung|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot)|het (?:bao )?nhieu|bao nhieu tien|may tien)\b/.test(normalized))return true;
+  if(/\b\d+\s*(?:phut|tieng|gio|ngay nua|trua|sang nay|toi nay|chieu nay|mins?|minutes?|hours?|days?)\b/.test(normalized))return true;
+  if(/\b(?:di ?ung|khoi (?:giao|ship)|tong (?:bn|bao|tien|cong)|(?:bo|bot|k|dung|tranh) (?:hat|trung|dau|lac|hanh|ot|toi|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot))\b/.test(normalized))return true;
+  if(/\b(?:dia chi|nghin|ngan dong|trieu dong|free ship|freeship|het nhieu|bao nhieu|(?:k|ko|hong) (?:dc|duoc|an)|(?:hay|hoac|voi|va) \d+|(?:an|kieng|tranh) (?:lac|hat|dau phong))\b/.test(normalized))return true;
+  if(/\s\d+(?:[.,]\d+)?\s*(?:kem|che|coca|pepsi|tra|ca phe|cf|com|banh|pho|bun|xoi|nuoc|suat|phan|ly|coc|hop|goi|chai|ga|suon|kg|tui)\b/.test(normalized))return true;
   if(/\b(?:kieng|ko|khg|khong|hong lay|k (?:lay|cho|co|an|dung|can|giao|mua)|(?:k|tru|tranh) (?:dau|lac|hanh|ot|toi|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot))\b/.test(normalized))return true;
   if(/(?:^|[\s,;])(?:bỏ|bớt|ít|nhớ|giúp|giùm|đừng|để riêng|tách|miễn|dị ứng|làm|đóng gói|bọc|nấu|rán|hâm|gói riêng|chiên|nướng|để sốt|để nước)(?=\s|$)/iu.test(address) ||
     /\b(?:di ung|de rieng|tach rieng|dung cho|lam (?:chin|ky|gion|tai|nong|nhat|cay|it|nhieu)|chin ky|nau ky|dong goi|boc ky|giu nong|it cay|nhieu ot|nho bo|xin bo|giup (?:em|minh|toi)|khong (?:lay|cho|bo))\b/.test(normalized) ||
@@ -142,7 +154,7 @@ function addressNeedsReview(address:string) {
 }
 
 function validAddress(value: string) {
-  const street = normalizeOrderText(value.split(",")[0]);
+  const street = addressWords(value.split(",")[0]);
   return value.length>=6 && value.length<=180 && !addressNeedsReview(value) && !/\p{C}/u.test(value) &&
     /^(?:so )?\d+[a-z]?(?:[/-]\d+[a-z]?)*\s+(?!(?:quan|phuong|huyen|xa|tp|tinh|q|p|bo|bich|chai|thung|doi|ao|goi|coc|lo|hu|kg|ky|gam|lit|chiec|tam|to|ve|suat|phan|hop|ly|cai|tui|lan)\b)[a-z]{2,}(?:\s+[a-z\d.-]+)+$/.test(street) &&
     !/\b(?:chua ro|chua biet|khong|suat|hop|ly|cai|phan|huy|thay|doi|tra tien|mien phi)\b/.test(street);
@@ -240,7 +252,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   const latest=b.orders.find(o=>o.sender===e.sender);
   if (latest && latest.at>=e.at) { b.stale++;return; }
   const text=normalizeOrderText(e.text).replace(/^confirm (dh\d+-\d+)$/,"chot $1");
-  const isConfirm=/^chot\s+/.test(text);
+  const isConfirm=/^chot dh\d+-\d+$/.test(text);
   const cancel=/^huy(?: don)?[.!]?$/.test(text);
   const ended=latest && ["done","cancelled"].includes(latest.phase);
   if ((!latest || ended) && (isConfirm || cancel || /^(?:ok|cam on|da|vang)[.!]?$/.test(text))) return;
@@ -284,7 +296,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer",cancelledMessage(o));return o; }
   if (isConfirm) {
     if (o.phase==="quote" && !o.hold && text===normalizeOrderText(confirmation(o))) confirm(b,o);
-    else if(o.phase==="quote" && !o.hold && /^chot dh\d+-\d+$/.test(text) &&
+    else if(o.phase==="quote" && !o.hold &&
         text.startsWith("chot "+o.id.toLowerCase()+"-") && Number(text.split("-")[1])<o.revision)
       note(b,o,"customer",(o.replyLanguage==="en"?"That code has expired. Please check the current quote. ":
         "Mã cũ đã hết hiệu lực. Bạn kiểm tra lại báo giá mới nhé. ")+o.question);
@@ -301,9 +313,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   const correction=o.phase==="missing" && o.spelling && o.choices?.length===1 && /^(?:đúng(?: rồi)?|dung roi)[.!]?$/iu.test(e.text.normalize("NFC").trim())
     ? o.choices[0] : undefined;
   const p=parse(correction ?? (bareAddress ? "giao "+e.text : e.text),b.shop.products,o.items.length===1?o.items[0]:undefined,pickupReply,!!o.loose && !o.items.length);
-  if (o.phase==="quote" && /(?:bao nhieu|gia|phi ship|phi giao)/.test(text) &&
-      text.endsWith("?") && !/\d|\b(?:thay|doi|bot|khong lay|huy|them|sua|giam|mien|di ung)\b/.test(text) &&
-      !b.shop.products.some(i=>text.includes(normalizeOrderText(i.name)) && !o.items.some(line=>line.name===i.name))) {
+  if (o.phase==="quote" && quoteQuestion(text,o)) {
     note(b,o,"customer",o.items.map(i=>i.name+" "+money(i.price)+"/"+(i.unit ?? "phần")).join(", ")+". "+o.question);
     return o;
   }
@@ -440,6 +450,18 @@ export function stepOrder(b: OrderBook,id: string,revision: number,action: Order
     o.phase="done";note(b,o,"customer",o.replyLanguage==="en"?"Order "+o.id+" is complete. Thank you!":"Đã hoàn tất đơn "+o.id+". Cảm ơn bạn!");
   } else return false;
   o.revision++;return true;
+}
+
+function quoteQuestion(text:string,o:Order) {
+  if(!text.endsWith("?"))return false;
+  const q=text.slice(0,-1).trim().replace(/,? (?:co )?tinh phi (?:ship|giao(?: hang)?) (?:khong|chua)$/,"");
+  if(/^(?:tong(?: tien| cong)? |don nay |gia )?(?:bao nhieu(?: tien)?|may tien|gia sao)(?: vay| a)?$/.test(q))return true;
+  return o.items.some(item=>{
+    const name=normalizeOrderText(item.name), unit=normalizeOrderText(item.unit ?? "phần");
+    if(!q.startsWith(name+" "))return false;
+    const rest=q.slice(name.length+1).replace(/^gia /,"");
+    return ["bao nhieu","bao nhieu tien","bao nhieu mot "+unit,"bao nhieu tien mot "+unit,"may tien"].includes(rest);
+  });
 }
 
 // Narrow customer intents. Never change an order in response to a question.

@@ -86,6 +86,11 @@ class OpenMausApp : Application() {
                 }
             },
             tokenStore = KeystoreTokenStore(this),
+            forgetBotLooks = { id ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.openmausbot.companion.ui.PhoneBotLooks.forget(this@OpenMausApp, id)
+                }
+            },
             mobileSharing = com.openmausbot.companion.core.MobileChatSharing(
                 read = { sharing.getString(it, null) },
                 write = { key, value -> sharing.edit().putString(key, value).apply() },

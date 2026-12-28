@@ -159,8 +159,9 @@ internal fun PrivacyDialog(
 }
 
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     onBack: () -> Unit,
+    accountDraft: androidx.compose.runtime.MutableState<PlanConversation?>? = null,
     onOpenRoutines: (() -> Unit)? = null,
     onOpenConnectedApps: (() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
@@ -173,6 +174,15 @@ fun SettingsScreen(
     val connections by session.connections.collectAsState()
     val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    val accountState by session.state.collectAsState()
+    val accountKey = connection?.takeIf { it.isMobileAccount && status != Session.Status.Unauthorized }?.id
+    val retainedPlan = accountDraft ?: connection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
+    var showingProvider by rememberSaveable(accountKey, epoch) { mutableStateOf(false) }
+    if (showingProvider && accountKey != null) {
+        PhoneProviderHome(null, accountKey, onExit = { showingProvider = false })
+        return
+    }
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -251,8 +261,9 @@ fun SettingsScreen(
                 key(account.id) {
                     SettingsSection(stringResource(R.string.usage_account)) {
                         if (status != Session.Status.Unauthorized) AiPlansButton()
-                        AccountTranscriptButton(session, account.id)
-                        AccountUsageButton(session, account.id)
+                        if (accountKey != null) SettingsButton(stringResource(R.string.phone_provider_key)) { showingProvider = true }
+                        if (!accountState.planOnly) AccountTranscriptButton(session, account.id)
+                        if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
                         MobileSecurityButton(account)
                     }
                 }
@@ -384,7 +395,7 @@ fun SettingsScreen(
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()
-                connection?.takeIf { it.isMobileAccount }?.let { account ->
+                connection?.takeIf { it.isMobileAccount && !accountState.planOnly }?.let { account ->
                     key(account.id) {
                         NativeTodayButton(session, account.id)
                         ManagedAiScheduleButton(session, account.id)
@@ -476,7 +487,7 @@ fun SettingsScreen(
                 if (showAddress) SelectionContainer { Text(privacy) }
             }
 
-            SettingsSection(stringResource(R.string.ui_not_here)) {
+            if (!mobileAccount) SettingsSection(stringResource(R.string.ui_not_here)) {
                 Footnote(stringResource(R.string.ui_settingspolicy_not_here))
             }
         }

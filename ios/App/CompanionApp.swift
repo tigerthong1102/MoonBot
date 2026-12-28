@@ -59,7 +59,18 @@ struct CompanionApp: App {
                     if let url = activity.webpageURL, let route = InboxDestination(link: url) { inboxDelivery.destination = route }
                 }
                 .sheet(item: $inboxDelivery.destination) { destination in
-                    PersonalInboxView(origin: destination.url).id(destination.id)
+                    NavigationStack {
+                        PersonalInboxView(origin: destination.url)
+                            .id(destination.id)
+                            .navigationTitle("Messages")
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    SheetCloseButton { inboxDelivery.destination = nil }
+                                        .accessibilityIdentifier("inbox-link-close")
+                                }
+                            }
+                    }
                 }
                 .onChange(of: session.connection?.id, initial: true) { _, id in
                     ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
@@ -86,6 +97,7 @@ struct CompanionApp: App {
 }
 
 struct RootView: View {
+    @StateObject private var providerHome = ProviderHome()
     @EnvironmentObject private var session: Session
     @AppStorage(CompanionOnboardingPreferences.welcomeSeenKey) private var hasSeenWelcome = false
     @AppStorage("companion.onboarding.notificationsSeen") private var hasSeenNotificationPrompt = false
@@ -112,7 +124,15 @@ struct RootView: View {
                     session.beginPairing()
                 }
             case .unpairedHome:
-                UnpairedHomeView(onConnect: startPairing)
+                if let active = providerHome.active, active.scope == session.providerHomeScope {
+                    NavigationStack {
+                        ProviderHomeContent(source: active)
+                            .navigationTitle(Text("Home", tableName: "ThreadShortcuts"))
+                            .navigationBarTitleDisplayMode(.inline)
+                    }
+                } else {
+                    UnpairedHomeView(onConnect: startPairing)
+                }
             case .notificationPrompt:
                 NotificationOnboardingView {
                     hasSeenNotificationPrompt = true
@@ -158,7 +178,15 @@ struct RootView: View {
             hasSeenWelcome = true
             session.beginPairing()
         }
-        .onAppear { reconcileNotificationOnboarding() }
+        .environmentObject(providerHome)
+        .onAppear {
+            providerHome.update(session.providerHomeScope, restore: hasSeenWelcome)
+            reconcileNotificationOnboarding()
+        }
+        .onChange(of: providerHome.opening) { _, _ in
+            if providerHome.active != nil, session.connection == nil { hasSeenWelcome = true }
+        }
+        .onChange(of: session.providerHomeScope) { _, scope in providerHome.update(scope) }
         .onChange(of: session.notificationAuthorizationResolved) { _, _ in
             reconcileNotificationOnboarding()
         }

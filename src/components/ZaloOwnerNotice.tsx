@@ -12,6 +12,20 @@ const reasons = {
   question: ["Khách đang chờ bạn trả lời", "A customer needs your help"],
 };
 
+const topics = {
+  sendLimit: ["Hết lượt gửi. Kiểm tra đơn đang chờ báo khách.", "Sending limit reached. Check the order awaiting a reply."],
+  parking: ["Khách hỏi chỗ đậu xe. Bạn xác nhận giúp Ken.", "The customer asks about parking. Please confirm."],
+  price: ["Khách cần báo giá. Bạn xác nhận giá giúp Ken.", "The customer needs a quote. Please confirm the price."],
+  booking: ["Khách muốn đặt lịch. Bạn kiểm tra giờ trống.", "Booking request. Check availability."],
+  support: ["Khách cần hỗ trợ. Bạn xem yêu cầu và trả lời.", "Support request. Review and reply."],
+  payment: ["Khách hỏi thanh toán. Bạn kiểm tra giao dịch.", "Payment enquiry. Check the transaction."],
+};
+function summary(item:ZaloAttention) {
+  const text=(item.kind==="question" || (item.kind==="order" && item.topic==="sendLimit")) && item.topic && Object.hasOwn(topics,item.topic)
+    ?topics[item.topic as keyof typeof topics]:reasons[item.kind];
+  return text[activeLocale()==="vi"?0:1];
+}
+
 // Keep only an opaque reference in memory. A lock screen never displays customer details.
 let last: ZaloAttention | undefined;
 function canNotify() {
@@ -53,15 +67,16 @@ export function ZaloOwnerNotice({web,review}:{web:boolean;review:(item:ZaloAtten
         if(!connected)delay=300000;
         else if(document.hidden)delay=60000;
         if(connected && Number.isSafeInteger(data.count) && data.count>0 && typeof data.thread==="string" && typeof data.id==="string" && Object.hasOwn(reasons,data.kind)){
-          const notice:ZaloAttention={id:data.id,kind:data.kind,thread:data.thread,count:data.count,binding};
+          const notice:ZaloAttention={id:data.id,kind:data.kind,thread:data.thread,count:data.count,binding,
+            ...(typeof data.topic==="string"&&Object.hasOwn(topics,data.topic)?{topic:data.topic}:{})};
           const fresh=last?.binding!==binding || last.thread!==notice.thread || last.id!==notice.id ||
-            last.kind!==notice.kind || last.count<notice.count;
+            last.kind!==notice.kind || last.topic!==notice.topic || last.count<notice.count;
           last=notice;
           if(fresh){
             clear();
             if((document.hidden || !document.hasFocus()) && canNotify()){
               try {
-                const body=activeLocale()==="vi"?"Có việc cần bạn xử lý.":"A request needs your attention.";
+                const body=summary(notice);
                 banner=new Notification("StartupBot · Zalo",{body,tag:"startupbot-zalo",silent:!notificationSoundsEnabled()});
                 banner.onclick=()=>{
                   if(signal.aborted || last?.binding!==notice.binding)return;
@@ -71,7 +86,7 @@ export function ZaloOwnerNotice({web,review}:{web:boolean;review:(item:ZaloAtten
               } catch { /* Some mobile browsers only support service-worker notifications. */ }
             }
           }
-          setItem(old=>old && old.id===notice.id && old.kind===notice.kind && old.count===notice.count &&
+          setItem(old=>old && old.id===notice.id && old.kind===notice.kind && old.topic===notice.topic && old.count===notice.count &&
             old.thread===notice.thread && old.binding===binding ? old : notice);
         }else {
           clear();
@@ -103,8 +118,8 @@ export function ZaloOwnerNotice({web,review}:{web:boolean;review:(item:ZaloAtten
   return <div role="status" className="pointer-events-auto mx-auto mb-2 max-w-3xl">
     <button type="button" data-zalo-attention="" onClick={()=>review(item)}
       className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-hairline bg-control px-3 py-2 text-start text-base text-ink">
-      <BellRing size={18} aria-hidden="true" className="shrink-0"/>
-      <span className="min-w-0 flex-1"><strong>Zalo · {item.count}</strong>{" · "}{reasons[item.kind][activeLocale()==="vi"?0:1]}</span>
+      <BellRing size={18} aria-hidden="true" className="shrink-0 text-danger"/>
+      <span className="min-w-0 flex-1"><strong>Ken · Zalo · {item.count}</strong>{" · "}{summary(item)}</span>
       <ChevronRight size={18} aria-hidden="true" className="shrink-0"/>
     </button>
   </div>;

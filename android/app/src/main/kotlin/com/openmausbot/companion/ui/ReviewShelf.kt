@@ -78,13 +78,19 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
 
     LaunchedEffect(id) { sync() }
     val ready = !busy && !failed
-    Dialog(onDismissRequest = { if (!busy && draft.isEmpty()) close() }) {
+    val edited = draft != editing?.text.orEmpty()
+    var confirming by remember { mutableStateOf(false) }
+    fun requestClose() {
+        if (busy) return
+        if (edited) confirming = true else close()
+    }
+    Dialog(onDismissRequest = ::requestClose) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Row {
                     TextButton(onClick = { sync() }, enabled = !busy) { Text(stringResource(R.string.ui_refresh)) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.usage_close)) }
+                    SheetCloseButton(::requestClose, enabled = !busy)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (failed) Text(stringResource(R.string.ui_run_failed), color = MaterialTheme.colorScheme.error)
@@ -118,7 +124,7 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                             var menu by remember { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) {
-                                    if (chat != null) TextButton(onClick = { open(chat) }, enabled = ready) { Text(pin.label) }
+                                    if (chat != null) TextButton(onClick = { open(chat) }, enabled = ready && !edited) { Text(pin.label) }
                                     else Text(pin.label)
                                 }
                                 Box {
@@ -174,5 +180,8 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                 }
             }
         }
+    }
+    if (confirming && !busy) {
+        DiscardEditsDialog(onCancel = { confirming = false }, onDiscard = { if (!busy) close() })
     }
 }

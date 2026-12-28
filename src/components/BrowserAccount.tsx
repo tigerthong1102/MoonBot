@@ -1,9 +1,12 @@
 import { SignOutConfirm } from "./settings/SignOutConfirm";
 import { AccountAppearance } from "./AccountAppearance";
 import { scopePictures } from "@/lib/browser-sent-pictures";
+import { connectorLinkTarget } from "@/lib/business-link";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
 import { requestOpenRouter } from "@/lib/browser-openrouter";
+import { Select } from "./Select";
+import directModels from "../../shared/direct-models.json";
 import providers from "../../shared/browser-providers.json";
 import { desktopPlans, desktopPlanNotice } from "@/lib/browser-plans";
 import { ProviderMark } from "./ProviderIcons";
@@ -66,28 +69,28 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
   </div>;
 }
 
-export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false }: {
-  offline: boolean; emailOnly?: boolean; account?: WebAccount;
+export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false, connector }: {
+  offline: boolean; emailOnly?: boolean; account?: WebAccount; connector?: ReturnType<typeof connectorLinkTarget>;
   onSignedIn(account: WebAccount): void; beforeOpen(id: string): void;
 }) {
   const [choice,setChoice] = useState<Provider>();
 
-  return <section className="mx-auto flex w-full max-w-[570px] flex-col items-center py-2 text-center text-ink">
+  return <section data-connector-setup={connector?.slug} className="mx-auto flex w-full max-w-[570px] flex-col items-center py-2 text-center text-ink">
     <header className="mb-4 text-center">
       <img src="/startupbot-icon-192.png" className="mx-auto mb-2 size-14 sm:size-[72px]" alt="" />
       <h1 className="text-[28px] font-normal leading-[34px] tracking-tight">{productName()}</h1>
-      <p className="mt-1 text-[17px] font-semibold leading-6">{t("brand.slogan")}</p>
+      <p className="mt-1 text-[17px] font-semibold leading-6">{connector ? t("onboarding.meet.connectNamed", {name:connector.label}) : t("brand.slogan")}</p>
     </header>
     {choice && !emailOnly ? <ConnectModel key={choice.id} choice={choice} account={account}
-      beforeOpen={beforeOpen} cancel={()=>setChoice(undefined)} /> : <>
+      beforeOpen={beforeOpen} cancel={()=>setChoice(undefined)} connector={connector} /> : <>
     {!account ? <div className="w-full min-w-0 text-start">
     {offline && <p role="alert" className="mb-4 text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
     <BrowserEmail onSignedIn={onSignedIn} />
       {!emailOnly && <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>}
     </div> : <>
-      {account.email && <AccountAppearance />}
+      {account.email && !connector && <AccountAppearance />}
       {account.email && <p className="break-all text-sm text-ink-secondary">{account.email}</p>}
-      <h2 className="mt-2 text-base font-medium">{t("cloudSetup.engine.title")}</h2>
+      <h2 className="mt-2 text-base font-medium">{connector ? t("apps.browser.setupAI", {name:connector.label}) : t("cloudSetup.engine.title")}</h2>
     </>}
     {!emailOnly && <ProviderOptions select={setChoice}/>}
     {account && <AccountActions/>}
@@ -118,13 +121,17 @@ function AccountActions() {
   </div>;
 }
 
-export function ConnectModel({ choice, account, beforeOpen, cancel, manage }: {
+export function ConnectModel({ choice, account, beforeOpen, cancel, manage, connector }: {
   manage?: "add" | "replace" | "another";
+  connector?: ReturnType<typeof connectorLinkTarget>;
   choice: Provider; account?: {id:string;email?:string}; beforeOpen(id:string): void; cancel(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [model,setModel] = useState("");
+  const [suggestion,setSuggestion] = useState("");
+  const choices = new Set<string>(directModels[choice.id as keyof typeof directModels] ?? [choice.model]);
+  if (suggestion) choices.add(suggestion);
   const isVi = vi();
   const [popupLink,setPopupLink] = useState("");
   const [waiting,setWaiting] = useState(false);
@@ -139,11 +146,13 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage }: {
       if (manage) return beforeOpen(result.id);
       if (!account || account.id !== result.id) watchSession(result.id);
       beforeOpen(result.id);
+      if (connector && location.pathname === "/" && connectorLinkTarget(location.hash)?.slug === connector.slug) return location.reload();
       return location.replace("/");
     }
     if (response.status === 409) {
       const {suggest} = await response.json();
-      if (suggest) {
+      if (typeof suggest === "string" && suggest) {
+        setSuggestion(suggest);
         setModel(suggest);
         setError(isVi ? "Hãy kiểm tra mô hình thay thế ở trên và xác nhận để kết nối." : "Check the available model above and confirm to connect.");
         return;
@@ -183,7 +192,7 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage }: {
       <ProviderMark driverKind={choice.driver} size={20}/><bdi>{plan}</bdi>
     </h2>
     <p className="text-balance leading-5 text-ink-secondary">{desktopPlanNotice(document.documentElement.lang)}</p>
-    <DesktopInstallers/>
+    {!connector && <DesktopInstallers/>}
     <button className="ui-button ui-button-lg min-h-11 w-full whitespace-normal" type="button"
       data-api-choice="" onClick={() => setUseKey(true)}>{t("postiz.useKey")}</button>
     <button className={LINK + " min-h-11"} type="button" onClick={cancel}>{t("common.cancel")}</button>
@@ -204,8 +213,14 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage }: {
       {choice.name}
     </h2>
     {manage && plan && <><p className="leading-5 text-ink-secondary">{plan} · {desktopPlanNotice(document.documentElement.lang)}</p><DesktopInstallers/></>}
-    <p data-web-default="" className="break-words text-ink-secondary">{model ? <bdi>{model}</bdi> :
-      t("browserAI.automatic")}</p>
+    <div data-web-default="" className="grid min-w-0 gap-2">
+      <span className="font-medium">{t("model.simple.model")}</span>
+      <Select aria-label={t("model.simple.model")} data-connect-model="" className="w-full min-w-0" dir="ltr"
+        value={model} disabled={busy} onChange={event => { setModel(event.target.value); setError(""); }}>
+        <option value="">{t("browserAI.automatic")}</option>
+        {Array.from(choices, id => <option key={id} value={id}>{id}</option>)}
+      </Select>
+    </div>
     {router && <>
       <p className="leading-5 text-ink-secondary">{t("keys.openrouter.desc")}</p>
       {popupLink ? <a className={LINK} href={popupLink} target="_blank" rel="noopener noreferrer">OpenRouter OAuth ↗</a>

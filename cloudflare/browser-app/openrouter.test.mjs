@@ -99,3 +99,36 @@ test("direct providers never receive legacy router keys or share a catalog",asyn
     assert.deepEqual(calls,[base+"/models",base+"/models",base+"/chat/completions"]);
   }
 });
+
+test("OpenRouter confirms the chosen model against the user's catalog for key and OAuth", async t => {
+  const {connectProvider} = await import("./openrouter.mjs");
+  const {openRouterRequest} = await import("../../electron/openrouter-pkce.mjs");
+  const {default: models} = await import("../../shared/direct-models.json", {with:{type:"json"}});
+  const key = "sk-or-v1-"+randomBytes(24).toString("hex");
+  const provider = "openrouter";
+  let allowed = models.openrouter;
+  t.mock.method(globalThis, "fetch", async url => {
+    if (url === "https://openrouter.ai/api/v1/auth/keys") return Response.json({key});
+    if (url === "https://openrouter.ai/api/v1/key") return Response.json({data:{label:"ok"}});
+    assert.equal(url, "https://openrouter.ai/api/v1/models/user");
+    return Response.json({data:allowed.map(id => ({id,architecture:{input_modalities:["text"],output_modalities:["text"]}}))});
+  });
+  const {chatModels,provider: lookup} = await import("./providers.mjs");
+  for (const [id, options] of Object.entries(models)) {
+    const data = options.map(model => ({id:model,architecture:{input_modalities:["text"],output_modalities:["text"]}}));
+    assert.equal(new Set(options).size, options.length);
+    assert.deepEqual(chatModels(lookup(id), {data}).sort(), [...options].sort());
+  }
+  for (const model of allowed) {
+    assert.deepEqual(await checkConnection({provider, key, model}), {id:provider, key, model});
+  }
+  const pending = await openRouterRequest(origin+"/auth/openrouter/callback", "Test");
+  const model = "google/gemini-4-carbon";
+  const vault = {get: async () => ({...pending, sid:"test"})};
+  const oauth = {state:pending.state, code:"fixture"};
+  assert.deepEqual(await connectProvider(vault, "test", {provider, oauth, model}), {id:provider, key, model});
+  allowed = ["openai/gpt-oss-120b"];
+  assert.deepEqual(await checkConnection({provider, key, model}), {suggest:allowed[0]});
+  allowed = [];
+  assert.deepEqual(await checkConnection({provider, key, model}), {error:422});
+});

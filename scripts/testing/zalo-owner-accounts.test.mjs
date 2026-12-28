@@ -1,12 +1,12 @@
 import {startMobileFixture} from "./mobile-chat-fixture.mjs";
 import {shopCommand} from "../../apps/ai-pilot/zalo-edge/tenant-auth.mjs";
 import {it,expect,vi} from "vitest";
-import {randomBytes,randomUUID} from "node:crypto";
+import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {storeFor} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 
-function fixture(allowPlan=false,defaultLimit=12,limit=1000){
+function fixture(allowPlan=false,defaultLimit=12,limit=1000,accountName=bot=>"Store "+bot){
   const db=new DatabaseSync(":memory:");
   const sql={exec(text,...fields){
     const rows=!fields.length&&!/^(?:SELECT|PRAGMA|WITH)/i.test(text)?(db.exec(text),[]):
@@ -20,10 +20,16 @@ function fixture(allowPlan=false,defaultLimit=12,limit=1000){
   const env={STORE_KEY:randomBytes(32).toString("base64"),ORIGIN:"https://example.test",STORE_ID:"qa",INBOX_MODE:"direct"};
   const hooks=new Map(),sends=[];
   const provider=async(raw,init)=>{
+    if(raw==="https://openapi.zalo.me/v2.0/oa/getoa"){
+      expect(init.redirect).toBe("error");
+      expect(init.method).toBe("GET");
+      if(init.headers.access_token!=="oa-fixture")return Response.json({error:-1});
+      return Response.json({error:0,data:{oaid:"88",name:"Cửa hàng mẫu"}});
+    }
     const [,bot,op]=/\/bot(\d+):fixture\/(\w+)$/.exec(raw);
     const ok=result=>Response.json({ok:true,result});
     const body=JSON.parse(init.body);
-    if(op==="getMe")return ok({id:bot,account_name:"Store "+bot});
+    if(op==="getMe")return ok({id:bot,account_name:accountName(bot)});
     if(op==="getWebhookInfo")return ok({url:hooks.get(bot)?.url??""});
     if(op==="setWebhook"){hooks.set(bot,body);return ok({url:body.url,verification:{ok:true,url:body.url}});}
     if(op==="testWebhook")return ok({ok:true,url:hooks.get(bot)?.url});
@@ -31,7 +37,7 @@ function fixture(allowPlan=false,defaultLimit=12,limit=1000){
     if(op==="sendMessage"){sends.push({bot,...body});return ok({message_id:randomUUID()});}
     throw Error(op);
   };
-  const create=()=>storeFor(ctx,env,provider,{allowPlan,limit,defaultLimit,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
+  const create=()=>storeFor(ctx,env,provider,{active:async()=>true,allowPlan,limit,defaultLimit,parallel:2,rate:20,bind:async()=>{},release:async()=>{}});
   let service=create();
   const cmd=async(action,body={},status=200)=>{
     const r=await service.command("test",{action,...body}),data=await r.json();
@@ -51,7 +57,7 @@ function fixture(allowPlan=false,defaultLimit=12,limit=1000){
         chat:{id:"chat-"+who,chat_type:"PRIVATE"},text:"Đồng ý cho bot xử lý đơn: "+text}})}));
     return r.status;
   }
-  return {cmd,enroll,inbound,sends,restart(){service.shutdown();service=create();},close(){service.shutdown();db.close();}};
+  return {cmd,enroll,inbound,sends,execute:body=>service.command("test",body),restart(){service.shutdown();service=create();},close(){service.shutdown();db.close();}};
 }
 
 it("keeps two bots under one owner separate across alerts, replies, duplicate order numbers, totals and disconnect",async()=>{
@@ -98,6 +104,28 @@ it("keeps two bots under one owner separate across alerts, replies, duplicate or
     expect((await cmd("report",{period:"all"})).totals.gross).toBe(210000);
     expect(await inbound("18","Xin hỏi có chỗ đậu xe không?","new")).toBe(200);
     expect((await cmd("attention")).thread).toBe(other.thread);
+  }finally{f.close();vi.unstubAllEnvs();}
+});
+
+it("matches paper codes only for ambiguous shop names and keeps them stable after restart",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(false,12,1000,id=>({"17":"Bếp Mây","18":"BẾP  MÂY","19":"Tiệm An"})[id]);
+  try{
+    await f.enroll("main","17",45000);
+    await f.enroll("shop2","18",60000);
+    await f.enroll("shop3","19",70000);
+    const {accounts}=await f.cmd("overview");
+    const codes=accounts.map(a=>a.shopCode);
+    expect(codes).toEqual([...accounts.slice(0,2).map(a=>
+      createHash("sha256").update(a.thread).digest("hex").slice(0,10).toUpperCase()),undefined]);
+    expect(codes[0]).not.toBe(codes[1]);
+    f.restart();
+    for (const [index,{slot,thread}] of accounts.entries()) {
+      expect((await f.cmd("sync",{thread})).shopCode).toBe(codes[index]);
+      expect((await f.cmd("audit",{slot,thread})).shopCode).toBe(codes[index]);
+    }
+    expect((await f.cmd("overview")).accounts.map(a=>a.shopCode)).toEqual(codes);
   }finally{f.close();vi.unstubAllEnvs();}
 });
 
@@ -192,7 +220,7 @@ it("connects through the mobile account without a web login and shows the same s
   const app=await startMobileFixture(), shop=fixture(true);
   const limit=async()=>({success:true});
   const env={ORIGIN:"https://shops.example.test",STORE_KEY:randomBytes(32).toString("base64"),
-    SHOPS:{getByName:()=>({action:async(_owner,_session,b)=>Response.json(await shop.cmd(b.action,b))})},
+    SHOPS:{getByName:()=>({action:(_owner,_session,b)=>shop.execute(b)})},
     ACCESS:{limit},LOGIN:{limit}};
   try{
     app.behavior.shopConnection=(body,user,session)=>shopCommand(env,user.id,session,body,user.email);
@@ -230,6 +258,94 @@ it("connects through the mobile account without a web login and shows the same s
     const reopened=await send({action:"list"});
     expect(reopened.accounts).toEqual([expect.objectContaining({name:"Store 17",phase:"active"})]);
     expect(reopened.slot).toBe("shop2");
+    const thread=reopened.accounts[0].thread;
+    const select={action:"desk",binding,slot,thread};
+    const oa={action:"oaConnect",binding,oaId:"88",accessToken:"oa-fixture",consent:true};
+    expect((await post({...oa,consent:false})).status).toBe(400);
+    expect((await post({...oa,accessToken:"17:fixture"})).status).toBe(400);
+    expect((await post({...oa,oaId:"99"})).status).toBe(400);
+    const linked=await send(oa);
+    expect(JSON.stringify(linked)).not.toContain("oa-fixture");
+    expect(linked.profiles[0]).toMatchObject({oaId:"88",name:"Cửa hàng mẫu"});
+    const stored={action:"oaList",binding};
+    shop.restart();
+    expect(await send(stored)).toEqual(linked);
+    const refresh={action:"oaRefresh",binding,oaId:"88",version:linked.profiles[0].version,consent:true};
+    const updated=await send(refresh);
+    expect(updated.profiles[0].version).not.toBe(refresh.version);
+    expect((await post({...refresh,action:"oaDisconnect"})).status).toBe(409);
+    expect((await send({...refresh,action:"oaDisconnect",version:updated.profiles[0].version})).profiles).toEqual([]);
+    const sameBot=await send({action:"begin",binding,slot:reopened.slot,token:"17:fixture",language:"vi"});
+    expect(sameBot).toMatchObject({phase:"active",slot,thread});
+    expect((await send({action:"list"})).accounts).toHaveLength(1);
+    const empty=await send(select);
+    expect(empty.desk).toMatchObject({orders:[],automatic:false,stock:[]});
+    const {authority,revision}=empty.desk;
+    expect(empty.desk.pricing).toBe(true);
+    await send({...select,action:"addProduct",authority,revision,consent:true,firstCatalog:true,
+      product:{name:"Cơm gà",unit:"suất",price:45000,limit:10}});
+    const afterWrite = async () => {
+      const written = Date.now();
+      await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(written), {interval: 2});
+    };
+    await afterWrite();
+    expect(await shop.inbound("17","2 cơm gà tự lấy")).toBe(200);
+    await vi.waitFor(()=>expect(shop.sends.some(x=>x.chat_id==="chat-same"&&x.text.includes("DH001-1"))).toBe(true));
+    await afterWrite();
+    expect(await shop.inbound("17","Chốt DH001-1")).toBe(200);
+    await shop.inbound("17","Có chỗ đậu xe không?","guest");
+    const {desk}=await send(select);
+    expect(desk.stock[0]).toMatchObject({available:8,held:2,price:45000});
+    expect(desk.orders[0]).toMatchObject({id:"DH001",total:90000,phase:"kitchen"});
+    expect(desk.totals.gross).toBe(0);
+    expect(desk.unitNames).toEqual({"suất":["portion","portions"]});
+    expect(desk.orders[0].items[0]).toMatchObject({unit:"suất",name:"Cơm gà"});
+    expect(JSON.stringify(desk)).not.toContain("chat-guest");
+    const notice=await send({action:"attention"});
+    expect(notice.attention).toMatchObject({id:desk.tickets[0].id,thread,kind:"question",count:1,topic:"parking"});
+    expect(JSON.stringify(notice)).not.toMatch(/đậu xe|guest/);
+    expect(desk.tickets).toHaveLength(1);
+    const conflict=async body=>{
+      const response=await post(body);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({error:"shop_changed"});
+    };
+    await conflict({...select,slot:"shop2"});
+    const work={...select,action:"step",authority:desk.authority,revision:desk.revision,step:"ready",
+      id:"DH001",orderAt:desk.orders[0].at,orderRevision:desk.orders[0].revision};
+    expect((await post(work)).status).toBe(400);
+    await conflict({...work,action:"recordReceipt",consent:true,amount:90000});
+    const prepared=await send({...work,consent:true});
+    expect(prepared.desk.orders[0].phase).toBe("shipping");
+    expect((await shop.cmd("sync",{slot})).orders[0].phase).toBe("shipping");
+    await conflict({...work,consent:true});
+    const next=prepared.desk;
+    await shop.cmd("step",{slot,thread,revision:next.revision,authority:next.authority,
+      id:"DH001",orderAt:next.orders[0].at,orderRevision:next.orders[0].revision,step:"delivered"});
+    const finished=await send({...select,revision:next.revision});
+    expect(finished.desk.totals).toEqual({finished:1,gross:90000,received:0,unsettled:90000,cod:0,advances:0,refund:0});
+    expect(finished.desk.stock[0]).toMatchObject({available:8,held:0});
+    const done=finished.desk.orders[0];
+    const collect={...select,action:"recordReceipt",id:done.id,orderAt:done.at,orderRevision:done.revision,
+      revision:finished.desk.revision,authority:finished.desk.authority,amount:90000,consent:true};
+    expect((await post({...collect,consent:false})).status).toBe(400);
+    expect((await post({...collect,amount:0})).status).toBe(400);
+    await conflict({...collect,orderAt:done.at+1});
+    await conflict({...collect,amount:90001});
+    await conflict({...collect,amount:89999});
+    const paid=await send(collect);
+    expect(paid.desk.orders[0].paid).toBe(90000);
+    expect(paid.desk.totals).toMatchObject({finished:1,gross:90000,received:90000,unsettled:0});
+    await conflict(collect);
+    const again=await shop.cmd("sync",{slot});
+    expect(again.orders[0].settled).toBe(90000);
+    const ticket=paid.desk.tickets[0];
+    const reply={...select,action:"ticketReply",id:ticket.id,ticketVersion:ticket.version,
+      revision:paid.desk.revision,authority:paid.desk.authority,text:"Có chỗ đậu xe.",consent:true};
+    await send(reply);
+    await conflict(reply);
+    expect((await send({action:"attention",binding})).attention).toBeUndefined();
+    await vi.waitFor(()=>expect(shop.sends.filter(x=>x.text==="Có chỗ đậu xe." && x.chat_id==="chat-guest")).toHaveLength(1));
     expect(app.generations).toHaveLength(0);
   }finally{shop.close();await app.close();vi.unstubAllEnvs();}
 });

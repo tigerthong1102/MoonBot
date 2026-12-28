@@ -1,5 +1,7 @@
 package com.openmausbot.companion.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -59,7 +61,15 @@ internal fun WorkspaceResourcesButton(session: Session) {
     }
     AlertDialog(
         onDismissRequest = { open = false; selected = null; vault = false; skills = null; memory = null; credentials = null },
-        title = { Text(stringResource(R.string.workspace_resources)) },
+        title = {
+            val label = stringResource(R.string.workspace_resources)
+            if (selected != null || vault) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HeaderBackButton(onBack = { selected = null; vault = false; skills = null; memory = null; credentials = null })
+                    Text(label)
+                }
+            } else DismissibleSheetTitle(label, { open = false })
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (selected != null && session.allowsWorkspaceResources(scope, selected)) {
@@ -80,9 +90,6 @@ internal fun WorkspaceResourcesButton(session: Session) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = {
-            if (selected != null || vault) { selected = null; vault = false; skills = null; memory = null; credentials = null }
-            else open = false
-        }) { Text(stringResource(if (selected != null || vault) R.string.ui_back else R.string.ui_close)) } }
+        confirmButton = {},
     )
 }

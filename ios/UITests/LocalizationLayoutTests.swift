@@ -158,8 +158,9 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(visibleSendFrame.minX, screen.minX + 12, tag)
             XCTAssertLessThanOrEqual(visibleSendFrame.maxX, screen.maxX - 12, tag)
             snapshot(app, "\(tag)-send")
-            for _ in 0..<3 where !skip.isHittable { app.swipeDown() }
             XCTAssertTrue(skip.isHittable, tag)
+            XCTAssertEqual(skip.frame.midX, skipFrame.midX, accuracy: 2, tag)
+            XCTAssertEqual(skip.frame.midY, skipFrame.midY, accuracy: 2, tag)
             skip.tap()
             XCTAssertTrue(skip.waitForNonExistence(timeout: 5), tag)
             XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)

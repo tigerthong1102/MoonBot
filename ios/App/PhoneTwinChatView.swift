@@ -59,7 +59,7 @@ private struct ScopedPhoneTwinChatView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { preview = nil }
+                        SheetCloseButton { preview = nil }
                             .accessibilityIdentifier("memory-preview-close")
                     }
                 }

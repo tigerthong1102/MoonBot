@@ -6,7 +6,7 @@ struct ConnectionHub: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Connect an app or plugin", tableName: "ConnectAPI")
+                Text("Connect Apps")
                     .font(CompanionType.title)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -47,7 +47,7 @@ private struct ConnectionUtilityHub: View {
                 if let id = session.connection?.id, session.isMobileAccount {
                     ConnectionGroup(title: Text("Services")) {
                         DirectChatButton {
-                            ConnectionRouteRow(title: Text("Chat with your API key", tableName: "DirectChat"), icon: "key")
+                            ConnectionRouteRow(title: Text("API key", tableName: "DirectChat"), icon: "key")
                         }
                         link(Text(verbatim: "OpenRouter"), "point.3.connected.trianglepath.dotted", "openrouter", last: true) {
                             PersonalRouterView(connectionID: id)

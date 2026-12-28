@@ -99,14 +99,23 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       .run(row.owner,row.thread,randomUUID(),prompt,answer,stamp);
     db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(stamp,row.owner,row.thread);
   }
-  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false) {
+  function enqueue(row,orderId,role,recipient,text,paymentRef,expires=0,authored=false,replyScope) {
     const id=randomUUID();
     if(role==="customer" && !authored && text.length+automaticLabel.length<=2000)text+=automaticLabel;
-    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires}));
+    const content=seal(key,scope(row,id),JSON.stringify({recipient,text,paymentRef,sendLimit:row.data.limit,providerPlan:row.data.authorization?.providerPlan,expires,replyScope}));
     const sender=role!=="customer" && row.data.book?.orders.find(o=>o.id===orderId)?.sender;
     const chat=sender?JSON.parse(sender)[1]:recipient;
     db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")
       .run(row.endpoint,id,orderId,role,content,clock(),expires,contactKey(row,chat));
+  }
+  function recentAnswer(row,chat,text) {
+    const now=clock();
+    const last=db.prepare("SELECT id,content,status FROM zalo_shop_outbox WHERE endpoint=? AND contact=? "+
+      "AND role='customer' AND created>? AND expires>? ORDER BY rowid DESC LIMIT 1")
+      .get(row.endpoint,contactKey(row,chat),now-10000,now);
+    if(!last || !["pending","sending","sent"].includes(last.status))return false;
+    const prior=JSON.parse(open(key,scope(row,last.id),last.content));
+    return prior.recipient===chat && !prior.paymentRef && prior.text===text+automaticLabel;
   }
   function replay(row,event) {
     const {hash,fingerprint}=eventReceipt(event);
@@ -123,7 +132,11 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
     const counts=db.prepare("SELECT status,count(*) n FROM zalo_shop_outbox WHERE endpoint=? GROUP BY status").all(row.endpoint);
     return Object.fromEntries(counts.map(({status,n})=>[status,n]));
   }
-  function view(row,page) {
+  function queuedCustomers(row) {
+    return new Set(db.prepare("SELECT DISTINCT orderId FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' "+
+      "AND role='customer' AND expires>? AND created>=?").all(row.endpoint,clock(),clock()-15*60000).map(item=>item.orderId));
+  }
+  function view(row,page,focusTicket) {
     const {book,roles,invitation,name,limit}=row.data;
     const held=db.prepare("SELECT id,orderId,role FROM zalo_shop_outbox WHERE endpoint=? AND status='unknown' ORDER BY created LIMIT 1").get(row.endpoint);
     const delivery=new Map();
@@ -134,13 +147,18 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       state[item.role]=item.status;
       delivery.set(item.orderId,state);
     }
-    const messages=page===undefined?{}:inbox.page(row,page,delivery);
+    // Group only live contacts within this shop. The sender identifier never leaves the store.
+    const customers=new Map();
+    for(const o of book.orders) {
+      if(o.sender && !o.sample && !o.contactExpired && (!customers.has(o.sender)||Number(customers.get(o.sender).slice(2))>Number(o.id.slice(2))))customers.set(o.sender,o.id);
+    }
+    const messages=page===undefined?{}:inbox.page(row,page,delivery,focusTicket);
     return {...messages,slot,assistant:row.data.assistant,authority:row.data.authority,phase:row.phase,bot:row.bot,name,thread:row.thread,revision:row.revision,limit,used:daily(row),queue:queue(row),held,
       authorization:row.data.authorization,seller:row.data.seller,
       payment:row.data.payment?{bits:row.data.payment.bits,note:row.data.payment.note}:undefined,
       roles:Object.keys(roles),binding:invitation && invitation.expires>clock()?{
         id:invitation.id,role:invitation.role,expires:invitation.expires,candidate:invitation.candidate?.sender.slice(-6)}:undefined,
-      shop:book.shop,orders:book.orders.map(o=>({...handoffView(o),delivery:delivery.get(o.id)})),messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
+      shop:book.shop,orders:book.orders.map(o=>({...handoffView(o),...(!o.sample && !o.contactExpired && customers.has(o.sender)?{customerRef:customers.get(o.sender)}:{}),delivery:delivery.get(o.id)})),messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
   }
   function holdPending(row,id) {
     db.prepare("UPDATE zalo_shop_outbox SET status='deferred' WHERE endpoint=? AND orderId=? AND status='pending'").run(row.endpoint,id);
@@ -167,9 +185,21 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
-  function cancelPending(row,orderId) {
-    db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
-      .run(row.endpoint,orderId ?? null,orderId ?? null);
+  function cancelPending(row,orderId,affected) {
+    if(affected){
+      const replies=db.prepare("SELECT id,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
+        "AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint,orderId);
+      let count=0;
+      for(const reply of replies){
+        const payload=JSON.parse(open(key,scope(row,reply.id),reply.content));
+        if(!affected(payload))continue;
+        count+=db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
+          .run(row.endpoint,reply.id).changes;
+      }
+      return count;
+    }
+    return db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND status IN ('pending','deferred') AND (? IS NULL OR orderId=?)")
+      .run(row.endpoint,orderId ?? null,orderId ?? null).changes;
   }
   function migrate() {
     for (const {owner} of db.prepare("SELECT owner FROM zalo_shops WHERE slot=?").all(slot)) {
@@ -204,6 +234,10 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       scrubExpired.run(row.endpoint,now);
       const expired=book.orders.filter(o=>!o.contactExpired && contactDeadline(row,o.sender)<=now);
       let removed=pruneGrants(row,now);
+      if(row.data.printer?.proof && row.data.printer.until<=now){
+        delete row.data.printer.proof;
+        removed=true;
+      }
       if(row.data.counterLink?.until<=now){
         delete row.data.counterLink;
         removed=true;
@@ -240,6 +274,6 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   }
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
   return {inbox,favorites,inventory,scrubSuggestions,expireContacts,unsettledSend,header,touch,load,save,create,record:books.record,handoff:books.handoff,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,acknowledged,cancelRole,prune,
-    token:row=>open(key,scope(row,"token"),row.token),
+    recentAnswer,queuedCustomers,token:row=>open(key,scope(row,"token"),row.token),
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

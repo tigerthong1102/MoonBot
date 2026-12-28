@@ -31,6 +31,17 @@ async function complete(text="2 cơm gà tự lấy"){
   expect(row.orders[0].phase).toBe("done");
 }
 const latest=(buyer="buyer")=>test.bot.sent.filter(t=>t.chat_id==="room-"+buyer).at(-1)?.text;
+it("coalesces repeated greetings to the same regular without consuming extra replies",async()=>{
+  await complete("1 cơm gà tự lấy");
+  await complete("1 cơm gà tự lấy");
+  const before=test.bot.sent.length;
+  for(const text of ["hello","hello","hello"])await say(text);
+  expect(test.bot.sent.length-before).toBe(1);
+  expect(test.f.generations).toHaveLength(0);
+  now+=11000;
+  await say("hello");
+  expect(test.bot.sent.length-before).toBe(2);
+});
 async function shift(patch={}){
   let row;
   await vi.waitFor(async()=>{

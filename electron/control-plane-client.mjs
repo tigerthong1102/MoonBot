@@ -470,6 +470,13 @@ export function createControlPlaneClient({
       if (response.status !== 202 || payload.accepted !== true) throw new ControlPlaneError("invalid_response");
     },
 
+    async zaloCounter(token, body) {
+      if (!boundedSecret(token)) throw new ControlPlaneError("signed_out",401);
+      if (!["identity","list","connect","disconnect","catalog","details","prices","applyPrices","preview","transfer","posPrint","posMode"].includes(body.action)) throw new ControlPlaneError("invalid_request",400);
+      const { payload } = await request("/v1/connections/business", {method:"POST",token,body,deadlineMs:55000});
+      return payload;
+    },
+
     async zaloConnection(token, body) {
       if (!boundedSecret(token)) throw new ControlPlaneError("signed_out",401);
       const { payload } = await request("/v1/connections/zalo", {method:"POST",token,body,deadlineMs:30000});

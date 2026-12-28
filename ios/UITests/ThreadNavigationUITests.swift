@@ -342,6 +342,48 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testOrdinaryBotProfileOpensFromChatAndRemembersMascot() {
+        let app = launchPreview(standalone: true)
+        let avatar = app.buttons["chat-bot-profile"]
+        let choose = app.buttons["agent-choose-mascot"]
+        let reset = app.buttons["agent-reset-look"]
+        func openEditor() {
+            openGmail(in: app)
+            XCTAssertTrue(avatar.wait(for: \.isHittable, toEqual: true, timeout: 6))
+            avatar.tap()
+            XCTAssertTrue(choose.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["agent-choose-photo"].exists)
+        }
+        openEditor()
+        choose.tap()
+        let filter = app.textFields["animal-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 6))
+        filter.tap()
+        filter.typeText("cat")
+        let cat = app.buttons["animal-choice-animal-cat"]
+        XCTAssertTrue(cat.waitForExistence(timeout: 6))
+        cat.tap()
+        XCTAssertTrue(reset.waitForExistence(timeout: 6))
+        app.terminate()
+        app.launch()
+        let agents = app.tabBars.buttons["AI Agents"]
+        XCTAssertTrue(agents.waitForExistence(timeout: 10))
+        agents.tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+        openEditor()
+        XCTAssertTrue(reset.waitForExistence(timeout: 6))
+        choose.tap()
+        XCTAssertTrue(filter.waitForExistence(timeout: 6))
+        filter.tap()
+        filter.typeText("cat")
+        XCTAssertTrue(cat.wait(for: \.isSelected, toEqual: true, timeout: 6))
+        cat.tap()
+        XCTAssertTrue(reset.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        reset.tap()
+        XCTAssertTrue(reset.waitForNonExistence(timeout: 6))
+    }
+
+    @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
         XCTAssertTrue(app.staticTexts["AI Agents"].exists)
@@ -621,7 +663,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.textFields["connector-catalog-search"].exists)
         add.tap()
         XCTAssertTrue(app.textFields["connector-catalog-search"].waitForExistence(timeout: 5))
-        app.navigationBars["Connect apps"].buttons.element(boundBy: 0).tap()
+        app.navigationBars["Connect Apps"].buttons.element(boundBy: 0).tap()
         app.tabBars.buttons["Home"].tap()
         XCTAssertEqual(input.value as? String, draft)
     }
@@ -637,6 +679,13 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(updates.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(updates.frame.height, 44)
         XCTAssertLessThan(updates.frame.height, 96, "The Updates control must leave space for the thread list")
+        updates.tap()
+        let close = app.buttons["updates-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(close.frame.height, 44)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(updates.waitForExistence(timeout: 5))
         updates.tap()
         let gmail = app.buttons["update-preview-gmail"]
         let iCloud = app.buttons["update-preview-icloud"]

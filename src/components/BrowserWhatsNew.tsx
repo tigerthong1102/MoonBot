@@ -309,7 +309,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   useEffect(() => {
     if (!open || !lang) return;
     const controller = new AbortController();
-    getBulletin(lang, region, controller.signal)
+    getBulletin(lang, region, controller.signal, revision > 0)
       .then((value) => {
         if (!controller.signal.aborted) {
           activate(value.profile);
@@ -323,7 +323,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
         }
       });
     return () => controller.abort();
-  }, [open, key, lang, region]);
+  }, [open, key, lang, region, revision]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -452,6 +452,13 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
                 onClick={() => edit(!editing)}
               >
                 <SlidersHorizontal size={16} />
+              </button>
+            )}
+            {!editing && !choosing && !!data?.stories.length && (
+              <button type="button" className="ui-icon-button size-11 shrink-0" disabled={busy}
+                aria-label={t("organization.refresh")} title={t("organization.refresh")}
+                onClick={() => setRevision(n => n + 1)}>
+                <RefreshCw size={16} aria-hidden="true" />
               </button>
             )}
             <button

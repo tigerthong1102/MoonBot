@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -275,9 +277,12 @@ internal fun MobileEmailLogin(
                 val inputStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr)
                 if (!choosing && !sent && device == null) {
                     val emailFocus = remember { FocusRequester() }
+                    val invalid = error == invalidEmailMessage
                     if (onConnect != null) Text(stringResource(R.string.ui_login_signup_email), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(email, { email = it; error = null }, enabled = !busy, singleLine = true,
                         modifier = Modifier.fillMaxWidth().focusRequester(emailFocus), textStyle = inputStyle,
+                        isError = invalid,
+                        supportingText = if (invalid) ({ Text(invalidEmailMessage, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }) else null,
                         shape = loginFieldShape,
                         label = { Text(stringResource(if (onConnect == null) R.string.mobile_email else R.string.ui_login_your_email)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
@@ -384,7 +389,9 @@ internal fun MobileEmailLogin(
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
                     }
                 }
-                error?.let { Text(it) }
+                error?.takeUnless { !choosing && !sent && device == null && it == invalidEmailMessage }?.let {
+                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         {

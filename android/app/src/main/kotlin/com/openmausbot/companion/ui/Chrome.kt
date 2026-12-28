@@ -1,17 +1,23 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -107,6 +113,27 @@ private fun ChromeButton(
             contentAlignment = Alignment.Center,
             content = { glyph() },
         )
+    }
+}
+
+@Composable
+internal fun SheetCloseButton(onClose: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClose, enabled = enabled, modifier = modifier.size(48.dp)) {
+        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.ui_close))
+    }
+}
+
+@Composable
+internal fun DismissibleSheetTitle(
+    title: String,
+    onClose: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    closeModifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        SheetCloseButton(onClose, enabled, closeModifier)
     }
 }
 

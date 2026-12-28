@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -31,6 +32,7 @@ import okhttp3.mockwebserver.RecordedRequest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionP1Test {
+    private val http = OkHttpClient()
     private lateinit var server: MockWebServer
 
     @BeforeTest
@@ -41,7 +43,13 @@ class SessionP1Test {
 
     @AfterTest
     fun tearDown() {
-        server.shutdown()
+        try {
+            http.dispatcher.cancelAll()
+            http.connectionPool.evictAll()
+            http.dispatcher.executorService.shutdown()
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test
@@ -891,6 +899,7 @@ class SessionP1Test {
             },
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
+            httpClient = http,
             eventsFn = { _, _, _ -> streamFrames },
             hydrateFn = { _, _ -> hydrate() },
         ).also { it.awaitRestored() }

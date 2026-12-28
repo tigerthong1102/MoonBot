@@ -684,7 +684,7 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
     handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang) : 401);
     const counter=shared && businessCounter({api:shared.business,dialog,BrowserWindow,
       memory:stationMemory(jsonFile(path.join(app.getPath("userData"),"receipt-stations.json")),safeStorage)});
-    if(counter)void counter.resume();
+    if(counter)void app.whenReady().then(()=>counter.resume());
     if(counter)handle("business:request", (event, body)=>counter.request(event.sender,body));
     if (shared) handle("personal-account:zalo-shop", (_event, body) => shared.zaloShop(body));
     handle("personal-account:discovery", (_event, body) => shared ? shared.discovery(body) : null);

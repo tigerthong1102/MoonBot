@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.PhoneProvider
 import java.util.UUID
 
 @Composable
@@ -33,6 +35,18 @@ internal fun AccountWelcome(
     connection: Connection, onConnect: () -> Unit, onSkip: (() -> Unit)? = null,
     header: @Composable () -> Unit, footer: @Composable () -> Unit = {},
 ) {
+    var source by remember { mutableStateOf<PhoneProvider?>(null) }
+    val context = LocalContext.current.applicationContext
+    val mode = remember(context) { context.getSharedPreferences("companion_home_mode", android.content.Context.MODE_PRIVATE) }
+    var restore by remember { mutableStateOf(mode.getBoolean("local", false)) }
+    if (source != null || restore) {
+        PhoneProviderHome(source, null, onExit = {
+            mode.edit().remove("local").apply()
+            restore = false
+            source = null
+        }, onEntered = { mode.edit().putBoolean("local", true).apply() })
+        return
+    }
     val attempt = rememberSaveable { UUID.randomUUID().toString() }
     val requests: MobileCodeRequestModel = viewModel()
     MobileEmailLogin(connection, null, { CompanionClient(connection, null).startMobileDevice(it) },
@@ -69,7 +83,7 @@ internal fun AccountWelcome(
                                 textAlign = TextAlign.Center, fontSize = CompanionType.content,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = CompanionSpacing.small))
-                            body()
+                            CompositionLocalProvider(LocalPhoneSetup provides { source = it }) { body() }
                         }
                     }
                 }
@@ -86,9 +100,9 @@ private val providers = listOf(
     Provider("Grok", R.drawable.provider_grok),
     Provider("DeepSeek", R.drawable.provider_deepseek, Color(0xFF4376FF)),
 )
-private val catalog = providers.map { it.name } + listOf(
+private val catalog = listOf("OpenAI") + providers.map { it.name } + listOf(
     "MiniMax", "Mistral", "Qwen Code", "Kimi", "Groq",
-    "Z.ai", "OpenAI", "GitHub Copilot", "Antigravity", "Cerebras",
+    "Z.ai", "Qwen", "GitHub Copilot", "Antigravity", "Cerebras",
     "Cline", "Command Code", "Devin", "Droid", "Fireworks AI",
     "Greenference", "Grok Build", "Hermes Agent", "Kiro", "Meta",
     "Mistral Vibe", "ModelGo", "Muse Code", "OMP", "OpenCode Go",
@@ -173,11 +187,19 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
             })
     }
     selected?.let { provider ->
+        val start = LocalPhoneSetup.current
+        val direct = PhoneProvider.entries.firstOrNull { it.title == provider }
+        if (direct != null && start != null && direct != PhoneProvider.OPENROUTER) {
+            LaunchedEffect(direct) { selected = null; start(direct) }
+            return@let
+        }
         AlertDialog(onDismissRequest = { selected = null }, title = { Text(provider) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (provider == "OpenRouter") {
-                        Text(stringResource(R.string.mobile_connect_computer_only))
+                        if (start != null) TextButton(onClick = { selected = null; start(PhoneProvider.OPENROUTER) }) {
+                            Text(stringResource(R.string.phone_provider_key))
+                        }
                         TextButton(onClick = { selected = null; signIn() }) { Text(stringResource(R.string.mobile_device_login)) }
                     }
                     ComputerHelp("onboarding")

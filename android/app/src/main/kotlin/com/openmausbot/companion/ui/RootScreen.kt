@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
@@ -44,6 +45,7 @@ import com.openmausbot.companion.core.OnboardingPairingState
 import com.openmausbot.companion.core.OnboardingRoute
 import com.openmausbot.companion.core.OnboardingRouter
 import com.openmausbot.companion.core.Session
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -231,14 +233,26 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.CHATS -> key(connection?.id) {
-                            PairedScreen(
-                                resolution = resolution,
-                                bondGeneration = bondGeneration,
-                                homeDrafts = homeDrafts,
-                                onCommit = { held, navigator ->
-                                    tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
-                                },
-                            )
+                            val epoch by session.clientEpoch.collectAsState()
+                            val links = remember(session, epoch) { Channel<String>(Channel.CONFLATED) }
+                            Column(Modifier.fillMaxSize()) {
+                                if (connection?.isMobileAccount == true && status == Session.Status.Live &&
+                                    restoreState == Session.RestoreState.Ready) {
+                                    key(epoch) { ZaloAttentionBar(session, epoch, links) }
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    CompositionLocalProvider(LocalZaloLinks provides links) {
+                                        PairedScreen(
+                                            resolution = resolution,
+                                            bondGeneration = bondGeneration,
+                                            homeDrafts = homeDrafts,
+                                            onCommit = { held, navigator ->
+                                                tapCoordinator.commit(held, navigator, session.connection.value?.id, onPendingTargetConsumed)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         OnboardingRoute.REVOKED -> if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
@@ -306,6 +320,7 @@ private fun PairedScreen(
     val hubConnection by session.connection.collectAsState()
     val hubEpoch by session.clientEpoch.collectAsState()
     val owner = hubState.homeOwner(hubConnection?.id, hubEpoch)
+    val planDraft = hubConnection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
     var hubTab by rememberSaveable(bondGeneration, hubEpoch) { mutableStateOf(HubTab.HOME) }
 
     LaunchedEffect(resolution?.generation) {
@@ -317,11 +332,12 @@ private fun PairedScreen(
 
     when (val destination = navigator.current) {
         Destination.Roster -> key(hubEpoch) {
-            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState) {
+            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft) {
                 hubTab == HubTab.HOME
             }
         }
         Destination.Settings -> SettingsScreen(
+            accountDraft = planDraft,
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },
             onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) },

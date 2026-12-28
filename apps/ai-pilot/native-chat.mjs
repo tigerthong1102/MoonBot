@@ -1,4 +1,5 @@
 import { MOBILE_ASSISTANT, MOBILE_TITLE, mobileBotName } from "./mobile-identity.mjs";
+import { freshLook } from "../../server/bot-look.ts";
 import { randomUUID } from "node:crypto";
 import { nativeLive } from "./native-live.mjs";
 import { choiceRequestId, nativeHistory } from "./native-history.mjs";
@@ -22,6 +23,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       owner TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('chief','agent')),
       created INTEGER NOT NULL,request_id TEXT,PRIMARY KEY(owner,id),UNIQUE(owner,request_id));
     CREATE UNIQUE INDEX IF NOT EXISTS mobile_account_one_chief ON mobile_account_agents(owner) WHERE role='chief';
+    CREATE TABLE IF NOT EXISTS mobile_agent_looks(
+      owner TEXT NOT NULL,agent TEXT NOT NULL,color TEXT NOT NULL,mascotBody TEXT NOT NULL,
+      PRIMARY KEY(owner,agent), UNIQUE(owner,mascotBody),
+      FOREIGN KEY(owner,agent) REFERENCES mobile_account_agents(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_account_groups(
       owner TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,created INTEGER NOT NULL,request_id TEXT NOT NULL,
       PRIMARY KEY(owner,id),UNIQUE(owner,request_id));
@@ -211,7 +216,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         instance.get(owner,scope.threadId)?.instance !== scope.threadInstance ||
         membership.get(owner,scope.threadId)?.bot !== scope.bot) throw new Fault(409,"thread_changed");
   }
-  const { threadPage, search, exportTranscript } = nativeHistory(db);
+  const readLook = db.prepare("SELECT color,mascotBody FROM mobile_agent_looks WHERE owner=? AND agent=?");
+  const look = (owner,id) => readLook.get(owner,id) ?? {color:"cyan"};
+  const { threadPage, search, exportTranscript } = nativeHistory(db,look);
   function create(owner, title = MOBILE_ASSISTANT) {
     if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
     const thread = { id:randomUUID(), title, updated:Date.now(), provider:"managed" };
@@ -302,7 +309,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   function recordGroupTurn(owner,thread,id,prompt,run) {
     const responder=requireGroupRun(owner,thread,run,id,prompt);
     db.prepare("INSERT INTO mobile_account_group_turns VALUES(?,?,?,?,?)").run(owner,id,run.groupId,responder.id,responder.name);
-    return {botId:responder.id,name:responder.name,color:"cyan"};
+    return {botId:responder.id,name:responder.name,...look(owner,responder.id)};
   }
   const currentInstance = db.prepare(`SELECT 1 FROM mobile_turns t JOIN mobile_native_turn_instances i USING(owner,id)
     WHERE t.owner=? AND t.thread=? AND t.id=? AND t.state IN ('running','stopping') AND i.instance=?`);
@@ -324,7 +331,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const saved = profile(owner,id);
     const authoritativeChief = isChief(owner,id,threads,singleGroup,saved);
     return { id, threadId:thread.id, name:saved?.name ?? (authoritativeChief ? mobileBotName(root.title) : root.title), title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
-      notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
+      notifications:false, unread:false, ...look(owner,id), createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
         const selection = personalBinding?.selection(owner,t.id) ?? (t.provider === "openai-direct"
@@ -357,7 +364,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         .run(owner,task.id,JSON.stringify(task.preferences));
     });
   }
-  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages,shop }) {
+  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages,shop,chiefMascot }) {
     const query = new URL(req.url,origin).searchParams;
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
@@ -395,9 +402,20 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       ensureChief(owner,groups);
       if (profiles(owner).length >= 20) throw new Fault(409,"agent_limit");
       const tasks = [];
-      const root = addTask(owner,null,tasks,name);
-      db.prepare("INSERT INTO mobile_account_agents VALUES(?,?,?,?,?,?)")
-        .run(owner,root.id,name,"agent",root.updated,requestId);
+      const root = transaction(() => {
+        const created = addTask(owner,null,tasks,name);
+        const used = db.prepare("SELECT color,mascotBody FROM mobile_agent_looks WHERE owner=?").all(owner);
+        const reserved = chiefMascot ? [chiefMascot] : [
+          "animal-cat","animal-fox","animal-panda","animal-tiger","animal-rabbit","animal-owl",
+          "animal-dog","animal-bear","animal-dragon","animal-lion","animal-koala","animal-otter",
+        ];
+        const choice = freshLook([...used,...reserved.map(mascotBody=>({color:"cyan",mascotBody}))]);
+        db.prepare("INSERT INTO mobile_account_agents VALUES(?,?,?,?,?,?)")
+          .run(owner,created.id,name,"agent",created.updated,requestId);
+        db.prepare("INSERT INTO mobile_agent_looks VALUES(?,?,?,?)")
+          .run(owner,created.id,choice.color,choice.mascotBody);
+        return created;
+      });
       changed(owner);
       json(201,{bot:bot(owner,root.id,tasks,limit,session,false)});
       return;

@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">回覆不完整</string>
+    <string name="phone_provider_too_long">訊息過長。請縮短訊息或清除聊天。</string>
+    <string name="phone_provider_key">API 金鑰</string>
+    <string name="phone_provider_cost">服務供應商會收到這段對話，並可能收取費用。這不會使用 StartupBot 額度。</string>
+    <string name="phone_provider_routing">OpenRouter 也會將這段對話轉送給模型供應商。</string>
+    <string name="phone_provider_failed">無法取得回覆。請檢查網路連線及服務供應商的帳號，再試一次。</string>
+    <string name="phone_provider_confirm">要傳送這段對話嗎？</string>
+    <string name="phone_provider_clear">清除聊天</string>
+    <string name="phone_provider_change">更換金鑰或模型會清除對話。</string>
+    <string name="phone_provider_delete">要從這部裝置刪除此金鑰嗎？</string>
+    <string name="phone_provider_replace">更換金鑰</string>
+    <string name="phone_provider_invalid">請檢查 API 金鑰和模型 ID。</string>
+    <string name="phone_provider_manual">模型 ID</string>
+    <string name="phone_provider_you">你</string>
+    <string name="phone_provider_exit">關閉後將清除此對話和所有未儲存的變更。</string>
+    <string name="phone_provider_not_listed">此模型已不在清單中。請選擇其他模型。</string>
+    <string name="ui_discard_changes">要捨棄未儲存的變更嗎？</string>
+    <string name="ui_discard_edits">捨棄變更</string>
+</resources>

@@ -69,6 +69,34 @@ function openChannel(f){
   return {execute,http};
 }
 
+it.each(["sapo","kiotviet"])("detects reused %s receipts across shifts and restarts",async provider=>{
+  const f=fixture();
+  const destination={store:"tiem-thu",name:"Tiệm",...(provider==="kiotviet"?{branch:1}:{})};
+  const claim={action:"saleClaim",consent:true,provider,destination,orderAt:f.o.at,orderRevision:f.o.revision,total:f.o.total};
+  const {id}=orderTransfer(f.row.data,{...claim,order:f.o.id},f.clock());
+  orderTransfer(f.row.data,{action:"saleReceipt",provider,order:f.o.id,id,result:"submitted",remote:"27"},f.clock());
+  f.o.phase="done";
+  f.books.record(f.row,f.o);
+  f.store.save(f.row);
+  const {execute}=openChannel(f);
+  await execute("newShift",{shop,carryDebt:true});
+  const row=f.store.load(owner);
+  const next={...f.o,id:"DH002",phase:"kitchen",sale:undefined};
+  row.data.grants={[digest(JSON.stringify([row.endpoint,next.sender]))]:{state:"allowed",expires:midnight+86400000}};
+  row.data.book.orders.push(next);
+  f.books.record(row,next);
+  f.store.save(row);
+  channel.shutdown();
+  db.exec("DROP TABLE IF EXISTS zalo_retail_receipts");
+  f.books=businessBooks(f);
+  const restarted=openChannel(f);
+  const sale=await restarted.execute("saleClaim",{...claim,order:next.id});
+  expect(await restarted.execute("saleReceipt",{id:sale.id,provider,order:next.id,result:"submitted",remote:"27"}))
+    .toMatchObject({recorded:true,result:"unknown"});
+  expect(handoffs(f).find(h=>h.id===next.id).transfer.state).toBe("unknown");
+  expect(handoffs(f).find(h=>h.id===f.o.id).transfer.remote).toBe("27");
+});
+
 it("keeps the print before midnight and the independent transfer after midnight in their own periods",()=>{
   const f=fixture();
   checkedPaper(f);

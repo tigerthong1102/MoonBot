@@ -11,7 +11,7 @@ enum AccountDeletion {
     }
 }
 
-#if DEBUG && MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
+#if DEBUG && MOBILE_CHAT_FIXTURE
 final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

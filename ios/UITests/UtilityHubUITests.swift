@@ -48,6 +48,23 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        let bot = app.buttons["Mã Bot (Token)"].firstMatch
+        let oa = app.buttons["API Zalo OA"].firstMatch
+        for method in [bot, oa] {
+            XCTAssertTrue(method.waitForExistence(timeout: 5))
+            XCTAssertTrue(method.isHittable)
+            XCTAssertGreaterThanOrEqual(method.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(method.frame.width, 44)
+        }
+        XCTAssertTrue(bot.isSelected)
+        XCTAssertFalse(bot.frame.intersects(oa.frame))
+        XCTAssertEqual(bot.frame.midY, oa.frame.midY, accuracy: 1)
+        XCTAssertLessThanOrEqual(bot.frame.maxX, oa.frame.minX)
+        oa.tap()
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(oa.isSelected)
+        bot.tap()
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.waitForExistence(timeout: 5))
         capture("Vietnamese Zalo approval required", app)
         let guide = app.buttons["zalo-token-guide"].firstMatch
         XCTAssertTrue(guide.waitForExistence(timeout: 5))
@@ -57,11 +74,37 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(step.waitForExistence(timeout: 5))
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertFalse(app.buttons["zalo-approve"].firstMatch.exists)
+        XCTAssertTrue(app.secureTextFields["zalo-token"].firstMatch.isEnabled)
+        XCTAssertFalse(app.staticTexts["zalo-error"].exists)
+        XCTAssertFalse(app.buttons["Tải lại"].exists)
+        XCTAssertFalse(app.buttons["zalo-verify"].firstMatch.isEnabled)
         capture("Vietnamese Zalo token guide", app)
         guide.tap()
         XCTAssertTrue(step.waitForNonExistence(timeout: 5))
         close.tap()
         XCTAssertTrue(zalo.waitForExistence(timeout: 5))
+    }
+
+    func testZaloTokenEntryReturnsAfterSwitchingApps() {
+        let app = launch(standalone: true, language: "vi", locale: "vi_VN")
+        let tab = app.tabBars.buttons["Kết nối"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let zalo = app.buttons["shop-open-zalo"].firstMatch
+        XCTAssertTrue(zalo.waitForExistence(timeout: 5))
+        zalo.tap()
+        let field = app.secureTextFields["zalo-token"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 6))
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["zalo-close"].exists)
     }
 
     func testVietnamesePrinterSearchDoesNotRequireComputerPairingToOpenSetup() {
@@ -94,6 +137,13 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
         XCTAssertFalse(app.buttons["retry-connected-apps"].exists)
         capture("Vietnamese printer search", app)
+        printer.tap()
+        XCTAssertTrue(app.buttons["retail-airprint"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["retail-close"].exists)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        XCTAssertEqual(app.state, .runningForeground)
+        app.buttons["retail-close"].tap()
+        XCTAssertTrue(printer.waitForExistence(timeout: 5))
     }
 
     func testPhoneAccountAppPathAndSearchReturnToTheHub() {
@@ -118,18 +168,23 @@ final class UtilityHubUITests: XCTestCase {
         catalog.typeText("Google Sheets")
         let sheet = app.descendants(matching: .any).matching(identifier: "catalog-card-googlesheets").firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        XCTAssertTrue((sheet.value as? String ?? sheet.label).contains("Computer only"))
+        XCTAssertTrue((sheet.value as? String ?? sheet.label).contains("Open in browser"))
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog-card-notion").firstMatch.exists)
         XCTAssertGreaterThanOrEqual(sheet.frame.height, 44)
-        let chooser = app.buttons["hub-apps-choose-computer"]
-        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(chooser.frame.height, 44)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
         sheet.tap()
-        XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
+        let browser = app.buttons["catalog-browser-open-googlesheets"]
+        XCTAssertTrue(browser.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(browser.frame.height, 44)
+        XCTAssertTrue(app.staticTexts["app.startupbot.ai"].exists)
+        XCTAssertTrue(app.staticTexts["Connect through Composio. This connection is for your web session only."].exists)
+        XCTAssertFalse(app.navigationBars["Computers"].exists)
+        XCTAssertFalse(app.staticTexts["Connected"].exists)
+        capture("Google Sheets web setup", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(catalog.waitForExistence(timeout: 5))
         if app.buttons["Clear"].isHittable { app.buttons["Clear"].tap() }
-        app.navigationBars["Connect apps"].buttons.element(boundBy: 0).tap()
+        app.navigationBars["Connect Apps"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertFalse(catalog.exists)
         let search = app.buttons["open-roster-search"]
@@ -203,7 +258,7 @@ final class UtilityHubUITests: XCTestCase {
         capture(vietnam ? "Verified and cleared" : "Rejected and cleared", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(misa.waitForExistence(timeout: 5))
-        app.navigationBars["Connect apps"].buttons.element(boundBy: 0).tap()
+        app.navigationBars["Connect Apps"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertFalse(misa.exists)
     }
@@ -216,7 +271,7 @@ final class UtilityHubUITests: XCTestCase {
         tab.tap()
         let add = app.buttons["hub-add-app"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Connect an app or plugin"].exists)
+        XCTAssertTrue(app.staticTexts["Connect Apps"].exists)
         add.tap()
         let search = app.textFields["connector-catalog-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))

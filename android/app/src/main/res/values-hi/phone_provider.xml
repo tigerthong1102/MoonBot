@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">जवाब अधूरा है</string>
+    <string name="phone_provider_too_long">संदेश बहुत लंबा है। इसे छोटा करें या चैट साफ़ करें।</string>
+    <string name="phone_provider_key">API कुंजी</string>
+    <string name="phone_provider_cost">आपके सेवा प्रदाता को यह बातचीत भेजी जाएगी और वह शुल्क ले सकता है। StartupBot क्रेडिट इस्तेमाल नहीं होंगे।</string>
+    <string name="phone_provider_routing">OpenRouter यह बातचीत मॉडल के प्रदाता को भी भेजता है।</string>
+    <string name="phone_provider_failed">जवाब नहीं मिला। फिर से कोशिश करने से पहले अपना कनेक्शन और सेवा प्रदाता के साथ अपना खाता जाँचें।</string>
+    <string name="phone_provider_confirm">यह बातचीत भेजें?</string>
+    <string name="phone_provider_clear">चैट साफ़ करें</string>
+    <string name="phone_provider_change">कुंजी या मॉडल बदलने पर बातचीत मिट जाएगी।</string>
+    <string name="phone_provider_delete">इस डिवाइस से यह कुंजी मिटाएँ?</string>
+    <string name="phone_provider_replace">कुंजी बदलें</string>
+    <string name="phone_provider_invalid">अपनी API कुंजी और मॉडल आईडी जाँचें।</string>
+    <string name="phone_provider_manual">मॉडल आईडी</string>
+    <string name="phone_provider_you">आप</string>
+    <string name="phone_provider_exit">बंद करने पर यह बातचीत और बिना सहेजे हुए बदलाव मिट जाएँगे।</string>
+    <string name="phone_provider_not_listed">यह मॉडल अब सूची में नहीं है। दूसरा मॉडल चुनें।</string>
+    <string name="ui_discard_changes">बिना सेव किए बदलाव हटा दें?</string>
+    <string name="ui_discard_edits">बदलाव हटाएँ</string>
+</resources>

@@ -1,12 +1,12 @@
 import {operatorEvent} from "../business-api/operator.mjs";
 import {prepareReceipt} from "../business-api/print-jobs.mjs";
 import {repeatQuote} from "./zalo-favorites.mjs";
-import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
+import {afterSaleFollowUp,captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply,syncOrderTicket} from "./zalo-tickets.mjs";
 import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
-import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, money, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
+import { asksOrderStatus, holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, money, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
 
 const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chuẩn bị",shipping:"Chờ giao hoặc lấy",done:"Đã hoàn tất",cancelled:"Đã hủy",review:"Cần duyệt"};
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
@@ -15,8 +15,10 @@ const bad=()=>{throw new Fault(409,"shop_changed");};
 const matches=(person,event)=>!!person && person.sender===event.senderId && person.chat===event.conversationId;
 
 export function shopEvents(store,clock,desk=false) {
-  function emit(row,o,start,prompt) {
+  function emit(row,o,start,prompt,step) {
     const {book,roles}=row.data;
+    // A status snapshot may include the old address and confirmation code.
+    store.cancelPending(row,"status-"+o.id);
     if(o.phase==="done" && !o.completedAt) {
       o.completedAt=clock();
       store.favorites.completed(row,o);
@@ -25,6 +27,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     store.record(row,o);
     const notes=book.notes.slice(start);
+    if(!["ready","dispatch","delivered"].includes(step))syncOrderTicket(store,row,o,notes,clock());
     const reason=o.paymentReview?"Cần đối soát":o.hold?"Cần kiểm tra":
       o.phase==="missing" && !o.address && !o.pickup?"Chờ khách bổ sung địa chỉ hoặc chọn tự lấy":phases[o.phase];
     const messages=[];
@@ -69,7 +72,7 @@ export function shopEvents(store,clock,desk=false) {
       if(counter)store.save(row);
       return counter;
     }
-    if (e.text.startsWith("/")) {
+    if (e.text.startsWith("/") && !/^\/(?:huy|cancel)\b/.test(text)) {
       if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
           Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
           book.orders.some(o=>o.sender===customer)) return false;
@@ -83,11 +86,12 @@ export function shopEvents(store,clock,desk=false) {
       text=text.replace(/^ready /,"xong ").replace(/^dispatch /,"dang giao ").replace(/^delivered /,"da giao ");
       const match=(role==="kitchen"?/^xong (dh\d+)$/ : /^(?:dang giao|da giao) (dh\d+)$/).exec(text);
       const o=match && book.orders.find(o=>o.id===match[1].toUpperCase());
+      const step=role==="kitchen"?"ready":text.startsWith("dang giao ")?"dispatch":"delivered";
       if (!o || e.timestamp<=Math.max(o.at,o.handoffAt ?? 0) || (role==="driver" && o.pickup) ||
           !store.acknowledged(row,o.id,role,e.conversationId,e.timestamp) ||
-          !stepOrder(book,o.id,o.revision,role==="kitchen"?"ready":text.startsWith("dang giao ")?"dispatch":"delivered")) return false;
+          !stepOrder(book,o.id,o.revision,step)) return false;
       o.handoffAt=e.timestamp;
-      emit(row,o,n,roleName[role]+" · "+o.id);return true;
+      emit(row,o,n,roleName[role]+" · "+o.id,step);return true;
     }
     if (Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
         (invitation?.candidate && matches(invitation.candidate,e))) return false;
@@ -102,7 +106,11 @@ export function shopEvents(store,clock,desk=false) {
     e={...e,text:admitted};
     text=normalizeOrderText(admitted);
     const latest=book.orders.find(o=>o.sender===customer);
-    if (latest && e.timestamp<=latest.at) {
+    const active=latest && !["done","cancelled"].includes(latest.phase);
+    if((!active || latest.phase==="kitchen" || latest.phase==="shipping") && isAcknowledgement(admitted)){store.save(row);return true;}
+    const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
+    const simultaneousQuestion=latest?.phase==="quote" && e.timestamp===latest.at && (hello || serviceAnswer(book,e.text,latest));
+    if (latest && e.timestamp<=latest.at && !simultaneousQuestion) {
       if (!["done","cancelled"].includes(latest.phase)) {
         holdLateOrder(book,latest,e.text);
         emit(row,latest,n,"Tin đến muộn · "+latest.id);
@@ -111,10 +119,12 @@ export function shopEvents(store,clock,desk=false) {
       captureTicket(store,row,customer,e,admitted,clock(),false);return true;
     }
     const profile=row.data.assistant;
-    const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
-    const active=latest && !["done","cancelled"].includes(latest.phase);
     const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
     if(favorite?.reply){
+      if(store.recentAnswer(row,e.conversationId,favorite.reply)){store.save(row);return true;}
+      if(desk && store.atLimit(row)){
+        captureTicket(store,row,customer,e,admitted,clock(),false);return true;
+      }
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
       const expires=Math.min(favorite.until??Infinity,contactDeadline(row,customer));
       store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,expires);
@@ -123,14 +133,28 @@ export function shopEvents(store,clock,desk=false) {
     }
     const welcome=profile==="marketing"?"Chào bạn! Đây là bảng hàng hiện có. ":
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
-    const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
-    if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
-      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,contactDeadline(row,customer));
-      store.publish(row,"Khách hỏi thông tin",info.length+automaticLabel.length<=2000 ? "Đã xếp gửi phản hồi." : "Cần rút gọn bảng hàng");
+    const englishHello=/^(?:hi|hello)[!. ]*$/.test(text);
+    const info=book.shop.automatic && (englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
+      : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
+    if (info) {
+      if(info.length+automaticLabel.length>2000){
+        captureTicket(store,row,customer,e,admitted,clock(),desk===true && !store.atLimit(row));return true;
+      }
+      if(!store.recentAnswer(row,e.conversationId,info)) {
+        if(desk && store.atLimit(row)){
+          captureTicket(store,row,customer,e,admitted,clock(),false);return true;
+        }
+        const ref=latest && asksOrderStatus(e.text)?"status-"+latest.id:"-";
+        store.enqueue(row,ref,"customer",e.conversationId,info,undefined,contactDeadline(row,customer));
+        store.publish(row,"Khách hỏi thông tin","Đã xếp gửi phản hồi.");
+      }
       store.save(row);return true;
     }
+    if(afterSaleFollowUp(admitted,book.shop.products,active?latest.id:undefined)){
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true);
+      return true;
+    }
     if(!active && book.orders.length>=1000){
-      if(isAcknowledgement(text)){store.save(row);return true;}
       const overflow=!!favorite?.items || fullShiftOrder(store,row,customer,admitted);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;
@@ -140,7 +164,7 @@ export function shopEvents(store,clock,desk=false) {
       emit(row,o,n,"Khách · "+o.id);
       return true;
     }
-    if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {
+    if(desk && needsOwnerReply(store,row,customer,text,active)) {
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);
       return true;
     }
@@ -189,8 +213,11 @@ export function shopEvents(store,clock,desk=false) {
     }
     const o=book.orders.find(o=>o.id===body.id);
     if (!o || o.revision!==body.orderRevision) bad();
-    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded && body.amount===o.paid) {
+    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded &&
+        body.amount===o.paid && (body.orderAt===undefined || body.orderAt===o.at) &&
+        (body.authority===undefined || body.authority===row.data.authority)) {
       o.refunded=true;o.revision++;store.record(row,o);
+      syncOrderTicket(store,row,o,[],clock());
       store.publish(row,"Chủ cửa hàng · "+o.id,"Đã xác nhận hoàn "+o.paid.toLocaleString("vi-VN")+" ₫.");
       store.save(row);return;
     }
@@ -214,11 +241,12 @@ export function shopEvents(store,clock,desk=false) {
     } else if (body.action==="destination" && typeof body.address==="string") {
       ok=changeDestination(book,o.id,o.revision,body.address);
     } else if (body.action==="payment" && body.consent===true) {
+      if(body.completedOnly && (o.phase!=="done" || o.paymentReview || o.at!==body.orderAt))bad();
       ok=o.phase==="done"?settle(book,o,body.amount):reconcile(book,o.id,o.revision,body.amount);
     }
     if (!ok) bad();
     o.handoffAt=Math.max(o.handoffAt ?? 0,clock());
-    emit(row,o,n,"Chủ cửa hàng · "+o.id);
+    emit(row,o,n,"Chủ cửa hàng · "+o.id,body.action==="step"?body.step:undefined);
   }
   return {inbound,act};
 }

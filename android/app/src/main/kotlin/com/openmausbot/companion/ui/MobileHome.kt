@@ -3,6 +3,7 @@ package com.openmausbot.companion.ui
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,6 +13,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -79,14 +81,28 @@ internal class HomeComposer(
 @Composable
 internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubTab) -> Unit,
                        drafts: HomeDraftModel, generation: Int, owner: HomeOwner?, state: CompanionState,
-                       homeSelected: () -> Boolean) {
+                       retainedPlan: MutableState<PlanConversation?>?, homeSelected: () -> Boolean) {
     val session = LocalCompanion.current.session
     val chief = state.bots.homeChief()
     val connection by session.connection.collectAsState()
     val planConnection = connection?.takeIf { it.isMobileAccount && state.planOnly }
+    val epoch by session.clientEpoch.collectAsState()
+    val accountId = connection?.takeIf { it.isMobileAccount }?.id
+    val phoneDrafts: PhoneDraftModel = viewModel()
+    var provider by remember(session, accountId, epoch) {
+        mutableStateOf(accountId != null && phoneDrafts.active(session, accountId, epoch) != null)
+    }
+    if (provider && accountId != null) {
+        PhoneProviderHome(null, accountId, onExit = { provider = false })
+        return
+    }
     var search by remember { mutableStateOf(false) }
     val hasHome = owner != null || planConnection != null
-    val active = if (tab == HubTab.HOME && !hasHome) HubTab.AGENTS else tab
+    val active = when {
+        tab == HubTab.HOME && !hasHome -> HubTab.AGENTS
+        tab == HubTab.AGENTS && planConnection != null -> HubTab.HOME
+        else -> tab
+    }
     BackHandler(enabled = active != HubTab.HOME && (hasHome || active == HubTab.CONNECT)) {
         select(if (!hasHome) HubTab.AGENTS else HubTab.HOME)
     }
@@ -94,12 +110,13 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 active == HubTab.CONNECT -> MobileConnectScreen(navigator)
-                planConnection != null -> Column(Modifier.align(Alignment.Center),
+                planConnection != null && retainedPlan != null -> Column(Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     if (active == HubTab.HOME) {
                         MausAvatar(color = "chrome", bodyId = LocalAccountIcons.current?.mascot, size = 76.dp, animated = false)
                     }
-                    AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat))
+                    AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat), retainedPlan)
+                    TextButton(onClick = { provider = true }) { Text(stringResource(R.string.phone_provider_key)) }
                     TextButton(onClick = { navigator.push(Destination.Settings) }) { Text(stringResource(R.string.ui_settings)) }
                 }
                 active == HubTab.HOME && owner != null && chief != null -> key(owner) {
@@ -117,7 +134,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                         retainsDraft = { true }, onSelectTask = { navigator.push(Destination.Chat(it)) },
                         onOpenChat = navigator::open,
                         home = HomeComposer(holder, current) {
-                            Welcome(chief, onSearch = { search = true; select(HubTab.AGENTS) },
+                            Welcome(chief, onProvider = if (accountId == null) null else ({ provider = true }), onSearch = { search = true; select(HubTab.AGENTS) },
                                 onOpen = { if (current()) navigator.open(chat) },
                                 onSettings = { navigator.push(Destination.Settings) })
                         })
@@ -133,7 +150,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                     if (icon == null) CircularProgressIndicator(Modifier.size(18.dp)) else HouseIcon(icon)
                 }
             }
-            HubButton(active == HubTab.AGENTS, null, { select(HubTab.AGENTS) }) {
+            if (planConnection == null) HubButton(active == HubTab.AGENTS, null, { select(HubTab.AGENTS) }) {
                 val preset = LocalAccountIcons.current?.mascot
                 if (chief == null && preset != null) {
                     MausAvatar(color = "chrome", bodyId = preset, size = 28.dp, animated = false)
@@ -164,10 +181,13 @@ private fun HubButton(selected: Boolean, label: String?, action: () -> Unit, con
 }
 
 @Composable
-private fun Welcome(chief: Bot, onSearch: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit) {
+private fun Welcome(chief: Bot, onProvider: (() -> Unit)?, onSearch: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             PersonalInboxButton(compact = true)
+            if (onProvider != null) IconButton(onClick = onProvider) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = stringResource(R.string.phone_provider_key))
+            }
             Spacer(Modifier.weight(1f))
             ChromeButton(icon = Icons.Filled.Search, contentDescription = stringResource(R.string.ui_search), onClick = onSearch)
             ChromeButton(icon = Icons.Filled.Settings, contentDescription = stringResource(R.string.ui_settings), onClick = onSettings)

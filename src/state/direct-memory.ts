@@ -6,7 +6,7 @@ import type { Action, Bot } from "./store";
 import type { ConfigStatus } from "./config-status";
 
 type Send = Extract<Action, { type: "send" }>;
-type Settings = Pick<ConfigStatus, "team" | "cloudHome"> & {
+type Settings = Pick<ConfigStatus, "team" | "cloudHome" | "features"> & {
   webSettings?: { includeNotes?: boolean; includeProfile?: boolean };
   features?: { autoRecall?: boolean };
 };

@@ -10,7 +10,7 @@ vi.mock("@/lib/local-memory", () => memory);
 const bot = {id:"one", title:"Assistant"} as Bot;
 const action = {type:"send" as const, botId:bot.id, text:"Reply"};
 const source = {scope:"personal",kind:"text",name:"Note",text:"Private text"};
-const config = {features:{autoRecall:true}};
+const config = {features:{skillAuthoring:false,autoRecall:true}};
 const prepare = () => forDirectSend(action, bot, () => ({bots:[bot],config}));
 let changed: () => void;
 const off = vi.fn();

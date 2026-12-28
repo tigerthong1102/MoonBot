@@ -1,116 +1,30 @@
-name: StartupBot Languages and Native Apps
+name: StartupBot iOS Intel diagnostic
+run-name: Isolated iOS 26.2 Intel trial for dd2169c428
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:
   workflow_dispatch:
-  schedule:
-    - cron: "47 21 * * *"
-concurrency:
-  group: native-${{ github.run_attempt != '1' && github.run_id || github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
-  scope:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      required: ${{ steps.plan.outputs.required }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: plan
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/ci-native.mjs >> "$GITHUB_OUTPUT"
-  gate:
-    name: Native compatibility
-    needs: [scope, catalogs, android, ios, swift, simulator]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: |
-          node --input-type=module -e '
-            const { scope, catalogs, android, ios, swift, simulator } = JSON.parse(process.env.RESULTS);
-            const required = scope.outputs.required;
-            const split = ["pull_request", "merge_group"].includes(process.env.GITHUB_EVENT_NAME);
-            if (scope.result !== "success" || !["true", "false"].includes(required)
-              || ![swift, simulator].every(job => job.result === (required === "true" && split ? "success" : "skipped"))
-              || ![catalogs, android, ios].every(job => job.result === (required === "true" ? "success" : "skipped")))
-              throw new Error("Incomplete native verification");
-          '
-  catalogs:
-    needs: scope
-    if: needs.scope.outputs.required == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version: 24
-      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
-      - run: pnpm install --frozen-lockfile
-      - name: Verify English source and all supported app languages
-        run: pnpm exec vitest run scripts/vietnamese-locales.test.mjs
-        env:
-          LOCALE_COVERAGE_REPORT: "1"
-  android:
-    needs: scope
-    if: needs.scope.outputs.required == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: android
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Android unit tests, preview and APK checks
-        env:
-          MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
-        run: |
-          export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest
-          python3 verify_pdfium_apks.py app/build/outputs/apk/preview
-          ./gradlew -q --init-script ../compliance/android-inputs.gradle :app:licensedInputs > "$RUNNER_TEMP/android-inputs.tsv"
-          cd ..
-          python3 -B compliance/mobile.py "$RUNNER_TEMP/android-inputs.tsv" --check
-          for file in android/app/build/outputs/apk/preview/*.apk; do
-            python3 -B compliance/artifact.py android "$file" "$RUNNER_TEMP/$(basename "$file").cdx.json"
-          done
-      - name: Save the installable Android pilot
-        if: vars.STARTUPBOT_MOBILE_PILOT_ORIGIN != '' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: startupbot-android-pilot
-          path: android/app/build/outputs/apk/preview/*universal*.apk
-          if-no-files-found: error
-          retention-days: 7
-  ios:
-    needs: scope
-    if: needs.scope.outputs.required == 'true'
-    runs-on: macos-26
-    env: &ios-toolchain
-      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+  intel-ios:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/ios-intel-once-719-dd2169c4' && github.run_attempt == '1'
+    runs-on: macos-26-intel
     timeout-minutes: 130
-    outputs:
-      artifact: ${{ steps.plan.outputs.artifact }}
-      digest: ${{ steps.plan.outputs.digest }}
-      shards: ${{ steps.plan.outputs.shards }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      STARTUPBOT_FIREBASE_DIR: /tmp/startupbot-intel-qa-empty
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - &verify-ios
-        name: Verify hosted iOS toolchain
+        with:
+          ref: dd2169c428b4ef8922f311dbbdb62e74b33f5267
+          persist-credentials: false
+      - name: Verify hosted iOS toolchain
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
+          test "$(git rev-parse HEAD)" = dd2169c428b4ef8922f311dbbdb62e74b33f5267
+          uname -m
+          sw_vers
+          xcrun simctl list runtimes | grep -F 'iOS 26.2 (26.2 - '
           version=$(xcodebuild -version)
           printf '%s\n' "$version"
           test "$version" = $'Xcode 26.2\nBuild version 17C52'
@@ -133,8 +47,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         working-directory: ios
         run: swift test
-      - &boot-ios
-        name: Start an isolated simulator
+      - name: Start an isolated simulator
         run: |
           runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
           device=com.apple.CoreSimulator.SimDeviceType.iPhone-16e
@@ -172,94 +85,11 @@ jobs:
             xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
             echo "::notice::iOS full simulator tests: $((SECONDS - phase_started)) seconds"
           fi
-      - name: Save public Swift packages from the scheduled main build
-        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true' && steps.packages.outputs.cache-primary-key != ''
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/DerivedData/SourcePackages
-          key: ${{ steps.packages.outputs.cache-primary-key }}
-      - id: plan
-        name: Balance the discovered tests and package one build
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        working-directory: ios
-        run: |
-          build="$RUNNER_TEMP/DerivedData/Build"
-          plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun
-          python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
-          set -o pipefail
-          COPYFILE_DISABLE=1 tar -cf - run_simulator.py -C "$build" Products plan.json | gzip -1 > "$RUNNER_TEMP/ios.tar.gz"
-          echo "artifact=ios-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-          echo "digest=$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
-      - if: steps.plan.outcome == 'success'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: ${{ steps.plan.outputs.artifact }}
-          path: ${{ runner.temp }}/ios.tar.gz
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 1
-      - &failed-simulator
-        name: Preserve failed simulator results
+      - name: Preserve failed simulator results
         if: failure() && !cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: startupbot-simulator-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+          name: intel-simulator-failure
           path: ${{ runner.temp }}/StartupBot.xcresult
           if-no-files-found: warn
           retention-days: 2
-  swift:
-    needs: scope
-    if: needs.scope.outputs.required == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: macos-26
-    timeout-minutes: 130
-    env: *ios-toolchain
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - *verify-ios
-      - name: Test native stop and stream replay
-        working-directory: ios
-        run: swift test
-  simulator:
-    name: iOS tests (${{ matrix.shard }})
-    needs: [scope, ios]
-    if: needs.scope.outputs.required == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: macos-26
-    timeout-minutes: 130
-    env: *ios-toolchain
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        shard: ${{ fromJSON(needs.ios.outputs.shards) }}
-    steps:
-      - *verify-ios
-      - *boot-ios
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-        with:
-          name: ${{ needs.ios.outputs.artifact }}
-          path: ${{ runner.temp }}
-      - name: Run and reconcile the assigned simulator tests
-        id: group
-        env:
-          DIGEST: ${{ needs.ios.outputs.digest }}
-          SHARD: ${{ matrix.shard }}
-          INDEX: ${{ strategy.job-index }}
-          COUNT: ${{ strategy.job-total }}
-        run: |
-          test "$SHARD" -eq "$((INDEX + 1))"
-          test -n "$DIGEST"
-          test "$(shasum -a 256 "$RUNNER_TEMP/ios.tar.gz" | cut -d ' ' -f1)" = "$DIGEST"
-          cd "$RUNNER_TEMP"
-          tar -xzf ios.tar.gz
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          test "$COUNT" -eq "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/plan.json")"
-          python3 -B run_simulator.py test "$RUNNER_TEMP" "$SIMULATOR_ID" "$SHARD"
-      - name: Preserve the original XCTest startup failure
-        if: always() && !cancelled() && steps.group.outputs.bootstrap == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: startupbot-bootstrap-${{ strategy.job-index }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/Bootstrap.xcresult
-          if-no-files-found: error
-          retention-days: 2
-      - *failed-simulator

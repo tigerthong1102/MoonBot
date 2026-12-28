@@ -67,6 +67,17 @@ describe("Select with a mouse or trackpad", () => {
     expect(list.getAttribute("aria-activedescendant")).toBe(menuOptions()[1]!.id);
   });
 
+  it("scales the visible picker and the detached list together for body-sized forms", async () => {
+    await mount(createElement(Controlled, { size: "body" }));
+    expect(trigger().classList.contains("text-base")).toBe(true);
+    await openSelect(trigger());
+    expect(menuOptions()).toHaveLength(4);
+    for (const row of menuOptions()) {
+      expect(row.classList.contains("text-base")).toBe(true);
+      expect(row.classList.contains("leading-normal")).toBe(true);
+    }
+  });
+
   it("picks with a click, sending the change a native select sends, and gives focus back to the button", async () => {
     const changes: Array<{ value: string; tag: string }> = [];
     await mount(createElement(Controlled, { onChange: (event: ChangeEvent<HTMLSelectElement>) => changes.push({ value: event.target.value, tag: event.target.tagName }) }));

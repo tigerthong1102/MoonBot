@@ -776,7 +776,8 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     const tools=node(main,"div",undefined,"zalo-tools");
     const find=field(tools,"",search,"search");
     find.id="zaloSearch";find.setAttribute("aria-label",tr("Tìm đơn","Search orders"));
-    find.placeholder=tr("Tìm đơn, khách, hàng","Search orders, buyers, items");
+    find.placeholder=tr("Tìm đơn","Search orders");
+    find.title=tr("Tìm theo đơn hàng, khách hoặc mặt hàng","Search by order, customer or item");
     button(tools,tr("Doanh thu và công nợ","Sales and receivables"),()=>nav.go("report"),"zalo-finance-link");
     const groups={
       work:o=>o.paymentReview || !["done","cancelled"].includes(o.phase) || (o.phase==="cancelled" && o.paid && !o.refunded),review:o=>o.paymentReview || o.hold || (o.phase==="cancelled" && o.paid && !o.refunded),

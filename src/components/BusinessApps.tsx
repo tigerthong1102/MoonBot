@@ -241,12 +241,12 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const [replacement,setReplacement]=useState("");
   useEffect(()=>setReplacement(""),[s?.thread]);
   const selection=(items:Counter["orders"])=><label>{t("business.order.label")}
-    <Select size="lg" className={picker} aria-label={t("business.order.label")} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
+    <Select size="body" className={picker} aria-label={t("business.order.label")} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
       <option value="">{t("business.order.choose")}</option>
       {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select></label>;
   return createPortal(<div ref={ref} role="dialog" aria-modal="true" aria-labelledby="counter-title" tabIndex={-1}
     className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-base text-ink [overflow-wrap:anywhere] [&_.ui-button]:text-base [&_select]:text-base">
+    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-base text-ink [overflow-wrap:anywhere] [&_.ui-button]:text-base">
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         <h2 id="counter-title" className="min-w-0 grow basis-[10rem] font-semibold">{title(panel)} <span className="font-normal text-ink-secondary">{t("business.beta")}</span></h2>
         <div className="flex shrink-0 gap-2">
@@ -258,7 +258,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       {ready && <div className="min-h-0 min-w-0 overflow-y-auto px-1 pb-3 @max-xs:shrink-0 @max-xs:overflow-visible">
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
-          <Select size="lg" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
+          <Select size="body" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
             {sourceOptions}</Select>{selectedSource}</label>:
           <p>{t("business.order.connectZalo")}</p>)}
         {s && !s.automatic && <p>{t("business.order.enableOrdering")}</p>}
@@ -272,7 +272,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             {printable.some(o=>o.printState==="missed") && <p>{t("business.printer.missed")}</p>}
             {previous.length>0 && <details><summary className="min-h-12 cursor-pointer">{t("business.printer.damaged")}</summary>
               <label>{t("business.printer.beforeReprint")}
-                <Select size="lg" className={picker} aria-label={t("business.printer.beforeReprint")} value={replacement} onChange={e=>setReplacement(e.target.value)}>
+                <Select size="body" className={picker} aria-label={t("business.printer.beforeReprint")} value={replacement} onChange={e=>setReplacement(e.target.value)}>
                   <option value="">{t("business.printer.chooseSubmitted")}</option>
                   {previous.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}
                 </Select>
@@ -289,9 +289,9 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             {printable.length>0 && <>{selection(printable)}<button className={button} disabled={!order || !printable.some(o=>o.id===order)} onClick={()=>command("posPrint",{order})}>{t("business.printer.printSlip")}</button></>}
             <button className={button} onClick={()=>command("posStop")}>{t("business.printer.stop")}</button></>:
             web?<p>{t("business.printer.pairOnDesktop")}</p>:
-            devices.length?<><label>{t("business.printer.device")}<Select size="lg" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
+            devices.length?<><label>{t("business.printer.device")}<Select size="body" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
               <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select></label>
-              <label>{t("business.printer.paperWidth")}<Select size="lg" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
+              <label>{t("business.printer.paperWidth")}<Select size="body" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
                 <option value={210}>A4</option>{[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
               <button className={button} disabled={!device} onClick={()=>void run(async()=>{
                 const r=await api<{cancelled?:boolean;submitted:boolean}>("printTest",{device,width,language:locale==="vi"?"vi":"en"});
@@ -323,13 +323,13 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             <Printer size={18} aria-hidden="true"/>{t("business.printer.pos")}
           </button>}
           <p>{t("business.transfer.intro")}</p>
-          <label>{t("business.transfer.destination")}<Select size="lg" className={picker} aria-label={t("business.transfer.destination")} value={provider} onChange={e=>{
+          <label>{t("business.transfer.destination")}<Select size="body" className={picker} aria-label={t("business.transfer.destination")} value={provider} onChange={e=>{
             setProvider(e.target.value as Provider);setCatalog(undefined);setBranch(0);clear();
           }}><option value="kiotviet">KiotViet Retail</option><option value="sapo">Sapo Web</option></Select></label>
           {!link?<button className={button} onClick={()=>setPanel(provider)}>{t("connectors.action.connect")} {title(provider)}</button>:<>
             <p>{title(provider)} · {link.store}</p>
             {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{t("business.transfer.loadCatalog")}</button>:<>
-              {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="lg" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
+              {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="body" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
                 <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select></label>:<p>{t("business.transfer.sapoDestination")}</p>}
               {eligible.length?<>{selection(eligible)}
                 <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{t("business.transfer.preview")}</button></>:
@@ -369,7 +369,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             {catalog && <details open><summary>{t("business.retail.items",{count:catalog.products.length.toLocaleString(numberLocale)})}</summary>
               {catalog.products.slice(0,50).map(p=><p key={p.code}>{p.name} · {p.code} · {money(p.price)}</p>)}
               {catalog.products.length>50 && <p>{t("business.retail.firstFifty")}</p>}</details>}
-            {s && <><label>{t("business.retail.priceDestination")}<Select size="lg" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
+            {s && <><label>{t("business.retail.priceDestination")}<Select size="body" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
               {sourceOptions}</Select>{selectedSource}</label>
               <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{t("business.retail.compare")}</button></>}
             {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}

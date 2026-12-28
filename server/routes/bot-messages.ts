@@ -33,7 +33,7 @@ import { withWorkBotUploadSend } from "../work-bot-upload-context.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
-import { localReferenceSend } from "../host/local-memory.ts";
+import { canSteerReferences, heldSteerPrompt, localReferenceSend } from "../host/local-memory.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
 import { cancelSteeredMessage, holdSteeredQueue, needsLessonTurn, queuedSteerSender, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import { routeRunOwners, type Actor, type RouteRunOwners } from "../host/run-owner.ts";
@@ -115,6 +115,7 @@ export interface BotMessageRouteDeps {
   activeGroupTurnForBot(botId: string, threadId?: string): { group: GroupRecord; threadId: string } | null;
   runningTurnInstance(bot: BotRecord | null | undefined, threadId: string): RunningInstance;
   engineSteersImages(instance: RunningInstance | undefined): boolean;
+  steerWithReferences(bot: BotRecord, thread: string, sendId: string | undefined, text: string): string;
   resolveReplyTarget(threadId: string, value: unknown): Message | undefined;
   turnSelection(botId: string, threadId: string): ModelSelection | undefined;
   policyModelRefusal(instance: { instanceId: string; driverKind: string }): string | undefined;
@@ -171,7 +172,6 @@ export interface BotMessageRouteDeps {
 }
 
 const WAITING_CARD_KINDS: ReadonlySet<string> = new Set(["question", "approval", "password", "sign-in"]);
-
 /** A question, approval, sign-in or credential request still open in this conversation. */
 const waitsOnCard = (messages: readonly Message[]): boolean =>
   messages.some((message) => {
@@ -505,17 +505,17 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const steerAdmission = admit("direct-busy", {
         carriesImages: !steerInput || steerInput.images.length > 0,
         engineCanSteerImages: Boolean(steerInput) && engineSteersImages(instance),
-        engineCanSteer,
+        engineCanSteer: engineCanSteer && canSteerReferences(auth, held.items),
       });
       if (steerAdmission.action === "queue" && steerAdmission.blockedBy) {
         restoreHeldSteeredQueue(held);
         return json(res, 200, { ok: true, queued: true, threadId: bot.threadId, blockedBy: steerAdmission.blockedBy });
       }
-      const prompt = (steerInput?.texts ?? held.items.map((item) => item.prompt)).join("\n\n");
       const images = steerInput?.images ?? [];
       const steerTarget = handoffs.current(bot.threadId);
       let steered: SteerOutcome = "refused";
-      if (steerAdmission.action === "steer" && instance?.adapter.steer) {
+      if (steerAdmission.action === "steer" && instance?.adapter.steer && currentAtStart) {
+        const prompt = heldSteerPrompt(currentAtStart, held.items, steerInput?.texts, deps.steerWithReferences);
         steered = await (images.length > 0
           ? instance.adapter.steer(bot.threadId, prompt, images)
           : instance.adapter.steer(bot.threadId, prompt))

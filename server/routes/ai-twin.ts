@@ -300,8 +300,9 @@ export function createAiTwinRoutes(deps: {
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
         const desktopSource = owner && auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice;
         const references = "localMemory" in input.data ? input.data.localMemory : undefined;
-        const localMemory = allowedMemory(references,"twin");
-        if (references && (!desktopSource || input.data.zaloSource || !localMemory.length)) return json(res,403,{error:"source_unavailable"});
+        if (references && (!desktopSource || input.data.zaloSource)) return json(res, 403, { error: "source_unavailable" });
+        const localMemory = allowedMemory(references, "twin");
+        if (references && !localMemory.length) return json(res, 400, { error: "invalid_twin" });
         await review(input.data);
         assertLive();
         const { id, revision, question, key } = input.data;

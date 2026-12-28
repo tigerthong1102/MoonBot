@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { privateTurnText, withLocalReferences } from "./host/local-memory.ts";
+import { canSteerReferences, createLocalRecall, heldSteerPrompt, privateTurnText, withLocalReferences } from "./host/local-memory.ts";
 import { chatFollowups, saveChatFollowup } from "./message-db.ts";
 import { killCliTree } from "./procs.ts";
 import {
@@ -75,6 +75,60 @@ function fakeStore(bots: BotRecord[]): SteerStore & { messages: Message[] } {
 }
 
 describe("steer-queue module", () => {
+  it("binds live steering to the original private turn but uses only the new send's references", () => {
+    const bot = fakeBot("owner", "private", true);
+    const source = { scope: "personal", kind: "skill", name: "SKILL.md", text: "follow-up preference" };
+    let owner = { generation: "first", stopped: false };
+    let allowed = true;
+    const recall = createLocalRecall({ current: () => owner, allowed: () => allowed });
+    const steer = () => recall.steer(bot, bot.threadId, "next", "question");
+    withLocalReferences(bot.threadId, "next", [source], () => {
+      expect(steer()).toBe("question");
+      expect(recall.begin(bot, bot.threadId, "first", "start", "hello")).toBe("hello");
+      expect(steer().split(source.text)).toHaveLength(2);
+      expect(recall.steer(bot, "other", "next", "question")).toBe("question");
+      expect(recall.steer(bot, bot.threadId, "other", "question")).toBe("question");
+      expect(recall.steer({ ...bot, id: "other" }, bot.threadId, "next", "question")).toBe("question");
+      bot.memoryEnabled = false;
+      expect(steer()).toBe("question");
+      bot.memoryEnabled = true;
+      allowed = false;
+      expect(steer()).toBe("question");
+      allowed = true;
+      owner.stopped = true;
+      expect(steer()).toBe("question");
+      owner = { generation: "second", stopped: false };
+      expect(steer()).toBe("question");
+    });
+    expect(steer()).toBe("question");
+  });
+
+  it("isolates a queued private steer from other senders, queue items and scopes", () => {
+    const bot = fakeBot("local", "local-thread", true);
+    const owner = { generation: "turn" };
+    const auth = { kind: "loopback", scopes: [], desktopOwner: true } as const;
+    const recall = createLocalRecall({ current: () => owner, allowed: () => true });
+    const source = { scope: "ken", kind: "document", name: "brief.txt", text: "Ken only" };
+    const queued = withLocalReferences(bot.threadId, "follow", [source], () =>
+      queueSteeredMessage(bot.id, bot.threadId, "plain", { sendId: "follow" }));
+    const held = holdSteeredQueue(bot.id, bot.threadId, queued.id)!;
+    try {
+      const item = held.items[0]!;
+      expect(canSteerReferences(auth, [item])).toBe(true);
+      expect(canSteerReferences(auth, [item, {}])).toBe(false);
+      expect(canSteerReferences({ ...auth, companionDevice: "phone" }, [item])).toBe(false);
+      expect(canSteerReferences({ ...auth, trust: "service" }, [item])).toBe(false);
+      recall.begin(bot, bot.threadId, owner.generation, undefined, "hello");
+      expect(heldSteerPrompt(bot, held.items, undefined, recall.steer)).toBe("plain");
+      const ken = { ...bot, id: "ken", defaultBot: {}, chiefOfStaff: true };
+      recall.begin(ken, bot.threadId, owner.generation, undefined, "hello");
+      expect(heldSteerPrompt(ken, held.items, ["plain"], recall.steer)).toContain(source.text);
+      expect(JSON.stringify(held)).not.toContain(source.text);
+    } finally {
+      settleHeldSteeredQueue(held);
+    }
+  });
+
   it.each([undefined, "capacity"] as const)("keeps private excerpts for just their waiting turn (%s)", async (reason) => {
     const bot = fakeBot("local-bot", "local-thread", !reason);
     const store = fakeStore([bot]);

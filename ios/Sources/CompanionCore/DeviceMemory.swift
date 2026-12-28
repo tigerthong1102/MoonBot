@@ -258,7 +258,7 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|monthly|annual(?:ly)?|renewal|usd|eur|vnd)\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per)\b|[?.!,]|$))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let terms = Self.queryTerms(search)
         let labels = Set(terms.filter { $0.contains(" ") })
         let currency = Set(search.split { !$0.isLetter }.filter {

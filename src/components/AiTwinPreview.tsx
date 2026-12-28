@@ -170,7 +170,7 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
           )}
           {error && (
             <p role="alert" className="text-[12px] text-danger">
-              {t(error === "review" ? "settings.aiTwin.reviewDeclined" : error === "changed" ? "settings.aiTwin.previewChanged" : "settings.aiTwin.previewError")}{" "}
+              {t(error === "review" ? "approval.status.cancelled" : error === "changed" ? "settings.aiTwin.previewChanged" : "settings.aiTwin.previewError")}{" "}
               {error === "changed" && <button type="button" className="underline" onClick={() => { setError(null); refresh(); }}>{t("settings.profile.retry")}</button>}
             </p>
           )}

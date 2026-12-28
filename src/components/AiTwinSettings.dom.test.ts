@@ -671,6 +671,37 @@ it("shows the limits of future desktop conversations when the host can verify th
   expect(profile.textContent).toContain("Each pass checks up to 4,000 messages. You can continue a paused scan.");
 });
 
+it("keeps successful phone access after the owner closes the subsequent history review", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view={ twin, canEnablePhone:true, creationEpoch:"initial", lessons:[], controls:{sourceIds:[],delegations:[],phone:false} };
+  apiMock.mockResolvedValueOnce(view).mockResolvedValueOnce({conversations:[],rooms:[],examples:[]});
+  const profile=await mount();
+  await act(async()=>button(profile,"Sources and access").click());
+  apiMock.mockResolvedValueOnce({...view,twin:{...twin,revision:2},controls:{...view.controls,phone:true}})
+    .mockRejectedValueOnce(new ApiError("twin_review_declined",409,{error:"twin_review_declined"}));
+  await act(async()=>button(profile,"Allow phone access").click());
+  expect(profile.textContent).toContain("Revoke phone access");
+  expect(profile.textContent).toContain("Cancelled");
+  expect(profile.textContent).not.toContain("Couldn’t save");
+  apiMock.mockResolvedValueOnce({conversations:[],rooms:[],examples:[]});
+  await act(async()=>button(profile,"Try again").click());
+  expect(profile.textContent).not.toContain("Cancelled");
+});
+
+it("does not claim to retain a draft when the first lookup is declined",async()=>{
+  const twin = { id:"fixture",name:"Twin",style:"",revision:1,paused:false,createdAt:1,updatedAt:1 };
+  apiMock.mockResolvedValueOnce({twin,creationEpoch:"initial",lessons:[],controls:{sourceIds:[],delegations:[],phone:false}});
+  const profile=await mount();
+  await act(async()=>button(profile,"Try a reply").click());
+  const input=profile.querySelector("textarea")!;
+  await act(async()=>fill(input,"When do packages ship?"));
+  apiMock.mockRejectedValueOnce(new ApiError("twin_review_declined",409,{error:"twin_review_declined"}));
+  await act(async()=>button(profile,"Look up a lesson").click());
+  expect(input.value).toBe("When do packages ship?");
+  expect(profile.textContent).toContain("Cancelled");
+  expect(profile.textContent).not.toContain("Your draft is still here");
+});
+
 it("continues a partial scan when the owner requests the next batch", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });

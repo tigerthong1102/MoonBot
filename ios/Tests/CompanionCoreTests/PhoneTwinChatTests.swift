@@ -33,9 +33,11 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertEqual(try chat.references(for:"Gói \(i) giá bao nhiêu?",scope:"twin",drafting:true),[items[i-1]])
         }
         XCTAssertTrue(try chat.references(for:"What is the callback policy for Nova?",scope:"twin",drafting:true).isEmpty)
-        for text in ["Plan A fees","Site visit Friday"] {
+        for text in ["Plan A fees","Site visit Friday","Monthly meeting Fridays"] {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
         }
+        XCTAssertEqual(try chat.references(for:"How do I plan a monthly meeting?",scope:"twin").map(\.name),["Monthly meeting Fridays"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly?",scope:"twin").map(\.name),["Plan A fees"])
         XCTAssertEqual(try chat.references(for:"How do I plan a site visit?",scope:"twin").map(\.name),["Site visit Friday"])
         XCTAssertEqual(try chat.references(for:"How much does plan a cost?",scope:"twin").map(\.name),["Plan A fees"])
         let policy = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Atlas Pro annual discounts require approval.")

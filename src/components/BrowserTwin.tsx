@@ -3,9 +3,9 @@ import {
 } from "../../shared/ai-twin";
 import { LocalMemory } from "./LocalMemory";
 import { TwinMemoryMatches } from "./TwinMemoryMatches";
-import { forPrivateTurn, deleteWithTwinSources, MemoryUnavailable, referencesStillSaved } from "@/lib/local-memory";
+import { forPrivateTurn, deleteWithTwinSources, memoryOwner, MemoryUnavailable, referencesStillSaved } from "@/lib/local-memory";
 import { watchReferencePermission } from "@/lib/browser-reference-permission";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { SETTINGS_INPUT, SettingsGroup } from "./SettingsPrimitives";
@@ -64,6 +64,13 @@ export function BrowserTwin() {
     return ()=>abort.abort();
   },[reload]);
   const version = view?.version;
+  // A source save may finish after a lesson editor has opened. Its revision
+  // must stay pinned to the answer the owner actually started editing.
+  const refreshableVersion = useRef<string | undefined>(undefined);
+  useLayoutEffect(()=>{
+    refreshableVersion.current = editing || lessonDirty || lesson || busy ? undefined : version;
+    return ()=>{ refreshableVersion.current = undefined; };
+  },[editing,lessonDirty,lesson,busy,version]);
   useEffect(() => {
     if (version === undefined) return;
     return watchReferencePermission(allowReferences => {
@@ -106,7 +113,7 @@ export function BrowserTwin() {
         const fresh=await api<View>(path,{cache:"no-store"});
         if (!twin?.id || fresh.twin?.id!==twin.id || fresh.twin.paused) throw Error("changed");
         remove(false); forgetId(""); find(false); show("");
-        if (!editing && !lessonDirty && !lesson) setView(fresh);
+        if (version && refreshableVersion.current===version) setView(fresh);
       }
     },
     allowReferences: view?.allowReferences, paused: twin?.paused,
@@ -140,12 +147,12 @@ export function BrowserTwin() {
     find(false);
     show("");
     try {
-      const author=owner.current;
-      const excerpts=action==="preview" && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
+      const author=action==="preview" && view.allowReferences!==false ? await memoryOwner().catch(()=>undefined) : undefined;
+      const excerpts=author ? await forPrivateTurn("twin",sample) : undefined;
       const status=action==="preview" ? await twinStatus() : undefined;
       if (status && (status.paused || status.version!==view.version)) throw new ApiError("twin_changed",409,{error:"twin_changed"});
       const localMemory=status?.allowReferences && excerpts?.length && author &&
-        await referencesStillSaved(author,excerpts) && owner.current===author ? excerpts : undefined;
+        await referencesStillSaved(author,excerpts) && await memoryOwner()===author ? excerpts : undefined;
       const options={method:"POST",body:JSON.stringify({action,version:view.version,localMemory,...fields}),timeoutMs:120000};
       if(action==="preview"){
         const generation=lookupGeneration.current;

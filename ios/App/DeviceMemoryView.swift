@@ -30,7 +30,8 @@ struct DeviceMemoryView: View {
     @State private var file: PhoneTwinExportDocument?
     @State private var url: URL?
     @FocusState private var editing: Bool
-    @State private var preview: (id: Int64, source: DeviceSource)?
+    @Environment(\.scenePhase) private var phase
+    @State private var preview: DeviceSource?
     @State private var failed = false
     @State private var sensitive = false
     @State private var filename = ""
@@ -108,15 +109,10 @@ struct DeviceMemoryView: View {
                 Button {
                     guard canAccess() else { return }
                     editing = false
-                    if preview?.id == item.id { preview = nil; return }
-                    do { preview = (item.id,try store.deviceSource(item)) } catch { failed = true }
+                    do { preview = try store.deviceSource(item) } catch { failed = true }
                 } label: {
                     let size = ByteCountFormatter.string(fromByteCount:Int64(item.bytes),countStyle:.decimal)
                     Text(verbatim:(item.kind == "skill" ? "Skill · " : "") + item.name + " · " + size)
-                }
-                if let preview, preview.id == item.id {
-                    ScrollView { Text(verbatim:preview.source.text).frame(maxWidth:.infinity,alignment:.leading) }
-                        .frame(maxHeight:220).privacySensitive()
                 }
                 HStack {
                     Button {
@@ -149,6 +145,25 @@ struct DeviceMemoryView: View {
         }
         .onAppear { reload() }
         .onChange(of:scope) { _,_ in input.draft = ""; count = 10; input.skill = false; failed = false; sensitive = false; reload() }
+        // A preview inserted after the tapped row can land below the visible
+        // portion of the Form, especially with larger text or the keyboard up.
+        .sheet(isPresented:Binding(get:{ preview != nil },set:{ if !$0 { preview = nil } })) {
+            NavigationStack {
+                ScrollView {
+                    if canAccess(), let preview { Text(verbatim: preview.text).padding() }
+                }
+                .privacySensitive()
+                .navigationTitle(Text("Memory", tableName: "DeviceMemory"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { preview = nil }
+                            .accessibilityIdentifier("memory-preview-close")
+                    }
+                }
+            }
+            .opacity(phase == .active ? 1 : 0)
+        }
         .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {
                 guard canAccess() else { return }

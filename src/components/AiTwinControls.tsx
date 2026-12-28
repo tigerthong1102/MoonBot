@@ -32,6 +32,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const results = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [readError, setReadError] = useState<"cancelled" | "failed" | null>(null);
   const [scanPaused, setScanPaused] = useState(false);
   const scanDeadline = useRef(0);
   const [attempt, setAttempt] = useState(0);
@@ -44,9 +45,15 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     const abort = new AbortController();
     if (results.current) setResultsHeight(results.current.getBoundingClientRect().height);
     setLoading(true);
+    setReadError(null);
     void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS })
       .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
-      .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, style: undefined, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
+      .catch(problem => {
+        if (abort.signal.aborted) return;
+        setScopes(previous => previous ? { ...previous, style: undefined, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null);
+        setReadError(problem instanceof ApiError && problem.body?.error === "twin_review_declined" ? "cancelled" : "failed");
+        setLoading(false);
+      });
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
 
@@ -58,14 +65,14 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     }
     // A desktop scan can open an owner review. Only continue it on demand.
     if (canEnablePhone) { setScanPaused(true); return; }
-    if (error || scanPaused) return;
+    if (error || readError || scanPaused) return;
     if (!scanDeadline.current) scanDeadline.current = Date.now() + 45_000;
     const timer = window.setTimeout(() => {
       if (Date.now() >= scanDeadline.current) setScanPaused(true);
       else setAttempt(value => value + 1);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [open, scopes, error, scanPaused, canEnablePhone]);
+  }, [open, scopes, error, readError, scanPaused, canEnablePhone]);
 
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
@@ -128,10 +135,14 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
-        {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
+        {readError && <p role={readError==="cancelled" ? "status" : "alert"} className="text-[13px]">
+          {t(readError==="cancelled" ? "approval.status.cancelled" : "settings.aiTwin.loadError")}{" "}
+          <button type="button" className="underline" onClick={() => setAttempt(value=>value+1)}>{t("common.tryAgain")}</button>
+        </p>}
+        {!readError && scopes?.personalDiscovery && <p role="status" className="text-[13px]">
           {t(discoveryMessages[scopes.personalDiscovery])}
         </p>}
-        {(scopes?.personalDiscovery === "scanning" || scopes?.personalDiscovery === "workspace_changed" || scopes?.personalDiscovery === "source_changed") && !loading && <button type="button" className="ui-button" onClick={() => {
+        {(scopes?.personalDiscovery === "scanning" || scopes?.personalDiscovery === "workspace_changed" || scopes?.personalDiscovery === "source_changed") && !loading && !readError && <button type="button" className="ui-button" onClick={() => {
           scanDeadline.current = Date.now() + 45_000;
           setScanPaused(false);
           setAttempt(value => value + 1);

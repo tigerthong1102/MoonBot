@@ -42,6 +42,59 @@ const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("but
 const webProfile = {version:"v1", temporary:false, selection:{instanceId:"demo",model:"fixture"},
   twin:{id:"t1",name:"Twin",style:"",paused:false,lessons:[{id:"l1",question:"Giá Pro?",answer:"299"}]}};
 
+it("uses the owner's sources even before the list has finished opening",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const localMemory=[{scope:"twin",name:"hours.md",kind:"document",text:"We close at six."}] as const;
+  vi.mocked(listMemory).mockImplementationOnce(()=>new Promise(()=>{}));
+  vi.mocked(forPrivateTurn).mockResolvedValueOnce([...localMemory]);
+  vi.mocked(api).mockResolvedValueOnce(webProfile)
+    .mockResolvedValueOnce({version:"v1",paused:false,allowReferences:true})
+    .mockResolvedValueOnce({draft:"Six."});
+  try {
+    await act(async()=>root.render(createElement(BrowserTwin)));
+    const input=host.querySelector("textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Closing time?");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async()=>button(host,t("settings.aiTwin.generateDraft")).click());
+    expect(JSON.parse(String(vi.mocked(api).mock.calls[2][1]?.body)).localMemory).toEqual(localMemory);
+  } finally { await act(async()=>root.unmount());host.remove(); }
+});
+
+it("never adopts a refreshed revision under an editor opened during a note save",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  let finish!:(value:unknown)=>void;
+  const response=new Promise(resolve=>{finish=resolve;});
+  const fresh={...webProfile,version:"v2",twin:{...webProfile.twin,lessons:[{...webProfile.twin.lessons[0],answer:"399"}]}};
+  vi.mocked(api).mockResolvedValueOnce(webProfile).mockResolvedValueOnce({version:"v2",paused:false})
+    .mockImplementationOnce(()=>response).mockRejectedValueOnce(new ApiError("twin_changed",409,{error:"twin_changed"}))
+    .mockResolvedValueOnce(fresh);
+  try {
+    await act(async()=>root.render(createElement(BrowserTwin)));
+    const note=host.querySelector<HTMLTextAreaElement>("textarea[aria-label]")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(note,"hours");
+      note.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async()=>button(host,t("common.save")).click());
+    expect(api).toHaveBeenCalledTimes(3);
+    await act(async()=>button(host,t("settings.aiTwin.editLesson")).click());
+    const answer=host.querySelector<HTMLTextAreaElement>("textarea[name=answer]")!;
+    await act(async()=>{
+      answer.value="299 plus VAT";
+      answer.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await act(async()=>finish(fresh));
+    await act(async()=>button(host,t("settings.aiTwin.saveLesson")).click());
+    expect(JSON.parse(String(vi.mocked(api).mock.calls[3][1]?.body))).toMatchObject({version:"v1",answer:"299 plus VAT"});
+    expect(host.textContent).toContain(t("settings.aiTwin.conflict"));
+    expect(answer.value).toBe("299 plus VAT");
+  } finally { await act(async()=>root.unmount());host.remove(); }
+});
+
 it("offers a private draft for editing without saving or calling the provider again",async()=>{
   const host=document.body.appendChild(document.createElement("div"));
   const root=createRoot(host);

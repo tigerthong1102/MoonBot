@@ -38,6 +38,22 @@ test("Twin retains private lessons, guards revisions, and deletes without revivi
   assert.equal((await create()).status,409);
   assert.equal((await twin()).twin,null);
 });
+test("a differently punctuated plan question cannot override a private lesson or expose its answer",async t=>{
+  const {create,twin}=fixture(t);
+  const {version}=await create();
+  const lesson={action:"lesson",question:"Gói Pro giá bao nhiêu?",answer:"299",version};
+  const saved=await twin(lesson);
+  const sample="GÓI   PRO giá bao nhiêu".normalize("NFD");
+  const repeated=await twin({...lesson,version:saved.version,question:sample,answer:"199"});
+  assert.equal(repeated.status,422);
+  const localMemory=[{scope:"twin",kind:"document",text:"199",name:"old"},{scope:"twin",kind:"skill",text:"Use short sentences",name:"Voice"}];
+  let content;
+  const result=await twin({action:"preview",sample,version:saved.version,provider:"openai",model:"gpt-5.4-mini",localMemory},
+    async (system,messages)=>{content=JSON.stringify([system,messages]);return "Draft";});
+  assert.equal(result.status,200);
+  assert.doesNotMatch(content,/199|299/);
+  assert.doesNotMatch(content,/Use short sentences/);
+});
 test("Only explicit draft uses the named model and style. A pause invalidates pending drafts",async t=>{
   const {create,twin}=fixture(t);
   const {version}=await create();

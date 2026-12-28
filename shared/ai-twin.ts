@@ -1,4 +1,7 @@
 export const AI_TWIN_PATH = "/api/ai-twin";
+export function twinLessonKey(text: string): string {
+  return text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim().replace(/\s+/gu, " ");
+}
 export const AI_TWIN_PREVIEW_PATH = AI_TWIN_PATH + "/preview";
 export const AI_TWIN_LESSONS_PATH = AI_TWIN_PATH + "/lessons";
 export const AI_TWIN_LESSON_PAGE_PATH = AI_TWIN_LESSONS_PATH + "/page";

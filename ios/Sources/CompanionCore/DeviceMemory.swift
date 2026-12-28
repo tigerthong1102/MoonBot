@@ -148,7 +148,10 @@ extension PhoneTwinChat {
         guard input.format == "startupbot-memory-v1", input.scope == scope,
               ["twin","personal","ken"].contains(scope), ["skill","document","text"].contains(input.kind),
               !input.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, input.name.utf16.count <= 180,
-              !input.name.unicodeScalars.contains(where: { (0x202a...0x202e).contains($0.value) || (0x2066...0x2069).contains($0.value) }), input.name.rangeOfCharacter(from: CharacterSet(charactersIn:"/\\").union(.controlCharacters)) == nil,
+              !input.name.unicodeScalars.contains(where: {
+                  $0.properties.generalCategory == .control || $0 == "/" || $0 == "\\" ||
+                  (0x202a...0x202e).contains($0.value) || (0x2066...0x2069).contains($0.value)
+              }),
               !input.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, !input.text.unicodeScalars.contains(where: {
                   $0.properties.generalCategory == .control && ![9,10,12,13].contains($0.value)
               }),
@@ -222,15 +225,44 @@ extension PhoneTwinChat {
         }
     }
 
+    private static let fillerTerms = Set("the an is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".components(separatedBy:" "))
+    private static let priceTerms: Set<String> = ["price","cost","plan","package","much","gia","goi","bao","nhieu"]
+
+    private static func queryTerms(_ query: String) -> [String] {
+        let tokens = query.decomposedStringWithCompatibilityMapping.lowercased()
+            .replacingOccurrences(of: #"\p{M}"#, with:"", options:.regularExpression)
+            .split { !$0.isLetter && !$0.isNumber }
+        let labels = zip(tokens,tokens.dropFirst()).compactMap { prefix, value -> String? in
+            guard ["goi","plan","tier","model","series","sku"].contains(String(prefix)),
+                  (value.count == 1 && value.first?.isASCII == true) || value.allSatisfy({ $0.isNumber }) else { return nil }
+            return String(prefix)+" "+String(value)
+        }
+        if !labels.isEmpty { return labels }
+        let terms = lookupTerms(query)
+        let topics = terms.count > 1 ? terms.filter { !fillerTerms.contains($0) } : terms
+        let names = topics.filter { !priceTerms.contains($0) }
+        return !names.isEmpty && !Set(topics).isDisjoint(with: ["price","cost","gia","nhieu","much"]) ? names : topics
+    }
+
     public func references(for question: String, scope: String, drafting: Bool = false) throws -> [DeviceSource] {
-        if scope == "twin", try profile().paused { return [] }
-        let words = question.prefix(2048).split { !$0.isLetter && !$0.isNumber }.filter { $0.count>1 }
-            .sorted { $0.count>$1.count }.prefix(12).map { "\""+String($0.prefix(48))+"\"" }
+        var knownLesson = false
+        if scope == "twin" {
+            if try profile().paused { return [] }
+            // A withheld or ambiguous lesson must not fall through to an older document.
+            knownLesson = try statement("SELECT 1 FROM chat WHERE lesson_key=?1 UNION ALL SELECT 1 FROM import_lessons WHERE lesson_key=?1 LIMIT 1") { q in
+                try bind(Self.lessonKey(question),to:q,at:1)
+                return try step(q)
+            }
+        }
+        if knownLesson { return [] }
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let words = Self.queryTerms(search).sorted { $0.count > $1.count }.prefix(12)
+            .map { "\"" + $0 + "\"" }
         let query = "SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         var found = [DeviceSource]()
         var scores = [DeviceSource:Set<String>]()
         var order = [DeviceSource]()
-        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false) throws {
+        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false, allTerms: Bool = false) throws {
             let hit = (match ?? "").decomposedStringWithCompatibilityMapping.lowercased()
                 .replacingOccurrences(of:#"\p{M}"#,with:"",options:.regularExpression).replacingOccurrences(of:"đ",with:"d")
             try statement(query+condition) { q in
@@ -243,6 +275,7 @@ extension PhoneTwinChat {
                     guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
                     if ranked {
                         if scores[row] == nil { order.append(row) }
+                        if allTerms { scores[row,default:[]].formUnion(words) }
                         scores[row,default:[]].insert(hit)
                     } else { found.append(row) }
                 }
@@ -250,19 +283,27 @@ extension PhoneTwinChat {
         }
         let guidance = scope != "twin" || drafting
         if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
-        if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joined(separator:" AND ")) }
-        var searched = Set<String>()
-        for word in words where found.count < 4 && searched.insert(word.lowercased()).inserted {
-            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word,ranked:true)
-        }
-        if found.count < 4 {
-            for term in Self.lookupTerms(String(question.prefix(2048))).sorted(by: { $0.count > $1.count }).prefix(12) {
-                let folded = "\""+term+"\""
-                if searched.insert(folded).inserted { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",folded,ranked:true) }
-                try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\""+term+"\"",ranked:true)
+        if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joined(separator:" AND "),ranked:true,allTerms:true) }
+        for word in words where found.count < 4 {
+            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
+            if !word.contains(" ") {
+                try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             }
         }
-        found.append(contentsOf:order.sorted { scores[$0,default:[]].count > scores[$1,default:[]].count }.prefix(4-found.count))
+        let specific = words.count >= 3 && scores.values.contains { $0.count >= 3 }
+        let eligible = order.filter { !specific || $0.kind != "document" || scores[$0,default:[]].count > 1 }
+        var templates = [(source:DeviceSource, terms:Set<String>)](), repeats = [DeviceSource]()
+        for item in eligible.sorted(by: { scores[$0,default:[]].count > scores[$1,default:[]].count }) {
+            if found.count == 4 { break }
+            let terms = Set(Self.lookupTerms(item.text))
+            let similar = terms.count >= 5 && templates.contains { other in
+                other.source.kind == item.kind && other.source.scope == item.scope &&
+                terms.intersection(other.terms).count * 5 >= max(terms.count,other.terms.count) * 4
+            }
+            if similar { repeats.append(item) }
+            else { templates.append((item,terms)); found.append(item) }
+        }
+        found.append(contentsOf:repeats.prefix(4-found.count))
         if guidance { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4") }
         return found
     }

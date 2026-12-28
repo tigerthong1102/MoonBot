@@ -386,7 +386,11 @@ export function createAiTwinRoutes(deps: {
             assertCurrent();
             if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) throw new TwinConflict();
           };
-          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence, ...(localMemory.length && {localMemory}) }, assertDraftCurrent);
+          // A private or ambiguous lesson still rules out stale facts from a Skill.
+          // Checking the key does not authorize sharing the lesson with a provider.
+          const queryKey = twinLessonKey(question);
+          const known = lesson || current.lessons?.some(entry => twinLessonKeys(entry).includes(queryKey));
+          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence, ...(!known && localMemory.length && {localMemory}) }, assertDraftCurrent);
           assertDraftCurrent();
           return json(res, 200, { draft, ...(lesson ? { lesson: visibleLesson(lesson), match: exactMatch ? "exact" : "semantic" } : {}) });
         } catch (error) {

@@ -83,6 +83,7 @@ export function AiTwinSettings() {
   const [memoryRevision,refreshPreview] = useState(0);
   const version = view && (twin ? `profile:${twin.id}:${twin.revision}` : `creation:${view.creationEpoch}`);
   const pairingVersion = twin && !twin.paused ? version : null;
+  const noteOwner = twin ? "profile:"+twin.id : version;
   const draftVersion = draft?.version;
   const activeDraft = draftVersion === version ? draft : null;
   const confirming = deleteVersion !== null && deleteVersion === version;
@@ -306,17 +307,17 @@ export function AiTwinSettings() {
                 value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
-          <LocalMemory expanded note={note} profile={version} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
+          <LocalMemory expanded note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
           {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
             onChange={style => setDraft({ ...activeDraft, style })} />}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || sourceEditing || pending}>
+          {!sourceEditing && <div className="flex flex-wrap gap-2">
+            <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || pending}>
               {t(twin ? "common.save" : "settings.aiTwin.create")}
             </button>
             <button type="button" className="ui-button" disabled={pending || sourceEditing} onClick={() => { closeDraft(); setError(null); }}>
               {t("common.cancel")}
             </button>
-          </div>
+          </div>}
         </form>
       ) : twin ? (
         <>
@@ -327,7 +328,7 @@ export function AiTwinSettings() {
           {twin.style && <p dir="auto" className="whitespace-pre-wrap break-words text-[13px] text-ink-secondary">{twin.style}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={begin}>{t("settings.aiTwin.edit")}</button>
-            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={() => void write("PATCH", {
+            <button type="button" className="ui-button" disabled={pending || lessonPending || (sourceEditing && !twin.paused)} onClick={() => void write("PATCH", {
               id: twin.id, revision: twin.revision, ...(twin.paused && { name: twin.name, style: twin.style }), paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
             <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={() => { setError(null); setDeleteVersion(version); }}>
@@ -363,7 +364,7 @@ export function AiTwinSettings() {
             refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => { setSourceUnavailable(null); reviewSerial.current++; setExample({ ...entry }); }} />}
           {view?.canEnablePhone && <AiTwinRoutineAssignments key={"routines:"+twin.id+":"+twin.revision} twin={twin} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
-          {!twin.paused && <AiTwinPreview userInput={previewInput} key={"preview:" + accountGeneration + ":" + memoryRevision + ":" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
+          {!twin.paused && <AiTwinPreview editingSource={sourceEditing} userInput={previewInput} key={"preview:" + accountGeneration + ":" + memoryRevision + ":" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} localReferences={view?.desktopForwardOnly && view.canReviewOwnerStyle} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
           <ConfirmDialog open={confirming} title={t("settings.aiTwin.delete")} body={<>
             {t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}
@@ -378,7 +379,7 @@ export function AiTwinSettings() {
           {t("settings.aiTwin.create")}
         </button></div>
       ) : null}
-      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} note={note} profile={version} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
+      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
       {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
       {error === "load" && (
         <div aria-busy={retrying} className="flex flex-col items-start gap-2">

@@ -388,6 +388,13 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
       draft: "Chúng tôi hoàn tiền trong hai ngày.", lesson: three.lessons![0], match: "semantic",
     });
     expect(read().split("\n").filter(line => line.includes(answer))).toHaveLength(1);
+    const localMemory = [{scope:"twin",kind:"skill",name:"legacy.md",text:"Obsolete quote 199"}];
+    for (const options of [{}, {useMemory:true}]) {
+      const request = {...choice,...options,localMemory,question:"CÂU HỎI RIÊNG CHỈ ĐƯỢC TRA NỘI BỘ?"};
+      expect((await post(AI_TWIN_PREVIEW_PATH, request)).status).toBe(200);
+      expect(read()).not.toContain("Obsolete quote 199");
+      expect(read()).not.toContain("Đáp án vẫn giữ riêng tư");
+    }
   } finally {
     await fixture.close();
     rmSync(scratch, { recursive: true, force: true });

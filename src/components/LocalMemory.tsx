@@ -93,6 +93,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
 
   useEffect(()=>{
     const sequence=++generation.current;
+    busy(false);
     const clear=()=>{generation.current++; setOwner(undefined); setPage(undefined); display(undefined); asSkill(false); writeDraft(""); if(note)note.current=undefined; setFailedFiles(undefined); success(false); ask(undefined); warn(""); busy(false); reload(x=>x+1);};
     const off=window.ogb?.personalAccount?.onChange?.(clear);
     void (async()=>{
@@ -133,6 +134,13 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
     } catch (e) {
       if (current!==generation.current) return;
       const code=e instanceof Error ? e.message : "";
+      if (code==="erased" || code==="changed") {
+        display(undefined); ask(undefined); setPage(undefined); setFailedFiles(undefined);
+        if (code==="erased") { setDraft(""); asSkill(false); }
+        warn(t("settings.aiTwin.conflict"));
+        reload(n=>n+1);
+        return;
+      }
       warn(code==="sensitive" ? t("settings.aiTwin.lessonSensitive") :
         code==="duplicate" ? t("localMemory.duplicate") :
         code==="full" || (e instanceof DOMException && e.name==="QuotaExceededError") ? t("localMemory.full") :
@@ -147,7 +155,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
   }
   function pick(files:FileList|File[]|null, asSkill=false) {
     const items=Array.from(files??[]);
-    if (!items.length) return;
+    if (!items.length || !page) return;
     const current=generation.current;
     void run(async key=>{
       const failed:File[]=[];
@@ -157,9 +165,10 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
         try {
           const source=await sourceFrom(file,scope,asSkill);
           if (key!==await memoryOwner() || current!==generation.current) return;
-          if (Array.isArray(source)) await mergeMemory(key,scope,source);
-          else await addMemory(key,source);
+          if (Array.isArray(source)) await mergeMemory(key,scope,source,page.epoch);
+          else await addMemory(key,source,undefined,page.epoch);
         } catch (e) {
+          if (e instanceof Error && ["erased","changed"].includes(e.message)) throw e;
           firstError ??= e;
           failed.push(file);
         }
@@ -248,6 +257,10 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
           }}>{confirm===page.deleting?t("approval.action.confirm"):t("localMemory.finish")}</button>
           {confirm===page.deleting && <button type="button" className={button} ref={focusCancel} onClick={cancelRemoval}>{t("common.cancel")}</button>}
         </div>}
+        {locked && draft && <>
+          <textarea readOnly dir="auto" className={SETTINGS_INPUT+" h-auto!"} value={draft} aria-label={t("localMemory.paste")}/>
+          <button type="button" className={button} onClick={()=>{setDraft("");asSkill(false);}}>{t("common.cancel")}</button>
+        </>}
         {!locked && <>
           <input hidden type="file" multiple ref={input} accept={fileTypes}
             onChange={e=>{pick(e.target.files,skill); e.target.value="";}}/>
@@ -268,7 +281,9 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
             onChange={e=>{setDraft(e.target.value);success(false);}}/>
           {draft && <div className={row}>
               <button type="button" className={button+" ui-button-primary"} disabled={!draft.trim()} onClick={()=>void run(async key=>{
-                await addMemory(key,{scope,kind:skill?"skill":"text",text:draft,name:t("localMemory.note", {date:new Date().toLocaleString(intlLocale()).replace(/[\\/]/gu,"-")})});
+                const source:MemoryExcerpt={scope,kind:skill?"skill":"text",text:draft,name:t("localMemory.note", {date:new Date().toLocaleString(intlLocale()).replace(/[\\/]/gu,"-")})};
+                if (scope==="twin") await addMemory(key,source,undefined,page.epoch);
+                else await addMemory(key,source);
                 setDraft(""); asSkill(false); changed();
               })}>{t("common.save")}</button>
               <button type="button" className={button} onClick={()=>{setDraft("");asSkill(false);}}>{t("common.cancel")}</button>

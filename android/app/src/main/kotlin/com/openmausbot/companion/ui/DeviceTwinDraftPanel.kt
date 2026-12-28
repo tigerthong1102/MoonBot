@@ -21,7 +21,11 @@ internal fun DeviceTwinDraftPanel(session: Session, owner: PhoneTwinScope, store
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
-    TextButton(enabled=!busy,onClick={ expanded=!expanded }) { Text(stringResource(R.string.device_online_draft)) }
+    var approved by remember { mutableStateOf<String?>(null) }
+    TextButton(enabled=!busy,onClick={
+        expanded=!expanded
+        if (!expanded) { approved=null; reviewed=emptyList(); attempt=null }
+    }) { Text(stringResource(R.string.device_online_draft)) }
     if (!expanded) return
     Text(stringResource(R.string.device_draft_notice))
     OutlinedTextField(question,{
@@ -30,19 +34,22 @@ internal fun DeviceTwinDraftPanel(session: Session, owner: PhoneTwinScope, store
             reviewed=emptyList()
             attempt=null
             reply=""
+            approved=null
             failed=false
         }
     },enabled=!busy,maxLines=5,label={ Text(stringResource(R.string.device_draft_question)) })
     TextButton(enabled=!busy && question.isNotBlank(),onClick={
         if (access()) {
-            reviewed=runCatching { store.memory.recall("twin",question,drafting=true) }.getOrDefault(emptyList())
-            failed=reviewed.isEmpty()
-            attempt=if (failed) null else UUID.randomUUID().toString()
+            approved=runCatching { store.approvedAnswer(question) }.getOrNull()
+            reviewed=if (approved!=null) emptyList() else runCatching { store.memory.recall("twin",question,drafting=true) }.getOrDefault(emptyList())
+            failed=approved==null && reviewed.isEmpty()
+            attempt=if (reviewed.isEmpty()) null else UUID.randomUUID().toString()
             reply=""
         }
     }) { Text(stringResource(R.string.device_draft_review)) }
     if (busy) CircularProgressIndicator()
     if (failed) Text(stringResource(R.string.device_draft_error))
+    approved?.let { Text(stringResource(R.string.ai_twin_approved)); Text(it) }
     if (reply.isNotBlank()) Text(reply)
     attempt?.let { id ->
         for (source in reviewed) { Text(source.name); Text(source.text) }

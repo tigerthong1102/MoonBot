@@ -7,14 +7,16 @@ struct DeviceTwinDraftView: View {
     let canAccess: () -> Bool
     @EnvironmentObject private var session: Session
     @State private var question = ""
+    @State private var expanded = false
     @State private var sources = [DeviceSource]()
     @State private var attempt: UUID?
     @State private var result = ""
+    @State private var approved: String?
     @State private var failed = false
     @State private var task: Task<Void, Never>?
 
     var body: some View {
-        DisclosureGroup {
+        DisclosureGroup(isExpanded:$expanded) {
             Text("Draft notice",tableName:"DeviceMemory").font(.footnote)
             TextField(text:$question,axis:.vertical) { Text("Sample question",tableName:"DeviceMemory") }
                 .disabled(task != nil).autocorrectionDisabled().lineLimit(2...5)
@@ -31,9 +33,16 @@ struct DeviceTwinDraftView: View {
             }
             if task != nil { ProgressView() }
             if failed { Text("Draft error",tableName:"DeviceMemory") }
+            if let approved {
+                Text("On-device AI Twin",tableName:"PhoneTwin").font(.caption)
+                Text(verbatim:approved).textSelection(.enabled)
+            }
             if !result.isEmpty { Text(verbatim:result).textSelection(.enabled) }
         } label: { Text("Online draft",tableName:"DeviceMemory") }
         .buttonStyle(.borderless)
+        .onChange(of:expanded) { _,open in
+            if !open && task == nil { approved = nil; sources = []; attempt = nil }
+        }
         .onDisappear { clear() }
     }
 
@@ -43,12 +52,18 @@ struct DeviceTwinDraftView: View {
         attempt = nil
         sources = []
         result = ""
+        approved = nil
         failed = false
     }
 
     private func review() {
         clear()
-        guard canAccess(), let rows = try? store.references(for:question,scope:"twin",drafting:true),
+        guard canAccess() else { return }
+        if let answer = try? store.approvedAnswer(question) {
+            approved = answer
+            return
+        }
+        guard let rows = try? store.references(for:question,scope:"twin",drafting:true),
               !rows.isEmpty else { failed = true; return }
         sources = rows
         attempt = UUID()

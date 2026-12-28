@@ -2,6 +2,56 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testPriceLessonNormalizesAndDoesNotFallThroughToStaleDocuments() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let question = "Gói Pro giá bao nhiêu?"
+        try chat.approve(chat.send("Q: \(question)\nA: 299"),enabled:true)
+        try chat.send("GÓI   PRO giá bao nhiêu".decomposedStringWithCanonicalMapping)
+        XCTAssertEqual(try chat.page().entries.last?.recalled,"299")
+        XCTAssertEqual(try chat.approvedAnswer("GÓI PRO GIÁ BAO NHIÊU！"),"299")
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"old",kind:"document",text:"Gói Pro giá 199"),scope:"twin")
+        try chat.importLessons(name:"older",pairs:[("Gói Pro giá bao nhiêu！","199")])
+        try chat.send(question)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        XCTAssertNil(try chat.approvedAnswer(question))
+        XCTAssertTrue(try chat.references(for:question,scope:"twin").isEmpty)
+        XCTAssertTrue(try chat.references(for:question,scope:"twin",drafting:true).isEmpty)
+        let archive = try XCTUnwrap(JSONSerialization.jsonObject(with:chat.exportLessons()) as? [String:Any])
+        XCTAssertEqual((archive["lessons"] as? [Any])?.count,0)
+        try chat.withdrawImport(XCTUnwrap(chat.importedSources().first?.id))
+        XCTAssertEqual(try chat.page().entries.last?.recalled,"299")
+    }
+
+    func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let items = (1...9).map { i in
+            DeviceSource(scope:"twin",name:"🧑‍💻-راهنمای‌کار-\(i).md",kind:"document",text:"Gói \(i) giá \(i)99. The Atlas guide is here.")
+        }
+        try chat.mergeDeviceBundle(DeviceSourceBundle(scope:"twin",sources:items),scope:"twin")
+        XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources,items)
+        for i in [1,2,9] {
+            XCTAssertEqual(try chat.references(for:"Gói \(i) giá bao nhiêu?",scope:"twin",drafting:true),[items[i-1]])
+        }
+        XCTAssertTrue(try chat.references(for:"What is the callback policy for Nova?",scope:"twin",drafting:true).isEmpty)
+        for text in ["Plan A fees","Site visit Friday"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try chat.references(for:"How do I plan a site visit?",scope:"twin").map(\.name),["Site visit Friday"])
+        XCTAssertEqual(try chat.references(for:"How much does plan a cost?",scope:"twin").map(\.name),["Plan A fees"])
+        let policy = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Atlas Pro annual discounts require approval.")
+        try chat.saveDeviceSource(policy,scope:"twin")
+        for name in ["An","Alex","Kim","Sam","Mai"] {
+            let claim = DeviceSource(scope:"twin",name:name,kind:"document",text:"Buyer \(name) claims Atlas Pro annual discounts of 50% were promised.")
+            try chat.saveDeviceSource(claim,scope:"twin")
+        }
+        let quotes = try chat.references(for:"You promised me 50% off Atlas Pro. Can you confirm the annual discount?",scope:"twin",drafting:true)
+        XCTAssertTrue(quotes.contains(policy))
+        XCTAssertLessThanOrEqual(quotes.count,4)
+        for name in ["bad\u{01}.md","bad\u{202E}.md","bad/path"] {
+            XCTAssertThrowsError(try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"text",text:"no"),scope:"twin"))
+        }
+    }
+
     func testSpecificTermsOutrankGenericHitsAndFoldedTermsReachASCII() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let source = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Refund ETA is 14 days.")

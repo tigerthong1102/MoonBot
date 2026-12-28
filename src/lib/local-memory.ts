@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryQueryTerms, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -133,7 +133,8 @@ export function listMemory(owner: string, scope: MemoryScope) {
     const rows: Info[] = await result(files.index("scope").getAll(scope));
     const used: number = (await result(state.get("bytes"))) ?? 0;
     const deleting=scope==="twin" ? await result(state.get("deletingTwin")) as string|undefined : undefined;
-    return { items: rows.reverse(), used, limit: memoryAllowance(), deleting };
+    const epoch = scope==="twin" ? (await result(state.get("twinEpoch")) as string|undefined) ?? "" : undefined;
+    return { items: rows.reverse(), used, limit: memoryAllowance(), deleting, epoch };
   });
 }
 
@@ -157,15 +158,15 @@ export function memoryPassages(data: Uint8Array) {
   return passages;
 }
 
-export function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance()) {
-  return storeSources(owner, source.scope, [source], false, limit);
+export function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance(), epoch?:string) {
+  return storeSources(owner, source.scope, [source], false, limit, epoch);
 }
 
-export function mergeMemory(owner: string, scope: MemoryScope, sources: MemoryExcerpt[]) {
-  return storeSources(owner, scope, sources, true, memoryAllowance());
+export function mergeMemory(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], epoch?:string) {
+  return storeSources(owner, scope, sources, true, memoryAllowance(), epoch);
 }
 
-async function storeSources(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], merging: boolean, limit: number) {
+async function storeSources(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], merging: boolean, limit: number, epoch?:string) {
   if (!sources.length || sources.length > MAX_BUNDLE_COUNT) throw Error("size");
   // Finish validation and async hashing before opening the single atomic write.
   const entries: {data:Uint8Array;hash:string;kind:MemoryExcerpt["kind"];name:string}[] = [];
@@ -183,6 +184,7 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
   await access(owner,true,async (files,parts,state)=>{
     let used: number = (await result(state.get("bytes"))) ?? 0;
     if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
+    if (scope==="twin" && epoch!==undefined && epoch!==((await result(state.get("twinEpoch"))) ?? "")) throw Error("erased");
     const created = Date.now();
     for (const [index,{data,hash,kind,name}] of entries.entries()) {
       if (await result(files.index("unique").getKey([scope,kind,hash]))) {
@@ -239,7 +241,10 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
       files.delete(row.id);
       used -= row.bytes;
     }
-    if (scope==="twin" && !id) await result(state.delete("deletingTwin"));
+    if (scope==="twin" && !id) {
+      await result(state.put(marker ?? randomUuid(),"twinEpoch"));
+      await result(state.delete("deletingTwin"));
+    }
     await result(state.put(used,"bytes"));
   });
 }
@@ -258,17 +263,17 @@ function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) 
   });
 }
 
-export function recallMemory(owner: string, scope: MemoryScope, query: string) {
+export function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
   return access(owner,false,async (_,parts,state)=>{
     if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
-    const scores = new Map<string,{row:Part; score:number}>();
-    const words = memoryKeywords(query.slice(0,2048)).slice(0,12);
+    const scores = new Map<string,{row:Part; score:number; matches:number}>();
+    const words = memoryQueryTerms(query);
     function add(row: Part, score: number) {
       const key = row.id+"/"+row.part;
-      scores.set(key,{row,score:score+(scores.get(key)?.score??0)});
+      scores.set(key,{row,score:score+(scores.get(key)?.score??0),matches:0});
     }
     for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
-      for (const kind of ["skill","text"]) {
+      if (!lookupOnly) for (const kind of ["skill","text"]) {
         const range=IDBKeyRange.bound([audience,kind,0,""],[audience,kind,0,"\uffff"]);
         const heads=await recent(parts.index("guidance"),range,3);
         heads.forEach((row,index)=>add(row,kind==="skill" ? (index===0 ? 100 : 5) : 3));
@@ -276,20 +281,43 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
       const terms=words.map(word=>audience+"/"+word);
       for (const term of terms) {
         for (const row of await recent(parts.index("tokens"),term,8)) add(row,0);
+        // Older stores indexed "series" but not "series A". Verify the original
+        // passage before considering any of those candidates.
+        if (term.includes(" ")) for (const row of await recent(parts.index("tokens"),term.split(" ")[0],8)) {
+          if (memoryKeywords(row.text).some(word=>audience+"/"+word===term)) add(row,1);
+        }
       }
       // Only candidate discovery is recency-limited. A passage found via a
       // rare word must still get credit for its other matches beyond that cap.
       const candidates=[...scores.values()].filter(({row})=>row.scope===audience);
       for (const term of terms) {
         const hits=candidates.filter(({row})=>row.terms.includes(term));
-        for (const hit of hits) hit.score+=6+12/hits.length;
+        for (const hit of hits) {
+          hit.score+=6+12/hits.length;
+          hit.matches++;
+        }
+      }
+      if (candidates.some(hit=>hit.matches>=3)) {
+        for (const {row,matches} of candidates) {
+          if (row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
+        }
       }
     }
     const output: MemoryExcerpt[] = [];
     const sent = new Set<string>();
     let available=MEMORY_CONTEXT_BYTES;
     let wire=MEMORY_WIRE_BYTES-2; // array brackets
+    // Give different passages a chance before filling every slot with copies
+    // of one template. Keep each original, including different quotes and IDs.
+    const templates: {kind:Part["kind"]; terms:Set<string>}[] = [];
+    const first: Part[] = [], repeats: Part[] = [];
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {
+      const similar = row.terms.length >= 5 && templates.some(({kind,terms}) =>
+        kind===row.kind && row.terms.filter(term=>terms.has(term)).length * 5 >= Math.max(terms.size,row.terms.length)*4);
+      (similar ? repeats : first).push(row);
+      if (!similar && templates.length<5) templates.push({kind:row.kind,terms:new Set(row.terms)});
+    }
+    for (const row of [...first,...repeats]) {
       if (available<160 || output.length===5) break;
       const text=row.text;
       if (byteSize(text)>available) continue;
@@ -315,15 +343,15 @@ export async function privateTurnOwner(onAccountChange?: () => void) {
   } catch { /* The account may be offline. */ }
 }
 
-export async function currentReferences(owner: string, scope: MemoryScope, question: string) {
-  const excerpts = await recallMemory(owner, scope, question);
+export async function currentReferences(owner: string, scope: MemoryScope, question: string, lookupOnly=false) {
+  const excerpts = await recallMemory(owner, scope, question, lookupOnly);
   if (excerpts.length && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
     if (!await readReferencePermission()) return [];
   }
   return excerpts;
 }
 
-export async function forPrivateTurn(scope: MemoryScope, question: string, onAccountChange?: () => void) {
+export async function forPrivateTurn(scope: MemoryScope, question: string, onAccountChange?: () => void, lookupOnly=false) {
   let changed = false;
   const invalidate = () => {
     if (!changed) onAccountChange?.();
@@ -333,7 +361,7 @@ export async function forPrivateTurn(scope: MemoryScope, question: string, onAcc
   try {
     const owner = await privateTurnOwner(invalidate);
     if (!owner || changed) return;
-    const excerpts = await currentReferences(owner,scope,question).catch(() => []);
+    const excerpts = await currentReferences(owner,scope,question,lookupOnly).catch(() => []);
     const active = await memoryOwner(invalidate).catch(() => undefined);
     if (active !== owner) invalidate();
     if (excerpts.length && !changed) return excerpts;

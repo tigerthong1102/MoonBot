@@ -1,12 +1,27 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryQueryTerms,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
 const ken={scope:"ken",name:"SKILL.md",kind:"skill",text:"Ken preferences Orchard"};
 const personal={scope:"personal",name:"me.txt",kind:"text",text:"Use a numbered summary"};
+
+test("distinguishes short business identifiers and drops filler-only matches",()=>{
+  const samples=["Gói 1 giá bao nhiêu?","Gói 2 giá bao nhiêu?","Series A","Series B","Plan 12"];
+  for (const question of samples) {
+    const terms=memoryQueryTerms(question);
+    assert.deepEqual(samples.filter(s=>memoryKeywords(s).some(w=>terms.includes(w))),[question]);
+  }
+  assert.deepEqual(memoryQueryTerms("Gói Pro giá bao nhiêu?"),["pro"]);
+  const unrelated=memoryKeywords("The Atlas mobile guide is part 4.");
+  assert.equal(memoryQueryTerms("What is the callback policy for Nova?").some(w=>unrelated.includes(w)),false);
+  assert.deepEqual(memoryQueryTerms("What is the tax?"),["tax"]);
+  assert.deepEqual(memoryQueryTerms("How do I plan a site visit?"),["visit","site"]);
+  assert.deepEqual(memoryQueryTerms("How much does plan a cost?"),["plan a"]);
+  assert.ok(memoryQueryTerms("開會").includes("開會"));
+});
 
 test("per-device storage benefits, overlapping plans, add-on expiry and downgrade",()=>{
   assert.equal(memoryAllowance(),2e9);

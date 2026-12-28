@@ -43,15 +43,34 @@ export function checkSource({ name, text, scope, kind }: MemoryExcerpt) {
   return null;
 }
 
+const fold = (s: string) => s.normalize("NFKD").toLowerCase().replace(/\p{M}/gu,"").replaceAll("đ","d");
+const labels = (s:string) => [...s.matchAll(/(?:^|[^\p{L}\p{N}])(goi|plan|series|tier|model|sku)\s+([a-z]|\d+)(?![\p{L}\p{N}])/gu)]
+  .map(match=>match[1]+" "+match[2]);
+
 export function memoryKeywords(query: string): string[] {
-  const normalized = query.normalize("NFKD").toLowerCase().replace(/\p{M}/gu,"").replaceAll("đ","d");
+  const normalized = fold(query);
   const terms = new Set(normalized.match(/[\p{L}\p{N}]{2,48}/gu));
+  for (const label of labels(normalized)) terms.add(label);
   // Unspaced text needs overlapping pairs, including across the 48-character token boundary.
   for (const [run] of normalized.matchAll(/[\u3040-\u30ff\u3400-\u9fff]{2,}/gu)) {
     for (let i=1; i<run.length; i++) terms.add(run.slice(i-1,i+1));
   }
   return [...terms].sort((a,b) => b.length - a.length);
 }
+
+export function memoryQueryTerms(query: string) {
+  // In "plan a site visit" the article is not a plan identifier.
+  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})/gu," ");
+  const identifiers = labels(fold(text)).slice(0,12);
+  if (identifiers.length) return identifiers;
+  const terms = memoryKeywords(text);
+  const topics = terms.length > 1 ? terms.filter(word => !queryFillers.has(word)) : terms;
+  const names = topics.filter(word => !priceTerms.has(word));
+  const pricing = topics.some(word=>["price","cost","gia"].includes(word)) || topics.includes("nhieu") || topics.includes("much");
+  return (pricing && names.length ? names : topics).slice(0,12);
+}
+const queryFillers = new Set("the an is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" "));
+const priceTerms = new Set("price cost plan package much gia goi bao nhieu".split(" "));
 
 export function allowedMemory(value: unknown, audience: MemoryScope): MemoryExcerpt[] {
   if (!Array.isArray(value) || value.length > 5 || byteSize(JSON.stringify(value)) > MEMORY_WIRE_BYTES) return [];

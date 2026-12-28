@@ -18,6 +18,49 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun exactLessonSurvivesSpellingVariantsAndWithholdsConflicts() {
+        val path = File(temp.root, "plans.db")
+        PhoneTwinChat(path).use { chat ->
+            chat.approve(chat.send("Q: Gói Pro giá bao nhiêu?\nA: 299"),true)
+            chat.send(java.text.Normalizer.normalize("GÓI   PRO giá bao nhiêu",java.text.Normalizer.Form.NFD))
+            assertEquals("299",chat.page().entries.last().recalled)
+            assertEquals("299",chat.approvedAnswer("GÓI PRO GIÁ BAO NHIÊU！"))
+            chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","old","document","Gói Pro giá 199"))
+            chat.importLessons("older", listOf("Gói Pro giá bao nhiêu！" to "199"))
+        }
+        PhoneTwinChat(path).use { chat ->
+            val prompt = "Gói Pro giá bao nhiêu?"
+            chat.send(prompt)
+            assertNull(chat.page().entries.last().recalled)
+            assertNull(chat.approvedAnswer(prompt))
+            assertTrue(chat.memory.recall("twin",prompt).isEmpty())
+            assertTrue(chat.memory.recall("twin",prompt,true).isEmpty())
+            assertEquals(0,org.json.JSONObject(chat.exportLessons()).getJSONArray("lessons").length())
+            chat.withdrawImport(chat.importedSources().single().first)
+            assertEquals("299",chat.page().entries.last().recalled)
+        }
+    }
+
+    @Test fun selectsExactlyOnePlanWithoutSendingUnrelatedDocuments() {
+        PhoneTwinChat(File(temp.root,"label.db")).use { chat ->
+            for (i in 1..9) chat.memory.add("twin",
+                com.openmausbot.companion.core.DeviceSource("twin","plan$i","document","Gói $i giá ${i}99. The Atlas guide is here."))
+            for (i in listOf(1,2,9)) assertEquals("plan$i",chat.memory.recall("twin","Gói $i giá bao nhiêu?",true).single().name)
+            assertTrue(chat.memory.recall("twin","What is the callback policy for Nova?",true).isEmpty())
+            for (text in listOf("Plan A fees","Site visit Friday")) chat.memory.add("twin",
+                com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            assertEquals("Site visit Friday",chat.memory.recall("twin","How do I plan a site visit?").single().name)
+            assertEquals("Plan A fees",chat.memory.recall("twin","How much does plan a cost?").single().name)
+            val policy=com.openmausbot.companion.core.DeviceSource("twin","Policy","document","Atlas Pro annual discounts require approval.")
+            chat.memory.add("twin",policy)
+            for (name in listOf("An","Alex","Kim","Sam","Mai")) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource(
+                "twin",name,"document","Buyer $name claims Atlas Pro annual discounts of 50% were promised."))
+            val quotes=chat.memory.recall("twin","You promised me 50% off Atlas Pro. Can you confirm the annual discount?",true)
+            assertTrue(policy in quotes)
+            assertTrue(quotes.size<=4)
+        }
+    }
+
     @Test fun unspacedAndAccentInsensitiveDeviceReferences() {
         PhoneTwinChat(File(temp.root,"terms.sqlite")).use { chat ->
             val src=com.openmausbot.companion.core.DeviceSource("twin","schedule","document","Hợp đồng\u000c團隊的開會時間已確定 資料は来週公開されます")

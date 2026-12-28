@@ -9,6 +9,10 @@ import org.json.JSONObject
 
 internal class DeviceMemory(private val db: SQLiteDatabase) {
     companion object {
+        private val fillerTerms = "the an is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
+        private val priceTerms = setOf("price","cost","plan","package","much","gia","goi","bao","nhieu")
+        private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)\s+([a-z]|\d+)(?![\p{L}\p{N}])""")
+        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -143,15 +147,30 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             .toString().toByteArray().also { require(it.size <= MAX_FILE) }
     }
 
+    private fun queryTerms(question: String): List<String> {
+        val folded = java.text.Normalizer.normalize(question,java.text.Normalizer.Form.NFKD)
+            .lowercase().replace(Regex("\\p{M}"),"")
+        val codes = labels.findAll(folded).map { it.groupValues[1]+" "+it.groupValues[2] }.toList()
+        if (codes.isNotEmpty()) return codes
+        val terms = lookupTerms(question)
+        val topics = if (terms.size > 1) terms.filterNot { it in fillerTerms } else terms
+        val names = topics.filterNot { it in priceTerms }
+        return if (names.isNotEmpty() && topics.any { it in listOf("price","cost","gia","nhieu","much") }) names else topics
+    }
+
     fun recall(scope: String, question: String, drafting: Boolean = false): List<DeviceSource> {
-        if (scope=="twin") db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { if (it.moveToFirst() && it.getInt(0)!=0) return emptyList() }
-        val words=Regex("[\\p{L}\\p{N}]{2,48}").findAll(question.take(2048)).map { it.value }.sortedByDescending { it.length }
-            .distinct().take(12).map { "\"$it\"" }
-            .toList()
+        var knownLesson = false
+        if (scope=="twin") {
+            db.rawQuery("SELECT paused FROM twin_profile WHERE slot=1",null).use { if (it.moveToFirst() && it.getInt(0)!=0) return emptyList() }
+            knownLesson = db.rawQuery("SELECT 1 FROM chat WHERE lesson_key=?1 UNION ALL SELECT 1 FROM import_lessons WHERE lesson_key=?1 LIMIT 1",
+                arrayOf(PhoneTwinChat.lessonKey(question))).use { it.moveToFirst() }
+        }
+        if (knownLesson) return emptyList()
+        val words=queryTerms(question.take(2048).replace(article," ")).sortedByDescending { it.length }.take(12).map { "\"$it\"" }
         val query="SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         val found=linkedSetOf<DeviceSource>()
         val scores=linkedMapOf<DeviceSource,MutableSet<String>>()
-        fun collect(condition: String, value: String? = null, ranked: Boolean = false) {
+        fun collect(condition: String, value: String? = null, ranked: Boolean = false, allTerms: Boolean = false) {
             val hit = if (ranked) java.text.Normalizer.normalize(requireNotNull(value),java.text.Normalizer.Form.NFKD)
                 .lowercase().replace(Regex("\\p{M}"),"").replace('đ','d') else ""
             val params = listOfNotNull(value).toTypedArray()
@@ -160,25 +179,37 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 while (found.size<4 && c.moveToNext()) {
                     val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),c.getString(3))
                     if (row in found || !seen.add(row) || PhoneTwinSensitive.blocks(row.text)) continue
-                    if (ranked) scores.getOrPut(row) { mutableSetOf() }.add(hit) else found.add(row)
+                    if (ranked) {
+                        val matches=scores.getOrPut(row) { mutableSetOf() }
+                        if (allTerms) matches.addAll(words)
+                        matches.add(hit)
+                    } else found.add(row)
                 }
             }
         }
         val guidance = scope!="twin" || drafting
         if (guidance) collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1")
-        if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joinToString(" AND "))
+        if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joinToString(" AND "),ranked=true,allTerms=true)
         for (word in words) {
             if (found.size>=4) break
-            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word.lowercase(),true)
+            collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,true)
+            if (' ' !in word) collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,true)
         }
-        if (found.size<4) {
-            for (term in lookupTerms(question.take(2048)).sortedByDescending { it.length }.take(12)) {
-                val folded="\"$term\""
-                if (words.none { it.equals(folded,true) }) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",folded,true)
-                collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4",folded,true)
+        val specific=words.size>=3 && scores.values.any { it.size>=3 }
+        val templates=mutableListOf<Pair<DeviceSource,Set<String>>>()
+        val repeats=mutableListOf<DeviceSource>()
+        val eligible=scores.entries.filterNot { specific && it.key.kind=="document" && it.value.size==1 }
+        for ((row,_) in eligible.sortedByDescending { it.value.size }) {
+            if (found.size==4) break
+            val terms=lookupTerms(row.text).toSet()
+            val similar=terms.size>=5 && templates.any { (other,prior) ->
+                row.scope==other.scope && row.kind==other.kind &&
+                    terms.intersect(prior).size*5 >= maxOf(terms.size,prior.size)*4
             }
+            if (similar) repeats.add(row)
+            else { templates.add(row to terms); found.add(row) }
         }
-        found.addAll(scores.entries.sortedByDescending { it.value.size }.take(4-found.size).map { it.key })
+        found.addAll(repeats.take(4-found.size))
         if (guidance) collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
         return found.toList()
     }

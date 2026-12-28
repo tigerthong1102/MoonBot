@@ -52,6 +52,7 @@ public final class PhoneTwinChat {
             ] + Self.memoryTables {
                 guard sqlite3_exec(db, command, nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
             }
+            try indexLessonKeys()
         } catch {
             sqlite3_close(db)
             db = nil
@@ -81,6 +82,40 @@ public final class PhoneTwinChat {
         default: throw ChatError.storage
         }
     }
+    static func lessonKey(_ value: String) -> String {
+        let text = value.precomposedStringWithCanonicalMapping.lowercased()
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return String(text.reversed().drop(while: { "?.!？。！".contains($0) }).reversed())
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func indexLessonKeys() throws {
+        func exec(_ sql: String) throws {
+            guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
+        }
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for table in ["chat","import_lessons"] {
+                let indexed = try statement("SELECT 1 FROM pragma_table_info('\(table)') WHERE name='lesson_key'") { try step($0) }
+                if indexed { continue }
+                try exec("ALTER TABLE \(table) ADD COLUMN lesson_key TEXT")
+                try statement("SELECT rowid,question FROM \(table) WHERE question IS NOT NULL") { rows in
+                    try statement("UPDATE \(table) SET lesson_key=? WHERE rowid=?") { update in
+                        while try step(rows) {
+                            try bind(Self.lessonKey(text(rows,1) ?? ""), to:update, at:1)
+                            sqlite3_bind_int64(update,2,sqlite3_column_int64(rows,0))
+                            _ = try step(update)
+                            sqlite3_reset(update)
+                        }
+                    }
+                }
+                try exec("CREATE INDEX \(table)_lesson_key ON \(table)(lesson_key) WHERE lesson_key IS NOT NULL")
+            }
+            try exec("CREATE TRIGGER IF NOT EXISTS withdraw_lesson_key AFTER UPDATE OF question ON chat WHEN NEW.question IS NULL BEGIN UPDATE chat SET lesson_key=NULL WHERE id=NEW.id; END")
+            try exec("COMMIT")
+        } catch { try? exec("ROLLBACK"); throw error }
+    }
+
     private static func question(_ text: String) -> Bool { text.hasSuffix("?") || text.hasSuffix("？") }
     private static func inlineLesson(_ body: String) -> (String, String)? {
         let lines = body.components(separatedBy: "\n")
@@ -93,43 +128,47 @@ public final class PhoneTwinChat {
         return nil
     }
 
-    private func checkChatContent(_ body: String, parent: Int64?) throws {
+    @discardableResult private func checkChatContent(_ body: String, parent: Int64?) throws -> String? {
+        var question: String?
         var content = body
         if let parent {
             try statement("SELECT body FROM chat WHERE id=?") { query in
                 sqlite3_bind_int64(query, 1, parent)
-                if try step(query), let prompt = text(query, 0) { content = prompt + "\nA: " + body }
+                if try step(query), let prompt = text(query, 0) { question = prompt; content = prompt + "\nA: " + body }
             }
         }
         if PhoneTwinSensitive.blocks(content) {
             try statement("DELETE FROM draft") { _ = try step($0) }
             throw PhoneTwinContentError.sensitive
         }
+        return question
     }
 
     @discardableResult public func send(_ text: String, replyingTo: Int64? = nil) throws -> Int64 {
         guard !(try profile().paused) else { throw ChatError.invalidMessage }
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        try checkChatContent(body, parent: replyingTo)
+        let prompt = try checkChatContent(body, parent: replyingTo)
         guard !body.isEmpty, body.utf16.count <= 2000, !body.utf8.contains(0) else { throw ChatError.invalidMessage }
         if let parent = replyingTo {
             try statement("""
-                INSERT INTO chat(body,parent,question,answer)
-                SELECT ?,id,body,? FROM chat WHERE id=? AND parent IS NULL AND question IS NULL
+                INSERT INTO chat(body,parent,question,answer,lesson_key)
+                SELECT ?,id,body,?,? FROM chat WHERE id=? AND parent IS NULL AND question IS NULL
                 AND substr(body,-1) IN ('?','？')
                 """) { query in
                 try bind(body, to: query, at: 1)
                 try bind(body, to: query, at: 2)
-                sqlite3_bind_int64(query, 3, parent)
+                try bind(prompt.map(Self.lessonKey), to: query, at: 3)
+                sqlite3_bind_int64(query, 4, parent)
                 _ = try step(query)
                 guard sqlite3_changes(db) == 1 else { throw ChatError.missingQuestion }
             }
         } else {
             let lesson = Self.inlineLesson(body)
-            try statement("INSERT INTO chat(body,question,answer) VALUES(?,?,?)") { query in
+            try statement("INSERT INTO chat(body,question,answer,lesson_key) VALUES(?,?,?,?)") { query in
                 try bind(body, to: query, at: 1)
                 try bind(lesson?.0, to: query, at: 2)
                 try bind(lesson?.1, to: query, at: 3)
+                try bind(lesson.map { Self.lessonKey($0.0) }, to: query, at: 4)
                 _ = try step(query)
             }
         }
@@ -226,8 +265,8 @@ public final class PhoneTwinChat {
         guard !current.paused else { throw ChatError.invalidMessage }
         if PhoneTwinSensitive.blocks(current.name) { throw PhoneTwinContentError.sensitive }
         let pairs = try statement("""
-            SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
-            UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
+            SELECT question,answer FROM (SELECT question,answer,approved,lesson_key FROM chat WHERE question IS NOT NULL
+            UNION ALL SELECT question,answer,1,lesson_key FROM import_lessons) WHERE lesson_key <> '' GROUP BY lesson_key HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
             """) { query in
                 var pairs = [[String:String]]()
                 while try step(query) {
@@ -282,8 +321,8 @@ public final class PhoneTwinChat {
         do {
             for (question, answer) in pairs {
                 guard [question,answer].allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 2000 && !$0.utf8.contains(0) }) else { throw ChatError.invalidMessage }
-                try statement("INSERT INTO import_lessons SELECT ?,?,?,?,COALESCE(MAX(id),0) FROM chat") { query in
-                    for (i, value) in [source,name,question,answer].enumerated() { try bind(value, to: query, at: Int32(i+1)) }
+                try statement("INSERT INTO import_lessons(source,name,question,answer,after_id,lesson_key) SELECT ?,?,?,?,COALESCE(MAX(id),0),? FROM chat") { query in
+                    for (i, value) in [source,name,question,answer,Self.lessonKey(question)].enumerated() { try bind(value, to: query, at: Int32(i+1)) }
                     _ = try step(query)
                 }
             }
@@ -319,9 +358,16 @@ public final class PhoneTwinChat {
         }
     }
 
+    public func approvedAnswer(_ question: String) throws -> String? {
+        guard question.utf16.count <= 1000, !PhoneTwinSensitive.blocks(question), try !profile().paused else { return nil }
+        return try recall(question, before: .max)
+    }
+
     private func recall(_ question: String, before id: Int64) throws -> String? {
-        try statement("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2") { query in
-            try bind(question, to: query, at: 1)
+        let key = Self.lessonKey(question)
+        guard !key.isEmpty else { return nil }
+        return try statement("SELECT id,answer,approved FROM chat WHERE lesson_key=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE lesson_key=?1 LIMIT 2") { query in
+            try bind(key, to: query, at: 1)
             guard try step(query), sqlite3_column_int64(query, 0) < id, sqlite3_column_int(query, 2) == 1 else { return nil }
             let answer = text(query, 1)
             if PhoneTwinSensitive.blocks(question + "\nA: " + (answer ?? "")) { return nil }

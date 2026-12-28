@@ -540,14 +540,14 @@ describe("CloudWelcome", () => {
       }
     });
 
-    it("shows no choice while main has not answered yet, and the choice if it never does", async () => {
+    it("shows no choice while main has not answered yet, and the choice if it never does", () => {
       vi.useFakeTimers();
       try {
         const page = withSend(null);
         page.notice.mockReturnValue(new Promise(() => {}));
         render();
         expect(host.querySelector('[data-welcome-step="bring"]')).toBeNull();
-        await vi.advanceTimersByTimeAsync(1600);
+        flushSync(() => { vi.advanceTimersByTime(1600); });
         expect(host.querySelector('[data-welcome-step="bring"]')).not.toBeNull();
       } finally { vi.useRealTimers(); }
     });

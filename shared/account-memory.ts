@@ -10,7 +10,7 @@ export type MemoryItem = {
 };
 export type MemoryExcerpt = Pick<MemoryItem, "name" | "kind" | "scope"> & { text: string };
 export const byteSize = (text: string) => new TextEncoder().encode(text).length;
-// Decimal MB. A verified subscription adapter can supply benefits later.
+/** Storage quotas use decimal megabytes. */
 export const memoryPlans = { free: 2000, ai: 5000, aiPlus: 10000, pro: 20000 } as const;
 type MemoryGrant = { until?: number } & ({ plan: keyof typeof memoryPlans } |
   { plan: "storage"; mb: number } | { plan: "cloud"; mb?: number });

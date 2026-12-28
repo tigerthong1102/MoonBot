@@ -223,9 +223,8 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
 
 export async function privateTurnOwner(onAccountChange?: () => void) {
   try {
-    // Avoid an extra desktop identity check on ordinary sends before first use.
     if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1") {
-      try { if (!localStorage.getItem("startupbot.hasLocalReferences")) return; } catch { /* Check IndexedDB. */ }
+      try { if (!localStorage.getItem("startupbot.hasLocalReferences")) return; } catch {}
     }
     return await memoryOwner(onAccountChange);
   } catch { /* The account may be offline. */ }

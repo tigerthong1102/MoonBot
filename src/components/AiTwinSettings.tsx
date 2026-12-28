@@ -108,7 +108,6 @@ export function AiTwinSettings() {
     };
     function onFocus() {
       // A native file dialog can return focus before the input receives its change event.
-      // Revalidate in place, just as for a returning native review.
       if ((!pickingFile.current && !writingSource.current && !window.ogb?.isReturningFromTwinReview?.()) || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
       const before = lastView.current;
       void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true }).then(fresh => {

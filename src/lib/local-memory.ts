@@ -268,22 +268,32 @@ export function sheetContextReader(read:(id:string,first:number,last:number)=>Pr
     hasDeclaration?:(row:SheetPart)=>Promise<boolean>,
     onlyInitialCurrency?:(row:SheetPart,code:string)=>Promise<boolean>) {
   const sources=new Map<string,SheetContext[]>();
+  const initial=new Map<string,string|undefined>();
   return async (row:SheetPart,needCurrency=false):Promise<SheetContext>=>{
     const {sheetHeading:heading,sheetCurrency:currency}=row;
     if (!row.part || row.scopedHeading===SHEET_CONTEXT_VERSION || (currency==="" && (heading==="" ||
         heading && !lastSheetCurrency(heading,true) && lastPriceHeading(heading)))) return {heading,currency};
-    // Version 1/2 already stored simple currency + rate headings. Reuse a
-    // matching pair only when the index rules out later redeclarations.
+    const key=row.scope+"/"+row.id;
+    // The token index stores pages, not occurrences. Verify the original
+    // header once per file before trusting a legacy currency + rate pair.
     if (row.scopedHeading && heading && currency && heading.startsWith(currency+"\n")) {
       const rate=heading.slice(currency.length+1);
       const code=/\b([a-z]{3})[.:]?$/iu.exec(currency)?.[1];
       if (code && !rate.includes("\n") && lastSheetCurrency(currency,false)===currency &&
           lastPriceHeading(rate)===rate && !lastSheetCurrency(rate,true) &&
-          await onlyInitialCurrency?.(row,code.toLowerCase())) return {heading,currency};
+          await onlyInitialCurrency?.(row,code.toLowerCase())) {
+        if (!initial.has(key)) {
+          const [first]=await read(row.id,0,0);
+          const valid=first?.id===row.id && first.scope===row.scope && first.part===0 &&
+            first.text.toLowerCase().split(code.toLowerCase()).length===2 &&
+            memoryQueryTerms(first.text).some(word=>word.includes(" "));
+          initial.set(key,valid ? lastPriceHeading(first.text) : undefined);
+        }
+        if (initial.get(key)===heading) return {heading,currency};
+      }
     }
     if (heading==="" && !currency && !lastPriceHeading(row.text,"",undefined,undefined,!row.part) &&
         (hasDeclaration ? !await hasDeclaration(row) : !needCurrency)) return {heading,currency};
-    const key=row.scope+"/"+row.id;
     const contexts:SheetContext[]=sources.get(key) ?? [{}];
     sources.set(key,contexts);
     while (contexts.length<=row.part) {

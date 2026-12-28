@@ -22,7 +22,8 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
     expect(parent.heading).toBe("Monthly prices:");
   }
   expect(read).not.toHaveBeenCalled();
-  const simple=sheetContextReader(read,undefined,async (_,code)=>code==="usd");
+  const firstPage=vi.fn(async () => [{...pages[0],text:"Prices in USD:\nMonthly prices:\nPlan A $10\n"}]);
+  const simple=sheetContextReader(firstPage,undefined,async (_,code)=>code==="usd");
   for (const scopedHeading of [true,2]) {
     const sheetHeading="Prices in USD:\nMonthly prices:";
     for (const item of matches) {
@@ -31,6 +32,14 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
     }
   }
   expect(read).not.toHaveBeenCalled();
+  expect(firstPage).toHaveBeenCalledTimes(1);
+  expect(firstPage).toHaveBeenCalledWith("rates",0,0);
+  const repeated=sheetContextReader(async (_id,first,last) => [
+    {...pages[0],text:"Prices in USD:\nMonthly prices:\nPlan A $10\nPrices in USD:\nFor Beta only\nPlan 1 $15\n"},
+    pages[1],pages[2],
+  ].slice(first,last+1),undefined,async () => true);
+  const scoped=await repeated({...pages[2],sheetHeading:"Prices in USD:\nMonthly prices:",sheetCurrency:"Prices in USD:",scopedHeading:true});
+  expect(scoped.heading).toContain("For Beta only");
   const sparse = sheetContextReader(read,async () => false);
   for (const item of matches) await sparse(item,true);
   expect(read).not.toHaveBeenCalled();

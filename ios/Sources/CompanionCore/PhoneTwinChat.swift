@@ -16,6 +16,21 @@ public enum PhoneTwinContentError: Error { case sensitive }
 
 private enum ChatError: Error { case storage, invalidMessage, missingQuestion }
 
+public struct DeviceSource: Codable, Sendable, Hashable {
+    public let format, scope, name, kind, text: String
+    public init(scope: String, name: String, kind: String, text: String) {
+        self.format = "startupbot-memory-v1"
+        (self.scope, self.name, self.kind, self.text) = (scope, name, kind, text)
+    }
+    public var wire: [String: String] { ["scope":scope, "name":name, "kind":kind, "text":text] }
+}
+
+public struct DeviceSourceInfo: Identifiable, Sendable {
+    public let id: Int64
+    public let name, kind, scope: String
+    public let bytes: Int
+}
+
 public struct DeviceSourceBundle: Codable, Sendable {
     public static let version = "startupbot-memory-bundle-v1"
     public static let maxCount = 128

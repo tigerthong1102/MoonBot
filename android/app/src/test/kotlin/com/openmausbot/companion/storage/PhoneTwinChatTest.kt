@@ -194,6 +194,9 @@ class PhoneTwinChatTest {
             val dates="Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20"
             val padding=(1..160).joinToString("") { "Plan $it $"+(it+9)+"\n" }
             val bounded="Prices in USD:\nBetween 5 and 10 seats\nAll prices exclude VAT.\nPlan A $10 monthly\n"+padding
+            val splitCurrency=(1..80).joinToString("") { "Plan $it $"+(it+9)+"\n" }+
+                "Yearly prices:\nbilled in USD\nPlan C $99\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\n"+
+                (101..260).joinToString("") { "Plan $it $"+(it+9)+"\n" }+"Plan B $20"
             val yearlyEUR="Prices in USD:\nMonthly prices:\n"+(1..77).joinToString("") { "Plan $it $"+(it+9)+"\n" }+
                 "Yearly prices:\nbilled in EUR\n"+(78..277).joinToString("") { "Plan $it $"+(it+9)+"\n" }
             for ((n,example) in listOf(
@@ -201,12 +204,16 @@ class PhoneTwinChatTest {
                 listOf(client+"Prices in EUR:\nFor Beta only\nPlan B $20 monthly\n"+padding,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
                 listOf(reset+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
                 listOf(reset+padding+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf("For Acme only\n"+unheaded+padding,"Plan A monthly in EUR for Acme?","Plan A monthly in EUR for Beta?","For Acme only"),
+                listOf("For Beta only\n"+unheaded+padding,"Plan A monthly in EUR for Beta?","Plan A monthly in EUR for Acme?","For Beta only"),
                 listOf(unheaded+padding,"Plan B?","Plan B monthly in EUR?","Plan B $20 monthly"),
                 listOf(unheaded+padding,"Plan A monthly in EUR?","Plan A monthly in USD?","billed in EUR"),
                 listOf("Monthly prices:\nAll prices valid in 2025 only\nPlan A $10\nCurrency: EUR\n"+padding+"Plan B $20","Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
                 listOf(dates,"Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
                 listOf(bounded,"Plan A monthly for 7 seats?","Plan A monthly for 12 seats?","Between 5 and 10 seats"),
                 listOf(bounded,"Does Plan A include VAT?","Plan A monthly for 4 seats?","All prices exclude VAT."),
+                listOf(splitCurrency,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf(splitCurrency.replace("For Acme only","Valid in 2025 only"),"Plan B monthly in 2026 for Beta?","Plan B monthly for Acme?","For Beta only"),
                 listOf(yearlyEUR,"Plan 250 yearly in EUR?","Plan 250 yearly in USD?","billed in EUR"),
             ).withIndex()) {
                 PhoneTwinChat(File(temp.root,"sections-$n.db")).use { sections ->
@@ -237,6 +244,8 @@ class PhoneTwinChatTest {
                 Triple(discounts,"Plan A monthly?","Plan A $10 monthly"),
                 Triple(discounts.replace("Prices in USD:\n","Prices in USD:\nSetup fee: $49 before discount.\nNo refunds on discount purchases.\n"),"Does Plan A allow refunds?","Setup fee: $49 before discount.\nNo refunds on discount purchases."),
                 Triple(discounts,"Plan B?","Plan B $20 monthly"),
+                Triple(discounts.replace(" available.",": $5 off."),"Plan B monthly?","Plan B $20 monthly"),
+                Triple(discounts.replace(" available.",": $5 off.").replace("Region 1 ","Setup fee: $49. No refunds.\nRegion 1 "),"Plan A refunds?","Setup fee: $49. No refunds."),
             )) {
                 PhoneTwinChat(File(temp.root,"fees-"+question.hashCode()+".db")).use { billing ->
                     val body=intro+"Plan A $10 monthly\nPlan B $20 monthly\n"+padding
@@ -355,6 +364,10 @@ class PhoneTwinChatTest {
                 Triple("PLAN 977 USD 10 FOR ALL 2025 YEARLY AGREEMENTS","Plan 977 price in 2025?","Plan 977 price in 2026?"),
                 Triple("Plan 978 from Acme costs $10 monthly.","Plan 978 price? Does the service desk at Beta send monthly reports?","I use Plan 978 from Acme. Does the plan from Acme include monthly reports?"),
                 Triple("Plan 979 from Acme includes monthly reports.","I use Plan 979 from Acme. Does the plan from Acme include monthly reports?","I use Plan 979 from Acme. Does my plan from Acme include monthly backups?"),
+                Triple("Plan 980 5 seats 10 USD monthly / 10 seats free only in 2025","Plan 980 monthly in USD for 5 seats in 2026?","Plan 980 monthly in USD for 10 seats?"),
+                Triple("Plan 981 $10 applies to ALL 2025 monthly contracts","Plan 981 price in 2025?","Plan 981 price in 2026?"),
+                Triple("Plan 982 from Acme costs $10 monthly.","What does Plan 982 from Acme cost? Does the plan from Beta include monthly reports?","I use Plan 982 from Acme. Does the plan from Acme include monthly reports?"),
+                Triple("Plan 983 from Acme North costs $10 monthly.","What does Plan 983 from Acme North cost? Does the plan from Acme South include monthly reports?","I use Plan 983 from Acme North. Does the plan from Acme North include monthly reports?"),
                 Triple("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
                 Triple("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
                 Triple("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

@@ -106,6 +106,12 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   const unheaded="Plan A $10 monthly\nbilled in EUR\nPlan B $20 monthly\nYearly prices:\n";
   expect(pricePassage(unheaded,undefined,["plan b"])).toBe("Plan B $20 monthly");
   expect(pricePassage(unheaded,undefined,["plan a"])).toBe("Plan A $10 monthly\nbilled in EUR");
+  const eligible="For Acme only\n"+unheaded;
+  const firstRow=pricePassage(eligible,undefined,["plan a"]);
+  expect(firstRow).toBe("For Acme only\nPlan A $10 monthly\nbilled in EUR");
+  expect(offerSupports(firstRow,"month",["plan a"],new Map(),["eur"],"Plan A monthly in EUR for Acme?")).toBe(true);
+  expect(offerSupports(firstRow,"month",["plan a"],new Map(),["eur"],"Plan A monthly in EUR for Beta?")).toBe(false);
+  expect(pricePassage(eligible,undefined,["plan b"])).toBe("Plan B $20 monthly");
   expect(pricePassage(reset,undefined,["plan b"])).not.toContain("Acme");
   const yearSheet="Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20";
   for (const [body,unit,yes,no] of [
@@ -161,6 +167,9 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   const conditions="Setup fee: $49 before discount.\nNo refunds on discount purchases.\n";
   const policyIntro=usd+conditions+discounts+"\n";
   expect(pricePassage(policyIntro+"Plan A $10 monthly",undefined,["plan a"])).toBe(usd+conditions+"Plan A $10 monthly");
+  const monetary=discounts.replaceAll(" available.",": $5 off.");
+  expect(pricePassage(usd+monetary+"\nPlan A $10 monthly\nPlan B $20 monthly",undefined,["plan b"])).toBe(usd+"Plan B $20 monthly");
+  expect(pricePassage(usd+conditions+monetary+"\nPlan A $10 monthly",undefined,["plan a"])).toBe(usd+conditions+"Plan A $10 monthly");
   const endOfPage=section+"Plan A $10\nYearly prices:\n";
   const onNextPage="billed in EUR\nFor Beta only\nPlan B $99";
   const annual=lastPriceHeading(endOfPage,onNextPage);

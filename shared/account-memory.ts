@@ -290,7 +290,7 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
   }
   if (previousCurrency && previousCurrency!==declaration[0]) declaration=[previousCurrency];
   intro=undefined;
-  const rows:string[]=[];
+  const rows:string[]=[], lead:string[]=[];
   let selected=false, beforeRows=firstPage, offset=0, included:string|undefined;
   for (const line of (text+following).split(/[\n\r\f]/u)) {
     const continuation=offset>=text.length;
@@ -305,8 +305,11 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
       continue;
     }
     const ids=labels(fold(line));
+    // A restriction before the first unheaded row belongs to that row only.
+    if (!ids.length && beforeRows && !rate.length && !declaration.length && sheetRestriction(clean) && !priceEvidence(clean)) lead.push(clean);
     if (ids.length) {
       if (continuation) break;
+      if (beforeRows && !rate.length && !declaration.length && ids.some(id=>wanted.includes(id))) rows.push(...lead);
       beforeRows=false;
       intro=undefined;
       selected=ids.some(id=>wanted.includes(id));
@@ -326,7 +329,7 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
   // Keep plan rows and eligibility conditions even when they mention discounts.
   const compact=result.split("\n").filter(line=>{
     const value=normalizeSeats(line);
-    const remainder=value.replace(/\bdiscounts?\b/gu," ");
+    const remainder=value.replace(/\bdiscounts?\b(?:\s*[:=]?\s*(?:(?:\p{Sc}|[a-z]{3})\s*)?[0-9]+(?:[.,][0-9]+)*(?:\s*(?:\p{Sc}|[a-z]{3}))?\s+off\b)?/gu," ");
     return value===remainder || labels(fold(line)).length || sheetRestriction(remainder) || priceEvidence(remainder);
   }).join("\n");
   return byteSize(compact)<=1200 ? compact : "";
@@ -344,7 +347,7 @@ function priceOptions(clause:string) {
     const left=clause.slice(start,hit.index);
     const quote=clause.slice(hit.index+hit[0].length,separators[i+1]?.index).replace(/(?:;\s*)?\([^()]*\)/gu," ").split("(",1)[0];
     // "Free" must price the seats themselves. Included benefits do not start a new offer.
-    const freeSeats=/^\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người(?:\s+dùng)?)\s+(?:(?:is|are)\s+)?free\b(?=\s*(?:$|[).,;:]|(?:in|for|from|until|through|per|monthly|yearly|annually)\b))/u.test(quote);
+    const freeSeats=/^\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người(?:\s+dùng)?)\s+(?:(?:is|are)\s+)?free\b(?:\s+\p{L}+ly)?(?=\s*(?:$|[).,;:]|(?:in|for|from|until|through|per|monthly|yearly|annually)\b))/u.test(quote);
     if (!priceEvidence(left) || (!freeSeats && !priceEvidence(quote.replace(/\bfree\b/gu," ")))) continue;
     options.push(left);
     start=hit.index+hit[0].length;
@@ -437,13 +440,16 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   // Preserve the explicit lek prefix before folding case ("all 2025 renewals" is prose).
   const normalizeCode=(s:string)=>s.replace(/(?:(?<!\b[Ff][Oo][Rr]\s)|(?=ALL[ \t]+[0-9]{4}\s+(?:per|each|a|billed|charged|monthly|annual(?:ly)?|yearly)\b))\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?:(?:monthly|annual|yearly)\s+)?(?:renewals?|orders?|users?|seats?|subscriptions?)\b)/giu,(match,offset:number)=>{
     if (!match.startsWith("ALL")) return match;
-    // A price already quoted before "for all" makes the following number a validity year.
+    // A price already quoted in this clause makes the following number a validity year.
     const prefix=offerClauses(s.slice(0,offset)).at(-1) ?? "";
-    return /\bfor\s+$/u.test(prefix) && priceEvidence(prefix) ? match : "ALL";
+    return priceEvidence(prefix) ? match : "ALL";
   });
   const sentences=query.split(/[!?。！？]|\.(?=\s)/u);
   const firstSubject=sentences.findIndex(part=>labels(fold(part)).length);
-  const featureQuery=firstSubject<0 ? query : sentences.slice(firstSubject).filter(part=>labels(fold(part)).length || !/^\s*(?:does|do|did|will|would|can|could|is|are)\s+(?!(?:it|they|either|both|this|that|these|those|i|we|you|each|one|any|all|there)\b)(?!(?:(?:the|my|our|your|their|its|a|an)\s+)?(?:(?:current|existing|same|first|second|new|selected|two)\s+)?(?:plans?|tiers?|subscriptions?|packages?|memberships?|options?|services?|products?|accounts?|one|former|latter|monthly|annual|yearly)\b(?!(?:\s+[\p{L}’\x27-]+){1,2}\s+(?:at|from|of)\s+\p{L}))/iu.test(part)).join("; ");
+  const provider=(part:string)=>/\b(?:plans?|tiers?|subscriptions?|packages?|memberships?|options?|services?|products?|accounts?)(?:\s+(?:[a-z]|[0-9]+))?\s+(?:from|at|of)\s+(.+)/iu.exec(part)?.[1].match(/^([\p{L}\p{N}\p{M}’\x27&-]+(?:\s+(?:&\s+)?\p{Lu}\p{Ll}[\p{L}\p{M}\p{N}’\x27-]*)*)/u)?.[1].toLowerCase();
+  const named=firstSubject<0 ? undefined : provider(sentences[firstSubject]);
+  const sameProvider=(part:string)=>!named || (provider(part) ?? named)===named;
+  const featureQuery=firstSubject<0 ? query : sentences.slice(firstSubject).filter(part=>labels(fold(part)).length || (sameProvider(part) && !/^\s*(?:does|do|did|will|would|can|could|is|are)\s+(?!(?:it|they|either|both|this|that|these|those|i|we|you|each|one|any|all|there)\b)(?!(?:(?:the|my|our|your|their|its|a|an)\s+)?(?:(?:current|existing|same|first|second|new|selected|two)\s+)?(?:plans?|tiers?|subscriptions?|packages?|memberships?|options?|services?|products?|accounts?|one|former|latter|monthly|annual|yearly)\b(?!(?:\s+[\p{L}’\x27-]+){1,2}\s+(?:at|from|of)\s+\p{L}))/iu.test(part))).join("; ");
   const clients=new Map<string,string>();
   let target:string | undefined, introductory:string | undefined;
   const byPlan=new Map<string,string[]>();

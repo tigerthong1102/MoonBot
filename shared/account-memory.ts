@@ -86,6 +86,10 @@ function currencyAmount(text:string, wanted?:readonly string[]) {
 }
 const billed=/(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क/u;
 const featureSchedule=/\b(?:monthly|annual|yearly)\s+(?:(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)/gu;
+export function matchesSchedule(text:string,query:string) {
+  const features=query.toLowerCase().match(featureSchedule);
+  return !features || features.every(feature=>text.toLowerCase().includes(feature));
+}
 function barePeriod(text:string):boolean {
   const rate=memoryRate(text);
   return !!rate && !/[\p{L}\p{N}]/u.test(rate.rest);
@@ -273,8 +277,7 @@ function sourceClauses(text:string) {
 const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${Intl.supportedValuesOf?.("currency").join("|").toLowerCase() ?? "(?!)"})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))`,"u");
 const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
-  const features=query.toLowerCase().match(featureSchedule);
-  if (features && !features.every(feature=>text.toLowerCase().includes(feature))) return false;
+  if (!matchesSchedule(text,query)) return false;
   const pending=new Set(plans);
   const clients=new Map<string,string>();
   let target:string | undefined, introductory:string | undefined;

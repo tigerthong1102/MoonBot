@@ -418,7 +418,6 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
     private val sharedPredicate=Regex("""^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)""")
     private fun offerSupports(text:String, unit:Period?, plans:Set<String>, requested:Map<String,Set<String>>, currency:List<String>, query:String): Boolean {
-        if (featureSchedule.findAll(query.lowercase()).any { !text.contains(it.value,ignoreCase=true) }) return false
         val clients=mutableMapOf<String,String>()
         var target:String?=null
         var introductory:String?=null
@@ -550,6 +549,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val search=input.replace(article," ")
         val raw=queryTerms(search)
         val requestedPeriod=period(search)
+        val features=featureSchedule.findAll(search.lowercase()).map { it.value }.toList()
         val ids=raw.take(12).filter { ' ' in it }
         val requestedSeats=seatsByPlan(search,ids)
         val counts=requestedSeats.values.flatten().toSet()
@@ -600,6 +600,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                                 possessive.add(row)
                             }
                         }
+                        if ((row.kind!="skill" || ids.isNotEmpty()) && features.any { !row.text.contains(it,ignoreCase=true) }) continue
                         if (generic && row.kind!="skill" && !priceEvidence(row.text)) continue
                         if (ids.isNotEmpty()) {
                             val sourceIds=queryTerms(body).filter { ' ' in it }

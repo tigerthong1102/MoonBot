@@ -557,11 +557,14 @@ extension PhoneTwinChat {
         let matches = calendarYear?.matches(in:text,range:NSRange(text.startIndex...,in:text)) ?? []
         return Set(matches.map { (text as NSString).substring(with:$0.range) })
     }
-    private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
+    private static func matchesSchedule(_ text:String, _ query:String) -> Bool {
         let lower = query.lowercased()
         for feature in featureSchedule?.matches(in:lower,range:NSRange(lower.startIndex...,in:lower)) ?? [] {
             if !text.lowercased().contains((lower as NSString).substring(with:feature.range)) { return false }
         }
+        return true
+    }
+    private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
         var clients = [String:String]()
         var target:String?, offered:String?, introductory:String?
         var byPlan = [String:[String]]()
@@ -748,6 +751,7 @@ extension PhoneTwinChat {
                         let body = rate?.rest ?? row.text
                         var context = Set(Self.lookupTerms(body))
                         if row.kind == "document" && !subjects.isEmpty && subjects.isDisjoint(with:Self.thaiSubjects(body)) && context.isDisjoint(with:names) { continue }
+                        if (row.kind != "skill" || !labels.isEmpty) && !Self.matchesSchedule(row.text,search) { continue }
                         if generic && row.kind != "skill" && !Self.priceEvidence(row.text) { continue }
                         if !labels.isEmpty {
                             let ids = Self.queryTerms(body).filter { $0.contains(" ") }

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
@@ -113,7 +114,8 @@ class PhoneTwinChatScreenTest {
             assertEquals(items, picker.outgoing)
             assertEquals(0L, output.length())
             compose.runOnIdle { allowed = true; visible.value = true }
-            compose.onNodeWithText("Retry").performClick()
+            compose.onNodeWithText("Retry").performScrollTo().assertIsEnabled().performClick()
+            compose.runOnIdle { assertEquals(1, picker.exportAttempt) }
             compose.waitUntil(5000) { picker.selected == null }
             assertEquals(null, picker.outgoing)
             assertTrue(!picker.exportFailed)
@@ -123,7 +125,9 @@ class PhoneTwinChatScreenTest {
             compose.runOnIdle {
                 picker.outgoing = listOf(items.first())
                 picker.selected = android.net.Uri.fromFile(single)
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             }
+            compose.waitForIdle()
             compose.waitUntil(5000) { picker.selected == null }
             assertEquals(store.memory.export(items.first()).decodeToString(), single.readText())
         }

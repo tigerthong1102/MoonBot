@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, lastPriceHeading, pricePassage, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, lastPriceHeading, pricePassage, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, matchesSchedule, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -549,7 +549,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           normalized.set(row,context);
           if (rate) { rated.add(row); hit.matches++; hit.score+=6; }
         }
-        if (!labels.length) return true;
+        if (!labels.length) return row.kind==="skill" || matchesSchedule(row.text,query.slice(0,2048)) || discard();
         const ids=memoryKeywords(row.text).filter(word=>word.includes(" "));
         const present=labels.filter(label=>ids.includes(label));
         if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();

@@ -43,6 +43,12 @@ internal class MemoryPicker {
     var selected by mutableStateOf<Uri?>(null)
     var outgoing by mutableStateOf<List<DeviceMemory.Item>?>(null)
     var exportFailed by mutableStateOf(false)
+    var exportAttempt by mutableIntStateOf(0)
+        private set
+    fun retryExport() {
+        exportFailed = false
+        exportAttempt++
+    }
     var expanded by mutableStateOf(false)
     var awaiting = false
     fun finishExport() {
@@ -119,9 +125,9 @@ private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill
 internal fun DeviceMemoryExport(store: PhoneTwinChat, state: MemoryPicker, access: () -> Boolean) {
     val items = state.outgoing ?: return
     val uri = state.selected ?: return
-    if (state.exportFailed) return
     val resolver = LocalContext.current.contentResolver
-    LaunchedEffect(store, uri, items) {
+    LaunchedEffect(store, uri, items, state.exportAttempt) {
+        if (state.exportFailed) return@LaunchedEffect
         try {
             check(access())
             val bytes = withContext(Dispatchers.IO) {
@@ -219,7 +225,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         if (state.exportFailed) {
             Text(stringResource(R.string.device_memory_error))
             Row {
-                TextButton(onClick={ if (access()) state.exportFailed=false }) { Text(stringResource(R.string.phone_twin_retry)) }
+                TextButton(onClick={ if (access()) state.retryExport() }) { Text(stringResource(R.string.phone_twin_retry)) }
                 TextButton(onClick={ state.finishExport() }) { Text(stringResource(R.string.twin_profile_cancel)) }
             }
         } else if (state.selected!=null) LinearProgressIndicator()

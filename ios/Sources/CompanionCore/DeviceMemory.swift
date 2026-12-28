@@ -486,7 +486,7 @@ extension PhoneTwinChat {
             for label in labels {
                 let matching = ranked.filter { scores[$0]?.contains(label) == true }
                 let unquoted = matching.filter { $0.text.lowercased().range(of:#"(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)"#,options:.regularExpression) == nil }
-                let pool = unquoted.contains { $0.text.lowercased().range(of:#"(?:policy|policies|requires? (?:manager )?approval|chính sách|cần phê duyệt)"#,options:.regularExpression) != nil } ? unquoted : matching
+                let pool = unquoted.count != matching.count && unquoted.contains { $0.text.lowercased().range(of:#"(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))"#,options:.regularExpression) != nil } ? unquoted : matching
                 func strength(_ row:DeviceSource) -> Int { scores[row,default:[]].subtracting(labels).count }
                 let best = pool.map(strength).max()
                 let relevant = pool.filter { strength($0) == best }

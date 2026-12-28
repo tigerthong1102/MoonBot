@@ -63,11 +63,14 @@ export function memoryKeywords(query: string): string[] {
 let segmenter: Intl.Segmenter | undefined;
 export function thaiSubjects(text:string): Set<string> {
   if (!/[\u0e01-\u0e4e]/u.test(text)) return new Set();
+  // Some ICU versions split the noun ของฝาก (souvenir) into the particle
+  // ของ and the unrelated verb ฝาก. Keep it atomic on either segmenter.
   const value=text.normalize("NFC");
   const words=typeof Intl.Segmenter==="function"
     ? Array.from((segmenter ??= new Intl.Segmenter("th",{granularity:"word"})).segment(value),part=>part.segment)
     : value.replace(/^ราคา|เท่าไหร่|เท่าไร/gu," ").match(/[\u0e01-\u0e4e]+/gu) ?? [];
-  return new Set(words.filter(word=>/[\u0e01-\u0e2e]/u.test(word) && !["ราคา","เท่าไร","เท่าไหร่","ของ"].includes(word)));
+  const joined=words.map((word,i)=>word==="ฝาก" && words[i-1]==="ของ" ? "ของฝาก" : word);
+  return new Set(joined.filter(word=>/[\u0e01-\u0e2e]/u.test(word) && !["ราคา","เท่าไร","เท่าไหร่","ของ"].includes(word)));
 }
 
 // Infer only explicit periods. "This year" can describe when an unrelated

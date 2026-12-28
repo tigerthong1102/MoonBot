@@ -16701,6 +16701,6 @@
   "localMemory.note": "Note {date}",
   "localMemory.disabled": "Your privacy settings prevent use of local sources.",
   "localMemory.unavailable": "Local storage is unavailable. Allow storage on this device and try again before deleting AI Twin.",
-  "localMemory.workspace": "The profile and approved lessons belong to this workspace. Switching personal accounts keeps them visible. Files, notes and Skills are separate for each account.",
+  "localMemory.workspace": "The profile and approved lessons stay with this StartupBot installation. They remain visible when you switch personal accounts. Files, notes and Skills are separate for each account.",
   "localMemory.signOut": "Signing out can clear this browser’s local memory. To keep your documents, cancel and export each source from {twin} → {memory} first."
 }

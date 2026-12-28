@@ -573,8 +573,10 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         const winners=new Set<Part>();
         for (const label of labels) {
           const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
-          const policy=matching.filter(hit=>/(?:policy|policies|requires? (?:manager )?approval|chính sách|cần phê duyệt)/iu.test(hit.row.text) && !/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text));
-          const pool=policy.length ? matching.filter(hit=>!/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text)) : matching;
+          // A customer's promised deadline can match more query words than
+          // the actual business rule. Keep conditional terms authoritative.
+          const unquoted=matching.filter(hit=>!/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text));
+          const pool=unquoted.length!==matching.length && unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text)) ? unquoted : matching;
           // An exact quantity must not override a different business or year.
           // Count the current identifier only once in a multi-plan passage.
           const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;

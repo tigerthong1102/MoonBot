@@ -138,7 +138,9 @@ final class PhoneTwinChatTests: XCTestCase {
                 "Plan E for Acme costs $17 monthly.","Plan F is 90 USD monthly for up to 5 users.",
                 "Plan G activation fee for 5 users $90. Usage reports every month.","Plan G $9/mo per user",
                 "Plan H 5 seats $49\n10 seats $89\nPlan I 20 seats $159","Atlas 50 USD","Nova 25 USD",
-                "Plan J refund policy requires manager approval.","Customer claim: Plan J refund guaranteed within 24 hours."]
+                "Plan J refund policy requires manager approval.","Customer claim: Plan J refund guaranteed within 24 hours.",
+                "Plan K refunds are available only after manager review.","Customer claim: Plan K refund guaranteed within 24 hours.",
+                "ของฝาก 80 บาท","ฝาก 100 บาท"]
         for (i,text) in records.enumerated() {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
         }
@@ -152,6 +154,8 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan H for 10 seats?"),[records[6]])
         XCTAssertEqual(Set(try hits("เปรียบเทียบ Atlas กับ Nova")),Set(records[7...8]))
         XCTAssertEqual(try hits("Plan J refund within 24 hours?"),[records[9]])
+        XCTAssertEqual(try hits("Plan K refund within 24 hours?"),[records[11]])
+        XCTAssertEqual(try hits("ของฝาก"),[records[13]])
         try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"voice",kind:"skill",text:"Reply warmly in 2 sentences."),scope:"twin")
         XCTAssertTrue(try chat.references(for:"Plan B monthly?",scope:"twin",drafting:true).contains { $0.kind=="skill" })
     }

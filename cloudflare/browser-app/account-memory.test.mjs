@@ -89,7 +89,7 @@ test("keeps local period recognition aligned in browser and both native stores",
 });
 
 test("separates complete Thai words from similar prefixes",()=>{
-  for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"]]) {
+  for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"],["ของฝาก","ฝาก"]]) {
     const terms=thaiSubjects("ราคา"+wanted+"เท่าไร?");
     assert.ok([...thaiSubjects(wanted)].some(term=>terms.has(term)));
     assert.ok(![...thaiSubjects(other)].some(term=>terms.has(term)));

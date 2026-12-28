@@ -187,7 +187,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         while (true) {
             val end=iterator.next()
             if (end==java.text.BreakIterator.DONE) break
-            val word=text.substring(start,end)
+            val part=text.substring(start,end)
+            val word=if (part=="ฝาก" && text.startsWith("ของ",start-"ของ".length)) "ของฝาก" else part
             if (word.any { it in 'ก'..'ฮ' } && word !in listOf("ราคา","เท่าไร","เท่าไหร่","ของ")) words+=word
             start=end
         }
@@ -373,7 +374,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             val groups=ids.map { id ->
                 val matching=ranked.filter { id in it.value }
                 val unquoted=matching.filterNot { Regex("""(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)""").containsMatchIn(it.key.text.lowercase()) }
-                val pool=if (unquoted.any { Regex("""(?:policy|policies|requires? (?:manager )?approval|chính sách|cần phê duyệt)""").containsMatchIn(it.key.text.lowercase()) }) unquoted else matching
+                val pool=if (unquoted.size!=matching.size && unquoted.any { Regex("""(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))""").containsMatchIn(it.key.text.lowercase()) }) unquoted else matching
                 val best=pool.maxOfOrNull { (it.value-ids.toSet()).size }
                 val relevant=pool.filter { (it.value-ids.toSet()).size==best }
                 relevant.filter { sized[it.key]?.contains(id)==true }.ifEmpty { relevant }

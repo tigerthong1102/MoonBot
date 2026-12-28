@@ -129,6 +129,20 @@ function offerClauses(text:string) {
   });
 }
 
+function sourceClauses(text:string) {
+  const parts=offerClauses(text);
+  const first=parts.findIndex(part=>labels(fold(part)).length>0);
+  if (first<=0) return parts;
+  let start=first;
+  while (start) {
+    const lead=parts[start-1];
+    if (priceEvidence(lead) || !(seatLimits(lead) || memorySeats(lead).size || lead.match(calendarYear) || customer.test(lead))) break;
+    start--;
+  }
+  if (start<first) parts[first]=parts.slice(start,first+1).join(", ");
+  return parts.slice(first);
+}
+
 const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$))/u;
 const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
@@ -150,7 +164,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   let offered:string | undefined, dates:readonly string[] | undefined;
   let provisional=false;
   let plan:string | undefined, limit:ReturnType<typeof seatLimits>, counts=new Set<string>();
-  for (const part of offerClauses(offers)) {
+  for (const part of sourceClauses(offers)) {
     const id=labels(fold(part))[0];
     if (id) {
       if (plan && provisional) pending.delete(plan);
@@ -203,7 +217,7 @@ export function seatsByPlan(text:string, plans:readonly string[], question=true,
   }
   let plan:string | undefined;
   const intro=new Set<string>();
-  for (const part of offerClauses(text)) {
+  for (const part of question ? offerClauses(text) : sourceClauses(text)) {
     plan=labels(fold(part))[0] ?? plan;
     const counts=memorySeats(part);
     if (plan && wanted?.has(plan)) {

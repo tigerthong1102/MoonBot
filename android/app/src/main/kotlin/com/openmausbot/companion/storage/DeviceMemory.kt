@@ -228,6 +228,19 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         }
     }
 
+    private fun sourceClauses(text:String): List<String> {
+        val parts=offerClauses(text)
+        val first=parts.indexOfFirst { part -> queryTerms(part).any { ' ' in it } }
+        if (first<=0) return parts
+        var start=first
+        while (start>0) {
+            val lead=parts[start-1]
+            if (priceEvidence(lead) || (seatLimits(lead)==null && seatCounts(lead).isEmpty() && !year.containsMatchIn(lead) && !customer.containsMatchIn(lead))) break
+            start--
+        }
+        return listOf(parts.subList(start,first+1).joinToString(", "))+parts.drop(first+1)
+    }
+
     private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)""")
     private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
@@ -257,7 +270,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var limit:IntRange?=null
         var dates=emptySet<String>()
         var counts=emptySet<String>()
-        for (part in offerClauses(offers)) {
+        for (part in sourceClauses(offers)) {
             val id=queryTerms(part).firstOrNull { ' ' in it }
             if (id!=null) {
                 if (plan!=null && provisional) pending.remove(plan)
@@ -311,7 +324,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val result=mutableMapOf<String,Set<String>>()
         val intro=mutableSetOf<String>()
         var plan:String?=null
-        for (part in offerClauses(text)) {
+        for (part in if (question) offerClauses(text) else sourceClauses(text)) {
             plan=queryTerms(part).firstOrNull { ' ' in it } ?: plan
             val counts=seatCounts(part).toMutableSet()
             if (plan!=null && plan in wanted) {

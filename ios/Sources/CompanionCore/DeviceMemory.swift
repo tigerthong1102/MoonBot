@@ -327,6 +327,19 @@ extension PhoneTwinChat {
         return clauses
     }
 
+    private static func sourceClauses(_ text:String) -> [String] {
+        var parts = offerClauses(text)
+        guard let first = parts.firstIndex(where:{ queryTerms($0).contains(where:{ $0.contains(" ") }) }), first > 0 else { return parts }
+        var start = first
+        while start > 0 {
+            let lead = parts[start-1]
+            if priceEvidence(lead) || (seatLimits(lead) == nil && seatCounts(lead).isEmpty && calendarYears(lead).isEmpty && field(customer,lead) == nil) { break }
+            start -= 1
+        }
+        if start < first { parts[first] = parts[start...first].joined(separator:", ") }
+        return Array(parts.dropFirst(first))
+    }
+
     private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
@@ -360,7 +373,7 @@ extension PhoneTwinChat {
         var provisional = false
         var plan:String?, limit:(low:Int,high:Int)?
         var dates = Set<String>()
-        for clause in offerClauses(offers) {
+        for clause in sourceClauses(offers) {
             if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) {
                 if let plan, provisional { pending.remove(plan) }
                 plan = id; counts.removeAll(); limit = nil; offered = nil; dates.removeAll(); provisional = false
@@ -412,7 +425,7 @@ extension PhoneTwinChat {
         }
         var result = [String:Set<String>](), intro = Set<String>()
         var plan:String?
-        for part in offerClauses(text) {
+        for part in question ? offerClauses(text) : sourceClauses(text) {
             plan = queryTerms(part).first(where:{ $0.contains(" ") }) ?? plan
             var counts = seatCounts(part)
             guard let plan else { intro.formUnion(counts); continue }

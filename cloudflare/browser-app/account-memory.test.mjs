@@ -124,6 +124,19 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
   assert.ok(matches("Plan A $10 per month; supports up to 5 users",3));
   assert.ok(matches("Plan A $10 per month; supports up to 5 users",5));
   assert.ok(matches("Plan A $10 per month",10));
+  for (const sep of [", ","; ","\n"]) {
+    const sheet="For up to 5 users"+sep+"Plan A $10 per month; Plan B $30 per month";
+    assert.ok(!matches(sheet,10));
+    assert.ok(matches(sheet,5));
+    assert.ok(matches(sheet,10,"plan b"));
+    assert.ok(!matches("For at least 10 users"+sep+"Plan A $10 monthly",9));
+    assert.ok(matches("For at least 10 users"+sep+"Plan A $10 monthly",10));
+    assert.ok(!matches("For 10-20 seats"+sep+"Plan A $10 monthly",21));
+    assert.ok(matches("For 10-20 seats"+sep+"Plan A $10 monthly",15));
+    assert.ok(!matches("Tối đa 5 người"+sep+"Gói A $10 mỗi tháng",10,"goi a"));
+    assert.ok(matches("Up to 5 seats $5 monthly"+sep+"Plan A $19 monthly",10));
+    assert.ok(seatsByPlan(sheet,["plan a","plan b"],false,new Map([["plan a",new Set(["4"])]])).get("plan a").has("4"));
+  }
   assert.ok(matches("Plan A $20 per month; includes 10 seats",10));
   assert.ok(!matches("Plan A $20 per month; includes 5 seats",10));
   assert.ok(!matches("Plan A $20 per month; 10 seats: $100 annually",10));
@@ -133,6 +146,10 @@ test("price evidence keeps each requested customer, amount and period attached t
   const query="Plan A monthly for Acme? Plan B monthly for Nam?";
   const supports=(text,plan,q=query)=>offerSupports(text,"month",[plan],new Map(),[],q);
   assert.ok(supports("Plan A for Acme costs $9 monthly","plan a"));
+  assert.ok(!supports("For Nam, Plan A $9 monthly","plan a"));
+  assert.ok(supports("For Acme, Plan A $9 monthly","plan a"));
+  assert.ok(!supports("In 2025, Plan A $9 monthly","plan a","Plan A monthly in 2026?"));
+  assert.ok(supports("In 2025, Plan A $9 monthly","plan a","Plan A monthly in 2025?"));
   assert.ok(!supports("Plan B for Acme costs $19 monthly","plan b"));
   assert.ok(supports("Plan B for Nam costs $29 monthly","plan b"));
   assert.ok(supports("Monthly prices: Plan A $9, Plan B $15","plan b"));

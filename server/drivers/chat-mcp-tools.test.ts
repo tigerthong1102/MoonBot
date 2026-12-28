@@ -81,14 +81,9 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema, annota
   const script = join(dir, "fake-mcp.mjs");
   const receipt = join(dir, "receipt.json");
   writeFileSync(script, `#!/usr/bin/env node
-    import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+    import { existsSync, readFileSync, writeFileSync } from "node:fs";
     import { spawn } from "node:child_process";
     const receipt = process.env.RECEIPT;
-    function publish(snapshot) {
-      const pending = receipt + "." + process.pid;
-      writeFileSync(pending, JSON.stringify(snapshot));
-      renameSync(pending, receipt);
-    }
     const schema = ${JSON.stringify(toolSchema)};
     const calls = [];
     const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
@@ -103,7 +98,7 @@ function fixture(body = "", toolSchema: Record<string, unknown> = schema, annota
         const message = JSON.parse(line);
         calls.push(message);
         if (message.method !== "notifications/cancelled") {
-          publish({pid:process.pid,path:process.env.PATH,omb:Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("OMB_"))),calls});
+          writeFileSync(receipt, JSON.stringify({pid:process.pid,path:process.env.PATH,omb:Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("OMB_"))),calls}));
         }
         ${body}
         if (message.method === "initialize") reply(message, {protocolVersion:"2024-11-05",capabilities:{tools:{}}});
@@ -603,7 +598,9 @@ describe("Chat MCP session", () => {
 
   it("mounts more than 32 configured servers, and refuses more than the install holds before starting any", async () => {
     const ready = fixture();
-    const servers = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`s${i}`, ready.server]));
+    const servers = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [
+      `s${i}`, { ...ready.server, env: { ...ready.server.env, RECEIPT: join(ready.dir, "receipt-" + i + ".json") } },
+    ]));
     const session = await mountChatTools({ custom: servers(33) }, ready.controller.signal, false, undefined, undefined, undefined, undefined, undefined, undefined, { startupMs: 60_000 });
     sessions.push(session);
     expect(session.skipped).toEqual([]);
@@ -617,7 +614,9 @@ describe("Chat MCP session", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const hung = fixture(`if (message.method === "initialize") continue;`);
     const before = spawned.length;
-    const servers = Object.fromEntries(Array.from({ length: CONFIGURED_STARTS_AT_ONCE + 4 }, (_, i) => [`h${i}`, hung.server]));
+    const servers = Object.fromEntries(Array.from({ length: CONFIGURED_STARTS_AT_ONCE + 4 }, (_, i) => [
+      `h${i}`, { ...hung.server, env: { ...hung.server.env, RECEIPT: join(hung.dir, "receipt-" + i + ".json") } },
+    ]));
     const mounting = mountChatTools({ custom: servers }, hung.controller.signal, false, undefined, undefined, undefined, undefined, undefined, undefined, { startupMs: 1_500 });
     await vi.waitFor(() => expect(spawned.length - before).toBe(CONFIGURED_STARTS_AT_ONCE));
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -864,7 +863,7 @@ describe("Chat MCP session", () => {
   it.each(["initialize", "tools/list", "tools/call"])("cancels %s and awaits its owned process tree", async (method) => {
     const f = fixture(`if (message.method === ${JSON.stringify(method)}) {
       const helper = spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"});
-      helper.on("spawn",()=>publish({pid:process.pid,helper:helper.pid,calls}));
+      helper.on("spawn",()=>writeFileSync(receipt,JSON.stringify({pid:process.pid,helper:helper.pid,calls})));
       continue;
     }`);
     const pending = method === "tools/call"
@@ -1334,11 +1333,11 @@ describe("Chat MCP startup budgets", () => {
   /** A configured server named "npx" (a link to the fixture) that lists its tools only once the test says so, like
    * "npx -y <package>" still checking the registry. */
   function slowNpx() {
-    const f = fixture(`if (message.method === "tools/list") { const wait = setInterval(() => { if (!existsSync(receipt + ".go")) return; clearInterval(wait);
+    const f = fixture(`if (message.method === "tools/list") { writeFileSync(receipt + ".listed", ""); const wait = setInterval(() => { if (!existsSync(receipt + ".go")) return; clearInterval(wait);
       reply(message, {tools:[{name:"write",description:"Fixture write",inputSchema:schema}]}); }, 20); continue; }`);
     const npx = join(f.dir, "npx");
     symlinkSync(f.server.command, npx);
-    const listed = () => { try { return f.read().calls.some((call) => call.method === "tools/list"); } catch { return false; } };
+    const listed = () => existsSync(f.receipt + ".listed");
     return { ...f, server: { ...f.server, command: npx }, listed, go: () => writeFileSync(`${f.receipt}.go`, "") };
   }
 
@@ -1556,7 +1555,10 @@ describe("Chat MCP schema validation", () => {
 
   it("honors the configured per-call timeout instead of the fixed default", async () => {
     const f = fixture(`if (message.method === "tools/call") {
-      if (message.params.arguments.value === "x") continue;
+      if (message.params.arguments.value === "x") {
+        writeFileSync(receipt + ".called", "");
+        continue;
+      }
       setTimeout(() => reply(message, {content:[{type:"text",text:"recorded:"+message.params.arguments.value}]}), 400);
       continue;
     }`);
@@ -1567,7 +1569,7 @@ describe("Chat MCP schema validation", () => {
     try {
       let settled = false;
       pending = short.execute("audit_write", { value: "x" }, f.controller.signal).finally(() => { settled = true; });
-      await untilReal(() => f.read().calls.some((call) => call.method === "tools/call"));
+      await untilReal(() => existsSync(f.receipt + ".called"));
       await vi.advanceTimersByTimeAsync(99);
       expect(settled).toBe(false);
       vi.advanceTimersByTime(1);

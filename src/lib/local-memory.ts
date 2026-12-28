@@ -12,15 +12,17 @@ export async function memoryOwner(onAccountChange?: () => void) {
   if (!pageIsThisComputer()) return;
   const localOwner = window.ogb?.personalAccount?.localOwner;
   const user = localOwner ? await localOwner() : "device";
-  if (!user) return;
-  const response = await serverFetch("/api/auth/session", { cache:"no-store", redirect:"error" });
-  if (!response.ok) return;
-  const session = await response.json();
-  if (session.kind !== "loopback" || session.trust === "service" || !session.environmentId) return;
+  if (!user) {
+    onAccountChange?.();
+    return;
+  }
+  const session = await serverFetch("/api/auth/session", { cache:"no-store", redirect:"error" })
+    .then(response => response.ok ? response.json() : undefined).catch(() => undefined);
   if (localOwner && user !== await localOwner()) {
     onAccountChange?.();
     return;
   }
+  if (session?.kind !== "loopback" || session.trust === "service" || !session.environmentId) return;
   return user + "/" + session.environmentId;
 }
 

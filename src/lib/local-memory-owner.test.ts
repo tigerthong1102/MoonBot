@@ -33,3 +33,13 @@ it("withdraws the preview question on an unannounced switch during the first rea
     localStorage.removeItem("startupbot.hasLocalReferences");
   }
 });
+
+it.each(["unresolved","failed probe","unavailable session"])("withdraws on a switch with %s", async mode => {
+  const localOwner = vi.fn().mockResolvedValueOnce(mode==="unresolved" ? null : "first").mockResolvedValueOnce("device");
+  vi.stubGlobal("ogb", {personalAccount:{localOwner}});
+  if (mode==="failed probe") session.mockRejectedValueOnce(new TypeError("offline"));
+  else session.mockResolvedValueOnce(new Response(null,{status:503}));
+  const cancel = vi.fn();
+  expect(await memoryOwner(cancel)).toBeUndefined();
+  expect(cancel).toHaveBeenCalledOnce();
+});

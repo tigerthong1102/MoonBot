@@ -185,6 +185,7 @@ export function PluginsPanel() {
 
   const disconnectingRef = useRef<{ slug: string; label: string; account: ConnectorAccount } | null>(null);
   const polls = useRef(new Map<string, () => void>());
+  const pausedSignIns = useRef(new Map<string, PendingAuthorization>());
   const statusGenerations = useRef(new Map<string, number>());
   const latestStatusRequests = useRef(new Map<string, number>());
   const inventoryRequest = useRef(0);
@@ -249,10 +250,10 @@ export function PluginsPanel() {
     setError(null);
     const requestGenerations = new Map(statusGenerations.current);
     setRefreshing(true);
-    return (linked ? preloadConnectedApps(true, false, true) : preloadConnectedApps(force))
+    return (web ? preloadConnectedApps(true, false, true) : preloadConnectedApps(force))
       .then(({ services, authoritative, refused }) => {
         if (request !== inventoryRequest.current) return {};
-        setStale(!authoritative || Boolean(linked && refused));
+        setStale(!authoritative || Boolean(web && refused));
         if (refused) setError({ key: "connectors.adminOnly" });
         setInventory((current) => mergeCompleteConnectorStatus(
           current,
@@ -272,7 +273,7 @@ export function PluginsPanel() {
         return {};
       })
       .finally(() => { if (request === inventoryRequest.current) setRefreshing(false); });
-  }, [linked]);
+  }, []);
 
   useEffect(() => () => {
     opening.current?.cancel();
@@ -385,6 +386,17 @@ export function PluginsPanel() {
     polls.current.set(slug, stop);
   };
 
+  useEffect(() => {
+    if (!web || stale || inventoryPhase !== "ready") return;
+    for (const [slug, paused] of pausedSignIns.current) {
+      pausedSignIns.current.delete(slug);
+      const page = pendingUrls[slug];
+      if (page === paused && reusableConnectionUrl(page) && !connectorPollEnd(page.before, inventory[slug], 0)) {
+        startPolling(slug, page.before, false);
+      }
+    }
+  }, [inventoryPhase, inventory, stale, pendingUrls]);
+
   /** A first connection from this app's open form, on a Team Cloud where it can be the admin's own: who it is for. */
   const whomFor = (slug: string) => teamName !== null && ownAppsPossible() && aliasSlug === slug && !hasActiveConnection(status[slug]) && !status[slug]?.accounts?.length;
   const connect = async (slug: string, alias?: string, replacing?: ConnectorAccount) => {
@@ -453,7 +465,8 @@ export function PluginsPanel() {
       polls.current.get(slug)?.();
       polls.current.delete(slug);
       statusGenerations.current.set(slug, (statusGenerations.current.get(slug) ?? 0) + 1);
-      if (!keepSignIn) setPendingUrls(current => withoutService(current, slug));
+      if (keepSignIn && page) pausedSignIns.current.set(slug, page);
+      else setPendingUrls(current => withoutService(current, slug));
       setInventoryPhase("loading");
       rememberConnectorStatus(withoutService(inventory, slug), false);
       setInventory(current => withoutService(current, slug));
@@ -463,9 +476,6 @@ export function PluginsPanel() {
       const updated = (await refreshStatus([slug]))[slug];
       if (web) {
         if (!Array.isArray(updated?.accounts) || updated.accounts.some(a => a.id === accountId)) throw Error("Removal unconfirmed");
-        if (dialogRef.current && keepSignIn && page && reusableConnectionUrl(page) && !connectorPollEnd(page.before, updated, 0)) {
-          startPolling(slug, page.before, false);
-        }
         setInventoryPhase("ready");
       }
     } catch (cause) {
@@ -729,6 +739,7 @@ export function PluginsPanel() {
             refresh={(signedIn) => {
               for(const stop of polls.current.values()) stop();
               polls.current.clear();
+              pausedSignIns.current.clear();
               setPendingUrls({});setInventory({});setError(null);setAliasDraft("");
               setAliasSlug(signedIn?requestedApp.current:null);requestedApp.current=null;
               if(!signedIn){setConfigured(false);setTab("marketplace");setSearch(linked?.label ?? "");setCategory(null);}

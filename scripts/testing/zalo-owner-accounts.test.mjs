@@ -121,6 +121,11 @@ it("matches paper codes only for ambiguous shop names and keeps them stable afte
       createHash("sha256").update(a.thread).digest("hex").slice(0,10).toUpperCase()),undefined]);
     expect(codes[0]).not.toBe(codes[1]);
     f.restart();
+    // Open from a notification or an activity link before visiting the overview.
+    for (const [index,{slot,thread}] of accounts.entries()) {
+      expect((await f.cmd("sync",{thread})).shopCode).toBe(codes[index]);
+      expect((await f.cmd("audit",{slot,thread})).shopCode).toBe(codes[index]);
+    }
     expect((await f.cmd("overview")).accounts.map(a=>a.shopCode)).toEqual(codes);
   }finally{f.close();vi.unstubAllEnvs();}
 });

@@ -5,6 +5,7 @@ import { accountTitle,botApiField } from "../../apps/ai-pilot/zalo-hub-ui.js";
 it("hides generated slot numbers but retains a matching paper code for ambiguous accounts",()=>{
   const a={name:"Bếp Mây",slot:"shop17",label:"shop17",thread:"private",bot:"17"};
   expect(accountTitle(a)).toBe("Bếp Mây");
+  expect(accountTitle({...a,name:"Zalo · Bếp Mây"})).toBe("Zalo · Bếp Mây");
   expect(accountTitle({...a,shopCode:"5F8862934A"})).toBe("Bếp Mây · 5F8862934A");
   expect(accountTitle({...a,name:"17",shopCode:"5F8862934A"})).toBe("Zalo · 5F8862934A");
   expect(accountTitle({...a,label:"Chi nhánh Huế"})).toBe("Chi nhánh Huế · Bếp Mây");

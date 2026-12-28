@@ -6,10 +6,23 @@ import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-
 export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 
 function catalogPurchase(text,products){
-  const line=text.replace(/(?:, ?| )(?:tu lay|den lay|mang ve|pick[ -]?up)(?:,? please)?[.!]*$/,"");
-  return products.some(p=>{
+  const matches=line=>products.some(p=>{
     const name=normalizeOrderText(p.name);
     return line.endsWith(" "+name) && quantity(line.slice(0,-name.length).trim(),p.unit)>0;
+  });
+  if(matches(text))return true;
+  const line=text.replace(/(?:, ?| )(?:tu lay|den lay|mang ve|pick[ -]?up)(?:,? please)?[.!]*$/,"");
+  return line!==text && matches(line);
+}
+
+function newOrderClause(text,products){
+  // In short messages the old order reference itself often ends the first clause.
+  const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|\bdh\d+\s+(?=dat cho |mua them |please (?:order|buy) )/);
+  return clauses.some(part=>{
+    const request=/^(?:(?:xin|cho|minh|em|toi|muon|please|i|want to|would like to|i['’]d like to) )*(?:dat|mua|lay|order|buy|reorder) (?:them |lai )?(.+)$/.exec(part.trim());
+    if(!request)return false;
+    const item=request[1].replace(/ (?:nhe|nha|a|please)$/,"").replace(/ (?:giao|ship|deliver)(?: den| toi| to)? \d.*$/,"");
+    return catalogPurchase(item,products);
   });
 }
 
@@ -30,11 +43,9 @@ export function afterSaleFollowUp(raw,products,activeId){
   const category=topic(raw);
   if(category!=="payment" && category!=="support")return false;
   const refs=text.match(/\bdh\d+\b/g);
-  if(!activeId && (category==="support" || refs)){
+  if(!activeId && (category==="support" || refs || /\b(?:da dat|da mua|hom qua|yesterday)\b/.test(text))){
     if(category==="support" && catalogPurchase(text,products))return false;
-    const purchase=/(?<!\b(?:da|vua|chua|khong|don|not) )\b(?:dat(?! (?:coc|lich|ban|cho)\b)|mua|buy|reorder)\b/.test(text) ||
-      /(?:^|[.,;:!?] ?| (?:please|to|and|then|also) )order (?!dh\d+\b)/.test(text);
-    return !purchase;
+    return !newOrderClause(text,products);
   }
   if(category==="support")return false;
   // A customer-supplied reference never identifies an order to update.
@@ -92,6 +103,7 @@ export function fullShiftOrder(store,row,customer,raw){
     /\b(?:lay|phan|suat|don hang|dia chi|luc|thay doi|doi sang|them|bot|instead|change|portion|address|at \d+)\b|^\d/.test(text);
 }
 export function needsOwnerReply(store,row,customer,text,active){
+  if(!active && /\b(?:doi tra|khieu nai)\b/.test(text) && catalogPurchase(text,row.data.book.shop.products))return false;
   // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
   // payment claims and safety instructions on the order for reconciliation.
   if(active){
@@ -172,7 +184,14 @@ export function syncOrderTicket(store,row,order,notes,now){
   if(!order.sender || order.contactExpired)return;
   const item=store.inbox.find(row,order.sender);
   if(!item)return;
-  if(store.cancelPending(row,item.id)){
+  const changed=notes.some(n=>n.order===order.id && (n.to==="inbound" || n.to==="customer"));
+  const latest=item.messages.at(-1);
+  const question=item.messages.findLast(m=>m.from==="customer");
+  const financial=item.topic==="payment" || [question,latest].some(m=>m && (
+    topic(m.text)==="payment" ||
+    /\b(?:hoan tien|nhan (?:duoc |du )?tien|thu tien|tra lai tien|refund(?:ed|s)?|money back|received (?:the )?money)\b/.test(normalizeOrderText(m.text))
+  ));
+  if((changed || financial) && store.cancelPending(row,item.id)){
     item.state="open";
     item.updated=now;
   }

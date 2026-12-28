@@ -434,7 +434,6 @@ function printingPanel(parent,s,request,pictures) {
 export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent}) {
   const panel=el("zaloPanel"),content=el("zaloContent"),notice=el("zaloNotice"),launch=el("zaloShop");
   let showWork=false,slip,focusItem,conversations=false;
-  const shopCodes=new Map();
   let enabled=false,version=0,state,task,polling=false,timer,roleCode,deferred,search="",filter="work",limit=20;
   const announce=(s="")=>{notice.textContent=s;};
   const language=tr("vi","en");
@@ -474,7 +473,6 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
   }
   const files=fileTools({api,owner,request,announce,active:()=>panel.open?version:null});
   const reset=()=>{
-    shopCodes.clear();
     version++;task?.abort();task=undefined;state=roleCode=deferred=undefined;search="";filter="work";limit=20;
     showWork=false;slip=focusItem=undefined;conversations=false;clearTimeout(timer);nav.reset();content.replaceChildren();content.classList.remove("board");announce();
     el("zaloTitle").textContent=tr("StartupBot · Kết nối Zalo","StartupBot · Connect Zalo");
@@ -707,12 +705,10 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     content.replaceChildren();content.classList.toggle("board",s.phase!=="off");
     if (s.phase==="statement") {el("zaloTitle").textContent=tr("Doanh thu và công nợ","Sales and receivables");drawStatement(content,s,request,files,previousQuery);return;}
     if (s.phase==="overview") {
-      shopCodes.clear();
-      for(const a of s.accounts)if(a.shopCode)shopCodes.set(a.thread,a.shopCode);
       el("zaloTitle").textContent=tr("Điều hành · StartupBot","Operations · StartupBot");
       drawOverview(content,s,request);files(content.lastElementChild);return;
     }
-    const shopName=accountTitle({name:s.name,thread:s.thread,shopCode:shopCodes.get(s.thread)});
+    const shopName=accountTitle(s);
     if (s.phase==="audit") {
       el("zaloTitle").textContent=tr("Nhật ký · ","Activity · ")+shopName;
       content.classList.remove("board");

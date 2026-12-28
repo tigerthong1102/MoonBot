@@ -136,6 +136,15 @@ it.each(["refund","collect","payment"])("invalidates only the affected drafts an
 });
 
 it.each([
+  ["Xin hoàn tiền cho đơn mình đặt hôm qua DH001","support"],
+  ["Order number DH001 has already been paid","payment"],
+  ["Đã CK đơn DH001, mình đã đặt 2 cơm gà hôm qua","payment"],
+  ["Mình đã đặt 2 cơm gà hôm qua, đã chuyển khoản rồi","payment"],
+  ["Mình đã đặt 2 cơm gà tuần trước, đã thanh toán rồi","payment"],
+  ["Mình cần hoàn tiền, đặt 2 cơm gà hôm qua DH001","support"],
+  ["I already paid for DH001, I ordered 2 cơm gà yesterday","payment"],
+  ["Đã CK đơn DH001, đặt chỗ cho 2 người tối nay","payment"],
+  ["Đã CK đơn DH001, đặt cho mình","payment"],
   ["Đã chuyển khoản cho đơn DH001 tự lấy rồi","payment"],
   ["Đã CK đơn tự lấy DH001 rồi","payment"],["I already paid for pickup order DH001","payment"],
   ["Đã thanh toán đơn DH001: 1 cơm gà","payment"],["Xin hủy đơn đã đặt DH001","support"],
@@ -183,6 +192,13 @@ it.each([true,"manual"])("keeps payment follow-ups out of sales and permits norm
 });
 
 it.each([
+  "Đã CK đơn DH001, đặt cho mình 2 cơm gà tự lấy",
+  "Đã CK đơn DH001 đặt cho mình 2 cơm gà tự lấy",
+  "Da ck don DH001 roi dat cho minh hai phan com ga tu lay",
+  "Đã chuyển khoản cho đơn DH001. Mình đặt thêm 2 cơm gà giao 12 Lê Lợi",
+  "Xin hoàn tiền đơn mình đã đặt hôm qua DH001, đặt cho em 1 cơm gà tự lấy nhé",
+  "Order number DH001 has already been paid. Please order 2 cơm gà pickup",
+  "I paid for DH001, I'd like to order 2 cơm gà pickup",
   "Mình đã CK đơn DH001, đặt 2 cơm gà tự lấy",
   "Mình cần hoàn tiền đơn DH001, đặt 2 cơm gà tự lấy",
   "Xin hoàn tiền đơn DH001, đặt 2 cơm gà tự lấy",
@@ -201,12 +217,25 @@ it.each([
   expect(f.generations).toHaveLength(0);
 });
 
-it.each(["1 Return Ticket pickup","1 Return Ticket tự lấy"])("quotes a product named like a support request · %s",async text=>{
-  const {hook,event,command,bot,f}=await setup(true,[{name:"Return Ticket",price:85000,limit:2}]);
+it.each([
+  ["1 Return Ticket pickup","Return Ticket"],["1 Return Ticket tự lấy","Return Ticket"],
+  ["1 Vé Đồi trà Mộc Châu tự lấy","Vé Đồi trà Mộc Châu"],["1 Vé Đồi trà Mộc Châu pickup","Vé Đồi trà Mộc Châu"],
+])("quotes a product named like a support request · %s",async(text,name)=>{
+  const {hook,event,command,bot,f}=await setup(true,[{name,price:85000,limit:2}]);
   await hook(event("buyer",text));
   expect(await command("sync")).toMatchObject({tickets:[],orders:[{phase:"quote",total:85000,pickup:true,
-    items:[{name:"Return Ticket",count:1}]}]});
+    items:[{name,count:1}]}]});
   expect(bot.sent[0].text).toContain("DH001-1");
+  expect(f.generations).toHaveLength(0);
+});
+
+it.each(["Return Ticket Pickup","Vé Đồi trà Mộc Châu"])("keeps the complete support-like SKU and asks how to receive it · %s",async name=>{
+  const {hook,event,command,bot,f}=await setup(true,[{name,price:85000,limit:2}]);
+  await hook(event("buyer","1 "+name));
+  expect(await command("sync")).toMatchObject({tickets:[],orders:[{phase:"missing",pickup:false,items:[{name,count:1}]}]});
+  expect(bot.sent[0].text).not.toContain("DH001-1");
+  await hook(event("buyer","pickup"));
+  expect(await command("sync")).toMatchObject({tickets:[],orders:[{phase:"quote",pickup:true,total:85000}]});
   expect(f.generations).toHaveLength(0);
 });
 

@@ -70,8 +70,7 @@ export function drawOverview(root,state,request) {
   function cardFor(a){
     const card=add(list,"article","");
     const target={slot:a.slot,thread:a.thread};
-    const title=accountTitle(a);
-    add(card,"strong",title.startsWith(a.channel+" · ") || title===a.channel ? title : a.channel+" · "+title);
+    add(card,"strong",accountTitle(a));
     add(card,"p",actors[a.assistant]+" · "+(a.phase==="active"?(a.inboxOnly?tr("Đang nhận tin","Receiving messages"):tr("Đang nhận đơn","Accepting orders")):phase[a.phase]));
     if (a.summary) {
       if(a.messages)add(card,"strong",tr("Cuộc trò chuyện cần trả lời","Conversations awaiting a reply")+" · "+a.messages);

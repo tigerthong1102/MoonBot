@@ -15,7 +15,7 @@ const bad=()=>{throw new Fault(409,"shop_changed");};
 const matches=(person,event)=>!!person && person.sender===event.senderId && person.chat===event.conversationId;
 
 export function shopEvents(store,clock,desk=false) {
-  function emit(row,o,start,prompt) {
+  function emit(row,o,start,prompt,step) {
     const {book,roles}=row.data;
     // A status snapshot may include the old address and confirmation code.
     store.cancelPending(row,"status-"+o.id);
@@ -27,7 +27,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     store.record(row,o);
     const notes=book.notes.slice(start);
-    syncOrderTicket(store,row,o,notes,clock());
+    if(!["ready","dispatch","delivered"].includes(step))syncOrderTicket(store,row,o,notes,clock());
     const reason=o.paymentReview?"Cần đối soát":o.hold?"Cần kiểm tra":
       o.phase==="missing" && !o.address && !o.pickup?"Chờ khách bổ sung địa chỉ hoặc chọn tự lấy":phases[o.phase];
     const messages=[];
@@ -86,11 +86,12 @@ export function shopEvents(store,clock,desk=false) {
       text=text.replace(/^ready /,"xong ").replace(/^dispatch /,"dang giao ").replace(/^delivered /,"da giao ");
       const match=(role==="kitchen"?/^xong (dh\d+)$/ : /^(?:dang giao|da giao) (dh\d+)$/).exec(text);
       const o=match && book.orders.find(o=>o.id===match[1].toUpperCase());
+      const step=role==="kitchen"?"ready":text.startsWith("dang giao ")?"dispatch":"delivered";
       if (!o || e.timestamp<=Math.max(o.at,o.handoffAt ?? 0) || (role==="driver" && o.pickup) ||
           !store.acknowledged(row,o.id,role,e.conversationId,e.timestamp) ||
-          !stepOrder(book,o.id,o.revision,role==="kitchen"?"ready":text.startsWith("dang giao ")?"dispatch":"delivered")) return false;
+          !stepOrder(book,o.id,o.revision,step)) return false;
       o.handoffAt=e.timestamp;
-      emit(row,o,n,roleName[role]+" · "+o.id);return true;
+      emit(row,o,n,roleName[role]+" · "+o.id,step);return true;
     }
     if (Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
         (invitation?.candidate && matches(invitation.candidate,e))) return false;
@@ -246,7 +247,7 @@ export function shopEvents(store,clock,desk=false) {
     }
     if (!ok) bad();
     o.handoffAt=Math.max(o.handoffAt ?? 0,clock());
-    emit(row,o,n,"Chủ cửa hàng · "+o.id);
+    emit(row,o,n,"Chủ cửa hàng · "+o.id,body.action==="step"?body.step:undefined);
   }
   return {inbound,act};
 }

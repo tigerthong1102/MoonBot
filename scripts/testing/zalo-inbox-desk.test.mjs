@@ -2,6 +2,8 @@ import {it,expect,beforeEach,afterEach,vi} from "vitest";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 import {digest} from "../../apps/ai-pilot/ledger-digest.mjs";
 import {shopEvents} from "../../apps/ai-pilot/zalo-shop-events.mjs";
+import {syncOrderTicket,updateTicket} from "../../apps/ai-pilot/zalo-tickets.mjs";
+import {newOrderBook} from "../../shared/zalo-orders.ts";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 
 let fixture;
@@ -20,6 +22,65 @@ async function open(mode=true){
   return fixture;
 }
 const scope=(row,t)=>({id:t.id,ticketVersion:t.version,thread:row.thread,revision:row.revision,authority:row.authority});
+
+it.each(["owner","staff"])("keeps a closed parking enquiry and its queued acknowledgement intact during %s fulfillment",actor=>{
+  const kitchen={sender:"cook",chat:"prep"},driver={sender:"driver",chat:"road"};
+  const book=newOrderBook();
+  const row={phase:"active",endpoint:"shop",data:{roles:{kitchen,driver},authority:1,book}};
+  const pending=new Set();
+  let ticket,now=100;
+  const store={save:vi.fn(),publish:vi.fn(),record:vi.fn(),acknowledged:()=>true,
+    enqueue:(_row,id)=>pending.add(id),cancelPending:(_row,id)=>pending.delete(id),
+    releasePending:vi.fn(),cancelRole:vi.fn(),inventory:{delivered:vi.fn()},
+    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{find:()=>ticket,byId:()=>ticket,put:(_row,item)=>{ticket=item;}}};
+  const events=shopEvents(store,()=>now,true);
+  const send=(text,person={sender:"buyer",chat:"room"})=>events.inbound(row,{
+    senderId:person.sender,conversationId:person.chat,timestamp:++now,messageId:String(now),text});
+  send("Đồng ý cho bot xử lý đơn: 1 cơm gà giao 12 Lê Lợi");
+  send("Chốt DH001-1");
+  const order=book.orders[0];
+  expect(order.phase).toBe("kitchen");
+  send("Có chỗ đậu xe không?");
+  expect(ticket.messages.at(-1).from).toBe("ken");
+  updateTicket(store,row,{action:"ticketState",id:ticket.id,ticketVersion:ticket.version,authority:1,state:"closed"},now);
+  const closed=structuredClone(ticket);
+  for(const [step,person,text] of [["ready",kitchen,"Xong"],["dispatch",driver,"Đang giao"],["delivered",driver,"Đã giao"]]){
+    if(actor==="staff")expect(send(text+" DH001",person)).toBe(true);
+    else events.act(row,{action:"step",id:order.id,orderRevision:order.revision,step});
+    expect(ticket).toEqual(closed);
+    expect(pending.has(ticket.id)).toBe(true);
+  }
+  expect(order.phase).toBe("done");
+  expect(book.notes.at(-1).text).toContain("Cảm ơn");
+});
+
+it.each([
+  ["payment","message","Có chỗ đậu xe không?","Có chỗ đậu xe ạ.",false],
+  ["resume","message","Có chỗ đậu xe không?","Có chỗ đậu xe ạ.",false],
+  ["collect","message","Có ghế cho em bé không?","Có ghế em bé ạ.",false],
+  ["refund","support","Xin hoàn tiền DH001","Đang kiểm tra.",true],
+  ["payment","payment","Đã CK rồi ạ.","Đang kiểm tra.",true],
+  ["collect","message","Đơn này sao rồi?","Cửa hàng chưa nhận được tiền.",true],
+  ["cancel","message","Đơn này sao rồi?","Đang chuẩn bị ạ.",true],
+])("guards only relevant pending replies on %s · %s · %s",(change,topic,question,text,cancel)=>{
+  const sender=JSON.stringify(["buyer","room"]);
+  const ticket={id:"YC-test",state:"waiting",version:2,topic,messages:[{from:"customer",text:question},{from:"owner",text}]};
+  const book=newOrderBook();
+  const order={sender,id:"DH001",revision:1,total:45000,items:[],phase:change==="refund"?"cancelled":
+    ["payment","collect"].includes(change)?"done":"kitchen",paid:change==="refund"?45000:0,hold:change==="resume"?"Check":""};
+  book.orders.push(order);
+  const row={phase:"active",endpoint:"shop",data:{roles:{},book}};
+  const pending=new Set([ticket.id]);
+  const store={save:vi.fn(),record:vi.fn(),publish:vi.fn(),enqueue:vi.fn(),releasePending:vi.fn(),
+    favorites:{completed:vi.fn()},inventory:{delivered:vi.fn()},cancelPending:(_row,id)=>pending.delete(id),
+    inbox:{find:()=>ticket,put:vi.fn()}};
+  if(change==="collect")syncOrderTicket(store,row,order,[],100);
+  else shopEvents(store,()=>100,true).act(row,{id:order.id,orderRevision:1,consent:true,amount:45000,
+    action:["resume","cancel"].includes(change)?"step":change,step:change});
+  expect(pending.has(ticket.id)).toBe(!cancel);
+  expect(ticket.state).toBe(cancel?"open":"waiting");
+  if(cancel)expect(ticket.version).toBe(3);
+});
 
 it("routes replies only to the consenting customer and rejects stale device actions",async()=>{
   const {command,call,bot,hook,event,rawEvent,f}=await open();

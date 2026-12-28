@@ -68,7 +68,7 @@ export function sharedAccount(issuer, partition) {
       if (code !== undefined && pending.issued) return await verifySession();
       const signedIn = await profile();
       if (signedIn) {
-        const resumed = code !== undefined && pending.attempted && signedIn.email === email;
+        const resumed = code !== undefined && pending?.attempted && signedIn.email === email;
         pending = undefined;
         return resumed ? "ok" : "invalid";
       }
@@ -88,7 +88,13 @@ export function sharedAccount(issuer, partition) {
       if (code === undefined) {
         const grant = await response.json();
         if (!validDeviceGrant(grant)) return "unavailable";
-        pending = { code: grant.code, secret: grant.secret, email, key: randomUUID(), direct: internal };
+        signal?.throwIfAborted();
+        const entry = { code: grant.code, secret: grant.secret, email, key: randomUUID(), direct: internal };
+        pending = entry;
+        signal?.addEventListener("abort", () => {
+          // A poll can set a cookie even when its response is lost.
+          if (pending === entry && !entry.attempted) pending = undefined;
+        }, { once: true });
         return internal ? grant : { code: grant.code };
       }
       pending = { code, email, issued: true, direct: internal };

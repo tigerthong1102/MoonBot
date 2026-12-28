@@ -288,9 +288,11 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string, l
       scores.set(key,{row,score:score+(scores.get(key)?.score??0),matches:0});
     }
     for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
+      let voice: Part | undefined;
       if (!lookupOnly) for (const kind of ["skill","text"]) {
         const range=IDBKeyRange.bound([audience,kind,0,""],[audience,kind,0,"\uffff"]);
-        const heads=await recent(parts.index("guidance"),range,3);
+        const heads=await recent(parts.index("guidance"),range,kind==="skill" && scope==="twin" ? 1 : 3);
+        if (kind==="skill" && scope==="twin") voice=heads[0];
         heads.forEach((row,index)=>add(row,kind==="skill" ? (index===0 ? 100 : 5) : 3));
       }
       const terms=words.map(word=>audience+"/"+word);
@@ -329,6 +331,10 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string, l
         }
       }
       const best=Math.max(0,...candidates.map(hit=>hit.matches));
+      // With a named plan, use a general writing preference only alongside
+      // evidence for that plan. A numbered quote belongs to the facts.
+      if (voice && labels.length && best && !/\p{N}/u.test(voice.text) &&
+          !memoryKeywords(voice.text).some(word=>word.includes(" "))) add(voice,100);
       if (best>=3 || labels.length && best>1) {
         for (const {row,matches} of candidates) {
           if (labels.length ? matches<best : row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);

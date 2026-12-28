@@ -62,6 +62,12 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("How much is Plan A in USD?"),["Plan A USD 19"])
         XCTAssertTrue(try hits("How much is Plan A in CHF?").isEmpty)
         XCTAssertEqual(try hits("SKU 1234"),["SKU-1234 paid"])
+        for text in ["Always sign formally","Use a warm greeting"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan A in USD?"),["Use a warm greeting","Plan A USD 19"])
+        XCTAssertEqual(try hits("Draft a reply"),["Use a warm greeting"])
+        XCTAssertTrue(try hits("Plan A in CHF?").isEmpty)
     }
 
     func testSpecificTermsOutrankGenericHitsAndFoldedTermsReachASCII() throws {

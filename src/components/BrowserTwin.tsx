@@ -3,7 +3,7 @@ import {
 } from "../../shared/ai-twin";
 import { LocalMemory } from "./LocalMemory";
 import { TwinMemoryMatches } from "./TwinMemoryMatches";
-import { forPrivateTurn, deleteWithTwinSources, MemoryUnavailable } from "@/lib/local-memory";
+import { forPrivateTurn, deleteWithTwinSources, MemoryUnavailable, referencesStillSaved } from "@/lib/local-memory";
 import { watchReferencePermission } from "@/lib/browser-reference-permission";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
@@ -134,9 +134,12 @@ export function BrowserTwin() {
     find(false);
     show("");
     try {
+      const author=owner.current;
+      const excerpts=action==="preview" && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
       const status=action==="preview" ? await twinStatus() : undefined;
       if (status && (status.paused || status.version!==view.version)) throw new ApiError("twin_changed",409,{error:"twin_changed"});
-      const localMemory=status?.allowReferences && view.allowReferences!==false ? await forPrivateTurn("twin",sample) : undefined;
+      const localMemory=status?.allowReferences && excerpts?.length && author &&
+        await referencesStillSaved(author,excerpts) && owner.current===author ? excerpts : undefined;
       const options={method:"POST",body:JSON.stringify({action,version:view.version,localMemory,...fields}),timeoutMs:120000};
       if(action==="preview"){
         const generation=lookupGeneration.current;

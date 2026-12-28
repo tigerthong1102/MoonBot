@@ -308,6 +308,16 @@ extension PhoneTwinChat {
             let count = scores[$0,default:[]].count
             return labels.isEmpty ? (!specific || $0.kind != "document" || count > 1) : count == best
         }
+        if scope == "twin" && drafting && !labels.isEmpty && !eligible.isEmpty {
+            try statement(query+"p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") { q in
+                try bind(scope,to:q,at:1)
+                try bind(scope,to:q,at:2)
+                guard try step(q), let style = text(q,3), !PhoneTwinSensitive.blocks(style),
+                      !style.contains(where: { $0.isNumber }),
+                      !Self.queryTerms(style).contains(where: { $0.contains(" ") }) else { return }
+                found.append(DeviceSource(scope:scope,name:text(q,1) ?? "",kind:"skill",text:style))
+            }
+        }
         var templates = [(source:DeviceSource, terms:Set<String>)](), repeats = [DeviceSource]()
         for item in eligible.sorted(by: { scores[$0,default:[]].count > scores[$1,default:[]].count }) {
             if found.count == 4 { break }
@@ -321,7 +331,10 @@ extension PhoneTwinChat {
             else { templates.append((item,terms)); found.append(item) }
         }
         found.append(contentsOf:repeats.prefix(4-found.count))
-        if guidance { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4") }
+        if guidance {
+            try collect(scope == "twin" ? "p.part=0 AND s.kind='text' ORDER BY s.id DESC LIMIT 4" :
+                "p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
+        }
         return found
     }
 }

@@ -16,6 +16,7 @@ vi.mock("@/lib/local-memory", () => ({
   MemoryUnavailable: class extends Error {},
   deleteWithTwinSources: vi.fn(),
   forPrivateTurn: vi.fn(async()=>undefined),
+  referencesStillSaved: vi.fn(async()=>true),
   memoryOwner: async () => "test-owner",
   listMemory: vi.fn(async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9, epoch:"initial" })),
   addMemory: add, removeMemory: remove,

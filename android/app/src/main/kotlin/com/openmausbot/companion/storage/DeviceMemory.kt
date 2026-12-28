@@ -214,6 +214,15 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val eligible=scores.entries.filterNot {
             if (ids.isNotEmpty()) it.value.size < best else specific && it.key.kind=="document" && it.value.size==1
         }
+        if (scope=="twin" && drafting && ids.isNotEmpty() && eligible.isNotEmpty()) {
+            db.rawQuery(query+"p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1",arrayOf(scope,scope)).use { c ->
+                if (c.moveToFirst()) {
+                    val style=c.getString(3)
+                    if (!PhoneTwinSensitive.blocks(style) && style.none { it.isDigit() } && queryTerms(style).none { ' ' in it })
+                        found.add(DeviceSource(scope,c.getString(1),"skill",style))
+                }
+            }
+        }
         for ((row,_) in eligible.sortedByDescending { it.value.size }) {
             if (found.size==4) break
             val terms=lookupTerms(row.text).toSet()
@@ -226,7 +235,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             else { templates.add(row to terms); found.add(row) }
         }
         found.addAll(repeats.take(4-found.size))
-        if (guidance) collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
+        if (guidance) collect(if (scope=="twin") "p.part=0 AND s.kind='text' ORDER BY s.id DESC LIMIT 4"
+            else "p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
         return found.toList()
     }
 }

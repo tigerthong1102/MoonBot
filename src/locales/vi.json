@@ -16670,7 +16670,7 @@
   "localMemory.ken": "Ken CEO",
   "localMemory.personal": "Cá nhân",
   "localMemory.paste": "Dán văn bản",
-  "localMemory.storage": "Chỉ lưu trên máy này. AI có thể nhận trích đoạn khi bạn hỏi. Để chuyển máy, xuất từng nguồn rồi nhập vào cùng mục. Ai có tệp xuất cũng đọc được.",
+  "localMemory.storage": "Nguồn chỉ lưu trên máy này. AI có thể nhận trích đoạn khi bạn hỏi. Khi đổi máy, hãy xuất bộ nhớ hoặc từng nguồn rồi nhập vào đúng mục. Ai có tệp xuất cũng đọc được.",
   "localMemory.twinSharing": "Khi soạn nháp, AI có thể nhận tên nguồn, ghi chú và hướng dẫn trong Skill dù câu hỏi không trùng từ khóa.",
   "localMemory.sharing": "Ken dùng cả nguồn của Ken và Cá nhân. Các bot khác chỉ dùng nguồn Cá nhân. Mỗi lượt trò chuyện riêng có thể gửi tên nguồn, ghi chú và Skill cho AI ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng.",
   "localMemory.formats": "Tối đa 512 KiB văn bản mỗi nguồn · {formats}",

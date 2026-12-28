@@ -71,6 +71,11 @@ class PhoneTwinChatTest {
             assertEquals(listOf(entries[1]),hits("How much is Plan A in USD?"))
             assertTrue(hits("How much is Plan A in CHF?").isEmpty())
             assertEquals(listOf(entries[3]),hits("SKU 1234"))
+            for (text in listOf("Always sign formally","Use a warm greeting"))
+                chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","SKILL.md","skill",text))
+            assertEquals(listOf("Use a warm greeting",entries[1]),hits("Plan A in USD?"))
+            assertEquals(listOf("Use a warm greeting"),hits("Draft a reply"))
+            assertTrue(hits("Plan A in CHF?").isEmpty())
         }
     }
 

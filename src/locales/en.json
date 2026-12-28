@@ -16670,7 +16670,7 @@
   "localMemory.ken": "Ken CEO",
   "localMemory.personal": "Personal",
   "localMemory.paste": "Paste text",
-  "localMemory.storage": "Sources are saved immediately on this device only. Your AI may receive relevant passages when you ask. To switch devices, export each source and import it under the same destination on the other device. Anyone with the file can read it.",
+  "localMemory.storage": "Sources are saved immediately on this device only. Your AI may receive relevant passages when you ask. To switch devices, export a group or individual sources and import them under the same destination. Anyone with the file can read it.",
   "localMemory.twinSharing": "When drafting, AI may receive source names, notes and Skill instructions even without matching keywords.",
   "localMemory.sharing": "Ken uses both Ken and Personal sources. Other bots use only Personal sources. Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it.",
   "localMemory.formats": "Up to 512 KiB of text per source · {formats}",

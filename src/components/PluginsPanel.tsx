@@ -58,10 +58,7 @@ export { preloadConnectedApps, type ConnectorInventory } from "@/lib/connected-a
 
 const connectedOnlyCard = (slug: string): ToolkitCard => ({ slug, label: composioAppName(slug), blurb: "", logo: null, domain: null });
 
-export function disconnectAccountConfirmation(
-  service: string,
-  account: { id: string; alias?: string },
-) {
+export function disconnectAccountConfirmation(service: string, account: { id: string; alias?: string }) {
   const identity = account.alias ? `“${account.alias}” (${account.id})` : `“${account.id}”`;
   return t("connectors.disconnectConfirm", { identity, service });
 }
@@ -275,13 +272,13 @@ export function PluginsPanel() {
     loadAppCatalog().catch((e) => {
       if (!alive) return;
       setCards((current) => current ?? []);
-      setError(lacksAdminScope(e) ? { key: "connectors.adminOnly" } : e.message);
+      if (!linked || lacksAdminScope(e)) setError(lacksAdminScope(e) ? { key: "connectors.adminOnly" } : e.message);
     });
     return () => {
       alive = false;
       stop();
     };
-  }, [loadConnectionInventory]);
+  }, [loadConnectionInventory, linked]);
 
   useEffect(() => {
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -426,6 +423,8 @@ export function PluginsPanel() {
 
   const search = useDeferredValue(typed);
   const selected = linked?.slug;
+  const unavailable = selected && (stale || inventoryPhase === "error" || (cards !== null && !cards.some(card => card.slug === selected)));
+  const reloadCatalog = () => void loadAppCatalog().catch(e => selected ? setCards([]) : setError(e.message));
   const stalePopup = selected && typeof error === "object" && error?.key === "connectors.popupBlockedContinue" && !pendingUrls[selected];
   const shownCards = useMemo(() => cards ? withConnectedCards(cards, status, connectedOnlyCard) : null, [cards, status]);
   const matching = useMemo(() => (shownCards ?? []).filter((c) => (!managedConnectorUnavailableReason(mode, c.slug) || listedConnection(status[c.slug]))
@@ -554,7 +553,7 @@ export function PluginsPanel() {
         aria-labelledby="plugins-title"
         tabIndex={-1}
         className={cn("glass-surface glass-popup animate-pop-in relative flex flex-col overflow-hidden rounded-2xl",
-          selected ? "max-w-md outline-none [&_button]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_input]:text-base" : "max-w-[780px]")}
+          selected ? "max-w-md outline-none [&_button]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_input]:text-base [&_textarea]:text-base" : "max-w-[780px]")}
       >
         <header className="flex flex-col gap-4 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
           <div>
@@ -586,7 +585,7 @@ export function PluginsPanel() {
                 <ChevronRight size={14} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />
               </button>}
               <button
-                onClick={() => { setCardsRefresh((value) => value + 1); void loadConnectionInventory(true); if(web)void loadAppCatalog().catch(e=>setError(e.message)); }}
+                onClick={() => { setCardsRefresh((value) => value + 1); void loadConnectionInventory(true); if(web)reloadCatalog(); }}
                 disabled={refreshing}
                 className="flex size-8 items-center justify-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-50"
                 title={t("connectors.refreshTitle")}
@@ -668,7 +667,7 @@ export function PluginsPanel() {
           {directZalo && filter !== "mcp" && <div className="mb-3"><ZaloAppCard web={web} /></div>}
           {business.cards}
           {selected && webEmail && <p dir="ltr" className="mb-2 break-all text-sm text-ink-secondary">{webEmail}</p>}
-          {web && (!selected || cards?.length && !stale && inventoryPhase === "ready") ? <BrowserConnections linkedSlug={selected} accountButton={accountButton} configured={configured} name={appName} status={status}
+          {web && (!selected || cards?.length && !unavailable && inventoryPhase === "ready") ? <BrowserConnections linkedSlug={selected} accountButton={accountButton} configured={configured} name={appName} status={status}
             initial={pluginsSearch?.startsWith("@") && !pluginsSearch.startsWith("@counter-") ? pluginsSearch.slice(1) : ""}
             refresh={(signedIn) => {
               for(const stop of polls.current.values()) stop();
@@ -677,12 +676,12 @@ export function PluginsPanel() {
               setAliasSlug(signedIn?requestedApp.current:null);requestedApp.current=null;
               if(!signedIn){setConfigured(false);setTab("marketplace");setSearch(linked?.label ?? "");setCategory(null);}
               void loadConnectionInventory(true);
-              void loadAppCatalog().catch(e=>setError(e.message));
+              reloadCatalog();
             }}/> : null}
-          {selected && stale ? (
+          {unavailable ? (
             <div role="alert" className="my-3 text-sm text-ink">
               <p>{t("connectors.empty.errorTitle")}</p>
-              <button className="ui-button mt-2 w-full" disabled={refreshing} onClick={() => void loadConnectionInventory(true)}>
+              <button className="ui-button mt-2 w-full" disabled={refreshing} onClick={() => { void loadConnectionInventory(true); reloadCatalog(); }}>
                 {t("connectors.action.retry")}
               </button>
             </div>
@@ -727,7 +726,7 @@ export function PluginsPanel() {
 
           {selected ? (cards === null || inventoryPhase === "loading"
             ? <p role="status">{t("connectors.empty.loadingTitle")}</p>
-            : !stale && configured && inventoryPhase === "ready" && categoryCards.map(card => renderTile(card)))
+            : !unavailable && configured && inventoryPhase === "ready" && categoryCards.map(card => renderTile(card)))
           : filter !== "mcp" && (
             <div data-apps-grid className="@container flex flex-col gap-7 pt-1">
               {!sections.some((section) => section.kind === "connected") && renderSuggested()}

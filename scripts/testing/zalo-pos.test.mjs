@@ -299,7 +299,7 @@ it("sends a Vietnamese or English slip to the chosen installed printer only",asy
   expect(destroy).toHaveBeenCalledTimes(3);
 });
 const product={id:12,code:"CG",name:"Cơm gà",unit:"",price:45000};
-function providerMock(provider,posts,timeout=false,details={}){
+function providerMock(provider,posts,timeout=false,details={},envelope={}){
   return async(url,init)=>{
     expect(init.redirect).toBe("error");
     expect(url).not.toMatch(/synthetic|fixture/);
@@ -318,7 +318,7 @@ function providerMock(provider,posts,timeout=false,details={}){
     expect(new URL(url).pathname).toBe(kiot?"/orders":"/admin/orders.json");
     posts.push(JSON.parse(init.body));
     if(timeout)throw Error("uncertain");
-    return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
+    return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{...envelope,order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
   };
 }
 it.each(["Đang vận chuyển","Dang van chuyen"])("recognizes %s as a transfer, not a cancellation",async statusValue=>{
@@ -329,10 +329,21 @@ it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",asyn
   const cancelled="Đã hủy".normalize("NFD");
   const bad=provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true},{statusValue:cancelled},{total:[90000]},{totalPayment:[0]}]:
     [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"},{status:cancelled},{total_price:[90000]}];
+  bad.push({statusValue:"ĐãHủy"},{status:"DaHuy"},{status:"Lỗi tạo đơn"},{status:"deleted"},
+    {error:"Order rejected"},{errors:{order:["Order rejected"]}},{isCancelled:true},{voided:true});
   for(const details of [...bad,{status:"failed"},{statusValue:"Đã từ chối"},{statusValue:"Không thành công"},{statusValue:"Thất bại"},{success:false},{statusValue:"Da huy"},{statusValue:"Đã huỷ"},{status:"cancelled"},{canceled:true},{cancelled:true}]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,details));
     expect(await submit(salePlan(provider,catalog,catalog.branches[0]?.id,order))).toEqual({result:"unknown"});
+    expect(posts).toHaveLength(1);
+  }
+});
+it("checks Sapo's envelope as well as the returned order",async()=>{
+  for(const envelope of [{errors:["Order rejected"]},{cancelled:true},{errors:[],error:null}]){
+    const posts=[];
+    const {catalog,submit}=await retailApi({...credentials,provider:"sapo"},providerMock("sapo",posts,false,{},envelope));
+    const result=await submit(salePlan("sapo",catalog,undefined,order));
+    expect(result.result).toBe(envelope.error===null?"submitted":"unknown");
     expect(posts).toHaveLength(1);
   }
 });

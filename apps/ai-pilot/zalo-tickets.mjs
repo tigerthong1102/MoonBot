@@ -20,7 +20,13 @@ export function paymentFollowUp(text,products,activeId){
   if(topic(text)!=="payment")return false;
   const refs=text.match(/\bdh\d+\b/g);
   // A customer-supplied reference never identifies an order to update.
-  if(refs)return !activeId || !refs.includes(activeId.toLowerCase());
+  if(refs){
+    if(!activeId)return true;
+    if(refs.length!==1 || refs[0]===activeId.toLowerCase())return false;
+    // Only a standalone payment note may bypass the active order. A reference
+    // to a previous order must never hide a cancellation, allergy or edit.
+    return /^(?:(?:minh|em|toi|da|i|already) )*(?:ck|chuyen khoan|chuyen|thanh toan|tra|paid|payment|transfer) (?:(?:cho|don|for|order) )*dh\d+(?: roi)?(?: a| nhe)?[.!]*$/.test(text);
+  }
   if(activeId || /\b(?:dat|mua|tu lay|den lay|buy|pick[ -]?up|(?:giao|ship|deliver)(?: den| toi| to)? (?:so )?\d[\d/-]* [a-z]{2,})\b/.test(text))return false;
   // A product name or a shipping fee can describe a payment. Keep a quantity
   // with its product on the order-review path, without treating a price as one.

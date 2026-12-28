@@ -93,6 +93,26 @@ final class ZaloConnectionTests: XCTestCase {
         XCTAssertThrowsError(try ZaloConnection.Request.change(owner: owner, desk: paid, change: .refund(order)).body())
     }
 
+    func testAirPrintNeedsAnUnchangedOrderWithoutCounterSubmission() throws {
+        let json = #"""
+        {"phase":"desk","desk":{"slot":"main","thread":"store","active":true,"automatic":true,"printing":"manual",
+          "ticketPage":0,"ticketPages":1,"revision":20,"authority":9,"totals":{"finished":0,"gross":0,"received":0,"unsettled":0},
+          "tickets":[],"messages":[],"stock":[],"orders":[{"id":"DH021","customer":"Buyer","phase":"kitchen","at":30,
+          "revision":2,"total":81000,"paid":21000,"fee":0,"hold":false,"pickup":true,"dispatched":false,
+          "offerQr":false,"items":[{"name":"Tea","count":2}]}]}}
+        """#
+        let desk = try XCTUnwrap(decode(json).desk)
+        let order = try XCTUnwrap(desk.orders.first)
+        XCTAssertTrue(desk.allowsAirPrint(order, authority: 9))
+        XCTAssertFalse(desk.allowsAirPrint(order, authority: 10))
+        for (old, new) in [("kitchen", "cancelled"), ("manual", "auto"), ("81000", "80000"),
+                           ("21000", "11000"), ("Tea", "Coffee"), (#""hold":false"#, #""hold":true"#),
+                           (#""hold":false"#, #""hold":false,"printState":"queued""#)] {
+            let updated = try XCTUnwrap(decode(json.replacingOccurrences(of: old, with: new)).desk)
+            XCTAssertFalse(updated.allowsAirPrint(order, authority: 9))
+        }
+    }
+
     func testPrinterRequiresPairedShopAndUsesOneOrderReference() throws {
         let owner = try decode(#"{"phase":"overview","binding":"b","accounts":[{"slot":"main","thread":"store","phase":"active"}]}"#)
         let json = #"""

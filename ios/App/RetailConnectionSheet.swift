@@ -44,6 +44,15 @@ struct RetailConnectionSheet: View {
     private var link: RetailConnection.Link? { links.first { $0.provider == provider } }
     private var sources: [RetailConnection.Source] { (inventory?.sources ?? []).filter { $0.inboxOnly != true } }
     private var source: RetailConnection.Source? { sources.first { $0.thread == thread } }
+    private func sourceLabel(name: String, slot: String, choices: [(String, String)]) -> String {
+        let matching = choices.filter { $0.0.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        guard matching.count > 1 else { return name }
+        let position = matching.filter { $0.1 < slot }.count + 1
+        return name + " · " + tr("Tài khoản ", "Account ") + String(position)
+    }
+    private func sourceLabel(_ item: RetailConnection.Source) -> String {
+        sourceLabel(name: item.name, slot: item.slot, choices: sources.map { ($0.name, $0.slot) })
+    }
     private func brand(_ id: String) -> String { id == "kiotviet" ? "KiotViet Retail" : "Sapo Web" }
     private func money(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: vi ? "vi_VN" : "en_US"))) + " ₫" }
 
@@ -145,7 +154,10 @@ struct RetailConnectionSheet: View {
                 ForEach(owner.accounts?.filter { $0.phase == "active" } ?? [], id: \.slot) { shop in
                     NavigationLink {
                         ZaloDashboard(revision: revision, owner: owner, shop: shop, air: air)
-                    } label: { Label(shop.name ?? "Zalo", systemImage: "doc.text") }
+                    } label: {
+                        let choices = (owner.accounts ?? []).filter { $0.phase == "active" }.map { ($0.name ?? "Zalo", $0.slot) }
+                        Label(sourceLabel(name: shop.name ?? "Zalo", slot: shop.slot, choices: choices), systemImage: "doc.text")
+                    }
                 }
                 Button { setup = Setup(id: "zalo") } label: {
                     Label(tr("Kết nối Zalo", "Connect Zalo"), systemImage: "plus")
@@ -291,7 +303,7 @@ struct RetailConnectionSheet: View {
         } else {
             Picker(tr("Nguồn đơn", "Order source"), selection: $thread) {
                 Text(tr("Chọn Zalo", "Select Zalo")).tag("")
-                ForEach(sources, id: \.thread) { shop in Text(verbatim: shop.name).tag(shop.thread) }
+                ForEach(sources, id: \.thread) { shop in Text(verbatim: sourceLabel(shop)).tag(shop.thread) }
             }.onChange(of: thread) { _, _ in
                 counter = nil; order = ""; proof = nil
                 if let source, catalog != nil { start { try await details(source) } }
@@ -342,6 +354,7 @@ struct RetailConnectionSheet: View {
                 }.disabled(order.isEmpty || (provider == "kiotviet" && branch == 0) || uncertain)
             }
             if let token = proof?.token, let total = proof?.total, let lines = proof?.lines, !lines.isEmpty {
+                if let source { LabeledContent(tr("Nguồn đơn", "Order source"), value: sourceLabel(source) + " · " + order) }
                 LabeledContent(tr("Nơi nhận đơn", "Destination"), value: [link?.store, provider == "kiotviet" ? proof?.branch : nil].compactMap { $0 }.joined(separator: " · "))
                 ForEach(lines.indices, id: \.self) { i in
                     LabeledContent(lines[i].productName, value: String(lines[i].quantity) + " × " + money(lines[i].price))
@@ -497,8 +510,14 @@ struct RetailConnectionSheet: View {
                 guard result.ok == true else { throw APIError.badURL }
                 message = tr("Đã cập nhật giá, giữ nguyên tồn kho.", "Updated prices. Stock unchanged.")
             case "transfer":
-                guard result.result == "submitted", let id = result.remote else { throw APIError.badURL }
-                message = tr("Đã chuyển đơn · ", "Order submitted · ") + id
+                guard let id = result.remote, !id.isEmpty else { throw APIError.badURL }
+                if result.result == "changed" {
+                    message = tr("Đơn Zalo đã thay đổi. Đối chiếu với đơn đã tạo bên nhận · ",
+                                 "The Zalo order changed. Reconcile with the destination order · ") + id
+                } else {
+                    guard result.result == "submitted" else { throw APIError.badURL }
+                    message = tr("Đã chuyển đơn · ", "Order submitted · ") + id
+                }
             default: throw APIError.badURL
             }
             notice = message

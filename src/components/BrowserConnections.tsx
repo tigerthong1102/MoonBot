@@ -1,5 +1,6 @@
 import {copyText} from "@/lib/clipboard-write";
 import { Select } from "./Select";
+import { linkedAccountName } from "./AppTile";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { t } from "@/lib/i18n";
 import { botAppScope } from "@/lib/bot-app-access";
@@ -64,7 +65,7 @@ function AppAction({accounts,initial,linked}:{accounts:Account[]; initial:string
       {t("apps.browser.use")} {expanded?"−":"+"}
     </button>
     {expanded && <div className="grid min-w-0 gap-2 py-2">
-      {(!linked || choose) && <Select native size="lg" aria-label={t("apps.filter.connected")} className="w-full max-w-full" value={current?.id??""} onChange={e=>select(e.target.value)}>
+      {(!linked || choose) && <Select native size={linked ? "body" : "lg"} aria-label={t("apps.filter.connected")} className="w-full max-w-full" value={current?.id??""} onChange={e=>select(e.target.value)}>
         {choose && <option value="" disabled>{t("model.account")}</option>}
         {accounts.map(a=><option value={a.id} key={a.id}>{a.title}</option>)}
       </Select>}
@@ -132,7 +133,7 @@ export function BrowserConnections({configured,status,name,refresh,initial,accou
   useEffect(()=>()=>{generation.current++;clearTimeout(timer.current);},[]);
   const accounts=Object.entries(status).filter(([slug,s])=>!linkedSlug || (slug===linkedSlug && s.connected && !s.pending))
     .flatMap(([slug,s])=>(s.accounts||[]).filter(a=>a.status==="ACTIVE")
-    .map(a=>({slug,id:a.id,title:name(slug)+" · "+(a.alias||a.id)})));
+    .map(a=>({slug,id:a.id,title:name(slug)+" · "+(linkedSlug ? linkedAccountName(a,s.accounts ?? []) : a.alias||a.id)})));
   async function request(path:string,org?:string){
     const mine=++generation.current;
     clearTimeout(timer.current);

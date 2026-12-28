@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from "vitest";
 import {createHash} from "node:crypto";
 import {admitCustomer} from "../../apps/ai-pilot/zalo-shop-consent.mjs";
 import {cashier,cashierView,operatorEvent} from "../../apps/business-api/operator.mjs";
-import {station,prepareReceipt,needsReview,handoffView,manualPrint,reconcileHandoff} from "../../apps/business-api/print-jobs.mjs";
+import {station,prepareReceipt,needsReview,handoffView,manualPrint,reconcileHandoff,orderTransfer,printerStatus} from "../../apps/business-api/print-jobs.mjs";
 import {businessRequest} from "../../apps/business-api/service.mjs";
 import {retailApi} from "../../apps/business-api/retail.mjs";
 
@@ -161,3 +161,57 @@ it("prevents downgrading a verified station or acknowledging a paper that was ne
   expect(station(data,ack,700).changed).toBe(true);
   expect(o.pos.state).toBe("submitted");
 });
+
+it.each([{hold:"review"},{paymentReview:true},{paid:10000},{settled:20000}])(
+  "retains a counter review for a change during spooling: %j",change=>{
+    const data=start(),o=enqueue(data,2);
+    const {job}=station(data,{...claim,verifiedBridge:true},3);
+    expect(station(data,{action:"posVerify",proof,job:job.id},4).verified).toBe(job.id);
+    Object.assign(o,change);
+    station(data,{action:"posReceipt",proof,job:job.id,result:"submitted"},5);
+    expect(printerStatus(data,6)).toMatchObject({last:{state:"changed"},uncertain:[o.id]});
+    delete o.hold;delete o.paymentReview;
+    expect(handoffView(o).printState).toBe("changed");
+    expect(needsReview(data,o,7)).toBe(true);
+    expect(manualPrint(data,o.id,8)).toBe(false);
+    expect(reconcileHandoff(data,{order:o.id,kind:"print",consent:true},9)).toBe(true);
+    expect(needsReview(data,o,10)).toBe(false);
+  });
+it("distinguishes a normal later payment from an outstanding request to stop a printed order",()=>{
+  const data=start(),o=enqueue(data,2);
+  const {job}=station(data,claim,3);
+  station(data,{action:"posReceipt",proof,job:job.id,result:"submitted"},4);
+  o.phase="done";o.settled=o.total;
+  expect(needsReview(data,o,5)).toBe(false);
+  o.hold="check";
+  expect(handoffView(o).printState).toBe("changed");
+});
+it.each([{hold:"review"},{paymentReview:true},{phase:"cancelled"},{instruction:"Không hành"}])(
+  "keeps the remote receipt and reports changes during a retail POST: %j",async change=>{
+    const o={...order,at:10,revision:1};
+    const shop={slot:"main",thread:"one",authority:3,revision:5,phase:"active",orders:[o]};
+    const data={book:{orders:[o]}},kv=new Map();
+    kv.put=kv.set;
+    let posts=0;
+    const ctx={kv,key:Buffer.alloc(32,1),authorize:()=>true,command:async b=>{
+      if(b.action==="sync")return Response.json({...shop,orders:[handoffView(o)]});
+      return Response.json(orderTransfer(data,b,11)??{});
+    },fetcher:async(_url,init)=>{
+      if(init.method==="GET")return Response.json({products:[{title:"Cháo",variants:[{id:1,sku:"C",price:20000}]}]});
+      posts++;
+      Object.assign(o,change);
+      return Response.json({order:{id:22,note:o.id,total_price:o.total,financial_status:"pending"}});
+    }};
+    const ask=(action,fields)=>businessRequest(ctx,{action,version:1,provider:"sapo",consent:true,...fields});
+    const {id:link}=await (await ask("connect",{store:"shop",key:"demo",secret:"fixture"})).json();
+    const ref={slot:shop.slot,thread:shop.thread,revision:shop.revision,authority:shop.authority,order:o.id,link};
+    const {token}=await (await ask("preview",ref)).json();
+    expect(await (await ask("transfer",{...ref,token})).json()).toEqual({result:"changed",remote:"22"});
+    delete o.hold;delete o.paymentReview;
+    expect(handoffView(o).transfer).toMatchObject({state:"changed",remote:"22"});
+    expect(needsReview(data,o,12)).toBe(true);
+    expect((await ask("transfer",{...ref,token})).ok).toBe(false);
+    expect(posts).toBe(1);
+    expect(reconcileHandoff(data,{order:o.id,kind:"transfer",consent:true},13)).toBe(true);
+    expect(handoffView(o).transfer).toMatchObject({state:"checked",remote:"22"});
+  });

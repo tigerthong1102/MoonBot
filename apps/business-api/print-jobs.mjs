@@ -10,7 +10,7 @@ function status(o,job){
   if(!job)return;
   if(job.state==="queued" && o.phase==="cancelled")return job.copy?"changed":"skipped";
   if(o.pos===job && job.state==="checked" && job.reviewed!==paperVersion(o))return "changed";
-  if(o.sale===job && job.state==="submitted" && (o.hold || o.paymentReview))return "changed";
+  if(job.state==="submitted" && (o.hold || o.paymentReview))return "changed";
   if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
   return job.state;
 }
@@ -95,7 +95,9 @@ export function station(data,cmd,now,thread){
     const job=orders.find(o=>o.pos?.station===p.id && o.pos.id===cmd.job && o.pos.state==="claimed");
     if(!job || !["submitted","unknown"].includes(cmd.result))return;
     if(cmd.result==="submitted" && job.pos.requiresVerification && !job.pos.verified)return;
-    job.pos.state=cmd.result;
+    // A verified slip can still become stale while the OS is spooling it.
+    const stale=cmd.result==="submitted" && (!ready(job) || (job.pos.paper && job.pos.paper!==paperVersion(job)));
+    job.pos.state=stale?"changed":cmd.result;
     p.last={state:job.pos.state,order:job.id,at:now};
     return {changed:true};
   }
@@ -169,6 +171,10 @@ export function orderTransfer(data,cmd,now,hasReceipt){
       return {recorded:true,result:"unknown"};
     }
     o.sale.remote=cmd.remote;
+    if(!ready(o) || o.paid || o.settled || snapshot(o)!==o.sale.snapshot){
+      o.sale.state="changed";
+      return {recorded:true,result:"changed"};
+    }
   }
   o.sale.state=cmd.result;
   return {recorded:true};

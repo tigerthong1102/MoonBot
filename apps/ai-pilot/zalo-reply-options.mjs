@@ -17,14 +17,14 @@ function recentDetails(turns){
 }
 
 export function replyOptions(ticket){
-  if(!["open","working"].includes(ticket.state))return [];
+  if(!["open","working"].includes(ticket.state) || ticket.topic==="payment")return [];
   const turns=ticket.messages.filter(m=>["customer","owner"].includes(m.from));
   const last=turns.at(-1);
   if(last?.from!=="customer" || typeof last.text!=="string")return [];
   const q=fold(last.text);
   if(!q || q.length>220)return [];
   const details=recentDetails(turns);
-  if(/\b(ck|chuyen khoan|thanh toan|tien|coc|da tra|cod|deposit|pay|paid|payment|refund|bank|transfer|discount|giam gia|huy|cancel|otp|mat khau|password)\b/.test(details))return [];
+  if(/\b(ck|chuyen khoan|da chuyen|chuyen xong|chuyen roi|thanh toan|tien|coc|da tra|tra roi|tra du|cong no|cod|deposit|pay|paid|payment|refund|bank|transfer|discount|giam gia|huy|cancel|otp|mat khau|password)\b/.test(details))return [];
   if(/\p{Sc}|\d\s*(?:k|d|vnd|usd|trieu|nghin|ngan)\b/u.test(details))return [];
   const en=english(q);
   const pair=(vi,us)=>en?us:vi;

@@ -12,6 +12,7 @@ struct ZaloDashboard: View {
     var air: AirPrintSession? = nil
     @State private var localPrinter = AirPrintSession()
     @State private var printError: String?
+    @State private var printPreview: (order: ZaloConnection.Order, authority: Int)?
     @State private var item = ZaloNewProduct()
     @State private var adding = false
     @State private var desk: ZaloConnection.Desk?
@@ -148,7 +149,7 @@ struct ZaloDashboard: View {
         .onAppear { if focus?.hasPrefix("YC-") == true { section = 1 } }
         .onChange(of: section) { _, _ in query = "" }
         .onChange(of: scene) { _, phase in
-            if phase == .background { asked = false; change = nil }
+            if phase == .background { asked = false; change = nil; endPreview() }
         }
         .refreshable { await refresh(desk?.ticketPage ?? 0) }
         .task(id: scene) {
@@ -158,7 +159,7 @@ struct ZaloDashboard: View {
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
-        .onDisappear { (air ?? localPrinter).dismiss() }
+        .onDisappear { endPreview() }
         .onDisappear { sending?.cancel(); drafts.removeAll(); change = nil; asked = false }
         // Recent iOS versions can hide the cancel action in a popover.
         .alert(confirmationTitle, isPresented: $asked) {
@@ -475,11 +476,12 @@ struct ZaloDashboard: View {
                 }
                 if o.canShareSlip {
                     sharing(receiptText(o, payment: payment))
-                    if data.active && o.phase != "quote" && o.printState == nil && data.printing != "auto" {
+                    if data.allowsAirPrint(o, authority: data.authority) {
                         Button {
                             printError = nil
-                            (air ?? localPrinter).printSlip(paperSlip(o), order: o.id) {
-                                printError = $0 ? nil : o.id
+                            sending = Task {
+                                await load(.desk(owner: owner, shop: shop, page: data.ticketPage, known: nil,
+                                                 draftIds: draftIds, focusTicket: focus), beforePrinting: (o, data.authority))
                             }
                         } label: { Label("AirPrint", systemImage: "printer") }
                         .disabled(busy || warning != nil)
@@ -632,7 +634,13 @@ struct ZaloDashboard: View {
                          focusTicket: changedPage ? nil : focus))
     }
 
-    private func load(_ request: ZaloConnection.Request) async {
+    private func endPreview() {
+        printPreview = nil
+        (air ?? localPrinter).dismiss()
+    }
+
+    private func load(_ request: ZaloConnection.Request,
+                      beforePrinting: (order: ZaloConnection.Order, authority: Int)? = nil) async {
         guard !busy, scene == .active, revision == session.clientRevision else { return }
         busy = true
         defer { busy = false }
@@ -642,7 +650,7 @@ struct ZaloDashboard: View {
             try Task.checkCancellation()
             _ = try session.reviewClient(revision)
             if case .desk = request, asked || change != nil { return }
-            if result.phase == "unchanged", desk != nil { warning = nil; return }
+            if result.phase == "unchanged", desk != nil, beforePrinting == nil { warning = nil; return }
             guard let next = result.desk, next.slot == shop.slot, next.thread == shop.thread else { throw APIError.badURL }
             asked = false
             change = nil
@@ -651,7 +659,23 @@ struct ZaloDashboard: View {
             if case .change(_, _, .product, _) = request { item = ZaloNewProduct(); adding = false; query = "" }
             desk = next
             warning = nil
+            if let preview = beforePrinting ?? printPreview {
+                guard scene == .active, next.allowsAirPrint(preview.order, authority: preview.authority) else {
+                    endPreview()
+                    warning = tr("Đơn hoặc chế độ in đã thay đổi. Kiểm tra lại trước khi in.",
+                                 "The order or print settings changed. Review before printing.")
+                    return
+                }
+                if beforePrinting != nil {
+                    printPreview = preview
+                    (air ?? localPrinter).printSlip(paperSlip(preview.order), order: preview.order.id) {
+                        printPreview = nil
+                        printError = $0 ? nil : preview.order.id
+                    }
+                }
+            }
         } catch {
+            if printPreview != nil { endPreview() }
             guard !Task.isCancelled, revision == session.clientRevision else { return }
             if case .change = request {
                 warning = tr("Chưa xác nhận được kết quả. Kiểm tra lại trước khi tiếp tục.", "Result unconfirmed. Check the latest status before continuing.")

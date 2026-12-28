@@ -79,6 +79,14 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
   const hasCode=sorted.some(m=>/\d/.test(m.key) && main.includes(m.key));
   const expanded=hasCode?main:compactCounts(main);
   let parts=expanded.replace(/\b(?:va|kem them)\b/g,"+").split(/[+;]|(?<!\d),|,(?!\d)/);
+  // A catalog entry can itself be "Cơm gà và 1 trà tắc". If the same text
+  // can name a bundle or separate lines, never choose a price or reserve stock.
+  if(parts.length>1){
+    const title=main.replace(/\s+(?:tu lay|den lay|toi lay|mang ve)[.!]*$/,"").trim();
+    const bundle=sorted.some(({key,p})=>title===key ||
+      (title.endsWith(" "+key) && quantity(title.slice(0,-key.length).trim(),p.unit)>0));
+    if(bundle){conflict=true;parts=[];}
+  }
   if(!hasCode && parts.length===1 && /\b[1-9]\d? [a-z ]+ [1-9]\d? [a-z]/.test(expanded)){
     const lines=expanded.trim().split(/ (?=[1-9]\d? [a-z])/);
     if(lines[0] && !/\d/.test(lines[0]) && lines.length>1)lines.splice(0,2,lines[0]+" "+lines[1]);
@@ -288,7 +296,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   }
   // Accent folding makes "cốc" (cup) and "cọc" (deposit) identical. Leave ambiguous unaccented claims for review.
   const paymentText=/\bcoc\b/.test(text)?normalizeOrderText(e.text.normalize("NFC").replace(/(?<![\p{L}\p{N}])cốc(?![\p{L}\p{N}])/giu,"cup")):text;
-  if (/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|tra roi|da chuyen|tra du|hoan tien)\b/.test(paymentText)) {
+  if (/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|tra roi|da chuyen|tra du|hoan tien|paid|payment|transfer|deposit)\b/.test(paymentText)) {
     o.paymentReview=true;
     hold(b,o,"Cần đối soát tiền đã nhận. Tin nhắn của khách chưa đủ để xác nhận thanh toán.");
     return o;
@@ -299,7 +307,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
       note(b,o,"customer","Đã đổi địa chỉ giao của "+o.id+" thành "+o.address+".");
       return o;
     }
-    if (!isConfirm && !/^(?:ok|cam on|da|vang)[.!]?$/.test(text)) hold(b,o,"Khách nhắn sau khi đã chuyển việc. Kiểm tra trước khi tiếp tục.");
+    if (!isConfirm && !isAcknowledgement(text)) hold(b,o,"Khách nhắn sau khi đã chuyển việc. Kiểm tra trước khi tiếp tục.");
     return o;
   }
   if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer",cancelledMessage(o));return o; }
@@ -309,6 +317,9 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
         text.startsWith("chot "+o.id.toLowerCase()+"-") && Number(text.split("-")[1])<o.revision)
       note(b,o,"customer",(o.replyLanguage==="en"?"That code has expired. Please check the current quote. ":
         "Mã cũ đã hết hiệu lực. Bạn kiểm tra lại báo giá mới nhé. ")+o.question);
+    else if(o.phase==="quote" && !o.hold)
+      note(b,o,"customer",o.replyLanguage==="en"?"That code does not match. Please use the code on your latest quote.":
+        "Mã chưa khớp. Bạn dùng mã trên báo giá mới nhất của mình nhé.");
     else note(b,o,"owner","Mã xác nhận không khớp với báo giá hiện tại.");
     return o;
   }
@@ -474,10 +485,15 @@ function quoteQuestion(text:string,o:Order) {
 }
 
 // Narrow customer intents. Never change an order in response to a question.
-export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
-  const q=normalizeOrderText(withoutCourtesy(input)).replace(/[.?!]+$/,"").trim()
+function serviceQuery(input:string) {
+  return normalizeOrderText(withoutCourtesy(input)).replace(/[.?!]+$/,"").trim()
     .replace(/^(?:cho (?:minh |mik |e |em |toi )?hoi|xin hoi) /,"")
     .replace(/ (?:bn|bnh|bnhiu|bao nhieu|nhieu|nhiu)(?: tien)?(?: vay| a| nhe)?$/," bao nhieu");
+}
+const statusQuery=/^(?:don(?: hang)?(?: cua (?:minh|toi|em))? (?:den dau|toi dau|xong chua|sao roi)|da giao chua|bao gio giao|kiem tra don|xem don)(?: roi| a| chua)?$/;
+export const asksOrderStatus=(input:string)=>statusQuery.test(serviceQuery(input));
+export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
+  const q=serviceQuery(input);
   const menu=/^(?:(?:cho minh|cho em|xin|xem|gui minh) )?(?:thuc don|menu|bang gia|hom nay co gi|con mon gi|con hang gi|price list)(?: (?:trang|page) (\d{1,3}))?(?: nhe)?$/.exec(q);
   if (menu) {
     const taken=new Map<string,number>();
@@ -489,7 +505,7 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
   }
   if (/^(?:phi giao(?: hang)?|phi ship|tien ship|ship)(?: bao nhieu| bao nhieu tien| may tien)?$/.test(q))
     return "Phí giao "+money(b.shop.fee)+" mỗi đơn. Khách tự lấy không mất phí.";
-  if (/^(?:don(?: hang)?(?: cua (?:minh|toi|em))? (?:den dau|toi dau|xong chua|sao roi)|da giao chua|bao gio giao|kiem tra don|xem don)(?: roi| a| chua)?$/.test(q)) {
+  if (statusQuery.test(q)) {
     if (!order) return "Chưa thấy đơn của bạn trong ca này.";
     if (order.hold) return order.id+" đang được cửa hàng kiểm tra.";
     return order.id+" · "+(order.question || ({review:"Đang kiểm tra.",kitchen:"Đang chuẩn bị hàng.",shipping:order.pickup?"Đã sẵn sàng để lấy.":order.dispatched?"Đang trên đường giao.":"Đã chuẩn bị xong, đang chờ giao.",done:"Đã hoàn tất.",cancelled:"Đã hủy.",missing:"Đang chờ thông tin.",quote:"Đang chờ xác nhận."})[order.phase]);

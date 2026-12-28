@@ -14,9 +14,12 @@ const fixture = vi.hoisted(() => ({
   stale:false,
   pending:false,
   multiple:false,
+  catalogFailed:false,
+  accountStatus:"",
 }));
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path:string) => {
+    if (path === "/api/connectors/catalog" && fixture.catalogFailed) throw Error("QA catalog unavailable");
     if (path === "/api/connectors/catalog") return {
       cards:[...featured, {slug:"not-selected",label:"Google Sheets",blurb:"catalog match"}],
       source:"api", configured:fixture.configured, mode:fixture.configured ? "self-hosted" : "unavailable"
@@ -29,7 +32,7 @@ vi.mock("@/state/store", () => ({
 }));
 vi.mock("@/lib/connected-apps", () => ({
   preloadConnectedApps: async () => ({authoritative:!fixture.stale,services:{
-    googlesheets:fixture.connected ? {connected:true,pending:fixture.pending,accounts:[{id:"work",status:"ACTIVE"},...(fixture.multiple?[{id:"home",status:"ACTIVE"}]:[])]} : {connected:false,pending:fixture.pending},
+    googlesheets:fixture.accountStatus ? {connected:false,pending:fixture.accountStatus==="PENDING",accounts:[{id:"ca_unlabelled",status:fixture.accountStatus}]} : fixture.connected ? {connected:true,pending:fixture.pending,accounts:[{id:"work",status:"ACTIVE"},...(fixture.multiple?[{id:"home",status:"ACTIVE"}]:[])]} : {connected:false,pending:fixture.pending},
     gmail:{connected:true,accounts:[{id:"other-app",status:"ACTIVE"}]}
   }}),
   connectorStatusMemory:()=>null,rememberConnectorStatus:()=>{},ownAppsPossible:()=>false
@@ -81,7 +84,8 @@ it.each(["signed-out","ready","active","pending","stale","multiple","disabled","
     if(state==="active" || state==="occupied"){
       expect(host.textContent).toContain("current web session only");
       expect(chat!.textContent).toBe("Ask Ken about Google Sheets");
-      expect(tile.textContent).toContain("work");
+      expect(tile.textContent).toContain("Account 1");
+      expect(host.textContent).not.toContain("work");
       await act(async()=>chat!.click());
       expect(api).toHaveBeenCalledTimes(1);
       if(state==="occupied"){
@@ -94,7 +98,7 @@ it.each(["signed-out","ready","active","pending","stale","multiple","disabled","
     }
     if(state==="multiple"){
       await act(async()=>host.querySelector<HTMLButtonElement>("[data-web-connections] button[aria-expanded]")!.click());
-      expect([...host.querySelectorAll("select option:not([disabled])")].map(o=>o.textContent)).toEqual(["Google Sheets · work","Google Sheets · home"]);
+      expect([...host.querySelectorAll("select option:not([disabled])")].map(o=>o.textContent)).toEqual(["Google Sheets · Account 2","Google Sheets · Account 1"]);
       const select=host.querySelector("select")!;
       expect(select.value).toBe("");
       expect(host.querySelector("textarea")).toBeNull();
@@ -108,6 +112,7 @@ it.each(["signed-out","ready","active","pending","stale","multiple","disabled","
       expect(tile.querySelector("form")).toBeNull();
     }
     if(state==="stale"){
+      expect(host.textContent).not.toContain("Account 1");
       expect(host.textContent).not.toContain("work");
       expect(host.querySelector('[role="alert"] button')?.textContent).toBe("Retry");
     }
@@ -132,4 +137,63 @@ it.each(["signed-out","ready","active","pending","stale","multiple","disabled","
       } finally {vi.useRealTimers();}
     }
   } finally { await act(async()=>root.unmount()); }
+});
+
+it("recovers a failed phone catalog read without linking an account", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
+  fixture.configured = true;
+  fixture.connected = fixture.pending = fixture.stale = false;
+  fixture.catalogFailed = true;
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(PluginsPanel)));
+    const retry = host.querySelector<HTMLButtonElement>('[role="alert"] button');
+    expect(retry?.textContent).toBe("Retry");
+    expect(host.textContent).not.toContain("QA catalog unavailable");
+    expect(host.querySelector("[data-app-tile]")).toBeNull();
+    fixture.catalogFailed = false;
+    await act(async () => retry!.click());
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('[data-app-tile="googlesheets"]')).toBeTruthy();
+    expect(vi.mocked(api).mock.calls.map(c => c[0])).toEqual(Array(2).fill("/api/connectors/catalog"));
+  } finally {
+    fixture.catalogFailed = false;
+    await act(async () => root.unmount());
+  }
+});
+
+it.each([["PENDING", "Đang chờ đăng nhập"], ["EXPIRED", "Đã hết hạn"], ["FAILED", "Thất bại"]])(
+  "labels a linked account in Vietnamese without exposing the raw %s status", async (status, label) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
+    const { loadLocale } = await import("@/lib/i18n");
+    fixture.configured = true;
+    fixture.stale = false;
+    fixture.accountStatus = status;
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    try {
+      await loadLocale("vi");
+      await act(async () => root.render(createElement(PluginsPanel)));
+      const tile = host.querySelector('[data-app-tile="googlesheets"]')!;
+      expect(tile.textContent).toContain("Tài khoản 1 · " + label);
+      expect(tile.innerHTML).not.toContain("ca_unlabelled");
+      expect(tile.textContent).not.toContain(status.toLowerCase());
+      expect(host.querySelector("[data-linked-chat]")).toBeNull();
+    } finally {
+      fixture.accountStatus = "";
+      await act(async () => root.unmount());
+      await loadLocale("en");
+    }
+  },
+);
+
+it("distinguishes an unnamed account from an alias matching its generated label even after reordering", async () => {
+  const { linkedAccountName } = await import("./AppTile");
+  const accounts = [{ id: "ca_a", status: "ACTIVE" }, { id: "ca_b", status: "ACTIVE", alias: "Account 1" }];
+  const reversed = [...accounts].reverse();
+  expect(accounts.map(account => linkedAccountName(account, accounts))).toEqual(["Account 1", "Account 2 · Account 1"]);
+  expect(reversed.map(account => linkedAccountName(account, reversed))).toEqual(["Account 2 · Account 1", "Account 1"]);
 });

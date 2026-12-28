@@ -58,6 +58,22 @@ export interface AppTileProps {
   actions: AppTileActions;
 }
 
+export function linkedAccountName(account: ConnectorAccount, accounts: ConnectorAccount[]) {
+  const alias = account.alias?.trim();
+  const labels = accounts.map(item => item.alias?.trim().toLowerCase());
+  if (alias && labels.every(Boolean) && new Set(labels).size === accounts.length) return alias;
+  const number = 1 + accounts.filter(other => other.id < account.id).length;
+  return t("model.account") + " " + number + (alias ? " · " + alias : "");
+}
+
+function linkedAccountStatus(account: ConnectorAccount) {
+  if (/^active$/i.test(account.status)) return t("apps.connected");
+  if (!needsReconnect(account)) return t("connectors.card.waiting");
+  if (/^expired$/i.test(account.status)) return t("chat.callRecord.expired");
+  if (/^failed$/i.test(account.status)) return t("subagents.failed");
+  return t("connectors.action.unavailable");
+}
+
 export function tileStanding(card: ToolkitCard, serviceStatus: ConnectorStatus | undefined) {
   const failed = Boolean(serviceStatus?.status && /^(expired|failed)$/i.test(serviceStatus.status));
   const pending = Boolean(serviceStatus?.pending && !failed);
@@ -114,13 +130,14 @@ export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, alia
   );
   const accountRow = (account: ConnectorAccount) => {
     const active = /^active$/i.test(account.status);
+    const label = focused ? linkedAccountName(account, accounts) : account.alias || account.id;
     const reconnectable = needsReconnect(account) && account.id !== reconnect?.id;
     return (
       <div key={account.id} className={cn("flex min-w-0 items-center gap-2 leading-5",focused ? "flex-wrap text-sm" : "text-[12px]")}>
         {active ? <Check size={12} className="shrink-0 text-success" /> : <span className="size-3 shrink-0" />}
-        <span className={cn("min-w-0 text-ink",focused ? "flex-1 basis-3/4 break-all" : "truncate")} title={`${account.alias ? `${account.id} · ` : ""}${account.status.toLowerCase()}`}>
-          {account.alias || account.id}
-          <span className="text-ink-secondary"> · {focused && active ? t("apps.connected") : account.status.toLowerCase()}</span>
+        <span className={cn("min-w-0 text-ink",focused ? "flex-1 basis-3/4 [overflow-wrap:anywhere]" : "truncate")} title={focused ? undefined : `${account.alias ? `${account.id} · ` : ""}${account.status.toLowerCase()}`}>
+          {label}
+          <span className="text-ink-secondary"> · {focused ? linkedAccountStatus(account) : account.status.toLowerCase()}</span>
         </span>
         {reconnectable && (
           <button
@@ -128,7 +145,7 @@ export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, alia
             disabled={busy}
             onClick={() => actions.connect(card.slug, account.alias, account)}
             className="ms-auto shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-accent-text transition-colors hover:bg-raised-hover disabled:opacity-40"
-            aria-label={t("connectors.reconnectAria", { account: account.alias || account.id, service: card.label })}
+            aria-label={t("connectors.reconnectAria", { account: label, service: card.label })}
           >
             {t("connectors.action.reconnect")}
           </button>
@@ -136,10 +153,10 @@ export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, alia
         <button
           type="button"
           disabled={busy}
-          onClick={() => actions.disconnect({ slug: card.slug, label: card.label, account })}
+          onClick={() => actions.disconnect({ slug: card.slug, label: card.label, account: focused ? { ...account, alias: label } : account })}
           className={cn("shrink-0 rounded-full px-2 text-[12px] font-medium leading-5 text-ink-secondary transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40", !reconnectable && "ms-auto")}
           aria-label={t("connectors.disconnectAria", {
-            account: account.alias || account.id,
+            account: label,
             service: card.label,
           })}
         >

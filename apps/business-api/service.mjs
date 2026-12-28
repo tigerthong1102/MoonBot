@@ -146,6 +146,7 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
     const ack=await receipt.json();
     if(ack.recorded!==true || result.result==="skipped")return failure("check_destination");
     if(ack.result==="unknown")return reply(200,{result:"unknown"});
+    if(ack.result==="changed")return reply(200,{result:"changed",remote:result.remote});
     return reply(200,result);
   }catch(e){
     return failure(["check_item","check_order","check_notes"].includes(e.message)?e.message:"check_connection");

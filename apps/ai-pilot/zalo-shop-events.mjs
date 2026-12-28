@@ -6,7 +6,7 @@ import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactD
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
-import { holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, money, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
+import { asksOrderStatus, holdLateOrder, changeDestination, editOrder, normalizeOrderText, receiveOrder, reconcile, money, serviceAnswer, settle, stepOrder } from "../../shared/zalo-orders.ts";
 
 const phases={missing:"Chờ bổ sung",quote:"Chờ khách chốt",kitchen:"Chuẩn bị",shipping:"Chờ giao hoặc lấy",done:"Đã hoàn tất",cancelled:"Đã hủy",review:"Cần duyệt"};
 const roleName={kitchen:"Nơi chuẩn bị",driver:"Bên giao hàng"};
@@ -17,6 +17,8 @@ const matches=(person,event)=>!!person && person.sender===event.senderId && pers
 export function shopEvents(store,clock,desk=false) {
   function emit(row,o,start,prompt) {
     const {book,roles}=row.data;
+    // A status snapshot may include the old address and confirmation code.
+    store.cancelPending(row,"status-"+o.id);
     if(o.phase==="done" && !o.completedAt) {
       o.completedAt=clock();
       store.favorites.completed(row,o);
@@ -103,7 +105,7 @@ export function shopEvents(store,clock,desk=false) {
     text=normalizeOrderText(admitted);
     const latest=book.orders.find(o=>o.sender===customer);
     const active=latest && !["done","cancelled"].includes(latest.phase);
-    if(!active && isAcknowledgement(text)){store.save(row);return true;}
+    if((!active || latest.phase==="kitchen" || latest.phase==="shipping") && isAcknowledgement(text)){store.save(row);return true;}
     const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
     const simultaneousQuestion=latest?.phase==="quote" && e.timestamp===latest.at && (hello || serviceAnswer(book,e.text,latest));
     if (latest && e.timestamp<=latest.at && !simultaneousQuestion) {
@@ -117,6 +119,10 @@ export function shopEvents(store,clock,desk=false) {
     const profile=row.data.assistant;
     const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
     if(favorite?.reply){
+      if(store.recentAnswer(row,e.conversationId,favorite.reply)){store.save(row);return true;}
+      if(desk && store.atLimit(row)){
+        captureTicket(store,row,customer,e,admitted,clock(),false);return true;
+      }
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
       const expires=Math.min(favorite.until??Infinity,contactDeadline(row,customer));
       store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,expires);
@@ -137,7 +143,8 @@ export function shopEvents(store,clock,desk=false) {
           captureTicket(store,row,customer,e,admitted,clock(),false);return true;
         }
         // Sending a menu must not change the delivery status of a quote.
-        store.enqueue(row,"-", "customer", e.conversationId,info,undefined,contactDeadline(row,customer));
+        const ref=latest && asksOrderStatus(e.text)?"status-"+latest.id:"-";
+        store.enqueue(row,ref,"customer",e.conversationId,info,undefined,contactDeadline(row,customer));
         store.publish(row,"Khách hỏi thông tin","Đã xếp gửi phản hồi.");
       }
       store.save(row);return true;

@@ -29,11 +29,16 @@ async function json(fetcher,deadline,url,headers,body){
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 function rejected(order){
-  if(order.success===false || order.ok===false || order.failed===true || order.rejected===true)return true;
+  if(order.success===false || order.ok===false || order.failed===true || order.rejected===true ||
+    order.cancelled_at!=null || order.canceled_at!=null || order.isDeleted || order.cancelled || order.canceled ||
+    order.isCancelled || order.isCanceled || order.voided || order.isVoided || order.deleted)return true;
+  for(const error of [order.error,order.errors]){
+    if(error && (typeof error==="object"?Object.keys(error).length:typeof error!=="string" || error.trim()))return true;
+  }
   const values=[order.statusValue,order.status];
   if(values.some(v=>v!=null && typeof v!=="string" && !Number.isSafeInteger(v)))return true;
-  const state=norm(values.join(" ")).normalize("NFD").replace(/\p{M}/gu,"").replace(/[_-]+/g," ");
-  return /(?:cancel|void|reject|fail|declin|denied|unsuccessful|error|\bhuy\b|\btu\s+choi\b|\b(?:khong|chua)\s+thanh\s+cong\b|\bthat\s+bai\b)/u.test(state);
+  const state=norm(values.join(" ")).normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d").replace(/[_-]+/g," ");
+  return /(?:cancel|void|reject|fail|declin|denied|unsuccessful|error|deleted|\b(?:da\s*)?huy\b|\bloi\b|\btu\s*choi\b|\b(?:khong|chua)\s*thanh\s*cong\b|\bthat\s*bai\b)/u.test(state);
 }
 function verifyDetails(retail,order,lines){
   const key=retail?"orderDetails":"line_items";
@@ -115,7 +120,6 @@ async function connect(input,fetcher){
           (order.subtotal_price!=null && amount(order.subtotal_price)!==plan.total))fail();
       const expected=retail?plan.body.description:plan.body.order.note;
       if((reference!=null && reference!==expected) || (order.currency!=null && order.currency!=="VND") ||
-        order.cancelled_at!=null || order.canceled_at!=null || order.isDeleted || order.cancelled || order.canceled ||
         rejected(order) || (!retail && rejected(result)))fail();
       verifyDetails(retail,order,plan.lines);
       return {result:"submitted",remote:String(order.id)};

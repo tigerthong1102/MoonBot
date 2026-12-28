@@ -70,6 +70,62 @@ it("never matches an order by the payment reference supplied by a different cust
   expect((await command("sync")).orders[0]).toMatchObject({id:"DH002",paymentReview:true,phase:"review"});
 });
 
+it("keeps standalone past payments separate without losing a cancellation in the same message",async()=>{
+  const {command,event,hook}=await setup();
+  await delivered();
+  await hook(event("buyer","1 com ga tu lay"));
+  await hook(event("buyer","Mình đã CK đơn DH001 rồi ạ"));
+  expect((await command("sync")).orders[0]).toMatchObject({id:"DH002",phase:"quote"});
+  await hook(event("buyer","Mình đã CK đơn DH001, hủy đơn này giúp mình!"));
+  await hook(event("buyer","Chốt DH002-1"));
+  expect((await command("sync")).orders[0]).toMatchObject({id:"DH002",phase:"review",paymentReview:true});
+});
+it("keeps a confirmed order active after thanks but stops on an English payment claim",async()=>{
+  const {command,event,hook,bot}=await setup();
+  for(const text of ["1 cơm gà pickup","Confirm DH001-1"])await hook(event("buyer",text));
+  const before=await command("sync"),n=bot.sent.length;
+  for(const text of ["Thanks!","Dạ cảm ơn shop nhé 👍","👍🏽"])await hook(event("buyer",text));
+  expect((await command("sync")).orders).toEqual(before.orders);
+  expect(bot.sent).toHaveLength(n);
+  await hook(event("buyer","Thanks, I already paid for DH001"));
+  expect((await command("sync")).orders[0]).toMatchObject({phase:"kitchen",paymentReview:true});
+});
+it("guides the buyer after a wrong confirmation without revealing either order",async()=>{
+  const {command,event,hook,bot}=await setup();
+  await hook(event("buyer","1 cơm gà tự lấy"));
+  await hook(event("other","2 cơm gà giao 12 Lê Lợi"));
+  await hook(event("buyer","Chốt DH002-1"));
+  expect(bot.sent.at(-1).text).toContain("Mã chưa khớp");
+  expect(bot.sent.at(-1).text).not.toMatch(/DH00|Lê Lợi/);
+  expect((await command("sync")).orders.map(o=>o.phase)).toEqual(["quote","quote"]);
+});
+it("does not send an outdated status snapshot after cancellation",async()=>{
+  const {command,event,hook,bot}=await setup();
+  await hook(event("buyer","1 cơm gà giao 12 Lê Lợi"));
+  bot.lose=true;
+  await hook(event("other","Menu"));
+  bot.lose=false;
+  const start=bot.sent.length;
+  await hook(event("buyer","Xem đơn"));
+  await hook(event("buyer","Hủy đơn"));
+  const row=await command("sync");
+  await command("resolve",{id:row.held.id,consent:true,verdict:"received"},row);
+  const sent=bot.sent.slice(start).map(m=>m.text).join("\n");
+  expect(sent).toMatch(/hủy/i);
+  expect(sent).not.toMatch(/Lê Lợi|DH001-1/);
+});
+it("never splits an ambiguous catalog bundle into two more expensive lines on pickup",async()=>{
+  const {command,event,hook,f}=await setup(true,[{name:"Cơm gà",price:45000,limit:10},
+    {name:"Cơm gà và 1 trà tắc",price:50000,limit:3},{name:"Trà tắc",price:15000,limit:5}]);
+  const s=await command("sync");
+  await command("inventory",{authority:s.authority,consent:true,operation:"enable"},s);
+  const initial=(await command("sync")).inventory.rows.map(p=>p.available);
+  for(const text of ["Hello","1 Cơm gà và 1 trà tắc pickup","Confirm DH001-1"])await hook(event("buyer",text));
+  const after=await command("sync");
+  expect(after.orders[0]).toMatchObject({phase:"review"});
+  expect(after.inventory.rows.map(p=>p.available)).toEqual(initial);
+  expect(f.generations).toHaveLength(0);
+});
 it.each([["kg","500g"],["lít","500ml"],["m","50cm"]])("gives a unit rate for fractional %s stock without inventing an order quantity",async(unit,amount)=>{
   const name=unit==="kg"?"Xoài cát":unit==="lít"?"Sữa tươi":"Vải lanh";
   const {event,hook,bot,command,f}=await setup(true,[{name,unit,price:65000,limit:1.5}]);

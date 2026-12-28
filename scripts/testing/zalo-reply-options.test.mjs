@@ -15,6 +15,8 @@ it("keeps short questions in the customer's language even without accents",()=>{
   expect(options("Có ship không?")[0]).toContain("giao hàng");
 });
 it("does not turn a customer claim about a deposit or a quoted amount into yes or no",()=>{
+  expect(options("Đơn của tôi đã chuyển xong đúng không?")).toEqual([]);
+  expect(replyOptions({state:"open",topic:"payment",messages:[guest("Đúng không?")]})).toEqual([]);
   for(const text of ["Đã cọc rồi đúng ko?", "Cọc 50k phải không?", "Đơn này COD đúng không?", "Đã trả rồi đúng ko?", "Giá 50.000 đ đúng không?", "Deposit received, is that right?", "It was $20, is that correct?"]){
     expect(options(text)).toEqual([]);
   }

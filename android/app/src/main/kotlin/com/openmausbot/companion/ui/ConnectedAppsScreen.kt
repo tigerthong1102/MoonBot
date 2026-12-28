@@ -495,6 +495,10 @@ private fun ConnectorCardView(
                     Text(card.label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                     Text(if (statusText == null) "Composio · app.startupbot.ai" else stringResource(statusText),
                         color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                    if (web && !expanded) {
+                        Text(stringResource(R.string.mobile_device_open),
+                            color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             if (canAdd) IconButton(onClick = onAdd, modifier = Modifier.size(MIN_TOUCH_TARGET)) {
@@ -505,7 +509,10 @@ private fun ConnectorCardView(
         if (expanded) {
             Column(Modifier.fillMaxWidth().padding(bottom = CompanionSpacing.small),
                 verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
-                if (card.blurb.isNotBlank()) Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
+                // Featured descriptions are supplied in English only.
+                if (card.blurb.isNotBlank() && androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en") {
+                    Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
+                }
                 if (web && canAdd) TextButton(onClick = onAdd) { Text(stringResource(R.string.mobile_device_open)) }
                 if (known && accounts.isEmpty() && status?.connected == true) {
                     Text(stringResource(R.string.ui_account_details_are_unavailable_from_this_provider_refresh_after),

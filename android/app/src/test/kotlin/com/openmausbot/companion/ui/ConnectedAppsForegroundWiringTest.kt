@@ -454,6 +454,7 @@ class ConnectedAppsForegroundWiringTest {
         search.performTextReplacement("gmail")
         compose.onNodeWithText(activity.getString(R.string.usage_plans_account)).assertIsDisplayed()
         compose.onNodeWithText("Composio · app.startupbot.ai").assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.mobile_device_open)).assertIsDisplayed()
         compose.onNodeWithText("Gmail").assertIsDisplayed().performClick()
         compose.onNodeWithText(activity.getString(R.string.mobile_device_open)).assertIsDisplayed().performClick()
         assertSetup("connect-gmail")

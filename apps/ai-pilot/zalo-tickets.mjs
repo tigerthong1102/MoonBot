@@ -1,23 +1,60 @@
-import {englishRequest,contactDeadline} from "./zalo-shop-consent.mjs";
+import {englishRequest,contactDeadline,automaticLabel} from "./zalo-shop-consent.mjs";
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
+import {catalogPurchase} from "../../shared/zalo-orders.ts";
 import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
+export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
+
+const historicalPurchase=/\b(?:da dat|da mua|hom (?:qua|kia|truoc)|(?:don|lan|tuan|thang) truoc|don cu|yesterday|last (?:week|month)|previous order)\b/;
+
+function newOrderClause(text,products){
+  const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|(?<=\bdh\d+) (?!cho (?!minh |em |toi |them |xin ))/);
+  return clauses.some(part=>{
+    if(historicalPurchase.test(part) || /\bdh\d+\b/.test(part))return false;
+    const request=/^(?:(?:xin|cho|minh|em|toi|muon|please|i|want to|would like to|i['’]d like to) )*(?:dat|cho|mua|lay|doi sang|doi thanh|order|buy|reorder) (?:them |lai )?(.+)$/.exec(part.trim());
+    if(!request)return false;
+    const item=request[1].replace(/ (?:nhe|nha|a|please)$/,"")
+      .replace(/ (?:(?:giao|ship|deliver) )?(?:luc|at) \d{1,2}(?::\d\d|h\d{0,2}| gio| ?[ap]m)?$/,"")
+      .replace(/ deliver(?: to)? (?=\d)/," giao ");
+    return catalogPurchase(item,products,"review");
+  });
+}
 
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
-  if(/(?:^| )(khieu nai|doi tra|hoan tien|complaint|refund|return)(?: |$)/.test(value))return "support";
+  if(/(?:^| )(khieu nai|doi tra|hoan tien|huy don|cancel (?:my |the )?order|complaint|refund|return)(?: |$)/.test(value))return "support";
   const price=/\b(?:gia|price|quote|pricing|quotation)\b/.test(value);
   const booking=/\b(?:dat lich|lich hen|lich trong|hen (?:gap|tu van|vao|luc|ngay)|book|booking|appointment|schedule)\b/.test(value);
   const money=booking||/\b(?:bao gia|hoi gia|xin gia|price|quote|pricing|quotation)\b/.test(value)?value.replace(/\b(?:chua (?:thanh toan|chuyen khoan)|(?:not|haven['’]t|hasn['’]t) paid)\b/g," "):value;
-  if(/\b(?:thanh toan|chuyen khoan|cong no|payment|paid|transfer)\b/.test(money))return "payment";
+  if(/\b(?:thanh toan|chuyen khoan|ck|da chuyen|chuyen roi|da gui tien|da tra|tra roi|tra du|cong no|payment|paid|transfer|deposit)\b/.test(money) ||
+      /\bcọc\b/iu.test(text.normalize("NFC")) || /\bcoc (?:\d|don\b|dh\d|roi\b)/.test(money))return "payment";
   if(booking)return "booking";
   if(price)return "price";
   return "message";
 }
-export function isAcknowledgement(text){
-  const words=text.replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
-  return /^(?:(?:da|vang|ok|okay) )?(?:ok|okay|cam on|cam on nhieu|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|ban|anh|chi|em|ken))?(?: (?:a|nha|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
+export function afterSaleFollowUp(raw,products,activeId){
+  const text=normalizeOrderText(raw);
+  const category=topic(raw);
+  if(category!=="payment" && category!=="support")return false;
+  const refs=text.match(/\bdh\d+\b/g);
+  if(!activeId && (category==="support" || refs || historicalPurchase.test(text))){
+    if(category==="support" && !refs && !historicalPurchase.test(text) && catalogPurchase(text,products))return false;
+    return !newOrderClause(text,products);
+  }
+  if(category==="support")return false;
+  // A customer-supplied reference never identifies an order to update.
+  if(refs && activeId){
+    if(refs.length!==1 || refs[0]===activeId.toLowerCase())return false;
+    return /^(?:(?:minh|em|toi|da|i|already) )*(?:ck|chuyen khoan|chuyen|thanh toan|tra|paid|payment|transfer) (?:(?:cho|don|for|order) )*dh\d+(?: roi)?(?: a| nhe)?[.!]*$/.test(text);
+  }
+  if(activeId || /\b(?:dat(?! coc\b)|mua|tu lay|den lay|buy|pick[ -]?up|(?:huy|doi|them|bot) \d+|(?:giao|ship|deliver)(?: den| toi| to)? (?:so )?\d[\d/-]* [a-z]{2,})\b/.test(text))return false;
+  return !products.some(p=>{
+    const index=text.indexOf(normalizeOrderText(p.name));
+    if(index<=0)return false;
+    const before=text.slice(0,index).trim().split(" ");
+    return [1,2,3].some(n=>n<=before.length && quantity(before.slice(-n).join(" "),p.unit)>0);
+  });
 }
 function asksPrice(raw,text,products,unit){
   if(/\b(?:bao gia|xin gia|gia (?:bao nhieu|the nao|sao|may|ra sao|tinh|het|la)|price|quote|pricing)\b/.test(text))return true;
@@ -43,7 +80,8 @@ function asksPrice(raw,text,products,unit){
 export function fullShiftOrder(store,row,customer,raw){
   const text=normalizeOrderText(raw);
   const category=topic(text);
-  if(category==="support"||category==="payment"||category==="booking")return false;
+  if(category==="support")return catalogPurchase(text,row.data.book.shop.products);
+  if(category==="payment"||category==="booking")return false;
   const products=row.data.book.shop.products.map(p=>normalizeOrderText(p.name)).filter(Boolean);
   const named=products.some(name=>text.includes(name));
   if(category==="price"){
@@ -56,6 +94,7 @@ export function fullShiftOrder(store,row,customer,raw){
     /\b(?:lay|phan|suat|don hang|dia chi|luc|thay doi|doi sang|them|bot|instead|change|portion|address|at \d+)\b|^\d/.test(text);
 }
 export function needsOwnerReply(store,row,customer,text,active){
+  if(!active && /\b(?:doi tra|khieu nai)\b/.test(text) && catalogPurchase(text,row.data.book.shop.products))return false;
   // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
   // payment claims and safety instructions on the order for reconciliation.
   if(active){
@@ -130,6 +169,53 @@ function continuation(item,text,category,now,at){
   if(!reply.includes("?"))return reply;
 }
 
+function replyScope(question="",reply="",order){
+  const text=normalizeOrderText(question+" "+reply);
+  const orders=[...new Set(text.match(/\bdh\d+\b/g)??[])];
+  if(order && !orders.includes(order.toLowerCase()))orders.push(order.toLowerCase());
+  const financial=topic(question)==="payment" || topic(reply)==="payment" ||
+    /\b(?:hoan tien|nhan (?:duoc |du )?tien|thu tien|tra lai tien|refund(?:ed|s)?|money back|received (?:the )?money)\b/.test(text);
+  const sale=orders.length>0 || /\b(?:don|dat hang|chot|chuan bi|giao hang|ship|tu lay|order|preparing|delivering|pickup|delivery)\b/.test(text);
+  return {orders,financial,sale};
+}
+
+function previousScope(item,text){
+  const i=item.messages.findLastIndex(m=>m.from!=="customer" && (m.text===text || m.text+automaticLabel===text));
+  const question=i<0?undefined:item.messages.slice(0,i).findLast(m=>m.from==="customer");
+  return replyScope(question?.text,text,question?.order);
+}
+
+export function syncOrderTicket(store,row,order,notes,now){
+  if(!order.sender || order.contactExpired)return;
+  const item=store.inbox.find(row,order.sender);
+  if(!item)return;
+  const incoming=notes.some(n=>n.order===order.id && n.to==="inbound");
+  const changed=incoming || notes.some(n=>n.order===order.id && n.to==="customer");
+  const applies=scope=>!scope.orders.length || scope.orders.includes(order.id.toLowerCase());
+  const cancelled=store.cancelPending(row,item.id,payload=>{
+    const scope=payload.replyScope ?? previousScope(item,payload.text);
+    return applies(scope) && (scope.financial || (changed && scope.sale));
+  });
+  if(cancelled){
+    item.state="open";
+    item.updated=now;
+  }else if(!incoming){
+    const question=item.messages.findLast(m=>m.from==="customer");
+    const scope=replyScope(question?.text,item.messages.at(-1)?.text,question?.order);
+    if(!applies(scope) || (!scope.financial && !changed))return;
+  }
+  if(item.state==="closed")return;
+  for(const message of notes){
+    if(message.order===order.id && message.to==="inbound"){
+      item.messages.push({from:"customer",text:message.text,at:order.at,order:order.id});
+      item.updated=now;
+    }
+  }
+  item.messages=item.messages.slice(-24);
+  item.version++;
+  store.inbox.put(row,item);
+}
+
 export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false}={}){
   const item=store.inbox.find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[]};
   const category=overflow?"capacity":topic(text),previous=item.updated;
@@ -138,7 +224,7 @@ export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=
   item.messages.push({from:"customer",text,at:e.timestamp});
   if(automatic&&(followup||!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
     const reply=followup||acknowledgement(category,text,english);
-    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer));
+    store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,replyScope(text,reply));
     item.messages.push({from:"ken",text:reply,at:now});
   }
   item.messages=item.messages.slice(-24);
@@ -158,7 +244,8 @@ export function updateTicket(store,row,b,now){
     const text=typeof b.text==="string"?b.text.trim():"";
     if(b.consent!==true||!text||text.length>1500||item.state==="closed"||store.unsettledSend(row,item.id))throw new Fault(409,"shop_changed");
     const chat=JSON.parse(item.customer)[1];
-    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true);
+    const question=item.messages.findLast(m=>m.from==="customer");
+    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,replyScope(question?.text,text,question?.order));
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);
     item.state="waiting";

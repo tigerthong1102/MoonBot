@@ -9,7 +9,8 @@ const invalid=()=>{throw Error("invalid_request");};
 const reply=(status,data)=>Response.json(data,{status,headers:{"cache-control":"no-store"}});
 const failure=(code="check_connection")=>reply(409,{error:{code}});
 const cleanSale=o=>({id:o.id,at:o.at,revision:o.revision,phase:o.phase,pickup:o.pickup,total:o.total,fee:o.fee,
-  transfer:o.transfer,printState:o.printState,hold:!!o.hold,paid:o.paid,paymentReview:o.paymentReview,sample:o.sample});
+  ...(o.items?.some(i=>!Number.isSafeInteger(i.count)||i.count<1||i.count>5000)?{unsupportedQuantity:true}:{}),
+  hasInstruction:!!o.instruction,transfer:o.transfer,printState:o.printState,hold:!!o.hold,paid:o.paid,paymentReview:o.paymentReview,sample:o.sample});
 function shopView(s){
   return {slot:s.slot,thread:s.thread,revision:s.revision,authority:s.authority,name:s.name,printer:s.printer,
     automatic:!!s.shop?.automatic,cashier:s.cashier,orders:s.orders.filter(o=>o.transfer || o.printState ||
@@ -32,8 +33,9 @@ export function matchedPrices(shop,products){
 
 export async function businessRequest({command,fetcher,kv,key,authorize},b){
   try{
-    if(b.version!==1)return failure();
     const {action,provider,slot,thread}=b;
+    const verifiedBridge=b.version===2 && ["posStart","posClaim","posVerify","posReceipt"].includes(action);
+    if(!verifiedBridge && (b.version!==1 || action==="posVerify"))return failure();
     const valid=providers.includes(provider);
     const name=id=>"retail/v1/"+id;
     const read=id=>{
@@ -76,10 +78,15 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
     }
     if(!slot || !thread || typeof slot!=="string" || typeof thread!=="string")invalid();
     const heartbeat="counter/live/"+proof([slot,thread]);
-    if(action==="posClaim" || action==="posReceipt"){
+    function counterView(shop){
+      if(shop.printer?.enabled)shop.printer.online=(kv.get(heartbeat)??0)>=Math.max(shop.printer.at,Date.now()-75000);
+      return shopView(shop);
+    }
+    if(action==="posClaim" || action==="posReceipt" || action==="posVerify"){
       if(!b.proof)invalid();
-      const r=await rpc(action,{proof:b.proof,job:b.job,result:b.result});
-      if(action==="posClaim" && r.ok && !kv.get("retired") && (kv.get(heartbeat)??0)<Date.now()-30000)kv.put(heartbeat,Date.now());
+      const polled=Date.now();
+      const r=await rpc(action,{proof:b.proof,job:b.job,result:b.result,verifiedBridge});
+      if(action==="posClaim" && r.ok && !kv.get("retired") && (kv.get(heartbeat)??0)<polled-30000)kv.put(heartbeat,polled);
       return r;
     }
     if(action==="posStop" && b.proof)return rpc("posStop",{consent:true,proof:b.proof});
@@ -87,22 +94,22 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
     if(!raw.ok)return raw;
     const s=await raw.json();
     if(s.phase!=="active" || s.thread!==thread || s.canManage===false)return failure();
-    if(action==="details"){
-      if(s.printer?.enabled)s.printer.online=(kv.get(heartbeat)??0)>=Math.max(s.printer.at,Date.now()-75000);
-      return reply(200,shopView(s));
-    }
+    if(action==="details")return reply(200,counterView(s));
     const guard={consent:b.consent,revision:b.revision,authority:b.authority};
     if(b.revision!==s.revision || b.authority!==s.authority)return failure("refresh");
     if(["posStart","posStop","posMode","posPrint","checkHandoff","cashierInvite","cashierPair","cashierForget"].includes(action)){
       if(b.consent!==true)invalid();
-      const result=await rpc(action,{...guard,proof:b.proof,remember:b.remember,copy:b.copy,order:b.order,kind:b.kind,automatic:b.automatic,candidate:b.candidate,...(action==="posMode"?{showInZalo:b.showInZalo}:{})});
+      const result=await rpc(action,{...guard,proof:b.proof,remember:b.remember,verifiedBridge,copy:b.copy,order:b.order,kind:b.kind,automatic:b.automatic,candidate:b.candidate,...(action==="posMode"?{showInZalo:b.showInZalo}:{})});
       if(!result.ok)return result;
       const next=await result.json();
-      return reply(200,{...shopView(next),code:next.code});
+      if(action==="posStart")kv.delete(heartbeat);
+      return reply(200,{...counterView(next),code:next.code});
     }
     if(!valid || !["preview","transfer","prices","applyPrices"].includes(action))invalid();
     const link=read(provider);
     if(!link||link.id!==b.link)return failure("refresh");
+    const order=s.orders.find(o=>o.id===b.order);
+    if((action==="preview" || action==="transfer") && order?.instruction)return failure("check_notes");
     const {catalog,submit}=await retailApi(link,fetcher);
     if(!await authorize() || read(provider)?.id!==link.id)return failure("refresh");
     if(action==="prices"||action==="applyPrices"){
@@ -113,7 +120,6 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
       const saved=await rpc("importCatalog",{products:next,pricesOnly:true,...guard});
       return saved.ok?reply(200,{ok:true}):saved;
     }
-    const order=s.orders.find(o=>o.id===b.order);
     if(!order)invalid();
     const plan=salePlan(provider,catalog,b.branch,order);
     const token=proof([thread,s.revision,order.id,link.id,plan]);
@@ -124,13 +130,36 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
       destination:{store:link.store,branch:b.branch,name:plan.branch}});
     if(!claim.ok)return claim;
     const saved=await claim.json();
-    if(!saved.id || saved.total!==plan.total || saved.order!==order.id || read(provider)?.id!==link.id)return failure("check_destination");
-    const result=await submit(plan);
+    if(!saved.id)return failure("check_destination");
+    let current=false;
+    try{
+      // The customer can edit or cancel while the counter is connecting.
+      if(saved.total===plan.total && saved.order===order.id && await authorize() && read(provider)?.id===link.id){
+        const verified=await rpc("saleVerify",{...ref,id:saved.id,authority:s.authority,total:order.total,orderRevision:order.revision,orderAt:order.at});
+        const check=verified.ok && await verified.json();
+        if(check.verified===true && Number.isSafeInteger(check.revision)){
+          // A cancellation can arrive while the verification response is in flight.
+          const status=await rpc("sync",{revision:check.revision});
+          const live=status.ok && await status.json();
+          const latest=live.orders?.find(o=>o.id===order.id);
+          const sameOrder=live.phase==="active" && live.thread===thread && live.authority===s.authority &&
+            live.canManage!==false && latest?.transfer?.state==="claimed" && latest.transfer.provider===provider &&
+            latest.revision===order.revision && latest.at===order.at && latest.total===order.total &&
+            latest.phase==="kitchen" && !latest.hold && !latest.paymentReview && !latest.paid && !latest.settled;
+          current=(live.unchanged===true || sameOrder) && read(provider)?.id===link.id;
+        }
+      }
+    }
+    catch{ /* A revoked link must never reach the provider. */ }
+    const result=current?await submit(plan):{result:"skipped"};
     const receipt=await rpc("saleReceipt",{...ref,id:saved.id,...result});
     if(!receipt.ok)return failure("check_destination");
-    if((await receipt.json()).result==="unknown")return reply(200,{result:"unknown"});
+    const ack=await receipt.json();
+    if(ack.recorded!==true || result.result==="skipped")return failure("check_destination");
+    if(ack.result==="unknown")return reply(200,{result:"unknown"});
+    if(ack.result==="changed")return reply(200,{result:"changed",remote:result.remote});
     return reply(200,result);
   }catch(e){
-    return failure(["check_item","check_order"].includes(e.message)?e.message:"check_connection");
+    return failure(["check_item","check_order","check_notes"].includes(e.message)?e.message:"check_connection");
   }
 }

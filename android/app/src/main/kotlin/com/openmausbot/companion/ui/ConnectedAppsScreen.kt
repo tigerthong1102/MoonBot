@@ -2,8 +2,11 @@
 package com.openmausbot.companion.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -112,7 +115,6 @@ private fun ScopedConnectDirectory(
     var aliasTarget by remember { mutableStateOf<ConnectorCard?>(null) }
     var alias by remember { mutableStateOf("") }
     var removal by remember { mutableStateOf<ConnectorRemoval?>(null) }
-    var selected by remember { mutableStateOf<ConnectorCard?>(null) }
     var revision by remember { mutableLongStateOf(0L) }
     var reading by remember { mutableStateOf<Job?>(null) }
     var launching by remember { mutableStateOf<Job?>(null) }
@@ -220,7 +222,6 @@ private fun ScopedConnectDirectory(
             inventory = ConnectedAppsInventory()
             refreshing = false
             authorizing = pendingRemoval?.let { it.accepted == null } == true
-            selected = null
             removal = null
             aliasTarget = null
             alias = ""
@@ -233,7 +234,10 @@ private fun ScopedConnectDirectory(
     val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
     var showZalo by remember { mutableStateOf(false) }
     if (showZalo) ZaloSheet(session, apiEpoch?.takeIf { mobile }, vi) { showZalo = false }
-    val shops = remember(query, vi) { shopShortcuts(query, vi) }
+    val startWithZalo = mobile && onSettings != null && query.isBlank()
+    val (zaloEntry, shops) = remember(query, vi, startWithZalo) {
+        shopShortcuts(query, vi).partition { startWithZalo && it.first == "zalo" }
+    }
     val groups = remember(catalog, featured, query, labels, shops) {
         val exactShop = shops.any { it.first.equals(query.trim(), ignoreCase = true) }
         MobileConnectorDirectory.grouped(catalog?.cards ?: featured, featured, query, labels, exactShop)
@@ -250,7 +254,7 @@ private fun ScopedConnectDirectory(
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val list = rememberLazyListState()
-    val canPair = mobile && bound == null
+    val webDirectory = mobile && bound == null && catalog == null
     val canReload = !mobile && !authorizing && !refreshing
     fun reload() {
         if (!canReload) return
@@ -305,11 +309,17 @@ private fun ScopedConnectDirectory(
                         CredentialStoreWarning(hasLastKnownInventory = inventory.statuses != null)
                     }
                 }
+                if (zaloEntry.isNotEmpty()) {
+                    val intro = if (vi) "Nhận tin nhắn, quản lý khách và đơn hàng." else "Manage messages, customers and orders."
+                    shopRows(zaloEntry, intro) { showZalo = true }
+                }
                 if (shopsFirst) shopRows(shops) { showZalo = true }
                 item(key = "notice") {
                     if (inventory.credentialStoreUnreadable || ((api != null || shops.isNotEmpty()) && groups.isEmpty())) return@item
                     when {
-                        canPair -> Text(stringResource(R.string.mobile_connect_computer_only), color = secondaryTint)
+                        webDirectory -> if (groups.isNotEmpty()) {
+                            Text(stringResource(R.string.usage_plans_account), color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                        }
                         refreshing -> Text(stringResource(R.string.ui_refreshing), color = secondaryTint)
                         ConnectedAppsPolicy.showSetupNotice(catalog, false) -> {
                             Text(stringResource(R.string.ui_connected_apps_need_setup), fontWeight = FontWeight.SemiBold)
@@ -338,9 +348,10 @@ private fun ScopedConnectDirectory(
                     items(cards, key = { "app-${it.slug}" }) { card ->
                         val status = if (known) inventory.statuses?.get(card.slug) else null
                         val additional = !status?.accounts.isNullOrEmpty()
+                        val webUrl = if (webDirectory) MobileConnectorDirectory.featuredUrl(card, featured) else null
                         ConnectorCardView(
-                            card, status, known, canPair, expanded == card.slug,
-                            canAdd = !authorizing && (canPair || mayAuthorize(card, additional, revision)),
+                            card, status, known, webUrl != null, expanded == card.slug,
+                            canAdd = !authorizing && (webUrl != null || mayAuthorize(card, additional, revision)),
                             onToggle = { expanded = if (expanded == card.slug) null else card.slug },
                             canDisconnect = { account ->
                                 !authorizing && !failed && ConnectedAppsPolicy.canDisconnect(card, account, inventory, catalog, refreshing)
@@ -351,7 +362,7 @@ private fun ScopedConnectDirectory(
                             },
                             onAdd = {
                                 when {
-                                    canPair -> selected = card
+                                    webUrl != null -> openCatalogTab(context, webUrl)
                                     additional -> { alias = ""; aliasTarget = card }
                                     else -> authorize(card, ConnectedAppsRules.firstAccountAlias)
                                 }
@@ -383,27 +394,6 @@ private fun ScopedConnectDirectory(
                 TextButton(onClick = { disconnect(intent) }) { Text(stringResource(R.string.ui_remove_165)) }
             },
             dismissButton = { TextButton(onClick = { removal = null }) { Text(stringResource(R.string.ui_cancel)) } },
-        )
-    }
-
-    selected?.takeIf { canPair }?.let { card ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(card.label) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
-                    Text(stringResource(R.string.mobile_connect_connect_to_your_computer))
-                    if (onSettings != null) TextButton(onClick = { selected = null; onSettings() }) {
-                        Text(stringResource(R.string.ui_choose_a_computer))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { selected = null; session.beginPairing() }) {
-                    Text(stringResource(R.string.ui_connect_a_computer))
-                }
-            },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 
@@ -465,7 +455,7 @@ private fun ConnectorCardView(
     card: ConnectorCard,
     status: ConnectorStatus?,
     known: Boolean,
-    canPair: Boolean,
+    web: Boolean,
     expanded: Boolean,
     canAdd: Boolean,
     canDisconnect: (ConnectorAccount) -> Boolean,
@@ -475,7 +465,7 @@ private fun ConnectorCardView(
 ) {
     val accounts = status?.accounts.orEmpty()
     val statusText = when {
-        canPair -> R.string.mobile_connect_needs_pairing
+        web -> null
         !known -> R.string.ui_connection_unknown
         status?.connected == true -> R.string.ui_connected
         status?.pending == true -> R.string.ui_connecting
@@ -503,7 +493,12 @@ private fun ConnectorCardView(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(card.label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(statusText), color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                    Text(if (statusText == null) "Composio · app.startupbot.ai" else stringResource(statusText),
+                        color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                    if (web && !expanded) {
+                        Text(stringResource(R.string.mobile_device_open),
+                            color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             if (canAdd) IconButton(onClick = onAdd, modifier = Modifier.size(MIN_TOUCH_TARGET)) {
@@ -514,7 +509,11 @@ private fun ConnectorCardView(
         if (expanded) {
             Column(Modifier.fillMaxWidth().padding(bottom = CompanionSpacing.small),
                 verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
-                if (card.blurb.isNotBlank()) Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
+                // Featured descriptions are supplied in English only.
+                if (card.blurb.isNotBlank() && androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "en") {
+                    Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
+                }
+                if (web && canAdd) TextButton(onClick = onAdd) { Text(stringResource(R.string.mobile_device_open)) }
                 if (known && accounts.isEmpty() && status?.connected == true) {
                     Text(stringResource(R.string.ui_account_details_are_unavailable_from_this_provider_refresh_after),
                         color = secondaryTint, fontSize = CompanionType.detail)
@@ -643,19 +642,32 @@ internal fun shopShortcuts(query: String, vi: Boolean): List<Pair<String, String
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: List<Pair<String, String>>, openZalo: () -> Unit) {
+private fun openCatalogTab(context: Context, url: String) {
+    fun unavailable() {
+        Toast.makeText(context, context.getString(R.string.ui_something_went_wrong) + " · app.startupbot.ai", Toast.LENGTH_LONG).show()
+    }
+    try {
+        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
+    } catch (_: ActivityNotFoundException) {
+        unavailable()
+    } catch (_: SecurityException) {
+        unavailable()
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(
+    services: List<Pair<String, String>>, zaloIntro: String? = null, openZalo: () -> Unit,
+) {
     items(services, key = { "shop-open-${it.first}" }) { (id, label) ->
         val context = LocalContext.current
+        val webUrl = MobileConnectorDirectory.counterUrl(id)
+        if (webUrl == null && id != "zalo") return@items
+        val connect = stringResource(R.string.ui_connect, label)
+        val subtitle = if (webUrl != null) stringResource(R.string.mobile_device_open) else zaloIntro
         Row(
             Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).testTag("shop-open-$id")
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_connect, label)) {
-                    if (id == "zalo") return@clickable openZalo()
-                    val uri = Uri.parse("https://app.startupbot.ai/#counter-$id")
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    } catch (_: ActivityNotFoundException) {
-                        android.widget.Toast.makeText(context, "app.startupbot.ai", android.widget.Toast.LENGTH_LONG).show()
-                    }
+                .clickable(role = Role.Button, onClickLabel = connect) {
+                    if (webUrl == null) openZalo() else openCatalogTab(context, webUrl)
                 },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
@@ -673,7 +685,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: Li
                 }
                 Image(painterResource(mark), null, modifier = Modifier.size(28.dp))
             }
-            Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(if (zaloIntro != null) connect else label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                if (subtitle != null) Text(subtitle, color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+            }
             Box(Modifier.size(MIN_TOUCH_TARGET), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Add, null)
             }

@@ -80,7 +80,7 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   expect(host.textContent).not.toContain("masked email");
 });
 
-async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string) {
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in") {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const paths: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
@@ -103,7 +103,7 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   });
   setLocale("en");
   enterGuestMode();
-  history.replaceState(null, "", "/sign-in");
+  history.replaceState(null, "", path);
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   await act(async () => root.render(createElement(GuestChat)));
@@ -121,6 +121,45 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   const signIn = () => act(async () => { host.querySelector("form")!.requestSubmit(); });
   return { host, signIn, paths };
 }
+
+it("keeps only the chosen app through verified email sign-in", async () => {
+  const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+  const {host, signIn, paths} = await startSignIn(() => Response.json({...session,email:address}), false,
+    {ok:true,sessionId:session.id}, false, session.id, "/#connect-googlesheets");
+  expect(host.querySelector("dialog")?.textContent).toContain("Google Sheets");
+  expect(host.querySelector("dialog [data-provider-grid]")).toBeNull();
+  await signIn();
+  expect(paths).toEqual([start,approve,poll,probe]);
+  expect(reload).toHaveBeenCalledOnce();
+  expect(location.hash).toBe("#connect-googlesheets");
+});
+
+it("continues to the selected web app after adding the required AI and clears the link on cancel", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+  const calls:string[] = [];
+  vi.stubGlobal("fetch", async (url:string) => {
+    calls.push(url);
+    return Response.json({connected:true,id:session.id});
+  });
+  setLocale("en");
+  history.replaceState(null, "", "/#connect-gmail");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, {account:{id:session.id,email:address}})));
+  expect(host.querySelector("dialog")?.textContent).toContain("Connect Gmail");
+  expect(host.querySelector("dialog input[type=email]")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('dialog button[data-provider="openai"]')!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("dialog button[data-api-choice]")!.click());
+  host.querySelector<HTMLInputElement>("dialog input[name=apiKey]")!.value = "fixture";
+  await act(async () => host.querySelector<HTMLFormElement>("dialog form")!.requestSubmit());
+  expect(calls).toContain("/api/web/provider");
+  expect(calls.some(path=>path.startsWith("/api/connectors"))).toBe(false);
+  expect(reload).toHaveBeenCalledOnce();
+  expect(location.hash).toBe("#connect-gmail");
+  act(() => host.querySelector<HTMLButtonElement>('dialog button[aria-label]')!.click());
+  expect(location.hash).toBe("");
+});
 
 it.each([session.id, "another-session"])("reconciles an unreadable successful poll with only its own grant (%s)", async id => {
   const {signIn, paths} = await startSignIn(() => Response.json({...session, id, email: address}),

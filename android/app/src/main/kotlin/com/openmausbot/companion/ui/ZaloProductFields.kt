@@ -18,8 +18,8 @@ internal data class ZaloItemDraft(
 internal fun ZaloProductFields(vi: Boolean, item: ZaloItemDraft, enabled: Boolean,
                                update: (ZaloItemDraft) -> Unit, save: (ZaloRequest.Add) -> Unit) {
     fun tr(local: String, en: String) = if (vi) local else en
-    val units = listOf("", "cái", "suất", "phần", "hộp", "kg", "lít", "m", "ly", "chai", "bộ", "gói", "cuốn", "quyển", "lần", "túi", "vé")
-    val names = listOf("Default", "Item", "Portion", "Serving", "Box", "kg", "Liter", "m", "Glass", "Bottle", "Set", "Pack", "Roll", "Book", "Session", "Bag", "Ticket")
+    val units = listOf("", "cái", "suất", "phần", "hộp", "kg", "lít", "m", "ly", "chai", "bộ", "gói", "cuốn", "quyển", "lần", "túi", "vé", "cành", "bó")
+    val names = listOf("Default", "Item", "Portion", "Serving", "Box", "kg", "Liter", "m", "Glass", "Bottle", "Set", "Pack", "Roll", "Book", "Session", "Bag", "Ticket", "Stem", "Bunch")
     fun unit(i: Int) = if (!vi) names[i] else units[i].ifEmpty { "Mặc định" }
     var expanded by remember { mutableStateOf(false) }
     val price = item.price.toLongOrNull() ?: 0

@@ -23,14 +23,33 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.ZaloConnection
 import com.openmausbot.companion.core.ZaloRequest
+import java.security.MessageDigest
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+private val shopWhitespace = Regex("[\\p{Z}\\p{Cc}\\p{Cf}]+")
+
+internal fun ZaloConnection.shopLabel(shop: ZaloShopSummary): String {
+    fun title(name: String?): String {
+        val clean = shopWhitespace.replace(name.orEmpty(), " ").trim()
+        return Normalizer.normalize(clean, Normalizer.Form.NFC)
+    }
+    val name = title(shop.name)
+    val fallback = name.all { it in '0'..'9' }
+    val label = if (fallback) "Zalo" else name
+    val thread = shop.thread?.takeIf { it.isNotBlank() } ?: return label
+    if (!fallback && accounts.none { it.thread != thread && title(it.name).equals(name, ignoreCase = true) }) return label
+    val code = MessageDigest.getInstance("SHA-256").digest(thread.toByteArray(Charsets.UTF_8))
+        .take(5).joinToString("") { "%02X".format(Locale.ROOT, it) }
+    return "$label · $code"
+}
 
 @Composable
 internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () -> Unit) {
@@ -40,6 +59,7 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> Unit) {
+    val links = LocalZaloLinks.current
     fun tr(local: String, en: String) = if (vi) local else en
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf("") }
@@ -88,6 +108,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
         val match = refreshed.accounts.firstOrNull {
             it.slot == active.slot && it.thread == active.thread && it.phase == "active"
         } ?: return
+        if (session.clientEpoch.value != current || !kotlin.coroutines.coroutineContext.isActive) return
+        refreshed.binding?.let { links?.trySend(it) }
         owner = refreshed
         adding = false
         result = null
@@ -141,8 +163,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                 }
                 busy -> CircularProgressIndicator()
                 reply?.phase == "candidate" && user != null -> {
-                    Text((reply.name ?: "Zalo") + " · " + reply.accountId, style = MaterialTheme.typography.titleMedium)
-                    Text(user.account.orEmpty())
+                    Text(reply.name ?: "Zalo", style = MaterialTheme.typography.titleMedium)
+                    user.account?.takeIf { it.isNotBlank() }?.let { Text("StartupBot · " + it, style = MaterialTheme.typography.bodyMedium) }
                     Text(tr("Ken nhận tin khi khách đồng ý và tự nhận đơn sau khi bạn lưu bảng giá.",
                         "Ken responds with customer consent and automates orders after you save prices."))
                     Text(if (reply.providerPlan == true) tr("Dùng gói Zalo của bạn. Zalo có thể tính phí. StartupBot không tự mua thêm lượt.",
@@ -150,8 +172,12 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                     else tr("Giới hạn " + reply.limit + " tin trong 24 giờ, dùng hạn mức của bot.",
                         "Up to " + reply.limit + " messages per 24 hours, using your bot’s allowance."))
                     var expanded by remember { mutableStateOf(false) }
-                    TextButton(onClick = { expanded = !expanded }) { Text(tr("Điều khoản và quyền riêng tư", "Terms and privacy")) }
-                    if (expanded) Text(reply.terms.joinToString("\n\n"))
+                    TextButton(onClick = { expanded = !expanded }) { Text(tr("Chi tiết và điều khoản", "Details and terms")) }
+                    if (expanded) {
+                        Text(tr("ID Bot trên Zalo", "Zalo bot ID") + " · " + reply.accountId)
+                        Text(tr("Điều khoản và quyền riêng tư", "Terms and privacy"))
+                        Text(reply.terms.joinToString("\n\n"))
+                    }
                     Button(onClick = { approve(user, reply) }, modifier = Modifier.fillMaxWidth()) {
                         Text(tr("Đồng ý kết nối", "Agree and connect"))
                     }
@@ -175,7 +201,7 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                             enabled = item.thread != null && item.phase in listOf("active", "paused", "repair"),
                             modifier = Modifier.testTag("zalo-dashboard-" + item.slot),
                         ) {
-                            Text((item.name ?: "Zalo") + " · " + if (item.phase == "active") tr("Đã kết nối", "Connected")
+                            Text(user.shopLabel(item) + " · " + if (item.phase == "active") tr("Đã kết nối", "Connected")
                                 else tr("Cần kiểm tra", "Check connection"))
                         }
                     }
@@ -196,8 +222,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                                             issue = null
                                         }
                                     },
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.52f else 0.3f)),
-                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge, fontSize = 15.sp) },
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.15f else 0.07f)),
+                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge) },
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("zalo-method-$i"),
                                 )
                             }

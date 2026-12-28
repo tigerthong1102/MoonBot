@@ -66,6 +66,17 @@ export function createShop(options) {
   // A background refresh needs only the owner's revisions and ledger cursor.
   // The cached key never contains messages or money. Expiry must force a fresh view.
   const now=options.clock??Date.now;
+  const nameKey=name=>(name??"").normalize("NFC").replace(/[\p{Z}\p{Cc}\p{Cf}]+/gu," ").trim().toLowerCase();
+  const paperCode=thread=>digest(thread).slice(0,10).toUpperCase();
+  function identify(owner,view){
+    if(!view?.thread || typeof view.name!=="string")return view;
+    const key=nameKey(view.name);
+    if(/^\d*$/.test(key) || db.prepare(
+      "SELECT t.title FROM zalo_shops s JOIN mobile_threads t ON t.owner=s.owner AND t.id=s.thread WHERE s.owner=? AND s.thread<>?"
+    ).all(owner,view.thread).some(row=>nameKey(row.title.replace(/^Zalo · /,""))===key))
+      return {...view,shopCode:paperCode(view.thread)};
+    return view;
+  }
   let lastOverview;
   function overview(owner,known) {
     const rows=picker?linked(owner):[];
@@ -92,6 +103,14 @@ export function createShop(options) {
       return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,...(row.data.printer?.until>now()?{printing:true}:{}),thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
+    const names=new Set(),duplicates=new Set();
+    for(const account of accounts){
+      const name=nameKey(account.name);
+      if(names.has(name))duplicates.add(name);
+      names.add(name);
+    }
+    for(const account of accounts)if(account.thread && (/^\d*$/.test(nameKey(account.name)) || duplicates.has(nameKey(account.name))))
+      account.shopCode=paperCode(account.thread);
     if(picker)lastOverview={snapshot,expires};
     return {phase:"overview",totals,accounts,...(picker?{addSlot:vacant(rows),snapshot}:{})};
   }
@@ -227,7 +246,7 @@ export function createShop(options) {
       }
       const channel=channels.get(slot);
       if (!channel?.enabled(owner)) deny();
-      if (b.action==="audit") return audit(owner,channel.current(owner),b);
+      if (b.action==="audit") return identify(owner,audit(owner,channel.current(owner),b));
       const result=await channel.execute(owner,session,b,authorize);
       if(picker && b.action==="begin" && result.state==="webhook-managed" && typeof b.token==="string"){
         const id=b.token.split(":",1)[0];
@@ -236,11 +255,11 @@ export function createShop(options) {
         if(linkedShop?.enabled(owner) && linkedShop.matchesLinkedToken(owner,b.token)){
           authorize();
           const prior=await linkedShop.execute(owner,session,{action:"sync",slot:mine.slot,thread:mine.thread},authorize);
-          return {...prior,addSlot:vacant(linked(owner))};
+          return identify(owner,{...prior,addSlot:vacant(linked(owner))});
         }
       }
       if(picker && result.phase==="active" && !result.unchanged)result.addSlot=vacant(linked(owner));
-      return result;
+      return identify(owner,result);
     },
     webhook(req,path,json) {
       const endpoint=/^\/hooks\/zalo-shop\/([\w-]{32})$/.exec(path)?.[1];

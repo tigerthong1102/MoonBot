@@ -10,6 +10,7 @@ function status(o,job){
   if(!job)return;
   if(job.state==="queued" && o.phase==="cancelled")return job.copy?"changed":"skipped";
   if(o.pos===job && job.state==="checked" && job.reviewed!==paperVersion(o))return "changed";
+  if(job.state==="submitted" && (o.hold || o.paymentReview))return "changed";
   if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
   return job.state;
 }
@@ -43,7 +44,7 @@ export function manualPrint(data,id,now,copy=false){
   o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",reviewed:paperVersion(o),...(copy?{copy:true}:{})};
   return true;
 }
-const automaticSlip=job=>job.automatic===true || (job.automatic===undefined && !job.reviewed && !job.copy);
+const legacySlip=job=>job.automatic===undefined && !job.reviewed && !job.copy;
 export function station(data,cmd,now,thread){
   const p=data.printer;
   if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now,cmd.copy===true)};
@@ -55,7 +56,7 @@ export function station(data,cmd,now,thread){
     const skipped=[];
     if(!cmd.automatic){
       for(const o of data.book.orders){
-        if(o.pos?.station===p.id && o.pos.state==="queued" && automaticSlip(o.pos)){
+        if(o.pos?.station===p.id && o.pos.state==="queued" && legacySlip(o.pos)){
           o.pos.state="skipped";
           skipped.push(o);
         }
@@ -77,27 +78,41 @@ export function station(data,cmd,now,thread){
   if(cmd.action==="posStart"){
     if(cmd.consent!==true || (p && p.until>now))return;
     const remembered=cmd.remember===true;
-    data.printer={id:randomUUID(),at:now,remembered,until:now+(remembered?30*86400000:12*3600000),automatic:cmd.automatic!==false,proof:hash(cmd.proof)};
+    const provisional=cmd.verifiedBridge===true;
+    data.printer={id:randomUUID(),at:now,remembered,provisional,verifiedBridge:provisional,until:now+(provisional?120000:remembered?30*86400000:12*3600000),automatic:cmd.automatic!==false,proof:hash(cmd.proof)};
     return {changed:true};
   }
   if(!p || p.proof!==hash(cmd.proof) || p.until<=now)return;
   const orders=data.book.orders;
+  if(cmd.action==="posVerify"){
+    const item=orders.find(o=>o.pos?.station===p.id && o.pos.id===cmd.job && o.pos.state==="claimed");
+    if(!item || !ready(item) || item.pos.verified || item.pos.paper!==paperVersion(item) ||
+      now-item.pos.at>=120000 || now-item.pos.queued>900000)return {changed:false,verified:false};
+    item.pos.verified=true;
+    return {changed:true,verified:item.pos.id};
+  }
   if(cmd.action==="posReceipt"){
     const job=orders.find(o=>o.pos?.station===p.id && o.pos.id===cmd.job && o.pos.state==="claimed");
     if(!job || !["submitted","unknown"].includes(cmd.result))return;
-    job.pos.state=cmd.result;
+    if(cmd.result==="submitted" && job.pos.requiresVerification && !job.pos.verified)return;
+    // A verified slip can still become stale while the OS is spooling it.
+    const stale=cmd.result==="submitted" && (!ready(job) || (job.pos.paper && job.pos.paper!==paperVersion(job)));
+    job.pos.state=stale?"changed":cmd.result;
     p.last={state:job.pos.state,order:job.id,at:now};
     return {changed:true};
   }
-  if(cmd.action!=="posClaim")return;
+  if(cmd.action!=="posClaim" || (p.verifiedBridge && !cmd.verifiedBridge))return;
   // Refresh only while the original authenticated station still polls.
-  const renewed=p.remembered && p.until-now<23*86400000;
-  if(renewed)p.until=now+30*86400000;
+  const renewed=p.provisional || (p.remembered && p.until-now<23*86400000);
+  if(renewed){
+    p.until=p.remembered?now+30*86400000:p.at+12*3600000;
+    delete p.provisional;
+  }
   const queued=orders.filter(o=>o.pos?.station===p.id && o.pos.state==="queued" && ready(o));
   const skipped=[];
   let o;
   for(const item of queued){
-    if(p.automatic===false && automaticSlip(item.pos)){
+    if(p.automatic===false && legacySlip(item.pos)){
       item.pos.state="skipped";
       skipped.push(item);
     }else if(now-item.pos.queued>900000 || ((item.pos.copy || item.pos.reviewed) && item.pos.reviewed!==paperVersion(item))){
@@ -107,7 +122,8 @@ export function station(data,cmd,now,thread){
     }else if(!o || item.pos.queued<o.pos.queued)o=item;
   }
   if(!o)return {changed:!!renewed || skipped.length>0,skipped};
-  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);
+  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);o.pos.paper=paperVersion(o);
+  if(cmd.verifiedBridge)o.pos.requiresVerification=true;
   p.last={state:"claimed",order:o.id,at:now};
   const label=String(data.name??"").replace(/[\p{Cc}\p{Cf}]/gu," ").trim().slice(0,48);
   const shop=thread?[label,hash(thread).slice(0,10).toUpperCase()].filter(Boolean).join(" · "):label;
@@ -125,6 +141,11 @@ const retailers=new Set(["kiotviet","sapo"]);
 export function orderTransfer(data,cmd,now,hasReceipt){
   const o=data.book.orders.find(order=>order.id===cmd.order);
   if(!o || !retailers.has(cmd.provider))return;
+  if(cmd.action==="saleVerify"){
+    return {verified:o.sale?.state==="claimed" && o.sale.id===cmd.id && o.sale.provider===cmd.provider &&
+      ready(o) && o.phase==="kitchen" && !!o.pickup && !o.fee && !o.paid && !o.settled && !o.instruction &&
+      o.revision===cmd.orderRevision && o.at===cmd.orderAt && o.total===cmd.total && snapshot(o)===o.sale.snapshot};
+  }
   if(cmd.action==="saleClaim"){
     if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid || o.settled || o.instruction ||
       o.revision!==cmd.orderRevision || o.at!==cmd.orderAt || cmd.total!==o.total)return;
@@ -136,7 +157,12 @@ export function orderTransfer(data,cmd,now,hasReceipt){
     return {id,...sale(o)};
   }
   if(cmd.action!=="saleReceipt" || o.sale?.state!=="claimed" || o.sale.id!==cmd.id ||
-    o.sale.provider!==cmd.provider || !["submitted","unknown"].includes(cmd.result))return;
+    o.sale.provider!==cmd.provider || !["submitted","unknown","skipped"].includes(cmd.result))return;
+  if(cmd.result==="skipped"){
+    if(cmd.remote!==undefined)return;
+    o.sale.state="skipped";
+    return {recorded:true,released:true};
+  }
   if(cmd.result==="submitted"){
     if(typeof cmd.remote!=="string" || !/^[1-9]\d{0,18}$/.test(cmd.remote))return;
     if(hasReceipt?.(cmd.provider,o.sale.destination.store,cmd.remote) || data.book.orders.some(other=>other!==o && other.sale?.provider===cmd.provider &&
@@ -145,6 +171,10 @@ export function orderTransfer(data,cmd,now,hasReceipt){
       return {recorded:true,result:"unknown"};
     }
     o.sale.remote=cmd.remote;
+    if(!ready(o) || o.paid || o.settled || snapshot(o)!==o.sale.snapshot){
+      o.sale.state="changed";
+      return {recorded:true,result:"changed"};
+    }
   }
   o.sale.state=cmd.result;
   return {recorded:true};

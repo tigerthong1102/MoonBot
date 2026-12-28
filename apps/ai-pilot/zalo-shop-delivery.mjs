@@ -109,7 +109,11 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     const held=store.view(row).held;
     if (!held || body.id!==held.id) throw new Fault(409,"shop_changed");
     db.prepare("UPDATE zalo_shop_outbox SET status=? WHERE endpoint=? AND id=? AND status='unknown'").run(body.verdict==="received"?"resolved":"cancelled",row.endpoint,held.id);
-    if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) store.cancelPending(row,held.orderId);
+    if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) {
+      const order=/^(?:status-)?(DH\d{3,12})$/.exec(held.orderId)?.[1];
+      store.cancelPending(row,order ?? held.orderId);
+      if(order)store.cancelPending(row,"status-"+order);
+    }
     store.publish(row,held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":"Chủ đã hủy các tin còn chờ của đơn này.");
     store.save(row);
   }

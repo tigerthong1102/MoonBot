@@ -13,8 +13,8 @@ struct ZaloProductFields: View {
     let vi: Bool
     let save: (ZaloConnection.Change) -> Void
 
-    private let units = ["", "cái", "suất", "phần", "hộp", "kg", "lít", "m", "ly", "chai", "bộ", "gói", "cuốn", "quyển", "lần", "túi", "vé"]
-    private let titles = ["Default", "Item", "Portion", "Serving", "Box", "kg", "Liter", "m", "Glass", "Bottle", "Set", "Pack", "Roll", "Book", "Session", "Bag", "Ticket"]
+    private let units = ["", "cái", "suất", "phần", "hộp", "kg", "lít", "m", "ly", "chai", "bộ", "gói", "cuốn", "quyển", "lần", "túi", "vé", "cành", "bó"]
+    private let titles = ["Default", "Item", "Portion", "Serving", "Box", "kg", "Liter", "m", "Glass", "Bottle", "Set", "Pack", "Roll", "Book", "Session", "Bag", "Ticket", "Stem", "Bunch"]
     private var product: ZaloConnection.Change? {
         let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
         let quantity = item.stock.replacingOccurrences(of: ",", with: ".")

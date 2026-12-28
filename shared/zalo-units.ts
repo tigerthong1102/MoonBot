@@ -3,7 +3,19 @@ const aliases:Record<string,Record<string,number>>={
   "lít":{lit:1000,l:1000,ml:1},
   m:{m:1000,met:1000,cm:10},
 };
-const counts=["áo","bộ","bó","bịch","cái","cây","chai","chiếc","chậu","cốc","cuốn","đôi","gói","hộp","hũ","kg","lần","lọ","lốc","ly","lít","m","ổ","phần","quyển","sợi","suất","tem","thùng","túi","tấm","tờ","vé"];
+const unitNames:Record<string,string>={
+  áo:"shirt",bộ:"set",bó:"bunch",bịch:"pouch",cái:"item",cành:"stem",cây:"stick",chai:"bottle",chiếc:"piece",
+  chậu:"pot",cốc:"cup",cuốn:"roll",đôi:"pair",gói:"pack",hộp:"box",hũ:"jar",kg:"kg",lần:"session",
+  lọ:"vial",lốc:"multipack",ly:"glass",lít:"liter",m:"m",ổ:"loaf",phần:"serving",quyển:"book",sợi:"strand",
+  suất:"portion",tem:"stamp",thùng:"carton",túi:"bag",tấm:"panel",tờ:"sheet",vé:"ticket",
+};
+const counts=Object.keys(unitNames);
+export function englishUnit(unit:string,count=1){
+  if(!Object.hasOwn(unitNames,unit))return unit;
+  const word=unitNames[unit];
+  if(count===1 || unit==="kg" || unit==="m")return word;
+  return word==="loaf"?"loaves":word+(/(?:ch|ss|x)$/.test(word)?"es":"s");
+}
 const digits=["khong","mot","hai","ba","bon","nam","sau","bay","tam","chin","muoi"];
 export const validUnit=(unit?:string)=>unit===undefined || counts.includes(unit);
 export const normalizeOrderText=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").replace(/\s+/g," ").trim();

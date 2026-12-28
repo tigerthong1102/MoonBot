@@ -253,7 +253,7 @@ it("prints confirmed Zalo orders on the paired POS after the setup window closes
   expect(fixture.f.generations).toHaveLength(0);
 },20000);
 it("keeps operator actions out of device sharing roles",()=>{
-  for(const action of ["posClaim","posReceipt","posStart","posStop","saleClaim","saleReceipt","checkHandoff"]){
+  for(const action of ["posClaim","posVerify","posReceipt","posStart","posStop","saleClaim","saleReceipt","checkHandoff"]){
     for(const role of ["web","iphone","desktop",undefined])expect(allowedAction(role,action)).toBe(false);
     expect(allowedAction("admin",action)).toBe(true);
   }
@@ -293,13 +293,13 @@ it("sends a Vietnamese or English slip to the chosen installed printer only",asy
   }
   expect(await spool(Window,bill,"gone",80,"en",()=>true)).toBe(false);
   expect(await spool(Window,bill,"POS1",80,"en",()=>false)).toBe(false);
-  expect(await spool(Window,bill,"POS1",58,"vi",()=>true)).toBe(true);
+  expect(await spool(Window,bill,"POS1",58,"vi",()=>true,async()=>true)).toBe(true);
   expect(print).toHaveBeenCalledTimes(1);
   expect(print.mock.calls[0][0]).toMatchObject({silent:true,copies:1,deviceName:"POS1"});
   expect(destroy).toHaveBeenCalledTimes(3);
 });
 const product={id:12,code:"CG",name:"Cơm gà",unit:"",price:45000};
-function providerMock(provider,posts,timeout=false,details={}){
+function providerMock(provider,posts,timeout=false,details={},envelope={}){
   return async(url,init)=>{
     expect(init.redirect).toBe("error");
     expect(url).not.toMatch(/synthetic|fixture/);
@@ -318,7 +318,7 @@ function providerMock(provider,posts,timeout=false,details={}){
     expect(new URL(url).pathname).toBe(kiot?"/orders":"/admin/orders.json");
     posts.push(JSON.parse(init.body));
     if(timeout)throw Error("uncertain");
-    return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
+    return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{...envelope,order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
   };
 }
 it.each(["Đang vận chuyển","Dang van chuyen"])("recognizes %s as a transfer, not a cancellation",async statusValue=>{
@@ -329,10 +329,21 @@ it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",asyn
   const cancelled="Đã hủy".normalize("NFD");
   const bad=provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true},{statusValue:cancelled},{total:[90000]},{totalPayment:[0]}]:
     [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"},{status:cancelled},{total_price:[90000]}];
-  for(const details of [...bad,{statusValue:"Da huy"},{statusValue:"Đã huỷ"},{status:"cancelled"},{canceled:true},{cancelled:true}]){
+  bad.push({statusValue:"ĐãHủy"},{status:"DaHuy"},{status:"Lỗi tạo đơn"},{status:"deleted"},
+    {error:"Order rejected"},{errors:{order:["Order rejected"]}},{isCancelled:true},{voided:true});
+  for(const details of [...bad,{status:"failed"},{statusValue:"Đã từ chối"},{statusValue:"Không thành công"},{statusValue:"Thất bại"},{success:false},{statusValue:"Da huy"},{statusValue:"Đã huỷ"},{status:"cancelled"},{canceled:true},{cancelled:true}]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,details));
     expect(await submit(salePlan(provider,catalog,catalog.branches[0]?.id,order))).toEqual({result:"unknown"});
+    expect(posts).toHaveLength(1);
+  }
+});
+it("checks Sapo's envelope as well as the returned order",async()=>{
+  for(const envelope of [{errors:["Order rejected"]},{cancelled:true},{errors:[],error:null}]){
+    const posts=[];
+    const {catalog,submit}=await retailApi({...credentials,provider:"sapo"},providerMock("sapo",posts,false,{},envelope));
+    const result=await submit(salePlan("sapo",catalog,undefined,order));
+    expect(result.result).toBe(envelope.error===null?"submitted":"unknown");
     expect(posts).toHaveLength(1);
   }
 });
@@ -362,7 +373,8 @@ it.each(["kiotviet","sapo"])("keeps %s credentials local, checks amounts and tra
   if(provider==="kiotviet")expect(posts[0]).toMatchObject({makeInvoice:false,totalPayment:0,branchId:5});
   else expect(posts[0].order).toMatchObject({send_receipt:false,financial_status:"pending",line_items:[{variant_id:12,quantity:2}]});
   expect(()=>salePlan(provider,{...catalog,products:[product,product]},plan.branchId,order)).toThrow("check_item");
-  for(const change of [{paid:1},{settled:1},{instruction:"Không đậu phộng"}]){
+  expect(()=>salePlan(provider,catalog,plan.branchId,{...order,instruction:"Không đậu phộng"})).toThrow("check_notes");
+  for(const change of [{paid:1},{settled:1}]){
     expect(()=>salePlan(provider,catalog,plan.branchId,{...order,...change})).toThrow("check_order");
   }
 });
@@ -492,6 +504,7 @@ it("never substitutes a default printer and recovers polling without resending a
     if(b.action==="identity")return {status:200,data:{binding:"session"}};
     if(b.action==="details")return {status:200,data:{name:"Bếp",thread:"t",automatic:true,authority:1,revision:2}};
     if(b.action==="posStart")return {status:200,data:{printer:{enabled:true}}};
+    if(b.action==="posVerify")return {status:200,data:{verified:b.job}};
     if(b.action==="posClaim"){
       attempts++;
       if(attempts===1)throw Error("offline");
@@ -529,6 +542,7 @@ it.each([[58,1,true],[210,2,false]])("restores an approved %s mm printer without
     if(b.action==="identity")return {status:200,data:{binding:"active"}};
     if(b.action==="details")return {status:200,data:{name:"Cửa hàng",thread:"t",automatic:true,authority:1,revision:2}};
     if(b.action==="posStart")return {status:200,data:{printer:{enabled:true,remembered:b.remember}}};
+    if(b.action==="posVerify")return {status:200,data:{verified:b.job}};
     if(b.action==="posClaim")return {status:200,data:++claims===2?{job:{id:"job",...bill}}:{}};
     if(["posReceipt","posStop"].includes(b.action))return {status:200,data:{}};
     throw Error("unexpected");
@@ -804,4 +818,108 @@ it("lets the signed-in mobile owner opt into a printer, print once and hide it a
   expect((await mobile("desk")).desk.orders[0].printState).toBe("submitted");
   expect((await send("posClaim",{proof})).job).toBeUndefined();
   expect(fixture.f.generations).toHaveLength(0);
+});
+
+it.each(["kiotviet","sapo"].flatMap(provider=>["claim","verify"].map(stage=>[provider,stage])))(
+  "does not send to %s if the buyer changes their mind after %s",async(provider,stage)=>{
+  await setup();
+  await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
+  const s=await sync(),posts=[],kv=new Map();
+  kv.put=kv.set;
+  let claimed=false;
+  const ctx={kv,key:Buffer.alloc(32,7),fetcher:providerMock(provider,posts),command:async b=>{
+    const r=await fixture.call(b);
+    if(stage==="claim" && b.action==="saleClaim" && r.ok)claimed=true;
+    if(stage==="verify" && b.action==="saleVerify" && r.ok)await message("chot nham, huy don dum minh");
+    return r;
+  },authorize:async()=>{
+    if(claimed){claimed=false;await message("chot nham, huy don dum minh");}
+    return true;
+  }};
+  const ask=(action,fields)=>businessRequest(ctx,{version:1,action,slot:s.slot,thread:s.thread,provider,consent:true,...fields});
+  const {id:link}=await (await ask("connect",{...credentials,provider})).json();
+  const req={order:"DH001",link,revision:s.revision,authority:s.authority,...(provider==="kiotviet"?{branch:5}:{})};
+  const {token}=await (await ask("preview",req)).json();
+  expect(token).toBeTruthy();
+  expect((await ask("transfer",{...req,token})).status).toBe(409);
+  expect(posts).toHaveLength(0);
+  const item=(await sync()).orders[0];
+  expect(item.hold || item.phase==="cancelled").toBeTruthy();
+  expect(item.transfer).toBeUndefined();
+});
+
+it.each(["kiotviet","sapo"])("allows fresh approval only when no order was sent to %s",async provider=>{
+  const s=await setup();
+  await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
+  const posts=[],kv=new Map();
+  kv.put=kv.set;
+  let detach=true;
+  const ctx={kv,key:Buffer.alloc(32,7),authorize:()=>true,fetcher:providerMock(provider,posts),command:async b=>{
+    const r=await fixture.call(b);
+    if(detach && b.action==="saleClaim" && r.ok)kv.delete("retail/v1/"+provider);
+    return r;
+  }};
+  const ask=async(action,body={},status=200)=>{
+    const r=await businessRequest(ctx,{version:1,action,slot:s.slot,thread:s.thread,provider,consent:true,...body});
+    expect(r.status).toBe(status);
+    return r.json();
+  };
+  const approve=async()=>{
+    const {id:link}=await ask("connect",{...credentials,provider});
+    const {revision,authority}=await sync();
+    const req={order:"DH001",link,revision,authority,...(provider==="kiotviet"?{branch:5}:{})};
+    const {token}=await ask("preview",req);
+    return {...req,token};
+  };
+  const previous=await approve();
+  expect(await ask("transfer",previous,409)).toMatchObject({error:{code:"check_destination"}});
+  expect(posts).toHaveLength(0);
+  await fixture.f.reopen();
+  expect((await sync()).orders[0].transfer).toBeUndefined();
+  expect((await fixture.command("statement",{period:"all"})).accounts[0].handoffs[0].transfer.state).toBe("skipped");
+  detach=false;
+  const fresh=await approve();
+  await ask("transfer",previous,409);
+  expect(posts).toHaveLength(0);
+  expect(await ask("transfer",fresh)).toEqual({result:"submitted",remote:"19"});
+  expect(posts).toHaveLength(1);
+});
+
+it.each(["manual","off"])("keeps queued slips when mobile changes the mode to %s",async mode=>{
+  const s=await setup();
+  await send("posStart",{proof,automatic:true});
+  await new Promise(r=>setTimeout(r,5));
+  await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
+  const row=await sync(),binding="b".repeat(64),account="owner@example.test",kv=new Map();
+  const auth=async b=>b.action==="identity"?{binding,account}:(await fixture.call(b)).json();
+  const business=async b=>b.action==="identity"?{binding:"d".repeat(64),account}:(await businessRequest({kv,command:c=>fixture.call(c)},b)).json();
+  const {desk}=await mobileZaloConnection({action:"printMode",binding,slot:s.slot,thread:s.thread,revision:row.revision,
+    consent:true,authority:row.authority,mode},auth,business);
+  expect(desk.printing).toBe(mode);
+  expect((await sync()).printer.waiting).toBe(1);
+  await fixture.hook(fixture.event("another","2 cơm gà tự lấy"));
+  await fixture.hook(fixture.event("another","Chốt DH002-1"));
+  expect((await sync()).orders[0].printState).toBeUndefined();
+  expect((await send("posClaim",{proof})).job.order).toBe("DH001");
+  expect((await send("posClaim",{proof})).job).toBeUndefined();
+});
+
+it("tells the owner to check preparation notes without sharing the actual text",async()=>{
+  const posts=[],kv=new Map();
+  kv.put=kv.set;
+  const shop={slot:"main",thread:"t",phase:"active",revision:1,authority:1,orders:[{...order,instruction:"Private note"}]};
+  const fetcher=vi.fn(providerMock("kiotviet",posts));
+  const ctx={kv,key:Buffer.alloc(32,7),authorize:()=>true,fetcher,command:async()=>Response.json(shop)};
+  const send=async(action,body={})=>businessRequest(ctx,{version:1,action,slot:shop.slot,thread:shop.thread,provider:"kiotviet",consent:true,...body});
+  const {id:link}=await (await send("connect",credentials)).json();
+  const view=await (await send("details")).json();
+  expect(view.orders[0].hasInstruction).toBe(true);
+  expect(JSON.stringify(view)).not.toContain("Private note");
+  fetcher.mockClear();
+  for(const action of ["preview","transfer"]){
+    const r=await send(action,{authority:1,revision:1,branch:5,link,order:order.id});
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({error:{code:"check_notes"}});
+  }
+  expect(fetcher).not.toHaveBeenCalled();
 });

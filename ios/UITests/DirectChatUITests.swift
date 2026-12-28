@@ -146,9 +146,14 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertFalse(app.buttons["direct-chat-open"].exists)
         XCTAssertFalse(app.buttons["Chat without a computer"].exists)
         XCTAssertFalse(app.buttons["Continue as guest"].exists)
-        app.buttons["welcome-skip"].tap()
+        let skip = app.buttons["welcome-skip"]
+        guard skip.isHittable else { return XCTFail("The welcome close button is not tappable") }
+        skip.tap()
         let open = app.buttons["direct-chat-open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        guard open.waitForExistence(timeout: 15) else {
+            return XCTFail(skip.exists ? "Welcome stayed open after one tap" : "Direct chat entry did not appear")
+        }
+        XCTAssertFalse(skip.exists)
         open.tap()
         XCTAssertTrue(app.secureTextFields["direct-chat-key"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["direct-chat-save"].isEnabled)

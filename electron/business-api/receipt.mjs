@@ -36,21 +36,24 @@ ${fee?"<div class='row'>"+(en?"Delivery fee":"Phí giao")+"<b>"+n(fee)+"</b></di
 <p>${test?(en?"No order or payment":"Không có đơn hoặc thanh toán"):(en?"Check the ledger before collecting":"Đối chiếu sổ trước khi thu tiền")}</p></html>`;
 }
 
-export async function spool(BrowserWindow,job,deviceName,width,lang,current){
+export async function spool(BrowserWindow,job,deviceName,width,lang,current,verify){
   const html=receipt(job,width,lang);
   const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false,partition:"receipt-preview"}});
-  let timer;
+  let timer,expired=false;
   try{
     const work=async()=>{
       await win.loadURL("data:text/html;charset=utf-8,"+encodeURIComponent(html));
       const list=await win.webContents.getPrintersAsync();
-      if(!list.some(p=>p.name===deviceName) || !current())return false;
+      if(expired || !list.some(p=>p.name===deviceName) || !current())return false;
+      if(!job.test && !await verify())return false;
+      if(expired || !current() || win.isDestroyed())return false;
       return new Promise(resolve=>win.webContents.print({
         silent:true,deviceName,copies:1,usePrinterDefaultPageSize:true,margins:{marginType:"none"}
       },ok=>resolve(ok===true)));
     };
     return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),30000);})]);
   }finally{
+    expired=true;
     clearTimeout(timer);
     if(!win.isDestroyed())win.destroy();
   }

@@ -13,15 +13,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.openmausbot.companion.core.*
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal val LocalZaloLinks = staticCompositionLocalOf<SendChannel<String>?> { null }
 
 private class Target(val owner: ZaloConnection, val shop: ZaloShopSummary, val id: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ZaloAttentionBar(session: Session, epoch: Long) {
+internal fun ZaloAttentionBar(session: Session, epoch: Long, links: ReceiveChannel<String>) {
     val vi = LocalConfiguration.current.locales[0].language == "vi"
     fun tr(local: String, en: String) = if (vi) local else en
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -31,10 +38,11 @@ internal fun ZaloAttentionBar(session: Session, epoch: Long) {
     var target by remember { mutableStateOf<Target?>(null) }
     var opening by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(epoch, lifecycle, target) {
+    LaunchedEffect(epoch, lifecycle, target, links) {
         if (target != null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive && session.clientEpoch.value == epoch) {
+                links.tryReceive()
                 val result = session.zaloConnection(epoch, ZaloRequest.Attention(binding))
                 if (!isActive || session.clientEpoch.value != epoch) break
                 if (result?.phase != "attention" || result.binding == null || (binding != null && binding != result.binding)) {
@@ -46,7 +54,10 @@ internal fun ZaloAttentionBar(session: Session, epoch: Long) {
                 binding = result.binding
                 if (notice?.id != result.attention?.id) failed = false
                 notice = result.attention
-                delay(if (result.connected) 20_000L else 300_000L)
+                if (result.connected) delay(20_000L)
+                else withTimeoutOrNull(300_000L) {
+                    links.receiveAsFlow().first { it == result.binding }
+                }
             }
         }
     }
@@ -62,6 +73,7 @@ internal fun ZaloAttentionBar(session: Session, epoch: Long) {
     val event = notice ?: return
     val current = binding ?: return
     val body = when (event.topic ?: event.kind) {
+        "sendLimit" -> tr("Hết lượt gửi. Kiểm tra đơn đang chờ báo khách.", "Sending limit reached. Check the order awaiting a reply.")
         "parking" -> tr("Khách hỏi chỗ đậu xe. Bạn xác nhận giúp Ken.", "Please confirm where the customer can park.")
         "price" -> tr("Khách cần báo giá. Bạn xác nhận giá giúp Ken.", "Please confirm a price for the customer.")
         "booking" -> tr("Khách muốn đặt lịch. Bạn kiểm tra giờ trống.", "Check availability for a booking request.")

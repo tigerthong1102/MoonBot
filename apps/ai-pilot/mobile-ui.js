@@ -128,6 +128,10 @@ async function api(path, body, signal) {
       el("email").value = body.email;
       throw Error(t("deviceExpired"));
     }
+    if (response.status === 401 && path === "login" && code === "signed_out" && body?.otp) {
+      el("otp").select();
+      throw Object.assign(Error(t("invalidLoginCode")), { code });
+    }
     if (response.status === 401 && path !== "login") signedOut();
     if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));

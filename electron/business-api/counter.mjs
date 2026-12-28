@@ -22,7 +22,9 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
   function transport({binding,slot,thread},started){
     return async(action,fields={})=>{
       if(started!==epoch)throw Error("stopped");
-      const response=await api({version:1,binding,slot,thread,action,...fields});
+      // Old services must refuse the claim itself if they cannot verify a slip.
+      const version=["posStart","posClaim","posVerify","posReceipt"].includes(action)?2:1;
+      const response=await api({version,binding,slot,thread,action,...fields});
       if([401,403,404].includes(response.status)||(response.status===409 && ["account_changed","shop_changed","shop_missing"].includes(response.data?.error?.code)))throw Error("stopped");
       if(response.status!==200 || !response.data || started!==epoch)throw Error("unavailable");
       return response.data;
@@ -56,10 +58,21 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
         if(!current())return;
         local.failures=0;
         if(job){
-          let ok=false;
-          try{ok=await print(BrowserWindow,job,device,width,language,current);}catch{ok=false;}
+          let ok=false,denied=false;
+          const verify=async()=>{
+            denied=true;
+            const at=Date.now();
+            const {verified}=await rpc("posVerify",{proof,job:job.id});
+            denied=!job.id || verified!==job.id || Date.now()-at>=5000;
+            return !denied && current();
+          };
+          try{
+            if(print===spool || await verify())ok=await print(BrowserWindow,job,device,width,language,current,verify);
+          }catch{ok=false;}
           if(!current())return;
-          if(!ok){
+          if(denied){
+            await rpc("posReceipt",{proof,job:job.id,result:"unknown"});
+          }else if(!ok){
             // Never resume a failed station after a network error or app restart.
             local.stopping=true;
             memory?.remove(key);
@@ -67,8 +80,7 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
             catch{ /* An unconfirmed claim still requires a counter check. */ }
             if(current())await stopFailedPrinter();
             return;
-          }
-          await rpc("posReceipt",{proof,job:job.id,result:"submitted"});
+          }else await rpc("posReceipt",{proof,job:job.id,result:"submitted"});
         }
         if(current())local.timer=setTimeout(next,job?50:7000).unref();
       }catch(error){
@@ -123,21 +135,22 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
         return {status:200,data:{submitted}};
       }
       const proof=randomBytes(32).toString("hex");
-      const response=await rpc("posStart",{proof,remember,authority:s.authority,revision:s.revision,automatic:prompt.response===1,consent:true});
-      if(!response.printer?.enabled || !current())return failure;
-      const record={binding,slot,thread,proof,device,width,language};
-      if(remember){
-        try{
+      try{
+        const response=await rpc("posStart",{proof,remember,authority:s.authority,revision:s.revision,automatic:prompt.response===1,consent:true});
+        if(!response.printer?.enabled || !current())throw Error("stopped");
+        const record={binding,slot,thread,proof,device,width,language};
+        if(remember){
           if(!response.printer.remembered)throw Error("unsupported");
           await memory.save(key,record,current);
-        }catch{
-          await rpc("posStop",{proof,consent:true});
-          return failure;
-        }
-      }else memory?.remove(key);
-      if(!current())return failure;
-      listen(key,rpc,record,remember);
-      return {status:200,data:response};
+        }else memory?.remove(key);
+        if(!current())throw Error("stopped");
+        listen(key,rpc,record,remember);
+        return {status:200,data:response};
+      }catch{
+        // The reply may have been lost after the server committed this pairing.
+        try{await rpc("posStop",{proof,consent:true});}catch{ /* Unpolled pairings expire. */ }
+        return failure;
+      }
     }catch{return failure;}finally{busy=false;}
   }
   return {request,close,resume};

@@ -1,6 +1,15 @@
 import {normalizeOrderText,quantity,scaled,validQuantity} from "./zalo-units.ts";
 import type { Product } from "./zalo-orders.ts";
 
+export function isAcknowledgement(text:string){
+  const words=text.normalize("NFC").toLowerCase().replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
+  const match=/^(?:(dạ|vâng|ok|okay|da|vang) )?(ok|okay|c[aáả]m [ơo]n(?: (?:nhiều|nhieu))?|dạ|vâng|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|bạn|ban|anh|chị|chi|em|ken))?(?: (ạ|a|nha|nhé|nhe))?(?: 👍[🏻-🏿]?)?$/u.exec(words);
+  if(!match)return false;
+  const [,prefix,answer,ending]=match;
+  const possibleItemChange=!prefix && (answer==="da" || answer==="vang") && ["nha","nhé","nhe"].includes(ending);
+  return !possibleItemChange;
+}
+
 // Only explicit replacements of a bare number in the same message can be
 // simplified. Never discard a named product, payment, discount or instruction.
 export function spokenRequest(input:string) {
@@ -157,4 +166,35 @@ export function possibleItem(text:string,products:Product[]){
   const menu=products.map(p=>({p,key:normalizeOrderText(p.name)}));
   if(chatLine(text,menu,false,true))return true;
   return !/^(?:duong|hem|ngo|ngach)$/.test(first) && menu.some(({key})=>(" "+key+" ").includes(" "+first+" "));
+}
+export function inlinePickup(text:string,products:Product[]) {
+  const match=/^([1-9]\d{0,4}) (.+?)(?:, ?| )pick[ -]?up(?:,? please)?[.!]*$/.exec(text);
+  if(!match)return;
+  const full=text.replace(/(?:,? please)?[.!]*$/,"");
+  const names=[text,full,full.slice(match[1].length+1)];
+  if(products.some(p=>names.includes(normalizeOrderText(p.name))))return;
+  const item=products.find(p=>normalizeOrderText(p.name)===match[2]);
+  if(item && validQuantity(Number(match[1]),item.unit))return match[1]+" "+item.name+" tự lấy";
+}
+
+const catalogContentLimit = 1750;
+const catalogSeparator = " · ";
+export function catalogPage(lines: string[], requested: number, english: boolean) {
+  if (!lines.length) return english ? "No items are available right now." : "Hiện chưa có mặt hàng sẵn bán.";
+  const pages: string[] = [];
+  let page = "";
+  for (const line of lines) {
+    if (page && page.length + catalogSeparator.length + line.length > catalogContentLimit) {
+      pages.push(page);
+      page = "";
+    }
+    page += (page ? catalogSeparator : "") + line;
+  }
+  pages.push(page);
+  const current = Math.min(pages.length, Math.max(1, requested));
+  const title = pages.length === 1 ? "" : (english ? "Price list " : "Bảng giá ") + current + "/" + pages.length + "\n";
+  const more = current < pages.length
+    ? (english ? "Reply “Price list page " + (current + 1) + "” for more." : "Nhắn “Bảng giá trang " + (current + 1) + "” để xem tiếp.")
+    : (english ? "For pickup, send the quantity and exact item name followed by “pickup”. For delivery, send the quantity and item name, then your address in a separate message." : "Gửi số lượng, tên hàng và địa chỉ hoặc ghi “tự lấy” nhé.");
+  return title + pages[current - 1] + ". " + more;
 }

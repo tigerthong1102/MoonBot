@@ -263,7 +263,7 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
     // Only a scroll that moves the button: a transcript streaming beside it leaves the menu where it is.
     const onScroll = (event: Event) => {
       if (!(event.target instanceof Node) || !event.target.contains(trigger)) return;
-      if (search) {
+      if (search || look.bodySize) {
         const rect = trigger.getBoundingClientRect();
         if (rect.top === placedAt.top && rect.left === placedAt.left) return;
       }
@@ -283,7 +283,7 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open]);
+  }, [open, look.bodySize]);
 
   useLayoutEffect(() => {
     const list = listRef.current;

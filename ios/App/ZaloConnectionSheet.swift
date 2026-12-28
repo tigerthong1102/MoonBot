@@ -23,7 +23,7 @@ struct ZaloConnectionSheet: View {
     private func tr(_ viText: String, _ en: String) -> String { vi ? viText : en }
 
     var body: some View {
-        NavigationStack {
+        Group {
             Form {
                 if !session.isMobileAccount {
                     Text(verbatim: tr("Hãy dùng tài khoản StartupBot trên điện thoại để kết nối Zalo.",
@@ -60,14 +60,15 @@ struct ZaloConnectionSheet: View {
                                         ZaloDashboard(revision: revision, owner: owner, shop: shop)
                                     } label: {
                                         VStack(alignment: .leading, spacing: 5) {
-                                            Text(verbatim: shop.name ?? "Zalo").font(CompanionType.content.weight(.medium))
+                                            Text(verbatim: owner.shopLabel(shop)).font(CompanionType.content.weight(.medium))
+                                                .fixedSize(horizontal: false, vertical: true)
                                             Text(verbatim: shopSummary(shop))
                                                 .font(CompanionType.detail).foregroundStyle(.secondary)
                                         }
                                     }
                                     .accessibilityIdentifier("zalo-dashboard-" + shop.slot)
                                 } else {
-                                    LabeledContent(shop.name ?? "Zalo", value: shop.phase == "active"
+                                    LabeledContent(owner.shopLabel(shop), value: shop.phase == "active"
                                         ? tr("Đã kết nối", "Connected") : tr("Cần kiểm tra", "Check connection"))
                                 }
                             }
@@ -106,6 +107,7 @@ struct ZaloConnectionSheet: View {
                 }
             }
             .disabled(busy)
+            .navigationBarBackButtonHidden(true)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(tr("Kết nối Zalo", "Connect Zalo"))
             .navigationBarTitleDisplayMode(.inline)
@@ -116,7 +118,10 @@ struct ZaloConnectionSheet: View {
             }
         }
         .privacySensitive()
-        .opacity(scene == .active ? 1 : 0)
+        .overlay {
+            if scene != .active { Color(uiColor: .systemBackground).ignoresSafeArea() }
+        }
+        .accessibilityHidden(scene != .active)
         .onAppear { if session.isMobileAccount && result == nil && !needsStatus { run(.initial) } }
         .onDisappear { task?.cancel(); token = "" }
         .onChange(of: session.clientRevision) { _, _ in dismiss() }
@@ -137,8 +142,8 @@ struct ZaloConnectionSheet: View {
             methodButton(true, tr("API Zalo OA", "Zalo OA API"))
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(4)
-        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+        .padding(3)
+        .background(Color(uiColor: .quaternarySystemFill), in: Capsule())
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         .listRowBackground(Color.clear)
         .accessibilityElement(children: .contain)
@@ -149,16 +154,17 @@ struct ZaloConnectionSheet: View {
         let selected = oa == isOA
         return Button { oa = isOA } label: {
             Text(verbatim: title)
-                .font(.callout.weight(selected ? .semibold : .regular))
+                .font(.body)
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CompanionSpacing.small)
+                .padding(.horizontal, 4)
                 .padding(.vertical, CompanionSpacing.tight)
                 .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
                 .background(selected ? Color(uiColor: .systemBackground) : Color.clear, in: Capsule())
                 .overlay {
                     Capsule()
-                        .strokeBorder(Color.primary.opacity(selected ? 0.48 : 0.25), lineWidth: 1)
+                        .strokeBorder(Color.primary.opacity(selected ? 0.15 : 0.07), lineWidth: 1)
                         .allowsHitTesting(false)
                 }
                 .contentShape(Rectangle())
@@ -205,8 +211,9 @@ struct ZaloConnectionSheet: View {
     private func confirmation(_ owner: ZaloConnection, _ bot: ZaloConnection) -> some View {
         Section {
             Text(verbatim: bot.name ?? "Zalo").font(CompanionType.content.weight(.medium))
-            LabeledContent(tr("Mã định danh", "Bot ID"), value: bot.accountId ?? "")
-            LabeledContent(tr("Tài khoản", "Account"), value: owner.account ?? "")
+            if let account = owner.account, !account.isEmpty {
+                Text(verbatim: "StartupBot · " + account).font(CompanionType.detail).foregroundStyle(.secondary)
+            }
             Text(verbatim: tr("Ken nhận tin khi khách đồng ý và tự nhận đơn sau khi bạn lưu bảng giá.",
                               "Ken responds with customer consent and automates orders after you save prices."))
             Text(verbatim: bot.providerPlan == true
@@ -214,7 +221,12 @@ struct ZaloConnectionSheet: View {
                       "Replies use your Zalo plan. Zalo may charge you. StartupBot will not buy additional messages.")
                  : tr("Giới hạn \(bot.limit ?? 0) tin trong 24 giờ. Tin gửi đi dùng hạn mức của bot.",
                       "Up to \(bot.limit ?? 0) messages per 24 hours, using your bot’s allowance."))
-            DisclosureGroup(tr("Điều khoản và quyền riêng tư", "Terms and privacy")) {
+            DisclosureGroup(tr("Chi tiết và điều khoản", "Details and terms")) {
+                if let id = bot.accountId {
+                    LabeledContent(tr("ID Bot trên Zalo", "Zalo bot ID"), value: id)
+                        .font(CompanionType.detail)
+                }
+                Text(verbatim: tr("Điều khoản và quyền riêng tư", "Terms and privacy")).font(CompanionType.detail.weight(.medium))
                 Text(verbatim: (bot.terms ?? []).joined(separator: "\n\n")).font(CompanionType.detail)
             }
             Button(tr("Đồng ý kết nối", "Agree and connect")) { run(.approve(owner, bot)) }

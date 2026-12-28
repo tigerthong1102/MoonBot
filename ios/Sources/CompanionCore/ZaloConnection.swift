@@ -46,6 +46,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let active, automatic: Bool
         public let pricing: Bool?
         public let printing, printBlock: String?
+        public let sendLimitReached: Bool?
         public let totals: Totals
         public let unitNames: [String: [String]]?
         public let stock: [Stock]
@@ -53,6 +54,10 @@ public struct ZaloConnection: Decodable, Sendable {
         public let tickets: [Ticket]
         public let messages: [Message]
         public let draftVersions: [String: Int]?
+        public func allowsAirPrint(_ snapshot: Order, authority expected: Int) -> Bool {
+            active && authority == expected && printing != "auto" && snapshot.unsentToCounter &&
+                snapshot.canShareSlip && snapshot.phase != "quote" && orders.first { $0.id == snapshot.id } == snapshot
+        }
         public func retainedReplies(from previous: Desk?, drafts: [String: String]) -> [String: String] {
             guard let previous, active, previous.slot == slot, previous.thread == thread,
                   previous.authority == authority else { return [:] }
@@ -73,14 +78,18 @@ public struct ZaloConnection: Decodable, Sendable {
         public let price: Int
         public let low: Bool
     }
-    public struct Order: Decodable, Sendable, Identifiable {
+    public struct Order: Decodable, Sendable, Identifiable, Equatable {
         public let id, phase, customer: String
         public let at, revision, total, paid, fee: Int
         public let hold, pickup, dispatched, offerQr: Bool
         public let address, instruction, proposedAddress, holdReason: String?
         public let refunded, paymentReview, canPrint, contactExpired: Bool?
         public let printState: String?
+        public let customerDelivery, customerRef: String?
         public let items: [Item]
+        public var unsentToCounter: Bool {
+            printState == nil || printState == "skipped" || printState == "missed"
+        }
         public var hasPricedItems: Bool {
             total > 0 && !items.isEmpty && items.allSatisfy { $0.count > 0 } &&
                 ["quote", "kitchen", "shipping", "done"].contains(phase)
@@ -97,7 +106,7 @@ public struct ZaloConnection: Decodable, Sendable {
                 (hold && contactExpired != true)
         }
     }
-    public struct Item: Decodable, Sendable {
+    public struct Item: Decodable, Sendable, Equatable {
         public let name: String
         public let unit: String?
         public let count: Double
@@ -107,6 +116,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let version: Int
         public let delivery: String?
         public let canReply: Bool
+        public let suggestions: [String]?
         public let messages: [Message]
     }
     public struct Message: Decodable, Sendable, Equatable {
@@ -130,7 +140,7 @@ public struct ZaloConnection: Decodable, Sendable {
         case list
         case attention(binding: String?)
         case oa(binding: String, OA)
-        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?, draftIds: [String] = [])
+        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?, draftIds: [String] = [], focusTicket: String? = nil)
         case change(owner: ZaloConnection, desk: Desk, change: Change, draftIds: [String] = [])
         case verify(owner: ZaloConnection, token: String, language: String)
         case approve(owner: ZaloConnection, candidate: ZaloConnection)
@@ -159,13 +169,14 @@ public struct ZaloConnection: Decodable, Sendable {
                     body["version"] = profile.version
                 }
                 return body
-            case let .desk(owner, shop, page, known, draftIds):
+            case let .desk(owner, shop, page, known, draftIds, focusTicket):
                 guard let binding = owner.binding, let thread = shop.thread, ["active", "paused", "repair"].contains(shop.phase),
                       owner.accounts?.contains(where: { $0.slot == shop.slot && $0.thread == thread }) == true,
                       page >= 0 else { throw APIError.badURL }
                 var b: [String: Any] = ["action": "desk", "binding": binding, "thread": thread,
                                       "slot": shop.slot, "ticketPage": page]
                 if let known { b["revision"] = known }
+                if let focusTicket, focusTicket.hasPrefix("YC-") { b["focusTicket"] = focusTicket }
                 if !draftIds.isEmpty { b["draftIds"] = Array(draftIds.prefix(128)) }
                 return b
             case let .change(owner, desk, change, draftIds):

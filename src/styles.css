@@ -4586,6 +4586,9 @@ button:disabled.bg-danger {
   .web-account-dialog .ui-button-sm {
     min-height: 40px;
   }
+  .web-account-dialog [data-connector-setup] button:not([hidden]) {
+    min-height: 44px;
+  }
 }
 @media (max-height: 500px) {
   .web-account-dialog header img {

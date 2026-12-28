@@ -9,7 +9,7 @@ import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Plus, Search,
 import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
-import { shopLinkTarget } from "@/lib/business-link";
+import { connectorLinkTarget, shopLinkTarget } from "@/lib/business-link";
 import { scopePictures } from "@/lib/browser-sent-pictures";
 import { keepGuestDraft } from "@/lib/browser-guest";
 import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
@@ -44,14 +44,21 @@ function GuestKen({ size, fallback }: { size: number; fallback: string }) {
     style={art?.hue ? {filter: `hue-rotate(${art.hue}deg)`} : undefined} />;
 }
 
+function linkedApp() {
+  if (location.pathname !== "/") return "";
+  const { hash } = location;
+  return connectorLinkTarget(hash) || shopLinkTarget(hash) ? hash : "";
+}
+
 export function GuestChat({ account, offline = false }: { account?: {id: string; email?: string}; offline?: boolean }) {
   const language = useLanguageChoice();
   usePageLanguage(language ?? "");
   const avatar = "/api/web/guest-mascot?lang=" + encodeURIComponent(language || navigator.language);
-  const [shop, setShop] = useState(() => !account && location.pathname === "/" && shopLinkTarget(location.hash));
+  const [target, setTarget] = useState(() => account && shopLinkTarget(location.hash) ? "" : linkedApp());
+  const connector = connectorLinkTarget(target);
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
-    if (shop) return;
+    if (target) return;
     const wide = window.matchMedia("(min-width: 1024px)");
     const controller = new AbortController();
     const loadPreview = () => {
@@ -71,15 +78,15 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
       wide.removeEventListener("change", loadPreview);
       controller.abort();
     };
-  }, [shop]);
+  }, [target]);
   const [user,setUser] = useState(account);
-  const [dialog,setDialog] = useState(Boolean(shop) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
+  const [dialog,setDialog] = useState(Boolean(target) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
   useEffect(() => {
     const navigate = () => {
-      const target = location.pathname === "/" && shopLinkTarget(location.hash);
-      if (target && user) { location.reload(); return; }
-      setShop(target);
-      if (target) setDialog(true);
+      const next = linkedApp();
+      if (next && user && shopLinkTarget(next)) { location.reload(); return; }
+      setTarget(next);
+      if (next) setDialog(true);
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
@@ -94,9 +101,9 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   },[user, requireAccount]);
   const dismiss = () => {
     if (location.pathname==="/connect" && user) { location.replace("/"); return; }
-    if (shop) {
-      setShop(false);
-      if (shopLinkTarget(location.hash) === shop) history.replaceState(null, "", "/");
+    if (target) {
+      setTarget("");
+      if (linkedApp() === target) history.replaceState(null, "", "/");
     }
     setDialog(false);
   };
@@ -104,7 +111,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);
     scopePictures(session.id);
-    if (location.pathname === "/" && shopLinkTarget(location.hash)) {
+    if (linkedApp()) {
       location.reload();
       return;
     }
@@ -221,7 +228,8 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
       </main>
     </div>
     {dialog && <AccountDialog dismiss={dismiss}>
-      <BrowserAccount emailOnly={Boolean(shop)} account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
+      <BrowserAccount key={target} emailOnly={Boolean(target && !user)} connector={connector}
+        account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
     </AccountDialog>}
   </AccountIconsProvider>;
 }

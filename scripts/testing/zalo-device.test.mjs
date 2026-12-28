@@ -60,6 +60,7 @@ it.each(["posReceipt","posStop","both"])("stops a failed printer when %s is offl
   let offline=true;
   const api=async cmd=>{
     actions.push(cmd);
+    if(cmd.action==="posVerify")return {status:200,data:{verified:cmd.job}};
     if(cmd.action==="posClaim")return {status:200,data:{job:{id:"job"}}};
     if(offline && (outage===cmd.action||outage==="both")){
       if(cmd.action==="posReceipt")throw Error("network unavailable");
@@ -72,9 +73,10 @@ it.each(["posReceipt","posStop","both"])("stops a failed printer when %s is offl
   await counter.resume();
   await vi.advanceTimersByTimeAsync(60000);
   expect(file.read()).toEqual({});
-  expect(actions[1]).toMatchObject({action:"posReceipt",job:"job",result:"unknown",proof:record.proof});
-  expect(actions[2]).toMatchObject({action:"posStop",proof:record.proof,consent:true});
-  expect(actions.slice(2).every(a=>a.action==="posStop")).toBe(true);
+  expect(actions[1]).toMatchObject({action:"posVerify",job:"job",proof:record.proof});
+  expect(actions[2]).toMatchObject({action:"posReceipt",job:"job",result:"unknown",proof:record.proof});
+  expect(actions[3]).toMatchObject({action:"posStop",proof:record.proof,consent:true});
+  expect(actions.slice(3).every(a=>a.action==="posStop")).toBe(true);
   const attempts=actions.length;
   const restarted=businessCounter(opts);
   await restarted.resume();
@@ -82,7 +84,7 @@ it.each(["posReceipt","posStop","both"])("stops a failed printer when %s is offl
   offline=false;
   await vi.advanceTimersByTimeAsync(120000);
   expect(print).toHaveBeenCalledTimes(1);
-  expect(actions.slice(2).every(a=>a.action==="posStop")).toBe(true);
+  expect(actions.slice(3).every(a=>a.action==="posStop")).toBe(true);
   expect(actions).toHaveLength(attempts+(outage==="posReceipt"?0:1));
   await counter.close();
   await restarted.close();
@@ -138,4 +140,112 @@ it.each([["vi",58],["en",80]])("prints a visible test warning and representative
     expect(html).toContain(formatted+([105000,40000,65000].includes(amount)?" ₫":""));
   }
   await counter.close();
+});
+
+it.each(["stop","payment","hold","timeout","repeat"])("checks the current paper exactly once before the spooler (%s)",async change=>{
+  vi.useFakeTimers();
+  const {vault}=await remembered();
+  const item={id:"DH001",phase:"kitchen",pickup:true,fee:0,total:45000,items:[{name:"Cơm gà",count:1,price:45000}]};
+  const data={name:"Bếp",book:{orders:[item]}};
+  const proof=record.proof;
+  station(data,{action:"posStart",proof,remember:true,consent:true},10);
+  prepareReceipt(data,item,20,20,20);
+  let now=21;
+  const print=vi.fn((_args,done)=>done(true));
+  class Window{
+    webContents={...sender,print};
+    async loadURL(){
+      if(change==="stop")station(data,{action:"posStop",consent:true},++now);
+      if(change==="payment")item.paid=30000;
+      if(change==="hold")item.hold="Đổi món";
+      if(change==="timeout")now+=120000;
+    }
+    isDestroyed(){return false;}
+    destroy(){}
+  }
+  const calls=[];
+  const api=async cmd=>{
+    calls.push(cmd.action);
+    const r=station(data,cmd,++now,record.thread);
+    if(cmd.action==="posVerify" && change==="repeat"){
+      expect(r.verified).toBe(cmd.job);
+      expect(station(data,cmd,++now,record.thread).verified).toBe(false);
+    }
+    return r?{status:200,data:r}:{status:409,data:{error:{code:"shop_changed"}}};
+  };
+  const counter=businessCounter({api,memory:vault,BrowserWindow:Window});
+  try{
+    await counter.resume();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(calls.slice(0,2)).toEqual(["posClaim","posVerify"]);
+    expect(print).toHaveBeenCalledTimes(change==="repeat"?1:0);
+    expect(item.pos.state).toBe(change==="repeat"?"submitted":change==="stop"?"claimed":"unknown");
+  }finally{await counter.close();}
+});
+
+it.each([true,false])("revokes a lost pairing response, with the counter still reachable: %s",async reachable=>{
+  const data={name:"Quầy",book:{orders:[]}};
+  const {vault}=await remembered();
+  vault.clear();
+  const start=Date.now();
+  const commands=[];
+  const api=async b=>{
+    if(b.action==="identity")return {status:200,data:{binding:record.binding}};
+    if(b.action==="details")return {status:200,data:{thread:record.thread,automatic:true,name:data.name,authority:1,revision:2}};
+    commands.push(b);
+    if(b.action==="posStop" && !reachable)throw Error("offline");
+    const result=station(data,{...b,verifiedBridge:b.version===2},start);
+    if(b.action==="posStart")throw Error("lost");
+    return {status:200,data:result};
+  };
+  const counter=businessCounter({api,memory:vault,dialog:{showMessageBox:async()=>({response:1})}});
+  try{
+    expect((await counter.request(sender,{...record,action:"pairPrinter",version:1,remember:true})).status).toBe(409);
+    expect(commands.map(c=>c.action)).toEqual(["posStart","posStop"]);
+    expect(commands[0].version).toBe(2);
+    expect(commands[1].proof).toBe(commands[0].proof);
+    expect(data.printer.until).toBe(reachable?0:start+120000);
+    expect(station(data,{action:"posClaim",proof:commands[0].proof},start+120000)).toBeUndefined();
+    expect(station(data,{action:"posStart",proof:record.proof,consent:true},start+120000)).toEqual({changed:true});
+  }finally{await counter.close();}
+});
+
+it("keeps the station running if only the verification request times out",async()=>{
+  vi.useFakeTimers();
+  const {vault}=await remembered();
+  const print=vi.fn(async()=>true);
+  let claimed=0;
+  const receipts=[];
+  const api=async b=>{
+    if(b.action==="posClaim")return {status:200,data:++claimed<=2?{job:{id:"slip"+claimed}}:{}};
+    if(b.action==="posVerify"){
+      if(b.job==="slip1")throw Error("temporary outage");
+      return {status:200,data:{verified:b.job}};
+    }
+    if(b.action==="posReceipt")receipts.push([b.job,b.result]);
+    return {status:200,data:{}};
+  };
+  const counter=businessCounter({api,memory:vault,print});
+  try{
+    await counter.resume();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(receipts).toEqual([["slip1","unknown"],["slip2","submitted"]]);
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(print.mock.calls[0][1].id).toBe("slip2");
+  }finally{await counter.close();}
+});
+
+it("does not claim a job on a service without the verification protocol",async()=>{
+  vi.useFakeTimers();
+  const {vault}=await remembered();
+  const print=vi.fn(async()=>true);
+  const api=vi.fn(async b=>b.version===1?{status:200,data:{job:{id:"old"}}}:{status:409,data:{error:{code:"check_connection"}}});
+  const counter=businessCounter({api,memory:vault,print});
+  try{
+    await counter.resume();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(api.mock.calls.length).toBeGreaterThan(0);
+    expect(api.mock.calls.every(([cmd])=>cmd.action==="posClaim" && cmd.version===2)).toBe(true);
+    expect(print).not.toHaveBeenCalled();
+  }finally{await counter.close();}
 });

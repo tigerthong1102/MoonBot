@@ -418,6 +418,27 @@ it("keeps a cancelled customer's reported deposit pending until the owner checks
   expect((await command("report",{period:"all"})).totals).toMatchObject({gross:0,refund:30000});
 },60000);
 
+it.each(["DH001","status-DH001"])("cancels both order and status replies when %s has an uncertain receipt",async ref=>{
+  const {activate,hook,event,command,bot}=await open();
+  await activate();
+  bot.lose=ref==="DH001";
+  await hook(event("buyer","1 cơm gà giao 12 Lê Lợi"));
+  bot.lose=ref==="status-DH001";
+  await hook(event("buyer","Xem đơn"));
+  bot.lose=false;
+  if(ref==="status-DH001")await hook(event("buyer","Chốt DH001-1"));
+  await hook(event("other","2 cơm gà tự lấy"));
+  const row=await command("sync");
+  expect(row.held.orderId).toBe(ref);
+  expect(row.queue).toMatchObject({unknown:1,pending:2});
+  const start=bot.sent.length;
+  await command("resolve",{id:row.held.id,verdict:"cancel",consent:true},row);
+  await vi.waitFor(()=>expect(bot.sent.at(-1).chat_id).toBe("room-other"),{timeout:5000});
+  expect(bot.sent.slice(start).map(m=>m.chat_id)).toEqual(["room-other"]);
+  expect(bot.sent.at(-1).text).toContain("DH002-1");
+  expect((await command("sync")).queue.cancelled).toBe(2);
+},60000);
+
 it("resolving an uncertain menu message does not discard other customers' questions",async()=>{
   const {activate,hook,event,command,bot}=await open();
   await activate();

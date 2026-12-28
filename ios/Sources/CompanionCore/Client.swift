@@ -1186,6 +1186,14 @@ public struct CompanionClient: Sendable {
         public let code: String?
     }
 
+    public func retailConnection(_ action: RetailRequest) async throws -> RetailConnection {
+        guard token?.hasPrefix("sb_mobile_") == true, connection.baseURL?.scheme == "https" else { throw APIError.badURL }
+        var request = try makeRequest("POST", "/api/connections/retail", encodedBody: action)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 65
+        return try await send(request, as: RetailConnection.self)
+    }
+
     public func zaloConnection(_ action: ZaloConnection.Request) async throws -> ZaloConnection {
         guard token?.hasPrefix("sb_mobile_") == true, connection.baseURL?.scheme == "https" else { throw APIError.badURL }
         var request = try makeRequest("POST", "/api/connections/zalo", body: action.body())

@@ -18,7 +18,7 @@ const read = new Set([
 ]);
 const write = new Set([
   "/mobile/device/issuer", "/mobile/device/start", "/mobile/device/poll",
-  "/api/friend-invites", "/api/discovery", "/api/connections/zalo", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
+  "/api/friend-invites", "/api/discovery", "/api/connections/zalo", "/api/connections/retail", "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
 ]);
 
 export function companionSettings(config, env, webPort) {

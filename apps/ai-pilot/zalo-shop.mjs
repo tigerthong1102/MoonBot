@@ -1,7 +1,7 @@
 import {cashier,cashierView} from "../business-api/operator.mjs";
 import {needsReview,orderTransfer,printerStatus,reconcileHandoff,station} from "../business-api/print-jobs.mjs";
 import {stockRows} from "./zalo-inventory.mjs";
-import {updateTicket} from "./zalo-tickets.mjs";
+import {syncOrderTicket,updateTicket} from "./zalo-tickets.mjs";
 import { shopIngress } from "./zalo-shop-ingress.mjs";
 import {termsVersion} from "./zalo-authorization.js";
 import { merchant } from "./zalo-voucher.js";
@@ -78,8 +78,11 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     }
     return false;
   }
+  const plan=(owner,approved)=>configFor(owner).ownerPlan===true || (configFor(owner).allowPlan===true && approved===true);
+  const atLimit=row=>!plan(row.owner,row.data.authorization?.providerPlan) &&
+    store.daily(row)>=Math.min(configFor(row.owner).limit,row.data.limit);
   const delivery=shopDelivery({ledger,store,clock,slot,changed,background:settings.zaloBackground,enabled:owner=>enabled(owner)&&admitted(owner),allowed,parallel:settings.zaloShop.parallel,perSecond:settings.zaloShop.perSecond,limit:owner=>configFor(owner).limit,
-    plan:(owner,approved)=>configFor(owner).ownerPlan===true || (configFor(owner).allowPlan===true && approved===true),
+    plan,
     provider:{send:(token,to,text,signal,photo)=>sendZaloPrivateText(token,to,photo?.caption ?? text,signal,http,
       photo?new Blob([photo.png],{type:"image/png"}):undefined)}});
   const callback=row=>settings.mobileOrigin+"/hooks/zalo-shop/"+row.endpoint;
@@ -92,8 +95,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     return row;
   };
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
-  function view(row,page=0,before,draftIds) {
-    const data=store.view(row,page);
+  function view(row,page=0,before,draftIds,focusTicket) {
+    const data=store.view(row,page,focusTicket);
     if(Array.isArray(draftIds) && draftIds.length && draftIds.length<=128){
       const visible=new Set(data.tickets.map(t=>t.id));
       data.draftVersions={};
@@ -235,7 +238,11 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       if(!row)return {connected:false};
       const inbox=store.inbox.attention(row);
       const pending=row.data.book.orders.filter(o=>o.paymentReview || (o.phase==="cancelled" && o.paid && !o.refunded) || (!o.contactExpired && o.hold));
+      const queued=store.queuedCustomers(row);
+      const blocked=queued.size && atLimit(row) ? row.data.book.orders.filter(o=>!o.contactExpired && queued.has(o.id) && !pending.includes(o)) : [];
       const first=pending.find(o=>o.paymentReview)??pending.find(o=>o.phase==="cancelled")??pending[0];
+      if(!first && !inbox && blocked.length)
+        return {connected:true,thread:row.thread,count:blocked.length,kind:"order",topic:"sendLimit",id:blocked[0].id};
       const kind=first ? first.paymentReview?"payment":first.phase==="cancelled"?"refund":"order" : inbox?"question":undefined;
       // Only send a fixed category to notification surfaces, never message text.
       let topic;
@@ -244,19 +251,23 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         const last=ticket?.messages.findLast(m=>m.from==="customer")?.text??"";
         topic=/\b(?:parking|park a car)\b|chỗ (?:đậu|đỗ|gửi) xe/iu.test(last)?"parking":ticket?.topic;
       }
-      return {connected:true,thread:row.thread,count:pending.length+(inbox?.n??0),kind,topic,id:first?.id??inbox?.id};
+      return {connected:true,thread:row.thread,count:pending.length+blocked.length+(inbox?.n??0),kind,topic,id:first?.id??inbox?.id};
     }
     if (b.action==="sync") {
       if (!row) return off(configFor(owner));
-      return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage,b.inventoryBefore,b.draftIds);
+      return b.thread===row.thread && b.revision===row.revision && !b.changePage ? {unchanged:true} : view(row,b.ticketPage,b.inventoryBefore,b.draftIds,b.thread===row.thread?b.focusTicket:undefined);
     }
     if (busy.has(owner)) fail("shop_busy");
-    if(["cashierInvite","cashierPair","cashierForget","posMode","posPrint","posStart","posStop","posClaim","posReceipt","saleClaim","saleReceipt","checkHandoff"].includes(b.action)){
+    if(["cashierInvite","cashierPair","cashierForget","posMode","posPrint","posStart","posStop","posClaim","posVerify","posReceipt","saleClaim","saleVerify","saleReceipt","checkHandoff"].includes(b.action)){
       const update=ledger.tx(()=>{
         check();
         const fresh=current(owner);
         if(!fresh || b.thread!==fresh.thread || fresh.phase!=="active" || !fresh.data.book.shop.automatic)fail("shop_changed");
         const setup=b.action.startsWith("cashier") || ["posMode","posPrint"].includes(b.action) || b.action==="posStart" || b.action==="checkHandoff" || (b.action==="posStop" && b.proof===undefined);
+        if(b.action==="saleVerify"){
+          const verified=b.authority===fresh.data.authority && orderTransfer(fresh.data,b,clock())?.verified===true;
+          return {updated:false,data:{verified,revision:fresh.revision}};
+        }
         const transfer=b.action==="saleClaim" || b.action==="saleReceipt";
         if((setup || b.action==="saleClaim") && (b.revision!==fresh.revision || b.authority!==fresh.data.authority))fail("shop_changed");
         const result=b.action.startsWith("cashier")?cashier(fresh.data,b,clock()):b.action==="checkHandoff"?{changed:reconcileHandoff(fresh.data,b,clock())}:
@@ -267,10 +278,14 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           if(setup)fresh.data.authority++;
           for(const order of result.skipped??[])books.handoff(fresh,order);
           const touched=b.action==="posClaim"?result.job?.order:b.action==="posReceipt"?fresh.data.printer?.last?.order:b.order;
-          if(touched)books.handoff(fresh,fresh.data.book.orders.find(o=>o.id===touched));
+          if(touched){
+            const order=fresh.data.book.orders.find(o=>o.id===touched);
+            books.handoff(fresh,order);
+            if(transfer && result.released)delete order.sale;
+          }
           store.save(fresh);
         }
-        return {updated:transfer || result.changed,data:setup?{...view(fresh),...(result.code?{code:result.code}:{})}:transfer?result:{job:result.job}};
+        return {updated:transfer || result.changed,data:setup?{...view(fresh),...(result.code?{code:result.code}:{})}:transfer?result:b.action==="posVerify"?{verified:result.verified}:{job:result.job}};
       });
       if(update.updated)changed(owner);
       return update.data;
@@ -403,7 +418,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     if (!meta || !allowed(owner,meta.bot)) fail("forbidden",403);
     const permitted=admitted(owner);
     let row,dirty=false;
-    const batch=shopEvents({...store,save(){dirty=true;}},clock,settings.zaloInboxDesk);
+    const batch=shopEvents({...store,atLimit,save(){dirty=true;}},clock,settings.zaloInboxDesk);
     const changes=jobs.map(({endpoint,phase,e,receivedAt})=>{
       if(meta.endpoint!==endpoint)fail("forbidden",403);
       const active=permitted && meta.phase==="active" && phase==="active";
@@ -453,6 +468,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       return !!row && row.phase==="active" && store.token(row)===token;
     },
     unanswered:row=>store.inbox.attention(row)?.n??0,paid(row,order,amount) {
+    syncOrderTicket(store,row,order,[],clock());
     store.publish(row,"Thu công nợ · "+order.id,"Đã ghi nhận thêm "+amount.toLocaleString("vi-VN")+" ₫.");
     store.save(row);
   },shutdown(){stopped=true;ingress.shutdown();delivery.shutdown();for (const owner of pending.keys()) clear(owner);}};

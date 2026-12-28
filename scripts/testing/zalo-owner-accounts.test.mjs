@@ -1,12 +1,12 @@
 import {startMobileFixture} from "./mobile-chat-fixture.mjs";
 import {shopCommand} from "../../apps/ai-pilot/zalo-edge/tenant-auth.mjs";
 import {it,expect,vi} from "vitest";
-import {randomBytes,randomUUID} from "node:crypto";
+import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {storeFor} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 
-function fixture(allowPlan=false,defaultLimit=12,limit=1000){
+function fixture(allowPlan=false,defaultLimit=12,limit=1000,accountName=bot=>"Store "+bot){
   const db=new DatabaseSync(":memory:");
   const sql={exec(text,...fields){
     const rows=!fields.length&&!/^(?:SELECT|PRAGMA|WITH)/i.test(text)?(db.exec(text),[]):
@@ -29,7 +29,7 @@ function fixture(allowPlan=false,defaultLimit=12,limit=1000){
     const [,bot,op]=/\/bot(\d+):fixture\/(\w+)$/.exec(raw);
     const ok=result=>Response.json({ok:true,result});
     const body=JSON.parse(init.body);
-    if(op==="getMe")return ok({id:bot,account_name:"Store "+bot});
+    if(op==="getMe")return ok({id:bot,account_name:accountName(bot)});
     if(op==="getWebhookInfo")return ok({url:hooks.get(bot)?.url??""});
     if(op==="setWebhook"){hooks.set(bot,body);return ok({url:body.url,verification:{ok:true,url:body.url}});}
     if(op==="testWebhook")return ok({ok:true,url:hooks.get(bot)?.url});
@@ -104,6 +104,28 @@ it("keeps two bots under one owner separate across alerts, replies, duplicate or
     expect((await cmd("report",{period:"all"})).totals.gross).toBe(210000);
     expect(await inbound("18","Xin hỏi có chỗ đậu xe không?","new")).toBe(200);
     expect((await cmd("attention")).thread).toBe(other.thread);
+  }finally{f.close();vi.unstubAllEnvs();}
+});
+
+it("matches paper codes only for ambiguous shop names and keeps them stable after restart",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(false,12,1000,id=>({"17":"Bếp Mây","18":"BẾP  MÂY","19":"Tiệm An"})[id]);
+  try{
+    await f.enroll("main","17",45000);
+    await f.enroll("shop2","18",60000);
+    await f.enroll("shop3","19",70000);
+    const {accounts}=await f.cmd("overview");
+    const codes=accounts.map(a=>a.shopCode);
+    expect(codes).toEqual([...accounts.slice(0,2).map(a=>
+      createHash("sha256").update(a.thread).digest("hex").slice(0,10).toUpperCase()),undefined]);
+    expect(codes[0]).not.toBe(codes[1]);
+    f.restart();
+    for (const [index,{slot,thread}] of accounts.entries()) {
+      expect((await f.cmd("sync",{thread})).shopCode).toBe(codes[index]);
+      expect((await f.cmd("audit",{slot,thread})).shopCode).toBe(codes[index]);
+    }
+    expect((await f.cmd("overview")).accounts.map(a=>a.shopCode)).toEqual(codes);
   }finally{f.close();vi.unstubAllEnvs();}
 });
 

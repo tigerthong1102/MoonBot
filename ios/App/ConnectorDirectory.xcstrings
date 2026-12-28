@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Connect through Composio. This connection is for your web session only.": {"localizations": {
+      "en": {"stringUnit": {"state": "translated", "value": "Connect through Composio. This connection is for your web session only."}},
+      "vi": {"stringUnit": {"state": "translated", "value": "Kết nối qua Composio. Bạn chỉ dùng được kết nối này trong phiên đăng nhập trên web."}},
+      "pt-BR": {"stringUnit": {"state": "translated", "value": "Conecte pelo Composio. A conexão só vale para a sua sessão na web."}},
+      "es": {"stringUnit": {"state": "translated", "value": "Conecta a través de Composio. Esta conexión solo se aplica a tu sesión web."}},
+      "fr": {"stringUnit": {"state": "translated", "value": "Connectez-vous via Composio. Cette connexion est limitée à votre session web."}},
+      "de": {"stringUnit": {"state": "translated", "value": "Über Composio verbinden. Diese Verbindung gilt nur für deine aktuelle Websitzung."}},
+      "it": {"stringUnit": {"state": "translated", "value": "Connettiti tramite Composio. La connessione vale solo per questa sessione web."}},
+      "hi": {"stringUnit": {"state": "translated", "value": "Composio के ज़रिए कनेक्ट करें। यह कनेक्शन सिर्फ़ आपके मौजूदा वेब सत्र में काम करेगा।"}},
+      "ja": {"stringUnit": {"state": "translated", "value": "Composio を使って接続します。この接続は現在のウェブセッションでのみ有効です。"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "Composio를 통해 연결하세요. 이 연결은 현재 웹 세션에서만 유효합니다."}},
+      "zh-Hans": {"stringUnit": {"state": "translated", "value": "通过 Composio 连接。此连接仅在当前网页会话中有效。"}},
+      "zh-Hant": {"stringUnit": {"state": "translated", "value": "透過 Composio 連線。此連線僅在目前的網頁工作階段中有效。"}},
+      "pl": {"stringUnit": {"state": "translated", "value": "Połącz przez Composio. Połączenie jest dostępne tylko w bieżącej sesji przeglądarki."}},
+      "uk": {"stringUnit": {"state": "translated", "value": "Підключіться через Composio. Це підключення діє лише в поточному вебсеансі."}},
+      "tr": {"stringUnit": {"state": "translated", "value": "Composio üzerinden bağlanın. Bu bağlantı yalnızca geçerli web oturumunuzda kullanılabilir."}},
+      "ru": {"stringUnit": {"state": "translated", "value": "Подключитесь через Composio. Подключение доступно только в текущем веб-сеансе."}},
+      "id": {"stringUnit": {"state": "translated", "value": "Hubungkan melalui Composio. Koneksi ini hanya berlaku untuk sesi web Anda saat ini."}},
+      "th": {"stringUnit": {"state": "translated", "value": "เชื่อมต่อผ่าน Composio การเชื่อมต่อนี้ใช้ได้เฉพาะในเซสชันเว็บปัจจุบันของคุณ"}},
+      "fa": {"stringUnit": {"state": "translated", "value": "از طریق Composio متصل شوید. این اتصال فقط در نشست فعلی وب شما در دسترس است."}}
+    }},
     "Productivity": {
       "localizations": {
         "en": {

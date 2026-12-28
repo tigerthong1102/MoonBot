@@ -1,6 +1,35 @@
 import CompanionCore
+import CryptoKit
 import SwiftUI
 import UIKit
+
+func zaloPaperLabel(name: String?, thread: String) -> String {
+    let title = (name ?? "").components(separatedBy: .controlCharacters)
+        .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    let code = SHA256.hash(data: Data(thread.utf8)).prefix(5).map { String(format: "%02X", $0) }.joined()
+    return title.isEmpty ? code : String(title.prefix(48)) + " · " + code
+}
+
+func zaloShopLabel(name: String?, thread: String?, choices: [(String?, String?)]) -> String {
+    func title(_ value: String?) -> String {
+        (value ?? "").components(separatedBy: .controlCharacters)
+            .joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    let clean = title(name)
+    let fallback = clean.utf8.allSatisfy { (48...57).contains($0) }
+    let label = fallback ? "Zalo" : clean
+    guard let thread, !thread.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return label }
+    guard fallback || choices.contains(where: {
+        $0.1 != thread && title($0.0).caseInsensitiveCompare(clean) == .orderedSame
+    }) else { return label }
+    return label + " · " + zaloPaperLabel(name: nil, thread: thread)
+}
+
+extension ZaloConnection {
+    func shopLabel(_ shop: Shop) -> String {
+        zaloShopLabel(name: shop.name, thread: shop.thread, choices: (accounts ?? []).map { ($0.name, $0.thread) })
+    }
+}
 
 struct ZaloDashboard: View {
     @EnvironmentObject private var session: Session
@@ -9,11 +38,17 @@ struct ZaloDashboard: View {
     let owner: ZaloConnection
     let shop: ZaloConnection.Shop
     var focus: String? = nil
+    var air: AirPrintSession? = nil
+    @State private var localPrinter = AirPrintSession()
+    @State private var airPrintResult: (order: ZaloConnection.Order, outcome: AirPrintOutcome)?
+    @State private var reviewingPrinter = false
+    @State private var printPreview: (order: ZaloConnection.Order, authority: Int)?
     @State private var item = ZaloNewProduct()
     @State private var adding = false
     @State private var desk: ZaloConnection.Desk?
     @State private var section = 0
     @State private var query = ""
+    @State private var changedPage = false
     @State private var busy = false
     @State private var warning: String?
     @State private var change: ZaloConnection.Change?
@@ -102,6 +137,10 @@ struct ZaloDashboard: View {
             if let warning { Text(verbatim: warning).foregroundStyle(.secondary) }
             if let desk {
                 if !desk.active { Text(tr("Chỉ xem · Cần kết nối lại", "Read only · Reconnect to manage")) }
+                if desk.sendLimitReached == true {
+                    Label(tr("Đã hết lượt gửi. Kiểm tra các tin đang chờ trước khi báo khách.", "Sending limit reached. Check queued messages before contacting customers."), systemImage: "exclamationmark.bubble")
+                        .foregroundStyle(.red)
+                }
                 Section {
                     sections
                     if section == 0 || section == 2 {
@@ -129,17 +168,31 @@ struct ZaloDashboard: View {
         }
         .id(section)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(shop.name ?? "Zalo")
+        .navigationTitle(Text(verbatim: owner.shopLabel(shop)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(verbatim: owner.shopLabel(shop))
+                    .font(.headline).lineLimit(1).truncationMode(.head).accessibilityAddTraits(.isHeader)
+            }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { requestRefresh() } label: { Image(systemName: "arrow.clockwise") }
+                Button { requestRefresh(desk?.ticketPage ?? 0) } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel(tr("Làm mới", "Refresh")).disabled(busy)
             }
         }
         .onAppear { if focus?.hasPrefix("YC-") == true { section = 1 } }
         .onChange(of: section) { _, _ in query = "" }
-        .refreshable { await refresh() }
+        .onChange(of: scene) { _, phase in
+            if phase == .background { asked = false; change = nil; endPreview() }
+        }
+        .refreshable { await refresh(desk?.ticketPage ?? 0) }
+        .sheet(isPresented: $reviewingPrinter, onDismiss: {
+            if session.clientRevision == revision { sending = Task { await refresh() } }
+        }) {
+            if session.clientRevision == revision, let url = ConnectorDirectory.retailURL(for: "printer") {
+                CloudDesktopBrowser(url: url).ignoresSafeArea()
+            }
+        }
         .task(id: scene) {
             guard scene == .active else { return }
             while !Task.isCancelled {
@@ -147,6 +200,7 @@ struct ZaloDashboard: View {
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
+        .onDisappear { endPreview() }
         .onDisappear { sending?.cancel(); drafts.removeAll(); change = nil; asked = false }
         // Recent iOS versions can hide the cancel action in a popover.
         .alert(confirmationTitle, isPresented: $asked) {
@@ -198,7 +252,7 @@ struct ZaloDashboard: View {
                     .disabled(mode == option || busy || warning != nil || shop.phase != "active")
                 }
             } else if data.printBlock == nil {
-                Text(verbatim: tr("Hãy kết nối máy in trên máy tính tại quầy để in phiếu từ Zalo.", "Connect a printer on the counter computer to print Zalo orders."))
+                Text(verbatim: tr("Để in trực tiếp, mở đơn đã chốt và chọn AirPrint. Để tự in, ghép máy in tại quầy.", "For direct printing, open a confirmed order and select AirPrint. For automatic printing, pair a counter printer."))
             }
             DisclosureGroup(tr("Hướng dẫn kết nối máy in", "How to connect a printer")) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -222,10 +276,12 @@ struct ZaloDashboard: View {
     }
 
     @ViewBuilder private func printAction(_ o: ZaloConnection.Order) -> some View {
+        if o.printState == "missed" {
+            Text(verbatim: tr("Phiếu hết hạn chờ, chưa gửi tới máy in.", "Queue expired. Not sent to the printer.")).foregroundStyle(.secondary)
+        } else if o.printState == "skipped" && o.phase != "cancelled" {
+            Text(verbatim: tr("Phiếu chưa gửi tới máy in tại quầy.", "Slip not sent to the counter printer.")).foregroundStyle(.secondary)
+        }
         if o.canPrint == true {
-            if o.printState == "missed" {
-                Text(verbatim: tr("Phiếu chờ quá lâu, chưa in.", "Queue expired. Not printed.")).foregroundStyle(.red)
-            }
             Button {
                 change = .printSlip(o)
                 asked = true
@@ -234,16 +290,25 @@ struct ZaloDashboard: View {
             }
             .buttonStyle(.borderless)
             .disabled(busy || warning != nil || shop.phase != "active")
-            .accessibilityLabel(tr("In phiếu ", "Print slip ") + o.id)
+            .accessibilityLabel(tr("In tại quầy · ", "Print at counter · ") + o.id)
             .accessibilityIdentifier("zalo-print-" + o.id)
-        } else if let state = o.printState, !["skipped", "missed"].contains(state) {
+        } else if let state = o.printState, !o.unsentToCounter {
             let label = switch state {
             case "submitted": tr("Đã gửi tới máy in", "Sent to printer")
             case "queued": tr("Đang chờ in", "Queued for printing")
             case "checked": tr("Đã kiểm tra phiếu", "Slip checked")
             default: tr("Kiểm tra phiếu tại quầy", "Check slip at the counter")
             }
-            Text(verbatim: label).foregroundStyle(.secondary)
+            if ["unknown", "changed", "claimed"].contains(state) {
+                Button { reviewingPrinter = true } label: {
+                    Label(label, systemImage: "exclamationmark.triangle").frame(minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .disabled(busy)
+                .accessibilityIdentifier("zalo-check-print-" + o.id)
+            } else {
+                Text(verbatim: label).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -283,7 +348,9 @@ struct ZaloDashboard: View {
         case let .printSlip(order):
             return tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") + order.id + " · " + money(order.total) + "?"
         case let .printMode(mode):
-            return printModeLabel(mode) + " · " + (shop.name ?? "Zalo") + "?"
+            let keepQueue = desk?.printing == "auto" && mode != "auto"
+                ? tr(" Các phiếu đã xếp hàng vẫn có thể được in.", " Queued slips may still print.") : ""
+            return printModeLabel(mode) + " · " + owner.shopLabel(shop) + "?" + keepQueue
         case let .refund(o):
             return o.id + " · " + tr("Bạn đã kiểm tra và hoàn đủ ", "Have you verified the full refund of ") +
                 money(o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the refund only. No money will be sent.")
@@ -339,6 +406,15 @@ struct ZaloDashboard: View {
         return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
     }
 
+    private func paperSlip(_ order: ZaloConnection.Order, thread: String) -> String {
+        let payment = tr("Đã thu ", "Received ") + money(order.paid) +
+            tr(" · Còn thu ", " · Due ") + money(max(0, order.total - order.paid))
+        var lines = [zaloPaperLabel(name: shop.name, thread: thread),
+                     tr("BẢN CHO KHÁCH", "CUSTOMER COPY"), receiptText(order, payment: payment)]
+        lines.append(order.pickup ? tr("Khách tự lấy", "Pickup") : tr("Giao hàng", "Delivery"))
+        if let note = order.instruction, !note.isEmpty { lines.append(tr("Ghi chú · ", "Notes · ") + note) }
+        return lines.joined(separator: "\n")
+    }
     private func receiptText(_ order: ZaloConnection.Order, payment: String?) -> String {
         var lines = [order.id + " · " + status(order)]
         lines.append(contentsOf: order.items.map(itemLine))
@@ -359,6 +435,9 @@ struct ZaloDashboard: View {
     }
 
     @ViewBuilder private func orders(_ data: ZaloConnection.Desk) -> some View {
+        let histories = Dictionary(grouping: data.orders.filter {
+            $0.contactExpired != true && $0.customerRef?.range(of: #"^DH[0-9]{3,12}\z"#, options: .regularExpression) != nil
+        }, by: { $0.customerRef ?? "" })
         let rows = data.orders.filter { matches([$0.id, customer($0.customer)].joined(separator: " ") + " " + $0.items.map(\.name).joined(separator: " ")) }
         if rows.isEmpty {
             Text(verbatim: !query.isEmpty ? tr("Không tìm thấy đơn", "No matching orders") : data.automatic
@@ -387,6 +466,11 @@ struct ZaloDashboard: View {
                         }
                     }.font(CompanionType.content.weight(.semibold))
                     Text(verbatim: status(o)).foregroundStyle(.secondary)
+                    if let delivery = o.customerDelivery, delivery != "cancelled" {
+                        Label(delivery == "unknown" ? tr("Chưa rõ khách đã nhận. Kiểm tra trước khi gửi lại.", "Delivery unconfirmed. Check before resending.") :
+                            tr("Tin cho khách đang chờ gửi", "Message to customer pending"), systemImage: "clock")
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(o.items.indices, id: \.self) { i in
                         let item = o.items[i]
                         Text(verbatim: itemLine(item))
@@ -398,6 +482,9 @@ struct ZaloDashboard: View {
                     if o.hasPricedItems && o.fee > 0 { Text(verbatim: tr("Phí giao ", "Delivery ") + money(o.fee)) }
                     if let note = o.instruction, !note.isEmpty { Text(verbatim: note) }
                 }.textSelection(.enabled)
+                if o.contactExpired != true, let ref = o.customerRef, let related = histories[ref] {
+                    ZaloBuyerHistory(orders: related, vi: vi)
+                }
                 printAction(o)
                 if data.active && shop.phase == "active" && !o.hold && ["kitchen", "shipping"].contains(o.phase) {
                     if o.phase == "shipping" && !o.pickup && !o.dispatched {
@@ -442,13 +529,38 @@ struct ZaloDashboard: View {
                     }
                     .disabled(busy || warning != nil).accessibilityIdentifier("zalo-refund-" + o.id)
                 }
-                if o.canShareSlip { sharing(receiptText(o, payment: payment)) }
+                if o.canShareSlip {
+                    sharing(receiptText(o, payment: payment))
+                    if data.allowsAirPrint(o, authority: data.authority) {
+                        Button {
+                            sending = Task {
+                                await load(.desk(owner: owner, shop: shop, page: data.ticketPage, known: nil,
+                                                 draftIds: draftIds, focusTicket: focus), beforePrinting: (o, data.authority))
+                            }
+                        } label: {
+                            Label(tr("AirPrint · Bản cho khách", "AirPrint · Customer copy"), systemImage: "printer")
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(busy || printPreview != nil || warning != nil)
+                        .accessibilityIdentifier("zalo-airprint-" + o.id)
+                        .accessibilityLabel(tr("AirPrint · Bản cho khách · ", "AirPrint · Customer copy · ") + o.id)
+                        if let result = airPrintResult, result.order == o {
+                            Text(verbatim: result.outcome == .submitted
+                                ? tr("Đã gửi bản cho khách qua AirPrint.", "Customer copy sent to AirPrint.")
+                                : tr("Kiểm tra máy in trước khi thử lại.", "Check the printer before retrying."))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
         }
     }
 
     @ViewBuilder private func inbox(_ data: ZaloConnection.Desk) -> some View {
-        if data.tickets.isEmpty && data.messages.isEmpty { Text(tr("Chưa có tin nhắn", "No messages yet")) }
+        if let focus, focus.hasPrefix("YC-"), !changedPage, !data.tickets.contains(where: { $0.id == focus }) {
+            Text(tr("Hội thoại này không còn khả dụng.", "This conversation is no longer available."))
+        } else if data.tickets.isEmpty && data.messages.isEmpty { Text(tr("Chưa có tin nhắn", "No messages yet")) }
         ForEach(focused(data.tickets)) { ticket in
             Section {
                 Text(verbatim: ticketTitle(ticket)).font(CompanionType.content.weight(.semibold))
@@ -464,6 +576,20 @@ struct ZaloDashboard: View {
                     Text(verbatim: deliveryLabel(delivery)).foregroundStyle(.secondary)
                 }
                 if data.active && shop.phase == "active" && ticket.canReply {
+                    if (drafts[ticket.id] ?? "").isEmpty, let options = ticket.suggestions, !options.isEmpty {
+                        Text(tr("Ken gợi ý", "Ken suggests")).font(CompanionType.detail).foregroundStyle(.secondary)
+                        ForEach(options.prefix(3), id: \.self) { draft in
+                            Button {
+                                guard drafts[ticket.id, default: ""].isEmpty else { return }
+                                drafts[ticket.id] = draft
+                            } label: {
+                                Text(verbatim: draft).multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless).disabled(busy || warning != nil)
+                            .accessibilityIdentifier("zalo-draft-" + ticket.id)
+                        }
+                    }
                     TextField(tr("Trả lời khách", "Reply to customer"), text: Binding(
                         get: { drafts[ticket.id] ?? "" }, set: { drafts[ticket.id] = $0 }
                     ), axis: .vertical)
@@ -477,11 +603,11 @@ struct ZaloDashboard: View {
         }
         if data.ticketPages > 1 {
             HStack {
-                Button(tr("Trước", "Previous")) { requestRefresh(data.ticketPage - 1) }.disabled(data.ticketPage == 0)
+                Button(tr("Trước", "Previous")) { changedPage = true; requestRefresh(data.ticketPage - 1) }.disabled(data.ticketPage == 0)
                 Spacer()
                 Text("\(data.ticketPage + 1)/\(data.ticketPages)")
                 Spacer()
-                Button(tr("Sau", "Next")) { requestRefresh(data.ticketPage + 1) }.disabled(data.ticketPage + 1 >= data.ticketPages)
+                Button(tr("Sau", "Next")) { changedPage = true; requestRefresh(data.ticketPage + 1) }.disabled(data.ticketPage + 1 >= data.ticketPages)
             }.buttonStyle(.borderless).disabled(busy)
         }
         if !data.messages.isEmpty {
@@ -563,11 +689,19 @@ struct ZaloDashboard: View {
     }
 
     private func refresh(_ page: Int? = nil) async {
+        guard !asked, change == nil else { return }
         await load(.desk(owner: owner, shop: shop, page: page ?? desk?.ticketPage ?? 0,
-                         known: page == nil ? desk?.revision : nil, draftIds: draftIds))
+                         known: page == nil && desk?.sendLimitReached != true ? desk?.revision : nil, draftIds: draftIds,
+                         focusTicket: changedPage ? nil : focus))
     }
 
-    private func load(_ request: ZaloConnection.Request) async {
+    private func endPreview() {
+        printPreview = nil
+        (air ?? localPrinter).dismiss()
+    }
+
+    private func load(_ request: ZaloConnection.Request,
+                      beforePrinting: (order: ZaloConnection.Order, authority: Int)? = nil) async {
         guard !busy, scene == .active, revision == session.clientRevision else { return }
         busy = true
         defer { busy = false }
@@ -576,7 +710,8 @@ struct ZaloDashboard: View {
             let result = try await client.zaloConnection(request)
             try Task.checkCancellation()
             _ = try session.reviewClient(revision)
-            if result.phase == "unchanged", desk != nil { warning = nil; return }
+            if case .desk = request, asked || change != nil { return }
+            if result.phase == "unchanged", desk != nil, beforePrinting == nil { warning = nil; return }
             guard let next = result.desk, next.slot == shop.slot, next.thread == shop.thread else { throw APIError.badURL }
             asked = false
             change = nil
@@ -585,7 +720,23 @@ struct ZaloDashboard: View {
             if case .change(_, _, .product, _) = request { item = ZaloNewProduct(); adding = false; query = "" }
             desk = next
             warning = nil
+            if let preview = beforePrinting ?? printPreview {
+                guard scene == .active, next.allowsAirPrint(preview.order, authority: preview.authority) else {
+                    endPreview()
+                    warning = tr("Đơn hoặc chế độ in đã thay đổi. Kiểm tra lại trước khi in.",
+                                 "The order or print settings changed. Review before printing.")
+                    return
+                }
+                if beforePrinting != nil {
+                    printPreview = preview
+                    (air ?? localPrinter).printSlip(paperSlip(preview.order, thread: next.thread), order: preview.order.id) {
+                        printPreview = nil
+                        if $0 != .cancelled { airPrintResult = (preview.order, $0) }
+                    }
+                }
+            }
         } catch {
+            if printPreview != nil { endPreview() }
             guard !Task.isCancelled, revision == session.clientRevision else { return }
             if case .change = request {
                 warning = tr("Chưa xác nhận được kết quả. Kiểm tra lại trước khi tiếp tục.", "Result unconfirmed. Check the latest status before continuing.")

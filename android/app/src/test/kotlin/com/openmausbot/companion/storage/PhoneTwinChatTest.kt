@@ -47,12 +47,15 @@ class PhoneTwinChatTest {
                 com.openmausbot.companion.core.DeviceSource("twin","plan$i","document","Gói $i giá ${i}99. The Atlas guide is here."))
             for (i in listOf(1,2,9)) assertEquals("plan$i",chat.memory.recall("twin","Gói $i giá bao nhiêu?",true).single().name)
             assertTrue(chat.memory.recall("twin","What is the callback policy for Nova?",true).isEmpty())
-            for (text in listOf("Plan A fees","Site visit Friday","Monthly meeting Fridays")) chat.memory.add("twin",
+            for (text in listOf("Plan A fees are $199 monthly","Site visit Friday","Monthly meeting Fridays","Annual meeting Mondays")) chat.memory.add("twin",
                 com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            assertEquals("Annual meeting Mondays",chat.memory.recall("twin","How do I plan an annual meeting?").single().name)
             assertEquals("Monthly meeting Fridays",chat.memory.recall("twin","How do I plan a monthly meeting?").single().name)
-            assertEquals("Plan A fees",chat.memory.recall("twin","How much is plan a monthly?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly with tax?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly ").single().name)
             assertEquals("Site visit Friday",chat.memory.recall("twin","How do I plan a site visit?").single().name)
-            assertEquals("Plan A fees",chat.memory.recall("twin","How much does plan a cost?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much does plan a cost?").single().name)
             val policy=com.openmausbot.companion.core.DeviceSource("twin","Policy","document","Atlas Pro annual discounts require approval.")
             chat.memory.add("twin",policy)
             for (name in listOf("An","Alex","Kim","Sam","Mai")) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource(

@@ -7,6 +7,7 @@ struct DeviceMemoryInput {
     var draft = ""
     var skill = false
     var expanded = false
+    var revealSource: Int64?
 }
 
 struct DeviceMemoryView: View {
@@ -31,7 +32,11 @@ struct DeviceMemoryView: View {
     @State private var url: URL?
     @FocusState private var editing: Bool
     @Environment(\.scenePhase) private var phase
-    @State private var preview: DeviceSource?
+    private struct Preview: Identifiable {
+        let id: Int64
+        let source: DeviceSource
+    }
+    @State private var preview: Preview?
     @State private var failed = false
     @State private var sensitive = false
     @State private var filename = ""
@@ -109,11 +114,12 @@ struct DeviceMemoryView: View {
                 Button {
                     guard canAccess() else { return }
                     editing = false
-                    do { preview = try store.deviceSource(item) } catch { failed = true }
+                    do { preview = Preview(id: item.id, source: try store.deviceSource(item)) } catch { failed = true }
                 } label: {
                     let size = ByteCountFormatter.string(fromByteCount:Int64(item.bytes),countStyle:.decimal)
                     Text(verbatim:(item.kind == "skill" ? "Skill · " : "") + item.name + " · " + size)
                 }
+                .id("memory-source-\(item.id)")
                 HStack {
                     Button {
                         guard canAccess() else { return }
@@ -147,10 +153,10 @@ struct DeviceMemoryView: View {
         .onChange(of:scope) { _,_ in input.draft = ""; count = 10; input.skill = false; failed = false; sensitive = false; reload() }
         // A preview inserted after the tapped row can land below the visible
         // portion of the Form, especially with larger text or the keyboard up.
-        .sheet(isPresented:Binding(get:{ preview != nil },set:{ if !$0 { preview = nil } })) {
+        .sheet(item:$preview) { selected in
             NavigationStack {
                 ScrollView {
-                    if canAccess(), let preview { Text(verbatim: preview.text).padding() }
+                    if canAccess() { Text(verbatim: selected.source.text).padding() }
                 }
                 .privacySensitive()
                 .navigationTitle(Text("Memory", tableName: "DeviceMemory"))
@@ -211,6 +217,7 @@ struct DeviceMemoryView: View {
         do {
             try store.saveDeviceSource(source,scope:scope)
             editing = false; input.draft = ""; input.skill = false; reload(); changed()
+            input.revealSource = items.first?.id
         } catch PhoneTwinContentError.sensitive { sensitive = true }
         catch { failed = true }
     }

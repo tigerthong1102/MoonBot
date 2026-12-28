@@ -186,6 +186,11 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
     if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
     if (scope==="twin" && epoch!==undefined && epoch!==((await result(state.get("twinEpoch"))) ?? "")) throw Error("erased");
     const created = Date.now();
+    // IndexedDB serializes these writes across tabs. Preserve their order
+    // even when two Skill saves share a clock tick or the clock moves back.
+    const lastKey = (await result(files.openKeyCursor(null,"prev")))?.primaryKey;
+    const lastTime = typeof lastKey==="string" ? Number(lastKey.slice(0,15)) : 0;
+    const position = String(Math.max(created,lastTime+1)).padStart(15,"0");
     for (const [index,{data,hash,kind,name}] of entries.entries()) {
       if (await result(files.index("unique").getKey([scope,kind,hash]))) {
         if (merging) continue;
@@ -193,7 +198,7 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
       }
       used += data.length;
       if (used>limit) throw Error("full");
-      const id = String(created).padStart(15,"0")+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
+      const id = position+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
       await result(files.add({id,scope,kind,name,hash,created,bytes:data.length}));
       for (const [part,text] of memoryPassages(data).entries()) {
         parts.add({id,scope,kind,name,part,text,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
@@ -276,9 +281,42 @@ export async function referencesStillSaved(owner: string, excerpts: MemoryExcerp
   });
 }
 
-// Old stores have "plan", but not "plan a". Migrate only the requested
-// prefix, newest first. Commit the cursor with each short page so another
-// tab can continue and deletes can proceed between pages.
+// Commit each small page and its checkpoint together. This also upgrades
+// older stores missing folded Vietnamese words or overlapping CJK pairs.
+function updateTerms(parts: IDBObjectStore, row: Part) {
+  const terms=memoryKeywords(row.text).map(word=>row.scope+"/"+word);
+  if (terms.some(term=>!row.terms.includes(term))) parts.put({...row,terms});
+}
+
+function indexPage(owner:string) {
+  return access(owner,true,async (_,parts,state)=>{
+    const last=await result(state.get("legacyTerms"));
+    if (last===false || await result(state.get("deletingTwin"))) return false;
+    const rows:Part[]=await result(parts.getAll(last ? IDBKeyRange.lowerBound(last,true) : undefined,32));
+    for (const row of rows) updateTerms(parts,row);
+    const end=rows.at(-1);
+    const more=rows.length===32 && !!end;
+    await result(state.put(more ? [end.id,end.part] : false,"legacyTerms"));
+    return more;
+  });
+}
+
+const scheduled = new Set<string>();
+function continueIndexing(owner:string) {
+  if (scheduled.has(owner)) return;
+  scheduled.add(owner);
+  window.setTimeout(async()=>{
+    let more=false;
+    try {
+      if (!document.hidden && await memoryOwner()===owner) more=await indexPage(owner);
+    } catch { /* Resume from the last committed page on the next lookup. */ }
+    finally { scheduled.delete(owner); }
+    if (more) continueIndexing(owner);
+  },150);
+}
+
+// Old stores have "plan", but not "plan a". Prioritize the requested
+// prefix newest first. Never wait for the whole library to be upgraded.
 async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
   const groups = new Map<string,string[]>();
   for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
@@ -289,20 +327,33 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
       groups.set(prefix,group);
     }
   }
+  let pages=3;
   for (const [prefix,terms] of groups) {
     const marker="legacyLabel/"+prefix;
     let more=true;
-    while (more) {
+    while (more && pages>0) {
       more=await access(owner,true,async (_,parts,state)=>{
         if (await result(state.get("legacyTerms"))===false) return false;
         if (scope==="twin" && await result(state.get("deletingTwin"))) return false;
         const boundary=await result(state.get(marker));
         if (boundary===false) return false;
         const index=parts.index("tokens");
+        // A rare numeric suffix is already searchable in the old index.
+        // Verify and upgrade its original passages, never trust a bare number.
+        if (terms.length===1 && / \d{2,48}$/.test(terms[0])) {
+          const key=prefix.split("/")[0]+"/"+terms[0].split(" ")[1];
+          const rows:Part[]=await result(index.getAll(key,33));
+          if (rows.length<=32) {
+            if (rows.length) pages--;
+            for (const row of rows) updateTerms(parts,row);
+            return false;
+          }
+        }
         if (boundary) {
           const matches=await Promise.all(terms.map(term=>recent(index,term,8)));
           if (matches.every(rows=>rows.length===8 && indexedDB.cmp([rows[7].id,rows[7].part],boundary)>=0)) return false;
         }
+        pages--;
         const request=index.openCursor(prefix,"prev");
         let cursor=await result(request);
         if (cursor && boundary && indexedDB.cmp(cursor.primaryKey,boundary)>0) {
@@ -314,9 +365,7 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
           cursor=await result(request);
         }
         for (let n=1;cursor;n++) {
-          const row:Part=cursor.value;
-          const updated=memoryKeywords(row.text).map(word=>row.scope+"/"+word);
-          if (updated.some(term=>!row.terms.includes(term))) cursor.update({...row,terms:updated});
+          updateTerms(parts,cursor.value);
           if (n===32) {
             await result(state.put(cursor.primaryKey,marker));
             return true;
@@ -334,7 +383,10 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
 export async function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
   const words = memoryQueryTerms(query);
   const labels=words.filter(word=>word.includes(" "));
-  if (labels.length) await prepareLabels(owner,scope,labels);
+  if (await indexPage(owner)) {
+    continueIndexing(owner);
+    if (labels.length) await prepareLabels(owner,scope,labels);
+  }
   return access(owner,false,async (_,parts,state)=>{
     if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
@@ -381,7 +433,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       // evidence for that plan. A numbered quote belongs to the facts.
       if (voice && labels.length && best && !/\p{N}/u.test(voice.text) &&
           !memoryKeywords(voice.text).some(word=>word.includes(" "))) add(voice,100);
-      if (best>=3 || labels.length && best>1) {
+      if (best>=3 || best===2 && (labels.length || words.length===2)) {
         for (const {row,matches} of candidates) {
           if (labels.length ? matches<best : row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
         }

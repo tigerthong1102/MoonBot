@@ -12,7 +12,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         private val fillerTerms = "the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
         private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
-        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per)\b|[?.!,]|$))\b)(?=\s+\p{L})""")
+        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per|with|without|before|after|incl(?:uding)?|plus)\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -205,7 +205,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,true)
             if (' ' !in word) collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,true)
         }
-        val specific=words.size>=3 && scores.values.any { it.size>=3 }
+        val specific=words.size>1 && scores.values.any { it.size>=minOf(3,words.size) }
         val templates=mutableListOf<Pair<DeviceSource,Set<String>>>()
         val repeats=mutableListOf<DeviceSource>()
         val best=scores.values.maxOfOrNull { it.size } ?: 0

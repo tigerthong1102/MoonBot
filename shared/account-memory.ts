@@ -60,7 +60,7 @@ export function memoryKeywords(query: string): string[] {
 
 export function memoryQueryTerms(query: string) {
   // In "plan a site visit" the article is not a plan identifier.
-  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per)\b|[?.!,]|$))\b)(?=\s+\p{L})/gu," ");
+  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per|with|without|before|after|incl(?:uding)?|plus)\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
   const terms = memoryKeywords(text);
   if (identifiers.length) {

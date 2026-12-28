@@ -18,8 +18,11 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   const unrelated=memoryKeywords("The Atlas mobile guide is part 4.");
   assert.equal(memoryQueryTerms("What is the callback policy for Nova?").some(w=>unrelated.includes(w)),false);
   assert.deepEqual(memoryQueryTerms("What is the tax?"),["tax"]);
+  assert.deepEqual(memoryQueryTerms("How do I plan an annual meeting?"),["meeting","annual"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a monthly meeting?"),["monthly","meeting"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal meeting?"),["renewal","meeting"]);
+  assert.equal(memoryQueryTerms("How much is plan a monthly with tax?")[0],"plan a");
+  assert.equal(memoryQueryTerms("How much is plan a monthly ")[0],"plan a");
   assert.deepEqual(memoryQueryTerms("How much is plan a monthly?"),["plan a","monthly"]);
   assert.deepEqual(memoryQueryTerms("plan a annual fee?")[0],"plan a");
   assert.deepEqual(memoryQueryTerms("How do I plan a site visit?"),["visit","site"]);

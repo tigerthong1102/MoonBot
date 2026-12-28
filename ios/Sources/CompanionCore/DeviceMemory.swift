@@ -258,7 +258,7 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per)\b|[?.!,]|$))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per|with|without|before|after|incl(?:uding)?|plus)\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let terms = Self.queryTerms(search)
         let labels = Set(terms.filter { $0.contains(" ") })
         let currency = Set(search.split { !$0.isLetter }.filter {
@@ -301,7 +301,7 @@ extension PhoneTwinChat {
                 try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             }
         }
-        let specific = words.count >= 3 && scores.values.contains { $0.count >= 3 }
+        let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) }
         let best = scores.values.map(\.count).max() ?? 0
         let eligible = order.filter {
             let count = scores[$0,default:[]].count

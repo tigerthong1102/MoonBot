@@ -38,6 +38,17 @@ private struct ScopedPhoneTwinChatView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: memoryInput.revealSource) { _, id in
+                if let id {
+                    proxy.scrollTo("memory-source-\(id)", anchor: .center)
+                    memoryInput.revealSource = nil
+                }
+            }
+        }
+    }
+
+    private var content: some View {
         Form {
             if sensitive { Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin") }
             if failed { Text("Could not read or save this chat.", tableName: "PhoneTwin") }

@@ -68,7 +68,7 @@ it("never adopts a refreshed revision under an editor opened during a note save"
   const root=createRoot(host);
   let finish!:(value:unknown)=>void;
   const response=new Promise(resolve=>{finish=resolve;});
-  const fresh={...webProfile,version:"v2",twin:{...webProfile.twin,lessons:[{...webProfile.twin.lessons[0],answer:"399"}]}};
+  const fresh={...webProfile,version:"v2",twin:{...webProfile.twin,lessons:[{...webProfile.twin.lessons[0],question:"Price now?",answer:"399"}]}};
   vi.mocked(api).mockResolvedValueOnce(webProfile).mockResolvedValueOnce({version:"v2",paused:false})
     .mockImplementationOnce(()=>response).mockRejectedValueOnce(new ApiError("twin_changed",409,{error:"twin_changed"}))
     .mockResolvedValueOnce(fresh);
@@ -92,6 +92,15 @@ it("never adopts a refreshed revision under an editor opened during a note save"
     expect(JSON.parse(String(vi.mocked(api).mock.calls[3][1]?.body))).toMatchObject({version:"v1",answer:"299 plus VAT"});
     expect(host.textContent).toContain(t("settings.aiTwin.conflict"));
     expect(answer.value).toBe("299 plus VAT");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("399");
+    expect(button(host,t("settings.aiTwin.saveLesson")).disabled).toBe(true);
+    await act(async()=>button(host,t("planUsage.refresh")).click());
+    expect(answer.value).toBe("299 plus VAT");
+    expect(host.querySelector<HTMLInputElement>("input[name=question]")?.value).toBe("Price now?");
+    expect(api).toHaveBeenCalledTimes(5);
+    vi.mocked(api).mockResolvedValueOnce({...fresh,version:"v3"});
+    await act(async()=>button(host,t("settings.aiTwin.saveLesson")).click());
+    expect(JSON.parse(String(vi.mocked(api).mock.calls[5][1]?.body))).toMatchObject({version:"v2",answer:"299 plus VAT",question:"Price now?"});
   } finally { await act(async()=>root.unmount());host.remove(); }
 });
 

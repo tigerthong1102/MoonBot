@@ -146,6 +146,18 @@ final class PhoneTwinChatTests: XCTestCase {
         try other.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:extended),scope:"twin")
         XCTAssertTrue(try other.references(for:"Plan 151 monthly for Beta?",scope:"twin").isEmpty)
         XCTAssertEqual(try other.references(for:"Plan 151 monthly for Acme?",scope:"twin").first?.text,"Monthly prices:\nPlan 151 $160\nfor Acme only")
+        let qualified = try PhoneTwinChat(path:":memory:")
+        let prefix = "Monthly prices:\nfor Acme Inc only\n"
+        let rows = (1...220).map { "Plan \($0)\n$\($0+9)\n" }.joined()
+        try qualified.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:prefix+rows),scope:"twin")
+        for n in [1,150,220] {
+            XCTAssertTrue(try qualified.references(for:"Plan \(n) monthly for Beta?",scope:"twin").isEmpty)
+            XCTAssertEqual(try qualified.references(for:"Plan \(n) monthly for Acme Inc?",scope:"twin").first?.text,prefix+"Plan \(n)\n$\(n+9)")
+        }
+        let usd = "Plan A for Acme Inc USD 10 monthly"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"USD",kind:"document",text:usd),scope:"twin")
+        XCTAssertEqual(try hits("Plan A monthly for Acme Inc in USD?"),[usd])
+        XCTAssertTrue(try hits("Plan A monthly for Acme in USD?").isEmpty)
         let quote = "Plan A for Smith and Sons $10 monthly"
         try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Quote",kind:"document",text:quote),scope:"twin")
         XCTAssertTrue(try hits("Plan A monthly for Smith and Daughters?").isEmpty)

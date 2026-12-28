@@ -365,30 +365,45 @@ extension PhoneTwinChat {
         }
         return nil
     }
-    private func pricePassage(_ body:String, source:Int64, part:Int64, wanted:[String]) throws -> String? {
-        guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return body }
-        var heading:String?
-        if part > 0 {
-            try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC") { q in
-                sqlite3_bind_int64(q,1,source)
-                sqlite3_bind_int64(q,2,part)
-                while try step(q) {
-                    try Task.checkCancellation()
-                    heading = Self.lastPriceHeading(text(q,0) ?? "")
-                    if heading != nil { break }
-                }
-            }
-        }
-        guard heading != nil || Self.lastPriceHeading(body) != nil else { return body }
-        var full = body
+    private func followingParts(_ source:Int64,_ part:Int64) throws -> String {
+        var full = ""
         try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part>? ORDER BY p.part LIMIT 2") { q in
             sqlite3_bind_int64(q,1,source)
             sqlite3_bind_int64(q,2,part)
             while try step(q) { full += text(q,0) ?? "" }
         }
+        return full
+    }
+    private func pricePassage(_ body:String, source:Int64, part:Int64, wanted:[String]) throws -> String? {
+        guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return body }
+        var heading:String?
+        if part > 0 {
+            try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC") { q in
+                sqlite3_bind_int64(q,1,source)
+                sqlite3_bind_int64(q,2,part)
+                while try step(q) {
+                    try Task.checkCancellation()
+                    let page = text(q,0) ?? ""
+                    guard let title = Self.lastPriceHeading(page) else { continue }
+                    let lines = page.components(separatedBy:.newlines)
+                    guard let index = lines.lastIndex(where: { $0.trimmingCharacters(in:.whitespaces) == title }) else { continue }
+                    let rest = lines.dropFirst(index+1).joined(separator:"\n") + (try followingParts(source,sqlite3_column_int64(q,1)))
+                    var prefix = [title]
+                    for raw in rest.components(separatedBy:.newlines) {
+                        let line = raw.trimmingCharacters(in:.whitespaces)
+                        if Self.lastPriceHeading(line) != nil || Self.queryTerms(line).contains(where: { $0.contains(" ") }) { break }
+                        if !line.isEmpty { prefix.append(line) }
+                    }
+                    heading = prefix.joined(separator:"\n")
+                    break
+                }
+            }
+        }
+        guard heading != nil || Self.lastPriceHeading(body) != nil else { return body }
+        let full = body + (try followingParts(source,part))
         guard part>0 || full != body else { return body }
         var rows = [String](), included:String?
-        var selected = false, offset = 0
+        var selected = false, intro = false, offset = 0
         for line in full.components(separatedBy:.newlines) {
             let continuation = offset >= body.utf8.count
             offset += line.utf8.count + 1
@@ -396,19 +411,22 @@ extension PhoneTwinChat {
             if line.contains(":"), let title = Self.lastPriceHeading(line) {
                 if continuation { break }
                 heading = title
+                intro = true
                 selected = false
                 continue
             }
             let ids = Self.queryTerms(line).filter { $0.contains(" ") }
             if !ids.isEmpty {
                 if continuation { break }
+                intro = false
                 selected = ids.contains(where:wanted.contains)
                 if selected {
-                    guard let heading, Self.priceEvidence(line) else { return body }
+                    guard let heading else { return body }
                     if included != heading { rows.append(heading) }
                     included = heading
                 }
             }
+            if intro { heading?.append("\n" + line.trimmingCharacters(in:.whitespaces)) }
             if selected { rows.append(line) }
         }
         if rows.isEmpty { return body }
@@ -476,7 +494,7 @@ extension PhoneTwinChat {
         return Array(parts.dropFirst(first))
     }
 
-    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
+    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:\#(Locale.commonISOCurrencyCodes.joined(separator:"|").lowercased()))\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
               let range = Range(hit.range(at:1),in:text) else { return nil }

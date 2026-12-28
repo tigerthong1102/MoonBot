@@ -161,6 +161,19 @@ class PhoneTwinChatTest {
                 assertTrue(other.memory.recall("twin","Plan 151 monthly for Beta?").isEmpty())
                 assertEquals("Monthly prices:\nPlan 151 $160\nfor Acme only",other.memory.recall("twin","Plan 151 monthly for Acme?").single().text)
             }
+            PhoneTwinChat(File(temp.root,"qualified.db")).use { other ->
+                val prefix="Monthly prices:\nfor Acme Inc only\n"
+                val rows=(1..220).joinToString("") { "Plan $it\n$"+(it+9)+"\n" }
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sheet","document",prefix+rows))
+                for (n in listOf(1,150,220)) {
+                    assertTrue(other.memory.recall("twin","Plan $n monthly for Beta?").isEmpty())
+                    assertEquals(prefix+"Plan $n\n$"+(n+9),other.memory.recall("twin","Plan $n monthly for Acme Inc?").single().text)
+                }
+            }
+            val usd="Plan A for Acme Inc USD 10 monthly"
+            save("USD",usd)
+            assertEquals(listOf(usd),hits("Plan A monthly for Acme Inc in USD?"))
+            assertTrue(hits("Plan A monthly for Acme in USD?").isEmpty())
             val quote="Plan A for Smith and Sons $10 monthly"
             save("Quote",quote)
             assertTrue(hits("Plan A monthly for Smith and Daughters?").isEmpty())

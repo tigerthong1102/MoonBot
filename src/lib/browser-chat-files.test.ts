@@ -63,3 +63,21 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   const restricted=pricePassage("Plan A $10\nfor Acme only\nPlan B $20","Monthly prices:",["plan a"]);
   expect(offerSupports(restricted,"month",["plan a"],new Map(),[],"Plan A monthly for Beta?")).toBe(false);
 });
+
+it("retains restrictions and multiline amounts on the first and later pages",()=>{
+  const title="Monthly prices:\nfor Acme Inc only\n";
+  const sheet=title+Array.from({length:220},(_,i)=>"Plan "+(i+1)+"\n$"+(10+i)+"\n").join("");
+  const pages=memoryPassages(new TextEncoder().encode(sheet));
+  for (const n of [1,150,220]) {
+    const i=pages.findIndex(p=>p.includes("Plan "+n+"\n"));
+    const label=["plan "+n];
+    const excerpt=pricePassage(pages[i],i ? lastPriceHeading(pages[0]) : undefined,label,pages.slice(i+1,i+3).join(""));
+    expect(excerpt).toBe(title+"Plan "+n+"\n$"+(n+9));
+    const valid=(client:string)=>offerSupports(excerpt,"month",label,new Map(),[],"Plan "+n+" monthly for "+client+"?");
+    expect(valid("Beta")).toBe(false);
+    expect(valid("Acme Inc")).toBe(true);
+  }
+  expect(lastPriceHeading("Monthly prices:\n","for Acme Inc only\nPlan A $10")).toBe(title.trim());
+  const intro="Monthly prices:\n2026 only\n10-20 seats\nCurrency: USD\n";
+  expect(pricePassage(intro+"Plan A\n","",["plan a"],"$10\nPlan B $14")).toBe(intro+"Plan A\n$10");
+});

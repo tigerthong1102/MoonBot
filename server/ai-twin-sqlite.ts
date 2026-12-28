@@ -281,7 +281,6 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     for (const row of rows) {
       const id = String(row.id);
       if (seen.has(id)) continue;
-      // A v1 key ending in ؟ can represent a different question when punctuation is separated by spaces.
       if ((row.key !== key || key.endsWith("؟")) && !twinLessonKeys(parseStoredRow(row)).includes(key)) continue;
       seen.add(id);
       yield row;

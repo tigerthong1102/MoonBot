@@ -211,6 +211,13 @@ test("a conjunction inside a customer name does not start another quote",()=>{
     assert.ok(!matches(text,"Plan A monthly for Smith?"));
     assert.ok(matches(text,"Plan A monthly for Smith "+join+" Sons?"));
   }
+  for (const code of ["USD","EUR","VND"]) {
+    for (const amount of [code+" 10",code+"10","10 "+code]) {
+      const source="Plan A for Acme Inc "+amount+" monthly";
+      assert.ok(matches(source,"Plan A monthly for Acme Inc in "+code+"?"),source);
+      assert.ok(!matches(source,"Plan A monthly for Acme in "+code+"?"),source);
+    }
+  }
   assert.ok(!matches("Plan A for Smith and Sons $10 monthly and Plan B for Smith and Daughters $19 monthly","Plan A monthly for Smith and Daughters?"));
 });
 

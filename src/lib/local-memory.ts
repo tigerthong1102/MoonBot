@@ -36,7 +36,7 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-type Part = MemoryExcerpt & { id: string; part: number; heading?:string; terms: string[] };
+type Part = MemoryExcerpt & { id: string; part: number; sheetHeading?:string; terms: string[] };
 type Info = MemoryItem & { hash: string };
 
 async function access<T>(owner: string, write: boolean, work: (files: IDBObjectStore, parts: IDBObjectStore, state: IDBObjectStore) => Promise<T>) {
@@ -199,10 +199,11 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
       if (used>limit) throw Error("full");
       const id = position+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
       await result(files.add({id,scope,kind,name,hash,created,bytes:data.length}));
-      let heading="";
-      for (const [part,text] of memoryPassages(data).entries()) {
-        parts.add({id,scope,kind,name,part,text,heading,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
-        if (text.includes(":")) heading=lastPriceHeading(text) ?? heading;
+      let sheetHeading="";
+      const pages=memoryPassages(data);
+      for (const [part,text] of pages.entries()) {
+        parts.add({id,scope,kind,name,part,text,sheetHeading,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+        if (text.includes(":")) sheetHeading=lastPriceHeading(text,pages.slice(part+1,part+3).join("")) ?? sheetHeading;
       }
     }
     await result(state.put(used,"bytes"));
@@ -256,14 +257,15 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
 }
 
 async function previousHeading(parts:IDBObjectStore, row:Part) {
-  if (row.heading!==undefined) return row.heading;
+  if (row.sheetHeading!==undefined) return row.sheetHeading;
   for (let end=row.part;end>0;end-=16) {
     const key=IDBKeyRange.bound([row.id,Math.max(0,end-16)],[row.id,end],false,true);
     const page:Part[]=await result(parts.getAll(key));
     for (const item of page.reverse()) {
       if (item.scope!==row.scope) return;
-      const heading=lastPriceHeading(item.text);
-      if (heading) return heading;
+      if (!item.text.includes(":") || !lastPriceHeading(item.text)) continue;
+      const next:Part[]=await result(parts.getAll(IDBKeyRange.bound([row.id,item.part+1],[row.id,item.part+2])));
+      return lastPriceHeading(item.text,next.filter(p=>p.scope===row.scope).map(p=>p.text).join(""));
     }
   }
 }

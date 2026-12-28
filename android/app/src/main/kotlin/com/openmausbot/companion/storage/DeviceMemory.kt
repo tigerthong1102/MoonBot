@@ -13,9 +13,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
         // Keep the billing expressions aligned with shared/account-memory.ts.
-        private val monthlyRate = Regex("""(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|lunar|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))""")
-        private val annualRate = Regex("""(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|每年|年付|按年|毎年|年間|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))""")
-        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?!the\b|our\b|his\b|her\b)[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
+        private val monthlyRate = Regex("""(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))""")
+        private val annualRate = Regex("""(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))""")
+        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -172,11 +172,15 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private fun seatsByPlan(text:String, ids:List<String>): Map<String,Set<String>> {
         val all=seatCounts(text)
         if (all.isEmpty()) return emptyMap()
-        val clauses=text.lowercase().split(Regex("""(?:\s+(?:vs\.?|versus|and|or|và|với|hoặc)\s+|[,;])"""))
+        if (ids.distinct().size==1) return mapOf(ids.first() to all)
+        val clauses=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC)
+            .lowercase().split(Regex("""(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"""))
         val result=mutableMapOf<String,Set<String>>()
-        for (id in ids) {
-            val local=clauses.filter { id in queryTerms(it) }.flatMap { seatCounts(it) }.toSet()
-            if (local.isNotEmpty() || all.size==1 || ids.size==1) result[id]=local.ifEmpty { all }
+        for (clause in clauses) {
+            val id=queryTerms(clause).firstOrNull() ?: continue
+            if (id !in ids) continue
+            val counts=seatCounts(clause)
+            if (counts.isNotEmpty()) result[id]=result[id].orEmpty()+counts
         }
         return result
     }
@@ -204,22 +208,29 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         }
         if (knownLesson) return emptyList()
         val search=question.take(2048).replace(article," ")
-        val terms=queryTerms(search)
+        val raw=queryTerms(search)
         val requestedPeriod=period(search)
-        val ids=terms.take(12).filter { ' ' in it }
+        val ids=raw.take(12).filter { ' ' in it }
         val requestedSeats=seatsByPlan(search,ids)
-        val cleaned=requestedPeriod?.let { queryTerms(it.rest).toSet() }
-        val topic=terms.take(12).filter { cleaned==null || it in cleaned }.filterNot {
-            requestedSeats.isNotEmpty() && (it.all(Char::isDigit) || it in listOf("seat","seats","user","users","nguoi","dung"))
+        val counts=requestedSeats.values.flatten().toSet()
+        val cleaned=requestedPeriod?.let { queryTerms(it.rest) } ?: raw
+        val topics=(ids + cleaned.filter { ' ' !in it }).distinct().take(12)
+        val terms=(topics+raw).distinct()
+        val topic=topics.filterNot {
+            requestedSeats.isNotEmpty() && (it in counts || it in listOf("seat","seats","user","users","nguoi","dung"))
         }.toSet()
-        val currency=if (ids.isEmpty()) emptyList() else Regex("""\b[A-Z]{3}\b""").findAll(search)
-            .mapNotNull { runCatching { java.util.Currency.getInstance(it.value).currencyCode.lowercase() }.getOrNull() }.toList()
+        val chunks=search.split(Regex("""[^\p{L}]+"""))
+        val currency=if (ids.isEmpty()) emptyList() else chunks.mapIndexedNotNull { i,token ->
+            if (token.length!=3) return@mapIndexedNotNull null
+            val code=if (i>0 && chunks[i-1].lowercase() in listOf("in","bằng")) token.uppercase() else token
+            runCatching { java.util.Currency.getInstance(code).currencyCode.lowercase() }.getOrNull()
+        }
         val words=terms.take(12).sortedByDescending { it.length }.map { "\"$it\"" }
         val query="SELECT s.scope,s.name,s.kind,t.body,t.docid FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         val found=linkedSetOf<DeviceSource>()
         val scores=linkedMapOf<DeviceSource,Set<String>>()
         val recency=mutableMapOf<DeviceSource,Long>()
-        val sized=mutableSetOf<DeviceSource>()
+        val sized=mutableMapOf<DeviceSource,MutableSet<String>>()
         fun collect(condition: String, value: String? = null, ranked: Boolean = false) {
             val params = listOfNotNull(value).toTypedArray()
             val seen=mutableSetOf<DeviceSource>()
@@ -233,18 +244,21 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                         val body=rate?.rest ?: row.text
                         val context=lookupTerms(body).toMutableSet()
                         if (ids.isNotEmpty()) {
-                            context.addAll(queryTerms(body).filter { ' ' in it })
+                            val sourceIds=queryTerms(body).filter { ' ' in it }
+                            context.addAll(sourceIds)
                             if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
                             if (requestedSeats.isNotEmpty()) {
-                                val counts=seatCounts(row.text)
-                                val needed=ids.filter { it in context }.mapNotNull { requestedSeats[it] }
-                                if (counts.isNotEmpty() && needed.isNotEmpty()) {
-                                    if (needed.any { sizes -> counts.none { it in sizes } }) continue
-                                    sized.add(row)
+                                val offered=seatsByPlan(row.text,sourceIds)
+                                var mismatch=false
+                                for ((label,requested) in requestedSeats) {
+                                    val available=offered[label] ?: continue
+                                    if (available.none { it in requested }) { mismatch=true; break }
+                                    sized.getOrPut(row) { mutableSetOf() }.add(label)
                                 }
+                                if (mismatch) continue
                             }
                         }
-                        if (requestedPeriod!=null && (row.kind=="document" || ids.isNotEmpty())) {
+                        if (requestedPeriod!=null && (row.kind!="skill" || ids.isNotEmpty())) {
                             if (rate!=null && rate.unit!=requestedPeriod.unit) continue
                             if (topic.isNotEmpty() && topic.none { it in context }) continue
                         }
@@ -263,22 +277,29 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT $limit",word,true)
             if (' ' !in word) collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,true)
         }
-        val specific=words.size>1 && scores.values.any { it.size>=minOf(3,words.size) }
+        val specific=words.size>1 && scores.values.any { it.size>=minOf(3,words.size) || (it.size>=2 && "@rate" in it) }
         val templates=mutableListOf<Pair<DeviceSource,Set<String>>>()
         val repeats=mutableListOf<DeviceSource>()
         val ranked=scores.entries.sortedWith(compareByDescending<Map.Entry<DeviceSource,Set<String>>> { it.value.size }
             .thenByDescending { recency[it.key] })
         val reserved=mutableSetOf<DeviceSource>()
         val eligible=if (ids.isEmpty()) {
-            ranked.filterNot { specific && it.key.kind=="document" && it.value.size==1 }
+            val pairs=Regex("""[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]""").containsMatchIn(search)
+            val bestMatch=ranked.firstOrNull()?.value?.size ?: 0
+            ranked.filterNot {
+                it.key.kind=="document" && if (pairs && bestMatch>=2) it.value.size<bestMatch else specific && it.value.size==1
+            }
         } else {
             // Select each requested plan's strongest evidence before ties.
             val groups=ids.map { id ->
                 val matching=ranked.filter { id in it.value }
-                matching.filter { it.key in sized }.ifEmpty { matching }
+                val pool=matching.filter { "@rate" in it.value }.ifEmpty { matching }
+                val best=pool.maxOfOrNull { (it.value-ids.toSet()).size }
+                val relevant=pool.filter { (it.value-ids.toSet()).size==best }
+                relevant.filter { sized[it.key]?.contains(id)==true }.ifEmpty { relevant }
             }
             groups.mapNotNullTo(reserved) { it.firstOrNull()?.key }
-            val winners=groups.flatMap { group -> group.takeWhile { it.value.size==group.first().value.size } }.toSet()
+            val winners=groups.flatten().toSet()
             (groups.mapNotNull { it.firstOrNull() } + ranked.filter { it in winners }).distinct()
         }
         if (scope=="twin" && drafting && ids.isNotEmpty() && eligible.isNotEmpty()) {

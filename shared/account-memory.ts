@@ -61,8 +61,8 @@ export function memoryKeywords(query: string): string[] {
 // Infer only explicit periods. "This year" can describe when an unrelated
 // monthly price took effect, so a bare year or month is not a billing rate.
 // The same patterns are checked against both native stores by account-memory.test.mjs.
-const monthlyRate=/(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:\/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|lunar|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))/gu;
-const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|每年|年付|按年|毎年|年間|(?:\/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))/gu;
+const monthlyRate=/(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:\/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))/gu;
+const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|每年|年付|按年|毎年|(?:\/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))/gu;
 export function memoryRate(text: string) {
   const value=text.normalize("NFKC").toLowerCase().replaceAll("_"," ").replace(/tháng\s+1\s+năm/gu,"tháng năm");
   const monthly=value.replace(monthlyRate," ");
@@ -83,17 +83,22 @@ export function seatsByPlan(text:string, plans:readonly string[]) {
   const all=memorySeats(text);
   const result=new Map<string,Set<string>>();
   if (!all.size) return result;
-  const clauses=text.toLowerCase().split(/(?:\s+(?:vs\.?|versus|and|or|và|với|hoặc)\s+|[,;])/u);
-  for (const plan of plans) {
-    const local=clauses.filter(part=>labels(fold(part)).includes(plan)).flatMap(part=>[...memorySeats(part)]);
-    if (local.length || all.size===1 || plans.length===1) result.set(plan, local.length ? new Set(local) : all);
+  const ids=new Set(plans);
+  if (ids.size===1) return new Map([[plans[0],all]]);
+  // Split at the next identifier. "A for 5 or 10" belongs to one offer.
+  const clauses=text.normalize("NFC").toLowerCase().split(/(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))/u);
+  for (const part of clauses) {
+    const plan=labels(fold(part))[0];
+    if (!ids.has(plan)) continue;
+    const counts=memorySeats(part);
+    if (counts.size) result.set(plan,new Set([...(result.get(plan)??[]),...counts]));
   }
   return result;
 }
 
 export function memoryQueryTerms(query: string) {
   // In "plan a site visit" the article is not a plan identifier.
-  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?!the\b|our\b|his\b|her\b)[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
+  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
   const terms = memoryKeywords(text);
   if (identifiers.length) {
@@ -111,7 +116,8 @@ const priceTerms = new Set("price pricing cost costs plan package much gia goi b
 
 let currencies: Set<string> | undefined;
 export function requestedCurrencies(query:string) {
-  const codes=query.slice(0,2048).match(/\b[A-Z]{3}\b/g);
+  const text=query.slice(0,2048).replace(/\b(in|bằng)\s+([a-z]{3})\b/gu,(_,prep,code)=>prep+" "+code.toUpperCase());
+  const codes=text.match(/\b[A-Z]{3}\b/g);
   if (!codes) return [];
   currencies ??= new Set(Intl.supportedValuesOf("currency"));
   return codes.filter(code=>currencies!.has(code)).map(code=>code.toLowerCase());

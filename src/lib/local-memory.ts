@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, memoryQueryTerms, memorySeats, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -51,7 +51,9 @@ async function access<T>(owner: string, write: boolean, work: (files: IDBObjectS
       parts.createIndex("guidance",keys);
       return;
     }
-    db.createObjectStore("state").put(false,"legacyTerms");
+    const state=db.createObjectStore("state");
+    state.put(false,"legacyTerms");
+    state.put(false,"scriptPairs");
     const files = db.createObjectStore("files",{keyPath:"id"});
     files.createIndex("scope","scope");
     files.createIndex("unique",["scope","kind","hash"],{unique:true});
@@ -291,13 +293,17 @@ function updateTerms(parts: IDBObjectStore, row: Part) {
 function indexPage(owner:string) {
   return access(owner,true,async (_,parts,state)=>{
     const last=await result(state.get("legacyTerms"));
-    if (last===false) return false;
+    // Older stores may already have finished the label migration before
+    // overlapping Thai, Khmer, Lao and Burmese pairs were indexed.
+    const checkpoint=last===false ? await result(state.get("scriptPairs")) : last;
+    if (checkpoint===false) return false;
     if (await result(state.get("deletingTwin"))) return null;
-    const rows:Part[]=await result(parts.getAll(last ? IDBKeyRange.lowerBound(last,true) : undefined,32));
+    const rows:Part[]=await result(parts.getAll(checkpoint ? IDBKeyRange.lowerBound(checkpoint,true) : undefined,32));
     for (const row of rows) updateTerms(parts,row);
     const end=rows.at(-1);
     const more=rows.length===32 && !!end;
-    await result(state.put(more ? [end.id,end.part] : false,"legacyTerms"));
+    if (last===undefined) await result(state.put(false,"scriptPairs"));
+    await result(state.put(more ? [end.id,end.part] : false,last===false ? "scriptPairs" : "legacyTerms"));
     return more;
   });
 }
@@ -398,13 +404,17 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
 }
 
 export async function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
-  const words = memoryQueryTerms(query);
-  const labels=words.filter(word=>word.includes(" "));
+  const raw = memoryQueryTerms(query);
+  const labels=raw.filter(word=>word.includes(" "));
   const period=memoryRate(query.slice(0,2048));
-  // Strip the actual phrases before folding. “năm” is not the customer Nam.
-  const cleaned=period ? new Set(memoryKeywords(period.rest)) : undefined;
-  const topics=cleaned ? words.filter(word=>cleaned.has(word)) : words;
+  // Re-tokenize after stripping every rate phrase. A name can be joined to
+  // the unit (Atlas月額) or fold to the same spelling as a unit (Nam/năm).
+  const cleaned=period ? memoryQueryTerms(period.rest) : raw;
+  const topics=[...new Set([...labels,...cleaned.filter(word=>!word.includes(" "))])].slice(0,12);
+  const words=[...new Set([...topics,...raw])].slice(0,12);
   const seats=seatsByPlan(query.slice(0,2048),labels);
+  const counts=new Set([...seats.values()].flatMap(values=>[...values]));
+  const pairs=/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
   try {
@@ -484,23 +494,29 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       // Only candidate discovery is recency-limited. A passage found via a
       // rare word must still get credit for its other matches beyond that cap.
       const normalized=new Map<Part,Set<string>>();
-      const sized=new Set<Part>();
+      const sized=new Map<Part,Set<string>>();
+      const rated=new Set<Part>();
       const candidates=[...scores.values()].filter(hit=>{
         const {row}=hit;
         if (row.scope!==audience) return false;
         const discard=()=>{ scores.delete(row.id+"/"+row.part); return false; };
-        if (period && (row.kind==="document" || labels.length)) {
+        if (pairs) normalized.set(row,new Set(memoryKeywords(row.text)));
+        if (period && (row.kind!=="skill" || labels.length)) {
           const rate=memoryRate(row.text);
           if (rate && rate.unit!==period.unit) return discard();
           const context=new Set(memoryKeywords(rate?.rest ?? row.text));
           if (topics.length && !topics.some(word=>context.has(word))) return discard();
           normalized.set(row,context);
-          if (rate) { hit.matches++; hit.score+=6; }
+          if (rate) { rated.add(row); hit.matches++; hit.score+=6; }
         }
         if (!labels.length) return true;
-        const present=labels.filter(label=>row.terms.includes(audience+"/"+label) || memoryKeywords(row.text).includes(label));
+        const ids=memoryKeywords(row.text).filter(word=>word.includes(" "));
+        const present=labels.filter(label=>ids.includes(label));
+        // On a partial read-only scan we have no freshness information
+        // for a second product mentioned in the same passage.
+        if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();
         if (!present.length || currency.length && !currency.some(code=>row.terms.includes(audience+"/"+code))) return discard();
-        const counts=seats.size ? memorySeats(row.text) : undefined;
+        const offered=seats.size ? seatsByPlan(row.text,ids) : undefined;
         // A mixed passage cannot be redacted per label, so every requested
         // identifier it mentions must be inside the inspected range.
         for (const label of present) {
@@ -512,15 +528,17 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
             if (!floor || indexedDB.cmp([row.id,row.part],floor)<0) return discard();
           }
           const requested=seats.get(label);
-          if (requested && counts?.size) {
-            if (![...counts].some(count=>requested.has(count))) return discard();
-            sized.add(row);
+          const offeredCounts=offered?.get(label);
+          if (requested && offeredCounts?.size) {
+            if (![...offeredCounts].some(count=>requested.has(count))) return discard();
+            if (!sized.has(row)) sized.set(row,new Set());
+            sized.get(row)!.add(label);
           }
         }
         return true;
       });
       for (const word of topics) {
-        if (seats.size && /^(?:\d+|seats?|users?|nguoi|dung)$/.test(word)) continue;
+        if (seats.size && (counts.has(word) || /^(?:seats?|users?|nguoi|dung)$/.test(word))) continue;
         const hits=candidates.filter(({row})=>normalized.get(row)?.has(word) ?? row.terms.includes(audience+"/"+word));
         for (const hit of hits) {
           hit.score+=6+12/hits.length;
@@ -538,13 +556,20 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         const winners=new Set<Part>();
         for (const label of labels) {
           const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
-          const exact=matching.filter(hit=>sized.has(hit.row));
-          const group=exact.length ? exact : matching;
-          const top=Math.max(0,...group.map(hit=>hit.matches));
-          for (const hit of group) if (hit.matches===top) winners.add(hit.row);
+          const priced=matching.filter(hit=>rated.has(hit.row));
+          const pool=priced.length ? priced : matching;
+          // An exact quantity must not override a different business or year.
+          // Count the current identifier only once in a multi-plan passage.
+          const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;
+          const top=Math.max(0,...pool.map(strength));
+          const group=pool.filter(hit=>strength(hit)===top);
+          const exact=group.filter(hit=>sized.get(hit.row)?.has(label));
+          for (const hit of exact.length ? exact : group) winners.add(hit.row);
         }
         for (const {row} of candidates) if (!winners.has(row)) scores.delete(row.id+"/"+row.part);
-      } else if (best>=3 || best===2 && words.length===2) {
+      } else if (pairs && best>=2) {
+        for (const {row,matches} of candidates) if (row.kind==="document" && matches<best) scores.delete(row.id+"/"+row.part);
+      } else if (best>=3 || best===2 && (words.length===2 || rated.size)) {
         for (const {row,matches} of candidates) if (row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
       }
     }

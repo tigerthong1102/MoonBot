@@ -231,8 +231,8 @@ extension PhoneTwinChat {
 
     private enum Period { case month, year }
     // Keep the billing expressions aligned with shared/account-memory.ts.
-    private static let monthlyRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|lunar|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))"#)
-    private static let annualRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|每年|年付|按年|毎年|年間|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))"#)
+    private static let monthlyRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))"#)
+    private static let annualRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))"#)
     private static func period(_ text: String) -> (unit:Period, rest:String)? {
         guard let monthlyRate, let annualRate else { return nil }
         let value = text.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of:"_",with:" ")
@@ -256,11 +256,15 @@ extension PhoneTwinChat {
     private static func seatsByPlan(_ text:String, _ labels:[String]) -> [String:Set<String>] {
         let all = seatCounts(text)
         if all.isEmpty { return [:] }
-        let clauses = text.lowercased().replacingOccurrences(of:#"(?:\s+(?:vs\.?|versus|and|or|và|với|hoặc)\s+|[,;])"#,with:";",options:.regularExpression).components(separatedBy:";")
+        if Set(labels).count == 1, let label = labels.first { return [label:all] }
+        let clauses = text.precomposedStringWithCanonicalMapping.lowercased()
+            .replacingOccurrences(of:#"(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"#,with:"\n",options:.regularExpression)
+            .components(separatedBy:"\n")
         var result = [String:Set<String>]()
-        for label in labels {
-            let local = Set(clauses.filter { queryTerms($0).contains(label) }.flatMap(seatCounts))
-            if !local.isEmpty || all.count == 1 || labels.count == 1 { result[label] = local.isEmpty ? all : local }
+        for clause in clauses {
+            guard let label = queryTerms(clause).first, labels.contains(label) else { continue }
+            let counts = seatCounts(clause)
+            if !counts.isEmpty { result[label,default:[]].formUnion(counts) }
         }
         return result
     }
@@ -295,26 +299,35 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?!the\b|our\b|his\b|her\b)[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
-        let terms = Self.queryTerms(search)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let raw = Self.queryTerms(search)
         let period = Self.period(search)
-        let labels = terms.prefix(12).filter { $0.contains(" ") }
+        let labels = raw.prefix(12).filter { $0.contains(" ") }
         let seats = Self.seatsByPlan(search, labels)
-        let cleaned = period.map { Set(Self.queryTerms($0.rest)) }
-        var topic = Set(terms.prefix(12).filter { cleaned?.contains($0) ?? true })
+        let counts = Set(seats.values.flatMap { $0 })
+        let cleaned = period.map { Self.queryTerms($0.rest) } ?? raw
+        let topics = Array((labels + cleaned.filter { !$0.contains(" ") }).prefix(12))
+        let terms = topics + raw.filter { !topics.contains($0) }
+        var topic = Set(topics)
         if !seats.isEmpty {
-            topic = topic.filter { !$0.allSatisfy(\.isNumber) && !["seat","seats","user","users","nguoi","dung"].contains($0) }
+            topic = topic.filter { !counts.contains($0) && !["seat","seats","user","users","nguoi","dung"].contains($0) }
         }
-        let currency = Set(search.split { !$0.isLetter }.filter {
-            !labels.isEmpty && $0.count == 3 && Locale.commonISOCurrencyCodes.contains(String($0))
-        }.map { $0.lowercased() })
+        let chunks = search.split { !$0.isLetter }.map(String.init)
+        var currency = Set<String>()
+        if !labels.isEmpty {
+            for (offset,token) in chunks.enumerated() where token.count == 3 {
+                let introduced = offset > 0 && ["in","bằng"].contains(chunks[offset-1].lowercased())
+                let code = introduced ? token.uppercased() : token
+                if Locale.commonISOCurrencyCodes.contains(code) { currency.insert(code.lowercased()) }
+            }
+        }
         let words = terms.prefix(12).sorted { $0.count > $1.count }
             .map { "\"" + $0 + "\"" }
         let query = "SELECT s.scope,s.name,s.kind,t.body,t.docid FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         var found = [DeviceSource]()
         var scores = [DeviceSource:Set<String>]()
         var recency = [DeviceSource:Int64]()
-        var sized = Set<DeviceSource>()
+        var sized = [DeviceSource:Set<String>]()
         func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false) throws {
             try statement(query+condition) { q in
                 try bind(scope,to:q,at:1)
@@ -330,18 +343,21 @@ extension PhoneTwinChat {
                         let body = rate?.rest ?? row.text
                         var context = Set(Self.lookupTerms(body))
                         if !labels.isEmpty {
-                            context.formUnion(Self.queryTerms(body).filter { $0.contains(" ") })
+                            let ids = Self.queryTerms(body).filter { $0.contains(" ") }
+                            context.formUnion(ids)
                             if context.isDisjoint(with:labels) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
                             if !seats.isEmpty {
-                                let counts = Self.seatCounts(row.text)
-                                let needed = labels.filter { context.contains($0) }.compactMap { seats[$0] }
-                                if !counts.isEmpty && !needed.isEmpty {
-                                    if needed.contains(where:{ counts.isDisjoint(with:$0) }) { continue }
-                                    sized.insert(row)
+                                let offered = Self.seatsByPlan(row.text,ids)
+                                var mismatch = false
+                                for (label,requested) in seats where ids.contains(label) {
+                                    guard let available = offered[label] else { continue }
+                                    if available.isDisjoint(with:requested) { mismatch = true; break }
+                                    sized[row,default:[]].insert(label)
                                 }
+                                if mismatch { continue }
                             }
                         }
-                        if let period, row.kind == "document" || !labels.isEmpty {
+                        if let period, row.kind != "skill" || !labels.isEmpty {
                             if let rate, rate.unit != period.unit { continue }
                             if !topic.isEmpty && topic.isDisjoint(with:context) { continue }
                         }
@@ -363,7 +379,9 @@ extension PhoneTwinChat {
                 try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             }
         }
-        let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) }
+        let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) || ($0.count >= 2 && $0.contains("@rate")) }
+        let pairs = search.range(of:#"[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]"#,options:.regularExpression) != nil
+        let bestMatch = scores.values.map(\.count).max() ?? 0
         let ranked = scores.keys.sorted { a,b in
             let left = scores[a,default:[]].count, right = scores[b,default:[]].count
             return left == right ? recency[a,default:0] > recency[b,default:0] : left > right
@@ -371,17 +389,26 @@ extension PhoneTwinChat {
         var eligible = [DeviceSource]()
         var reserved = Set<DeviceSource>()
         if labels.isEmpty {
-            eligible = ranked.filter { !specific || $0.kind != "document" || scores[$0,default:[]].count > 1 }
+            eligible = ranked.filter {
+                let score = scores[$0,default:[]].count
+                if pairs && bestMatch >= 2 && $0.kind == "document" { return score == bestMatch }
+                return !specific || $0.kind != "document" || score > 1
+            }
         } else {
             // Select each requested plan's strongest evidence before ties.
             var winners = Set<DeviceSource>()
             for label in labels {
                 let matching = ranked.filter { scores[$0]?.contains(label) == true }
-                let exact = matching.filter { sized.contains($0) }
-                let group = exact.isEmpty ? matching : exact
+                let priced = matching.filter { scores[$0]?.contains("@rate") == true }
+                let pool = priced.isEmpty ? matching : priced
+                func strength(_ row:DeviceSource) -> Int { scores[row,default:[]].subtracting(labels).count }
+                let best = pool.map(strength).max()
+                let relevant = pool.filter { strength($0) == best }
+                let exact = relevant.filter { sized[$0]?.contains(label) == true }
+                let group = exact.isEmpty ? relevant : exact
                 guard let first = group.first else { continue }
                 if !eligible.contains(first) { eligible.append(first) }
-                winners.formUnion(group.prefix { scores[$0]?.count == scores[first]?.count })
+                winners.formUnion(group)
             }
             reserved = Set(eligible)
             eligible += ranked.filter { winners.contains($0) && !reserved.contains($0) }

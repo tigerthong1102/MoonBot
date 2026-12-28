@@ -74,6 +74,22 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun comparisonRejectsSwappedQuantitiesAndUnrelatedFees() {
+        PhoneTwinChat(File(temp.root,"compare.db")).use { chat ->
+            val rates=listOf("Plan A for 10 seats 40 USD per month","Plan B for 5 seats 50 USD per month",
+                "Plan A for 5 seats 99 USD per month, Plan B for 10 seats 88 USD per month",
+                "Plan C costs 20 USD per user per month","Plan C activation fee for 5 seats 90 USD",
+                "Atlas月額 1000円","Nova月額 3000円","Gói D 80 USD/tháng từ tháng 1 năm nay")
+            for ((i,text) in rates.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","item$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertEquals(rates.take(2).toSet(),hits("Plan A for 10 users vs Plan B for 5 seats monthly?").toSet())
+            assertEquals(listOf(rates[3]),hits("Plan C per month for 5 seats?"))
+            assertEquals(listOf(rates[5]),hits("Atlas月額?"))
+            assertTrue(hits("Gói D giá mỗi năm?").isEmpty())
+            assertTrue(hits("How much is plan a monthly in aud?").isEmpty())
+        }
+    }
+
     @Test fun selectsExactlyOnePlanWithoutSendingUnrelatedDocuments() {
         PhoneTwinChat(File(temp.root,"label.db")).use { chat ->
             for (i in 1..9) chat.memory.add("twin",

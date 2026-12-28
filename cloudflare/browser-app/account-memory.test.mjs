@@ -15,6 +15,10 @@ test("recognizes seat counts without converting ranges or unit prices to fixed t
   assert.deepEqual([...memorySeats("Upgrade Plan A to 5 seats")],["5"]);
   assert.deepEqual(seatsByPlan("Plan A for 10 users vs Plan B for 5 seats",["plan a","plan b"]),
     new Map([["plan a",new Set(["10"])],["plan b",new Set(["5"])]]));
+  assert.deepEqual(seatsByPlan("Gói A với 5 người và Gói B với 10 người",["goi a","goi b"]),
+    new Map([["goi a",new Set(["5"])],["goi b",new Set(["10"])]]));
+  assert.deepEqual(seatsByPlan("Plan A for 5 users or 10 seats",["plan a"]).get("plan a"),new Set(["5","10"]));
+  assert.deepEqual(seatsByPlan("Plan A for 10 users, Plan B per user",["plan a","plan b"]),new Map([["plan a",new Set(["10"])]]));
   for (const text of ["Plan A $5 per user", "up to 10 users", "2–5 seats", "3 - 10 seats", "10 - 25 seats", "2 to 5 users", "tối đa 10 người"]) {
     assert.equal(memorySeats(text).size,0);
   }
@@ -60,6 +64,7 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("How do I plan an annual meeting?"),["meeting","annual"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a monthly meeting?"),["monthly","meeting"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal with the customer?"),["customer","renewal"]);
+  assert.ok(!memoryQueryTerms("How do I plan a renewal for new customers?").includes("plan a"));
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal with a customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal meeting?"),["renewal","meeting"]);
   for (const modifier of ["monthly in USD", "monthly with VAT", "monthly for 10 users", "yearly in GBP", "monthly for Kim", "monthly in aud"]) {

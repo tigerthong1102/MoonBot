@@ -59,6 +59,23 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertTrue(try hits("What is the monthly price for Nam?").isEmpty)
     }
 
+    func testComparisonRejectsSwappedQuantitiesAndUnrelatedFees() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let rates = ["Plan A for 10 seats 40 USD per month","Plan B for 5 seats 50 USD per month",
+                     "Plan A for 5 seats 99 USD per month, Plan B for 10 seats 88 USD per month",
+                     "Plan C costs 20 USD per user per month","Plan C activation fee for 5 seats 90 USD",
+                     "Atlas月額 1000円","Nova月額 3000円","Gói D 80 USD/tháng từ tháng 1 năm nay"]
+        for text in rates {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"item"+String(text.utf8.count),kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        XCTAssertEqual(Set(try hits("Plan A for 10 users vs Plan B for 5 seats monthly?")),Set(rates.prefix(2)))
+        XCTAssertEqual(try hits("Plan C per month for 5 seats?"),[rates[3]])
+        XCTAssertEqual(try hits("Atlas月額?"),[rates[5]])
+        XCTAssertTrue(try hits("Gói D giá mỗi năm?").isEmpty)
+        XCTAssertTrue(try hits("How much is plan a monthly in aud?").isEmpty)
+    }
+
     func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let items = (1...9).map { i in

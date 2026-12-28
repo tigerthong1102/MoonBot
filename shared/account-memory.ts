@@ -157,20 +157,35 @@ export function lastPriceHeading(text:string) {
   return text.split(/[\n\r\f]/u).map(line=>line.trim()).reverse().find(line=>sheetTitle.test(line));
 }
 
-export function pricePassage(text:string, title:string|undefined, wanted:readonly string[]) {
-  if (!title || !sheetTitle.test(title)) return text;
+export function pricePassage(text:string, title:string|undefined, wanted:readonly string[], following="") {
+  let heading=title && sheetTitle.test(title) ? title : undefined;
   const rows:string[]=[];
-  let selected=false;
-  for (const line of text.split(/[\n\r\f]/u)) {
-    if (sheetTitle.test(line.trim())) break;
+  let selected=false, offset=0, included:string|undefined;
+  for (const line of (text+following).split(/[\n\r\f]/u)) {
+    const continuation=offset>=text.length;
+    offset+=line.length+1;
+    if (!line.trim()) continue;
+    if (sheetTitle.test(line.trim())) {
+      if (continuation) break;
+      heading=line.trim();
+      selected=false;
+      continue;
+    }
     const ids=labels(fold(line));
-    if (ids.length) selected=ids.some(id=>wanted.includes(id));
-    if (!selected || !line.trim()) continue;
-    if (ids.length && (!priceEvidence(line) || memoryRate(line))) return text;
-    rows.push(line);
+    if (ids.length) {
+      if (continuation) break;
+      selected=ids.some(id=>wanted.includes(id));
+      if (selected) {
+        if (!heading || !priceEvidence(line)) return text;
+        if (included!==heading) rows.push(heading);
+        included=heading;
+      }
+    }
+    if (selected) rows.push(line);
   }
-  const result=[title,...rows].join("\n");
-  return rows.length && byteSize(result)<=1200 ? result : text;
+  if (!rows.length) return text;
+  const result=rows.join("\n");
+  return byteSize(result)<=1200 ? result : "";
 }
 
 const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$/u;

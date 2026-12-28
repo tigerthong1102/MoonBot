@@ -251,27 +251,50 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private val rateHeading=Regex("""^\s*((?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:\s*""")
     private val sheetTitle=Regex("""^(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:$""",RegexOption.IGNORE_CASE)
     private fun lastPriceHeading(body:String)=body.lineSequence().map { it.trim() }.lastOrNull { ':' in it && sheetTitle.matches(it) }
-    private fun pricePassage(body:String,source:Long,part:Long,wanted:List<String>):String {
-        if (part==0L || wanted.isEmpty()) return body
-        val rows=mutableListOf<String>()
-        var selected=false
-        for (line in body.lineSequence()) {
-            if (sheetTitle.matches(line.trim())) break
-            val ids=queryTerms(line).filter { ' ' in it }
-            if (ids.isNotEmpty()) selected=ids.any { it in wanted }
-            if (!selected || line.isBlank()) continue
-            if (ids.isNotEmpty() && (!priceEvidence(line) || period(line)!=null)) return body
-            rows.add(line)
-        }
-        if (rows.isEmpty()) return body
-        db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC",arrayOf(source.toString(),part.toString())).use { c ->
+    private fun pricePassage(body:String,source:Long,part:Long,wanted:List<String>):String? {
+        if (wanted.isEmpty() || queryTerms(body).none { it in wanted }) return body
+        var heading:String?=null
+        val params=arrayOf(source.toString(),part.toString())
+        if (part>0) db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC",params).use { c ->
             while (c.moveToNext()) {
-                val title=lastPriceHeading(c.getString(0)) ?: continue
-                val excerpt=(listOf(title)+rows).joinToString("\n")
-                return if (excerpt.toByteArray().size<=1200) excerpt else body
+                heading=lastPriceHeading(c.getString(0))
+                if (heading!=null) break
             }
         }
-        return body
+        if (heading==null && lastPriceHeading(body)==null) return body
+        val full=db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part>? ORDER BY p.part LIMIT 2",params).use { c ->
+            buildString { append(body); while (c.moveToNext()) append(c.getString(0)) }
+        }
+        if (part==0L && full==body) return body
+        val rows=mutableListOf<String>()
+        var selected=false
+        var offset=0
+        var included:String?=null
+        for (line in full.split('\n','\r','\u000c')) {
+            val continuation=offset>=body.length
+            offset+=line.length+1
+            if (line.isBlank()) continue
+            if (sheetTitle.matches(line.trim())) {
+                if (continuation) break
+                heading=line.trim()
+                selected=false
+                continue
+            }
+            val ids=queryTerms(line).filter { ' ' in it }
+            if (ids.isNotEmpty()) {
+                if (continuation) break
+                selected=ids.any { it in wanted }
+                if (selected) {
+                    val title=heading ?: return body
+                    if (!priceEvidence(line)) return body
+                    if (included!=title) rows.add(title)
+                    included=title
+                }
+            }
+            if (selected) rows.add(line)
+        }
+        if (rows.isEmpty()) return body
+        return rows.joinToString("\n").takeIf { it.toByteArray().size<=1200 }
     }
     private val currencyLine=Regex("""^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$""")
     private fun sourceClauses(text:String): List<String> {
@@ -503,7 +526,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             val seen=mutableSetOf<DeviceSource>()
             db.rawQuery(query+condition,arrayOf(scope,if (scope=="ken") "personal" else scope,*params)).use { c ->
                 while (found.size<4 && c.moveToNext()) {
-                    val passage=pricePassage(c.getString(3),c.getLong(5),c.getLong(6),ids)
+                    val passage=pricePassage(c.getString(3),c.getLong(5),c.getLong(6),ids) ?: continue
                     val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),passage)
                     if (row in found || !seen.add(row) || PhoneTwinSensitive.blocks(row.text)) continue
                     if (ranked) {

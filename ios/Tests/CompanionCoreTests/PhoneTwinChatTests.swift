@@ -141,6 +141,11 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 150 monthly price?"),["Monthly prices:\nPlan 150 $159"])
         XCTAssertTrue(try hits("Plan 150 yearly price?").isEmpty)
         XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources.first?.text,sheet)
+        let extended = "Monthly prices:\n" + (1...220).map { "Plan \($0) $\($0+9)\n" + ($0 == 151 ? "for Acme only\n" : "") }.joined()
+        let other = try PhoneTwinChat(path:":memory:")
+        try other.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:extended),scope:"twin")
+        XCTAssertTrue(try other.references(for:"Plan 151 monthly for Beta?",scope:"twin").isEmpty)
+        XCTAssertEqual(try other.references(for:"Plan 151 monthly for Acme?",scope:"twin").first?.text,"Monthly prices:\nPlan 151 $160\nfor Acme only")
         let quote = "Plan A for Smith and Sons $10 monthly"
         try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Quote",kind:"document",text:quote),scope:"twin")
         XCTAssertTrue(try hits("Plan A monthly for Smith and Daughters?").isEmpty)

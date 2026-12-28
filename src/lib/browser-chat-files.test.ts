@@ -53,6 +53,13 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   expect(memoryRate(text,"month")?.unit).toBe("month");
   expect(offerSupports(text,"month",label,new Map())).toBe(true);
   expect(offerSupports(text,"year",label,new Map())).toBe(false);
+  const following="for Acme only\nPlan 151 $160";
+  const carried=pricePassage("Plan 150 $159\n","Monthly prices:",label,following);
+  expect(carried).toBe("Monthly prices:\nPlan 150 $159\nfor Acme only");
+  expect(offerSupports(carried,"month",label,new Map(),[],"Plan 150 monthly for Beta?")).toBe(false);
+  expect(offerSupports(carried,"month",label,new Map(),[],"Plan 150 monthly for Acme?")).toBe(true);
+  expect(pricePassage("Plan 150 $159\n","Monthly prices:",label,"x".repeat(1200))).toBe("");
+  expect(lastPriceHeading("Monthly prices:\nPlan 1 $10\nAnnual prices:\nPlan 2 $20")).toBe("Annual prices:");
   const restricted=pricePassage("Plan A $10\nfor Acme only\nPlan B $20","Monthly prices:",["plan a"]);
   expect(offerSupports(restricted,"month",["plan a"],new Map(),[],"Plan A monthly for Beta?")).toBe(false);
 });

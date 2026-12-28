@@ -365,31 +365,55 @@ extension PhoneTwinChat {
         }
         return nil
     }
-    private func pricePassage(_ body:String, source:Int64, part:Int64, wanted:[String]) throws -> String {
-        guard part>0, !wanted.isEmpty else { return body }
-        var rows = [String]()
-        var selected = false
-        for line in body.components(separatedBy:.newlines) {
-            if line.contains(":"), Self.lastPriceHeading(line) != nil { break }
-            let ids = Self.queryTerms(line).filter { $0.contains(" ") }
-            if !ids.isEmpty { selected = ids.contains(where:wanted.contains) }
-            guard selected, !line.trimmingCharacters(in:.whitespaces).isEmpty else { continue }
-            if !ids.isEmpty, !Self.priceEvidence(line) || Self.period(line) != nil { return body }
-            rows.append(line)
-        }
-        guard !rows.isEmpty else { return body }
-        return try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC") { q in
-            sqlite3_bind_int64(q,1,source)
-            sqlite3_bind_int64(q,2,part)
-            while try step(q) {
-                try Task.checkCancellation()
-                if let title = Self.lastPriceHeading(text(q,0) ?? "") {
-                    let excerpt = ([title]+rows).joined(separator:"\n")
-                    return excerpt.utf8.count <= 1200 ? excerpt : body
+    private func pricePassage(_ body:String, source:Int64, part:Int64, wanted:[String]) throws -> String? {
+        guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return body }
+        var heading:String?
+        if part > 0 {
+            try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC") { q in
+                sqlite3_bind_int64(q,1,source)
+                sqlite3_bind_int64(q,2,part)
+                while try step(q) {
+                    try Task.checkCancellation()
+                    heading = Self.lastPriceHeading(text(q,0) ?? "")
+                    if heading != nil { break }
                 }
             }
-            return body
         }
+        guard heading != nil || Self.lastPriceHeading(body) != nil else { return body }
+        var full = body
+        try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part>? ORDER BY p.part LIMIT 2") { q in
+            sqlite3_bind_int64(q,1,source)
+            sqlite3_bind_int64(q,2,part)
+            while try step(q) { full += text(q,0) ?? "" }
+        }
+        guard part>0 || full != body else { return body }
+        var rows = [String](), included:String?
+        var selected = false, offset = 0
+        for line in full.components(separatedBy:.newlines) {
+            let continuation = offset >= body.utf8.count
+            offset += line.utf8.count + 1
+            if line.trimmingCharacters(in:.whitespaces).isEmpty { continue }
+            if line.contains(":"), let title = Self.lastPriceHeading(line) {
+                if continuation { break }
+                heading = title
+                selected = false
+                continue
+            }
+            let ids = Self.queryTerms(line).filter { $0.contains(" ") }
+            if !ids.isEmpty {
+                if continuation { break }
+                selected = ids.contains(where:wanted.contains)
+                if selected {
+                    guard let heading, Self.priceEvidence(line) else { return body }
+                    if included != heading { rows.append(heading) }
+                    included = heading
+                }
+            }
+            if selected { rows.append(line) }
+        }
+        if rows.isEmpty { return body }
+        let excerpt = rows.joined(separator:"\n")
+        return excerpt.utf8.count <= 1200 ? excerpt : nil
     }
     private static let currencyLine = try? NSRegularExpression(pattern:#"^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$"#)
     private static func sourceClauses(_ text:String) -> [String] {
@@ -641,7 +665,7 @@ extension PhoneTwinChat {
                 var seen = Set<DeviceSource>()
                 while found.count<4, try step(q) {
                     let original = text(q,3) ?? ""
-                    let passage = try pricePassage(original,source:sqlite3_column_int64(q,5),part:sqlite3_column_int64(q,6),wanted:labels)
+                    guard let passage = try pricePassage(original,source:sqlite3_column_int64(q,5),part:sqlite3_column_int64(q,6),wanted:labels) else { continue }
                     let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:passage)
                     guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
                     if ranked {

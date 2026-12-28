@@ -255,6 +255,19 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
   });
 }
 
+async function previousHeading(parts:IDBObjectStore, row:Part) {
+  if (row.heading!==undefined) return row.heading;
+  for (let end=row.part;end>0;end-=16) {
+    const key=IDBKeyRange.bound([row.id,Math.max(0,end-16)],[row.id,end],false,true);
+    const page:Part[]=await result(parts.getAll(key));
+    for (const item of page.reverse()) {
+      if (item.scope!==row.scope) return;
+      const heading=lastPriceHeading(item.text);
+      if (heading) return heading;
+    }
+  }
+}
+
 function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) {
   return new Promise<Part[]>((resolve,reject)=>{
     const found: Part[] = [];
@@ -468,13 +481,18 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         }
       }
       if (labels.length) for (const {row} of scores.values()) {
-        if (row.scope!==audience || !row.part || !labels.some(label=>row.terms.includes(audience+"/"+label))) continue;
-        let title=row.heading;
-        if (title===undefined) {
-          const first:Part|undefined=await result(parts.get([row.id,0]));
-          if (first?.scope===audience) title=lastPriceHeading(first.text);
+        if (row.scope!==audience || !labels.some(label=>row.terms.includes(audience+"/"+label))) continue;
+        const title=await previousHeading(parts,row);
+        if (!title && !lastPriceHeading(row.text)) continue;
+        const key=IDBKeyRange.bound([row.id,row.part+1],[row.id,row.part+2]);
+        const next:Part[]=await result(parts.getAll(key));
+        if (!row.part && !next.length) continue;
+        const following=next.filter(item=>item.scope===audience).map(item=>item.text).join("");
+        const excerpt=pricePassage(row.text,title,labels,following);
+        if (!excerpt) {
+          scores.delete(row.id+"/"+row.part);
+          continue;
         }
-        const excerpt=pricePassage(row.text,title,labels);
         if (excerpt!==row.text) {
           row.text=excerpt;
           row.terms=memoryKeywords(excerpt).map(word=>audience+"/"+word);

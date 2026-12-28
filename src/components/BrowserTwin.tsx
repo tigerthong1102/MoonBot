@@ -18,6 +18,7 @@ const path = "/api/web/twin";
 const normalize = (s:string) => s.trim().normalize("NFC").toLowerCase().replace(/\s+/gu," ");
 const row = "flex flex-wrap items-center gap-2";
 const secondary = "ui-button touch:min-h-11!";
+const focusCancel=(element:HTMLButtonElement|null)=>{element?.focus();};
 const primary = secondary+" ui-button-primary";
 const input = SETTINGS_INPUT+" touch:min-h-11! touch:text-base!";
 const area = input+" h-auto! min-h-20! touch:min-h-20! py-2";
@@ -28,6 +29,7 @@ export function BrowserTwin() {
   const [cleanupRevision,recheckCleanup] = useState(0);
   const [view,setView] = useState<View>();
   const [error,setError] = useState("");
+  const [sourceEditing,setSourceEditing] = useState(false);
   const [busy,setBusy] = useState(false);
   const [reload,refresh] = useState(0);
   const [editing,edit] = useState(false);
@@ -47,7 +49,7 @@ export function BrowserTwin() {
   const twin=view?.twin;
   const match=twin?.lessons.find(l=>normalize(l.question)===normalize(sample));
   async function submit(action:string,fields:Record<string,unknown>={}) {
-    if(!view||busy)return;
+    if(!view||busy||sourceEditing)return;
     setBusy(true);
     setError("");
     find(false);
@@ -91,16 +93,16 @@ export function BrowserTwin() {
         <label className={field}>{t("settings.aiTwin.style")}
           <textarea name="style" className={area} dir="auto" maxLength={AI_TWIN_STYLE_MAX} defaultValue={twin?.style}/>
         </label>
-        <LocalMemory expanded paused={twin?.paused} onChange={()=>show("")}/>
-        <div className={row}><button className={primary}>{t("common.save")}</button>
-          <button type="button" className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>
-      </form> : !twin ? <button className={primary+" justify-self-start"} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
+        <LocalMemory onEditingChange={setSourceEditing} expanded paused={twin?.paused} onChange={()=>show("")}/>
+        <div className={row}><button disabled={sourceEditing} className={primary}>{t("common.save")}</button>
+          <button type="button" disabled={sourceEditing} className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>
+      </form> : !twin ? <button className={primary+" justify-self-start"} disabled={sourceEditing} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
       <>
         <div><strong dir="auto">{twin.name}</strong> · {t(twin.paused?"settings.aiTwin.paused":"settings.aiTwin.private")}
           {twin.style && <p dir="auto" className="mt-1 whitespace-pre-wrap">{twin.style}</p>}</div>
         <div className={row}>
-          <button className={secondary} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
-          <button className={secondary} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
+          <button className={secondary} disabled={sourceEditing} onClick={()=>edit(true)}>{t("settings.aiTwin.edit")}</button>
+          <button className={secondary} disabled={sourceEditing} onClick={()=>void submit("pause",{paused:!twin.paused})}>{t(twin.paused?"settings.aiTwin.resume":"settings.aiTwin.pause")}</button>
         </div>
         {!twin.paused && <>
           <h3 className="border-t border-hairline pt-3 font-medium">{t("settings.aiTwin.preview")}</h3>
@@ -112,7 +114,7 @@ export function BrowserTwin() {
           <p className="text-ink-secondary">{t("settings.aiTwin.previewDisclosure",{provider:view.selection.instanceId,model:view.selection.model})}</p>
           <div className={row}>
             <button disabled={!sample.trim()} className={secondary} onClick={()=>{find(true);show("");}}>{t("settings.aiTwin.lookupLesson")}</button>
-            <button disabled={!sample.trim()} className={primary} onClick={()=>void submit("preview",{sample,provider:view.selection.instanceId,model:view.selection.model})}>{t("settings.aiTwin.generateDraft")}</button>
+            <button disabled={sourceEditing || !sample.trim()} className={primary} onClick={()=>void submit("preview",{sample,provider:view.selection.instanceId,model:view.selection.model})}>{t("settings.aiTwin.generateDraft")}</button>
           </div>
           {lookup && <div role="status">{t(match?"settings.aiTwin.lessonSource":"settings.aiTwin.lessonMissing")}
             {match && <p className="whitespace-pre-wrap" dir="auto">{match.answer}</p>}</div>}
@@ -125,8 +127,8 @@ export function BrowserTwin() {
           <div className={row}>
             {!twin.paused && <button className={secondary} onClick={()=>select(item)}>{t("settings.aiTwin.editLesson")}</button>}
             {forget===item.id ? <>
-              <button className={secondary} onClick={()=>forgetId("")}>{t("common.cancel")}</button>
-              <button className={secondary+" text-danger"} onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetSelected")}</button>
+              <button className={secondary} ref={focusCancel} onClick={()=>forgetId("")}>{t("common.cancel")}</button>
+              <button disabled={sourceEditing} className={secondary+" text-danger!"} onClick={()=>void submit("forget",{id:item.id})}>{t("settings.aiTwin.forgetSelected")}</button>
             </> : <button className={secondary} onClick={()=>forgetId(item.id)}>{t("settings.aiTwin.forgetLesson")}</button>}
           </div>
         </details>)}
@@ -141,24 +143,24 @@ export function BrowserTwin() {
           <label className={field}>{t("settings.aiTwin.lessonAnswer")}
             <textarea name="answer" className={area} dir="auto" maxLength={AI_TWIN_LESSON_ANSWER_MAX} required defaultValue={lesson?.answer}/>
           </label>
-          <div className={row}><button className={secondary}>{t("settings.aiTwin.saveLesson")}</button>
+          <div className={row}><button disabled={sourceEditing} className={secondary}>{t("settings.aiTwin.saveLesson")}</button>
             {lesson && <button type="button" className={secondary} onClick={()=>select(undefined)}>{t("common.cancel")}</button>}</div>
         </form>}
-        {!confirm ? <button className="settings-quiet min-h-10 justify-self-start text-danger" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
+        {!confirm ? <button disabled={sourceEditing} className="settings-quiet min-h-10 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
           <p>{t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}</p>
           <div className={row}>
-            <button className={secondary} onClick={()=>remove(false)}>{t("common.cancel")}</button>
-            <button className={secondary+" text-danger"} onClick={()=>void submit("delete")}>
+            <button className={secondary} ref={focusCancel} onClick={()=>remove(false)}>{t("common.cancel")}</button>
+            <button disabled={sourceEditing} className={secondary+" text-danger!"} onClick={()=>void submit("delete")}>
               {t("settings.aiTwin.delete")}
             </button>
           </div>
         </div>}
       </>)}
-      {view && !editing && <LocalMemory ownerRef={owner} key={view.version+":"+cleanupRevision} paused={twin?.paused} onChange={()=>show("")}/>}
+      {view && !editing && <LocalMemory onEditingChange={setSourceEditing} ownerRef={owner} key={view.version+":"+cleanupRevision} paused={twin?.paused} onChange={()=>show("")}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
-        <button className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+        <button disabled={sourceEditing} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
       </div>}
     </fieldset>
   </SettingsGroup>;

@@ -35,16 +35,21 @@ export function memoryAllowance(grants: readonly MemoryGrant[] = [], now = Date.
 
 export function checkSource({ name, text, scope, kind }: MemoryExcerpt) {
   if (!memoryScopes.includes(scope) || !["text","skill","document"].includes(kind) ||
-      typeof name !== "string" || !name.trim() || name.length > 180 || /[\\/\r\n\u202a-\u202e\u2066-\u2069]/u.test(name) ||
-      typeof text !== "string" || !text.trim() || /\p{Cc}/u.test((name + text).replace(/[\t\r\n]/gu,""))) return "invalid";
+      typeof name !== "string" || !name.trim() || name.length > 180 || /[\\/\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name) ||
+      typeof text !== "string" || !text.trim() || /\p{Cc}/u.test(text.replace(/[\t\r\n\f]/gu,""))) return "invalid";
   if (byteSize(text) > MEMORY_MAX_BYTES) return "size";
   if (containsTwinCredential(name) || containsTwinCredential(text)) return "sensitive";
   return null;
 }
 
 export function memoryKeywords(query: string): string[] {
-  const tokens = query.normalize("NFKD").toLowerCase().replace(/\p{M}/gu,"").match(/[\p{L}\p{N}]{2,48}/gu) ?? [];
-  return [...new Set(tokens)].sort((a,b) => b.length - a.length);
+  const normalized = query.normalize("NFKD").toLowerCase().replace(/\p{M}/gu,"").replaceAll("đ","d");
+  const terms = new Set(normalized.match(/[\p{L}\p{N}]{2,48}/gu));
+  // Unspaced text needs overlapping pairs, including across the 48-character token boundary.
+  for (const [run] of normalized.matchAll(/[\u3040-\u30ff\u3400-\u9fff]{2,}/gu)) {
+    for (let i=1; i<run.length; i++) terms.add(run.slice(i-1,i+1));
+  }
+  return [...terms].sort((a,b) => b.length - a.length);
 }
 
 export function allowedMemory(value: unknown, audience: MemoryScope): MemoryExcerpt[] {

@@ -35,6 +35,7 @@ export function AiTwinSettings() {
   const pickingFile = useRef(false);
   const localOwner = useRef<string|undefined>(undefined);
   const writingSource = useRef(false);
+  const [sourceEditing,setSourceEditing] = useState(false);
   const [cleanupRevision,recheckCleanup] = useState(0);
   function onPickerChange(open:boolean) {
     if (open) pickingFile.current=true;
@@ -250,7 +251,7 @@ export function AiTwinSettings() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!current() || !view || !activeDraft?.name.trim() || pending) return;
+    if (!current() || !view || !activeDraft?.name.trim() || sourceEditing || pending) return;
     const { name, style } = activeDraft;
     if (twin) {
       void write("PATCH", { id: twin.id, revision: twin.revision, name, style, paused: twin.paused });
@@ -277,14 +278,14 @@ export function AiTwinSettings() {
                 value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
-          <LocalMemory expanded ownerRef={localOwner} editingRef={writingSource} onPickerChange={onPickerChange} paused={twin?.paused}/>
+          <LocalMemory expanded ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
           {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
             onChange={style => setDraft({ ...activeDraft, style })} />}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || pending}>
+            <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || sourceEditing || pending}>
               {t(twin ? "common.save" : "settings.aiTwin.create")}
             </button>
-            <button type="button" className="ui-button" disabled={pending} onClick={() => { closeDraft(); setError(null); }}>
+            <button type="button" className="ui-button" disabled={pending || sourceEditing} onClick={() => { closeDraft(); setError(null); }}>
               {t("common.cancel")}
             </button>
           </div>
@@ -297,11 +298,11 @@ export function AiTwinSettings() {
           </div>
           {twin.style && <p dir="auto" className="whitespace-pre-wrap break-words text-[13px] text-ink-secondary">{twin.style}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={begin}>{t("settings.aiTwin.edit")}</button>
-            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => void write("PATCH", {
+            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={begin}>{t("settings.aiTwin.edit")}</button>
+            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={() => void write("PATCH", {
               id: twin.id, revision: twin.revision, ...(twin.paused && { name: twin.name, style: twin.style }), paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
-            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => { setError(null); setDeleteVersion(version); }}>
+            <button type="button" className="ui-button" disabled={pending || lessonPending || sourceEditing} onClick={() => { setError(null); setDeleteVersion(version); }}>
               {t("settings.aiTwin.delete")}
             </button>
           </div>
@@ -345,11 +346,11 @@ export function AiTwinSettings() {
             onConfirm={() => { if (confirming) void write("DELETE", { id: twin.id, revision: twin.revision }); }} />
         </>
       ) : view ? (
-        <div><button ref={createButton} type="button" className="ui-button ui-button-primary" onClick={begin}>
+        <div><button ref={createButton} disabled={sourceEditing} type="button" className="ui-button ui-button-primary" onClick={begin}>
           {t("settings.aiTwin.create")}
         </button></div>
       ) : null}
-      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} ownerRef={localOwner} editingRef={writingSource} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
+      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
       {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
       {error === "load" && (
         <div aria-busy={retrying} className="flex flex-col items-start gap-2">

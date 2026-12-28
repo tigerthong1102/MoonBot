@@ -2019,7 +2019,8 @@ class Session(
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val hintRevision = questionConsent?.profile?.revision
             val memoryScope=phoneTwinScope
-            val references=if (memoryScope!=null && activeClient.connection.isMobileAccount && to is Chat.BotChat && attachments.isEmpty()) {
+            val references=if (memoryScope!=null && activeClient.connection.isMobileAccount && to is Chat.BotChat && attachments.isEmpty() &&
+                ChatMemory.allowed(message)) {
                 deviceReferences(memoryScope.owner,to.bot.chiefOfStaff==true,message)
             } else emptyList()
             currentCoroutineContext().ensureActive()

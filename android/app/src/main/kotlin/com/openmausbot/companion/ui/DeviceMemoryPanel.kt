@@ -6,6 +6,17 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +37,7 @@ import java.io.ByteArrayOutputStream
 
 internal class MemoryPicker {
     var target by mutableStateOf("twin")
+    val draftState = mutableStateOf("")
     var skill by mutableStateOf(false)
     var selected by mutableStateOf<Uri?>(null)
     var outgoing by mutableStateOf<DeviceMemory.Item?>(null)
@@ -89,7 +101,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
     val context=LocalContext.current
     var count by remember { mutableIntStateOf(10) }
     var rows by remember { mutableStateOf(emptyList<DeviceMemory.Item>()) }
-    var draft by remember { mutableStateOf("") }
+    var draft by state.draftState
     var usage by remember { mutableLongStateOf(0L) }
     var preview by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<DeviceMemory.Item?>(null) }
@@ -125,24 +137,44 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         catch (_:Exception) { error=R.string.device_memory_error }
         if (access()) state.selected=null
     }
-    Column {
-        TextButton(onClick={ state.expanded=!state.expanded }) { Text(stringResource(R.string.workspace_resource_memory)) }
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        TextButton(modifier=Modifier.semantics {
+            if (state.expanded) collapse { state.expanded=false; true }
+            else expand { state.expanded=true; true }
+        },onClick={ state.expanded=!state.expanded }) { Text(stringResource(R.string.workspace_resource_memory)) }
         if (!state.expanded) return@Column
-        for ((key,label) in listOf("twin" to "AI Twin","ken" to "Ken CEO","personal" to stringResource(R.string.device_memory_personal))) {
-            TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ state.target=key; rows=emptyList(); count=10; state.skill=false }) {
-                Text((if (key==state.target) "✓ " else "")+label)
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            for ((key,label) in listOf("twin" to "AI Twin","ken" to "Ken CEO","personal" to stringResource(R.string.device_memory_personal))) {
+                TextButton(modifier=Modifier.semantics { selected=key==state.target },
+                    enabled=state.selected==null && draft.isEmpty(),onClick={
+                        if (key!=state.target) {
+                            state.target=key
+                            rows=emptyList()
+                            count=10
+                            state.skill=false
+                        }
+                    }) {
+                    Text((if (key==state.target) "✓ " else "")+label)
+                }
             }
         }
-        Text(stringResource(R.string.device_memory_notice))
-        if (state.target!="twin") Text(stringResource(R.string.device_memory_sharing))
+        Text(stringResource(R.string.device_memory_notice),style=MaterialTheme.typography.bodySmall)
+        if (state.target!="twin") Text(stringResource(R.string.device_memory_sharing),style=MaterialTheme.typography.bodySmall)
         Text(android.text.format.Formatter.formatFileSize(context,usage)+" / 2 GB")
         if (error!=0) Text(stringResource(error))
         if (state.selected==null && !(paused && state.target=="twin")) {
-            Row { Checkbox(state.skill,{state.skill=it}); Text("Skill · SKILL.md") }
-            TextButton(onClick={ if (access()) pick() }) { Text(stringResource(R.string.twin_import_choose)) }
+            Row(Modifier.heightIn(min=48.dp).toggleable(value=state.skill,role=Role.Checkbox,onValueChange={ state.skill=it }),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Checkbox(state.skill,null)
+                Text("Skill · SKILL.md")
+            }
+            TextButton(enabled=draft.isEmpty(),onClick={ if (access()) pick() }) { Text(stringResource(R.string.twin_import_choose)) }
             OutlinedTextField(draft,{ if (it.length<=DeviceSource.MAX_BYTES) draft=it },maxLines=5,label={Text(stringResource(R.string.device_memory_text))})
-            Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+java.util.UUID.randomUUID().toString().take(8),
-                if (state.skill) "skill" else "text",draft)) }) { Text(stringResource(R.string.device_memory_save)) }
+            if (draft.isNotEmpty()) Row {
+                Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+java.util.UUID.randomUUID().toString().take(8),
+                    if (state.skill) "skill" else "text",draft)) }) { Text(stringResource(R.string.device_memory_save)) }
+                TextButton(onClick={ draft="" }) { Text(stringResource(R.string.twin_profile_cancel)) }
+            }
         }
         if (session!=null && state.target=="twin" && !paused && rows.isNotEmpty()) {
             key(revision) { DeviceTwinDraftPanel(session,owner,store,access) }
@@ -161,8 +193,8 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         for (row in rows.take(count)) {
             TextButton(onClick={ act { preview=store.memory.read(row).text } }) { Text(row.name+" · "+android.text.format.Formatter.formatFileSize(context,row.bytes.toLong())) }
             Row {
-                TextButton(enabled=state.selected==null,onClick={ if (access()) export(row) }) { Text(stringResource(R.string.device_memory_export)) }
-                TextButton(onClick={ deleting=row }) { Text(stringResource(R.string.device_memory_delete)) }
+                TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ if (access()) export(row) }) { Text(stringResource(R.string.device_memory_export)) }
+                TextButton(colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error),onClick={ deleting=row }) { Text(stringResource(R.string.device_memory_delete)) }
             }
         }
         if (rows.size>count) TextButton(onClick={count+=10}) { Text(stringResource(R.string.device_memory_more)) }

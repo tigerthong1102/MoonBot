@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
@@ -19,6 +19,14 @@ test("per-device storage benefits, overlapping plans, add-on expiry and downgrad
   assert.equal(memoryAllowance(grants,6),2.3e9);
   assert.equal(memoryAllowance(grants,7),2e9);
   assert.equal(memoryAllowance([{plan:"storage",mb:-10}]),2e9);
+});
+
+test("transfer keeps page breaks and multilingual lookup works inside unspaced text",()=>{
+  const entry={...twin,text:"Hợp đồng\f團隊的開會時間已確定 資料は来週公開されます"};
+  assert.deepEqual(allowedMemory([entry],"twin"),[entry]);
+  assert.equal(checkSource({...entry,text:"invalid\u001b"}),"invalid");
+  const indexed=memoryKeywords(entry.text);
+  for (const term of ["hop","dong","開會","資料"]) assert.ok(indexed.includes(term),term);
 });
 
 test("scope, input sizes and private prompt support",async()=>{

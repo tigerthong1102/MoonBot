@@ -38,8 +38,9 @@ struct DeviceMemoryView: View {
                 Text(verbatim:ByteCountFormatter.string(fromByteCount:Int64(used),countStyle:.decimal) + " / 2 GB")
             }
             if !(paused && scope=="twin") {
-                Toggle(isOn:$skill) { Text(verbatim:"Skill · SKILL.md") }
+                Toggle(isOn:$skill) { Text(verbatim:"Skill · SKILL.md") }.disabled(url != nil)
                 Button { picking = true } label: { Text("Choose a document",tableName:"PhoneTwin") }
+                    .disabled(!draft.isEmpty || url != nil)
                     .fileImporter(isPresented:$picking, allowedContentTypes:[.plainText,.json,UTType(filenameExtension:"md") ?? .text,UTType(filenameExtension:"docx") ?? .data]) {
                         guard canAccess() else { return }
                         do { url = try $0.get() } catch { failed = true }
@@ -47,9 +48,15 @@ struct DeviceMemoryView: View {
                 if url != nil { ProgressView() }
                 TextField(text:$draft,axis:.vertical) { Text("Paste text",tableName:"DeviceMemory") }
                     .lineLimit(2...5).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Button {
-                    save(DeviceSource(scope:scope,name:"Note-"+String(Int(Date().timeIntervalSince1970)),kind:skill ? "skill" : "text",text:draft))
-                } label: { Text("Save") }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    .disabled(url != nil)
+                if !draft.isEmpty {
+                    HStack {
+                        Button {
+                            save(DeviceSource(scope:scope,name:"Note-"+String(Int(Date().timeIntervalSince1970)),kind:skill ? "skill" : "text",text:draft))
+                        } label: { Text("Save") }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        Button { draft = "" } label: { Text("Cancel") }
+                    }.buttonStyle(.borderless).disabled(url != nil)
+                }
             }
             if scope=="twin" && !paused && !items.isEmpty {
                 DeviceTwinDraftView(store:store,owner:owner,canAccess:canAccess)
@@ -72,7 +79,7 @@ struct DeviceMemoryView: View {
                             filename = item.scope + "-" + String(item.id) + ".sbmemory.json"
                             exporting = true
                         } catch { failed = true }
-                    } label: { Text("Export",tableName:"DeviceMemory") }
+                    } label: { Text("Export",tableName:"DeviceMemory") }.disabled(!draft.isEmpty || url != nil)
                     Spacer()
                     Button(role:.destructive) { pending = item } label: { Text("Delete",tableName:"DeviceMemory") }
                 }.buttonStyle(.borderless)

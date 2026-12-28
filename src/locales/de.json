@@ -8520,6 +8520,7 @@
   "routines.results.previousHelp": "Berichte gehen an den Chat, in dem diese Automatisierung zuletzt etwas gepostet hat. Beim ersten Bericht oder wenn dieser Chat nicht verfügbar ist, nutzt sie den Hauptchat des Bots.",
   "routines.results.unavailable": "Chat nicht verfügbar. Wähle einen anderen Chat.",
   "folder.none": "Kein Ordner",
+  "localMemory.skill": "Skill",
   "localMemory.ken": "Ken CEO",
   "localMemory.personal": "Persönlich",
   "localMemory.paste": "Text einfügen",

@@ -13,6 +13,6 @@
     <string name="device_draft_review">Alıntıları incele</string>
     <string name="device_draft_send">Bir kez gönder ve taslak oluştur</string>
     <string name="device_draft_error">İlgili kaynakları, yapay zekâyla paylaşım iznini, bağlantıyı ve bakiyeyi kontrol edin. İstek gönderildiyse bakiyenizden düşülmüş olabilir.</string>
-    <string name="device_memory_sharing">Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve beceriler yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin.</string>
-    <string name="device_memory_deletion">Cihazdaki tüm Twin dosyaları, notları ve becerileri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur.</string>
+    <string name="device_memory_sharing">Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve Skill yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin.</string>
+    <string name="device_memory_deletion">Cihazdaki tüm Twin dosyaları, notları ve Skill içerikleri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur.</string>
 </resources>

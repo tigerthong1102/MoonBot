@@ -1746,7 +1746,8 @@ final class Session: ObservableObject {
                     })
             } else {
                 guard !chat.personalOpenAI else { return false }
-                if mobileSend, case let .bot(bot) = chat, let scope = phoneTwinScope, attachments.isEmpty {
+                if mobileSend, case let .bot(bot) = chat, let scope = phoneTwinScope, attachments.isEmpty,
+                   DeviceSource.allowsChatMemory(message) {
                     let chief = bot.chiefOfStaff == true
                     let references = await Task.detached {
                         (try? scope.owner.chatReferences(message, chief: chief)) ?? []

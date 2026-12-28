@@ -2,6 +2,15 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testDesktopRequestsExcludePrivateMemory() {
+        for prompt in ["Mở Excel", "Nhờ mở Excel", "Mở ứng dụng quản lý kho", "Please launch the app Acme Books", "Mở Microsoft Word", "Open /Users/me/Documents/report.pdf", "Mở tệp doanh-thu.xlsx", "Nhờ bạn mở MISA", "Hãy đối chiếu sổ sách trong MISA", "Nhập hóa đơn vào MISA", "Please open the file on my computer", "Update the totals in Excel", "Please take a screenshot of my desktop", "Find the invoice in my Downloads folder", "Install the software on my cloud PC", "Could you launch Google Chrome?", "Run npm test in my terminal", "Move the report from my laptop to my desktop", "Would you please open Word"] {
+            XCTAssertFalse(DeviceSource.allowsChatMemory(prompt), prompt)
+        }
+        for prompt in ["Hướng dẫn tôi mở MISA", "Nhờ bạn hướng dẫn tôi mở Excel", "Viết công thức Excel tính thuế", "Mở rộng bài viết về ứng dụng quản lý kho", "Explain how to open Microsoft Word", "Explain how QuickBooks works", "Run a word count on the following paragraph", "Run word count on this text", "How do I install Excel on my cloud PC?", "Please explain how to take a screenshot of my desktop", "Write a script to rename files on my laptop", "Compare cloud PCs with laptops", "Dịch tài liệu này sang tiếng Anh", "Lập kế hoạch chiến dịch"] {
+            XCTAssertTrue(DeviceSource.allowsChatMemory(prompt), prompt)
+        }
+    }
+
     func testDraftIncludesGuidanceAndSpecificHitsBeforeCommonMatches() throws {
         let chat=try PhoneTwinChat(path:":memory:")
         for index in 1...6 {
@@ -14,6 +23,21 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(result.first,skill)
         XCTAssertEqual(result.dropFirst().first?.name,"rail")
         XCTAssertEqual(try chat.references(for:"Lịch họp Monorail",scope:"twin").first?.name,"rail")
+    }
+
+    func testUnspacedAndAccentInsensitiveDeviceReferences() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        let src=DeviceSource(scope:"twin",name:"schedule",kind:"document",text:"Hợp đồng\u{c}團隊的開會時間已確定 資料は来週公開されます")
+        try chat.saveDeviceSource(src,scope:"twin")
+        for word in ["hop","dong","開會","資料"] {
+            XCTAssertEqual(try chat.references(for:word,scope:"twin"),[src],word)
+            XCTAssertTrue(try chat.references(for:word,scope:"ken").isEmpty)
+        }
+        let item=try XCTUnwrap(chat.deviceSources("twin").first)
+        XCTAssertEqual(try chat.deviceSource(item),src)
+        try chat.forgetDeviceSource(item)
+        try chat.saveDeviceSource(src,scope:"twin")
+        XCTAssertEqual(try chat.references(for:"開會",scope:"twin"),[src])
     }
 
     func testScopedReferencesAndTransfer() throws {

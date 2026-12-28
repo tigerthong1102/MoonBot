@@ -13,6 +13,6 @@
     <string name="device_draft_review">Przejrzyj fragmenty</string>
     <string name="device_draft_send">Wyślij raz i utwórz szkic</string>
     <string name="device_draft_error">Sprawdź pasujące źródła, zgodę na udostępnianie AI, połączenie i saldo. Jeśli żądanie wysłano, opłata mogła już zostać pobrana.</string>
-    <string name="device_memory_sharing">Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i umiejętności nawet bez dopasowania. Usuń źródło, aby przestać go używać.</string>
-    <string name="device_memory_deletion">Usuniesz też wszystkie lokalne pliki, notatki i umiejętności Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane.</string>
+    <string name="device_memory_sharing">Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i Skill nawet bez dopasowania. Usuń źródło, aby przestać go używać.</string>
+    <string name="device_memory_deletion">Usuniesz też wszystkie lokalne pliki, notatki i Skill Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane.</string>
 </resources>

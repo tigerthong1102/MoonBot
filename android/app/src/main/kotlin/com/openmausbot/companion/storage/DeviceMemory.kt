@@ -12,6 +12,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS device_sources(id INTEGER PRIMARY KEY AUTOINCREMENT,scope TEXT,name TEXT,kind TEXT,size INTEGER,hash TEXT,UNIQUE(scope,kind,hash))")
         db.execSQL("CREATE TABLE IF NOT EXISTS device_parts(id INTEGER PRIMARY KEY,source INTEGER,part INTEGER,UNIQUE(source,part))")
         db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS device_text USING fts4(body,tokenize=unicode61)")
+        db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS device_terms USING fts4(terms,tokenize=unicode61)")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS drop_device_terms BEFORE DELETE ON device_parts BEGIN
+          DELETE FROM device_terms WHERE docid=OLD.id;
+        END""")
         db.execSQL("""CREATE TRIGGER IF NOT EXISTS drop_device_parts BEFORE DELETE ON device_sources BEGIN
           DELETE FROM device_text WHERE docid IN (SELECT id FROM device_parts WHERE source=OLD.id);
           DELETE FROM device_parts WHERE source=OLD.id;
@@ -26,12 +30,24 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         while (c.moveToNext()) add(Item(c.getLong(0),scope,c.getString(1),c.getString(2),c.getInt(3)))
     } }
 
+    // unicode61 alone misses Vietnamese accents and words without spaces.
+    // Additional search terms never replace the original passage or exported text.
+    private fun lookupTerms(text: String): List<String> {
+        val normalized = java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKD)
+            .lowercase().replace(Regex("\\p{M}"),"").replace('đ','d')
+        val terms = Regex("[\\p{L}\\p{N}]{2,48}").findAll(normalized).map { it.value }.toMutableSet()
+        for (run in Regex("[\\u3040-\\u30ff\\u3400-\\u9fff]{2,}").findAll(normalized)) {
+            terms.addAll(run.value.windowed(2))
+        }
+        return terms.toList()
+    }
+
     fun add(scope: String, source: DeviceSource) {
         val bytes = source.text.toByteArray()
         require(source.scope == scope && scope in listOf("ken","twin","personal"))
         require(source.kind in listOf("skill","text","document") && source.name.isNotBlank() && source.name.length <= 180)
-        require(source.name.none { it.isISOControl() || it == '/' || it == '\\' })
-        require(source.text.isNotBlank() && '\u0000' !in source.text && bytes.size <= DeviceSource.MAX_BYTES)
+        require(source.name.none { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' || it == '/' || it == '\\' })
+        require(source.text.isNotBlank() && source.text.none { it.isISOControl() && it !in "\t\n\r\u000c" } && bytes.size <= DeviceSource.MAX_BYTES)
         if (PhoneTwinSensitive.blocks(source.text) || PhoneTwinSensitive.blocks(source.name)) throw PhoneTwinSensitiveContent()
         val hash = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(bytes),Base64.NO_WRAP)
         db.beginTransaction()
@@ -59,7 +75,11 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 val row=db.compileStatement("INSERT INTO device_parts(source,part) VALUES(?,?)").use {
                     it.bindLong(1,id); it.bindLong(2,part++); it.executeInsert()
                 }
-                db.execSQL("INSERT INTO device_text(docid,body) VALUES(?,?)", arrayOf<Any>(row,source.text.substring(index,end)))
+                val body=source.text.substring(index,end)
+                db.execSQL("INSERT INTO device_text(docid,body) VALUES(?,?)", arrayOf<Any>(row,body))
+                if (body.any { it.code>=128 }) {
+                    db.execSQL("INSERT INTO device_terms(docid,terms) VALUES(?,?)",arrayOf<Any>(row,lookupTerms(body).joinToString(" ")))
+                }
                 index=end
             }
             db.setTransactionSuccessful()
@@ -100,6 +120,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         for (word in words) {
             if (found.size>=4) break
             collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+        }
+        if (found.size<4) {
+            for (term in lookupTerms(question.take(2048)).sortedByDescending { it.length }.take(12)) {
+                if (found.size>=4) break
+                collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\"$term\"")
+            }
         }
         if (guidance) collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4")
         return found.toList()

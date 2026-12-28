@@ -13,6 +13,6 @@
     <string name="device_draft_review">발췌문 검토</string>
     <string name="device_draft_send">한 번 보내고 초안 작성</string>
     <string name="device_draft_error">관련 자료, AI 공유 권한, 연결 및 잔액을 확인하세요. 이미 요청을 보냈다면 잔액이 차감되었을 수 있습니다.</string>
-    <string name="device_memory_sharing">Ken은 Ken 자료와 개인 자료를 모두 사용합니다. 다른 봇은 개인 자료만 사용합니다. 개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, 스킬이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요.</string>
-    <string name="device_memory_deletion">기기에 있는 Twin의 파일, 메모, 스킬도 모두 삭제됩니다. 각 자료를 먼저 내보내세요. Ken과 개인 자료는 유지됩니다.</string>
+    <string name="device_memory_sharing">Ken은 Ken 자료와 개인 자료를 모두 사용합니다. 다른 봇은 개인 자료만 사용합니다. 개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, Skill이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요.</string>
+    <string name="device_memory_deletion">기기에 있는 Twin의 파일, 메모, Skill도 모두 삭제됩니다. 각 자료를 먼저 내보내세요. Ken과 개인 자료는 유지됩니다.</string>
 </resources>

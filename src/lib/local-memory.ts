@@ -2,6 +2,8 @@ import {
   byteSize, checkSource, memoryAllowance, memoryKeywords, MEMORY_CONTEXT_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
+import { randomUuid } from "./random-uuid";
+import { sha256Hex } from "./sha256";
 import { pageIsThisComputer } from "./companion-bridge";
 import { browserStorageOwner, serverFetch } from "./relay-server";
 
@@ -77,7 +79,7 @@ export async function deleteWithTwinSources<T extends {twin?:unknown}>(
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1" && !pageIsThisComputer()) return request();
   const owner=await memoryOwner();
   if (!owner || owner!==expectedOwner) throw Error("changed");
-  const marker=crypto.randomUUID();
+  const marker=randomUuid();
   await access(owner,true,async (_files,_,state)=>{
     await result(state.put(marker,"deletingTwin"));
   });
@@ -102,8 +104,8 @@ export async function addMemory(owner: string, source: MemoryExcerpt, limit = me
   if (error) throw Error(error);
   const {text,scope,kind,name} = source;
   const data = new TextEncoder().encode(text);
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)), x=>x.toString(16).padStart(2,"0")).join("");
-  const id = String(Date.now()).padStart(15,"0")+"-"+crypto.randomUUID();
+  const hash = await sha256Hex(data);
+  const id = String(Date.now()).padStart(15,"0")+"-"+randomUuid();
   const chunks: Part[] = [];
   for (let start=0; start<text.length;) {
     let end = Math.min(start+1000,text.length);

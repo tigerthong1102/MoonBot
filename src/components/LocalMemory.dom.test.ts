@@ -5,29 +5,83 @@ import { afterEach, expect, it, vi } from "vitest";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { LocalMemory } from "./LocalMemory";
 
+const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/local-memory", () => ({
   memoryOwner: async () => "test-owner",
-  listMemory: async () => ({ items: [], used: 0, limit: 2e9 }),
+  listMemory: async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9 }),
+  addMemory: add, removeMemory: remove,
 }));
+vi.mock("@/lib/browser-chat-files", () => ({ readMemoryText: async (file:File) => file.name }));
 
-afterEach(() => { setLocale("en"); });
+afterEach(() => { setLocale("en"); vi.clearAllMocks(); });
 
-it("uses the active catalog for sources, accessible controls and privacy notices", async () => {
-  const host = document.createElement("div");
+async function withMemory(check: (host:HTMLElement, editing:ReturnType<typeof vi.fn>)=>Promise<void>) {
+  const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
+  const editing = vi.fn();
   try {
-    expect(await loadLocale("fr")).toBe("fr");
-    await act(async () => root.render(createElement(LocalMemory, { expanded: true })));
-    expect(host.textContent).toContain("Mémoire");
-    expect(host.textContent).toContain("Compétence");
-    expect(host.textContent).toContain(t("localMemory.sharing"));
-    const paste = [...host.querySelectorAll("button")].find(element => element.textContent === "Coller du texte");
-    expect(paste).toBeDefined();
-    await act(async () => paste!.click());
-    expect(host.querySelector("textarea")?.getAttribute("aria-label")).toBe("Coller du texte");
-    expect(t("localMemory.draft", { provider: "Test AI" })).toContain("Test AI reçoit");
-    expect(t("localMemory.delete")).not.toContain("Export each source");
+    await act(async () => root.render(createElement(LocalMemory, { expanded: true, onEditingChange: editing })));
+    await check(host,editing);
   } finally {
     await act(async () => root.unmount());
+    host.remove();
   }
+}
+const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("button")].find(element => element.textContent === label)!;
+
+it("localizes labels and privacy copy, keeps Skill unchanged and offers direct paste", async () => {
+  expect(await loadLocale("fr")).toBe("fr");
+  await withMemory(async (host,editing) => {
+    expect(host.textContent).toContain("Mémoire");
+    expect(button(host, "+ Skill")).toBeDefined();
+    expect(button(host, "Coller du texte")).toBeUndefined();
+    expect(button(host,t("common.save"))).toBeUndefined();
+    const ken=button(host,"Ken CEO");
+    ken.focus();
+    await act(async () => ken.click());
+    expect(document.activeElement).toBe(ken);
+    expect(host.textContent).toContain(t("localMemory.sharing"));
+    const input=host.querySelector("textarea")!;
+    expect(input.getAttribute("aria-label")).toBe("Coller du texte");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Test");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    expect(editing).toHaveBeenLastCalledWith(true);
+    expect(button(host,"AI Twin").disabled).toBe(true);
+    expect(add).not.toHaveBeenCalled();
+    await act(async () => button(host,t("common.save")).click());
+    expect(add).toHaveBeenCalledWith("test-owner",expect.objectContaining({scope:"ken",text:"Test"}));
+    expect(editing).toHaveBeenLastCalledWith(false);
+    expect(t("localMemory.draft", { provider: "Test AI" })).toContain("Test AI reçoit");
+    expect(t("localMemory.delete")).not.toContain("Export each source");
+  });
+});
+
+it("focuses Cancel on destructive actions and links each preview to its disclosure", async () => {
+  await withMemory(async host=>{
+    const id=host.querySelector("[aria-expanded]")!.getAttribute("aria-controls");
+    expect(document.getElementById(id!)?.hidden).toBe(true);
+    const del=button(host,t("common.delete"));
+    del.focus();
+    await act(async ()=>del.click());
+    expect(document.activeElement).toBe(button(host,t("common.cancel")));
+    await act(async ()=>(document.activeElement as HTMLElement).click());
+    expect(remove).not.toHaveBeenCalled();
+    expect(button(host,t("common.delete"))).toBeDefined();
+  });
+});
+
+it("saves valid files after an error and only retries failed files as the chosen kind", async () => {
+  await withMemory(async host=>{
+    const input=host.querySelectorAll("input")[1]!;
+    add.mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("read"));
+    Object.defineProperty(input,"files",{value:["a","b","c"].map(name=>new File([name],name+".md"))});
+    await act(async ()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("b.md");
+    await act(async ()=>button(host,t("common.tryAgain")).click());
+    expect(add.mock.calls.map(args=>args[1].name)).toEqual(["a.md","b.md","c.md","b.md"]);
+    expect(add.mock.calls.every(args=>args[1].kind==="skill")).toBe(true);
+    expect(host.querySelector("[role=alert]")).toBeNull();
+  });
 });

@@ -1806,7 +1806,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken は Ken 用と個人用の両方の資料を使います。他のボットは個人用の資料のみを使います。 個別チャットでは質問に一致しなくても、資料名、メモ、スキルが毎回 AI に送信されることがあります。使用をやめるには資料を削除してください。"
+            "value": "Ken は Ken 用と個人用の両方の資料を使います。他のボットは個人用の資料のみを使います。 個別チャットでは質問に一致しなくても、資料名、メモ、Skillが毎回 AI に送信されることがあります。使用をやめるには資料を削除してください。"
           }
         },
         "pt-BR": {
@@ -1818,19 +1818,19 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken 会使用 Ken 和个人两个栏目的来源，其他机器人只使用个人来源。 每轮私聊都可能向 AI 发送来源名称、笔记和技能，即使与问题不匹配。删除来源即可停用。"
+            "value": "Ken 会使用 Ken 和个人两个栏目的来源，其他机器人只使用个人来源。 每轮私聊都可能向 AI 发送来源名称、笔记和Skill，即使与问题不匹配。删除来源即可停用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken 會使用 Ken 和個人兩個欄目的來源，其他機器人只使用個人來源。 每次私人對話都可能將來源名稱、筆記和技能傳送給 AI，即使與問題不符。刪除來源即可停止使用。"
+            "value": "Ken 會使用 Ken 和個人兩個欄目的來源，其他機器人只使用個人來源。 每次私人對話都可能將來源名稱、筆記和Skill傳送給 AI，即使與問題不符。刪除來源即可停止使用。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken використовує власні й особисті джерела. Інші боти використовують лише особисті. У кожному приватному повідомленні ШІ може отримувати назви джерел, нотатки й навички навіть без збігів. Щоб припинити використання джерела, видаліть його."
+            "value": "Ken використовує власні й особисті джерела. Інші боти використовують лише особисті. У кожному приватному повідомленні ШІ може отримувати назви джерел, нотатки й Skill навіть без збігів. Щоб припинити використання джерела, видаліть його."
           }
         },
         "vi": {
@@ -1842,19 +1842,19 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve beceriler yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin."
+            "value": "Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve Skill yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i umiejętności nawet bez dopasowania. Usuń źródło, aby przestać go używać."
+            "value": "Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i Skill nawet bez dopasowania. Usuń źródło, aby przestać go używać."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken использует свои и личные источники. Другие боты используют только личные источники. В каждом личном сообщении ИИ может получать названия источников, заметки и навыки даже без совпадений. Чтобы прекратить использование источника, удалите его."
+            "value": "Ken использует свои и личные источники. Другие боты используют только личные источники. В каждом личном сообщении ИИ может получать названия источников, заметки и Skill даже без совпадений. Чтобы прекратить использование источника, удалите его."
           }
         },
         "it": {
@@ -1866,7 +1866,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken은 Ken 자료와 개인 자료를 모두 사용합니다. 다른 봇은 개인 자료만 사용합니다. 개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, 스킬이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요."
+            "value": "Ken은 Ken 자료와 개인 자료를 모두 사용합니다. 다른 봇은 개인 자료만 사용합니다. 개인 채팅에서는 질문과 일치하지 않아도 매번 자료 이름, 메모, Skill이 AI에 전송될 수 있습니다. 사용을 중지하려면 자료를 삭제하세요."
           }
         },
         "id": {
@@ -1878,13 +1878,13 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken ใช้ทั้งแหล่งข้อมูลของ Ken และส่วนตัว บอตอื่นใช้เฉพาะแหล่งข้อมูลส่วนตัว แชตส่วนตัวอาจส่งชื่อแหล่งข้อมูล บันทึก และทักษะให้ AI ทุกครั้ง แม้ไม่ตรงกับคำถาม หากต้องการหยุดใช้ให้ลบแหล่งข้อมูลนั้น"
+            "value": "Ken ใช้ทั้งแหล่งข้อมูลของ Ken และส่วนตัว บอตอื่นใช้เฉพาะแหล่งข้อมูลส่วนตัว แชตส่วนตัวอาจส่งชื่อแหล่งข้อมูล บันทึก และ Skill ให้ AI ทุกครั้ง แม้ไม่ตรงกับคำถาม หากต้องการหยุดใช้ให้ลบแหล่งข้อมูลนั้น"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken هم از منابع خود و هم از منابع شخصی استفاده می‌کند. سایر ربات‌ها فقط از منابع شخصی استفاده می‌کنند. در هر پیام خصوصی ممکن است نام منابع، یادداشت‌ها و مهارت‌ها حتی بدون تطابق به هوش مصنوعی ارسال شوند. برای توقف استفاده، منبع را حذف کنید."
+            "value": "Ken هم از منابع خود و هم از منابع شخصی استفاده می‌کند. سایر ربات‌ها فقط از منابع شخصی استفاده می‌کنند. در هر پیام خصوصی ممکن است نام منابع، یادداشت‌ها و Skill حتی بدون تطابق به هوش مصنوعی ارسال شوند. برای توقف استفاده، منبع را حذف کنید."
           }
         }
       }
@@ -1924,7 +1924,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末の Twin のファイル、メモ、スキルもすべて削除されます。先に各資料をエクスポートしてください。Ken と個人用の資料は残ります。"
+            "value": "この端末の Twin のファイル、メモ、Skillもすべて削除されます。先に各資料をエクスポートしてください。Ken と個人用の資料は残ります。"
           }
         },
         "pt-BR": {
@@ -1936,19 +1936,19 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这还会删除本机所有 Twin 文件、笔记和技能。请先逐个导出来源。Ken 和个人来源会保留。"
+            "value": "这还会删除本机所有 Twin 文件、笔记和Skill。请先逐个导出来源。Ken 和个人来源会保留。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這也會刪除裝置上所有 Twin 檔案、筆記和技能。請先逐一匯出來源。Ken 和個人來源會保留。"
+            "value": "這也會刪除裝置上所有 Twin 檔案、筆記和Skill。請先逐一匯出來源。Ken 和個人來源會保留。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Усі локальні файли, нотатки й навички Twin теж буде видалено. Спочатку експортуйте кожне джерело. Джерела Ken і особисті джерела залишаться."
+            "value": "Усі локальні файли, нотатки й Skill Twin теж буде видалено. Спочатку експортуйте кожне джерело. Джерела Ken і особисті джерела залишаться."
           }
         },
         "vi": {
@@ -1960,19 +1960,19 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cihazdaki tüm Twin dosyaları, notları ve becerileri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur."
+            "value": "Cihazdaki tüm Twin dosyaları, notları ve Skill içerikleri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usuniesz też wszystkie lokalne pliki, notatki i umiejętności Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane."
+            "value": "Usuniesz też wszystkie lokalne pliki, notatki i Skill Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все локальные файлы, заметки и навыки Twin тоже будут удалены. Сначала экспортируйте каждый источник. Источники Ken и личные источники сохранятся."
+            "value": "Все локальные файлы, заметки и Skill Twin тоже будут удалены. Сначала экспортируйте каждый источник. Источники Ken и личные источники сохранятся."
           }
         },
         "it": {
@@ -1984,7 +1984,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기에 있는 Twin의 파일, 메모, 스킬도 모두 삭제됩니다. 각 자료를 먼저 내보내세요. Ken과 개인 자료는 유지됩니다."
+            "value": "기기에 있는 Twin의 파일, 메모, Skill도 모두 삭제됩니다. 각 자료를 먼저 내보내세요. Ken과 개인 자료는 유지됩니다."
           }
         },
         "id": {
@@ -1996,13 +1996,13 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ไฟล์ บันทึก และทักษะทั้งหมดของ Twin ในเครื่องจะถูกลบด้วย โปรดส่งออกทีละรายการก่อน แหล่งข้อมูลของ Ken และส่วนตัวยังคงอยู่"
+            "value": "ไฟล์ บันทึก และ Skill ทั้งหมดของ Twin ในเครื่องจะถูกลบด้วย โปรดส่งออกทีละรายการก่อน แหล่งข้อมูลของ Ken และส่วนตัวยังคงอยู่"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "همهٔ فایل‌ها، یادداشت‌ها و مهارت‌های Twin روی دستگاه نیز حذف می‌شوند. ابتدا از هر منبع خروجی بگیرید. منابع Ken و منابع شخصی باقی می‌مانند."
+            "value": "همهٔ فایل‌ها، یادداشت‌ها و Skillهای Twin روی دستگاه نیز حذف می‌شوند. ابتدا از هر منبع خروجی بگیرید. منابع Ken و منابع شخصی باقی می‌مانند."
           }
         }
       }

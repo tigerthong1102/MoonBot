@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { needsDesktop } from "../../apps/ai-pilot/mobile-desktop-task.mjs";
 it.each([
@@ -44,3 +45,15 @@ it("keeps new suggestions out of automatic draft delivery", () => {
 });
 it("respects explicit routing for other desktop-only tools", () =>
   expect(needsDesktop("Thực hiện trên ứng dụng nội bộ", "desktop")).toBe(true));
+
+it("keeps mobile memory exclusions aligned with the desktop request patterns", () => {
+  const rules = readFileSync("apps/ai-pilot/mobile-desktop-task.mjs","utf8");
+  const ios = readFileSync("ios/Sources/CompanionCore/DeviceMemory.swift","utf8");
+  const android = readFileSync("android/core/src/main/kotlin/com/openmausbot/companion/core/DeviceSource.kt","utf8");
+  const patterns = [...rules.matchAll(/const (\w+)\s*=\s*\/(.+?)\/iu;/gu)];
+  expect(patterns.length).toBe(10);
+  for (const [,name,pattern] of patterns) {
+    expect(ios).toContain('let '+name+' = #"'+pattern+'"#');
+    expect(android).toContain('val '+name+' = Regex("""'+pattern+'"""');
+  }
+});

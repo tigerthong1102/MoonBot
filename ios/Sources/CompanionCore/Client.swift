@@ -2267,7 +2267,8 @@ public struct CompanionClient: Sendable {
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
         var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
-        if case .bot = destination, requireAcknowledgement, !localMemory.isEmpty {
+        if case .bot = destination, requireAcknowledgement, !localMemory.isEmpty,
+           connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true, DeviceSource.allowsChatMemory(text) {
             body["localMemory"] = localMemory.filter { $0.scope == "ken" || $0.scope == "personal" }.map(\.wire)
         }
         if let draftScope {

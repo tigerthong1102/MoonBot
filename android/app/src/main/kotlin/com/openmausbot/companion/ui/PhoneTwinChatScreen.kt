@@ -120,6 +120,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
             page = PhoneTwinChat.Page(emptyList(), false)
             cursors = emptyList()
             draft = ""
+            memoryPicker.first.draftState.value = ""
             replyTo = null
             prompt = null
         }
@@ -196,6 +197,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     PhoneTwinProfile(store, pendingExport, {
                         if (access() && chat === store) { exportRequested = true; exportDocument.launch("startupbot-twin.json") }
                     }, { pendingExport = null }, { load(cursors) }, { access() && chat === store }) {
+                        memoryPicker.first.draftState.value = ""
                         chat = null; store.close(); unlocked = false; draft = ""; prompt = null; replyTo = null; cursors = emptyList()
                         page = PhoneTwinChat.Page(emptyList(), false); pendingExport = null; pendingFile = null
                     }

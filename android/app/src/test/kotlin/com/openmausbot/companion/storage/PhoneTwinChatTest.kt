@@ -18,6 +18,22 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun unspacedAndAccentInsensitiveDeviceReferences() {
+        PhoneTwinChat(File(temp.root,"terms.sqlite")).use { chat ->
+            val src=com.openmausbot.companion.core.DeviceSource("twin","schedule","document","Hợp đồng\u000c團隊的開會時間已確定 資料は来週公開されます")
+            chat.memory.add("twin",src)
+            for (word in listOf("hop","dong","開會","資料")) {
+                assertEquals(listOf(src),chat.memory.recall("twin",word),word)
+                assertTrue(chat.memory.recall("ken",word).isEmpty())
+            }
+            val item=chat.memory.list("twin",1).single()
+            assertEquals(src,chat.memory.read(item))
+            chat.memory.forget(item)
+            chat.memory.add("twin",src)
+            assertEquals(listOf(src),chat.memory.recall("twin","開會"))
+        }
+    }
+
     @Test fun memoryRetrievalTransferAndErasure() {
         val file=File(temp.root,"sources.sqlite")
         val body="Áo xanh ".repeat(500)+"Horizon sales 43"

@@ -922,7 +922,7 @@ class CompanionClient(
                 put("text", text)
                 put("threadId", to.threadId)
                 put("sendId", sendId)
-                if (connection.isMobileAccount && to is MessageDestination.Bot && localMemory.isNotEmpty()) {
+                if (connection.isMobileAccount && to is MessageDestination.Bot && localMemory.isNotEmpty() && ChatMemory.allowed(text)) {
                     put("localMemory", kotlinx.serialization.json.JsonArray(localMemory.filter { it.scope=="ken" || it.scope=="personal" }.map {
                         jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
                     }))

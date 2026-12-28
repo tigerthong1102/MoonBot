@@ -238,14 +238,20 @@ export async function currentReferences(owner: string, scope: MemoryScope, quest
   return excerpts;
 }
 
-export async function forPrivateTurn(scope: MemoryScope, question: string) {
+export async function forPrivateTurn(scope: MemoryScope, question: string, onAccountChange?: () => void) {
   let changed = false;
-  const off = window.ogb?.personalAccount?.onChange?.(() => { changed = true; });
+  const invalidate = () => {
+    if (!changed) onAccountChange?.();
+    changed = true;
+  };
+  const off = window.ogb?.personalAccount?.onChange?.(invalidate);
   try {
-    const owner = await privateTurnOwner();
-    if (!owner) return;
+    const owner = await privateTurnOwner(invalidate);
+    if (!owner || changed) return;
     const excerpts = await currentReferences(owner,scope,question);
-    if (excerpts.length && owner===await memoryOwner() && !changed) return excerpts;
+    const active = await memoryOwner(invalidate);
+    if (active !== owner) invalidate();
+    if (excerpts.length && !changed) return excerpts;
   } catch { /* Local storage may be unavailable in private browsing. */ }
   finally { off?.(); }
 }

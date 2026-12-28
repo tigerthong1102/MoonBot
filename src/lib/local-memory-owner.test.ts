@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { memoryOwner } from "./local-memory";
+import { forPrivateTurn, memoryOwner } from "./local-memory";
 
 const session = vi.hoisted(() => vi.fn());
 vi.mock("./relay-server", () => ({serverFetch:session}));
@@ -18,4 +18,18 @@ it("keeps the original owner pinned across the desktop session probe even withou
   expect(await memoryOwner(changed)).toBeUndefined();
   expect(await memoryOwner(changed)).toBe("second/workspace");
   expect(changed).toHaveBeenCalledOnce();
+});
+
+it("withdraws the preview question on an unannounced switch during the first read", async () => {
+  const localOwner = vi.fn().mockResolvedValueOnce("first").mockResolvedValueOnce("second");
+  vi.stubGlobal("ogb", {personalAccount:{localOwner}});
+  session.mockResolvedValueOnce(Response.json({kind:"loopback",environmentId:"workspace"}));
+  const cancel = vi.fn();
+  localStorage.setItem("startupbot.hasLocalReferences","1");
+  try {
+    expect(await forPrivateTurn("twin","Private question",cancel)).toBeUndefined();
+    expect(cancel).toHaveBeenCalledOnce();
+  } finally {
+    localStorage.removeItem("startupbot.hasLocalReferences");
+  }
 });

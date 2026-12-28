@@ -185,6 +185,7 @@ final class PhoneTwinChatTests: XCTestCase {
             (reset+String(sheet.dropFirst("Monthly prices:\n".count))+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
             (unheaded,"Plan B?","Plan B monthly in EUR?","Plan B $20 monthly"),
             (unheaded,"Plan A monthly in EUR?","Plan A monthly in USD?","billed in EUR"),
+            ("Monthly prices:\nAll prices valid in 2025 only\nPlan A $10\nCurrency: EUR\n"+String(sheet.dropFirst("Monthly prices:\n".count))+"Plan B $20","Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
             (dates,"Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
             (bounded,"Plan A monthly for 7 seats?","Plan A monthly for 12 seats?","Between 5 and 10 seats"),
             (bounded,"Does Plan A include VAT?","Plan A monthly for 4 seats?","All prices exclude VAT."),
@@ -213,6 +214,7 @@ final class PhoneTwinChatTests: XCTestCase {
         for (intro,question,required) in [
             ("Monthly prices:\nCurrency: USD\nSetup fee: $49.\nNo refunds.\n","Plan A setup fee?","Setup fee: $49.\nNo refunds."),
             (usdHeading+discounts,"Plan A monthly?","Plan A $10 monthly"),
+            (usdHeading+"Setup fee: $49 before discount.\nNo refunds on discount purchases.\n"+discounts,"Plan A setup fee?","Setup fee: $49 before discount.\nNo refunds on discount purchases."),
             (usdHeading+discounts,"Plan B?","Plan B $20 monthly"),
         ] {
             let billing = try PhoneTwinChat(path:":memory:")

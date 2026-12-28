@@ -203,6 +203,7 @@ class PhoneTwinChatTest {
                 listOf(reset+padding+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
                 listOf(unheaded+padding,"Plan B?","Plan B monthly in EUR?","Plan B $20 monthly"),
                 listOf(unheaded+padding,"Plan A monthly in EUR?","Plan A monthly in USD?","billed in EUR"),
+                listOf("Monthly prices:\nAll prices valid in 2025 only\nPlan A $10\nCurrency: EUR\n"+padding+"Plan B $20","Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
                 listOf(dates,"Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
                 listOf(bounded,"Plan A monthly for 7 seats?","Plan A monthly for 12 seats?","Between 5 and 10 seats"),
                 listOf(bounded,"Does Plan A include VAT?","Plan A monthly for 4 seats?","All prices exclude VAT."),
@@ -234,6 +235,7 @@ class PhoneTwinChatTest {
             for ((intro,question,required) in listOf(
                 Triple("Monthly prices:\nCurrency: USD\nSetup fee: $49.\nNo refunds.\n","Plan A setup fee?","Setup fee: $49.\nNo refunds."),
                 Triple(discounts,"Plan A monthly?","Plan A $10 monthly"),
+                Triple(discounts.replace("Prices in USD:\n","Prices in USD:\nSetup fee: $49 before discount.\nNo refunds on discount purchases.\n"),"Does Plan A allow refunds?","Setup fee: $49 before discount.\nNo refunds on discount purchases."),
                 Triple(discounts,"Plan B?","Plan B $20 monthly"),
             )) {
                 PhoneTwinChat(File(temp.root,"fees-"+question.hashCode()+".db")).use { billing ->

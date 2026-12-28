@@ -320,10 +320,17 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var heading:String?=null
         var currency:String?=null
         var rateFirst=false
+        var checkEarlier=false
         val params=arrayOf(source.toString(),part.toString())
         if (part>0) db.rawQuery("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0 OR instr(t.body,'=')>0 OR t.body LIKE '% in %' OR instr(t.body,'bằng')>0) ORDER BY p.part DESC",params).use { c ->
             while (c.moveToNext()) {
                 val page=c.getString(0)
+                if (checkEarlier) {
+                    if (lastSheetCurrency(page,c.getLong(1)==0L)==null) continue
+                    heading=heading?.substringBefore('\n')
+                    rateFirst=false
+                    break
+                }
                 val rate=if (heading==null) lastPriceHeading(page) else null
                 val declaration=if (currency==null) lastSheetCurrency(page,c.getLong(1)==0L) else null
                 if (rate==null && declaration==null) continue
@@ -339,11 +346,17 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                     val intro=block(rate)
                     val terms=intro.takeWhile { !sheetCurrency(it) }
                     rateFirst=terms.size<intro.size
-                    val replaced=currency!=null || lines.indexOfLast { it.trim()==declaration }>lines.indexOfLast { it.trim()==rate }
+                    val position=lines.indexOfLast { it.trim()==rate }.coerceAtLeast(0)
+                    val marker=lines.indexOfLast { it.trim()==declaration }
+                    val replaced=currency!=null || marker>position
+                    // A row before the first currency does not end the billing title's terms.
+                    if (replaced && !rateFirst && terms.isNotEmpty()) {
+                        rateFirst=lastSheetCurrency(lines.take(position).joinToString("\n"),c.getLong(1)==0L)==null
+                        checkEarlier=rateFirst && c.getLong(1)>0L
+                    }
                     heading=if (!rateFirst && replaced) rate else (listOf(rate)+terms).joinToString("\n")
                     val code=intro.getOrNull(terms.size)
-                    if (currency==null && code!=null && (declaration==null || declaration==code ||
-                        lines.indexOfLast { it.trim()==rate }>lines.indexOfLast { it.trim()==declaration })) {
+                    if (currency==null && code!=null && (declaration==code || position>marker)) {
                         currency=(listOf(code)+intro.drop(terms.size+1).filter(::sheetRestriction)).joinToString("\n")
                     }
                 }
@@ -351,7 +364,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                     val terms=block(declaration).takeWhile { !sheetCurrency(it) }.filter(::sheetRestriction)
                     currency=(listOf(declaration)+terms).joinToString("\n")
                 }
-                if (heading!=null && currency!=null) break
+                if (!checkEarlier && heading!=null && currency!=null) break
             }
         }
         if (split!=null && heading==null && currency==null) return null
@@ -420,8 +433,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val discount=Regex("""\bdiscounts?\b""")
         return excerpt.lines().filter { line ->
             val value=normalizeSeats(line)
-            !discount.containsMatchIn(value) || queryTerms(line).any { ' ' in it } || seatLimits(value)!=null ||
-                seatCounts(value).isNotEmpty() || year.containsMatchIn(value) || customer.containsMatchIn(value)
+            val remainder=discount.replace(value," ")
+            value==remainder || queryTerms(line).any { ' ' in it } || sheetRestriction(remainder) || priceEvidence(remainder)
         }.joinToString("\n").takeIf { it.toByteArray().size<=1200 }
     }
     private val currencyLine=Regex("""^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$""")

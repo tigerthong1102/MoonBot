@@ -326,8 +326,8 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
   // Keep plan rows and eligibility conditions even when they mention discounts.
   const compact=result.split("\n").filter(line=>{
     const value=normalizeSeats(line);
-    return !/\bdiscounts?\b/u.test(value) || labels(fold(line)).length || seatLimits(value) ||
-      memorySeats(value).size || value.match(calendarYear) || customer.test(value);
+    const remainder=value.replace(/\bdiscounts?\b/gu," ");
+    return value===remainder || labels(fold(line)).length || sheetRestriction(remainder) || priceEvidence(remainder);
   }).join("\n");
   return byteSize(compact)<=1200 ? compact : "";
 }

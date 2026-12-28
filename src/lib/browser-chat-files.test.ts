@@ -158,6 +158,9 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   const rates=usd+discounts+"\nPlan A $10 monthly\nPlan B $20 monthly";
   expect(pricePassage(rates,undefined,["plan a"])).toBe(usd+"Plan A $10 monthly");
   expect(pricePassage("Plan B $20 monthly",lastPriceHeading(rates),["plan b"])).toBe(usd+"Plan B $20 monthly");
+  const conditions="Setup fee: $49 before discount.\nNo refunds on discount purchases.\n";
+  const policyIntro=usd+conditions+discounts+"\n";
+  expect(pricePassage(policyIntro+"Plan A $10 monthly",undefined,["plan a"])).toBe(usd+conditions+"Plan A $10 monthly");
   const endOfPage=section+"Plan A $10\nYearly prices:\n";
   const onNextPage="billed in EUR\nFor Beta only\nPlan B $99";
   const annual=lastPriceHeading(endOfPage,onNextPage);

@@ -414,13 +414,18 @@ extension PhoneTwinChat {
             body = String(tail)+original
         }
         guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return split == nil ? original : nil }
-        var heading:String?, currency:String?, rateFirst = false
+        var heading:String?, currency:String?, rateFirst = false, checkEarlier = false
         if part > 0 {
             try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0 OR instr(t.body,'=')>0 OR t.body LIKE '% in %' OR instr(t.body,'bằng')>0) ORDER BY p.part DESC") { q in
                 sqlite3_bind_int64(q,1,source); sqlite3_bind_int64(q,2,part)
                 while try step(q) {
                     try Task.checkCancellation()
                     let page = text(q,0) ?? "", indexPart = sqlite3_column_int64(q,1)
+                    if checkEarlier {
+                        guard Self.lastSheetCurrency(page,firstPage:indexPart==0) != nil else { continue }
+                        (heading,rateFirst) = (heading?.components(separatedBy:"\n").first,false)
+                        break
+                    }
                     let rate = heading == nil ? Self.lastPriceHeading(page) : nil
                     let declaration = currency == nil ? Self.lastSheetCurrency(page,firstPage:indexPart==0) : nil
                     if rate == nil && declaration == nil { continue }
@@ -435,10 +440,16 @@ extension PhoneTwinChat {
                     if let rate {
                         let intro = block(rate), terms = intro.prefix { !Self.sheetCurrency($0) }
                         rateFirst = terms.count < intro.count
-                        let replaced = currency != nil || (lines.lastIndex { $0.trimmingCharacters(in:.whitespaces) == declaration } ?? -1) > (lines.lastIndex { $0.trimmingCharacters(in:.whitespaces) == rate } ?? 0)
+                        let position = lines.lastIndex { $0.trimmingCharacters(in:.whitespaces) == rate } ?? 0
+                        let marker = lines.lastIndex { $0.trimmingCharacters(in:.whitespaces) == declaration } ?? -1
+                        let replaced = currency != nil || marker > position
+                        // A row before the first currency does not end the billing title's terms.
+                        if replaced && !rateFirst && !terms.isEmpty {
+                            rateFirst = Self.lastSheetCurrency(lines.prefix(position).joined(separator:"\n"),firstPage:indexPart==0) == nil
+                            checkEarlier = rateFirst && indexPart > 0
+                        }
                         heading = !rateFirst && replaced ? rate : ([rate]+terms).joined(separator:"\n")
-                        if currency == nil, let code = intro.dropFirst(terms.count).first,
-                           declaration == nil || declaration == code || (lines.lastIndex { $0.trimmingCharacters(in:.whitespaces) == rate } ?? 0) > (lines.lastIndex(of:declaration ?? "") ?? 0) {
+                        if currency == nil, let code = intro.dropFirst(terms.count).first, declaration == code || position > marker {
                             currency = ([code]+intro.dropFirst(terms.count+1).filter(Self.sheetRestriction)).joined(separator:"\n")
                         }
                     }
@@ -446,7 +457,7 @@ extension PhoneTwinChat {
                         let terms = block(declaration).prefix { !Self.sheetCurrency($0) }.filter(Self.sheetRestriction)
                         currency = ([declaration]+terms).joined(separator:"\n")
                     }
-                    if heading != nil && currency != nil { break }
+                    if !checkEarlier && heading != nil && currency != nil { break }
                 }
             }
         }
@@ -504,8 +515,8 @@ extension PhoneTwinChat {
         if excerpt.utf8.count <= 1200 { return excerpt }
         let compact = excerpt.components(separatedBy:.newlines).filter { line in
             let value = Self.normalizeSeats(line)
-            return value.range(of:#"\bdiscounts?\b"#,options:.regularExpression) == nil || Self.queryTerms(line).contains(where:{ $0.contains(" ") }) ||
-                Self.seatLimits(value) != nil || !Self.seatCounts(value).isEmpty || !Self.calendarYears(value).isEmpty || Self.field(Self.customer,value) != nil
+            let remainder = value.replacingOccurrences(of:#"\bdiscounts?\b"#,with:" ",options:.regularExpression)
+            return value == remainder || Self.queryTerms(line).contains(where:{ $0.contains(" ") }) || Self.sheetRestriction(remainder) || Self.priceEvidence(remainder)
         }.joined(separator:"\n")
         return compact.utf8.count <= 1200 ? compact : nil
     }

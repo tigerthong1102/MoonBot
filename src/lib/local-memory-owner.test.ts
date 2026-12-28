@@ -36,6 +36,14 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
   ]);
   expect((await oldCurrency({...pages[1],text:"Plan A $19 monthly",sheetCurrency:"Prices in USD:"})).heading)
     .toBe("Prices in USD:\nFor Acme only");
+  const stale=sheetContextReader(async () => [
+    {...pages[0],text:"Plan 60 $10 monthly\n"},
+    {...pages[1],text:"billed in EUR\nPlan 61 $10 monthly\n"},
+    pages[2],
+  ]);
+  const rebuilt=await stale({...pages[2],sheetHeading:"billed in EUR",sheetCurrency:""});
+  expect(rebuilt.heading).toBeFalsy();
+  expect(rebuilt.currency).toBeFalsy();
   const calls = read.mock.calls.length;
   expect((await context({...pages[1]})).currency).toBe("Prices in USD:");
   expect(read).toHaveBeenCalledTimes(calls);

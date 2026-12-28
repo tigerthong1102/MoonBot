@@ -171,6 +171,26 @@ final class PhoneTwinChatTests: XCTestCase {
                 XCTAssertEqual(try scoped.references(for:query+valid+"?",scope:"twin").map(\.text),[intro+"Plan \(n) $\(n+9) monthly"])
             }
         }
+        let scope = usdHeading+"For Acme only\n"
+        let tiers = try PhoneTwinChat(path:":memory:")
+        let monthly = "Monthly prices:\nPlan A $10 monthly\n"
+        let yearly = "Yearly prices:\n" + (1...160).map { "Plan \($0) $\($0+9)\n" }.joined()
+        let notes = String(repeating:"Invoices are delivered electronically to the subscription owner.\n",count:21)
+        try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Tiers",kind:"document",text:scope+monthly+yearly),scope:"twin")
+        try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Notes",kind:"document",text:scope+notes+"Plan Z $12 monthly"),scope:"twin")
+        for (question,expected) in [("Plan A monthly",monthly.trimmingCharacters(in:.newlines)),("Plan 150 yearly","Yearly prices:\nPlan 150 $159"),("Plan Z monthly","Plan Z $12 monthly")] {
+            XCTAssertTrue(try tiers.references(for:question+" for Beta?",scope:"twin").isEmpty)
+            XCTAssertEqual(try tiers.references(for:question+" for Acme?",scope:"twin").map(\.text),[scope+expected])
+        }
+        let nextSection = "Prices in EUR:\nFor Beta only\nYearly prices:\nPlan B $99"
+        try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Sections",kind:"document",text:scope+monthly+nextSection+"\n"+yearly),scope:"twin")
+        XCTAssertEqual(try tiers.references(for:"Plan B yearly for Beta?",scope:"twin").map(\.text),[nextSection])
+        let edge = try PhoneTwinChat(path:":memory:")
+        let boundary = (1...200).map { "Plan \($0) $10 monthly\n" + ($0 == 60 ? "billed in EUR\n" : "") }.joined()
+        try edge.saveDeviceSource(DeviceSource(scope:"twin",name:"Boundary",kind:"document",text:boundary),scope:"twin")
+        for n in [60,61,160] {
+            XCTAssertEqual(try edge.references(for:"Plan \(n) monthly in EUR?",scope:"twin").isEmpty,n != 60)
+        }
         let extended = "Monthly prices:\n" + (1...220).map { "Plan \($0) $\($0+9)\n" + ($0 == 151 ? "for Acme only\n" : "") }.joined()
         let other = try PhoneTwinChat(path:":memory:")
         try other.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:extended),scope:"twin")
@@ -231,15 +251,30 @@ final class PhoneTwinChatTests: XCTestCase {
             ("Both Plan 813 and Plan 814\ninclude monthly reports.","Does Plan 813 include monthly reports?","Does Plan 813 include monthly backups?"),
             ("Both Plan 815 and Plan 816\u{00a0}include monthly reports.","Does Plan 815 include monthly reports?","Does Plan 815 include yearly reports?"),
             ("Plan 701 10 USD/5 seats monthly (free trial)","Plan 701 monthly in USD for 5 seats?","Plan 701 yearly in USD for 5 seats?"),
+            ("Plan 962 10 USD/5 seats monthly with a 14-day free trial","Plan 962 monthly in USD for 5 seats?","Plan 962 yearly in USD for 5 seats?"),
             ("Prices in USD:\nPlan 702 ₨100/month","Plan 702 monthly?","Plan 702 monthly in USD?"),
             ("Prices in USD:\nPlan 703 $10 monthly (no ¥ payments)","Plan 703 monthly in USD?","Plan 703 monthly in JPY?"),
             ("PLAN 704 $10 MONTHLY FOR ALL 2025 RENEWALS","Plan 704 monthly in 2025?","Plan 704 monthly in 2027?"),
+            ("PLAN 963 $10 FOR ALL 2025 MONTHLY RENEWALS","Plan 963 monthly in 2025?","Plan 963 monthly in 2027?"),
             ("Plan 705 costs $10 monthly.","Plan 705 monthly?","I'm on Plan 705. Does it include monthly reports?"),
             ("Plan 901 5 seats 10 USD monthly / 10 seats 99 EUR annually","Plan 901 monthly in USD for 5 seats?","Plan 901 monthly in EUR for 5 seats?"),
+            ("Plan 961 5 seats 10 USD monthly / 10 seats (save now) 99 EUR annually","Plan 961 monthly in USD for 5 seats?","Plan 961 monthly in EUR for 5 seats?"),
+            ("Plan 964 5 seats 10 USD monthly / 10 seats (save 10%) 99 EUR annually","Plan 964 monthly in USD for 5 seats?","Plan 964 monthly in EUR for 5 seats?"),
             ("Plan 902 5 users 10 USD monthly / 10 users 99 EUR annually","Plan 902 yearly in EUR for 10 users?","Plan 902 yearly in USD for 10 users?"),
             ("Subscribe to Plan 903 for ALL 1999 per month.","Plan 903 monthly in ALL in 2026?","Plan 903 monthly in USD in 2026?"),
+            ("Subscribe to Plan 950 for ALL 1999 each month.","Plan 950 monthly in ALL in 2026?","Plan 950 monthly in USD in 2026?"),
+            ("Subscribe to Plan 951 for ALL 1999 a month.","Plan 951 monthly in ALL in 2026?","Plan 951 monthly in USD in 2026?"),
+            ("Subscribe to Plan 952 for ALL 1999 billed monthly.","Plan 952 monthly in ALL in 2026?","Plan 952 monthly in USD in 2026?"),
+            ("Subscribe to Plan 953 for ALL 1999 each year.","Plan 953 yearly in ALL in 2026?","Plan 953 yearly in USD in 2026?"),
+            ("Subscribe to Plan 954 for ALL 1999 a year.","Plan 954 yearly in ALL in 2026?","Plan 954 yearly in USD in 2026?"),
+            ("Subscribe to Plan 955 for ALL 1999 billed annually.","Plan 955 yearly in ALL in 2026?","Plan 955 yearly in USD in 2026?"),
             ("Plan 904 costs $10. Plan 905 costs $20.","What do Plan 904 and Plan 905 cost? Does the separate Payroll add-on include monthly reports?","Which has monthly reports, Plan 904 or Plan 905?"),
             ("Plan 906 costs $10 monthly.","What does Plan 906 cost? Does Payroll include monthly reports?","What does Plan 906 cost? Does it include monthly reports?"),
+            ("Plan 940 costs $10 monthly.","What does Plan 940 cost? Does Payroll include monthly reports?","What does Plan 940 cost? Does the plan include monthly reports?"),
+            ("Plan 941 costs $10 monthly.","What does Plan 941 cost? Does Payroll include monthly reports?","What does Plan 941 cost? Does my plan include monthly reports?"),
+            ("Plan 942 costs $10 monthly.","What does Plan 942 cost? Does Payroll include monthly reports?","What does Plan 942 cost? Does our current subscription include monthly reports?"),
+            ("Plan 943 costs $10 monthly.","What does Plan 943 cost? Does Payroll include monthly reports?","What does Plan 943 cost? Does the same tier include monthly reports?"),
+            ("Plan 944 costs $10 monthly.","What does Plan 944 cost? Does Payroll include monthly reports?","What does Plan 944 cost? Does the package include monthly reports?"),
             ("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
             ("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
             ("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

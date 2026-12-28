@@ -101,6 +101,27 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
       expect(valid(no)).toBe(false);
     }
   }
+  const scope=usd+"For Acme only\n";
+  const terms="Invoices are delivered electronically to the subscription owner.\n".repeat(21);
+  const rule=scope+"Monthly prices:\n";
+  const early=rule+"Plan A $10 monthly";
+  const next="Prices in EUR:\nFor Beta only\nYearly prices:\nPlan B $99";
+  expect(pricePassage(early+"\n"+next,undefined,["plan b"])).toBe(next);
+  const annualHeader=lastPriceHeading(early+"\nYearly prices:\nPlan B $20");
+  expect(pricePassage(early,undefined,["plan a"])).toBe(early);
+  expect(annualHeader).toBe(scope+"Yearly prices:");
+  for (const [body,unit] of [[early,"month"],[pricePassage("Plan A $99",annualHeader,["plan a"]),"year"]] as const) {
+    const check=(name:string)=>offerSupports(body,unit,["plan a"],new Map(),["usd"],"Plan A for "+name+"?");
+    expect(check("Beta")).toBe(false);
+    expect(check("Acme")).toBe(true);
+  }
+  expect(lastPriceHeading("billed in EUR\nPlan 61 $10 monthly","",undefined,undefined,false)).toBeUndefined();
+  expect(lastPriceHeading("Prices in EUR:\nPlan 61 $10 monthly","",undefined,undefined,false)).toBe("Prices in EUR:");
+  expect(pricePassage("Plan A $10 monthly",lastPriceHeading(scope+terms),["plan a"])).toBe(scope+"Plan A $10 monthly");
+  const left="Plan 59 $10 monthly\nPlan 60 $10 monthly\n";
+  const right="billed in EUR\nPlan 61 $10 monthly";
+  expect(pricePassage(left,undefined,["plan 60"],right)).toBe("Plan 60 $10 monthly\nbilled in EUR");
+  expect(pricePassage(right,undefined,["plan 61"],"",undefined,false)).toBe("Plan 61 $10 monthly");
   const following="for Acme only\nPlan 151 $160";
   const carried=pricePassage("Plan 150 $159\n","Monthly prices:",label,following);
   expect(carried).toBe("Monthly prices:\nPlan 150 $159\nfor Acme only");

@@ -57,6 +57,68 @@ final class PlanConversationTests: XCTestCase {
     }
 
     @MainActor
+    func testFailedHistoryReadRevokesAccessAndOnlyClearsTheUnauthorizedSession() async throws {
+        let verification = PlanVerification()
+        let original = try snapshot()
+        verification.accept(original)
+        let initial = try XCTUnwrap(verification.permit)
+        do {
+            _ = try await verification.check(initial) { throw URLError(.timedOut) }
+            XCTFail("A timeout must interrupt dispatch")
+        } catch let error as URLError { XCTAssertEqual(error.code, .timedOut) }
+        XCTAssertNil(verification.permit)
+        XCTAssertEqual(verification.snapshot?.conversationID, original.conversationID)
+
+        verification.accept(original)
+        let active = try XCTUnwrap(verification.permit)
+        let unauthorized = APIError.status(code: 401, message: nil)
+        do {
+            _ = try await verification.check(active) { throw unauthorized }
+            XCTFail("An unauthorized history read must fail")
+        } catch let error as APIError { XCTAssertTrue(error.isUnauthorized) }
+        XCTAssertNil(verification.permit)
+        XCTAssertNil(verification.snapshot)
+
+        verification.accept(original)
+        let previous = try XCTUnwrap(verification.permit)
+        let replacement = try snapshot(account: "b")
+        do {
+            _ = try await verification.check(previous) {
+                verification.accept(replacement)
+                throw unauthorized
+            }
+            XCTFail("A late unauthorized read must fail")
+        } catch let error as APIError { XCTAssertTrue(error.isUnauthorized) }
+        verification.rejectUnauthorized(unauthorized, approval: previous)
+        XCTAssertEqual(verification.snapshot?.conversationID, replacement.conversationID)
+        let current = try XCTUnwrap(verification.permit)
+        verification.rejectUnauthorized(unauthorized, approval: current)
+        XCTAssertNil(verification.snapshot)
+        XCTAssertNil(verification.permit)
+    }
+
+    @MainActor
+    func testQueuedStopCanOnlyUseTheRenewedPermitOfTheSameConversation() throws {
+        let verification = PlanVerification()
+        let initial = try snapshot()
+        let conversation = try XCTUnwrap(initial.conversationID)
+        verification.accept(initial)
+        let original = try XCTUnwrap(verification.permit)
+        verification.invalidate()
+        XCTAssertNil(verification.stopPermit(for: conversation))
+        verification.accept(try snapshot(available: 7))
+        let renewed = try XCTUnwrap(verification.stopPermit(for: conversation))
+        XCTAssertNotEqual(original, renewed)
+        XCTAssertFalse(verification.permits(original))
+        XCTAssertTrue(verification.permits(renewed))
+        XCTAssertNil(verification.stopPermit(for: nil))
+        for changed in try [snapshot(generation: 2), snapshot(period: "jan"), snapshot(account: "b")] {
+            verification.accept(changed)
+            XCTAssertNil(verification.stopPermit(for: conversation))
+        }
+    }
+
+    @MainActor
     func testFailedPollRevokesAutomaticStepsEvenAfterTheSamePlanRecovers() async throws {
         let verification = PlanVerification()
         XCTAssertFalse(verification.permits(nil))

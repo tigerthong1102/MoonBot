@@ -239,8 +239,9 @@ struct PlanTeamView: View {
                 if let item, !remove {
                     let job = try await session.verifiedPlanRequest(
                         connectionID: connectionID, revision: revision, verification: verification, permit: permit
-                    ) { client, generation in
-                        return try await client.openTeam(item, account: account, period: plan.period, historyGeneration: generation)
+                    ) { client, generation, authorize in
+                        try await client.openTeam(item, account: account, period: plan.period,
+                                                  historyGeneration: generation, beforeDispatch: authorize)
                     }
                     latest = job.plan
                     review = job
@@ -248,10 +249,13 @@ struct PlanTeamView: View {
                 } else {
                     saved = try await session.verifiedPlanRequest(
                         connectionID: connectionID, revision: revision, verification: verification, permit: permit
-                    ) { client, generation in
-                        if let item { try await client.deleteTeam(item, account: account, period: plan.period, historyGeneration: generation) }
-                        guard verification.permits(permit) else { throw CancellationError() }
-                        return try await client.savedTeams(account: account, period: plan.period, historyGeneration: generation)
+                    ) { client, generation, authorize in
+                        if let item {
+                            try await client.deleteTeam(item, account: account, period: plan.period,
+                                                        historyGeneration: generation, beforeDispatch: authorize)
+                        }
+                        return try await client.savedTeams(account: account, period: plan.period,
+                                                           historyGeneration: generation, beforeDispatch: authorize)
                     }
                 }
             } catch { archiveError = true }
@@ -259,8 +263,10 @@ struct PlanTeamView: View {
     }
 
     @MainActor private func run(_ team: PlanTeamReview, _ operation: PlanTeamReview.Operation,
-                                approval: PlanTeamReview.Approval? = nil) {
+                                approval: PlanTeamReview.Approval? = nil, stopPermit: UUID? = nil) {
         guard running == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
+        let conversation = verification.snapshot?.conversationID
+        let authorization = operation == .stop ? stopPermit ?? permit : permit
         guard operation != .step || (!blocked && verification.permits(permit)) else { return }
         let update = operation == .step && team.canCorrect ? correction : nil
         running = operation
@@ -280,23 +286,28 @@ struct PlanTeamView: View {
                 var dispatched = false
                 do {
                     updated = try await session.verifiedPlanRequest(
-                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
-                    ) { client, generation in
-                        if operation == .step {
-                            guard !stopRequested, approval == nil || automatic, UIApplication.shared.applicationState == .active else {
+                        connectionID: connectionID, revision: revision, verification: verification, permit: authorization,
+                        beforeDispatch: {
+                            if operation == .step && (stopRequested || (approval != nil && !automatic)) {
                                 throw CancellationError()
                             }
+                            dispatched = true
                         }
-                        dispatched = true
-                        return try await client.teamReview(job, operation: operation, account: account, plan: usage,
-                                                           correction: update, historyGeneration: generation)
+                    ) { client, generation, authorize in
+                        try await client.teamReview(job, operation: operation, account: account, plan: usage,
+                                                    correction: update, historyGeneration: generation, beforeDispatch: authorize)
                     }
                 } catch {
                     if operation == .step && dispatched { updated.markUnconfirmed() }
-                    failed = dispatched || !(error is CancellationError)
+                    failed = operation != .step || dispatched
                     automatic = false
                 }
                 guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
+                if operation == .step && !dispatched && updated.steps == 0 {
+                    review = nil
+                    stopRequested = false
+                    return
+                }
                 review = updated
                 if failed || !dispatched { break }
                 if operation == .step { amendment = "" }
@@ -308,8 +319,12 @@ struct PlanTeamView: View {
             if stopRequested {
                 stopRequested = false
                 if !updated.stopped && !updated.completed {
+                    guard let currentPermit = verification.stopPermit(for: conversation) else {
+                        failed = true
+                        return
+                    }
                     running = nil
-                    run(updated, .stop)
+                    run(updated, .stop, stopPermit: currentPermit)
                 }
             }
         }

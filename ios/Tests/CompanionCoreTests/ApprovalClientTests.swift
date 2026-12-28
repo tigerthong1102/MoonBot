@@ -467,6 +467,42 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
+    func testPlanRequestsHonorRevocationAfterCheckingServerIdentity() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let data = Data("""
+        {"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}
+        """.utf8)
+        let plan = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: data)
+        let team = PlanTeamReview(account: "alice", plan: plan, model: "small", brief: "Question")
+        let revoked: @Sendable () async throws -> Void = { throw CancellationError() }
+        do {
+            _ = try await mobile.planChat(account: "alice", plan: plan, model: "small", text: "Hello", prior: nil,
+                                          historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked chat reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await mobile.planReply(account: "alice", plan: plan, model: "small", text: "Hello", id: "r",
+                                           historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked draft reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await mobile.teamReview(team, operation: .step, account: "alice", plan: plan,
+                                            historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked step reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await mobile.savedTeams(account: "alice", period: "p", historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked archive request reached the server")
+        } catch is CancellationError {}
+        XCTAssertEqual(ApprovalRequestStub.paths, Array(repeating: "/.well-known/openmausbot/environment", count: 4))
+    }
+
     func testPaidTeamAdvancesOnlyByExplicitRequestAndStopsAtSummary() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
         let current = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(plan.utf8))

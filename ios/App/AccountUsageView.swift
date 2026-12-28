@@ -58,9 +58,24 @@ final class PlanVerification: ObservableObject {
 
     func permits(_ approval: UUID?) -> Bool { approval != nil && approval == permit }
 
+    func stopPermit(for conversation: ScopedAccountUsage.ConversationID?) -> UUID? {
+        guard let conversation, conversation == snapshot?.conversationID else { return nil }
+        return permit
+    }
+
+    func rejectUnauthorized(_ error: Error, approval: UUID?) {
+        if permits(approval), (error as? APIError)?.isUnauthorized == true { invalidate(clear: true) }
+    }
+
     func check(_ approval: UUID?, read: () async throws -> CompanionClient.MobileHistoryScope) async throws -> Int {
         guard permits(approval), let id = snapshot?.conversationID else { throw CancellationError() }
-        let scope = try await read()
+        let scope: CompanionClient.MobileHistoryScope
+        do {
+            scope = try await read()
+        } catch {
+            if permits(approval) { invalidate(clear: (error as? APIError)?.isUnauthorized == true) }
+            throw error
+        }
         try Task.checkCancellation()
         guard permits(approval) else { throw CancellationError() }
         guard scope.account == id.account, scope.historyGeneration == id.historyGeneration else {
@@ -73,13 +88,25 @@ final class PlanVerification: ObservableObject {
 
 extension Session {
     func verifiedPlanRequest<T>(connectionID: String, revision: UUID, verification: PlanVerification, permit: UUID?,
-                                operation: (CompanionClient, Int) async throws -> T) async throws -> T {
-        try await mobileAccountRequest(connectionID: connectionID) { client in
-            guard revision == clientRevision else { throw CancellationError() }
-            let generation = try await verification.check(permit, read: client.mobileHistoryScope)
-            guard revision == clientRevision, connection?.id == connectionID,
-                  verification.permits(permit) else { throw CancellationError() }
-            return try await operation(client, generation)
+                                beforeDispatch: @MainActor () throws -> Void = {},
+                                operation: (CompanionClient, Int, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
+        do {
+            return try await mobileAccountRequest(connectionID: connectionID) { client in
+                guard revision == clientRevision else { throw CancellationError() }
+                let generation = try await verification.check(permit, read: client.mobileHistoryScope)
+                return try await operation(client, generation) {
+                    try await MainActor.run {
+                        try Task.checkCancellation()
+                        guard revision == self.clientRevision, self.connection?.id == connectionID,
+                              self.isMobileAccount, self.status != .unauthorized, verification.permits(permit),
+                              UIApplication.shared.applicationState == .active else { throw CancellationError() }
+                        try beforeDispatch()
+                    }
+                }
+            }
+        } catch {
+            verification.rejectUnauthorized(error, approval: permit)
+            throw error
         }
     }
 }
@@ -300,9 +327,9 @@ private struct PlanDraft: View {
                 if chatting {
                     let result = try await session.verifiedPlanRequest(
                         connectionID: connectionID, revision: revision, verification: verification, permit: permit
-                    ) { client, generation in
+                    ) { client, generation, authorize in
                         return try await client.planChat(account: account, plan: current, model: model, text: message,
-                                                         prior: prior, historyGeneration: generation)
+                                                         prior: prior, historyGeneration: generation, beforeDispatch: authorize)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     latest = result.commercial
@@ -313,9 +340,9 @@ private struct PlanDraft: View {
                 }
                 let result = try await session.verifiedPlanRequest(
                     connectionID: connectionID, revision: revision, verification: verification, permit: permit
-                ) { client, generation in
+                ) { client, generation, authorize in
                     return try await client.planReply(account: account, plan: current, model: model, text: message,
-                                                      id: id, historyGeneration: generation)
+                                                      id: id, historyGeneration: generation, beforeDispatch: authorize)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 latest = result.commercial

@@ -45,7 +45,7 @@ it("finds older Arabic lesson keys without rewriting owner data", () => {
   db.close();
 });
 
-it("restores legacy Arabic question and alias suffixes before duplicate checks or exact retrieval", () => {
+it("looks up legacy Arabic question and alias suffixes without rewriting v1 keys", () => {
   const { db, path } = open(), guard = fixtureGuard(), twinId = randomUUID();
   const saved = { ...lesson("ما السعر؟؟", "19 USD"), aliases: ["ما التكلفة ؟!؟؟"] };
   createTwinSqliteMemory(db, guard).initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved]);
@@ -63,12 +63,47 @@ it("restores legacy Arabic question and alias suffixes before duplicate checks o
     expect(memory.hostMatches("workspace", twinId, 1, question)).toEqual([saved]);
   }
   expect(reopened.prepare("SELECT payload FROM twin_memory_lessons").get()).toEqual(payload);
-  expect(reopened.prepare("PRAGMA user_version").get()?.user_version).toBe(2);
+  expect(reopened.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+  expect(reopened.prepare("SELECT key FROM twin_memory_keys").all().map(row => row.key)).toEqual(expect.arrayContaining([saved.question, ...saved.aliases]));
   reopened.close();
-  const next = new DatabaseSync(path), migrated = createTwinSqliteMemory(next, guard);
-  expect(migrated.exact("workspace", twinId, "ما التكلفة")?.id).toBe(saved.id);
+  const next = new DatabaseSync(path), reader = createTwinSqliteMemory(next, guard);
+  expect(reader.exact("workspace", twinId, "ما التكلفة")?.id).toBe(saved.id);
   expect(next.prepare("SELECT total_changes() AS n").get()?.n).toBe(0);
   next.close();
+});
+
+it("keeps v1 profiles and punctuation-separated questions unchanged during inspection", () => {
+  const { db, path } = open(), twinId = randomUUID(), guard = fixtureGuard();
+  const saved = lesson("ما السعر؟ ؟", "19 USD");
+  const memory = createTwinSqliteMemory(db, guard);
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved]);
+  expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+  db.prepare("UPDATE twin_memory_keys SET key=? WHERE lesson_id=?").run(saved.question, saved.id);
+  const before = readFileSync(path);
+  expect(memory.profile("workspace")?.twinId).toBe(twinId);
+  expect(memory.exact("workspace", twinId, "ما السعر")).toBeUndefined();
+  expect(memory.exact("workspace", twinId, saved.question)?.id).toBe(saved.id);
+  expect(memory.hostMatches("workspace", twinId, 1, "ما السعر")).toEqual([]);
+  expect(readFileSync(path).equals(before)).toBe(true);
+  expect(memory.save("workspace", twinId, 1, lesson("ما السعر", "29 USD"))).toBe(2);
+  expect(memory.exact("workspace", twinId, "ما السعر")?.answer).toBe("29 USD");
+  db.close();
+});
+
+it("counts a legacy question and its punctuation aliases once without matching longer phrases", () => {
+  const { db } = open(), twinId = randomUUID(), memory = createTwinSqliteMemory(db, fixtureGuard());
+  const saved = { ...lesson("ما السعر؟", "19 USD"), aliases: ["ما السعر？？؟", "ما السعر ؟!。؟"] };
+  const other = lesson("ما السعر للطلاب؟", "9 USD");
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved, other]);
+  db.exec("DELETE FROM twin_memory_keys");
+  const put = db.prepare("INSERT INTO twin_memory_keys VALUES(?,?)");
+  for (const key of [saved.question, ...saved.aliases]) put.run(key, saved.id);
+  put.run(other.question, other.id);
+  expect(memory.exact("workspace", twinId, "ما السعر")?.answer).toBe("19 USD");
+  expect(memory.hostMatches("workspace", twinId, 1, "ما السعر")).toEqual([saved]);
+  expect(memory.exact("workspace", twinId, "ما السعر للطلاب")?.answer).toBe("9 USD");
+  expect(memory.exact("workspace", twinId, "ما السعر؟ ؟")).toBeUndefined();
+  db.close();
 });
 
 it("keeps both legacy Arabic lessons when canonical keys collide", () => {

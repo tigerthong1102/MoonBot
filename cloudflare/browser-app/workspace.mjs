@@ -494,6 +494,10 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       turn.controller.abort();
       return json({stopped:true});
     }
+    if (read && path==="/api/web/twin" && url.searchParams.get("references")==="1") {
+      const privacy = prefs().webSettings;
+      return json({allowReferences:privacy?.includeNotes!==false && privacy?.includeProfile!==false});
+    }
     if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;

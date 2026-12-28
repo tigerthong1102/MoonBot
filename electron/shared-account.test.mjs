@@ -10,6 +10,21 @@ function fixture() {
 }
 
 describe("StartupBot shared email account", () => {
+  it("rejects an owner read that finishes after sign-out", async () => {
+    const {account,storage} = fixture();
+    const started = Promise.withResolvers();
+    const session = Promise.withResolvers();
+    storage.cookies.get.mockResolvedValueOnce([{}]);
+    storage.fetch.mockImplementationOnce(() => { started.resolve(); return session.promise; })
+      .mockResolvedValueOnce(Response.json({ok:true}));
+    const before = account.localOwner();
+    await started.promise;
+    await account.signOut();
+    expect(await account.localOwner()).toBe("device");
+    session.resolve(Response.json({user,session:{userId:user.id}}));
+    expect(await before).toBeNull();
+  });
+
   it("separates verified memory owners, including users who share a display email", async () => {
     const { account, storage } = fixture();
     expect(await account.localOwner()).toBe("device");

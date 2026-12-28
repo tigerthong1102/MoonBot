@@ -209,7 +209,8 @@ export function createAiTwinRoutes(deps: {
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) {
         return json(res, 415, { error: "unsupported_media_type" });
       }
-      const body = await readBody(req, (path === AI_TWIN_LESSONS_PATH && method === "POST") || path === TWIN_ROUTINES_PATH ? 24_576 : 8_192);
+      const largeBody = (path === AI_TWIN_LESSONS_PATH && method === "POST") || path === TWIN_ROUTINES_PATH || path === AI_TWIN_PREVIEW_PATH;
+      const body = await readBody(req, largeBody ? 24_576 : 8_192);
       if (!authorized()) return json(res, 404, { error: "not_found" });
       if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
       if (path === TWIN_ROUTINE_QUESTION) {

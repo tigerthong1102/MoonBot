@@ -30,7 +30,22 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
   const [pending, setPending] = useState<"lookup" | "semantic" | "generate" | "grounded" | null>(null);
   const abort = useRef<AbortController | null>(null);
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    const off = window.ogb?.personalAccount?.onChange?.(() => {
+      abort.current?.abort();
+      abort.current = null;
+      setPending(null);
+      setQuestion("");
+      setDraft("");
+      setLesson(undefined);
+      setMatch(undefined);
+      setVerification(undefined);
+      setTrySourceLesson(false);
+      setError(null);
+      setOpen(false);
+    });
+    return () => { off?.(); abort.current?.abort(); };
+  }, []);
 
   async function run(action: "lookup" | "semantic" | "generate" | "grounded") {
     if (!question.trim() || abort.current || (action !== "lookup" && !provider)) return;
@@ -47,6 +62,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
       const base = { id: twin.id, revision: twin.revision, question };
       if (generate && provider) {
         const localMemory = !zaloRecipe && !zaloSource ? await forPrivateTurn("twin",question) : undefined;
+        if (request.signal.aborted) return;
         const answer = await api<{ draft: string; lesson?: AiTwinLesson; match?: string }>(AI_TWIN_PREVIEW_PATH, {
           method: "POST", timeoutMs: TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, signal: request.signal,
           body: JSON.stringify({ ...base, localMemory, key: provider.key, useProvider: true, ...(zaloRecipe ? { zaloRecipe, zaloSource } : {}), ...(action === "grounded" ? { useMemory: true } : {}) }),
@@ -78,7 +94,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
         setError(problem instanceof ApiError && (problem.body?.error === "twin_preview_changed" || problem.body?.error === "twin_changed") ? "changed" : "retry");
       }
     } finally {
-      abort.current = null;
+      if (abort.current === request) abort.current = null;
       if (!request.signal.aborted) setPending(null);
     }
   }

@@ -2277,14 +2277,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ? panel.messages : stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
           };
           const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId,sendId) : undefined;
+          const memory = forDirectSend(action, botBeforeSend, () => stateRef.current);
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
-            .then(() => forDirectSend(action, botBeforeSend, stateRef.current.config))
-            .then(localMemory => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
-                method: "POST",
+            .then(() => sendReconciled(() => memory.post((localMemory, signal) => api(`/api/bots/${action.botId}/messages`, {
+                method: "POST", signal,
                 body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly, webBackupModel: botBeforeSend.webBackupModel,
                   webSelection: (action.webImage && botBeforeSend.imageModelSelection) || currentTaskBot(botBeforeSend, threadId).modelSelection }),
                   localMemory, text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
-              }), arrived))
+              })), arrived))
+            .finally(memory.close)
             .then((sent) => {
               const choice = botBeforeSend?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? botBeforeSend?.modelSelection;
               acceptedModel(choice?.model,stateRef.current.instances.find(i=>i.instanceId===choice?.instanceId)?.access);

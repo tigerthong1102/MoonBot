@@ -1,6 +1,7 @@
 import { isDefaultCeo } from "../../shared/default-bot";
 import { webIntent } from "../../shared/web-intent";
-import { forPrivateTurn } from "@/lib/local-memory";
+import { currentReferences, memoryOwner, privateTurnOwner } from "@/lib/local-memory";
+import type { MemoryExcerpt } from "../../shared/account-memory";
 import type { Action, Bot } from "./store";
 import type { ConfigStatus } from "./config-status";
 
@@ -10,11 +11,42 @@ type Settings = ConfigStatus & {
   features?: { autoRecall?: boolean };
 };
 
-export function forDirectSend(action: Send, bot: Bot | undefined, config: Settings | null) {
+function audience(action: Send, bot: Bot | undefined, config: Settings | null) {
   if (!bot || !config || config.team || config.cloudHome || bot.memoryEnabled === false ||
       config.features?.autoRecall === false || config.webSettings?.includeProfile === false ||
       config.webSettings?.includeNotes === false || action.apps?.length || action.mentions?.length ||
       action.dataContext || action.openPage || action.pointed?.length || action.mode === "goal" ||
       action.webImage || action.text.trimStart().startsWith("/") || webIntent(action.text.trim())) return;
-  return forPrivateTurn(isDefaultCeo(bot) ? "ken" : "personal", action.text);
+  return isDefaultCeo(bot) ? "ken" : "personal";
+}
+
+export function forDirectSend(action: Send, bot: Bot | undefined, current: () => {config: Settings | null; bots: Bot[]}) {
+  const scope = audience(action, bot, current().config);
+  const controller = new AbortController();
+  const close = scope && window.ogb?.personalAccount?.onChange?.(() => controller.abort());
+  const initial = scope && privateTurnOwner();
+  let original: string | undefined;
+  let disabled = !scope;
+  const allowed = () => scope === audience(action, current().bots.find(item => item.id === action.botId), current().config);
+  return {
+    close,
+    async post<T>(send: (references: MemoryExcerpt[] | undefined, signal: AbortSignal) => Promise<T>) {
+      const owner = await initial;
+      const { signal } = controller;
+      signal.throwIfAborted();
+      let sources: MemoryExcerpt[] | undefined;
+      if (owner && scope && !disabled && allowed()) {
+        const found = await currentReferences(owner, scope, action.text).catch(() => []);
+        const active = await memoryOwner().catch(() => undefined);
+        if (active && active !== owner) controller.abort();
+        signal.throwIfAborted();
+        // A network retry may lose sources but must never pick up new or edited ones.
+        const content = JSON.stringify(found);
+        original ??= content;
+        if (active === owner && allowed() && found.length && original === content) sources = found;
+      }
+      if (!sources) disabled = true;
+      return send(sources, signal);
+    },
+  };
 }

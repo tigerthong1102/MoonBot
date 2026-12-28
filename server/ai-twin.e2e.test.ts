@@ -179,6 +179,10 @@ it("only makes a consented, tool-free text preview through the selected provider
 
       const skill = {scope:"twin",kind:"skill",name:"SKILL.md",text:"Prefer a clear greeting."};
       expect((await preview({...input,localMemory:[{...skill,scope:"personal"}]})).status).toBe(400);
+      const long = {...skill, name:"資料".repeat(70)+".md", text:"Xin chào...".repeat(400)};
+      const full = {...input, question:"你好".repeat(500), localMemory:[long]};
+      expect((await preview({...full,localMemory:[{...long,text:long.text+"x"}]})).status).toBe(400);
+      expect((await preview(full)).status).toBe(200);
       const response = await preview({...input,localMemory:[skill]});
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");

@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
-import { LocalMemory } from "./LocalMemory";
+import { LocalMemory, type MemoryNote } from "./LocalMemory";
 
 const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
 vi.mock("@/lib/local-memory", () => ({
@@ -28,6 +28,40 @@ async function withMemory(check: (host:HTMLElement, editing:ReturnType<typeof vi
   }
 }
 const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("button")].find(element => element.textContent === label)!;
+
+it("restores an unsaved note after revalidation only within its owner and Twin profile", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const ref: {current:MemoryNote | undefined} = {current:undefined};
+  const render = async (key:string,profile:string) => act(async () => {
+    root.render(createElement(LocalMemory, {key, profile, note:ref, expanded:true}));
+  });
+  try {
+    await render("initial","one");
+    await act(async () => button(host,"Ken CEO").click());
+    await act(async () => {
+      const input=host.querySelector("textarea")!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"unsubmitted note");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await render("visible","one");
+    expect(host.querySelector("textarea")?.value).toBe("unsubmitted note");
+    expect(button(host,"Ken CEO").getAttribute("aria-pressed")).toBe("true");
+    const original = ref.current!;
+    ref.current = {...original,owner:"another-user"};
+    await render("owner","one");
+    expect(host.querySelector("textarea")?.value).toBe("");
+    expect(ref.current).toBeUndefined();
+    ref.current = original;
+    await render("profile","two");
+    expect(host.querySelector("textarea")?.value).toBe("");
+    expect(ref.current).toBeUndefined();
+    expect(add).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 it("localizes labels and privacy copy, keeps Skill unchanged and offers direct paste", async () => {
   expect(await loadLocale("fr")).toBe("fr");

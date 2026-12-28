@@ -32,7 +32,10 @@ async function sourceFrom(file:File, scope:MemoryScope, skill:boolean):Promise<M
   return {scope,name:file.name,kind:skill || /^skill\.md$/iu.test(file.name)?"skill":"document",text};
 }
 
-export function LocalMemory({expanded=false, paused=false, onChange, onPickerChange, onEditingChange, ownerRef, editingRef}:{
+export type MemoryNote = { owner:string; profile:string; scope:MemoryScope; text:string };
+
+export function LocalMemory({expanded=false, paused=false, onChange, onPickerChange, onEditingChange, ownerRef, editingRef, note, profile}:{
+  note?:RefObject<MemoryNote | undefined>; profile?:string|null;
   onEditingChange?:(editing:boolean)=>void; ownerRef?:RefObject<string|undefined>; editingRef?:RefObject<boolean>;
   expanded?:boolean; paused?:boolean; onChange?:()=>void; onPickerChange?:(open:boolean)=>void;
 }) {
@@ -42,7 +45,11 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
   const [scope,select]=useState<MemoryScope>("twin");
   const [page,setPage]=useState<Awaited<ReturnType<typeof listMemory>>>();
   const [pending,busy]=useState(false);
-  const [draft,setDraft]=useState("");
+  const [draft,writeDraft]=useState("");
+  function setDraft(text:string) {
+    if (note) note.current = text && owner && profile ? {owner,profile,scope,text} : undefined;
+    writeDraft(text);
+  }
   const [failedFiles,setFailedFiles]=useState<{files:File[];asSkill:boolean}>();
   const previewId=useId();
   const deleteTrigger=useRef<HTMLButtonElement|null>(null);
@@ -80,16 +87,31 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
 
   useEffect(()=>{
     const sequence=++generation.current;
-    const clear=()=>{generation.current++; setOwner(undefined); setPage(undefined); display(undefined); setDraft(""); setFailedFiles(undefined); success(false); ask(undefined); warn(""); busy(false); reload(x=>x+1);};
+    const clear=()=>{generation.current++; setOwner(undefined); setPage(undefined); display(undefined); writeDraft(""); if(note)note.current=undefined; setFailedFiles(undefined); success(false); ask(undefined); warn(""); busy(false); reload(x=>x+1);};
     const off=window.ogb?.personalAccount?.onChange?.(clear);
     void (async()=>{
       const key=await memoryOwner();
       if (!key || sequence!==generation.current) return;
+      const saved = note?.current;
+      if (saved && (saved.owner !== key || saved.profile !== profile)) {
+        if (note) note.current=undefined;
+        writeDraft("");
+      } else if (saved && saved.scope !== scope) {
+        select(saved.scope);
+        return;
+      }
       const result=await listMemory(key,scope);
-      if (sequence===generation.current) {setOwner(key); setPage(result); if (result.deleting) setOpened(true);}
+      if (sequence!==generation.current) return;
+      setOwner(key);
+      setPage(result);
+      if (result.deleting) setOpened(true);
+      else if (saved && note?.current === saved) {
+        writeDraft(saved.text);
+        setOpened(true);
+      }
     })().catch(()=>{if (sequence===generation.current) warn(t("settings.aiTwin.loadError"));});
     return ()=>{generation.current++; off?.();};
-  },[scope,version]);
+  },[scope,version,note,profile]);
 
   async function run(work:(key:string)=>Promise<void>) {
     if (!owner || pending) return;

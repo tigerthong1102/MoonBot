@@ -1,4 +1,4 @@
-import { LocalMemory } from "./LocalMemory";
+import { LocalMemory, type MemoryNote } from "./LocalMemory";
 import { deleteWithTwinSources } from "@/lib/local-memory";
 import { track } from "@/lib/analytics";
 import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
@@ -34,6 +34,8 @@ export function AiTwinSettings() {
   const lastView = useRef(view);
   const pickingFile = useRef(false);
   const localOwner = useRef<string|undefined>(undefined);
+  const note = useRef<MemoryNote | undefined>(undefined);
+  useEffect(() => window.ogb?.personalAccount?.onChange?.(() => { note.current = undefined; }), []);
   const writingSource = useRef(false);
   const [sourceEditing,setSourceEditing] = useState(false);
   const [cleanupRevision,recheckCleanup] = useState(0);
@@ -278,7 +280,7 @@ export function AiTwinSettings() {
                 value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
-          <LocalMemory expanded ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
+          <LocalMemory expanded note={note} profile={version} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused}/>
           {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
             onChange={style => setDraft({ ...activeDraft, style })} />}
           <div className="flex flex-wrap gap-2">
@@ -350,7 +352,7 @@ export function AiTwinSettings() {
           {t("settings.aiTwin.create")}
         </button></div>
       ) : null}
-      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
+      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} note={note} profile={version} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
       {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
       {error === "load" && (
         <div aria-busy={retrying} className="flex flex-col items-start gap-2">

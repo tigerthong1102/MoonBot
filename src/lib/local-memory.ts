@@ -10,13 +10,13 @@ import { browserStorageOwner, serverFetch } from "./relay-server";
 export async function memoryOwner() {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return browserStorageOwner();
   if (!pageIsThisComputer()) return;
-  const localOwner = window.ogb?.personalAccount?.localOwner;
-  const user = localOwner ? await localOwner() : "device";
-  if (!user) return;
   const response = await serverFetch("/api/auth/session", { cache:"no-store", redirect:"error" });
   if (!response.ok) return;
   const session = await response.json();
   if (session.kind !== "loopback" || session.trust === "service" || !session.environmentId) return;
+  const localOwner = window.ogb?.personalAccount?.localOwner;
+  const user = localOwner ? await localOwner() : "device";
+  if (!user) return;
   return user + "/" + session.environmentId;
 }
 
@@ -215,15 +215,33 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
   });
 }
 
-export async function forPrivateTurn(scope: MemoryScope, question: string) {
+export async function privateTurnOwner() {
   try {
     // Avoid an extra desktop identity check on ordinary sends before first use.
     if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1") {
       try { if (!localStorage.getItem("startupbot.hasLocalReferences")) return; } catch { /* Check IndexedDB. */ }
     }
-    const owner = await memoryOwner();
+    return await memoryOwner();
+  } catch { /* The account may be offline. */ }
+}
+
+export async function currentReferences(owner: string, scope: MemoryScope, question: string) {
+  const excerpts = await recallMemory(owner, scope, question);
+  if (excerpts.length && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
+    const permission = await serverFetch("/api/web/twin?references=1", {cache:"no-store", redirect:"error"});
+    if (!permission.ok || (await permission.json()).allowReferences !== true) return [];
+  }
+  return excerpts;
+}
+
+export async function forPrivateTurn(scope: MemoryScope, question: string) {
+  let changed = false;
+  const off = window.ogb?.personalAccount?.onChange?.(() => { changed = true; });
+  try {
+    const owner = await privateTurnOwner();
     if (!owner) return;
-    const excerpts = await recallMemory(owner,scope,question);
-    if (excerpts.length && owner===await memoryOwner()) return excerpts;
+    const excerpts = await currentReferences(owner,scope,question);
+    if (excerpts.length && owner===await memoryOwner() && !changed) return excerpts;
   } catch { /* Local storage may be unavailable in private browsing. */ }
+  finally { off?.(); }
 }

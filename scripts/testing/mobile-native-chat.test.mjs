@@ -254,6 +254,31 @@ it("generates an explicitly approved mobile Twin draft with no saved conversatio
   expect(history).not.toContain("Xin chào");
 });
 
+it("rejects a completed Twin draft when the owner signed out during generation", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const email = "alice@example.test";
+  await fixture.call("/code",null,{email});
+  const {token,connectionId} = await (await fixture.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  fixture.grant("alice");
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  fixture.behavior.onProviderStream = () => started.resolve();
+  fixture.behavior.chatGate = resume.promise;
+  const pending = request(token,"/api/device-twin/preview",{
+    id:randomUUID(), connection:connectionId, consent:"one-managed-twin-draft", question:"Say hello",
+    localMemory:[{scope:"twin",kind:"skill",name:"SKILL.md",text:"Greet the reader by name"}],
+  });
+  try {
+    await Promise.race([started.promise, pending.then(response=>{throw Error("Draft ended early: "+response.status);})]);
+    expect((await request(token,"/api/auth/logout",{})).status).toBe(200);
+  } finally {
+    resume.resolve();
+  }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({error:"Sign in to continue."});
+});
+
 it("sends local Ken references to the model on this phone without attaching them to history",async()=>{
   const token=await signIn("alice");
   fixture.grant("alice");

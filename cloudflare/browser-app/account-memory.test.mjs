@@ -78,8 +78,11 @@ test("web sends source excerpts to the chosen model only and does not persist th
   assert.equal(collected,"Hi again");
   assert.ok((await send(chat,{sendId:"search",text:"/search public news",localMemory:[ken]},reply)).ok);
   assert.doesNotMatch(collected,/Orchard/);
+  const permission=async()=>(await send("web/twin?references=1")).json();
+  assert.deepEqual(await permission(),{allowReferences:true});
   const privacy=await app.handle(new URL("/api/config","https://app.startupbot.ai"),"PATCH",{webSettings:{includeNotes:false}});
   assert.ok(privacy.ok);
+  assert.deepEqual(await permission(),{allowReferences:false});
   assert.ok((await send("web/twin",preview,reply)).ok);
   assert.equal(collected,"Hi");
   assert.ok((await send(chat,{sendId:"no-recall",text:"Private",localMemory:[ken]},reply)).ok);

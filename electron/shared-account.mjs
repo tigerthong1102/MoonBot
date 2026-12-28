@@ -15,7 +15,7 @@ export function sharedIssuer(value) {
 export function sharedAccount(issuer, partition) {
   const origin = sharedIssuer(issuer);
   if (!origin) throw Error("Missing StartupBot account origin");
-  let busy = false, pending;
+  let busy = false, pending, sessionRevision = 0;
   async function request(path, body, idempotencyKey, signal) {
     const timeout = AbortSignal.timeout(path === "/v1/connections/business" ? 60000 : 20000);
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
@@ -63,6 +63,7 @@ export function sharedAccount(issuer, partition) {
     if (!email || (code !== undefined && (!pending || pending.email !== email || pending.code !== code))) return "invalid";
     if (code !== undefined && !!pending.direct !== internal) return "invalid";
     if (busy) return "limited";
+    sessionRevision++;
     busy = true;
     try {
       if (code !== undefined && pending.issued) return await verifySession();
@@ -130,6 +131,7 @@ export function sharedAccount(issuer, partition) {
     const email = cleanEmail(raw);
     if (!email || (code !== undefined && (typeof code !== "string" || !/^\d{8}$/.test(code)))) return "invalid";
     if (busy) return "limited";
+    sessionRevision++;
     busy = true;
     try {
       if (code !== undefined && pending?.otp && pending.email === email) return await verifySession();
@@ -152,6 +154,7 @@ export function sharedAccount(issuer, partition) {
 
   async function signOut() {
     if (busy) throw Error("Account busy");
+    sessionRevision++;
     busy = true;
     try {
       pending = undefined;
@@ -204,8 +207,9 @@ export function sharedAccount(issuer, partition) {
 
   async function localOwner() {
     if (busy || pending) return null;
+    const revision = sessionRevision;
     const key = await readSession(true);
-    return busy || pending || key === false ? null : key ?? "device";
+    return revision !== sessionRevision || busy || pending || key === false ? null : key ?? "device";
   }
 
   const direct = desktopEmailLogin(origin, {

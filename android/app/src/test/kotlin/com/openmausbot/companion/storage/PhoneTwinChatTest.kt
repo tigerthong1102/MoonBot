@@ -186,6 +186,11 @@ class PhoneTwinChatTest {
             for (condition in listOf("in 2025","for 25 users","in EUR")) {
                 assertTrue(hits("Plan C monthly $condition?").isEmpty())
             }
+            val lead="Monthly prices:\nCurrency: USD\nPlan 1 $10\n"
+            save("Split",lead+" ".repeat(1195-lead.length)+"Plan 750\n$759\nPlan 751 $760")
+            assertEquals(listOf("Monthly prices:\nCurrency: USD\nPlan 750\n$759"),hits("Plan 750 monthly in USD?"))
+            assertTrue(hits("Plan 750 yearly in USD?").isEmpty())
+            assertTrue(hits("Plan 75 monthly in USD?").isEmpty())
             val quote="Plan A for Smith and Sons $10 monthly"
             save("Quote",quote)
             assertTrue(hits("Plan A monthly for Smith and Daughters?").isEmpty())

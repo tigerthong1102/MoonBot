@@ -254,8 +254,19 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private fun followingParts(source:Long,part:Long)=db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part>? ORDER BY p.part LIMIT 2",arrayOf(source.toString(),part.toString())).use { c ->
             buildString { while (c.moveToNext()) append(c.getString(0)) }
         }
-    private fun pricePassage(body:String,source:Long,part:Long,wanted:List<String>):String? {
-        if (wanted.isEmpty() || queryTerms(body).none { it in wanted }) return body
+    private fun pricePassage(original:String,source:Long,part:Long,wanted:List<String>,split:String?):String? {
+        var body=original
+        if (split!=null) {
+            val code=split.substringAfter(' ')
+            if (part==0L || !original.startsWith(code,ignoreCase=true)) return null
+            val tail=db.rawQuery("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part=?",arrayOf(source.toString(),(part-1).toString())).use { c ->
+                if (!c.moveToFirst()) return null
+                c.getString(0).lineSequence().last().trimStart()
+            }
+            if (tail.lastOrNull()?.isWhitespace()!=true || tail.any { !it.isLetter() && !it.isWhitespace() } || split !in queryTerms(tail+code)) return null
+            body=tail+original
+        }
+        if (wanted.isEmpty() || queryTerms(body).none { it in wanted }) return if (split==null) original else null
         var heading:String?=null
         val params=arrayOf(source.toString(),part.toString())
         if (part>0) db.rawQuery("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC",params).use { c ->
@@ -270,6 +281,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 break
             }
         }
+        if (split!=null && heading==null) return null
         if (heading==null && lastPriceHeading(body)==null) return body
         val full=body+followingParts(source,part)
         if (part==0L && full==body) return body
@@ -531,12 +543,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val possessive=mutableSetOf<DeviceSource>()
         val recency=mutableMapOf<DeviceSource,Long>()
         val sized=mutableMapOf<DeviceSource,MutableSet<String>>()
-        fun collect(condition: String, value: String? = null, ranked: Boolean = false) {
+        fun collect(condition: String, value: String? = null, ranked: Boolean = false, split:String?=null) {
             val params = listOfNotNull(value).toTypedArray()
             val seen=mutableSetOf<DeviceSource>()
             db.rawQuery(query+condition,arrayOf(scope,if (scope=="ken") "personal" else scope,*params)).use { c ->
                 while (found.size<4 && c.moveToNext()) {
-                    val passage=pricePassage(c.getString(3),c.getLong(5),c.getLong(6),ids) ?: continue
+                    val passage=pricePassage(c.getString(3),c.getLong(5),c.getLong(6),ids,split) ?: continue
                     val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),passage)
                     if (row in found || !seen.add(row) || PhoneTwinSensitive.blocks(row.text)) continue
                     if (ranked) {
@@ -587,6 +599,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             val limit=if (' ' in word && (requestedPeriod!=null || currency.isNotEmpty() || requestedSeats.isNotEmpty())) 32 else 8
             collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT $limit",word,true)
             if (' ' !in word) collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,true)
+        }
+        for (id in ids) {
+            val code=id.substringAfter(' ')
+            collect("device_text MATCH ? AND p.part>0 ORDER BY t.docid DESC LIMIT 8","\"$code\"",true,id)
         }
         if (possessive.isNotEmpty() && scores.keys.any { it.kind=="document" && it !in possessive }) {
             scores.keys.removeAll(possessive)

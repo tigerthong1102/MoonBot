@@ -170,6 +170,12 @@ final class PhoneTwinChatTests: XCTestCase {
         for condition in ["in 2025","for 25 users","in EUR"] {
             XCTAssertTrue(try hits("Plan C monthly \(condition)?").isEmpty)
         }
+        let lead = "Monthly prices:\nCurrency: USD\nPlan 1 $10\n"
+        let legacy = lead + String(repeating:" ",count:1195-lead.utf8.count) + "Plan 750\n$759\nPlan 751 $760"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Split",kind:"document",text:legacy),scope:"twin")
+        XCTAssertEqual(try hits("Plan 750 monthly in USD?"),["Monthly prices:\nCurrency: USD\nPlan 750\n$759"])
+        XCTAssertTrue(try hits("Plan 750 yearly in USD?").isEmpty)
+        XCTAssertTrue(try hits("Plan 75 monthly in USD?").isEmpty)
         let quote = "Plan A for Smith and Sons $10 monthly"
         try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Quote",kind:"document",text:quote),scope:"twin")
         XCTAssertTrue(try hits("Plan A monthly for Smith and Daughters?").isEmpty)

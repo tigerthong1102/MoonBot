@@ -482,8 +482,29 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           }
         }
       }
+      for (const label of labels) {
+        const [prefix,code]=label.split(" ");
+        const fromPrefix=code.length===1;
+        const rows=await recent(parts.index("tokens"),audience+"/"+(fromPrefix ? prefix : code),8);
+        for (const part of rows) {
+          if (part.scope!==audience || part.sheetHeading==="" && !fromPrefix) continue;
+          const index=part.part+(fromPrefix ? 1 : 0);
+          if (!index) continue;
+          const row:Part|undefined=fromPrefix ? await result(parts.get([part.id,index])) : part;
+          if (row?.scope!==audience || !row.text.toLowerCase().startsWith(code)) continue;
+          const prior:Part|undefined=fromPrefix ? part : await result(parts.get([part.id,index-1]));
+          if (prior?.scope!==audience) continue;
+          const tail=prior.text.split(/[\n\r\f]/u).at(-1)?.trimStart();
+          if (!tail || !/^[\p{L}\p{M}]+[ \t]+$/u.test(tail) || !memoryKeywords(tail+code).includes(label) || !await previousHeading(parts,row)) continue;
+          const text=tail+row.text;
+          const terms=memoryKeywords(text).map(word=>audience+"/"+word);
+          if (terms.includes(audience+"/"+label)) add({...row,text,terms},0);
+        }
+      }
       if (labels.length) for (const {row} of scores.values()) {
-        if (row.scope!==audience || !labels.some(label=>row.terms.includes(audience+"/"+label))) continue;
+        if (row.scope!==audience) continue;
+        if (!labels.some(label=>row.terms.includes(audience+"/"+label)) &&
+            !(readOnlyFallback && memoryKeywords(row.text).some(term=>labels.includes(term)))) continue;
         const title=await previousHeading(parts,row);
         if (!title && !lastPriceHeading(row.text)) continue;
         const key=IDBKeyRange.bound([row.id,row.part+1],[row.id,row.part+2]);

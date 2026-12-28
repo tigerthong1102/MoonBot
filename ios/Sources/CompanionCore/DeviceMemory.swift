@@ -375,8 +375,22 @@ extension PhoneTwinChat {
         }
         return full
     }
-    private func pricePassage(_ body:String, source:Int64, part:Int64, wanted:[String]) throws -> String? {
-        guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return body }
+    private func pricePassage(_ original:String, source:Int64, part:Int64, wanted:[String], split:String?) throws -> String? {
+        var body = original
+        if let split {
+            guard part > 0, let code = split.split(separator:" ").last,
+                  original.lowercased().hasPrefix(code) else { return nil }
+            let previous = try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part=?") { q -> String in
+                sqlite3_bind_int64(q,1,source)
+                sqlite3_bind_int64(q,2,part-1)
+                return try step(q) ? text(q,0) ?? "" : ""
+            }
+            let tail = (previous.components(separatedBy:.newlines).last ?? "").drop(while: { $0.isWhitespace })
+            guard tail.last?.isWhitespace == true, tail.allSatisfy({ $0.isLetter || $0.isWhitespace }),
+                  Self.queryTerms(String(tail)+code).contains(split) else { return nil }
+            body = String(tail)+original
+        }
+        guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return split == nil ? original : nil }
         var heading:String?
         if part > 0 {
             try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND instr(t.body,':')>0 ORDER BY p.part DESC") { q in
@@ -400,6 +414,7 @@ extension PhoneTwinChat {
                 }
             }
         }
+        if split != nil && heading == nil { return nil }
         guard heading != nil || Self.lastPriceHeading(body) != nil else { return body }
         let full = body + (try followingParts(source,part))
         guard part>0 || full != body else { return body }
@@ -676,7 +691,7 @@ extension PhoneTwinChat {
         var scores = [DeviceSource:Set<String>]()
         var recency = [DeviceSource:Int64]()
         var sized = [DeviceSource:Set<String>]()
-        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false) throws {
+        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false, split:String? = nil) throws {
             try statement(query+condition) { q in
                 try bind(scope,to:q,at:1)
                 try bind(scope=="ken" ? "personal" : scope,to:q,at:2)
@@ -684,7 +699,7 @@ extension PhoneTwinChat {
                 var seen = Set<DeviceSource>()
                 while found.count<4, try step(q) {
                     let original = text(q,3) ?? ""
-                    guard let passage = try pricePassage(original,source:sqlite3_column_int64(q,5),part:sqlite3_column_int64(q,6),wanted:labels) else { continue }
+                    guard let passage = try pricePassage(original,source:sqlite3_column_int64(q,5),part:sqlite3_column_int64(q,6),wanted:labels,split:split) else { continue }
                     let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:passage)
                     guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
                     if ranked {
@@ -732,6 +747,10 @@ extension PhoneTwinChat {
             if !word.contains(" ") {
                 try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             }
+        }
+        for label in labels {
+            guard let code = label.split(separator:" ").last else { continue }
+            try collect("device_text MATCH ? AND p.part>0 ORDER BY t.docid DESC LIMIT 8","\"\(code)\"",ranked:true,split:label)
         }
         let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) || ($0.count >= 2 && $0.contains("@rate")) }
         let unsegmented = search.range(of:#"[\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]"#,options:.regularExpression) != nil

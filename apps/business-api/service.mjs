@@ -136,7 +136,19 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
       // The customer can edit or cancel while the counter is connecting.
       if(saved.total===plan.total && saved.order===order.id && await authorize() && read(provider)?.id===link.id){
         const verified=await rpc("saleVerify",{...ref,id:saved.id,authority:s.authority,total:order.total,orderRevision:order.revision,orderAt:order.at});
-        current=verified.ok && (await verified.json()).verified===true && read(provider)?.id===link.id;
+        const check=verified.ok && await verified.json();
+        if(check.verified===true && Number.isSafeInteger(check.revision)){
+          // A cancellation can arrive while the verification response is in flight.
+          // The normal path returns only {unchanged:true}, never a second catalog.
+          const status=await rpc("sync",{revision:check.revision});
+          const live=status.ok && await status.json();
+          const latest=live.orders?.find(o=>o.id===order.id);
+          const sameOrder=live.phase==="active" && live.thread===thread && live.authority===s.authority &&
+            live.canManage!==false && latest?.transfer?.state==="claimed" && latest.transfer.provider===provider &&
+            latest.revision===order.revision && latest.at===order.at && latest.total===order.total &&
+            latest.phase==="kitchen" && !latest.hold && !latest.paymentReview && !latest.paid && !latest.settled;
+          current=(live.unchanged===true || sameOrder) && read(provider)?.id===link.id;
+        }
       }
     }
     catch{ /* A revoked link must never reach the provider. */ }

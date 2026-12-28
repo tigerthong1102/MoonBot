@@ -194,8 +194,9 @@ it.each([{hold:"review"},{paymentReview:true},{phase:"cancelled"},{instruction:"
     kv.put=kv.set;
     let posts=0;
     const ctx={kv,key:Buffer.alloc(32,1),authorize:()=>true,command:async b=>{
-      if(b.action==="sync")return Response.json({...shop,orders:[handoffView(o)]});
-      return Response.json(orderTransfer(data,b,11)??{});
+      if(b.action==="sync")return Response.json(b.revision===shop.revision?{unchanged:true}:{...shop,orders:[handoffView(o)]});
+      const result=orderTransfer(data,b,11)??{};
+      return Response.json(b.action==="saleVerify"?{...result,revision:shop.revision}:result);
     },fetcher:async(_url,init)=>{
       if(init.method==="GET")return Response.json({products:[{title:"Cháo",variants:[{id:1,sku:"C",price:20000}]}]});
       posts++;

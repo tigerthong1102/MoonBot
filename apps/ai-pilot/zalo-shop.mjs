@@ -266,7 +266,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         const setup=b.action.startsWith("cashier") || ["posMode","posPrint"].includes(b.action) || b.action==="posStart" || b.action==="checkHandoff" || (b.action==="posStop" && b.proof===undefined);
         if(b.action==="saleVerify"){
           const verified=b.authority===fresh.data.authority && orderTransfer(fresh.data,b,clock())?.verified===true;
-          return {updated:false,data:{verified}};
+          return {updated:false,data:{verified,revision:fresh.revision}};
         }
         const transfer=b.action==="saleClaim" || b.action==="saleReceipt";
         if((setup || b.action==="saleClaim") && (b.revision!==fresh.revision || b.authority!==fresh.data.authority))fail("shop_changed");

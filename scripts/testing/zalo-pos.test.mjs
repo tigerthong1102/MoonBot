@@ -820,7 +820,8 @@ it("lets the signed-in mobile owner opt into a printer, print once and hide it a
   expect(fixture.f.generations).toHaveLength(0);
 });
 
-it.each(["kiotviet","sapo"])("does not send to %s if the buyer changes their mind during transfer",async provider=>{
+it.each(["kiotviet","sapo"].flatMap(provider=>["claim","verify"].map(stage=>[provider,stage])))(
+  "does not send to %s if the buyer changes their mind after %s",async(provider,stage)=>{
   await setup();
   await message("2 cơm gà tự lấy");await message("Chốt DH001-1");
   const s=await sync(),posts=[],kv=new Map();
@@ -828,7 +829,8 @@ it.each(["kiotviet","sapo"])("does not send to %s if the buyer changes their min
   let claimed=false;
   const ctx={kv,key:Buffer.alloc(32,7),fetcher:providerMock(provider,posts),command:async b=>{
     const r=await fixture.call(b);
-    if(b.action==="saleClaim" && r.ok)claimed=true;
+    if(stage==="claim" && b.action==="saleClaim" && r.ok)claimed=true;
+    if(stage==="verify" && b.action==="saleVerify" && r.ok)await message("chot nham, huy don dum minh");
     return r;
   },authorize:async()=>{
     if(claimed){claimed=false;await message("chot nham, huy don dum minh");}

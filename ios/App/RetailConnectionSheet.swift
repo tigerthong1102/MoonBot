@@ -7,6 +7,21 @@ extension RetailConnection.Source {
     }
 }
 
+@MainActor
+func retailTransferReceipt(send: () async throws -> RetailConnection,
+                           recover: () async -> Void) async throws -> (remote: String, changed: Bool) {
+    do {
+        let response = try await send()
+        guard response.result == "submitted" || response.result == "changed",
+              let id = response.remote, id.range(of: #"^[1-9][0-9]{0,18}\z"#, options: .regularExpression) != nil
+        else { throw APIError.badURL }
+        return (id, response.result == "changed")
+    } catch {
+        if !Task.isCancelled { await recover() }
+        throw error
+    }
+}
+
 struct RetailConnectionSheet: View {
     let kind: String
     let title: String
@@ -575,34 +590,31 @@ struct RetailConnectionSheet: View {
         proof = nil
         start {
             uncertain = true
-            let result: RetailConnection
-            do { result = try await send(command) }
-            catch {
-                if command.action == "transfer", !Task.isCancelled, let source, source.thread == command.thread, source.slot == command.slot {
-                    resetSelection()
-                    try? await details(source)
-                }
-                throw error
-            }
             let message: String
             switch command.action {
             case "connect":
+                let result = try await send(command)
                 guard result.store == command.store, result.provider == command.provider, result.id != nil else { throw APIError.badURL }
                 message = tr("Đã kết nối và kiểm tra danh mục.", "Connected and verified the catalog.")
             case "disconnect":
+                let result = try await send(command)
                 guard result.ok == true else { throw APIError.badURL }
                 message = tr("Đã xóa khóa đã lưu.", "Saved credentials removed.")
             case "applyPrices":
+                let result = try await send(command)
                 guard result.ok == true else { throw APIError.badURL }
                 message = tr("Đã cập nhật giá, giữ nguyên tồn kho.", "Updated prices. Stock unchanged.")
             case "transfer":
-                guard let id = result.remote, !id.isEmpty else { throw APIError.badURL }
-                if result.result == "changed" {
+                let receipt = try await retailTransferReceipt(send: { try await send(command) }) {
+                    guard let source, source.thread == command.thread, source.slot == command.slot else { return }
+                    resetSelection()
+                    try? await details(source)
+                }
+                if receipt.changed {
                     message = tr("Đơn Zalo đã thay đổi. Đối chiếu với đơn đã tạo bên nhận · ",
-                                 "The Zalo order changed. Reconcile with the destination order · ") + id
+                                 "The Zalo order changed. Reconcile with the destination order · ") + receipt.remote
                 } else {
-                    guard result.result == "submitted" else { throw APIError.badURL }
-                    message = tr("Đã chuyển đơn · ", "Order submitted · ") + id
+                    message = tr("Đã chuyển đơn · ", "Order submitted · ") + receipt.remote
                 }
             default: throw APIError.badURL
             }

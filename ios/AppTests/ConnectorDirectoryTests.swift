@@ -37,6 +37,36 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertEqual(shops[2].counterLabel(in: sources), "Bếp Nắng")
     }
 
+    @MainActor
+    func testUnconfirmedRetailTransferReadsDetailsOnceWithoutResubmitting() async throws {
+        let replies: [String?] = [
+            #"{"result":"unknown"}"#, #"{"result":"unknown","remote":"42"}"#,
+            #"{"result":"submitted"}"#, #"{"result":"changed","remote":""}"#,
+            #"{"result":"submitted","remote":" "}"#, #"{"remote":"42"}"#, nil
+        ]
+        for reply in replies {
+            var requests: [String] = []
+            do {
+                _ = try await retailTransferReceipt(send: {
+                    requests.append("transfer")
+                    guard let reply else { throw URLError(.timedOut) }
+                    return try JSONDecoder().decode(RetailConnection.self, from: Data(reply.utf8))
+                }, recover: { requests.append("details") })
+                XCTFail("An unconfirmed transfer must stay locked")
+            } catch {
+                XCTAssertEqual(requests, ["transfer", "details"])
+            }
+        }
+        for state in ["submitted", "changed"] {
+            let reply = #"{"result":"\#(state)","remote":"42"}"#
+            let receipt = try await retailTransferReceipt(send: {
+                try JSONDecoder().decode(RetailConnection.self, from: Data(reply.utf8))
+            }, recover: { XCTFail("Confirmed receipt") })
+            XCTAssertEqual(receipt.remote, "42")
+            XCTAssertEqual(receipt.changed, state == "changed")
+        }
+    }
+
     func testConfirmationReadExcludesManualRefreshAndOtherOperations() {
         let operation = UUID()
         XCTAssertTrue(ConnectorAuthorizationPolicy.canRefresh(active: nil, refreshing: false))

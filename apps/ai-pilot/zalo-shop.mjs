@@ -1,7 +1,7 @@
 import {cashier,cashierView} from "../business-api/operator.mjs";
 import {needsReview,orderTransfer,printerStatus,reconcileHandoff,station} from "../business-api/print-jobs.mjs";
 import {stockRows} from "./zalo-inventory.mjs";
-import {updateTicket} from "./zalo-tickets.mjs";
+import {syncOrderTicket,updateTicket} from "./zalo-tickets.mjs";
 import { shopIngress } from "./zalo-shop-ingress.mjs";
 import {termsVersion} from "./zalo-authorization.js";
 import { merchant } from "./zalo-voucher.js";
@@ -468,6 +468,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       return !!row && row.phase==="active" && store.token(row)===token;
     },
     unanswered:row=>store.inbox.attention(row)?.n??0,paid(row,order,amount) {
+    syncOrderTicket(store,row,order,[],clock());
     store.publish(row,"Thu công nợ · "+order.id,"Đã ghi nhận thêm "+amount.toLocaleString("vi-VN")+" ₫.");
     store.save(row);
   },shutdown(){stopped=true;ingress.shutdown();delivery.shutdown();for (const owner of pending.keys()) clear(owner);}};

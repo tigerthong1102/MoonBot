@@ -5,6 +5,14 @@ import {Fault} from "./fault.mjs";
 import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
 export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 
+function catalogPurchase(text,products){
+  const line=text.replace(/(?:, ?| )(?:tu lay|den lay|mang ve|pick[ -]?up)(?:,? please)?[.!]*$/,"");
+  return products.some(p=>{
+    const name=normalizeOrderText(p.name);
+    return line.endsWith(" "+name) && quantity(line.slice(0,-name.length).trim(),p.unit)>0;
+  });
+}
+
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
   if(/(?:^| )(khieu nai|doi tra|hoan tien|huy don|cancel (?:my |the )?order|complaint|refund|return)(?: |$)/.test(value))return "support";
@@ -23,6 +31,7 @@ export function afterSaleFollowUp(raw,products,activeId){
   if(category!=="payment" && category!=="support")return false;
   const refs=text.match(/\bdh\d+\b/g);
   if(!activeId && (category==="support" || refs)){
+    if(category==="support" && catalogPurchase(text,products))return false;
     const purchase=/(?<!\b(?:da|vua|chua|khong|don|not) )\b(?:dat(?! (?:coc|lich|ban|cho)\b)|mua|buy|reorder)\b/.test(text) ||
       /(?:^|[.,;:!?] ?| (?:please|to|and|then|also) )order (?!dh\d+\b)/.test(text);
     return !purchase;
@@ -69,7 +78,8 @@ function asksPrice(raw,text,products,unit){
 export function fullShiftOrder(store,row,customer,raw){
   const text=normalizeOrderText(raw);
   const category=topic(text);
-  if(category==="support"||category==="payment"||category==="booking")return false;
+  if(category==="support")return catalogPurchase(text,row.data.book.shop.products);
+  if(category==="payment"||category==="booking")return false;
   const products=row.data.book.shop.products.map(p=>normalizeOrderText(p.name)).filter(Boolean);
   const named=products.some(name=>text.includes(name));
   if(category==="price"){
@@ -162,8 +172,7 @@ export function syncOrderTicket(store,row,order,notes,now){
   if(!order.sender || order.contactExpired)return;
   const item=store.inbox.find(row,order.sender);
   if(!item)return;
-  const changed=notes.some(n=>n.order===order.id && (n.to==="inbound" || n.to==="customer"));
-  if(changed && store.cancelPending(row,item.id)){
+  if(store.cancelPending(row,item.id)){
     item.state="open";
     item.updated=now;
   }

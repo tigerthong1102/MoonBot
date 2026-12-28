@@ -98,7 +98,45 @@ it.each(["hủy đơn","đổi thành 1"])("withdraws only the affected queued i
   expect(f.generations).toHaveLength(0);
 });
 
+it.each(["refund","collect","payment"])("invalidates only the affected drafts and queued replies on live %s",async action=>{
+  const {hook,event,command,bot,f}=await setup("manual");
+  if(action==="refund"){
+    for(const text of ["2 cơm gà tự lấy, đã chuyển khoản cọc 30.000 đồng","Hủy đơn"])await hook(event("buyer",text));
+    const row=await command("sync");
+    await command("payment",{id:"DH001",orderRevision:row.orders[0].revision,amount:30000,consent:true},row);
+  }else await delivered();
+  const question=action==="refund"?"Mình cần hoàn tiền đơn DH001":"Đã chuyển khoản cho đơn DH001 tự lấy rồi";
+  await hook(event("buyer",question));
+  await hook(event("friend","Xin hỏi còn chỗ để xe không?"));
+  bot.lose=true;
+  await hook(event("blocker","Menu"));
+  bot.lose=false;
+  const row=await command("sync"),target=row.tickets.find(t=>t.messages[0].text===question);
+  const reply={authority:row.authority,consent:true,id:target.id,ticketVersion:target.version,
+    text:action==="refund"?"Cửa hàng chưa hoàn tiền.":"Cửa hàng chưa nhận được tiền."};
+  await command("ticketReply",reply,row);
+  const before=await command("sync"),old=before.tickets.find(t=>t.id===target.id);
+  const other=before.tickets.find(t=>t.id!==target.id),sent=bot.sent.length;
+  expect(old.delivery).toBe("pending");
+  if(action==="collect"){
+    const {accounts:[{book,orders}]}=await command("statement");
+    await command("collect",{book,id:"DH001",amount:10000,version:orders[0].version,consent:true});
+  }else{
+    await command(action,{id:"DH001",orderRevision:before.orders[0].revision,amount:action==="refund"?30000:45000,consent:true},before);
+  }
+  await f.reopen();
+  const after=await command("sync");
+  expect(after.tickets.find(t=>t.id===old.id)).toMatchObject({version:old.version+1,state:"open",delivery:"cancelled",messages:old.messages});
+  expect(after.tickets.find(t=>t.id===other.id)).toEqual(other);
+  await expect(command("ticketReply",{...reply,ticketVersion:old.version},after)).rejects.toThrow("shop_changed");
+  await command("resolve",{id:after.held.id,consent:true,verdict:"received"},after);
+  expect((await command("sync")).queue.pending??0).toBe(0);
+  expect(bot.sent).toHaveLength(sent);
+  expect(f.generations).toHaveLength(0);
+});
+
 it.each([
+  ["Đã chuyển khoản cho đơn DH001 tự lấy rồi","payment"],
   ["Đã CK đơn tự lấy DH001 rồi","payment"],["I already paid for pickup order DH001","payment"],
   ["Đã thanh toán đơn DH001: 1 cơm gà","payment"],["Xin hủy đơn đã đặt DH001","support"],
   ["hoàn tiền đơn DH001","support"],["Đã cọc 20k đơn DH001","payment"],
@@ -146,6 +184,7 @@ it.each([true,"manual"])("keeps payment follow-ups out of sales and permits norm
 
 it.each([
   "Mình đã CK đơn DH001, đặt 2 cơm gà tự lấy",
+  "Mình cần hoàn tiền đơn DH001, đặt 2 cơm gà tự lấy",
   "Xin hoàn tiền đơn DH001, đặt 2 cơm gà tự lấy",
   "I want to return my previous order and buy 2 cơm gà pickup",
   "I paid for DH001, please order 2 cơm gà pickup",
@@ -159,6 +198,15 @@ it.each([
   expect(s.orders.find(o=>o.id==="DH002")).toMatchObject({phase:"review"});
   expect(s.tickets).toHaveLength(0);
   expect((await command("report",{period:"all"})).totals.received).toBe(0);
+  expect(f.generations).toHaveLength(0);
+});
+
+it.each(["1 Return Ticket pickup","1 Return Ticket tự lấy"])("quotes a product named like a support request · %s",async text=>{
+  const {hook,event,command,bot,f}=await setup(true,[{name:"Return Ticket",price:85000,limit:2}]);
+  await hook(event("buyer",text));
+  expect(await command("sync")).toMatchObject({tickets:[],orders:[{phase:"quote",total:85000,pickup:true,
+    items:[{name:"Return Ticket",count:1}]}]});
+  expect(bot.sent[0].text).toContain("DH001-1");
   expect(f.generations).toHaveLength(0);
 });
 

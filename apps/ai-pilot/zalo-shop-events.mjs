@@ -217,6 +217,7 @@ export function shopEvents(store,clock,desk=false) {
         body.amount===o.paid && (body.orderAt===undefined || body.orderAt===o.at) &&
         (body.authority===undefined || body.authority===row.data.authority)) {
       o.refunded=true;o.revision++;store.record(row,o);
+      syncOrderTicket(store,row,o,[],clock());
       store.publish(row,"Chủ cửa hàng · "+o.id,"Đã xác nhận hoàn "+o.paid.toLocaleString("vi-VN")+" ₫.");
       store.save(row);return;
     }

@@ -10,7 +10,7 @@ import { activeLocale, intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { readCachedInventory } from "@/lib/connected-apps-cache";
 import { connectorStatusMemory, ownAppsPossible, preloadConnectedApps, rememberConnectorStatus } from "@/lib/connected-apps";
-import { AUTHORIZATION_LINK_MS, reserveConnectionPage, type PendingAuthorization } from "@/lib/connector-oauth";
+import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { connectorPollEnd, pollConnector } from "@/lib/connector-poll";
 import { connectorConnect } from "@/lib/product-events";
@@ -187,6 +187,7 @@ export function PluginsPanel() {
   const polls = useRef(new Map<string, () => void>());
   const statusGenerations = useRef(new Map<string, number>());
   const latestStatusRequests = useRef(new Map<string, number>());
+  const inventoryRequest = useRef(0);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
   const reconnecting = useRef(new Set<string>());
 
@@ -241,11 +242,16 @@ export function PluginsPanel() {
       .catch(() => ({}));
   }, []);
 
-  const refreshConnectedStatus = useCallback((force = false): Promise<Record<string, ConnectorStatus>> => {
+  const loadConnectionInventory = useCallback((force = false): Promise<Record<string, ConnectorStatus>> => {
+    const request = ++inventoryRequest.current;
+    const hadCachedInventory = connectorStatusMemory() !== null;
+    if (!hadCachedInventory) setInventoryPhase("loading");
+    setError(null);
     const requestGenerations = new Map(statusGenerations.current);
     setRefreshing(true);
     return (linked ? preloadConnectedApps(true, false, true) : preloadConnectedApps(force))
       .then(({ services, authoritative, refused }) => {
+        if (request !== inventoryRequest.current) return {};
         setStale(!authoritative || Boolean(linked && refused));
         if (refused) setError({ key: "connectors.adminOnly" });
         setInventory((current) => mergeCompleteConnectorStatus(
@@ -256,26 +262,17 @@ export function PluginsPanel() {
           authoritative,
         ));
         forgetSettledUrls(services, requestGenerations);
-        return services;
-      })
-      .finally(() => setRefreshing(false));
-  }, [linked]);
-
-  const loadConnectionInventory = useCallback((force = false) => {
-    const hadCachedInventory = connectorStatusMemory() !== null;
-    if (!hadCachedInventory) setInventoryPhase("loading");
-    setError(null);
-    return refreshConnectedStatus(force)
-      .then((services) => {
         setInventoryPhase("ready");
         return services;
       })
       .catch((cause) => {
+        if (request !== inventoryRequest.current) return {};
         if (!hadCachedInventory) setInventoryPhase("error");
         setError(cause instanceof Error ? cause.message : String(cause));
         return {};
-      });
-  }, [refreshConnectedStatus]);
+      })
+      .finally(() => { if (request === inventoryRequest.current) setRefreshing(false); });
+  }, [linked]);
 
   useEffect(() => () => {
     opening.current?.cancel();
@@ -446,13 +443,17 @@ export function PluginsPanel() {
   };
 
   const disconnectAccount = async (slug: string, accountId: string) => {
+    const page = web ? pendingUrls[slug] : undefined;
+    const keepSignIn = page?.before?.accounts?.some(account => account.id === accountId);
     setBusySlug(slug);
     if (web) {
+      inventoryRequest.current++;
+      setRefreshing(false);
       setError(null);
       polls.current.get(slug)?.();
       polls.current.delete(slug);
       statusGenerations.current.set(slug, (statusGenerations.current.get(slug) ?? 0) + 1);
-      setPendingUrls(current => withoutService(current, slug));
+      if (!keepSignIn) setPendingUrls(current => withoutService(current, slug));
       setInventoryPhase("loading");
       rememberConnectorStatus(withoutService(inventory, slug), false);
       setInventory(current => withoutService(current, slug));
@@ -462,6 +463,9 @@ export function PluginsPanel() {
       const updated = (await refreshStatus([slug]))[slug];
       if (web) {
         if (!Array.isArray(updated?.accounts) || updated.accounts.some(a => a.id === accountId)) throw Error("Removal unconfirmed");
+        if (dialogRef.current && keepSignIn && page && reusableConnectionUrl(page) && !connectorPollEnd(page.before, updated, 0)) {
+          startPolling(slug, page.before, false);
+        }
         setInventoryPhase("ready");
       }
     } catch (cause) {

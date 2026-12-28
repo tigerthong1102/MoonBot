@@ -32,6 +32,9 @@ vi.mock("@/state/store", () => ({
     }
     if (path === "/api/connectors?services=googlesheets") {
       if (fixture.readback === "offline") throw Error("Offline");
+      if (fixture.readback === "pending") return {services:{googlesheets:{
+        connected:false, pending:true, accounts:[{id:"home",status:"PENDING"}]
+      }}};
       const accounts = fixture.readback === "empty" ? [] :
         fixture.readback === "other" ? [{id:"home",status:"ACTIVE"}] :
           [{id:"work",status:"ACTIVE"}, ...(fixture.readback === "both" ? [{id:"home",status:"ACTIVE"}] : [])];
@@ -42,11 +45,11 @@ vi.mock("@/state/store", () => ({
   useStore: () => ({state:fixture.state, dispatch:fixture.dispatch})
 }));
 vi.mock("@/lib/connected-apps", () => ({
-  preloadConnectedApps: async () => ({authoritative:!fixture.stale,services:{
+  preloadConnectedApps: vi.fn(async () => ({authoritative:!fixture.stale,services:{
     googlesheets:fixture.accountStatus ? {connected:false,pending:fixture.accountStatus==="PENDING",accounts:[{id:"ca_unlabelled",status:fixture.accountStatus}]} : fixture.connected ? {connected:true,pending:fixture.pending,accounts:[{id:"work",status:"ACTIVE"},...(fixture.multiple?[{id:"home",status:"ACTIVE"}]:[])]} : {connected:false,pending:fixture.pending},
     gmail:{connected:true,accounts:[{id:"other-app",status:"ACTIVE"}]}
-  }}),
-  connectorStatusMemory:()=>null,rememberConnectorStatus:()=>{},ownAppsPossible:()=>false
+  }})),
+  connectorStatusMemory:vi.fn(()=>null),rememberConnectorStatus:()=>{},ownAppsPossible:()=>false
 }));
 vi.mock("@/lib/connector-oauth", async load => ({
   ...await load<object>(),
@@ -59,6 +62,7 @@ vi.mock("./McpServersPanel",()=>({McpServersPanel:()=>null}));
 
 vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP","1");
 const {api}=await import("@/state/store");
+const {connectorStatusMemory,preloadConnectedApps}=await import("@/lib/connected-apps");
 const {PluginsPanel}=await import("./PluginsPanel");
 
 const draftId="bot:ken:"+newChatThreadId("ken");
@@ -209,11 +213,17 @@ it("distinguishes an unnamed account from an alias matching its generated label 
   expect(reversed.map(account => linkedAccountName(account, reversed))).toEqual(["Account 2 · Account 1", "Account 1"]);
 });
 
-it.each(["empty", "active"])("keeps the phone authorization link while the inventory is still %s", async before => {
+async function disconnectFirstAccount(tile: HTMLElement) {
+  await act(async () => [...tile.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
+  const dialog = document.body.querySelector('[role="alertdialog"]')!;
+  await act(async () => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
+}
+
+it.each(["empty", "active", "removing"])("keeps the phone authorization link while the inventory is still %s", async before => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
   fixture.configured = true;
-  fixture.connected = before === "active";
+  fixture.connected = before !== "empty";
   fixture.pending = fixture.stale = fixture.multiple = false;
   fixture.state.bots[0].id = "ken";
   fixture.state.bots[0].composio = true;
@@ -238,7 +248,19 @@ it.each(["empty", "active"])("keeps the phone authorization link while the inven
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("blocked the connection page");
     await act(async () => tile.querySelector("button")!.click());
     expect(vi.mocked(api).mock.calls.filter(([url]) => url.endsWith("/authorize"))).toHaveLength(1);
-    if (before === "active") {
+    if (before === "removing") {
+      fixture.readback = "pending";
+      await disconnectFirstAccount(tile);
+      expect(api).toHaveBeenCalledWith("/api/connectors/googlesheets/accounts/work", {method:"DELETE"});
+      expect(host.querySelector("[data-app-tile] button")?.textContent).toBe("Continue");
+      expect(host.querySelector<HTMLAnchorElement>("[data-app-tile] a")?.href).toBe("https://connect.composio.dev/fixture");
+      expect(host.querySelector("[data-linked-chat]")).toBeNull();
+      fixture.readback = "other";
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(host.querySelector("[data-linked-chat]")).toBeTruthy();
+      expect(host.querySelector("[data-app-tile] a")).toBeNull();
+      expect(vi.mocked(api).mock.calls.filter(([url]) => url.endsWith("/authorize"))).toHaveLength(1);
+    } else if (before === "active") {
       fixture.readback = "both";
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       expect(host.querySelector("[data-linked-chat]")).toBeNull();
@@ -248,11 +270,47 @@ it.each(["empty", "active"])("keeps the phone authorization link while the inven
       await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
       expect(tile.querySelector("button")?.textContent).toBe("Connect");
     }
-    expect(tile.querySelector("a")).toBeNull();
+    expect(host.querySelector("[data-app-tile] a")).toBeNull();
     expect(host.querySelector('[role="alert"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     vi.useRealTimers();
+  }
+});
+
+it("keeps removal retry visible when an older cached inventory refresh finishes last", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Offline"); }));
+  fixture.configured = fixture.connected = true;
+  fixture.multiple = fixture.pending = fixture.stale = false;
+  fixture.readback = "unknown";
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(createElement(PluginsPanel)));
+    const cached = {authoritative:true, services:{googlesheets:{connected:true, accounts:[{id:"work",status:"ACTIVE"}]}}};
+    vi.mocked(connectorStatusMemory).mockReturnValue(cached);
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    vi.mocked(preloadConnectedApps).mockImplementationOnce(async () => { await gate; return cached; });
+    const refresh = host.querySelector<HTMLButtonElement>('button[aria-label="Refresh connection status"]')!;
+    await act(async () => refresh.click());
+    expect(refresh.disabled).toBe(true);
+    await disconnectFirstAccount(host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!);
+    expect(host.querySelector('[role="alert"] button')?.textContent).toBe("Retry");
+    await act(async () => finish());
+    expect(host.querySelector("[data-app-tile]")).toBeNull();
+    expect(host.querySelector("[data-linked-chat]")).toBeNull();
+    const retry = host.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+    expect(retry.textContent).toBe("Retry");
+    expect(retry.disabled).toBe(false);
+    fixture.connected = false;
+    await act(async () => retry.click());
+    expect(host.querySelector("[data-app-tile] button")?.textContent).toBe("Connect");
+    expect(vi.mocked(api).mock.calls.filter(([url]) => url.includes("/accounts/"))).toHaveLength(1);
+  } finally {
+    vi.mocked(connectorStatusMemory).mockReset();
+    await act(async () => root.unmount());
   }
 });
 
@@ -270,9 +328,7 @@ it.each(["offline", "active", "unknown", "empty", "other"])("requires a confirme
   try {
     await act(async () => root.render(createElement(PluginsPanel)));
     const tile = host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!;
-    await act(async () => [...tile.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
-    const dialog = document.body.querySelector('[role="alertdialog"]')!;
-    await act(async () => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Disconnect")!.click());
+    await disconnectFirstAccount(tile);
     expect(vi.mocked(api).mock.calls.slice(1)).toEqual([
       ["/api/connectors/googlesheets/accounts/work",{method:"DELETE"}],
       ...(readback === "unknown" ? [] : [["/api/connectors?services=googlesheets"]]),

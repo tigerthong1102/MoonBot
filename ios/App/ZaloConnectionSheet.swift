@@ -138,7 +138,7 @@ struct ZaloConnectionSheet: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(4)
-        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 13))
+        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         .listRowBackground(Color.clear)
         .accessibilityElement(children: .contain)
@@ -149,13 +149,18 @@ struct ZaloConnectionSheet: View {
         let selected = oa == isOA
         return Button { oa = isOA } label: {
             Text(verbatim: title)
-                .font(.body.weight(selected ? .semibold : .regular))
+                .font(.callout.weight(selected ? .semibold : .regular))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CompanionSpacing.small)
                 .padding(.vertical, CompanionSpacing.tight)
                 .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
-                .background(selected ? Color(uiColor: .systemBackground) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .background(selected ? Color(uiColor: .systemBackground) : Color.clear, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .strokeBorder(Color.primary.opacity(selected ? 0.48 : 0.25), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

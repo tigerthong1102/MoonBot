@@ -20,7 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -120,29 +120,26 @@ internal fun ZaloDashboard(
         Text(shop.name ?: "Zalo", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         IconButton(onClick = { scope.launch { load() } }, enabled = !busy) { Icon(Icons.Filled.Refresh, tr("Làm mới", "Refresh")) }
     }
-    val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
     val view = data
     val write = view?.active == true && shop.phase == "active" && !busy && warning == null
     LazyColumn(Modifier.fillMaxWidth().imePadding(), state = list, contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            tabs.indices.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { i ->
-                        val current = section == i
-                        FilledTonalButton(
-                            onClick = { section = i; query = "" },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = current },
-                            colors = if (current) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                            shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(8.dp),
-                        ) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                tabs.indices.forEach { i ->
+                    val current = section == i
+                    FilledTonalButton(
+                        onClick = { section = i; query = "" },
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).semantics { selected = current },
+                        colors = if (current) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                        shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp),
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Icon(painterResource(icons[i]), null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(tabs[i], style = MaterialTheme.typography.bodyLarge)
+                            Text(tabs[i], style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
             }
         }
         warning?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }

@@ -63,7 +63,6 @@ export function holdLateOrder(b:OrderBook,o:Order,text:string) {
   note(b,o,"inbound",text);
   hold(b,o,"Tin đến muộn hoặc trùng thời điểm. Kiểm tra nội dung mới và báo cho người đang xử lý trước khi tiếp tục.");
 }
-// Remove an explicit polite “ạ” before accent folding, never from a confirmation code.
 const withoutCourtesy=(text:string)=>text.normalize("NFC").replace(/\s+ạ(?=\s|[.!?,;]|$)/giu,"");
 function parse(text: string, products: Product[], pending?: Item, pickupReply=false, allowBare=false) {
   const raw = spokenRequest(withoutCourtesy(text).trim().replace(/\s+/g," "));
@@ -110,7 +109,6 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
       if (n && loose) conflict=true;
       if (n) {
         loose=n;
-        // Recheck an explicit unit once we know the product. Two bags are not two kilos.
         const unit=/(suat|phan|hop|ly|cai|chai|goi)\b/.exec(rest)?.[1];
         if(unit)measure=n+" "+unit;
       }
@@ -135,7 +133,6 @@ function addressNeedsReview(address:string) {
   if(!address)return false;
   const normalized=normalizeOrderText(address);
   if(/\s\d+(?:[.,]\d+)?\s*(?:tra|ca phe|cf|com|banh|pho|bun|xoi|nuoc|suat|phan|ly|coc|hop|goi|chai|ga|suon|kg|tui)\b/.test(normalized))return true;
-  // Do not forward dietary restrictions or a shorthand cancellation as a street name.
   if(/\b(?:kieng|ko|khg|khong|hong lay|k (?:lay|cho|co|an|dung|can|giao|mua)|(?:k|tru|tranh) (?:dau|lac|hanh|ot|toi|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot))\b/.test(normalized))return true;
   if(/(?:^|[\s,;])(?:bỏ|bớt|ít|nhớ|giúp|giùm|đừng|để riêng|tách|miễn|dị ứng|làm|đóng gói|bọc|nấu|rán|hâm|gói riêng|chiên|nướng|để sốt|để nước)(?=\s|$)/iu.test(address) ||
     /\b(?:di ung|de rieng|tach rieng|dung cho|lam (?:chin|ky|gion|tai|nong|nhat|cay|it|nhieu)|chin ky|nau ky|dong goi|boc ky|giu nong|it cay|nhieu ot|nho bo|xin bo|giup (?:em|minh|toi)|khong (?:lay|cho|bo))\b/.test(normalized) ||

@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.ZaloConnection
@@ -194,7 +196,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                                             issue = null
                                         }
                                     },
-                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge) },
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.52f else 0.3f)),
+                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge, fontSize = 15.sp) },
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("zalo-method-$i"),
                                 )
                             }

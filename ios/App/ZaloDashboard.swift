@@ -31,18 +31,25 @@ struct ZaloDashboard: View {
     private var symbols: [String] { ["doc.text", "bubble.left.and.bubble.right", "shippingbox", "book.closed"] }
 
     private var sections: some View {
-        LazyVGrid(columns: [GridItem](repeating: GridItem(.flexible(), spacing: 8), count: size.isAccessibilitySize ? 1 : 2), spacing: 8) {
+        HStack(spacing: CompanionSpacing.tight) {
             ForEach(tabs.indices, id: \.self) { index in
                 let current = index == section
                 Button {
                     section = index
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: symbols[index]).imageScale(.small).accessibilityHidden(true)
-                        Text(verbatim: tabs[index]).fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 3) {
+                        Image(systemName: symbols[index])
+                            .font(.system(size: 18)).frame(height: 21).accessibilityHidden(true)
+                        Text(verbatim: tabs[index])
+                            .font(.subheadline.weight(current ? .semibold : .regular))
+                            .lineLimit(size.isAccessibilitySize ? nil : 1)
+                            .minimumScaleFactor(0.75)
+                            .padding(.horizontal, 5)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(CompanionType.content.weight(current ? .semibold : .regular))
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, minHeight: 52, maxHeight: .infinity)
                     .foregroundStyle(current ? Color(uiColor: .systemBackground) : Color.primary)
                     .background(current ? Color.primary : Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                 }
@@ -50,7 +57,10 @@ struct ZaloDashboard: View {
                 .accessibilityAddTraits(current ? .isSelected : [])
                 .accessibilityIdentifier("zalo-section-\(index)")
             }
-        }.padding(.vertical, 5)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 5)
+        .listRowInsets(EdgeInsets(top: 4, leading: 9, bottom: 0, trailing: 9))
     }
 
     private func displayUnit(_ raw: String, count: Double = 1) -> String {

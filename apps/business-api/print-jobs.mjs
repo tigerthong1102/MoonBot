@@ -54,7 +54,6 @@ export function station(data,cmd,now,thread){
     const skipped=[];
     if(!cmd.automatic){
       for(const o of data.book.orders){
-        // Preserve explicit requests, unclassified legacy jobs and in-flight prints.
         if(o.pos?.station===p.id && o.pos.automatic===true && o.pos.state==="queued"){
           o.pos.state="skipped";
           skipped.push(o);

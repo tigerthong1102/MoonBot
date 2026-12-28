@@ -145,12 +145,9 @@ export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:bo
   return {hit,count:counts[0],instruction:instruction==="da"?"Ít đá":instruction==="duong"?"Ít đường":undefined};
 }
 
-// A number followed by words can be a house number or another order line.
-// A street that overlaps a menu item can still be supplied explicitly with “giao”.
 export function possibleItem(text:string,products:Product[]){
   const first=/^\d+ ([a-z]+) /.exec(text)?.[1];
   if(!first)return false;
-  // A customer may add a common item even if it is missing from today's menu.
   if(/^\d+ (?:banh|nuoc|bun|chao|com|xoi|mi|hu tieu|pho (?:ga|bo|tai)|pizza|ga|suon|tra|sinh to|cf|ca phe|cafe|bac xiu|bia|sua|do an|do uong)\b/.test(text))return true;
   const menu=products.map(p=>({p,key:normalizeOrderText(p.name)}));
   if(chatLine(text,menu,false,true))return true;

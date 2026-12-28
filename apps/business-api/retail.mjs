@@ -27,8 +27,7 @@ async function json(fetcher,deadline,url,headers,body){
   }
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
-// Some receipts only contain the new order ID and totals. If details are
-// supplied, require the same multiset of products, quantities and unit prices.
+// Some receipts only contain the new order ID and totals.
 function verifyDetails(retail,order,lines){
   const key=retail?"orderDetails":"line_items";
   if(!Object.hasOwn(order,key))return;

@@ -647,6 +647,16 @@
     <string name="settings_always_on">Açık</string>
     <string name="usage_plan_draft">Paket kotasını kullanarak yanıt taslağı oluştur</string>
     <string name="usage_detail_tokens">Toplam token</string>
+    <string name="quota_day">Günlük token</string>
+    <string name="quota_window_monthly">Aylık</string>
+    <string name="quota_month">Aylık token</string>
+    <string name="quota_unattended">Sınıra ulaşıldığında yalnızca gözetimsiz işler durur.</string>
+    <string name="quota_everything">Sınıra ulaşıldığında mesajlarınız dahil tüm işler durur.</string>
+    <string name="quota_title">Kullanım ve sınırlar</string>
+    <string name="quota_left">Kalan</string>
+    <string name="quota_all_today">Bugün tüm botlar (UTC)</string>
+    <string name="quota_daily_api">Bugünkü StartupBot API harcama sınırı (UTC)</string>
+    <string name="quota_paused">Duraklatıldı</string>
     <string name="usage_detail_input">Girdi</string>
     <string name="usage_detail_output">Çıktı</string>
     <string name="usage_detail_models">Modele göre</string>

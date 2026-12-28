@@ -1921,6 +1921,37 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun deniedReviewClearsTheShelfWithoutSigningOutOrDiscardingRecoverableEdits() {
+        val saves = AtomicInteger()
+        answerAction = { request ->
+            if (request.path != "/api/workspace-review") MockResponse().setResponseCode(404)
+            else MockResponse().setResponseCode(if (saves.incrementAndGet() == 1) 409 else 403)
+        }
+        mount { ReviewShelf(scene.session, scene.session.state.value) { error("Unexpected navigation") } }
+        val shelf = compose.onNodeWithText("Pinned · Notes")
+        shelf.performClick()
+        awaitUsage("Review fixture")
+        val editor = compose.onNode(hasSetTextAction())
+        editor.performScrollTo().performTextReplacement("Private draft")
+        val save = compose.onNodeWithText("Save")
+        save.performScrollTo().performClick()
+        awaitUsage("Failed")
+        editor.assertTextContains("Private draft")
+        compose.onNodeWithText("Cancel").assertIsEnabled()
+        compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Failed").fetchSemanticsNodes().isEmpty() }
+        save.performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Review fixture").assertDoesNotExist()
+        assertEquals(2, saves.get())
+        assertEquals(Session.Status.Live, scene.session.status.value)
+        shelf.performClick()
+        awaitUsage("Review fixture")
+        compose.onNodeWithText("Private draft").assertDoesNotExist()
+        save.performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
     fun `quick switch loads workspace pins only on demand and opens the current bot`() {
         val navigator = CompanionNavigator()
         mount { RosterScreen(navigator) }

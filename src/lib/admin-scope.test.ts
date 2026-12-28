@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => vi.fn());
-vi.mock("@/state/store", async (importOriginal) => ({ ...await importOriginal<typeof import("@/state/store")>(), api }));
+// Keep these request-count tests isolated from renderer startup on every resetModules().
+vi.mock("@/state/store", () => ({ api }));
 
 const refusal = () => Object.assign(new Error("forbidden: this session lacks the admin scope"), { status: 403 });
 
@@ -29,7 +30,7 @@ it("keeps asking after any other failure", async () => {
 
 it("asks for the connected apps once, and answers a refused session's later reads from that", async () => {
   api.mockRejectedValue(refusal());
-  const { preloadConnectedApps } = await import("@/components/PluginsPanel");
+  const { preloadConnectedApps } = await import("./connected-apps");
   expect(await preloadConnectedApps()).toEqual({ services: {}, authoritative: true, refused: true });
   expect(await preloadConnectedApps(true)).toEqual({ services: {}, authoritative: true, refused: true });
   expect(api).toHaveBeenCalledTimes(1);

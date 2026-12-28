@@ -393,6 +393,8 @@ admission. A match alone must never authorize dispatch or a retry. Keep uncertai
 
 `GET /api/account-usage` dùng phiên bearer của ứng dụng và trả `account` để đối chiếu trước khi hiển thị. Các số tiền tính theo micro-USD. `available` là số dư ví có thể dùng. Hai trường BYOK chỉ tính OpenRouter cá nhân trên toàn tài khoản, theo ngày UTC bắt đầu lượt. `byokTodayUTC` gồm phí đã ghi nhận và dự phòng còn chờ của hôm nay. `byokPendingBeforeTodayUTC` là tổng dự phòng còn chờ từ các ngày trước và vẫn tính vào hạn mức. Khi máy chủ cũ thiếu trường này, ứng dụng cần hiển thị trạng thái chưa có thông tin. Việc đọc số liệu không khởi chạy đối soát.
 
+Với `X-StartupBot-Usage: quota-v1`, ứng dụng nhận hạn mức API cá nhân theo từng nhà cung cấp có phát sinh sử dụng hoặc giữ chỗ. Máy chủ xác minh tài khoản và đặt `private, no-store`. Trường `available` trong mỗi dòng là phần trần chi tiêu ngày UTC của StartupBot còn lại sau khi trừ chi phí đã quyết toán và mọi khoản giữ chỗ chưa giải quyết, kể cả từ ngày trước. Khi sang ngày mới, app phải đọc lại dữ liệu. Token đầu vào và đầu ra chỉ tính các lượt đã quyết toán trong ngày có số đo. Giá trị thiếu được giữ là `null`. Vòng này độc lập với ví, gói Cloud và số dư tại nhà cung cấp.
+
 #### Trực vận hành khi còn dự phòng BYOK sau sự cố
 
 Chỉ người vận hành được ủy quyền đọc bản sao nhất quán của đúng gateway. Dùng SQLite Backup API, bảo vệ bản sao như sổ gốc và giới hạn thời gian lưu. Từ thư mục này, chạy SQLite 3.42 trở lên trên snapshot đã nâng cấp schema.
@@ -497,6 +499,12 @@ implemented. Verify each identity binding separately before any external action.
   installation authority. Retry its 202 response and honor shared-user retention.
 * Revoke issuer sessions and installation access and verify endpoint, tunnel
   and DNS cleanup independently. Review devices, local transcripts and caches.
+* The `web-pins-and-notes` review covers the account workspace in the web
+  service. Verify the issuer subject, revoke its sessions and reconcile the
+  account's `workspace-review/v1` record with the external reviewer. Confirm
+  removal and check that stale writes cannot restore it. A mobile receipt
+  alone does not verify that removal. Never infer ownership from an email or
+  erase a paired desktop's personal files.
 * Inbox has separate identity and storage. Never join by email or cascade a room
   owner deletion through other members' posts. Review memberships, saved copies,
   files and continuing shared rights.

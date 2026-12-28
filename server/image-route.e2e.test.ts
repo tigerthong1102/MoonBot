@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { readUsage } from "./usage-ledger.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -79,10 +80,15 @@ it("routes an image turn to the image model, and text turns to the main model", 
   await waitForText(bot.threadId, "vision replied");
   expect(JSON.stringify(dump(imageDump)?.prompt)).toContain("image/png");
   expect(dump(mainDump)).toBeNull();
+  const billedInstances = () => readUsage(join(home, ".openmausbot"), {
+    from: new Date(Date.now() - 5 * 60_000), to: new Date(Date.now() + 1),
+  }).filter(row => row.threadId === bot.threadId).map(row => row.instanceId);
+  await expect.poll(billedInstances, { timeout: 20_000 }).toEqual(["vision"]);
 
   expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Say hello" })).status).toBe(202);
   await waitForText(bot.threadId, "main replied");
   expect(JSON.stringify(dump(mainDump)?.prompt)).toContain("Say hello");
+  await expect.poll(billedInstances, { timeout: 20_000 }).toEqual(["vision", "main"]);
 }, 90_000);
 
 it("sends images back to the main model once the route is cleared", async () => {

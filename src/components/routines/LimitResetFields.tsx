@@ -1,6 +1,6 @@
 import type { LimitResetRepeat } from "../../../shared/limit-reset";
 import { t } from "@/lib/i18n";
-import { engineName, resetTime, timesEngineReset, useEngineLimits } from "@/lib/limit-resets";
+import { automationResetAt, engineName, resetTime, timesEngineReset, useEngineLimits } from "@/lib/limit-resets";
 import { Select } from "../Select";
 
 export interface LimitResetChoice { engine: string; repeat: LimitResetRepeat }
@@ -10,7 +10,7 @@ export function LimitResetFields({ value, botEngine, onChange }: { value: LimitR
   const limits = useEngineLimits().filter(timesEngineReset);
   const engine = value.engine || botEngine || limits[0]?.engine || "";
   const choices = [...new Set([...(botEngine ? [botEngine] : []), ...limits.map((limit) => limit.engine), ...(engine ? [engine] : [])])];
-  const reset = limits.find((limit) => limit.engine === engine)?.resetsAt ?? null;
+  const reset = automationResetAt(limits.find((limit) => limit.engine === engine));
   return (
     <div className="space-y-2 text-[13px] text-ink" data-testid="limit-reset-fields">
       <div className="flex flex-wrap items-center gap-2">

@@ -130,10 +130,14 @@ export class Workspace extends DurableObject {
           undefined,undefined,false,(result,headers)=>record(capture(id,model,result,headers)));
       },workspace.reports);
     }
-    if(req.method==="GET" && url.pathname==="/api/web/meter"){
+    if(req.method==="GET" && ["/api/web/meter","/api/web/balance"].includes(url.pathname)){
       const id=url.searchParams.get("provider");
       if(!keys.has(id))return fail(404,"Connect this provider first");
-      return json((await meter(id))());
+      const stats=(await meter(id))();
+      // Bind both readings to the same opaque ID. Never send a key or its digest to the client.
+      if(url.pathname==="/api/web/balance")
+        return json({ledger:stats.id,amounts:await remaining({id,key:keys.get(id)})});
+      return json(stats);
     }
     if (req.method === "GET") {
       const response = desktop(url.pathname, owner, user, selection, workspace.prefs());
@@ -208,11 +212,6 @@ async function route(request,env,ctx) {
   if (path === "/api/brand" && request.method==="GET") return desktop(path);
   if (path.startsWith("/api/") || path === "/.well-known/openmausbot/environment") {
     return authorize(request,env,async ({owner,user,sessionId,appsId,connection,connections,expires})=>{
-      if (path==="/api/web/balance" && request.method==="GET") {
-        const active=connections.find(c=>c.id===url.searchParams.get("provider"));
-        if(!active)return fail(404,"Connect this provider first");
-        return json({amounts:await remaining(active)});
-      }
       if (path==="/api/web/transcribe" || path==="/api/web/live")
         return webVoice(request,connections,path==="/api/web/live");
       if (path==="/api/web/media" && request.method==="POST") return media(await readBody(request,20000),connections);
@@ -275,7 +274,7 @@ async function route(request,env,ctx) {
             ids.map((id,i)=>[id,choices.filter(p=>p.instanceId===id && catalogs[i].ids.includes(p.model)).map(p=>p.model)]))));
         }
       }
-      if (path==="/api/web/meter" && request.method==="GET") {
+      if (request.method==="GET" && ["/api/web/meter","/api/web/balance"].includes(path)) {
         const active=connections.find(c=>c.id===url.searchParams.get("provider"));
         if(!active)return fail(404,"Connect this provider first");
         headers.set("x-model-keys",JSON.stringify([[active.id,active.key]]));

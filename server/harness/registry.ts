@@ -458,6 +458,14 @@ export class ProviderRegistry {
     return reading && reading.generation === this.snapshotGeneration ? { state: reading.state, checkedAt: reading.at } : null;
   }
 
+  // A general status rescan invalidates diagnostics, but must not erase a
+  // subscription hold for another instance. Only account or instance changes
+  // move this cutoff (see the snapshot comparison below).
+  planUsageSince(instanceId: InstanceId): number | undefined {
+    const instance = this.byId.get(instanceId)?.live;
+    return instance && this.diagnosticUsageSince.get(instance);
+  }
+
   // Reports from a previous sign-in cannot authorize access to plan data.
   cachedDiagnosticUsageAuthority(instanceId: InstanceId): { driverKind: string; notBefore: number } | null {
     const instance = this.byId.get(instanceId)?.live;

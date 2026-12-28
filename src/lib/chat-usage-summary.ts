@@ -6,7 +6,9 @@ import { contextDetail, contextShare, costCaption, formatUsd, hasFiniteCost, las
 export function usageSummary(bot: Bot, instances: AppState["instances"]): { short: string; detail: string } | null {
   const task = bot.tasks?.find((t) => t.threadId === bot.threadId);
   const usage = task?.usage;
-  if (!usage || !usageChip(usage)) return null;
+  if (!usage) return null;
+  const short = usageChip(usage);
+  if (!short) return null;
   const billing = instances.find((i) => i.instanceId === bot.modelSelection.instanceId)?.snapshot.billing;
   const share = contextShare(usage);
   const detail = [
@@ -20,5 +22,5 @@ export function usageSummary(bot: Bot, instances: AppState["instances"]): { shor
   ]
     .filter(Boolean)
     .join("\n");
-  return { short: usageChip(usage), detail };
+  return { short, detail };
 }

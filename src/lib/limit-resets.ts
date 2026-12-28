@@ -4,17 +4,23 @@
 import { useEffect, useState } from "react";
 
 import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName } from "../../shared/limit-reset";
+import { planCoversModel } from "../../shared/plan-model";
 import { intlLocale, t } from "@/lib/i18n";
+import { quotaExpiry, quotaUsedText } from "@/lib/quota-display";
+import { useStoreSelector } from "@/state/store-select";
 import type { Routine } from "@/lib/routines";
 import { unlessRefused } from "@/lib/admin-scope";
-import { api } from "@/state/store";
+import { api, type ModelSelection } from "@/state/store";
 
 export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, isLimitResetSchedule, type EngineLimit, type LimitResetSchedule } from "../../shared/limit-reset";
 
 const POLL_MS = 60_000;
 const names = new Map<string, string>();
 let report: EngineLimitsReport | null = null;
+let accountScope: string | undefined;
 let loading: Promise<void> | null = null;
+let generation = 0;
+let readFailed = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 let onVisibilityChange: (() => void) | null = null;
 const listeners = new Set<(next: EngineLimitsReport) => void>();
@@ -26,38 +32,77 @@ export function engineName(engine: string): string {
 
 /** A server that predates limit resets answers without engines: that reads as none. */
 export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined): void {
+  generation++;
+  readFailed = false;
   report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines.filter(limit => limit.driver !== "claude") : [] };
   for (const limit of report.engines) names.set(limit.engine, limit.name);
   for (const listener of listeners) listener(report);
 }
 
-function readLimits(request: () => Promise<EngineLimitsReport>): Promise<void> {
-  return unlessRefused("/api/limit-resets", request, null)
-    .then((next) => { if (next) rememberLimits(next); }, () => undefined);
-}
-
-/** A person's refresh always asks again; a background read joins the one already on its way. */
+/** A manual refresh supersedes older reads. Background readers share the newest request. */
 export function loadLimits(refresh = false): Promise<void> {
-  if (refresh) return readLimits(() => api<EngineLimitsReport>("/api/limit-resets?refresh=1"));
-  loading ??= readLimits(() => api<EngineLimitsReport>("/api/limit-resets", { background: true })).finally(() => { loading = null; });
-  return loading;
+  if (loading && !refresh) return loading;
+  const ticket = ++generation;
+  const request = refresh
+    ? () => api<EngineLimitsReport>("/api/limit-resets?refresh=1")
+    : () => api<EngineLimitsReport>("/api/limit-resets", { background: true });
+  const pending = unlessRefused("/api/limit-resets", request, null)
+    .then(next => {
+      if (ticket === generation) rememberLimits(next);
+    }, (error: { status?: number } | null) => {
+      if (ticket !== generation) return;
+      if (error?.status === 401 || error?.status === 403) rememberLimits(null);
+      else {
+        // Keep the last report available to history views, but never present it as a live balance.
+        readFailed = true;
+        if (report) for (const listener of listeners) listener(report);
+      }
+    }).finally(() => {
+      if (loading === pending) loading = null;
+    });
+  loading = pending;
+  return pending;
 }
 
 /** "Try again now": the server ends the engine's limit hold, so the next turn goes to it; a refusal holds it again. */
 export async function releaseLimit(engine: string): Promise<void> {
-  rememberLimits(await api<EngineLimitsReport>("/api/limit-resets/release", { method: "POST", body: JSON.stringify({ engine }) }));
+  const ticket = ++generation;
+  loading = null;
+  const next = await api<EngineLimitsReport>("/api/limit-resets/release", { method: "POST", body: JSON.stringify({ engine }) });
+  if (ticket === generation) rememberLimits(next);
 }
 
 /** When the server last read the engines' usage; 0 before any read. */
 export const limitsCheckedAt = () => report?.checkedAt ?? 0;
 
-/** Every engine's limit, kept fresh while something on screen shows it. */
-export function useEngineLimits(): EngineLimit[] {
-  const [engines, setEngines] = useState<EngineLimit[]>(() => report?.engines ?? []);
+/** History may retain a failed poll. Current indicators require a valid reading,
+ * and the sidebar waits for a fresh response on every mount. */
+export function useEngineLimits(mode: "history" | "current" | "fresh" = "history"): EngineLimit[] {
+  const instances = useStoreSelector(state => state.instances);
+  const connected = useStoreSelector(state => state.connected);
+  const scope = JSON.stringify([connected, instances?.map(({ instanceId, snapshot }) => {
+    const account = snapshot?.account;
+    return [instanceId, snapshot?.authenticated, snapshot?.chatgptPlan, account?.email,
+      account?.organization, account?.method, account?.plan];
+  })]);
+  const [snapshot, setSnapshot] = useState(() => ({
+    scope, reading: mode === "fresh" || (accountScope !== undefined && accountScope !== scope) ||
+      (mode === "current" && readFailed) ? null : report,
+  }));
   useEffect(() => {
-    const listener = (next: EngineLimitsReport) => setEngines(next.engines);
+    // Instance IDs can be reused after sign-in. Invalidate the whole report
+    // because the picker also shows accounts other than the selected one.
+    if (accountScope !== undefined && accountScope !== scope) {
+      loading = null;
+      names.clear();
+      rememberLimits(null);
+    }
+    accountScope = scope;
+    const listener = (next: EngineLimitsReport) => setSnapshot({
+      scope, reading: mode !== "history" && readFailed ? null : next,
+    });
     listeners.add(listener);
-    if (report) setEngines(report.engines);
+    if (report && mode !== "fresh") listener(report);
     void loadLimits();
     if (!timer) {
       timer = setInterval(() => {
@@ -76,6 +121,12 @@ export function useEngineLimits(): EngineLimit[] {
     return () => {
       listeners.delete(listener);
       if (!listeners.size) {
+        // A request started for a closed renderer session must not populate a reconnect.
+        generation++;
+        loading = null;
+        accountScope = undefined;
+        report = null;
+        names.clear();
         if (timer) { clearInterval(timer); timer = null; }
         if (onVisibilityChange && typeof document !== "undefined") {
           document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -83,8 +134,30 @@ export function useEngineLimits(): EngineLimit[] {
         }
       }
     };
-  }, []);
-  return engines;
+  }, [mode, scope]);
+  const current = snapshot.scope === scope ? snapshot.reading : null;
+  const engines = current?.engines ?? [];
+  const now = Date.now();
+  let deadline = Infinity;
+  const visible = mode !== "current" || !current ? engines : engines.flatMap(limit => {
+    const expires = quotaExpiry(limit, current.checkedAt, now);
+    if (expires === null) return [];
+    deadline = Math.min(deadline, expires);
+    const windows = limit.windows?.filter(row => {
+      const end = quotaExpiry({ ...limit, ...row, blocked: false }, current.checkedAt, now);
+      if (end === null) return false;
+      deadline = Math.min(deadline, end);
+      return true;
+    });
+    return [windows ? { ...limit, windows } : limit];
+  });
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    const timeout = setTimeout(() => tick(n => n + 1), Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [deadline]);
+  return visible;
 }
 
 /** A clock time today, or a weekday and time further out. */
@@ -97,7 +170,8 @@ export function resetTime(at: number, now = Date.now()): string {
 /** "Claude: 92% used · resets 3:40 PM", or "Claude: at its limit · resets 3:40 PM"; a screen reader's copy joins with a comma. */
 export function limitLine(limit: EngineLimit, now = Date.now(), separator = " · "): string {
   const engine = limit.meter ? t("limits.meterName", { engine: limit.name, meter: limit.meter }) : limit.name;
-  const used = limit.blocked ? t("limits.atLimit", { engine }) : t("limits.used", { engine, percent: Math.round(limit.usedPercent ?? 0) });
+  const used = limit.held ? [engine, t("pause.badge")].join(separator)
+    : limit.blocked ? t("limits.atLimit", { engine }) : t("limits.used", { engine, percent: quotaUsedText(100 - (limit.usedPercent ?? 0)) });
   return limit.resetsAt !== null && limit.resetsAt > now ? `${used}${separator}${t("limits.resets", { time: resetTime(limit.resetsAt, now) })}` : used;
 }
 
@@ -131,7 +205,7 @@ export function usageBars(limit: Pick<EngineLimit, "usedPercent" | "blocked">): 
 
 export interface UsageRow {
   window: LimitWindowName;
-  /** Whole percent left, 0–100. */
+  /** Percent left, 0–100. */
   left: number;
   resetsAt: number | null;
   tone: UsageTone;
@@ -144,31 +218,58 @@ export function usageRows(limit: EngineLimit): UsageRow[] {
     ? [{ window: limit.window ?? "other", usedPercent: limit.usedPercent ?? 100, resetsAt: limit.resetsAt }] : [];
   const deciding = windows.some((entry) => entry.window === limit.window) ? limit.window : windows[0]?.window;
   return windows.map((entry) => {
-    const refused = limit.blocked && entry.window === deciding;
+    // An account pause does not change any measured provider window.
+    const refused = limit.blocked && !(limit.held && limit.windows?.length) && entry.window === deciding;
     const tone = refused ? "out" : usageTone({ usedPercent: entry.usedPercent, blocked: false });
-    return { window: entry.window, left: tone === "out" ? 0 : Math.max(0, 100 - Math.round(entry.usedPercent)), resetsAt: refused ? limit.resetsAt : entry.resetsAt, tone };
+    return { window: entry.window, left: tone === "out" ? 0 : Math.max(0, 100 - entry.usedPercent), resetsAt: refused ? limit.resetsAt : entry.resetsAt, tone };
   });
 }
 
 /** "5-hour", or "Gemini 5-hour" when the windows measure one allowance of the engine's (EngineLimit.meter). */
 export function windowLabel(window: LimitWindowName, meter?: string): string {
+  if (window === "monthly") return [meter, t("routines.repeat.monthly")].filter(Boolean).join(" · ");
   if (meter && window !== "other") return t(window === "5-hour" ? "limits.meterFiveHour" : "limits.meterWeekly", { meter });
   return window === "5-hour" ? t("planUsage.fiveHour") : window === "weekly" ? t("planUsage.weekly") : t("usage.title");
 }
 
 export interface ResetMarker { engine: string; name: string; at: number }
 
-/** The calendar's markers: each engine's next known reset inside the range. */
-export function resetMarkers(engines: readonly EngineLimit[], from: number, to: number, now = Date.now()): ResetMarker[] {
-  return engines.flatMap((limit) => timesEngineReset(limit) && limit.resetsAt !== null && limit.resetsAt >= Math.max(from, now) && limit.resetsAt < to
-    ? [{ engine: limit.engine, name: limit.name, at: limit.resetsAt }] : []);
+/** An account pause can end before the subscription recovers. Older hosts send just one time. */
+export function automationResetAt(limit?: EngineLimit): number | null {
+  if (!limit || (limit.checkedAt !== undefined && !limit.held)) return null;
+  return limit.automationResetsAt === undefined ? limit.resetsAt : limit.automationResetsAt;
 }
 
-/** Schedules whose next run comes before `engine`'s reset, on a bot that works on that engine: "Move to after reset". */
-export function dueBeforeReset(routines: readonly Routine[], botEngine: (botId: string) => string | undefined, limit: EngineLimit, now = Date.now()): Routine[] {
-  if (limit.resetsAt === null || limit.resetsAt <= now) return [];
-  return routines.filter((routine) => routine.enabled && routine.schedule.type !== "limit_reset" && routine.nextRunAt !== null &&
-    routine.nextRunAt < limit.resetsAt! + AFTER_RESET_MS && botEngine(routine.botId) === limit.engine);
+/** The calendar's markers: each engine's next known reset inside the range. */
+export function resetMarkers(engines: readonly EngineLimit[], from: number, to: number, now = Date.now()): ResetMarker[] {
+  return engines.flatMap((limit) => {
+    const at = automationResetAt(limit);
+    return timesEngineReset(limit) && at !== null && at >= Math.max(from, now) && at < to
+      ? [{ engine: limit.engine, name: limit.name, at }] : [];
+  });
+}
+
+type RoutineSelection = (botId: string, routine: Routine) => ModelSelection | undefined;
+
+/** A shared run can only move through a pause common to every bot. Zen never waits for the Go meter. */
+export function routineResetAt(limit: EngineLimit, routine: Routine, select: RoutineSelection): number | null {
+  let reset = Infinity;
+  for (const botId of new Set([routine.botId, ...(routine.botIds ?? [])])) {
+    const selection = select(botId, routine);
+    if (!selection?.model || selection.instanceId !== limit.engine) return null;
+    const at = planCoversModel(limit.driver, selection.model) ? automationResetAt(limit) : limit.held ? limit.resetsAt : null;
+    if (at === null) return null;
+    reset = Math.min(reset, at);
+  }
+  return reset;
+}
+
+export function dueBeforeReset(routines: readonly Routine[], select: RoutineSelection, limit: EngineLimit, now = Date.now()): Routine[] {
+  return routines.filter((routine) => {
+    if (!routine.enabled || routine.schedule.type === "limit_reset" || routine.nextRunAt === null) return false;
+    const at = routineResetAt(limit, routine, select);
+    return at !== null && at > now && routine.nextRunAt < at + AFTER_RESET_MS;
+  });
 }
 
 /** "When your Claude limit resets", or "Each time your Claude limit resets". */

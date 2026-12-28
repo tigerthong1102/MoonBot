@@ -1,5 +1,5 @@
 // What a routine's schedule is and when it next runs: parsed from input, loaded from disk, cloned and merged on edits.
-import { AFTER_RESET_MS, type LimitResetSchedule, type LimitResetScheduleInput } from "../shared/limit-reset.ts";
+import { AFTER_RESET_MS, upgradeStoredResetWindows, type LimitResetSchedule, type LimitResetScheduleInput, type ResetWindowDeadline } from "../shared/limit-reset.ts";
 import { normalizeCronSchedule, nextCronRuns, type RoutineCronSchedule } from "../shared/routine-schedule.ts";
 import type { RoutineIntervalWindow } from "../shared/routines.ts";
 import { clockMinutes, INTERVAL_RESTRICTION_SEARCH_MS, intervalAllowsOccurrence, intervalHasRestrictions, MAX_DATE_MS, nextAlignedInterval } from "./routine-intervals.ts";
@@ -42,7 +42,8 @@ export function cleanDays(days: unknown): number[] {
 
 export function cloneSchedule(schedule: RoutineSchedule): RoutineSchedule {
   if (schedule.type === "once") return { type: "once", at: schedule.at };
-  if (schedule.type === "cron" || schedule.type === "limit_reset") return { ...schedule };
+  if (schedule.type === "cron") return { ...schedule };
+  if (schedule.type === "limit_reset") return { ...schedule, ...(schedule.resetWindows ? { resetWindows: schedule.resetWindows.map(w => ({ ...w })) } : {}) };
   if (schedule.type === "interval") {
     return {
       type: "interval",
@@ -117,7 +118,13 @@ function parseSchedule(schedule: RoutineScheduleInput, after: number): RoutineSc
     if (!ENGINE_ID.test(engine)) throw new Error("Choose which AI's limit to wait for");
     if (schedule.repeat !== undefined && schedule.repeat !== "once" && schedule.repeat !== "every_reset") throw new Error("Choose once or every reset");
     const at = typeof schedule.at === "number" && Number.isSafeInteger(schedule.at) && schedule.at > 0 && schedule.at <= MAX_DATE_MS ? schedule.at : null;
-    return { type: "limit_reset", engine, repeat: schedule.repeat ?? "once", at };
+    const resetModel = typeof schedule.resetModel === "string" ? schedule.resetModel.trim() : "";
+    const windows = Array.isArray(schedule.resetWindows) ? schedule.resetWindows.filter(w =>
+      w && ["monthly", "5-hour", "weekly", "other"].includes(w.window) &&
+      (w.resetsAt === null || (Number.isSafeInteger(w.resetsAt) && w.resetsAt > 0 && w.resetsAt <= MAX_DATE_MS))
+    ).slice(0, 4).map(({ window, resetsAt }) => ({ window, resetsAt })) : [];
+    return { type: "limit_reset", engine, repeat: schedule.repeat ?? "once", ...(resetModel ? { resetModel } : {}),
+      ...(resetModel && windows.length ? { resetWindows: windows } : {}), at };
   }
   if (schedule?.type === "once") {
     const at = Number(schedule.at);
@@ -164,7 +171,7 @@ export function cleanSchedule(schedule: RoutineScheduleInput, after: number): Ro
 
 export function loadSchedule(value: unknown, after: number): RoutineSchedule | null {
   try {
-    return cleanSchedule(value as RoutineScheduleInput, after);
+    return cleanSchedule(upgradeStoredResetWindows(value) as RoutineScheduleInput, after);
   } catch {
     return null;
   }
@@ -198,10 +205,17 @@ export function nextOccurrence(schedule: RoutineSchedule, after: number): number
   return null;
 }
 
+/** The editor sends the engine and repeat when saving an unchanged continuation. */
+export function keepResetModel<T extends LimitResetScheduleInput>(current: Omit<LimitResetSchedule, "at">, incoming: T): T {
+  return current.resetModel && !incoming.resetModel && current.engine === incoming.engine && current.repeat === (incoming.repeat ?? "once")
+    ? { ...incoming, resetModel: current.resetModel } : incoming;
+}
+
 export function mergeScheduleUpdate(
   current: RoutineSchedule,
   incoming: RoutineScheduleInput,
 ): RoutineScheduleInput {
+  if (current.type === "limit_reset" && incoming.type === "limit_reset") return keepResetModel(current, incoming);
   if (current.type !== "interval" || incoming.type !== "interval") return incoming;
   const merged: RoutineIntervalScheduleInput = { ...incoming };
   if (!Object.hasOwn(incoming, "weekdays") && current.weekdays) {
@@ -214,6 +228,15 @@ export function mergeScheduleUpdate(
     merged.endsAt = current.endsAt;
   }
   return merged;
+}
+
+export interface SavedContinuation { at: number | null; windows?: ResetWindowDeadline[] }
+/** Only reuse the server's stored reset for the same one-time continuation, never an incoming schedule's at. */
+export function savedContinuationReset(schedule: Omit<LimitResetSchedule, "at">, previous?: RoutineSchedule): SavedContinuation | undefined {
+  if (!schedule.resetModel || schedule.repeat !== "once" || previous?.type !== "limit_reset" ||
+      previous.repeat !== schedule.repeat || previous.engine !== schedule.engine || previous.resetModel !== schedule.resetModel) return;
+  if (previous.at === null && !previous.resetWindows?.length) return;
+  return { at: previous.at === null ? null : previous.at - AFTER_RESET_MS, windows: previous.resetWindows };
 }
 
 /** When a limit-reset routine runs: just after the engine's reset, or null while that is not known. A routine never

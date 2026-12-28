@@ -2,14 +2,15 @@
 // automation knows when to run, the app can warn before a limit is reached, and every new turn of every bot goes
 // straight to another AI while one is held. The holds are saved: a restart or a sleep the Cloud was stopped for keeps them.
 import { readFileSync } from "node:fs";
+import type { SavedContinuation } from "./routine-schedules.ts";
 
-import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName } from "../shared/limit-reset.ts";
+import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName, type ResetWindowDeadline } from "../shared/limit-reset.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { LIMIT_IDLE_POLL_MS, LIMIT_POLL_MS, limitReadDue } from "./limit-poll.ts";
 import { codexHasCreditRoom } from "./codex-credits.ts";
 import { claudeHasExtraUsageRoom, loadPlanUsage, type PlanAccount, type PlanProviderRow, type PlanUsageReport, type PlanWindow } from "./plan-usage.ts";
 import type { RuntimeEvent } from "../shared/runtime-events.ts";
-import { OPENCODE_GO_MODEL_PREFIX, typedOpenCodeModel } from "../shared/opencode-model-id.ts";
+import { planCoversModel } from "../shared/plan-model.ts";
 
 export { LIMIT_POLL_MS };
 /** A refusal's reset is kept a little past its time, so a run due right then still finds it. */
@@ -31,7 +32,12 @@ function windowLine(name: LimitWindowName, window: PlanWindow): { window: LimitW
  * their resets counts; with none at the limit, the fullest window counts. Null when the row has no usage. */
 export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
   if (!row.ok || !REPORTED_DRIVERS.has(row.driver)) return null;
-  const windows = [windowLine("5-hour", row.fiveHour), windowLine("weekly", row.weekly)].filter((line) => line !== null);
+  const month = row.driver === "opencode" ? row.extra.find((line) => line.label === "Monthly") : undefined;
+  const windows = [
+    windowLine("5-hour", row.fiveHour),
+    windowLine("weekly", row.weekly),
+    month ? windowLine("monthly", { ...month, available: true }) : null,
+  ].filter((line) => line !== null);
   const base = { engine: row.id, name: row.name, driver: row.driver as Driver,
     windows: windows.map(({ window, used, resetsAt }) => ({ window, usedPercent: used, resetsAt })) };
   if (!windows.length) return { ...base, window: null, usedPercent: null, resetsAt: null, blocked: false };
@@ -45,6 +51,32 @@ export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
   return { ...base, window: fullest.window, usedPercent: fullest.used, resetsAt: fullest.resetsAt, blocked: false };
 }
 
+// Only an observed recovery or a usable replacement time supersedes a saved window.
+// A full window with a missing, malformed or already elapsed reset is not a recovery.
+function continuationHolds(previous: SavedContinuation | undefined, usage: EngineLimit | undefined, now: number) {
+  const holds = new Map<LimitWindowName, number | null>();
+  let recovered = false;
+  for (const { window, resetsAt } of previous?.windows ?? []) {
+    if (resetsAt === null || resetsAt > now) holds.set(window, resetsAt);
+  }
+  for (const { window, usedPercent, resetsAt } of usage?.driver === "opencode" ? usage.windows ?? [] : []) {
+    if (usedPercent < 100) {
+      if (holds.delete(window)) recovered = true;
+    } else if (resetsAt !== null && resetsAt > now) holds.set(window, resetsAt);
+    else if (resetsAt === null && !holds.has(window)) holds.set(window, null);
+  }
+  const windows = Array.from(holds, ([window, resetsAt]) => ({ window, resetsAt })).sort((a, b) => a.window.localeCompare(b.window));
+  return { windows, recovered: recovered && !windows.length && !usage?.blocked };
+}
+
+// A missing reset makes the final recovery time unknown. Other full windows
+// still prevent work through their own deadlines.
+function knownMeterHold(usage: EngineLimit | undefined): number {
+  if (!usage?.blocked) return 0;
+  return usage.resetsAt ?? usage.windows?.reduce((until, line) =>
+    line.usedPercent >= 100 ? Math.max(until, line.resetsAt ?? 0) : until, 0) ?? 0;
+}
+
 /** How far apart a refusal's reset and its window's own reset can be: a refusal names its minute, usage the second. */
 const SAME_RESET_MS = 5 * 60_000;
 
@@ -52,12 +84,9 @@ const SAME_RESET_MS = 5 * 60_000;
  * window that refused is gone (a plan upgrade, a reset moved early or done outside the app). Every new turn goes to another
  * AI while the engine is held, so no turn could end the hold. Claude too: if it still refuses on a limit these windows do
  * not show, that refusal holds it again. A guessed hold (no reset named) has no time to compare and runs out in an hour. */
-function holdGone(row: PlanProviderRow, limit: EngineLimit, held: number | undefined, guessed: boolean): boolean {
+function holdGone(limit: EngineLimit, held: number | undefined, guessed: boolean): boolean {
   if (held === undefined || guessed || limit.blocked || limit.usedPercent === null || limit.usedPercent >= 100) return false;
-  // OpenCode Go also refuses on its month, which its row carries as an extra line: a full month keeps the hold.
-  if (row.driver === "opencode" && row.extra.some((line) => line.label === "Monthly" && line.usedPercent >= 100)) return false;
-  const windows = [windowLine("5-hour", row.fiveHour), windowLine("weekly", row.weekly)];
-  return windows.every((line) => line === null || (line.resetsAt !== null && Math.abs(line.resetsAt - held) > SAME_RESET_MS));
+  return (limit.windows ?? []).every((line) => line.resetsAt !== null && Math.abs(line.resetsAt - held) > SAME_RESET_MS);
 }
 
 const PRODUCT_NAMES: Record<string, string> = { claudeAgent: "Claude", codex: "Codex", grokBuild: "Grok Build", opencodeGo: "OpenCode", antigravityAgent: "Antigravity" };
@@ -68,8 +97,10 @@ export function engineLabel(engine: string, instance?: { displayName?: string; d
 }
 
 /** A line for the turn's text when its engine is nearly out of usage, so the bot can set up its own continuation. */
-export function nearLimitNote(limit: EngineLimit | undefined, name: string, timeZone: string): string {
+export function nearLimitNote(limit: EngineLimit | undefined, name: string, timeZone: string, model?: string, now = Date.now()): string {
   if (!limit || limit.usedPercent === null || limit.usedPercent < NEAR_LIMIT_PERCENT) return "";
+  if (limit.checkedAt !== undefined || (limit.resetsAt !== null && (!Number.isFinite(limit.resetsAt) || limit.resetsAt <= now))) return "";
+  if (model && !planCoversModel(limit.driver, model)) return "";
   let resets = "";
   if (limit.resetsAt !== null) {
     try { resets = `; it resets ${new Date(limit.resetsAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone })} (${timeZone})`; }
@@ -81,6 +112,8 @@ export function nearLimitNote(limit: EngineLimit | undefined, name: string, time
 export interface LimitClockOptions {
   /** The signed-in subscription engines whose usage can be read. */
   accounts: () => PlanAccount[];
+  /** Observations must postdate the last account or configuration change. */
+  usageSince?: (engine: string) => number | undefined;
   /** Plan usage for those engines; the default reads each engine's own sign-in, or OMB_TEST_PLAN_USAGE_FILE. */
   loadUsage?: (accounts: PlanAccount[], refresh: boolean) => Promise<PlanUsageReport>;
   /** Something is waiting on a reset time, so usage is checked again on its own. */
@@ -121,6 +154,7 @@ export class LimitResetClock {
   private readonly heldAt = new Map<string, number>();
   private readonly turnEngines = new Map<string, string>();
   private checkedAt = 0;
+  private startedAt: number | undefined;
   /** The last runtime event of any turn: while turns run, usage is kept five minutes fresh (limit-poll.ts). */
   private lastTurnAt = -Infinity;
   /** Reads in a row that failed: a quiet home retries them sooner than its hourly read (limit-poll.ts). */
@@ -135,13 +169,39 @@ export class LimitResetClock {
     this.loadHolds();
   }
 
+  /** Preserve missing windows through partial Go reports. A healthy rolling window says nothing about a full month. */
+  continuationWindows(engine: string, model: string, previous?: SavedContinuation): ResetWindowDeadline[] {
+    if (!planCoversModel("opencode", model)) return [];
+    const now = this.now();
+    const { windows, recovered } = continuationHolds(previous, this.meterFor(engine, model), now);
+    // Keep the window to recheck when an undated account pause ends. There is no scheduled run yet.
+    if (recovered && previous?.windows && this.guessed.has(engine) && (this.refusal(engine) ?? 0) > now) return previous.windows;
+    return windows;
+  }
+
   /** The reset a limit-reset automation for this engine waits for: a refusal's own time unless usage shows a later
    * window still at its limit; otherwise the usage's. It may have passed, which means the limit has reset. */
-  resetAt(engine: string, model?: string): number | null {
-    const refused = this.guessed.has(engine) ? null : this.refusal(engine);
+  resetAt(engine: string, model?: string, previous?: SavedContinuation): number | null {
+    const refusal = this.refusal(engine);
     const usage = this.meterFor(engine, model);
+    // A cold start or failed Go poll cannot replace a saved Continue time with a shorter account pause.
+    if (previous && planCoversModel("opencode", model)) {
+      // The last scheduled time can include a longer rolling hold or account pause that has since ended.
+      const now = this.now();
+      const { windows: holds, recovered } = continuationHolds(previous, usage, now);
+      if (holds.some(w => w.resetsAt === null)) return null;
+      const fallback = !previous.windows?.length && !usage?.windows?.length ? previous.at ?? 0 : 0;
+      const floor = Math.max(fallback, ...holds.map(w => w.resetsAt ?? 0));
+      if (floor > now) return Math.max(floor, knownMeterHold(usage), refusal ?? 0);
+      // This Continue was waiting for the window that just recovered. Its new date belongs to the next cycle.
+      if (recovered && (refusal ?? 0) <= now) return Math.max(this.readAt.get(engine) ?? now, refusal ?? 0);
+    }
+    if (usage?.blocked && usage.resetsAt === null) return null;
+    // An undated account pause does not exhaust a healthy subscription window.
+    if (this.guessed.has(engine) && (refusal ?? 0) > this.now() && !usage?.blocked) return null;
+    const refused = this.guessed.has(engine) ? null : refusal;
     if (refused === null) return usage?.resetsAt ?? null;
-    return usage?.blocked && usage.resetsAt !== null && usage.resetsAt > refused ? usage.resetsAt : refused;
+    return usage && knownMeterHold(usage) > refused ? usage.resetsAt : refused;
   }
 
   /** Until when this engine refuses work, as far as is known; null when it should be working. With `model`, for that
@@ -150,13 +210,26 @@ export class LimitResetClock {
     const now = this.now();
     const refused = this.refusal(engine);
     const usage = this.meterFor(engine, model);
-    const until = Math.max(refused ?? 0, usage?.blocked && usage.resetsAt !== null ? usage.resetsAt : 0);
+    const until = Math.max(refused ?? 0, knownMeterHold(usage));
     return until > now ? until : null;
   }
 
   /** Whether only the usage meter holds this engine now, with no refusal of its own. */
   meterOnly(engine: string, model?: string): boolean {
-    return this.refusal(engine) === null && this.blockedUntil(engine, model) !== null;
+    return (this.refusal(engine) ?? 0) <= this.now() && this.blockedUntil(engine, model) !== null;
+  }
+
+  /** A meter-only failover may end early on a new reading of the windows that held it.
+   * A failed poll, an empty response or a different model's allowance proves nothing. */
+  failoverMeter(engine: string, model: string) {
+    const usage = this.meterFor(engine, model);
+    const fetchedAt = this.diagnosticFetchedAt.get(engine);
+    const now = this.now();
+    if (!usage || fetchedAt === undefined || fetchedAt > now || (!usage.blocked && now - fetchedAt > LIMIT_POLL_MS)) return;
+    const windows = (usage.windows ?? []).filter(window =>
+      Number.isFinite(window.usedPercent) && window.usedPercent >= 0 && (window.resetsAt === null || window.resetsAt > now) &&
+      (!usage.blocked || window.usedPercent >= 100));
+    if (windows.length) return { fetchedAt, blocked: usage.blocked, heldUntil: knownMeterHold(usage), windows: windows.map(window => `${usage.driver}/${window.window}`) };
   }
 
   /** What holds this engine for `model` now, as far as is known: `"engine"` when a refusal holds it or its usage meter
@@ -166,9 +239,9 @@ export class LimitResetClock {
     const now = this.now();
     const refused = this.refusal(engine);
     const usage = this.meterFor(engine, model);
-    const until = Math.max(refused ?? 0, usage?.blocked && usage.resetsAt !== null ? usage.resetsAt : 0);
+    const until = Math.max(refused ?? 0, knownMeterHold(usage));
     if (until <= now) return null;
-    return refused === null && usage?.driver === "opencode" && model !== undefined ? "model" : "engine";
+    return (refused ?? 0) <= now && (usage?.driver === "opencode" || usage?.driver === "codex") && model ? "model" : "engine";
   }
 
   /** The engine's usage reading when its meter covers `model` (every model when none is named): OpenCode's meter is
@@ -177,7 +250,7 @@ export class LimitResetClock {
     const usage = this.reading(engine);
     // A reading kept through a failed read (lastReading) is shown only: whether the engine is held is left to fresh ones.
     if (!usage || usage.checkedAt !== undefined) return undefined;
-    return usage.driver !== "opencode" || !model || (typedOpenCodeModel(model) ?? model).startsWith(OPENCODE_GO_MODEL_PREFIX) ? usage : undefined;
+    return !model || planCoversModel(usage.driver, model) ? usage : undefined;
   }
 
   limit(engine: string): EngineLimit | undefined {
@@ -197,10 +270,21 @@ export class LimitResetClock {
   report(): EngineLimitsReport {
     const engines = new Map([...this.usage].filter(([engine]) => this.reading(engine)));
     for (const engine of this.refusals.keys()) {
-      const until = this.blockedUntil(engine);
       const reading = engines.get(engine);
-      if (until === null) continue;
       const known = reading?.meter ? undefined : reading;
+      const refusal = this.refusal(engine);
+      if (refusal === null || refusal <= this.now()) continue;
+      // Keep an account pause separate from a full provider window. Only the
+      // pause applies to Zen or a custom Codex provider on the same instance.
+      if (known?.driver === "codex" || known?.driver === "opencode") {
+        engines.set(engine, { ...known, blocked: true, held: true, window: null,
+          windows: known.checkedAt === undefined ? known.windows : undefined,
+          checkedAt: undefined, usedPercent: null, resetsAt: this.guessed.has(engine) ? null : refusal,
+          automationResetsAt: this.resetAt(engine) });
+        continue;
+      }
+      const until = this.blockedUntil(engine);
+      if (until === null) continue;
       const limit: EngineLimit = { ...(known ?? this.unnamed(engine)), blocked: true, usedPercent: 100, resetsAt: this.guessed.has(engine) ? known?.resetsAt ?? null : until };
       if (!known?.blocked) limit.held = true;
       engines.set(engine, limit);
@@ -212,6 +296,8 @@ export class LimitResetClock {
    * report fetched before that) says nothing now. A refusal's hold is kept apart and still counts. */
   private reading(engine: string): EngineLimit | undefined {
     const usage = this.usage.get(engine);
+    const since = this.options.usageSince?.(engine);
+    if (since !== undefined && (this.diagnosticFetchedAt.get(engine) ?? 0) <= since) return undefined;
     return usage && !this.options.accounts().some((account) => account.id === engine && account.noUsage) ? usage : undefined;
   }
 
@@ -268,6 +354,13 @@ export class LimitResetClock {
     const fetchedAt = Date.parse(report.fetchedAt);
     let released = false;
     for (const row of report.providers) {
+      const since = this.options.usageSince?.(row.id);
+      if (since !== undefined && !(fetchedAt > since && fetchedAt <= this.now())) {
+        const latest = this.reading(row.id);
+        if (latest) next.set(row.id, latest);
+        else this.startedAt = 0;
+        continue;
+      }
       const limit = engineLimitFromUsage(row);
       if (!limit) {
         const kept = row.ok ? undefined : this.lastReading(row.id);
@@ -278,7 +371,7 @@ export class LimitResetClock {
       this.readAt.set(limit.engine, this.now());
       if (Number.isFinite(fetchedAt) && fetchedAt > 0 && fetchedAt <= this.now()) this.diagnosticFetchedAt.set(limit.engine, fetchedAt);
       else this.diagnosticFetchedAt.delete(limit.engine);
-      if (fetchedAt >= (this.heldAt.get(limit.engine) ?? 0) && holdGone(row, limit, this.refusals.get(limit.engine), this.guessed.has(limit.engine))) {
+      if (fetchedAt >= (this.heldAt.get(limit.engine) ?? 0) && holdGone(limit, this.refusals.get(limit.engine), this.guessed.has(limit.engine))) {
         const heldUntil = this.refusals.get(limit.engine);
         this.refusals.delete(limit.engine);
         this.heldAt.delete(limit.engine);
@@ -297,7 +390,7 @@ export class LimitResetClock {
    * the usage shown does not vanish until the next read: for an hour at most, and only while none of its windows has
    * reset since. It carries when it was read, and is shown only: it never says the engine refuses work. */
   private lastReading(engine: string): EngineLimit | undefined {
-    const usage = this.usage.get(engine), at = this.readAt.get(engine), now = this.now();
+    const usage = this.reading(engine), at = this.readAt.get(engine), now = this.now();
     if (!usage || at === undefined || now - at > LIMIT_IDLE_POLL_MS) return undefined;
     if ((usage.windows ?? []).some((window) => window.resetsAt !== null && window.resetsAt <= now)) return undefined;
     return { ...usage, blocked: false, checkedAt: at };
@@ -313,23 +406,46 @@ export class LimitResetClock {
     return true;
   }
 
+  private loginChanged(): boolean {
+    return !!this.options.usageSince && this.options.accounts().some(account => {
+      const since = this.options.usageSince?.(account.id);
+      return since !== undefined && this.startedAt !== undefined && since >= this.startedAt;
+    });
+  }
+
   /** Reads usage again when what is known is older than `maxAgeMs`; one read at a time. */
   async ensureFresh(maxAgeMs = LIMIT_POLL_MS): Promise<void> {
-    if (this.now() - this.checkedAt < maxAgeMs) return;
-    await this.refresh(false);
+    const changed = this.loginChanged();
+    if (!changed && this.now() - this.checkedAt < maxAgeMs) return;
+    await this.refresh(changed);
   }
 
   async refresh(force: boolean): Promise<void> {
-    if (this.loading) return this.loading;
+    if (this.loading) {
+      if (!this.loginChanged()) return this.loading;
+      // A refresh during a sign-in switch must wait for the new account, too.
+      // The first waiter starts it and all other waiters share that same read.
+      await this.loading;
+      if (this.loading) return this.loading;
+      if (!this.loginChanged()) return;
+      force = true;
+    }
     const accounts = this.options.accounts();
+    this.startedAt = this.now();
     this.loading = (async () => {
       try {
-        if (!accounts.length) { this.diagnosticFetchedAt.clear(); this.checkedAt = this.now(); this.failures = 0; return; }
+        if (!accounts.length) { this.usage.clear(); this.diagnosticFetchedAt.clear(); this.checkedAt = this.now(); this.failures = 0; return; }
         const report = await this.load(accounts, force);
         // No account answered (offline, a laptop just woke): a quiet home tries again in minutes, not in an hour.
         this.failures = report.providers.length && report.providers.every((row) => !row.ok) ? this.failures + 1 : 0;
         this.noteUsage(report);
       } catch {
+        // A transport failure must not advance the timestamp of the last successful reading.
+        for (const engine of this.usage.keys()) {
+          const previous = this.lastReading(engine);
+          if (previous) this.usage.set(engine, previous);
+          else { this.usage.delete(engine); this.diagnosticFetchedAt.delete(engine); }
+        }
         this.checkedAt = this.now();
         this.failures += 1;
       }
@@ -372,7 +488,9 @@ export class LimitResetClock {
 
   /** Whether any hold is still live; reading each one drops a hold that ran out, so polling stops with the last. */
   private holding(): boolean {
-    return [...this.refusals.keys()].some((engine) => this.refusal(engine) !== null);
+    if ([...this.refusals.keys()].some((engine) => this.refusal(engine) !== null)) return true;
+    // A plan can recover early, including a Go month that blocked work without a refusal.
+    return [...this.usage.keys()].some(engine => knownMeterHold(this.reading(engine)) > this.now());
   }
 
   private refusal(engine: string): number | null {

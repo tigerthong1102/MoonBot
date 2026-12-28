@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { type Bot } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { botUsage, costCaption, formatTokens, formatUsd, hasFiniteCost, headlineTokens, tokensColumnLabel, usageDetail } from "@/lib/usage";
+import { botUsage, costCaption, formatUsd, hasFiniteCost, tokenTotalLabel, tokensColumnLabel, usageDetail } from "@/lib/usage";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 export function UsageSection({ bot, bare = false }: { bot: Bot; bare?: boolean }) {
@@ -40,7 +40,7 @@ export function UsageSection({ bot, bare = false }: { bot: Bot; bare?: boolean }
             className="mt-0.5 tabular-nums text-ink"
             title={usageDetail(usage)}
           >
-            {formatTokens(headlineTokens(usage))}
+            {tokenTotalLabel(usage)}
           </div>
         </div>
         <div>

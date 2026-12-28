@@ -23,8 +23,10 @@ vi.mock("@/lib/analytics", () => ({
   setAnalyticsEnabled: () => {},
 }));
 
-async function renderSettings(): Promise<string> {
-  const { SettingsModal } = await import("./SettingsModal");
+// Load the dialog once in the boot locale, before exercising runtime language changes.
+const { SettingsModal } = await import("./SettingsModal");
+
+function renderSettings(): string {
   return renderToStaticMarkup(createElement(StoreProvider, null, createElement(SettingsModal)));
 }
 

@@ -23,12 +23,23 @@ export function useTrace(id: string, at?: number): { detail: TraceDetail | null;
 
   useEffect(() => {
     let current = true;
+    let latest = 0;
     load.current = () => {
+      const request = ++latest;
       void fetchTrace(id, at)
-        .then((next) => { if (current) { setDetail(next); setError(null); setNow(Date.now()); } })
-        .catch((cause) => { if (current) setError(cause instanceof Error ? cause.message : String(cause)); });
+        .then((next) => { if (current && request === latest) { setDetail(next); setError(null); setNow(Date.now()); } })
+        .catch((cause) => {
+          if (!current || request !== latest) return;
+          if ([401, 403, 404].includes(cause?.status)) {
+            if (pending.current) clearTimeout(pending.current);
+            pending.current = null;
+            setDetail(null);
+          }
+          setError(cause instanceof Error ? cause.message : String(cause));
+        });
     };
     setDetail(null);
+    setError(null);
     load.current();
     return () => {
       current = false;

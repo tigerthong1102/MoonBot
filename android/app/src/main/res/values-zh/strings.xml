@@ -647,6 +647,16 @@
     <string name="settings_always_on">已开启</string>
     <string name="usage_plan_draft">使用套餐额度起草回复</string>
     <string name="usage_detail_tokens">总词元数</string>
+    <string name="quota_day">每日令牌数</string>
+    <string name="quota_window_monthly">每月</string>
+    <string name="quota_month">每月令牌数</string>
+    <string name="quota_unattended">达到上限后，仅暂停无人值守的任务。</string>
+    <string name="quota_everything">达到上限后，所有任务都会暂停，包括发送消息。</string>
+    <string name="quota_title">用量与限额</string>
+    <string name="quota_left">剩余</string>
+    <string name="quota_all_today">今天所有机器人的用量（UTC）</string>
+    <string name="quota_daily_api">今天通过 StartupBot 使用 API 的费用上限（UTC）</string>
+    <string name="quota_paused">已暂停</string>
     <string name="usage_detail_input">输入</string>
     <string name="usage_detail_output">输出</string>
     <string name="usage_detail_models">按模型</string>

@@ -525,7 +525,7 @@ export function ModelPicker({
           </span>
         )}
       </span>
-      <UsageBars engine={selection.instanceId} compact={!contained} />
+      <UsageBars engine={selection.instanceId} model={selection.model} compact={!contained} />
       <ChevronDown
         size={12}
         className={cn(
@@ -810,7 +810,7 @@ export function ModelPicker({
       } : { width: popoverWidth }}
       className={cn("menu-surface z-[80] flex flex-col overflow-hidden", motion.className)}
     >
-      <UsageMenuRows engine={selection.instanceId} />
+      <UsageMenuRows engine={selection.instanceId} model={selection.model} />
       {import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" && !remote && active && (
         <BrowserChatMeter key={selection.instanceId} id={selection.instanceId} model={selection.model} />
       )}

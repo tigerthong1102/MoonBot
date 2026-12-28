@@ -149,6 +149,73 @@ describe("LimitFailovers", () => {
     expect(f.failovers.list()).toEqual([expect.objectContaining({ from, to: { instanceId: "grok", model: "grok-5" } })]);
   });
 
+  it("does not clear a legacy hold from a partial reading after restart", () => {
+    const f = fixture();
+    f.failovers.record({ botId: "scout", threadId: "t", from, to, meter: true, resetsAt: NOW + 24 * HOUR, at: NOW });
+    f.at(NOW + HOUR);
+    const resumed = new LimitFailovers({ ...f.deps, meterReading: () =>
+      ({ blocked: false, fetchedAt: NOW + HOUR, windows: ["claude/5-hour"] }) });
+    resumed.refreshMeters();
+    expect(resumed.restore("scout", "t")).toBe(false);
+    f.at(NOW + 24 * HOUR);
+    expect(resumed.restore("scout", "t")).toBe(true);
+  });
+
+  it("retains the longer known minimum offline if another full window has no reset", () => {
+    const f = fixture({ blocked: NOW + 4 * HOUR });
+    f.failovers.record({ botId: "scout", threadId: "t", from, to, meter: true, resetsAt: null, at: NOW });
+    f.state.blocked = null;
+    const resumed = new LimitFailovers(f.deps);
+    f.at(NOW + HOUR + 60_000);
+    expect(resumed.restore("scout", "t")).toBe(false);
+    f.at(NOW + 4 * HOUR);
+    expect(resumed.restore("scout", "t")).toBe(true);
+  });
+
+  it("keeps account refusals separate from the original subscription deadline", () => {
+    const f = fixture({ blocked: NOW + 4 * HOUR });
+    const deps = { ...f.deps, meterReading: () => ({
+      fetchedAt: NOW, blocked: true, heldUntil: NOW + HOUR, windows: ["opencode/monthly"],
+    }) };
+    const moved = new LimitFailovers(deps);
+    moved.record({ botId: "scout", threadId: "t", from, to, meter: true, resetsAt: NOW + HOUR, at: NOW });
+    moved.refreshMeters();
+    f.at(NOW + HOUR);
+    expect(moved.restore("scout", "t")).toBe(false);
+    f.state.blocked = null;
+    expect(new LimitFailovers(f.deps).restore("scout", "t")).toBe(true);
+  });
+
+  it("does not require a recovered window again after a different hold begins", () => {
+    const f = fixture();
+    const reading = { fetchedAt: NOW, blocked: true, heldUntil: NOW + HOUR, windows: ["opencode/weekly"] };
+    const moved = new LimitFailovers({ ...f.deps, meterReading: () => reading });
+    moved.record({ botId: "scout", threadId: "t", from, to, meter: true, resetsAt: NOW + HOUR, at: NOW });
+    reading.blocked = false;
+    moved.refreshMeters();
+    f.at(NOW + 60_000);
+    Object.assign(reading, { fetchedAt: NOW + 60_000, blocked: true, heldUntil: NOW + 4 * HOUR, windows: ["opencode/monthly"] });
+    moved.refreshMeters();
+    expect(moved.list()[0]?.meterWindows).toEqual(["opencode/monthly"]);
+    reading.blocked = false;
+    moved.refreshMeters();
+    expect(new LimitFailovers(f.deps).restore("scout", "t")).toBe(true);
+  });
+
+  it("preserves a meter's original deadline through another backup and an offline restart", () => {
+    const go = { instanceId: "go", model: "opencode-go/kimi-k2" };
+    const zen = { instanceId: "go", model: "opencode/big-pickle" };
+    const f = fixture();
+    f.failovers.record({ botId: "scout", threadId: "t", from: go, to: zen, resetsAt: NOW + 24 * HOUR, meter: true, at: NOW });
+    f.failovers.record({ botId: "scout", threadId: "t", from: zen, to, resetsAt: NOW + HOUR, at: NOW + 1 });
+    const restarted = new LimitFailovers(f.deps);
+    f.at(NOW + HOUR);
+    expect(restarted.restore("scout", "t")).toBe(false);
+    f.at(NOW + 24 * HOUR);
+    expect(restarted.restore("scout", "t")).toBe(true);
+    expect(f.state.current).toEqual(go);
+  });
+
   it("goes back at the next turn when fresh usage released the reset it was waiting on", () => {
     const limited = { instanceId: "codex", model: "gpt-fake-default" };
     const f = fixture();

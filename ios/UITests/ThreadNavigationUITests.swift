@@ -881,6 +881,22 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testUsageOpensFromSettingsAndStaysOffTheHomeBar() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let settings = app.buttons["Settings"]
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertFalse(app.buttons["engine-quota"].exists)
+        settings.tap()
+        let usage = app.buttons["usage-and-limits"]
+        XCTAssertTrue(usage.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertGreaterThanOrEqual(usage.frame.height, 44)
+        usage.tap()
+        XCTAssertTrue(app.buttons["Refresh"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(usage.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    @MainActor
     func testActualChiefEmptyHomeCentersIdentityWithPersistentBottomComposer() async throws {
         let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
         let welcome = app.descendants(matching: .any).matching(identifier: "home-chief-welcome").firstMatch
@@ -889,6 +905,8 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Build your team of AI Agents"].exists)
         XCTAssertTrue(app.staticTexts["Connect AI to get started"].exists)
         XCTAssertFalse(app.buttons["review-shelf"].exists)
+        XCTAssertFalse(app.buttons["engine-quota"].exists)
+        XCTAssertFalse(app.buttons["usage-and-limits"].exists)
         XCTAssertFalse(app.staticTexts["StartupBot"].exists)
         XCTAssertFalse(app.buttons["home-thread.fixture-chief"].exists)
         let input = app.textFields["home-chat-input"]

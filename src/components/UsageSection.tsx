@@ -1,5 +1,5 @@
 // Modified for StartupBot.
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Segmented, SettingsEmptyRow, SettingsGroup, SettingsLook, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
 import { ArrowLeft, ChevronRight, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -7,15 +7,17 @@ import { activeLocale, documentLanguage, t } from "@/lib/i18n";
 import { listenLiveFrames } from "@/lib/live-events";
 import { modelColor, modelFamily } from "@/lib/model-color";
 import { formatTokens, hasFiniteCost, headlineTokens } from "@/lib/usage";
-import { currentBotName, fetchTraces, formatCost, formatDuration, localPeriodRange, runTitle, USAGE_PERIODS, usageExportHref, type UsagePeriod } from "@/lib/usage-trace";
+import { currentBotName, fetchTraces, formatCost, formatDuration, localPeriodRange, runTitle, USAGE_PERIODS, usageExportHref, usageRangeQuery, type UsagePeriod } from "@/lib/usage-trace";
 import { api } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import type { LocaleKey } from "@/locales";
 import type { TraceList, TraceRootSummary } from "../../shared/usage-trace";
 import { BotAvatar } from "./Avatar";
+import { WorkspaceLimits } from "./DesktopTokens";
 import { PlanUsage } from "./PlanUsage";
 import { Select } from "./Select";
 import { UsageBudgetCards, type BudgetState } from "./UsageBudget";
+import { BotUsageDetails } from "./BotUsageDetails";
 import { UsageCapsCard, type UsageCapView } from "./UsageCaps";
 import { TraceView } from "./usage/TraceView";
 import { LiveBadge, modelName } from "./usage/TraceWaterfall";
@@ -28,6 +30,8 @@ export interface UsageGroup {
   key: string;
   label: string;
   turns: number;
+  unmeasuredTurns?: number;
+  hasPartialTokens?: boolean;
   input: number;
   output: number;
   cachedInput: number;
@@ -41,7 +45,7 @@ export interface UsageGroup {
 interface UsageSummary {
   groupBy: UsageGroupBy;
   groups: UsageGroup[];
-  total?: { turns: number; unpriced: number };
+  total?: { turns: number; unpriced: number; unmeasuredTurns?: number };
   budget?: BudgetState | null;
   caps?: UsageCapView | null;
   /** Dollars booked on engines signed in with a subscription: an estimate nobody is billed. */
@@ -104,16 +108,29 @@ function useUsageGroups(
   groupBy: UsageGroupBy,
   version: number,
   splitBy?: "model",
-): UsageSummary | null {
-  const [summary, setSummary] = useState<UsageSummary | null>(null);
+  background = false,
+) {
+  const [report, setReport] = useState<{ query: string; version: number; summary: UsageSummary | null; caps?: UsageCapView | null }>();
+  const query = `/api/usage?${usageRangeQuery(range)}&groupBy=${groupBy}${splitBy ? `&splitBy=${splitBy}` : ""}`;
   useEffect(() => {
     let current = true;
-    void api(`/api/usage?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&groupBy=${groupBy}${splitBy ? `&splitBy=${splitBy}` : ""}`)
-      .then((next: UsageSummary) => { if (current) setSummary(next); })
-      .catch(() => { if (current) setSummary(null); });
+    void api(query, { background })
+      .then((summary: UsageSummary) => { if (current) setReport({ query, version, summary, caps: summary.caps }); })
+      .catch((error) => {
+        if (!current) return;
+        // Keep the editor mounted through a transient failure, never through a loss of access.
+        const transient = !error?.status || error.status >= 500 || error.status === 408 || error.status === 429;
+        setReport((previous) => ({ query, version, summary: null, caps: transient ? previous?.caps : undefined }));
+      });
     return () => { current = false; };
-  }, [range.from, range.to, groupBy, splitBy, version]);
-  return summary;
+  }, [query, version, background]);
+  return {
+    current: report?.query === query ? report.summary : null,
+    failed: report?.query === query && report.version === version && report.summary === null,
+    hideCaps: report?.summary === null,
+    caps: report?.caps,
+    budget: report?.summary?.budget ?? null,
+  };
 }
 
 /** One bar: a group's models stacked in their own colours, or a single solid bar when it has no split. */
@@ -153,7 +170,8 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
   return (
     <ul className="flex flex-col gap-2.5">
       {top.map((group) => {
-        const bot = groupBy === "bot" ? bots.find((item) => `bot:${item.id}` === group.key) : undefined;
+        const bot = groupBy === "bot" && group.key !== "bot:private" ? bots.find((item) => !item.hidden && `bot:${item.id}` === group.key) : undefined;
+        const name = bot ? currentBotName(bots, bot.id, group.label) : groupBy === "model" ? modelName(group.label, instances) : usageGroupLabel(groupBy, group);
         const family = !settings && groupBy === "model" ? modelFamily(group.key) : undefined;
         const color = family ? modelColor(group.key) : undefined;
         return (
@@ -161,7 +179,7 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
             <span className="flex min-w-0 items-center gap-2 text-ink">
               {bot && <BotAvatar bot={bot} state="idle" size={18} animated={false} />}
               {family && <span aria-hidden="true" title={family.label} data-model-color={color} className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
-              <span className="truncate">{bot ? bot.name : groupBy === "model" ? modelName(group.label, instances) : usageGroupLabel(groupBy, group)}</span>
+              <span title={name} className={bot && name !== bot.name ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"}>{name}</span>
             </span>
             <span className={cn("h-2 overflow-hidden rounded-full", settings ? "bg-ink/[0.08]" : "bg-raised")}>
               {settings
@@ -204,11 +222,10 @@ function ModelLegend({ groups }: { groups: readonly UsageGroup[] }) {
 }
 
 /** The "Where it went" panel: bots on one side, the chosen grouping on the other, both split by model. */
-function WhereItWent({ range, version }: { range: { from: string; to: string }; version: number }) {
+function WhereItWent({ range, version, byBot, background }: { background: boolean; range: { from: string; to: string }; version: number; byBot: UsageSummary | null }) {
   const [other, setOther] = useState<UsageGroupBy>("model");
   const settings = useContext(SettingsLook);
-  const byBot = useUsageGroups(range, "bot", version, "model");
-  const byOther = useUsageGroups(range, other, version, other === "model" ? undefined : "model");
+  const byOther = useUsageGroups(range, other, version, other === "model" ? undefined : "model", background).current;
   if (settings) return null;
   return (
     <section className="rounded-2xl border border-hairline/50 bg-card p-5" aria-label={t("usage.page.where")}>
@@ -285,40 +302,91 @@ export function UsageSection() {
   const settings = useContext(SettingsLook);
   const [period, setPeriod] = useState<UsagePeriod>("days30");
   const [metric, setMetric] = useState<InsightMetric>("cost");
-  const range = useMemo(() => localPeriodRange(period), [period]);
+  const localDay = new Date().toDateString();
+  const range = useMemo(() => localPeriodRange(period), [period, localDay]);
   const [list, setList] = useState<TraceList | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
-  const summary = useUsageGroups(range, "bot", version);
-  const budget = summary?.budget ?? null;
-  const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const [{ version, background }, setRead] = useState({ version: 0, background: false });
+  const { current: summary, caps, budget, failed, hideCaps } = useUsageGroups(range, "bot", version, "model", background);
+  const retry = () => setRead(previous => ({ version: previous.version + 1, background: false }));
+  // History follows the local calendar. Caps reset on the workspace clock (UTC).
+  const reset = Math.min(...(caps?.caps ?? []).map(cap => cap.resetsAt).filter(at => at > Date.now()));
   useEffect(() => {
-    let current = true;
-    void fetchTraces(range)
-      .then((next) => { if (current) { setList(next); setError(null); } })
-      .catch((cause) => { if (current) setError(cause instanceof Error ? cause.message : String(cause)); });
-    return () => { current = false; };
-  }, [range, version]);
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const nextUtcDay = (+now - +now % 86_400_000) + 86_400_000;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      if (localDay !== new Date().toDateString()) { setList(null); setError(null); }
+      setRead(previous => ({ version: previous.version + 1, background: true }));
+    };
+    const timer = setTimeout(refresh, Math.max(0, Math.min(reset, midnight, nextUtcDay) - Date.now()));
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [localDay, reset, version]);
+  const workspaceLimits = <WorkspaceLimits view={summary?.caps} />;
+  const capEditor = (
+    <div hidden={hideCaps} className={hideCaps ? "hidden" : "contents"}>
+      <UsageCapsCard view={caps && { ...caps, caps: caps.caps.filter(cap => cap.resetsAt > Date.now()) }} onSaved={retry} />
+    </div>
+  );
+  const details = failed ? (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+      <span>{t("usage.title")} · {t("limits.unavailable")}</span>
+      <button type="button" className="ui-button ui-button-sm" onClick={retry}>{t("common.tryAgain")}</button>
+    </div>
+  ) : summary?.groupBy === "bot" && summary.total?.unmeasuredTurns != null
+    ? <BotUsageDetails key={period} groups={summary.groups} /> : null;
+  const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
+  const openTrace = (root: TraceRootSummary) => setOpen({ id: root.id, at: root.bookedAt ?? root.startedAt });
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const traceRequest = useRef(0);
+  const [traceBusy, setTraceBusy] = useState(false);
+
+  const loadRuns = useCallback((previous?: TraceList) => {
+    const ticket = ++traceRequest.current;
+    setTraceBusy(true);
+    setError(null);
+    void fetchTraces(range, previous?.next ?? 0, !previous && background).then(page => {
+      if (ticket !== traceRequest.current) return;
+      setList(previous ? { ...page, roots: [...previous.roots, ...page.roots] } : page);
+    }).catch(cause => {
+      if (ticket !== traceRequest.current) return;
+      const denied = cause?.status === 401 || cause?.status === 403;
+      if (denied || !previous) setList(null);
+      if (denied) setOpen(null);
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }).finally(() => { if (ticket === traceRequest.current) setTraceBusy(false); });
+  }, [range, background]);
+  useEffect(() => {
+    loadRuns();
+    return () => { traceRequest.current++; };
+  }, [loadRuns, version]);
 
   useEffect(() => listenLiveFrames({
     onFrame: (frame) => {
       if (frame.kind !== "runtime" || pending.current) return;
       const type = (frame.event as { type?: string } | undefined)?.type;
       if (type !== "turn.started" && type !== "turn.completed") return;
-      pending.current = setTimeout(() => { pending.current = null; setVersion((value) => value + 1); }, LIVE_REFRESH_MS);
+      pending.current = setTimeout(() => { pending.current = null; setRead(previous => ({ version: previous.version + 1, background: true })); }, LIVE_REFRESH_MS);
     },
-    onMissedFrames: () => setVersion((value) => value + 1),
+    onMissedFrames: () => setRead(previous => ({ version: previous.version + 1, background: true })),
   }), []);
   useEffect(() => () => { if (pending.current) clearTimeout(pending.current); }, []);
 
   const more = () => {
-    if (!list?.next) return;
-    void fetchTraces(range, list.next).then((page) => setList((current) => current ? { ...page, roots: [...current.roots, ...page.roots] } : page));
+    if (list?.next && !traceBusy) loadRuns(list);
   };
+  const traceError = error && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
+    {error}
+    {!list && <button type="button" className="ui-button ui-button-sm" onClick={retry}>{t("common.tryAgain")}</button>}
+  </div>;
   const untimed = list?.roots.some((root) => !root.timed);
-  const choosePeriod = (next: UsagePeriod) => { setPeriod(next); setOpen(null); };
+  const choosePeriod = (next: UsagePeriod) => {
+    if (period !== next) { setList(null); setError(null); retry(); }
+    setPeriod(next);
+    setOpen(null);
+  };
   const controls = (
     <div className="flex flex-wrap items-center gap-2" data-testid="usage-controls">
       <Select size={settings ? undefined : "sm"} value={period} onChange={(event) => choosePeriod(event.target.value as UsagePeriod)} aria-label={t("usage.history.period")}>
@@ -328,7 +396,7 @@ export function UsageSection() {
         options={[{ value: "cost", label: t("insights.spend") }, { value: "tokens", label: t("insights.tokens") }]} />
     </div>
   );
-  const insights = <UsageInsightsPanel range={range} version={version} metric={metric} groupLabel={usageGroupLabel}
+  const insights = <UsageInsightsPanel background={background} range={range} version={version} metric={metric} groupLabel={usageGroupLabel}
     card={settings ? SIMPLE_CARD : "rounded-2xl border border-hairline/50 bg-card"} />;
 
   if (settings) {
@@ -341,23 +409,25 @@ export function UsageSection() {
             </button>
           )} />
         ) : <>
+          {workspaceLimits}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {controls}
             <a href={usageExportHref(range)} download className="ui-button ui-button-md rounded-full">{t("usage.history.export")}</a>
           </div>
-          {error && <p role="alert" className="px-1 text-[12px] text-danger">{error}</p>}
+          {traceError}
           {insights}
           <CostCaveats summary={summary} />
+          {details}
           <SettingsGroup label={t("usage.page.runs")} block="runs" footnote={untimed ? t("usage.page.untimedNote") : undefined}>
             <SettingsRows>
               {list && !list.roots.length && <SettingsEmptyRow>{t("usage.page.runsEmpty")}</SettingsEmptyRow>}
-              {list?.roots.length ? <ul className="flex flex-col p-1">{list.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}</ul> : null}
-              {list?.next !== undefined && <div className="px-4 py-2"><button type="button" onClick={more} className="settings-quiet cursor-pointer">{t("usage.page.more")}</button></div>}
+              {list?.roots.length ? <ul className="flex flex-col p-1">{list.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => openTrace(root)} />)}</ul> : null}
+              {list?.next !== undefined && <div className="px-4 py-2"><button type="button" disabled={traceBusy} onClick={more} className="settings-quiet cursor-pointer">{t("usage.page.more")}</button></div>}
             </SettingsRows>
           </SettingsGroup>
         </>}
         <PlanUsage />
-        <UsageCapsCard view={summary?.caps} onSaved={() => setVersion((value) => value + 1)} />
+        {capEditor}
         <UsageBudgetCards budget={budget} />
       </div>
     );
@@ -365,6 +435,7 @@ export function UsageSection() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="usage-page">
+      {!open && workspaceLimits}
       <p className="text-[13px] leading-relaxed text-ink-secondary">{t("usage.page.subtitle")}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         {controls}
@@ -372,7 +443,7 @@ export function UsageSection() {
           <Download size={13} />{t("usage.history.export")}
         </a>
       </div>
-      {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
+      {traceError}
       {open ? (
         <TraceView id={open.id} at={open.at} actions={(
           <button type="button" onClick={() => setOpen(null)} className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink">
@@ -383,7 +454,8 @@ export function UsageSection() {
         <>
           {insights}
           <CostCaveats summary={summary} />
-          <WhereItWent range={range} version={version} />
+          <WhereItWent background={background} range={range} version={version} byBot={summary} />
+          {details}
           <section className="rounded-2xl border border-hairline/50 bg-card p-2" aria-label={t("usage.page.runs")}>
             <div className="px-3 pb-1 pt-3">
               <h3 className="text-[15px] font-medium text-ink">{t("usage.page.runs")}</h3>
@@ -391,17 +463,17 @@ export function UsageSection() {
             </div>
             {list && !list.roots.length && <p className="px-3 py-3 text-[13px] text-ink-secondary">{t("usage.page.runsEmpty")}</p>}
             <ul className="mt-1 flex flex-col">
-              {list?.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}
+              {list?.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => openTrace(root)} />)}
             </ul>
             {list?.next !== undefined && (
-              <button type="button" onClick={more} className="m-2 rounded-lg px-3 py-1.5 text-[13px] text-accent hover:bg-raised/50">{t("usage.page.more")}</button>
+              <button type="button" disabled={traceBusy} onClick={more} className="m-2 rounded-lg px-3 py-1.5 text-[13px] text-accent hover:bg-raised/50">{t("usage.page.more")}</button>
             )}
             {untimed && <p className="px-3 pb-3 pt-1 text-[12px] text-ink-tertiary">{t("usage.page.untimedNote")}</p>}
           </section>
         </>
       )}
       <PlanUsage />
-      <UsageCapsCard view={summary?.caps} onSaved={() => setVersion((value) => value + 1)} />
+      {capEditor}
       <UsageBudgetCards budget={budget} />
     </div>
   );

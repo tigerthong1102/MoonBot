@@ -1,5 +1,5 @@
 import type { ProviderBody } from "./openai-chat-refusals.ts";
-import type { RuntimeEvent } from "../contracts.ts";
+import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import { UsdTotal } from "../prices.ts";
 
 // A partially reported cost must not stand in for the entire turn.
@@ -39,6 +39,22 @@ export interface Usage {
   cachedInput?: number;
   input?: number;
   output?: number;
+}
+
+/** A tool loop reports only complete input/output pairs. Partial totals are lower bounds. */
+export function settledChatUsage(
+  counts: { input: number; output: number; cachedInput?: number } | undefined,
+  partial: boolean,
+  budget?: Pick<NonNullable<SendTurnInput["requestBudget"]>, "measuredUsd">,
+) {
+  const measured = budget?.measuredUsd?.();
+  return {
+    ...(counts ? { usage: partial ? { ...counts, partial: true } : counts } : {}),
+    ...(measured && Number.isFinite(measured.cost) && measured.cost >= 0 ? {
+      capCostUsd: measured.cost,
+      ...(measured.costUsdExact ? { capCostUsdExact: measured.costUsdExact } : {}),
+    } : {}),
+  };
 }
 
 export interface CompletionJson extends ProviderBody {

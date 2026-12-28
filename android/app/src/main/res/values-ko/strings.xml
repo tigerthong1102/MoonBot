@@ -647,6 +647,16 @@
     <string name="settings_always_on">켜짐</string>
     <string name="usage_plan_draft">요금제 한도를 사용해 답장 초안 작성</string>
     <string name="usage_detail_tokens">총 토큰 수</string>
+    <string name="quota_day">일일 토큰</string>
+    <string name="quota_window_monthly">월간</string>
+    <string name="quota_month">월간 토큰</string>
+    <string name="quota_unattended">한도에 도달하면 무인 작업만 중지됩니다.</string>
+    <string name="quota_everything">한도에 도달하면 메시지 전송을 포함한 모든 작업이 중지됩니다.</string>
+    <string name="quota_title">사용량 및 한도</string>
+    <string name="quota_left">남은 비율</string>
+    <string name="quota_all_today">오늘 모든 봇의 사용량(UTC)</string>
+    <string name="quota_daily_api">오늘 StartupBot을 통한 API 지출 한도(UTC)</string>
+    <string name="quota_paused">일시 중지됨</string>
     <string name="usage_detail_input">입력</string>
     <string name="usage_detail_output">출력</string>
     <string name="usage_detail_models">모델별</string>

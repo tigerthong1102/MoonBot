@@ -59,6 +59,25 @@ export interface UsageRow {
   contextTokens?: number;
   contextWindow?: number;
   usageStatus?: TraceUsageStatus;
+  tokensReported?: boolean;
+  /** At least one request in this turn returned counts and another omitted them. */
+  tokensPartial?: boolean;
+  /** Only for cap accounting when a full monetary total is unavailable. */
+  capCostUsd?: number;
+  capCostUsdExact?: string;
+}
+
+/** Direct and group turns must book the same measured subset. */
+export function ledgerTokens(tokens?: {
+  input: number; output: number; cachedInput?: number; partial?: boolean;
+}, { capCostUsd, capCostUsdExact }: Pick<UsageRow, "capCostUsd" | "capCostUsdExact"> = {}) {
+  return {
+    input: tokens?.input ?? 0,
+    output: tokens?.output ?? 0,
+    ...(typeof tokens?.cachedInput === "number" ? { cachedInput: tokens.cachedInput } : {}),
+    ...(tokens?.partial ? { tokensPartial: true } : {}),
+    ...(capCostUsd !== undefined ? { capCostUsd, ...(capCostUsdExact ? { capCostUsdExact } : {}) } : {}),
+  };
 }
 
 export type UsageGroupBy = "bot" | "model" | "user" | "day" | "engine" | "routine" | "department";
@@ -72,6 +91,10 @@ export interface UsageGroup {
   key: string;
   label: string;
   turns: number;
+  /** Turns without complete counts, including partial tool loops and legacy zero placeholders. */
+  unmeasuredTurns?: number;
+  /** Some counts are known even when no turn was fully measured, including a reported zero. */
+  hasPartialTokens?: boolean;
   input: number;
   output: number;
   cachedInput: number;
@@ -396,13 +419,22 @@ export function isOnPlanRow(
   return cache.get(row.instanceId)!;
 }
 
+export function hasTokenMeasurement(row: UsageRow): boolean {
+  return row.tokensReported ?? (clean(row.input) > 0 || clean(row.output) > 0);
+}
+
 /** Books one row into a group, keeping its raw aggregates and its additive bar total. */
 function add(totals: RunningGroup, row: UsageRow, cost: number | UsdTotal | null, billable: number | UsdTotal | null): void {
   const { group } = totals;
-  const input = clean(row.input);
-  const output = clean(row.output);
-  const cachedInput = clean(row.cachedInput);
+  const measured = hasTokenMeasurement(row);
+  const input = measured ? clean(row.input) : 0;
+  const output = measured ? clean(row.output) : 0;
+  const cachedInput = measured ? clean(row.cachedInput) : 0;
   group.turns += 1;
+  if (measured && row.tokensPartial) group.hasPartialTokens = true;
+  if (!measured || row.tokensPartial) {
+    group.unmeasuredTurns = (group.unmeasuredTurns ?? 0) + 1;
+  }
   group.input += input;
   group.output += output;
   group.cachedInput += cachedInput;
@@ -429,6 +461,8 @@ export function summarizeUsage(
 ): UsageSummary {
   const groups = new Map<string, RunningGroup>();
   const total = emptyGroup("total", "total");
+  // An explicit zero distinguishes complete data from older reports with no coverage metadata.
+  total.group.unmeasuredTurns = 0;
   const splits = new Map<string, Map<string, RunningGroup>>();
   const split = splitBy && splitBy !== groupBy ? splitBy : null;
   for (const row of rows) {
@@ -438,7 +472,7 @@ export function summarizeUsage(
       group = emptyGroup(key, label);
       groups.set(key, group);
     }
-    const billable = prices ? billableAmount(row, prices) : null;
+    const billable = prices && hasTokenMeasurement(row) && !row.tokensPartial ? billableAmount(row, prices) : null;
     const amount = finiteOrNull(row.costUsd);
     const cost = amount === null ? null : UsdTotal.fromReceipt(amount, row.costUsdExact);
     add(group, row, cost, billable);
@@ -484,18 +518,21 @@ export function usageCsv(rows: UsageRow[], prices: PriceList | null = null): str
   const header = ["time", "bot", "model", "engine", "triggered_by", "input_tokens", "output_tokens", "cached_input_tokens", "cost_usd", "cost_source", ...(prices ? ["billable_usd"] : []), "thread", "department", "person"];
   const lines = [header.join(",")];
   for (const row of rows) {
+    const measured = hasTokenMeasurement(row);
+    const tokenCell = (value?: number) => !measured || finiteOrNull(value) === null ? null
+      : row.tokensPartial ? "≥" + clean(value) : clean(value);
     lines.push([
       row.at,
       row.botName || row.botId,
       row.model,
       row.driverKind,
       triggerLabel(row.trigger),
-      clean(row.input),
-      clean(row.output),
-      clean(row.cachedInput),
+      tokenCell(row.input),
+      tokenCell(row.output),
+      tokenCell(row.cachedInput),
       finiteOrNull(row.costUsd),
       costSourceOf(row),
-      ...(prices ? [billableFor(row, prices)] : []),
+      ...(prices ? [measured && !row.tokensPartial ? billableFor(row, prices) : null] : []),
       row.threadId,
       row.section ?? "",
       personOf(row.trigger) ?? "",

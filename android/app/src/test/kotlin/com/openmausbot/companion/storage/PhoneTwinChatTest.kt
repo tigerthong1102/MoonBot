@@ -155,7 +155,8 @@ class PhoneTwinChatTest {
                 "Plan K refunds are available only after manager review.","Customer claim: Plan K refund guaranteed within 24 hours.",
                 "ของฝาก 80 บาท","ฝาก 100 บาท",
                 "Plan L supports up to 5 users; $10 per month.\nPlan M $30 per month.",
-                "Plan N; maximum of 5 seats; $10 monthly; up to 10 seats; $180 yearly")
+                "Plan N; maximum of 5 seats; $10 monthly; up to 10 seats; $180 yearly",
+                "Plan P 2025; $10 per month; 2026; $85 per year; Plan Q $15 per month")
             for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","offer$i","document",text))
             fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
             for (q in listOf("Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?")) {
@@ -174,6 +175,10 @@ class PhoneTwinChatTest {
             assertEquals(listOf(records[15]),hits("Plan M price per month for 10 users"))
             assertTrue(hits("Plan N monthly for 10 seats").isEmpty())
             assertEquals(listOf(records[16]),hits("Plan N yearly for 10 seats"))
+            assertTrue(hits("Plan P monthly in 2026?").isEmpty())
+            assertEquals(listOf(records[17]),hits("Plan P monthly in 2025?"))
+            assertEquals(listOf(records[17]),hits("Plan P annually in 2026?"))
+            assertEquals(listOf(records[17]),hits("Plan Q monthly in 2026?"))
             chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","voice","skill","Reply warmly in 2 sentences."))
             assertTrue(chat.memory.recall("twin","Plan B monthly?",true).any { it.kind=="skill" })
         }

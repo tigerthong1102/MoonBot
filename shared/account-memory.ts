@@ -61,22 +61,21 @@ export function memoryKeywords(query: string): string[] {
 let segmenter: Intl.Segmenter | undefined;
 export function thaiSubjects(text:string): Set<string> {
   if (!/[\u0e01-\u0e4e]/u.test(text)) return new Set();
-  // Some ICU versions split the noun ของฝาก (souvenir) into the particle
-  // ของ and the unrelated verb ฝาก. Keep it atomic on either segmenter.
+  // ICU can split Thai compounds at ของ even when the suffix has another meaning.
   const value=text.normalize("NFC");
   const words=typeof Intl.Segmenter==="function"
     ? Array.from((segmenter ??= new Intl.Segmenter("th",{granularity:"word"})).segment(value),part=>part.segment)
-    : value.replace(/^ราคา(?:ของ(?!ฝาก))?|เท่าไหร่|เท่าไร/gu," ").match(/[\u0e01-\u0e4e]+/gu) ?? [];
-  const joined=words.map((word,i)=>word==="ฝาก" && words[i-1]==="ของ" ? "ของฝาก" : word);
+    : value.replace(/^ราคา|เท่าไหร่|เท่าไร/gu," ").match(/[\u0e01-\u0e4e]+/gu) ?? [];
+  const joined=words.map((word,i)=>words[i-1]==="ของ" && /[ก-ฮ]/u.test(word) ? "ของ"+word : word);
   return new Set(joined.filter(word=>/[\u0e01-\u0e2e]/u.test(word) && !["ราคา","เท่าไร","เท่าไหร่","ของ"].includes(word)));
 }
 
 const monthlyRate=/(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:\/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:de\s+)?(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))/gu;
 const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:\/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))/gu;
-const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year)|monthly|yearly|annually)|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]/iu;
+const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]/iu;
 export function priceEvidence(text:string) {
-  if (amount.test(text)) return true;
-  for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})\s*[0-9])/gu)) {
+  if (amount.test(text) || amount.test(memoryRate(text)?.rest ?? "")) return true;
+  for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))/gu)) {
     currencies ??= new Set(Intl.supportedValuesOf("currency"));
     if (currencies.has((hit[1]??hit[2]).toUpperCase())) return true;
   }
@@ -85,7 +84,7 @@ export function priceEvidence(text:string) {
 export function memoryRate(text: string, desired?:string) {
   let value=text.normalize("NFKC").toLowerCase().replaceAll("_"," ").replace(/tháng\s+1\s+năm/gu,"tháng năm");
   if (desired && /\b(?:every|each)\s+(?:month|year|annum)\b/u.test(value)) {
-    value=value.split(/[;!?\r\n]|[.,](?=\s)/u).map(part=>
+    value=value.split(/[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and)\s+/u).map(part=>
       priceEvidence(part) || /\b(?:charged|billed|payable|invoiced)\s+(?:each|every)\b/u.test(part) ? part : part.replace(/\b(?:every|each)\s+(?:month|year|annum)\b/gu," ")).join(" ");
   }
   const monthly=value.replace(monthlyRate," ");
@@ -110,51 +109,56 @@ function offerClauses(text:string) {
 }
 
 const customer=/(?:(?:^|\s)(?:for|cho|của)\s+([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$))/u;
+const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
 const maximum=/(?:up to|at most|maximum(?: of)?|tối đa)\s+([0-9]{1,7})[\s-]+(?:users?|seats?|người)/u;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
   const pending=new Set(plans);
   const clients=new Map<string,string>();
-  let target:string | undefined;
+  let target:string | undefined, introductory:string | undefined;
   if (customer.test(query.toLowerCase())) for (const clause of offerClauses(query)) {
     target=labels(fold(clause))[0] ?? target;
     const name=customer.exec(clause)?.[1];
+    if (name && !target) introductory=name;
     if (target && name) clients.set(target,name);
   }
-  const years=query.toLowerCase().match(/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|[a-z]{3}\b|\p{Sc}|\/(?:mo|yr|month|year)))/gu) ?? [];
-  const common=unit && /^\s*(?:(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:|(?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+)\s+(?:and|or|và|hoặc)\s+(?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+)\s+)/iu.test(text) && memoryRate(text)?.unit===unit;
-  let offered:string | undefined;
-  const unqualified=new Set<string>(), constrained=new Set<string>();
+  const years=query.toLowerCase().match(calendarYear);
+  const common=unit && /^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:/iu.test(text) && memoryRate(text)?.unit===unit;
+  const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
+  let offered:string | undefined, dates:readonly string[] | undefined;
+  let provisional=false;
   let plan:string | undefined, limit:string | undefined, counts=new Set<string>();
-  for (const part of offerClauses(text)) {
+  for (const part of offerClauses(offers)) {
     const id=labels(fold(part))[0];
-    if (id) { plan=id; counts.clear(); limit=undefined; offered=undefined; }
+    if (id) {
+      if (plan && provisional) pending.delete(plan);
+      plan=id; counts.clear(); limit=undefined; offered=undefined; dates=undefined; provisional=false;
+    }
     if (!plan || !pending.has(plan)) continue;
+    if (years) dates=part.match(calendarYear) ?? dates;
+    offered=customer.exec(part)?.[1] ?? offered;
     const wanted=requested.get(plan);
     const seats=memorySeats(part), cap=maximum.exec(part)?.[1];
-    const qualifiesPrice=!!cap && !constrained.has(plan) && unqualified.has(plan) && !priceEvidence(part) && !memoryRate(part);
-    if (seats.size || cap) { counts=seats; limit=cap; constrained.add(plan); }
+    const qualifiesPrice=(!!cap || seats.size>0) && provisional && !priceEvidence(part) && !memoryRate(part);
+    if (seats.size || cap) { counts=seats; limit=cap; provisional=false; }
     if (wanted && counts.size && ![...counts].some(count=>wanted.has(count))) continue;
     if (limit && wanted && [...wanted].every(n=>Number(n)>Number(limit))) continue;
-    const client=clients.get(plan);
-    offered=customer.exec(part)?.[1] ?? offered;
+    if (years && dates && !dates.some(year=>years.includes(year))) continue;
+    const client=clients.get(plan) ?? introductory;
     if (client && offered && client!==offered) continue;
     if (!qualifiesPrice && currency.length && !currency.some(code=>memoryKeywords(part).includes(code))) continue;
-    if (years.length) {
-      const dates=part.match(/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|[a-z]{3}\b|\p{Sc}|\/(?:mo|yr|month|year)))/gu);
-      if (dates && !dates.some(year=>years.includes(year))) continue;
-    }
     if (unit && !common && !qualifiesPrice && memoryRate(part,unit)?.unit!==unit) continue;
-    if (wanted && !counts.size && !limit) unqualified.add(plan);
+    if (wanted && !counts.size && !limit) provisional=true;
     else pending.delete(plan);
   }
-  return [...pending].every(id=>unqualified.has(id) && !constrained.has(id));
+  if (plan && provisional) pending.delete(plan);
+  return !pending.size;
 }
 
 export function seatsByPlan(text:string, plans:readonly string[], question=true) {
   const result=new Map<string,Set<string>>();
   const quantities=memorySeats(text);
   if (!plans.length || !quantities.size) return result;
-  if (question && plans.length>1 && quantities.size===1 && /\b(?:both|each(?!\s+(?:month|year|annum)))\b|cả hai|mỗi gói/iu.test(text) && !/[?!.;]\s*\S/u.test(text)) {
+  if (question && plans.length>1 && quantities.size===1 && /\bboth\s+(?:plans?|tiers?|models?)\b|\b(?:seats?|users?)\s+(?:each|for both)\b|\beach\s+(?:plan|tier|model)\b|cả hai|mỗi gói/iu.test(text) && !/[?!.;]\s*\S/u.test(text)) {
     for (const id of plans) result.set(id,quantities);
     return result;
   }
@@ -174,7 +178,7 @@ export function seatsByPlan(text:string, plans:readonly string[], question=true)
 
 export function memoryQueryTerms(query: string, rateRemoved=false) {
   const input=query.slice(0,2048);
-  const text = input.replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
+  const text = input.replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs|versus)\s+(?:plan|model)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
   const terms = memoryKeywords(text);
   if (identifiers.length) {

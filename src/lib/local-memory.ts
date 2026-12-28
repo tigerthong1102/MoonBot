@@ -479,7 +479,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       const normalized=new Map<Part,Set<string>>();
       const sized=new Map<Part,Set<string>>();
       const rated=new Set<Part>();
-      const candidates=[...scores.values()].filter(hit=>{
+      const possessive=new Set<Part>();
+      const matched=[...scores.values()].filter(hit=>{
         const {row}=hit;
         if (row.scope!==audience) return false;
         const discard=()=>{ scores.delete(row.id+"/"+row.part); return false; };
@@ -487,7 +488,10 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           const context=new Set(memoryKeywords(row.text));
           if (row.kind==="document" && subjects?.size) {
             const found=thaiSubjects(row.text);
-            if (![...subjects].some(word=>found.has(word)) && !names.some(word=>context.has(word))) return discard();
+            if (![...subjects].some(word=>found.has(word)) && !names.some(word=>context.has(word))) {
+              if (![...subjects].some(word=>word.startsWith("ของ") && found.has(word.slice("ของ".length)))) return discard();
+              possessive.add(row);
+            }
           }
           normalized.set(row,context);
         }
@@ -530,6 +534,12 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         }
         return true;
       });
+      const preferCompound=possessive.size && matched.some(({row})=>row.kind==="document" && !possessive.has(row));
+      const candidates=preferCompound ? matched.filter(({row})=>{
+        if (!possessive.has(row)) return true;
+        scores.delete(row.id+"/"+row.part);
+        return false;
+      }) : matched;
       for (const word of topics) {
         if (seats.size && (counts.has(word) || /^(?:seats?|users?|nguoi|dung)$/.test(word))) continue;
         const hits=candidates.filter(({row})=>normalized.get(row)?.has(word) ?? row.terms.includes(audience+"/"+word));
@@ -545,7 +555,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         const winners=new Set<Part>();
         for (const label of labels) {
           const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
-          const unquoted=matching.filter(hit=>!/(?:^|[\n“"]\s*)(?:(?:the )?(?:customer|buyer|client)\s+(?:claims?|says?|requests?|e-?mail|message|wrote)\b|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu.test(hit.row.text));
+          const unquoted=matching.filter(hit=>!/(?:^|[\n“"]\s*)(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu.test(hit.row.text));
           const pool=unquoted.length!==matching.length && unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text)) ? unquoted : matching;
           const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;
           const top=Math.max(0,...pool.map(strength));

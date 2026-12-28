@@ -108,6 +108,9 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
   assert.ok(matches("Plan A $10 per month; supports up to 5 users",3));
   assert.ok(matches("Plan A $10 per month; supports up to 5 users",5));
   assert.ok(matches("Plan A $10 per month",10));
+  assert.ok(matches("Plan A $20 per month; includes 10 seats",10));
+  assert.ok(!matches("Plan A $20 per month; includes 5 seats",10));
+  assert.ok(!matches("Plan A $20 per month; 10 seats: $100 annually",10));
 });
 
 test("price evidence keeps each requested customer, amount and period attached to the right offer",()=>{
@@ -123,11 +126,21 @@ test("price evidence keeps each requested customer, amount and period attached t
     assert.ok(supports(text,"plan a","Plan A monthly in 2026?"));
   }
   assert.ok(!supports("Plan A 2025 9 USD per month; Plan A 2026 90 USD per year","plan a","Plan A monthly in 2026?"));
+  for (const separator of ["; ",", ","\n"]) {
+    const old="Plan A 2025"+separator+"$10 per month";
+    assert.ok(!supports(old,"plan a","Plan A monthly in 2026?"));
+    assert.ok(supports(old,"plan a","Plan A monthly in 2025?"));
+    assert.ok(supports(old+"; 2026; $15 per month","plan a","Plan A monthly in 2026?"));
+    assert.ok(!supports(old+"; 2026; $150 annually","plan a","Plan A monthly in 2026?"));
+    assert.ok(supports(old+"; Plan B $15 monthly","plan b","Plan B monthly in 2026?"));
+  }
+  assert.ok(!supports("Plan A 2025 $9 per month","plan a","Plan A monthly in 2026 for Kim?"));
   assert.equal(memoryRate("Plan A maintenance costs $20 every month.","month")?.unit,"month");
   assert.equal(memoryRate("Plan A activation fee $80. Usage reports are sent each month.","month"),undefined);
   for (const code of ["AUD","GBP","CAD","USD","JPY"]) assert.ok(priceEvidence("29 "+code+" per month"));
   assert.ok(priceEvidence("Monthly price: Free"));
   assert.ok(!priceEvidence("Monthly pricing meeting"));
+  assert.ok(!priceEvidence("Meeting on Jun 5 monthly"));
   assert.ok(!priceEvidence("10 reports each month"));
   assert.ok(!memoryQueryTerms("How much does it cost to plan a site visit?").includes("plan a"));
   assert.ok(memoryQueryTerms("What is plan a annually for kim?").includes("plan a"));
@@ -138,8 +151,29 @@ test("price evidence keeps each requested customer, amount and period attached t
   assert.ok(!seatsByPlan("What does Plan A include? Plan B for 5 users each month?",ids).has("plan a"));
 });
 
+test("separates a shared offer from unrelated claims, features and events",()=>{
+  for (const query of ["How much is plan a monthly for Acme?","How much do plan a and plan b cost?"]) {
+    assert.ok(memoryQueryTerms(query).includes("plan a"));
+  }
+  for (const price of ["Available for 9 USD per month","Price per month: 19","Giá mỗi tháng: 100.000"]) assert.ok(priceEvidence(price));
+  assert.equal(memoryRate("Plan A activation fee for 5 seats $90 includes usage reports every month.","month"),undefined);
+  const ids=["plan a","plan b"];
+  for (const q of ["Does Plan A include both email and chat, and what does Plan B cost for 10 seats?",
+    "Does Plan A give each user email, and what does Plan B cost for 10 seats?"]) {
+    assert.ok(!seatsByPlan(q,ids).has("plan a"));
+  }
+  const ten=new Map([["plan a",new Set(["10"])]]);
+  assert.ok(!offerSupports("Plan A and Plan B support up to 5 users at $10 per month.","month",["plan a"],ten));
+  assert.ok(offerSupports("Plan A up to 5 users $120 annually; Plan A $10 monthly per user.","month",["plan a"],ten));
+  const sheet="Plan A and Plan B cost $15 per month for Acme.";
+  assert.ok(!offerSupports(sheet,"month",["plan a"],new Map(),[],"Plan A monthly for Nam?"));
+  assert.ok(!offerSupports(sheet,"month",["plan a"],new Map(),[],"For Nam, what does Plan A cost per month?"));
+  assert.ok(offerSupports(sheet,"month",ids,new Map(),[],"For Acme, compare Plan A and Plan B monthly?"));
+  assert.ok(offerSupports("Plan A for Nam $29/mo; for Acme 5 seats $10/mo, 10 seats $20/mo.","month",["plan a"],ten,[],"Plan A monthly for Acme, 10 seats?"));
+});
+
 test("separates complete Thai words from similar prefixes",()=>{
-  for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"],["ของฝาก","ฝาก"]]) {
+  for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"],["ของฝาก","ฝาก"],["ของเล่น","เล่น"],["ของขวัญ","ขวัญ"]]) {
     const terms=thaiSubjects("ราคา"+wanted+"เท่าไร?");
     assert.ok([...thaiSubjects(wanted)].some(term=>terms.has(term)));
     assert.ok(![...thaiSubjects(other)].some(term=>terms.has(term)));

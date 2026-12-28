@@ -164,6 +164,33 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() {
+        let app = launchPreview()
+        let threads = app.buttons["threads-toggle.preview-pepper"]
+        threads.tap()
+        let open = app.buttons["open-roster-search"]
+        open.tap()
+        let search = app.textFields["roster-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("iCloud")
+        XCTAssertTrue(app.buttons["thread.preview-icloud"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(threads.value as? String, "Expanded, 3 threads")
+        open.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Email")
+        XCTAssertEqual(search.value as? String, "Email")
+        XCTAssertTrue(app.buttons["thread.preview-gmail"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["thread.preview-icloud"].exists)
+    }
+
+    @MainActor
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
@@ -178,8 +205,14 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-gmail"].exists)
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
 
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "iCloud")
         app.buttons["Cancel"].tap()
-        app.buttons["open-roster-search"].tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        let reopen = app.buttons["open-roster-search"]
+        XCTAssertTrue(reopen.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reopen.tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
@@ -785,10 +818,10 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     private func assertThread(_ title: String, in app: XCUIApplication) {
-        let header = app.buttons["thread-switcher"]
-        let expected = NSPredicate(format: "label == %@", "Switch thread: \(title)")
-        let appeared = XCTNSPredicateExpectation(predicate: expected, object: header)
-        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 15), .completed)
+        let expected = "Switch thread: \(title)"
+        let header = app.buttons.matching(identifier: "thread-switcher")
+            .matching(NSPredicate(format: "label == %@", expected)).element
+        XCTAssertTrue(header.waitForExistence(timeout: 15), "Missing thread header \(expected)")
     }
 
     @MainActor

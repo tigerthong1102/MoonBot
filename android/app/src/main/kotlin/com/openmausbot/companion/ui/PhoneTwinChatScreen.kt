@@ -196,11 +196,11 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                 Column {
                     PhoneTwinProfile(store, pendingExport, {
                         if (access() && chat === store) { exportRequested = true; exportDocument.launch("startupbot-twin.json") }
-                    }, { pendingExport = null }, { load(cursors) }, { access() && chat === store }) {
+                    }, { pendingExport = null }, { load(cursors) }, { access() && chat === store }, deleted = {
                         memoryPicker.first.draftState.value = ""
                         chat = null; store.close(); unlocked = false; draft = ""; prompt = null; replyTo = null; cursors = emptyList()
                         page = PhoneTwinChat.Page(emptyList(), false); pendingExport = null; pendingFile = null
-                    }
+                    }, memoryEditing = memoryPicker.first.draftState.value.isNotEmpty())
                     if (paused) Text(stringResource(R.string.twin_profile_paused))
                 }
             } }
@@ -212,7 +212,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     importRequested = true
                     document.launch(arrayOf("text/*", "text/markdown", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"))
                 }
-            }, { pendingFile = null }, { load(cursors) }, { access() && chat === store }, paused) } }
+            }, { pendingFile = null }, { load(cursors) }, { access() && chat === store }, paused, memoryEditing = memoryPicker.first.draftState.value.isNotEmpty()) } }
             item {
                 if (page.hasOlder) TextButton(onClick = { page.entries.firstOrNull()?.let { load(cursors + it.id) } }) {
                     Text(stringResource(R.string.phone_twin_older))

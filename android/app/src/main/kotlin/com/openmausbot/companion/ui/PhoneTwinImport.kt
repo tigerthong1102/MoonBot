@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, paused: Boolean = false) {
+internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, paused: Boolean = false, memoryEditing: Boolean = false) {
     val resolver = LocalContext.current.contentResolver
     var expanded by remember { mutableStateOf(false) }
     var transcript by remember { mutableStateOf("") }
@@ -101,7 +101,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.twin_import_title)) }
     if (expanded) Column {
         Text(stringResource(R.string.twin_import_help))
-        Button(onClick = { if (canAccess()) choose() }) { Text(stringResource(R.string.twin_import_choose)) }
+        Button(enabled = !memoryEditing, onClick = { if (canAccess()) choose() }) { Text(stringResource(R.string.twin_import_choose)) }
         OutlinedTextField(transcript, { replace(it, "") }, maxLines = 5, visualTransformation = if (blocked) PasswordVisualTransformation() else VisualTransformation.None, label = { Text(stringResource(R.string.twin_import_transcript)) })
         val lines = remember(transcript) { transcript.lines().map { it.trim() }.filter { it.isNotEmpty() } }
         if (!blocked && lines.isNotEmpty()) {

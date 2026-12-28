@@ -9,7 +9,7 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.storage.PhoneTwinChat
 
 @Composable
-internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () -> Unit, clear: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, deleted: () -> Unit) {
+internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () -> Unit, clear: () -> Unit, changed: () -> Unit, canAccess: () -> Boolean, deleted: () -> Unit, memoryEditing: Boolean = false) {
     val resolver = LocalContext.current.contentResolver
     var expanded by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
@@ -39,7 +39,7 @@ internal fun PhoneTwinProfile(store: PhoneTwinChat, pending: Uri?, choose: () ->
     }
     Text(stringResource(R.string.twin_profile_export_help))
     if (pending == null) {
-        Button(enabled = !current.paused, onClick = { if (canAccess()) choose() }) { Text(stringResource(R.string.twin_profile_export)) }
+        Button(enabled = !current.paused && !memoryEditing, onClick = { if (canAccess()) choose() }) { Text(stringResource(R.string.twin_profile_export)) }
     } else {
         Button(enabled = !current.paused, onClick = {
             if (!canAccess()) return@Button

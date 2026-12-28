@@ -210,12 +210,14 @@ extension DeviceSource {
         let launchTool = #"^(?:mở|chạy|khởi động|open|launch|start|run)\s+(?:google chrome|firefox|safari|terminal|powershell)(?=$|[\s.,!?:])"#
         let fileOperation = #"^(?:find|move|rename|copy|print|install|uninstall|tìm|di chuyển|đổi tên|sao chép|in|cài đặt|gỡ cài đặt)\s"#
         let machine = #"(?:(?:on|from|in|to) (?:my|the) (?:computer|desktop|laptop|pc|mac|local drive|downloads folder|documents folder|cloud pc|cloud desktop)\b|(?:trên|từ|trong|vào) (?:laptop|thư mục downloads|máy ảo|máy tính))"#
+        let web = #"(?:^(?:tìm|tìm kiếm|tra cứu|search|search the web|web search|look it up|browse the web)[\s.!?]*$)|(?:^(?:(?:hãy|thử|giúp tôi|bạn)\s+)*(?:tìm(?: kiếm)?|tra(?: cứu)?|kiểm tra)\s+(?:(?:giúp (?:tôi|mình)|thông tin)\s+)?(?:trên\s+)?(?:mạng|web|internet|google)(?:[\s,:.!?]|$))|(?:^(?:please\s+)?(?:search (?:the )?(?:web|internet|online)|web search|look (?:this |it )?up online|browse the web)(?:[\s,:.!?]|$))"#
+        if text.hasPrefix("/") || text.range(of: web, options: [.regularExpression, .caseInsensitive]) != nil { return false }
         let request = strip(polite, from: text)
         let task = strip(polite, from: strip(#"^would you\s+"#, from: request))
         func matches(_ pattern: String) -> Bool {
             task.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
         }
-        if matches(#"^run (?:a )?word count\b"#) { return true }
+        if request.range(of: #"^run (?:a )?word count\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
         if matches(startApp) || matches(explicitApp) || matches(desktopControl) || matches(launchTool) { return false }
         if matches(localAction) && matches(localTarget) { return false }
         return !((matches(localAction) || matches(fileOperation)) && (matches(machine) || matches(localFile)))

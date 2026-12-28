@@ -24,13 +24,16 @@ internal object ChatMemory {
     private val launchTool = Regex("""^(?:mở|chạy|khởi động|open|launch|start|run)\s+(?:google chrome|firefox|safari|terminal|powershell)(?=$|[\s.,!?:])""", RegexOption.IGNORE_CASE)
     private val fileOperation = Regex("""^(?:find|move|rename|copy|print|install|uninstall|tìm|di chuyển|đổi tên|sao chép|in|cài đặt|gỡ cài đặt)\s""", RegexOption.IGNORE_CASE)
     private val machine = Regex("""(?:(?:on|from|in|to) (?:my|the) (?:computer|desktop|laptop|pc|mac|local drive|downloads folder|documents folder|cloud pc|cloud desktop)\b|(?:trên|từ|trong|vào) (?:laptop|thư mục downloads|máy ảo|máy tính))""", RegexOption.IGNORE_CASE)
+    private val web = Regex("""(?:^(?:tìm|tìm kiếm|tra cứu|search|search the web|web search|look it up|browse the web)[\s.!?]*$)|(?:^(?:(?:hãy|thử|giúp tôi|bạn)\s+)*(?:tìm(?: kiếm)?|tra(?: cứu)?|kiểm tra)\s+(?:(?:giúp (?:tôi|mình)|thông tin)\s+)?(?:trên\s+)?(?:mạng|web|internet|google)(?:[\s,:.!?]|$))|(?:^(?:please\s+)?(?:search (?:the )?(?:web|internet|online)|web search|look (?:this |it )?up online|browse the web)(?:[\s,:.!?]|$))""", RegexOption.IGNORE_CASE)
     private val would = Regex("""^would you\s+""", RegexOption.IGNORE_CASE)
     private val wordCount = Regex("""^run (?:a )?word count\b""", RegexOption.IGNORE_CASE)
 
     fun allowed(prompt: String): Boolean {
         val text = java.text.Normalizer.normalize(prompt.trim(), java.text.Normalizer.Form.NFC)
-        val task = text.replaceFirst(polite,"").replaceFirst(would,"").replaceFirst(polite,"")
-        if (wordCount.containsMatchIn(task)) return true
+        if (text.startsWith("/") || web.containsMatchIn(text)) return false
+        val request = text.replaceFirst(polite,"")
+        if (wordCount.containsMatchIn(request)) return true
+        val task = request.replaceFirst(would,"").replaceFirst(polite,"")
         if (startApp.containsMatchIn(task) || explicitApp.containsMatchIn(task) ||
             desktopControl.containsMatchIn(task) || launchTool.containsMatchIn(task)) return false
         if (localAction.containsMatchIn(task) && localTarget.containsMatchIn(task)) return false

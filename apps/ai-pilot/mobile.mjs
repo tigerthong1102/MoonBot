@@ -1,4 +1,5 @@
 import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
+import { webIntent } from "../../shared/web-intent.ts";
 import { allowedMemory, withMemory } from "../../shared/account-memory.ts";
 import { mobileZaloConnection } from "./mobile-zalo-connection.mjs";
 import { createShop } from "./zalo-hub.mjs";
@@ -1252,7 +1253,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             "You are a StartupBot AI Agent on a phone, not the Chief.")
         : instructions;
       const groupInstructions = groupRun ? "This is a group conversation. Previous assistant responses may have been written by other group members; do not imply that you authored them." : "";
-      const excerpts=groupRun || !body.memoryScope || skill!=="chat" ? [] : allowedMemory(localMemory,body.memoryScope);
+      const excerpts=groupRun || !body.memoryScope || skill!=="chat" || body.prompt.trimStart().startsWith("/") || webIntent(body.prompt.trim())
+        ? [] : allowedMemory(localMemory,body.memoryScope);
       const messages = [{ role: "system", content: [agentInstructions, groupInstructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: withMemory(body.prompt,excerpts) }];
       const bounded=boundedRequest({model:policy.model,messages},policy,owner);
       const fingerprint=groupRun?native.groupFingerprint(bounded,groupRun):digest(JSON.stringify(bounded));

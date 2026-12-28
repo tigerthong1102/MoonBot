@@ -17,6 +17,11 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
   const matches = pages.slice(-32).reverse();
   for (const item of matches) expect((await context(item)).heading).toBe("");
   expect(read).not.toHaveBeenCalled();
+  for (const item of matches) {
+    const parent=await context({...item,sheetHeading:"Monthly prices:",sheetCurrency:""},true);
+    expect(parent.heading).toBe("Monthly prices:");
+  }
+  expect(read).not.toHaveBeenCalled();
   const sparse = sheetContextReader(read,async () => false);
   for (const item of matches) await sparse(item,true);
   expect(read).not.toHaveBeenCalled();

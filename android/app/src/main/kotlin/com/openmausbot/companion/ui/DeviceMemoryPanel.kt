@@ -51,7 +51,8 @@ internal class MemoryPicker {
     }
     var expanded by mutableStateOf(false)
     var awaiting = false
-    fun finishExport() {
+    // Publish completion together so observers cannot see a cleared destination with stale items.
+    fun finishExport() = androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
         selected = null
         outgoing = null
         exportFailed = false

@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {memoryPassages} from "./local-memory";
-import {byteSize, lastPriceHeading, memoryKeywords, memoryRate, offerSupports, pricePassage, requestedCurrencies, seatsByPlan} from "../../shared/account-memory";
+import {byteSize, lastPriceHeading, lastSheetCurrency, memoryKeywords, memoryRate, offerSupports, pricePassage, requestedCurrencies, seatsByPlan} from "../../shared/account-memory";
 import {readChatFiles, readMemoryText} from "./browser-chat-files";
 
 it("keeps filenames, UTF-8 content and document order",async()=>{
@@ -101,6 +101,27 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
       expect(valid(no)).toBe(false);
     }
   }
+  const customerSheet=usd+"For Acme only\nMonthly prices:\nPlan A $10\nYearly prices:\nPrices in EUR:\nFor Beta only\nPlan B $99";
+  const yearSheet="Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20";
+  for (const [body,unit,yes,no] of [
+    [customerSheet,"year","Plan B yearly for Beta?","Plan B yearly for Acme?"],
+    [yearSheet,"month","Plan B monthly in 2025?","Plan B monthly in 2026?"],
+  ] as const) {
+    const plan=["plan b"];
+    for (const excerpt of [body,pricePassage(body,undefined,plan)]) {
+      expect(offerSupports(excerpt,unit,plan,new Map(),[],yes)).toBe(true);
+      expect(offerSupports(excerpt,unit,plan,new Map(),[],no)).toBe(false);
+    }
+  }
+  const introTerms=usd+"Between 5 and 10 seats\nAll prices exclude VAT.\n";
+  const firstOffer="Plan A $10 monthly";
+  const limited=pricePassage(introTerms+firstOffer,undefined,["plan a"]);
+  expect(limited).toBe(introTerms+firstOffer);
+  expect(pricePassage(firstOffer,lastPriceHeading(introTerms+firstOffer),["plan a"])).toBe(limited);
+  for (const seats of [4,5,7,10,12]) {
+    const q="Plan A monthly for "+seats+" seats?";
+    expect(offerSupports(limited,"month",["plan a"],seatsByPlan(q,["plan a"]),[],q)).toBe(seats>=5 && seats<=10);
+  }
   const scope=usd+"For Acme only\n";
   const terms="Invoices are delivered electronically to the subscription owner.\n".repeat(21);
   const rule=scope+"Monthly prices:\n";
@@ -120,8 +141,26 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   expect(pricePassage("Plan A $10 monthly",lastPriceHeading(scope+terms),["plan a"])).toBe(scope+"Plan A $10 monthly");
   const left="Plan 59 $10 monthly\nPlan 60 $10 monthly\n";
   const right="billed in EUR\nPlan 61 $10 monthly";
+  expect(pricePassage(left,undefined,["plan 59","plan 60"],right)).toBe(left+"billed in EUR");
   expect(pricePassage(left,undefined,["plan 60"],right)).toBe("Plan 60 $10 monthly\nbilled in EUR");
   expect(pricePassage(right,undefined,["plan 61"],"",undefined,false)).toBe("Plan 61 $10 monthly");
+  expect(pricePassage(left+"billed ",undefined,["plan 60"],"in EUR\nPlan 61 $10 monthly")).toBe("Plan 60 $10 monthly\nbilled in EUR");
+  const section="Prices in USD:\nFor Acme only\nMonthly prices:\n";
+  for (const count of [93,94,95,96]) {
+    const body=section+Array.from({length:count},(_,i)=>"Plan "+(i+1)+" $"+(i+10)+"\n").join("")+next+"\nPlan C $119\n";
+    const chunks=memoryPassages(new TextEncoder().encode(body));
+    let heading:string|undefined, currency:string|undefined;
+    for (const [index,part] of chunks.entries()) {
+      const lookahead=chunks.slice(index+1,index+3).join("");
+      if (part.includes("Plan B")) {
+        const quote=pricePassage(part,heading,["plan b"],lookahead,currency,!index);
+        expect(quote).toBe(next);
+        expect(offerSupports(quote,"year",["plan b"],new Map(),["eur"],"Plan B yearly in EUR for Acme?")).toBe(false);
+      }
+      heading=lastPriceHeading(part,lookahead,currency,heading,!index) ?? heading;
+      currency=lastSheetCurrency(part,!index,lookahead) ?? currency;
+    }
+  }
   const following="for Acme only\nPlan 151 $160";
   const carried=pricePassage("Plan 150 $159\n","Monthly prices:",label,following);
   expect(carried).toBe("Monthly prices:\nPlan 150 $159\nfor Acme only");

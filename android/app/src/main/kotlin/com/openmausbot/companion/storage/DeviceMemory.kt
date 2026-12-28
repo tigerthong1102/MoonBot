@@ -251,16 +251,22 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var target:String?=null
         var introductory:String?=null
         var offered:String?=null
-        if (customer.containsMatchIn(query.lowercase())) for (clause in offerClauses(query)) {
+        val byPlan=mutableMapOf<String,MutableList<String>>()
+        val comparison=queryTerms(query).filter { ' ' in it }.toSet().size>1
+        if (comparison || customer.containsMatchIn(query.lowercase())) for (clause in offerClauses(query)) {
             target=queryTerms(clause).firstOrNull { ' ' in it } ?: target
+            if (comparison && target!=null) byPlan.getOrPut(target) { mutableListOf() }.add(clause)
             val name=customer.find(clause)?.groupValues?.get(1)
             if (name!=null) {
                 if (target!=null) clients[target]=name else introductory=name
             }
         }
-        val years=year.findAll(query.lowercase()).map { it.value }.toSet()
-        val byIdentity=years.isNotEmpty() || introductory!=null || clients.isNotEmpty()
-        if (!byIdentity && unit==null && requested.isEmpty() && currency.isEmpty()) return true
+        val allYears=year.findAll(query.lowercase()).map { it.value }.toSet()
+        val byIdentity=allYears.isNotEmpty() || introductory!=null || clients.isNotEmpty()
+        if (!comparison && !byIdentity && unit==null && requested.isEmpty() && currency.isEmpty()) return true
+        var years=allYears
+        var codes=currency
+        var billing=unit
         val needsAmount=byIdentity && unit==null && currency.isEmpty() && priceQuery.containsMatchIn(query) && priceEvidence(text)
         val common=unit!=null && commonOffer.containsMatchIn(text.lowercase()) && period(text)?.unit==unit
         val pending=plans.toMutableSet()
@@ -274,6 +280,11 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             val id=queryTerms(part).firstOrNull { ' ' in it }
             if (id!=null) {
                 if (plan!=null && provisional) pending.remove(plan)
+                val terms=byPlan[id]?.joinToString("; ")
+                val local=terms?.let { lookupTerms(it) }.orEmpty()
+                codes=currency.filter { it in local }.ifEmpty { currency }
+                years=terms?.let { year.findAll(it).map { hit -> hit.value }.toSet() }.orEmpty().ifEmpty { allYears }
+                billing=unit ?: terms?.let { period(it)?.unit }
                 plan=id; counts=emptySet(); limit=null; offered=null; dates=emptySet(); provisional=false
             }
             val current=plan ?: continue
@@ -305,9 +316,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             if (bounds!=null && wanted!=null && wanted.none { it.toInt() in bounds }) continue
             val client=clients[current] ?: introductory
             if (client!=null && activeClient!=null && client!=activeClient) continue
-            if (!qualifiesPrice && currency.isNotEmpty() && lookupTerms(part).none { it in currency }) continue
+            if (!qualifiesPrice && codes.isNotEmpty() && lookupTerms(part).none { it in codes }) continue
             if (activeYears.isNotEmpty() && activeYears.none { it in years }) continue
-            if (unit!=null && !common && !qualifiesPrice && period(part,unit)?.unit!=unit) continue
+            if (billing!=null && !common && !qualifiesPrice && period(part,billing)?.unit!=billing) continue
             if ((years.isNotEmpty() && activeYears.isEmpty()) || (client!=null && activeClient==null) ||
                 (wanted!=null && counts.isEmpty() && limit==null)) provisional=true
             else pending.remove(current)

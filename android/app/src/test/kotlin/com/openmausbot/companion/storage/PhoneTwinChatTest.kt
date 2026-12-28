@@ -169,7 +169,12 @@ class PhoneTwinChatTest {
                 "Plan Y supports up to 20 users and requires at least 10 users; $10 monthly.",
                 "Plan Z requires at least 10 users and supports up to 20 users; $10 monthly.",
                 "For up to 5 users, Plan 2 $10 per month; Plan 3 $20 per month",
-                "For 10-20 seats, Plan 4 $10 per month")
+                "For 10-20 seats, Plan 4 $10 per month",
+                "Plan 5 10 EUR per month; Plan 6 20 USD per month",
+                "Plan 5 10 USD per month; Plan 6 20 EUR per month",
+                "Plan 7 2025 $10 monthly; Plan 8 2026 $90 yearly",
+                "Plan 7 2025 $90 yearly; Plan 8 2026 $10 monthly",
+                "Plan 7 2026 $10 monthly; Plan 8 2025 $90 yearly")
             for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","offer$i","document",text))
             fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
             for (q in listOf("Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?",
@@ -195,6 +200,9 @@ class PhoneTwinChatTest {
             assertEquals(listOf(records[28]),hits("Plan 3 price per month for 10 users"))
             assertTrue(hits("Plan 4 monthly for 9 users?").isEmpty())
             assertEquals(listOf(records[29]),hits("Plan 4 monthly for 15 users?"))
+            assertEquals(listOf(records[31]),hits("Compare Plan 5 monthly in USD vs Plan 6 monthly in EUR"))
+            assertEquals(listOf(records[30]),hits("Compare Plan 5 monthly in EUR vs Plan 6 monthly in USD"))
+            assertEquals(listOf(records[32]),hits("Plan 7 monthly in 2025 vs Plan 8 yearly in 2026"))
             assertEquals(listOf(records[0]),hits("Plan B monthly?"))
             assertEquals(listOf(records[1]),hits("Plan C monthly in USD?"))
             assertEquals(listOf(records[5]),hits("Plan G for 5 users monthly?"))

@@ -149,15 +149,22 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const pending=new Set(plans);
   const clients=new Map<string,string>();
   let target:string | undefined, introductory:string | undefined;
-  if (customer.test(query.toLowerCase())) for (const clause of offerClauses(query)) {
+  const byPlan=new Map<string,string[]>();
+  const comparison=new Set(labels(fold(query))).size>1;
+  if (comparison || customer.test(query.toLowerCase())) for (const clause of offerClauses(query)) {
     target=labels(fold(clause))[0] ?? target;
+    if (comparison && target) {
+      if (!byPlan.has(target)) byPlan.set(target,[]);
+      byPlan.get(target)?.push(clause);
+    }
     const name=customer.exec(clause)?.[1];
     if (name && !target) introductory=name;
     if (target && name) clients.set(target,name);
   }
-  const years=query.toLowerCase().match(calendarYear);
-  const byIdentity=!!(years || introductory || clients.size);
-  if (!byIdentity && !unit && !requested.size && !currency.length) return true;
+  const allYears=query.toLowerCase().match(calendarYear);
+  const byIdentity=!!(allYears || introductory || clients.size);
+  if (!comparison && !byIdentity && !unit && !requested.size && !currency.length) return true;
+  let years=allYears, codes=currency, billing=unit;
   const needsAmount=byIdentity && !unit && !currency.length && /(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query) && priceEvidence(text);
   const common=unit && /^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:/iu.test(text) && memoryRate(text)?.unit===unit;
   const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
@@ -168,6 +175,12 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     const id=labels(fold(part))[0];
     if (id) {
       if (plan && provisional) pending.delete(plan);
+      const terms=byPlan.get(id)?.join("; ");
+      const words=terms && currency.length ? new Set(memoryKeywords(terms)) : undefined;
+      const local=words ? currency.filter(code=>words.has(code)) : [];
+      codes=local.length ? local : currency;
+      years=(terms ? terms.match(calendarYear) : null) ?? allYears;
+      billing=unit ?? (terms ? memoryRate(terms)?.unit : undefined);
       plan=id; counts.clear(); limit=undefined; offered=undefined; dates=undefined; provisional=false;
     }
     if (!plan || !pending.has(plan)) continue;
@@ -195,11 +208,11 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     if (wanted && counts.size && ![...counts].some(count=>wanted.has(count))) continue;
     const bounds=limit;
     if (bounds && wanted && [...wanted].every(n=>Number(n)<bounds.low || Number(n)>bounds.high)) continue;
-    if (years && activeYears && !activeYears.some(year=>years.includes(year))) continue;
+    if (years && activeYears && !years.some(year=>activeYears.includes(year))) continue;
     const client=clients.get(plan) ?? introductory;
     if (client && activeClient && client!==activeClient) continue;
-    if (!qualifiesPrice && currency.length && !currency.some(code=>memoryKeywords(part).includes(code))) continue;
-    if (unit && !common && !qualifiesPrice && memoryRate(part,unit)?.unit!==unit) continue;
+    if (!qualifiesPrice && codes.length && !codes.some(code=>memoryKeywords(part).includes(code))) continue;
+    if (billing && !common && !qualifiesPrice && memoryRate(part,billing)?.unit!==billing) continue;
     if ((years && !activeYears) || (client && !activeClient) || (wanted && !counts.size && !limit)) provisional=true;
     else pending.delete(plan);
   }

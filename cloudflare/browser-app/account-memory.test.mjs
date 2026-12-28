@@ -142,6 +142,22 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
   assert.ok(!matches("Plan A $20 per month; 10 seats: $100 annually",10));
 });
 
+test("plan comparisons keep each currency, billing period and year with the requested plan",()=>{
+  const compare=(query,text,plans=["plan a","plan b"])=>offerSupports(text,memoryRate(query)?.unit,plans,new Map(),requestedCurrencies(query),query);
+  const q="Compare Plan A monthly in USD vs Plan B monthly in EUR";
+  assert.ok(compare(q,"Plan A 10 USD per month; Plan B 20 EUR per month"));
+  assert.ok(!compare(q,"Plan A 10 EUR per month; Plan B 20 USD per month"));
+  assert.ok(!compare(q,"Plan A 10 EUR per month",["plan a"]));
+  assert.ok(compare(q,"Plan B 20 EUR per month",["plan b"]));
+  assert.ok(compare("Compare Plan A vs Plan B monthly in USD","Plan A 10 USD monthly; Plan B 20 USD monthly"));
+  const mixed="Plan A monthly in 2025 vs Plan B yearly in 2026";
+  assert.ok(compare(mixed,"Plan A 2025 $10 monthly; Plan B 2026 $90 yearly"));
+  assert.ok(!compare(mixed,"Plan A 2025 $90 yearly; Plan B 2026 $10 monthly"));
+  assert.ok(!compare(mixed,"Plan A 2026 $10 monthly; Plan B 2025 $90 yearly"));
+  const vi="So sánh Gói A mỗi tháng bằng USD với Gói B mỗi tháng bằng EUR";
+  assert.ok(!compare(vi,"Gói A 10 EUR mỗi tháng; Gói B 20 USD mỗi tháng",["goi a","goi b"]));
+});
+
 test("price evidence keeps each requested customer, amount and period attached to the right offer",()=>{
   const query="Plan A monthly for Acme? Plan B monthly for Nam?";
   const supports=(text,plan,q=query)=>offerSupports(text,"month",[plan],new Map(),[],q);

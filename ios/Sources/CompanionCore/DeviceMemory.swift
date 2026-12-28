@@ -354,17 +354,21 @@ extension PhoneTwinChat {
     private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
         var clients = [String:String]()
         var target:String?, offered:String?, introductory:String?
-        if field(customer,query.lowercased()) != nil {
+        var byPlan = [String:[String]]()
+        let comparison = Set(queryTerms(query).filter { $0.contains(" ") }).count > 1
+        if comparison || field(customer,query.lowercased()) != nil {
             for part in offerClauses(query) {
                 target = queryTerms(part).first(where:{ $0.contains(" ") }) ?? target
+                if comparison, let target { byPlan[target,default:[]].append(part) }
                 if let name = field(customer,part) {
                     if let target { clients[target] = name } else { introductory = name }
                 }
             }
         }
-        let years = calendarYears(query.lowercased())
-        let byIdentity = !years.isEmpty || introductory != nil || !clients.isEmpty
-        if !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
+        let allYears = calendarYears(query.lowercased())
+        let byIdentity = !allYears.isEmpty || introductory != nil || !clients.isEmpty
+        if !comparison && !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
+        var years = allYears, codes = currency, billing = unit
         let needsAmount = byIdentity && unit == nil && currency.isEmpty &&
             query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil && priceEvidence(text)
         let common = unit != nil && text.lowercased().range(of:#"^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:"#,options:.regularExpression) != nil && period(text)?.unit == unit
@@ -376,6 +380,12 @@ extension PhoneTwinChat {
         for clause in sourceClauses(offers) {
             if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) {
                 if let plan, provisional { pending.remove(plan) }
+                let terms = byPlan[id]?.joined(separator:"; ")
+                let local = terms.map { currency.intersection(lookupTerms($0)) } ?? []
+                let localYears = terms.map { calendarYears($0) } ?? []
+                codes = local.isEmpty ? currency : local
+                years = localYears.isEmpty ? allYears : localYears
+                billing = unit ?? terms.flatMap { period($0)?.unit }
                 plan = id; counts.removeAll(); limit = nil; offered = nil; dates.removeAll(); provisional = false
             }
             guard let plan, pending.contains(plan) else { continue }
@@ -405,8 +415,8 @@ extension PhoneTwinChat {
             if !activeYears.isEmpty && years.isDisjoint(with:activeYears) { continue }
             let client = clients[plan] ?? introductory
             if let client, let activeClient, client != activeClient { continue }
-            if !qualifiesPrice && !currency.isEmpty && currency.isDisjoint(with:lookupTerms(clause)) { continue }
-            if let unit, !common, !qualifiesPrice, period(clause,desired:unit)?.unit != unit { continue }
+            if !qualifiesPrice && !codes.isEmpty && codes.isDisjoint(with:lookupTerms(clause)) { continue }
+            if let billing, !common, !qualifiesPrice, period(clause,desired:billing)?.unit != billing { continue }
             if (!years.isEmpty && activeYears.isEmpty) || (client != nil && activeClient == nil) ||
                 (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
             else { pending.remove(plan) }

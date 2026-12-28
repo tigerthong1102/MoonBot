@@ -73,6 +73,14 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
     expect(offerSupports(usd+"Monthly prices:\nPlan 1 $10\n"+updated,"year",label,new Map(),["eur"])).toBe(true);
     expect(offerSupports(usd+"Monthly prices:\nPlan 1 $10\n"+updated,"year",label,new Map(),["usd"])).toBe(false);
   }
+  const byRow=usd+Array.from({length:260},(_,i)=>(i===90 ? "Currency=EUR\n" : "")+"Plan "+(i+1)+" $"+(i+10)+" monthly\n").join("");
+  const rowPages=memoryPassages(new TextEncoder().encode(byRow));
+  for (const n of [90,91,250]) {
+    const page=rowPages.find(p=>p.includes("Plan "+n+" "))!;
+    const declaration=n===90 ? usd : "Currency=EUR\n";
+    const excerpt=pricePassage(page,undefined,["plan "+n],"",rowPages.slice(0,rowPages.indexOf(page)).join("").includes("Currency=EUR") ? "Currency=EUR" : usd.trim());
+    expect(excerpt).toBe(declaration+"Plan "+n+" $"+(n+9)+" monthly");
+  }
   const following="for Acme only\nPlan 151 $160";
   const carried=pricePassage("Plan 150 $159\n","Monthly prices:",label,following);
   expect(carried).toBe("Monthly prices:\nPlan 150 $159\nfor Acme only");

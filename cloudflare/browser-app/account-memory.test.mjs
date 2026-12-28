@@ -227,10 +227,26 @@ test("a conjunction inside a customer name does not start another quote",()=>{
 });
 
 test("short sheet terms and individual currency options stay attached to their prices",()=>{
-  const match=(text,q)=>offerSupports(text,memoryRate(q)?.unit,memoryQueryTerms(q).filter(w=>w.includes(" ")),new Map(),requestedCurrencies(q),q);
+  const match=(text,q)=>{
+    const plans=memoryQueryTerms(q).filter(w=>w.includes(" "));
+    return offerSupports(text,memoryRate(q)?.unit,plans,seatsByPlan(q,plans),requestedCurrencies(q),q);
+  };
   const sheet="Monthly prices:\nFor Acme only\nPlan A $19\nPlan B $29";
   assert.ok(!match(sheet,"What is Plan B monthly for Beta?"));
   assert.ok(match(sheet,"What is Plan B monthly for Acme?"));
+  for (const [text,positive,negative] of [
+    ["Plan 701 10 USD/5 seats monthly (free trial)","Plan 701 monthly in USD for 5 seats?","Plan 701 yearly in USD for 5 seats?"],
+    ["Prices in USD:\nPlan 702 ₨100/month","Plan 702 monthly?","Plan 702 monthly in USD?"],
+    ["Prices in USD:\nPlan 703 $10 monthly (no ¥ payments)","Plan 703 monthly in USD?","Plan 703 monthly in JPY?"],
+    ["PLAN 704 $10 MONTHLY FOR ALL 2025 RENEWALS","Plan 704 monthly in 2025?","Plan 704 monthly in 2027?"],
+    ["Plan 705 costs $10 monthly.","Plan 705 monthly?","I'm on Plan 705. Does it include monthly reports?"],
+  ]) {
+    assert.ok(match(text,positive),positive);
+    assert.ok(!match(text,negative),negative);
+  }
+  const lek="Compare Plan A at ALL 500 monthly vs Plan B at USD 20 monthly";
+  assert.ok(!match("Plan A 500 USD monthly; Plan B 20 USD monthly",lek));
+  assert.ok(match("Plan A 500 ALL monthly; Plan B 20 USD monthly",lek));
   const mixed="Plan A 99 EUR monthly / 799 USD annually";
   assert.ok(!match(mixed,"Plan A monthly in USD?"));
   assert.ok(!match(mixed,"Plan A yearly in EUR?"));
@@ -252,6 +268,14 @@ test("short sheet terms and individual currency options stay attached to their p
     ["10 USD for Plan/615 monthly","Plan 615 monthly in USD?","Plan 615 monthly in EUR?"],
     ["Plan 616 ALL 1999 monthly","Plan 616 monthly in 2026?","Plan 616 yearly?"],
     ["Both Plan 617 and Plan 618 include chat. Only the latter includes monthly reports.","Does Plan 618 include monthly reports?","Does Plan 617 include monthly reports?"],
+    ["Support costs 10 EUR monthly. Both Plan 801 and Plan 802 cost 99 USD/year.","Plan 801 yearly in USD?","Plan 801 monthly in EUR?"],
+    ["Both Plan 803 and Plan 804 cost $10 monthly. Both are for Acme only.","Plan 803 monthly for Acme?","Plan 803 monthly for Beta?"],
+    ["Both Plan 805 and Plan 806 cost $10 monthly. Both are valid in 2025.","Plan 805 monthly in 2025?","Plan 805 monthly in 2026?"],
+    ["Both Plan 807 and Plan 808 cost $10 monthly. Both support up to 5 users.","Plan 807 monthly for 5 users?","Plan 807 monthly for 6 users?"],
+    ["Plan 809 and Plan 810 cost 19 USD pr. måned.","Plan 809 monthly in USD?","Plan 809 yearly in USD?"],
+    ["Plan 811 and Plan 812 cost 19 USD pr. år.","Plan 811 yearly in USD?","Plan 811 monthly in USD?"],
+    ["Both Plan 813 and Plan 814\ninclude monthly reports.","Does Plan 813 include monthly reports?","Does Plan 813 include monthly backups?"],
+    ["Both Plan 815 and Plan 816\u00a0include monthly reports.","Does Plan 815 include monthly reports?","Does Plan 815 include yearly reports?"],
   ]) {
     assert.ok(match(text,positive),positive);
     assert.ok(!match(text,negative),negative);

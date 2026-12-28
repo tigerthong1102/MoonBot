@@ -169,6 +169,14 @@ class PhoneTwinChatTest {
                     assertTrue(prices("Plan 180 yearly in USD?").isEmpty())
                 }
             }
+            PhoneTwinChat(File(temp.root,"rows.db")).use { other ->
+                val rows="Prices in USD:\n"+(1..260).joinToString("") { (if (it==91) "Currency=EUR\n" else "")+"Plan $it $"+(it+9)+" monthly\n" }
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rows","document",rows))
+                for ((n,code) in listOf(90 to "USD",91 to "EUR",250 to "EUR")) {
+                    val expected=(if (n==90) "Prices in USD:\n" else "Currency=EUR\n")+"Plan $n $"+(n+9)+" monthly"
+                    assertEquals(listOf(expected),other.memory.recall("twin","Plan $n monthly in $code?").map { it.text })
+                }
+            }
             val extended="Monthly prices:\n"+(1..220).joinToString("") { "Plan $it $"+(it+9)+"\n"+(if (it==151) "for Acme only\n" else "") }
             PhoneTwinChat(File(temp.root,"extended.db")).use { other ->
                 other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sheet","document",extended))
@@ -221,6 +229,19 @@ class PhoneTwinChatTest {
                 Triple("10 USD for Plan/615 monthly","Plan 615 monthly in USD?","Plan 615 monthly in EUR?"),
                 Triple("Plan 616 ALL 1999 monthly","Plan 616 monthly in 2026?","Plan 616 yearly?"),
                 Triple("Both Plan 617 and Plan 618 include chat. Only the latter includes monthly reports.","Does Plan 618 include monthly reports?","Does Plan 617 include monthly reports?"),
+                Triple("Support costs 10 EUR monthly. Both Plan 801 and Plan 802 cost 99 USD/year.","Plan 801 yearly in USD?","Plan 801 monthly in EUR?"),
+                Triple("Both Plan 803 and Plan 804 cost $10 monthly. Both are for Acme only.","Plan 803 monthly for Acme?","Plan 803 monthly for Beta?"),
+                Triple("Both Plan 805 and Plan 806 cost $10 monthly. Both are valid in 2025.","Plan 805 monthly in 2025?","Plan 805 monthly in 2026?"),
+                Triple("Both Plan 807 and Plan 808 cost $10 monthly. Both support up to 5 users.","Plan 807 monthly for 5 users?","Plan 807 monthly for 6 users?"),
+                Triple("Plan 809 and Plan 810 cost 19 USD pr. måned.","Plan 809 monthly in USD?","Plan 809 yearly in USD?"),
+                Triple("Plan 811 and Plan 812 cost 19 USD pr. år.","Plan 811 yearly in USD?","Plan 811 monthly in USD?"),
+                Triple("Both Plan 813 and Plan 814\ninclude monthly reports.","Does Plan 813 include monthly reports?","Does Plan 813 include monthly backups?"),
+                Triple("Both Plan 815 and Plan 816\u00a0include monthly reports.","Does Plan 815 include monthly reports?","Does Plan 815 include yearly reports?"),
+                Triple("Plan 701 10 USD/5 seats monthly (free trial)","Plan 701 monthly in USD for 5 seats?","Plan 701 yearly in USD for 5 seats?"),
+                Triple("Prices in USD:\nPlan 702 ₨100/month","Plan 702 monthly?","Plan 702 monthly in USD?"),
+                Triple("Prices in USD:\nPlan 703 $10 monthly (no ¥ payments)","Plan 703 monthly in USD?","Plan 703 monthly in JPY?"),
+                Triple("PLAN 704 $10 MONTHLY FOR ALL 2025 RENEWALS","Plan 704 monthly in 2025?","Plan 704 monthly in 2027?"),
+                Triple("Plan 705 costs $10 monthly.","Plan 705 monthly?","I'm on Plan 705. Does it include monthly reports?"),
                 Triple("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
                 Triple("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
                 Triple("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

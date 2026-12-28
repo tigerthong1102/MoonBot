@@ -265,9 +265,9 @@ type SheetPart = Pick<Part,"id"|"scope"|"part"|"text"|"sheetHeading"|"sheetCurre
 
 export function sheetContextReader(read:(id:string,first:number,last:number)=>Promise<SheetPart[]>) {
   const sources=new Map<string,SheetContext[]>();
-  return async (row:SheetPart):Promise<SheetContext>=>{
+  return async (row:SheetPart,needCurrency=false):Promise<SheetContext>=>{
     const {sheetHeading:heading,sheetCurrency:currency}=row;
-    if (!row.part || (heading!==undefined && (currency!==undefined || (!heading && !lastPriceHeading(row.text))))) {
+    if (!row.part || (heading!==undefined && (currency!==undefined || (!needCurrency && !heading && !lastPriceHeading(row.text))))) {
       return {heading,currency};
     }
     const key=row.scope+"/"+row.id;
@@ -511,7 +511,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         const fromPrefix=code.length===1;
         const rows=await recent(parts.index("tokens"),audience+"/"+(fromPrefix ? prefix : code),8);
         for (const part of rows) {
-          if (part.scope!==audience || part.sheetHeading==="" && !fromPrefix) continue;
+          if (part.scope!==audience || part.sheetHeading==="" && !part.sheetCurrency && !currency.length && !fromPrefix) continue;
           const index=part.part+(fromPrefix ? 1 : 0);
           if (!index) continue;
           const row:Part|undefined=fromPrefix ? await result(parts.get([part.id,index])) : part;
@@ -519,7 +519,9 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           const prior:Part|undefined=fromPrefix ? part : await result(parts.get([part.id,index-1]));
           if (prior?.scope!==audience) continue;
           const tail=prior.text.split(/[\n\r\f]/u).at(-1)?.trimStart();
-          if (!tail || !/^[\p{L}\p{M}]+[ \t]+$/u.test(tail) || !memoryKeywords(tail+code).includes(label) || !(await previousHeading(row)).heading) continue;
+          if (!tail || !/^[\p{L}\p{M}]+[ \t]+$/u.test(tail) || !memoryKeywords(tail+code).includes(label)) continue;
+          const context=await previousHeading(row,!!currency.length);
+          if (!context.heading && !context.currency) continue;
           const text=tail+row.text;
           const terms=memoryKeywords(text).map(word=>audience+"/"+word);
           if (terms.includes(audience+"/"+label)) add({...row,text,terms},0);
@@ -529,13 +531,13 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         if (row.scope!==audience) continue;
         if (!labels.some(label=>row.terms.includes(audience+"/"+label)) &&
             !(readOnlyFallback && memoryKeywords(row.text).some(term=>labels.includes(term)))) continue;
-        const {heading:title,currency}=await previousHeading(row);
-        if (!title && !lastPriceHeading(row.text)) continue;
+        const {heading:title,currency:declared}=await previousHeading(row,!!currency.length);
+        if (!title && !declared && !lastPriceHeading(row.text) && !lastSheetCurrency(row.text,!row.part)) continue;
         const key=IDBKeyRange.bound([row.id,row.part+1],[row.id,row.part+2]);
         const next:Part[]=await result(parts.getAll(key));
         if (!row.part && !next.length) continue;
         const following=next.filter(item=>item.scope===audience).map(item=>item.text).join("");
-        const excerpt=pricePassage(row.text,title,labels,following,currency || undefined);
+        const excerpt=pricePassage(row.text,title,labels,following,declared || undefined);
         if (!excerpt) {
           scores.delete(row.id+"/"+row.part);
           continue;

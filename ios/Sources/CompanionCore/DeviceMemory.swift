@@ -197,7 +197,7 @@ extension PhoneTwinChat {
         guard try deviceUsage() <= Self.localAllowance else { throw DeviceMemoryError.full }
         let source = sqlite3_last_insert_rowid(db)
         var part: Int64 = 0
-        let sheet = input.text.contains(":") && Self.lastPriceHeading(input.text) != nil
+        let sheet = Self.lastPriceHeading(input.text) != nil || input.text.components(separatedBy:.newlines).contains(where:Self.sheetCurrency)
         var chunk = ""
         func append() throws {
             try Task.checkCancellation()
@@ -263,14 +263,15 @@ extension PhoneTwinChat {
             period(value)?.rest.range(of:pattern,options:.regularExpression) != nil { return true }
         return hasCurrencyAmount(value)
     }
-    private static func hasCurrencyAmount(_ value:String, wanted:Set<String>? = nil) -> Bool {
+    private static func hasCurrencyAmount(_ value:String, wanted:Set<String>? = nil, fallback:String? = nil) -> Bool {
         let codes = currencyAmount?.matches(in:value,range:NSRange(value.startIndex...,in:value)) ?? []
         return codes.contains { match in
             let slot = match.range(at:1).location == NSNotFound ? 2 : 1
             guard let range = Range(match.range(at:slot),in:value) else { return false }
             let token = value[range].lowercased()
             if let wanted { return wanted.contains(currencySymbols[token] ?? token) }
-            return currencySymbols[token] != nil || Locale.commonISOCurrencyCodes.contains(token.uppercased())
+            if (token == "¥" || token == "￥") && (fallback == "jpy" || fallback == "cny") { return false }
+            return token.count != 3 || Locale.commonISOCurrencyCodes.contains(token.uppercased())
         }
     }
     private static let billed = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क"#)
@@ -474,8 +475,8 @@ extension PhoneTwinChat {
                 }
             }
         }
-        if split != nil && heading == nil { return nil }
-        guard heading != nil || Self.lastPriceHeading(body) != nil else { return body }
+        if split != nil && heading == nil && currency == nil { return nil }
+        guard heading != nil || currency != nil || Self.lastPriceHeading(body) != nil || Self.lastSheetCurrency(body,firstPage:part==0,following:"") != nil else { return body }
         let full = body + (try followingParts(source,part))
         guard part>0 || full != body else { return body }
         var rows = [String](), included:String?
@@ -505,7 +506,7 @@ extension PhoneTwinChat {
                 beforeRows = false
                 selected = ids.contains(where:wanted.contains)
                 if selected {
-                    guard let heading else { return body }
+                    guard let heading = heading ?? currency else { return body }
                     var lines = heading.components(separatedBy:.newlines).filter { !Self.sheetCurrency($0) || $0 == currency }
                     if let currency, !lines.contains(currency) { lines.insert(currency,at:0) }
                     let context = lines.joined(separator:"\n")
@@ -521,7 +522,7 @@ extension PhoneTwinChat {
         return excerpt.utf8.count <= 1200 ? excerpt : nil
     }
     private static let currencyLine = try? NSRegularExpression(pattern:#"^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$"#)
-    private static let alternative = try? NSRegularExpression(pattern:#"(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#)
+    private static let alternative = try? NSRegularExpression(pattern:#"(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?!\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người)(?![\p{L}\p{N}]))(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#)
     private static func priceOptions(_ clause:String) -> [String] {
         var options = [String](), start = clause.startIndex
         let separators = (alternative?.matches(in:clause,range:NSRange(clause.startIndex...,in:clause)) ?? []).compactMap { Range($0.range,in:clause) }
@@ -576,7 +577,7 @@ extension PhoneTwinChat {
         }
         for (i,code) in defaults {
             let part = parts[i]
-            if priceEvidence(part), !hasCurrencyAmount(part), (!part.contains("¥") && !part.contains("￥")) || code == "jpy" || code == "cny", part.range(of:#"\b(?:in|bằng)\s+[a-z]{3}\b"#,options:.regularExpression) == nil {
+            if priceEvidence(part), !hasCurrencyAmount(part,fallback:code), part.range(of:#"\b(?:in|bằng)\s+[a-z]{3}\b"#,options:.regularExpression) == nil {
                 parts[i] += " " + code
             }
         }
@@ -626,12 +627,16 @@ extension PhoneTwinChat {
         }
         return true
     }
+    private static let sharedPlan = #"(?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+)"#
+    private static let predicateSentence = #"(?:(?!\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s|$))[^;!?。！？；\r\n])+"#
+    private static let sharedContinuation = #"[.;!?。！？；\r\n]\s*(?:both|cả hai)(?!\s+\#(sharedPlan)\b)\s+\#(predicateSentence)"#
+    private static let sharedPredicate = #"(?:^|(?<=[.;:!?。！？；\r\n]))([ \t\u00a0]*)(?:(?:both|cả hai)\s+)?(\#(sharedPlan))\s+(?:and|or|và|hoặc)\s+(\#(sharedPlan))[\s\u00a0]+(\#(predicateSentence)(?:\#(sharedContinuation))*)"#
     private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
         func normalizeCode(_ value:String) -> String {
-            value.replacingOccurrences(of:#"\bALL[ \t]+(?=[0-9])"#,with:"ALL",options:.regularExpression)
+            value.replacingOccurrences(of:#"(?<!\b[Ff][Oo][Rr] )\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?i:renewals?|users?|seats?)\b)"#,with:"ALL",options:.regularExpression)
         }
         let sentences = query.replacingOccurrences(of:#"[!?。！？]|\.(?=\s)"#,with:"?",options:.regularExpression)
-        let featureQuery = sentences.components(separatedBy:"?").filter { queryTerms($0).contains(where:{ $0.contains(" ") }) }.joined(separator:"; ").lowercased()
+        let featureQuery = sentences.components(separatedBy:"?").drop(while:{ !queryTerms($0).contains(where:{ $0.contains(" ") }) }).joined(separator:"; ").lowercased()
         var clients = [String:String]()
         var target:String?, offered:String?, introductory:String?
         var byPlan = [String:[String]](), shared = [String]()
@@ -654,7 +659,7 @@ extension PhoneTwinChat {
         let priced = priceEvidence(text)
         let asksPrice = query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil
         let needsAmount = byIdentity && unit == nil && currency.isEmpty && asksPrice && priced
-        let offers = normalizeCode(text).lowercased().replacingOccurrences(of:#"(?:^|(?<=[.;:!?。！？；\r\n]))[ \t]*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))([ \t]+(?:(?!\.(?:\s|$))[^;!?。！？；\r\n])+)"#,with:"$1$3;$2$3",options:.regularExpression)
+        let offers = normalizeCode(text).lowercased().replacingOccurrences(of:sharedPredicate,with:"$1$2 $4;$3 $4",options:.regularExpression)
         var pending = plans, counts = Set<String>()
         var provisional = false
         var plan:String?, limit:(low:Int,high:Int)?

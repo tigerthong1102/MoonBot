@@ -236,6 +236,15 @@ test("short sheet terms and individual currency options stay attached to their p
   assert.ok(!match(mixed,"Plan A yearly in EUR?"));
   assert.ok(match(mixed,"Plan A monthly in EUR?"));
   assert.ok(match(mixed,"Plan A yearly in USD?"));
+  for (const offer of ["Plan A monthly (10 USD)","Plan A 10 USD/5 seats monthly","Prices in USD:\nPlan A $10 monthly (no € payments)"]) {
+    assert.ok(match(offer,"Plan A monthly in USD?"),offer);
+    assert.ok(!match(offer,"Plan A monthly in EUR?"),offer);
+  }
+  assert.ok(match("Prices in USD:\nPlan A £20 monthly","Plan A monthly in GBP?"));
+  assert.ok(!match("Prices in USD:\nPlan A £20 monthly","Plan A monthly in USD?"));
+  assert.ok(!match("Plan A $10 monthly for all 2025 renewals","Plan A monthly price in 2027?"));
+  assert.ok(!match("Plan A supports search. Plan B includes chat.","Which has monthly reports, Plan A or Plan B?"));
+  assert.ok(match("Both Plan A and Plan B include monthly reports.","Does Plan A include monthly reports?"));
   assert.ok(match("Plan/9 $10 monthly","Plan 9 monthly?"));
   for (const text of ["Plan A 10 USD monthly/99 EUR annually","Plan A 10 USD monthly (EUR 99 annually)"]) {
     assert.ok(!match(text,"Plan A monthly in EUR?"));

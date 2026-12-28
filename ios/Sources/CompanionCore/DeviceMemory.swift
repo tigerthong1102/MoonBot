@@ -254,7 +254,8 @@ extension PhoneTwinChat {
     private enum Period { case month, year }
     private static let monthlyRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:de\s+)?(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))"#)
     private static let annualRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))"#)
-    private static let currencyAmount = try? NSRegularExpression(pattern:#"(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))"#)
+    private static let currencySymbols = ["€":"eur","₫":"vnd","£":"gbp","₹":"inr","₩":"krw","฿":"thb","₽":"rub","₺":"try","₪":"ils","₱":"php"]
+    private static let currencyAmount = try? NSRegularExpression(pattern:#"(?:[0-9]\s*([a-z]{3}\b|(?!\$)\p{Sc})|(\b[a-z]{3}|(?!\$)\p{Sc})(?=\s*[0-9]))"#)
     private static func priceEvidence(_ text:String) -> Bool {
         let value = text.lowercased()
         let pattern = #"\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]"#
@@ -263,14 +264,13 @@ extension PhoneTwinChat {
         return hasCurrencyAmount(value)
     }
     private static func hasCurrencyAmount(_ value:String, wanted:Set<String>? = nil) -> Bool {
-        if value.contains("€") && (wanted?.contains("eur") ?? true) { return true }
-        if value.contains("₫") && (wanted?.contains("vnd") ?? true) { return true }
         let codes = currencyAmount?.matches(in:value,range:NSRange(value.startIndex...,in:value)) ?? []
         return codes.contains { match in
             let slot = match.range(at:1).location == NSNotFound ? 2 : 1
             guard let range = Range(match.range(at:slot),in:value) else { return false }
-            if let wanted { return wanted.contains(value[range].lowercased()) }
-            return Locale.commonISOCurrencyCodes.contains(value[range].uppercased())
+            let token = value[range].lowercased()
+            if let wanted { return wanted.contains(currencySymbols[token] ?? token) }
+            return token.count != 3 || Locale.commonISOCurrencyCodes.contains(token.uppercased())
         }
     }
     private static let billed = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क"#)
@@ -393,6 +393,10 @@ extension PhoneTwinChat {
         }
         return nil
     }
+    private static let currencyHeading = try? NSRegularExpression(pattern:#"^(?:currency\s*[:=]|(?:all\s+)?(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s|giá\s)"#,options:.caseInsensitive)
+    private static func currencyDefault(_ line:String) -> Bool {
+        line.hasSuffix(":") || currencyHeading?.firstMatch(in:line,range:NSRange(line.startIndex...,in:line)) != nil
+    }
     private static func sheetCurrency(_ line:String) -> Bool {
         guard let code = field(currencyLine,line.lowercased()) else { return false }
         return Locale.commonISOCurrencyCodes.contains(code.uppercased())
@@ -402,7 +406,7 @@ extension PhoneTwinChat {
         for raw in page.components(separatedBy:.newlines) {
             let line = raw.trimmingCharacters(in:.whitespaces)
             if line.hasSuffix(":"), lastPriceHeading(line) != nil { beforeRows = true }
-            else if (beforeRows || line.hasSuffix(":")) && sheetCurrency(line) { currency = line }
+            else if (beforeRows || currencyDefault(line)) && sheetCurrency(line) { currency = line }
             else if beforeRows && queryTerms(line).contains(where: { $0.contains(" ") }) { beforeRows = false }
         }
         if beforeRows && !following.isEmpty {
@@ -441,7 +445,7 @@ extension PhoneTwinChat {
         guard !wanted.isEmpty, Self.queryTerms(body).contains(where:wanted.contains) else { return split == nil ? original : nil }
         var heading:String?, currency:String?
         if part > 0 {
-            try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0) ORDER BY p.part DESC") { q in
+            try statement("SELECT t.body,p.part FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part<? AND (p.part=0 OR instr(t.body,':')>0 OR t.body LIKE '% in %' OR instr(t.body,'bằng')>0) ORDER BY p.part DESC") { q in
                 sqlite3_bind_int64(q,1,source)
                 sqlite3_bind_int64(q,2,part)
                 while try step(q) {
@@ -489,7 +493,7 @@ extension PhoneTwinChat {
                 continue
             }
             let clean = line.trimmingCharacters(in:.whitespaces)
-            if (beforeRows || clean.hasSuffix(":")) && Self.sheetCurrency(clean) {
+            if (beforeRows || Self.currencyDefault(clean)) && Self.sheetCurrency(clean) {
                 if continuation { break }
                 currency = clean
                 if !intro { selected = false; continue }
@@ -517,13 +521,26 @@ extension PhoneTwinChat {
         return excerpt.utf8.count <= 1200 ? excerpt : nil
     }
     private static let currencyLine = try? NSRegularExpression(pattern:#"^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$"#)
+    private static let alternative = try? NSRegularExpression(pattern:#"(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#)
+    private static func priceOptions(_ clause:String) -> [String] {
+        var options = [String](), start = clause.startIndex
+        for hit in alternative?.matches(in:clause,range:NSRange(clause.startIndex...,in:clause)) ?? [] {
+            guard let range = Range(hit.range,in:clause) else { continue }
+            let left = String(clause[start..<range.lowerBound])
+            let next = clause[range.upperBound...].prefix { $0 != "/" && $0 != "(" }
+            if !priceEvidence(left) || !priceEvidence(String(next)) { continue }
+            options.append(left)
+            start = range.upperBound
+        }
+        options.append(String(clause[start...]))
+        return options
+    }
     private static func sourceClauses(_ text:String) -> [String] {
         var parts = [String](), defaults = [Int:String]()
         var rates = [Int:String]()
         var heading:String?, rate:String?
         var prefix = "", beforeRows = false
-        let offers = text.replacingOccurrences(of:#"(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#,with:"; ",options:[.regularExpression,.caseInsensitive])
-        for clause in offerClauses(offers) {
+        for clause in offerClauses(text).flatMap(priceOptions) {
             var part = clause
             if let title = field(rateHeading,clause), let colon = clause.firstIndex(of:":") {
                 rate = title
@@ -534,7 +551,7 @@ extension PhoneTwinChat {
             let clean = part.trimmingCharacters(in:.whitespacesAndNewlines)
             if clean.isEmpty { continue }
             let code = field(currencyLine,part).flatMap { Locale.commonISOCurrencyCodes.contains($0.uppercased()) ? $0 : nil }
-            if let code, beforeRows || clean.hasSuffix(":") || !parts.contains(where:{ priceEvidence($0) || queryTerms($0).contains(where:{ $0.contains(" ") }) }) {
+            if let code, beforeRows || currencyDefault(clean) || !parts.contains(where:{ priceEvidence($0) || queryTerms($0).contains(where:{ $0.contains(" ") }) }) {
                 heading = code
                 continue
             }
@@ -595,7 +612,7 @@ extension PhoneTwinChat {
               let range = Range(hit.range(at:1),in:text) else { return nil }
         return String(text[range])
     }
-    private static let calendarYear = try? NSRegularExpression(pattern:#"(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?:\#(currencyCodes))\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:\#(currencyCodes))\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))"#)
+    private static let calendarYear = try? NSRegularExpression(pattern:#"(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?!all\b)(?:\#(currencyCodes))\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:\#(currencyCodes))\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))"#)
     private static func calendarYears(_ text:String) -> Set<String> {
         let matches = calendarYear?.matches(in:text,range:NSRange(text.startIndex...,in:text)) ?? []
         return Set(matches.map { (text as NSString).substring(with:$0.range) })
@@ -610,11 +627,12 @@ extension PhoneTwinChat {
     private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
         var clients = [String:String]()
         var target:String?, offered:String?, introductory:String?
-        var byPlan = [String:[String]]()
+        var byPlan = [String:[String]](), shared = [String]()
         let comparison = Set(queryTerms(query).filter { $0.contains(" ") }).count > 1
         if comparison || field(customer,query.lowercased()) != nil {
             for part in offerClauses(query) {
                 target = queryTerms(part).first(where:{ $0.contains(" ") }) ?? target
+                if target == nil { shared.append(part) }
                 if comparison, let target { byPlan[target,default:[]].append(part) }
                 if let name = field(customer,part) {
                     if let target { clients[target] = name } else { introductory = name }
@@ -629,7 +647,7 @@ extension PhoneTwinChat {
         let priced = priceEvidence(text)
         let asksPrice = query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil
         let needsAmount = byIdentity && unit == nil && currency.isEmpty && asksPrice && priced
-        let offers = text.lowercased().replacingOccurrences(of:#"^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
+        let offers = text.lowercased().replacingOccurrences(of:#"^\s*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
         var pending = plans, counts = Set<String>()
         var provisional = false
         var plan:String?, limit:(low:Int,high:Int)?
@@ -641,6 +659,7 @@ extension PhoneTwinChat {
                 current = queryTerms(clause).first(where:{ $0.contains(" ") }) ?? current
                 if let current { sections[current,default:[]].append(clause) }
             }
+            if !shared.isEmpty && !matchesSchedule(plans.flatMap { sections[$0] ?? [] }.joined(separator:" "),shared.joined(separator:" ")) { return false }
             for id in plans {
                 if !matchesSchedule(sections[id]?.joined(separator:" ") ?? "",byPlan[id]?.joined(separator:" ") ?? query) { return false }
             }

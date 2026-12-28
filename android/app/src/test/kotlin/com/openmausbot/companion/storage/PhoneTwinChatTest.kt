@@ -156,16 +156,18 @@ class PhoneTwinChatTest {
             save("Prices",sheet)
             assertEquals(listOf("Monthly prices:\nPlan 150 $159"),hits("Plan 150 monthly price?"))
             assertTrue(hits("Plan 150 yearly price?").isEmpty())
-            PhoneTwinChat(File(temp.root,"priced.db")).use { other ->
-                val prefix="Prices in USD:\n"
-                val newer="Prices in EUR:\nAnnual prices:\nPlan 180 $199"
-                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rates","document",prefix+sheet+newer))
-                fun prices(q:String)=other.memory.recall("twin",q).map { it.text }
-                assertEquals(listOf(prefix+"Monthly prices:\nPlan 1 $10"),prices("Plan 1 monthly in USD?"))
-                assertEquals(listOf(prefix+"Monthly prices:\nPlan 150 $159"),prices("Plan 150 monthly in USD?"))
-                assertTrue(prices("Plan 150 monthly in EUR?").isEmpty())
-                assertEquals(listOf(newer),prices("Plan 180 yearly in EUR?"))
-                assertTrue(prices("Plan 180 yearly in USD?").isEmpty())
+            for ((index,currencyHeader) in listOf("Prices in EUR:","Currency: EUR","All prices are in EUR.").withIndex()) {
+                PhoneTwinChat(File(temp.root,"priced-$index.db")).use { other ->
+                    val prefix="Prices in USD:\n"
+                    val newer="$currencyHeader\nAnnual prices:\nPlan 180 $199"
+                    other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rates","document",prefix+sheet+newer))
+                    fun prices(q:String)=other.memory.recall("twin",q).map { it.text }
+                    assertEquals(listOf(prefix+"Monthly prices:\nPlan 1 $10"),prices("Plan 1 monthly in USD?"))
+                    assertEquals(listOf(prefix+"Monthly prices:\nPlan 150 $159"),prices("Plan 150 monthly in USD?"))
+                    assertTrue(prices("Plan 150 monthly in EUR?").isEmpty())
+                    assertEquals(listOf(newer),prices("Plan 180 yearly in EUR?"))
+                    assertTrue(prices("Plan 180 yearly in USD?").isEmpty())
+                }
             }
             val extended="Monthly prices:\n"+(1..220).joinToString("") { "Plan $it $"+(it+9)+"\n"+(if (it==151) "for Acme only\n" else "") }
             PhoneTwinChat(File(temp.root,"extended.db")).use { other ->
@@ -204,6 +206,12 @@ class PhoneTwinChatTest {
             assertTrue(hits("Plan 750 yearly in USD?").isEmpty())
             assertTrue(hits("Plan 75 monthly in USD?").isEmpty())
             for ((source,positive,negative) in listOf(
+                Triple("Plan W monthly (10 USD)","Plan W monthly in USD?","Plan W yearly in USD?"),
+                Triple("Plan X 10 USD/5 seats monthly","Plan X monthly in USD?","Plan X monthly in EUR?"),
+                Triple("Prices in USD:\nPlan Y £20 monthly","Plan Y monthly in GBP?","Plan Y monthly in USD?"),
+                Triple("Prices in USD:\nPlan Z $10 monthly (no € payments)","Plan Z monthly in USD?","Plan Z monthly in EUR?"),
+                Triple("Plan 601 $10 monthly for all 2025 renewals","Plan 601 monthly in 2025?","Plan 601 monthly in 2027?"),
+                Triple("Both Plan 602 and Plan 603 include monthly reports.","Does Plan 602 include monthly reports?","Does Plan 602 include monthly backups?"),
                 Triple("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
                 Triple("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
                 Triple("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

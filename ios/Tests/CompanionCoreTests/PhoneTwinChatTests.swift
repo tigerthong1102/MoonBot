@@ -141,16 +141,18 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 150 monthly price?"),["Monthly prices:\nPlan 150 $159"])
         XCTAssertTrue(try hits("Plan 150 yearly price?").isEmpty)
         XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources.first?.text,sheet)
-        let priced = try PhoneTwinChat(path:":memory:")
-        let usdHeading = "Prices in USD:\n"
-        let newer = "Prices in EUR:\nAnnual prices:\nPlan 180 $199"
-        try priced.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:usdHeading+sheet+newer),scope:"twin")
-        func prices(_ q:String) throws -> [String] { try priced.references(for:q,scope:"twin").map(\.text) }
-        XCTAssertEqual(try prices("Plan 1 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 1 $10"])
-        XCTAssertEqual(try prices("Plan 150 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 150 $159"])
-        XCTAssertTrue(try prices("Plan 150 monthly in EUR?").isEmpty)
-        XCTAssertEqual(try prices("Plan 180 yearly in EUR?"),[newer])
-        XCTAssertTrue(try prices("Plan 180 yearly in USD?").isEmpty)
+        for currencyHeader in ["Prices in EUR:","Currency: EUR","All prices are in EUR."] {
+            let priced = try PhoneTwinChat(path:":memory:")
+            let usdHeading = "Prices in USD:\n"
+            let newer = "\(currencyHeader)\nAnnual prices:\nPlan 180 $199"
+            try priced.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:usdHeading+sheet+newer),scope:"twin")
+            func prices(_ q:String) throws -> [String] { try priced.references(for:q,scope:"twin").map(\.text) }
+            XCTAssertEqual(try prices("Plan 1 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 1 $10"])
+            XCTAssertEqual(try prices("Plan 150 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 150 $159"])
+            XCTAssertTrue(try prices("Plan 150 monthly in EUR?").isEmpty)
+            XCTAssertEqual(try prices("Plan 180 yearly in EUR?"),[newer])
+            XCTAssertTrue(try prices("Plan 180 yearly in USD?").isEmpty)
+        }
         let extended = "Monthly prices:\n" + (1...220).map { "Plan \($0) $\($0+9)\n" + ($0 == 151 ? "for Acme only\n" : "") }.joined()
         let other = try PhoneTwinChat(path:":memory:")
         try other.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:extended),scope:"twin")
@@ -187,6 +189,12 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertTrue(try hits("Plan 750 yearly in USD?").isEmpty)
         XCTAssertTrue(try hits("Plan 75 monthly in USD?").isEmpty)
         for (source,positive,negative) in [
+            ("Plan W monthly (10 USD)","Plan W monthly in USD?","Plan W yearly in USD?"),
+            ("Plan X 10 USD/5 seats monthly","Plan X monthly in USD?","Plan X monthly in EUR?"),
+            ("Prices in USD:\nPlan Y £20 monthly","Plan Y monthly in GBP?","Plan Y monthly in USD?"),
+            ("Prices in USD:\nPlan Z $10 monthly (no € payments)","Plan Z monthly in USD?","Plan Z monthly in EUR?"),
+            ("Plan 601 $10 monthly for all 2025 renewals","Plan 601 monthly in 2025?","Plan 601 monthly in 2027?"),
+            ("Both Plan 602 and Plan 603 include monthly reports.","Does Plan 602 include monthly reports?","Does Plan 602 include monthly backups?"),
             ("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
             ("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
             ("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

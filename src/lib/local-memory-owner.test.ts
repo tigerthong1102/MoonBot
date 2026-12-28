@@ -1,12 +1,37 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { deleteWithTwinSources, forPrivateTurn, memoryOwner } from "./local-memory";
+import { deleteWithTwinSources, forPrivateTurn, memoryOwner, sheetContextReader } from "./local-memory";
 import { notifyReferencePermissionChange, watchReferencePermission } from "./browser-reference-permission";
 
 const session = vi.hoisted(() => vi.fn());
 vi.mock("./relay-server", () => ({serverFetch:session}));
 vi.mock("./companion-bridge", () => ({pageIsThisComputer:()=>true}));
 afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
+
+it("shares bounded legacy sheet reads between matching parts without losing the currency before a heading", async () => {
+  const pages = Array.from({length:434}, (_,part) => ({
+    id:"rates", scope:"twin" as const, part, text:"Plan A $19", sheetHeading:"",
+  }));
+  const read = vi.fn(async (_id:string,first:number,last:number) => pages.slice(first,last+1));
+  const context = sheetContextReader(read);
+  const matches = pages.slice(-32).reverse();
+  for (const item of matches) expect((await context(item)).heading).toBe("");
+  expect(read).not.toHaveBeenCalled();
+  pages[0].text = "Prices in USD:\n";
+  pages[1].text = "Monthly prices:\n";
+  pages[416].text = "Prices in EUR:\n";
+  for (const item of matches) {
+    const found = await context({...item,sheetHeading:"Monthly prices:"});
+    expect(found.heading).toBe("Monthly prices:");
+    expect(found.currency).toBe(item.part>416 ? "Prices in EUR:" : "Prices in USD:");
+  }
+  expect(read.mock.calls.length).toBeLessThanOrEqual(Math.ceil(pages.length/16));
+  expect(read.mock.calls.every(([,first,last]) => last-first+1<=18)).toBe(true);
+  const calls = read.mock.calls.length;
+  expect((await context({...pages[1]})).currency).toBe("Prices in USD:");
+  expect(read).toHaveBeenCalledTimes(calls);
+  expect(await context({...matches[0],scope:"personal",sheetHeading:"Monthly prices:"})).toEqual({});
+});
 
 it("leaves local sources available when the Twin confirmation is stale", async () => {
   session.mockImplementation(async () => Response.json({kind:"loopback",environmentId:"workspace"}));

@@ -76,12 +76,14 @@ const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\
 export function priceEvidence(text:string) {
   return amount.test(text) || amount.test(memoryRate(text)?.rest ?? "") || currencyAmount(text);
 }
+// A bare dollar sign uses the sheet currency. Other symbols must touch an amount.
+const currencySymbols=new Map([["€","eur"],["₫","vnd"],["£","gbp"],["₹","inr"],["₩","krw"],["฿","thb"],["₽","rub"],["₺","try"],["₪","ils"],["₱","php"]]);
 function currencyAmount(text:string, wanted?:readonly string[]) {
-  if ((text.includes("€") && (!wanted || wanted.includes("eur"))) ||
-      (text.includes("₫") && (!wanted || wanted.includes("vnd")))) return true;
-  for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))/gu)) {
+  for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3}\b|(?!\$)\p{Sc})|(\b[a-z]{3}|(?!\$)\p{Sc})(?=\s*[0-9]))/gu)) {
     currencies ??= new Set(Intl.supportedValuesOf("currency"));
-    const code=hit[1]??hit[2];
+    const token=hit[1]??hit[2];
+    if (token.length!==3 && !wanted) return true;
+    const code=currencySymbols.get(token) ?? token;
     if (wanted ? wanted.includes(code) : currencies.has(code.toUpperCase())) return true;
   }
   return false;
@@ -161,6 +163,12 @@ function offerClauses(text:string) {
 
 const rateHeading=/^\s*((?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:\s*/u;
 const sheetTitle=/^(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:$/iu;
+// A named currency declaration starts a section. A bare "billed in USD"
+// after a price still qualifies only that row.
+const currencyHeading=/^(?:currency\s*[:=]|(?:all\s+)?(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s|giá\s)/iu;
+function currencyDefault(line:string) {
+  return line.trimEnd().endsWith(":") || currencyHeading.test(line.trimStart());
+}
 function sheetCurrency(line:string) {
   const code=currencyLine.exec(line.toLowerCase())?.[1];
   return !!code && requestedCurrencies(code.toUpperCase()).length>0;
@@ -171,7 +179,7 @@ export function lastSheetCurrency(text:string, firstPage:boolean, following="") 
   for (const raw of text.split(/[\n\r\f]/u)) {
     const line=raw.trim();
     if (sheetTitle.test(line)) beforeRows=true;
-    else if ((beforeRows || line.endsWith(":")) && sheetCurrency(line)) currency=line;
+    else if ((beforeRows || currencyDefault(line)) && sheetCurrency(line)) currency=line;
     else if (beforeRows && labels(fold(line)).length) beforeRows=false;
   }
   if (beforeRows && following) for (const raw of following.split(/[\n\r\f]/u)) {
@@ -213,7 +221,7 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
       selected=false;
       continue;
     }
-    if ((beforeRows || line.trim().endsWith(":")) && sheetCurrency(line.trim())) {
+    if ((beforeRows || currencyDefault(line)) && sheetCurrency(line.trim())) {
       if (continuation) break;
       currency=line.trim();
       if (!intro) { selected=false; continue; }
@@ -241,13 +249,25 @@ export function pricePassage(text:string, title:string|undefined, wanted:readonl
 }
 
 const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$/u;
+function priceOptions(clause:string) {
+  const options:string[]=[];
+  let start=0;
+  for (const hit of clause.matchAll(/(?:\/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/gu)) {
+    const left=clause.slice(start,hit.index);
+    if (!priceEvidence(left) || !priceEvidence(clause.slice(hit.index+hit[0].length).split(/[/(]/u,1)[0])) continue;
+    options.push(left);
+    start=hit.index+hit[0].length;
+  }
+  options.push(clause.slice(start));
+  return options;
+}
 function sourceClauses(text:string) {
   let parts:string[]=[];
   const defaults=new Map<number,string>();
   const rates=new Map<number,string>();
   let heading:string|undefined, rate:string|undefined;
   let prefix="", beforeRows=false;
-  for (const clause of offerClauses(text.replace(/(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:\/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/giu,"; "))) {
+  for (const clause of offerClauses(text).flatMap(priceOptions)) {
     const title=rateHeading.exec(clause);
     if (title) { rate=title[1]; prefix=""; beforeRows=true; }
     let part=title ? clause.slice(title[0].length) : clause;
@@ -255,7 +275,7 @@ function sourceClauses(text:string) {
     const previous=parts.at(-1);
     const candidate=currencyLine.exec(part)?.[1];
     const code=candidate && requestedCurrencies(candidate.toUpperCase())[0];
-    if (code && (beforeRows || !previous || part.trim().endsWith(":") || !parts.some(p=>priceEvidence(p) || labels(fold(p)).length))) {
+    if (code && (beforeRows || !previous || currencyDefault(part) || !parts.some(p=>priceEvidence(p) || labels(fold(p)).length))) {
       heading=code;
       continue;
     }
@@ -310,15 +330,17 @@ function sourceClauses(text:string) {
 
 const currencyCodes=Intl.supportedValuesOf?.("currency").join("|").toLowerCase() ?? "(?!)";
 const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))`,"u");
-const calendarYear=new RegExp(String.raw`(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))`,"gu");
+const calendarYear=new RegExp(String.raw`(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?!all\b)(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))`,"gu");
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
   const pending=new Set(plans);
   const clients=new Map<string,string>();
   let target:string | undefined, introductory:string | undefined;
   const byPlan=new Map<string,string[]>();
   const comparison=new Set(labels(fold(query))).size>1;
+  const shared:string[]=[];
   if (comparison || customer.test(query.toLowerCase())) for (const clause of offerClauses(query)) {
     target=labels(fold(clause))[0] ?? target;
+    if (!target) shared.push(clause);
     if (comparison && target) {
       if (!byPlan.has(target)) byPlan.set(target,[]);
       byPlan.get(target)?.push(clause);
@@ -335,7 +357,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const priced=priceEvidence(text);
   const asksPrice=/(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query);
   const needsAmount=byIdentity && !unit && !currency.length && asksPrice && priced;
-  const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
+  const offers=text.toLowerCase().replace(/^\s*(?:(?:both|cả hai)\s+)?((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
   let provisional=false;
   let plan:string | undefined, limit:ReturnType<typeof seatLimits>, counts=new Set<string>();
@@ -349,6 +371,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
       if (!sections.has(current)) sections.set(current,[]);
       sections.get(current)?.push(clause);
     }
+    if (shared.length && !matchesSchedule(plans.flatMap(id=>sections.get(id) ?? []).join(" "),shared.join(" "))) return false;
     for (const id of plans) {
       if (!matchesSchedule(sections.get(id)?.join(" ") ?? "",byPlan.get(id)?.join(" ") ?? query)) return false;
     }

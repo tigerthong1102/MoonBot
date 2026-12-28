@@ -66,6 +66,13 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   const newer="Prices in EUR:\nAnnual prices:\nPlan 150 $199";
   expect(pricePassage(newer,header,label)).toBe(newer);
   expect(lastPriceHeading(usd+"Monthly prices:\nPlan 1 $10\n"+newer)).toBe("Prices in EUR:\nAnnual prices:");
+  for (const declaration of ["Currency: EUR","All prices are in EUR.","Prices in EUR"]) {
+    const updated=declaration+"\nAnnual prices:\nPlan 150 $199";
+    expect(pricePassage("Plan 149 $158\n"+updated,header,label)).toBe(updated);
+    expect(lastPriceHeading(usd+sheet+updated)).toBe(declaration+"\nAnnual prices:");
+    expect(offerSupports(usd+"Monthly prices:\nPlan 1 $10\n"+updated,"year",label,new Map(),["eur"])).toBe(true);
+    expect(offerSupports(usd+"Monthly prices:\nPlan 1 $10\n"+updated,"year",label,new Map(),["usd"])).toBe(false);
+  }
   const following="for Acme only\nPlan 151 $160";
   const carried=pricePassage("Plan 150 $159\n","Monthly prices:",label,following);
   expect(carried).toBe("Monthly prices:\nPlan 150 $159\nfor Acme only");

@@ -129,6 +129,28 @@ it("lets the user re-enter a lost approval after an unapproved poll", async () =
   expect(await login("confirm",{value:"explicit retry"})).toBe("ok");
 });
 
+it.each([202, 429])("releases memory on cancellation after an unissued %i poll", async status => {
+  const {login,reply,storage,account} = fixture();
+  await login("password",{email});
+  reply({ok:true});
+  storage.fetch.mockResolvedValueOnce(new Response(null,{status}));
+  expect(await login("confirm",{value:"test"})).toBe("pending");
+  expect(await account.localOwner()).toBeNull();
+  await login("cancel");
+  expect(await account.localOwner()).toBe("device");
+});
+
+it.each([202, 429])("keeps memory locked if a lost poll preceded a %i retry", async status => {
+  const {login,reply,storage,account} = fixture();
+  await login("password",{email});
+  reply({ok:true});
+  storage.fetch.mockRejectedValueOnce(Error("connection lost")).mockResolvedValueOnce(new Response(null,{status}));
+  expect(await login("confirm",{value:"test"})).toBe("pending");
+  expect(await login("confirm")).toBe("pending");
+  await login("cancel");
+  expect(await account.localOwner()).toBeNull();
+});
+
 it("propagates a dismissal into an in-flight poll",async () => {
   const {login,reply,storage,account} = fixture();
   await login("password",{email});

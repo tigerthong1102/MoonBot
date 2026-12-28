@@ -73,13 +73,20 @@ export function sharedAccount(issuer, partition) {
         return resumed ? "ok" : "invalid";
       }
       signal?.throwIfAborted();
+      const unresolvedPoll = pending?.attempted;
       if (code === undefined) pending = undefined;
       else pending.attempted = true;
       const response = code === undefined
         ? await request("/v1/device/start", { email }, undefined, signal)
         : await request("/v1/device/poll", { code, secret: pending.secret }, pending.key, signal);
-      if (response.status === 429) return "limited";
-      if (response.status === 202 && code !== undefined) return "pending";
+      if (response.status === 429 || (response.status === 202 && code !== undefined)) {
+        // Neither status issues a cookie. An earlier lost poll may still have issued one.
+        if (internal && code !== undefined && !unresolvedPoll) {
+          pending.attempted = false;
+          if (signal.aborted) pending = undefined;
+        }
+        return response.status === 429 ? "limited" : "pending";
+      }
       if (response.status === 401 || response.status === 410) {
         pending = undefined;
         return "invalid";

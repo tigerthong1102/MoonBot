@@ -14,24 +14,25 @@ import { keepGuestDraft } from "@/lib/browser-guest";
 import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import type { WebAccount } from "./BrowserEmail";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
+import { LayerContainer } from "./Layer";
 
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
 function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   useEffect(() => {
-    const dialog = ref.current!;
+    if (!dialog) return;
     dialog.showModal();
     // A Space or Enter from a fast typist must not activate the close button.
     dialog.focus({ preventScroll: true });
     return () => dialog.close();
-  }, []);
-  return <dialog ref={ref} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
+  }, [dialog]);
+  return <dialog ref={setDialog} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
     aria-label={t("personalInbox.signIn")} onCancel={e => { e.preventDefault(); dismiss(); }}>
     <button className="absolute end-2 top-2 grid size-11 place-items-center rounded-full hover:bg-ink/10"
       type="button" aria-label={t("common.close")} onClick={dismiss}><X size={18} /></button>
-    {children}
+    <LayerContainer.Provider value={dialog}>{children}</LayerContainer.Provider>
   </dialog>;
 }
 function GuestKen({ size, fallback }: { size: number; fallback: string }) {

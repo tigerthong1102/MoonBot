@@ -209,6 +209,29 @@ it("rechecks a delayed approval exactly once after a lost web response",async ()
   expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
 });
 
+it("keeps the memory warning and its actions inside the active account dialog", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fetch = vi.fn(async () => Response.json({}));
+  vi.stubGlobal("fetch", fetch);
+  history.replaceState(null, "", "/connect");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account:{id:"session-a",email:address} })));
+  const dialog = host.querySelector("dialog")!;
+  const signOut = Array.from(dialog.querySelectorAll("button")).find(b => b.textContent === t("settings.account.signOutShort"))!;
+  signOut.focus();
+  act(() => signOut.click());
+  const warning = dialog.querySelector("[data-settings-dialog]")!;
+  expect(warning.querySelector("[role=alert]")?.textContent).toContain(t("settings.aiTwin.title"));
+  expect(warning.querySelector("[data-sign-out-confirm]")).toBeTruthy();
+  const cancel = warning.querySelector<HTMLButtonElement>("[data-autofocus]")!;
+  expect(document.activeElement).toBe(cancel);
+  act(() => cancel.click());
+  expect(dialog.isConnected).toBe(true);
+  expect(document.activeElement).toBe(signOut);
+  expect(fetch.mock.calls.flat()).not.toContain("/api/auth/logout");
+});
+
 it("keeps both Ken icons on the account choice when the signed-in setup dialog closes", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const { animalArt } = await import("../../shared/bot-body");

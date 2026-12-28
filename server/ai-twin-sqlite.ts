@@ -45,7 +45,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   if (identity !== applicationId && (identity !== 0 || version !== 0 || db.prepare("SELECT 1 FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1").get())) {
     throw new Error("Invalid Twin memory database");
   }
-  if (identity === applicationId && version !== 1) throw new Error("Unsupported Twin memory version");
+  if (identity === applicationId && version !== 1 && version !== 2) throw new Error("Unsupported Twin memory version");
   const schema = `
     CREATE TABLE IF NOT EXISTS twin_memory_profile (
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -109,7 +109,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     if (lockedIdentity !== identity || lockedVersion !== version) throw new Error("Twin memory schema changed");
     if (identity === 0) {
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1").get()) throw new Error("Invalid Twin memory database");
-      db.exec(`PRAGMA application_id=${applicationId}; PRAGMA user_version=1;` + schema);
+      db.exec(`PRAGMA application_id=${applicationId}; PRAGMA user_version=2;` + schema);
     }
     if (schemaRows(db) !== expectedSchema || db.prepare("SELECT 1 FROM sqlite_temp_master LIMIT 1").get() || db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Invalid Twin memory schema");
     schemaVersion = db.prepare("PRAGMA main.schema_version").get()?.schema_version;
@@ -180,6 +180,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (previous) guard.assertWorkspace(previous.workspace as string);
       const generation = previous?.generation as string | undefined;
       guard.assertGeneration(generation, previous?.memory_id as string | undefined);
+      migrateLessonKeys();
       db.exec("SAVEPOINT twin_mutation_stage");
       session = db.createSession();
       const value = fn();
@@ -232,6 +233,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     try {
       assertSchema();
       const snapshot = assertGeneration(workspace);
+      migrateLessonKeys();
       const result = fn(snapshot.generation);
       guard.assertGeneration(snapshot.generation, snapshot.memoryId);
       db.exec("COMMIT");
@@ -270,15 +272,29 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       return shared.length >= 2 && shared.some(twinSearchTopicToken) && twinSearchSafetySignature(candidate) === signature && twinSearchCandidateCompatible(question, candidate);
     });
   }
-  function lookupKeys(key:string) { return [key,key+"؟",key+" ؟"]; }
+  function migrateLessonKeys() {
+    const current = db.prepare("PRAGMA user_version").get()?.user_version;
+    if (current === 2) return;
+    if (current !== 1) throw new Error("Unsupported Twin memory version");
+    const remove = db.prepare("DELETE FROM twin_memory_keys WHERE lesson_id=?");
+    const add = db.prepare("INSERT INTO twin_memory_keys(key,lesson_id) VALUES(?,?)");
+    const load = db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE id=?");
+    const affected = db.prepare("SELECT DISTINCT lesson_id FROM twin_memory_keys WHERE substr(key,-1)='؟'").all();
+    for (const { lesson_id: id } of affected) {
+      const lesson = parseStoredRow(load.get(id) ?? {});
+      remove.run(lesson.id);
+      for (const key of twinLessonKeys(lesson)) add.run(key, lesson.id);
+    }
+    db.exec("PRAGMA user_version=2");
+  }
   function insertLesson(input: SqliteTwinLesson, legacy = false) {
     const lesson = validatedLesson(input);
     const keys = twinLessonKeys(lesson);
     if (!legacy && (!keys.length || keys.some(key => !/[\p{L}\p{N}]/u.test(key)) || keys.length !== 1 + (lesson.aliases?.length ?? 0))) {
       throw new TwinMemoryDuplicateQuestion("Invalid or duplicate question");
     }
-    const existing = db.prepare("SELECT 1 FROM twin_memory_keys k WHERE k.key IN (?,?,?) AND k.lesson_id<>? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=k.lesson_id) LIMIT 1");
-    if (!legacy && keys.some(key => existing.get(...lookupKeys(key), lesson.id))) {
+    const existing = db.prepare("SELECT 1 FROM twin_memory_keys k WHERE k.key=? AND k.lesson_id<>? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=k.lesson_id) LIMIT 1");
+    if (!legacy && keys.some(key => existing.get(key, lesson.id))) {
       throw new TwinMemoryDuplicateQuestion("Question already belongs to a lesson");
     }
     const source = typeof lesson.origin === "object" ? lesson.origin.thread : null;
@@ -388,7 +404,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twinId);
         const ctx = sourceContext(workspace, twinId, "");
         if (ctx.paused || ctx.revision !== expected) throw new TwinMemoryRevisionConflict("Twin changed");
-        const rows = db.prepare("SELECT DISTINCT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key IN (?,?,?) AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)").all(...lookupKeys(key));
+        const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)").all(key);
         return rows.map(parseStoredRow).filter(lesson => !sensitiveTwinLesson(lesson) && twinLessonKeys(lesson).includes(key) && lessonAllowed(twinId, lesson));
       });
     },
@@ -778,7 +794,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (sourceContext(workspace, twinId, "").paused) throw new TwinMemoryRevoked("Twin paused");
       const key = twinLessonKey(question);
       if (!key || !/[\p{L}\p{N}]/u.test(key)) return;
-      const rows = db.prepare("SELECT DISTINCT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key IN (?,?,?) AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) LIMIT 2").all(...lookupKeys(key));
+      const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) LIMIT 2").all(key);
       if (rows.length > 1) throw new TwinMemoryAmbiguous("Twin knowledge is ambiguous");
       if (!rows[0]) return;
       const lesson = decodeLessonRow(rows[0]);

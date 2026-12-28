@@ -15179,7 +15179,7 @@
   "localMemory.paste": "Tempel teks",
   "localMemory.storage": "Data disimpan di perangkat ini. Untuk berganti perangkat, ekspor setiap sumber dan impor ke bagian yang sama. Siapa pun yang memiliki berkas dapat membacanya.",
   "localMemory.twinSharing": "Saat menyusun draf, AI dapat menerima nama sumber, catatan, dan petunjuk Skill meski kata kuncinya tidak cocok.",
-  "localMemory.sharing": "Ken menggunakan sumber Ken dan sumber pribadi. Bot lain hanya menggunakan sumber pribadi. Setiap pesan pribadi dapat mengirim nama sumber, catatan, dan Skill ke AI meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya.",
+  "localMemory.sharing": "Ken menggunakan sumber Ken dan sumber pribadi. Bot lain hanya menggunakan sumber pribadi. Dalam obrolan pribadi, AI dapat menerima kutipan yang relevan dari dokumen. Nama sumber, catatan, dan Skill dapat dikirim bersama setiap pesan meski tidak ada kecocokan. Hapus sumber untuk berhenti menggunakannya.",
   "localMemory.formats": "{formats} · 512 KiB teks per sumber.",
   "localMemory.delete": "Semua berkas, catatan, dan Skill Twin di perangkat ini juga akan dihapus. Ekspor setiap sumber terlebih dahulu. Sumber Ken dan pribadi tetap disimpan.",
   "localMemory.draft": "Untuk draf ini, nama sumber Twin di perangkat dan kutipan terkait dari berkas, catatan, dan Skill dikirim ke {provider}. Ini dapat menggunakan token tambahan.",

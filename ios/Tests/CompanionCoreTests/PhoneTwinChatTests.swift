@@ -544,4 +544,31 @@ final class PhoneTwinChatTests: XCTestCase {
         }
         XCTAssertEqual(ids.count, 1202)
     }
+
+    func testMigratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let question = "ما السعر؟ ؟", other = "ما التكلفة؟؟"
+        do {
+            let chat = try PhoneTwinChat(path: path)
+            try chat.approve(chat.send("Q: \(question)\nA: 19 USD"), enabled: true)
+            try chat.importLessons(name: "prior", pairs: [(other, "29 USD")])
+            try chat.saveDeviceSource(DeviceSource(scope: "twin", name: "old", kind: "skill", text: "Old price"), scope: "twin")
+            for sql in ["UPDATE chat SET lesson_key='ما السعر'", "UPDATE import_lessons SET lesson_key=question", "PRAGMA user_version=0"] {
+                try chat.statement(sql) { _ = try chat.step($0) }
+            }
+        }
+        for attempt in 1...2 {
+            let chat = try PhoneTwinChat(path: path)
+            XCTAssertEqual(try chat.approvedAnswer(question), "19 USD")
+            XCTAssertEqual(try chat.approvedAnswer("ما التكلفة"), "29 USD")
+            XCTAssertTrue(try chat.references(for: question, scope: "twin", drafting: true).isEmpty)
+            XCTAssertTrue(try chat.references(for: other, scope: "twin", drafting: true).isEmpty)
+            if attempt == 1 {
+                for table in ["chat", "import_lessons"] {
+                    try chat.statement("CREATE TRIGGER watch_\(table) BEFORE UPDATE OF lesson_key ON \(table) BEGIN SELECT RAISE(ABORT,'repeated reindex'); END") { _ = try chat.step($0) }
+                }
+            }
+        }
+    }
 }

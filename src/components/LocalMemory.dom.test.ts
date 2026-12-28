@@ -326,6 +326,29 @@ it.each([true, false])("keeps the sharing notice current in the profile form (ex
   }
 });
 
+it.each(["localMemory.ken", "localMemory.personal"] as const)("discloses matching document excerpts only when %s sharing is enabled", async tab => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const render = (allowReferences: boolean) => act(async () => root.render(createElement(LocalMemory, { expanded: true, allowReferences })));
+  const excerpts = "relevant document excerpts";
+  try {
+    await render(true);
+    expect(host.textContent).not.toContain(excerpts);
+    await act(async () => button(host, t(tab)).click());
+    expect(host.textContent).toContain(excerpts);
+    expect(host.textContent).toContain("even without a match");
+    await render(false);
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(excerpts);
+    expect(host.textContent).not.toContain(t("localMemory.sharing"));
+    await render(true);
+    expect(host.textContent).toContain(excerpts);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it("updates the sharing disclosure without closing the editor or losing the unsaved note", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);

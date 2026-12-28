@@ -8526,7 +8526,7 @@
   "localMemory.paste": "Text einfügen",
   "localMemory.storage": "Die Daten bleiben auf diesem Gerät. Exportiere beim Gerätewechsel jede Quelle und importiere sie unter demselben Ziel. Wer die Datei hat, kann sie lesen.",
   "localMemory.twinSharing": "Beim Entwerfen kann die KI auch ohne passende Stichwörter Quellennamen, Notizen und Skill-Anweisungen erhalten.",
-  "localMemory.sharing": "Ken verwendet Ken-Quellen und persönliche Quellen. Andere Bots verwenden nur persönliche Quellen. In privaten Chats können bei jeder Nachricht Quellennamen, Notizen und Skills an die KI gehen, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden.",
+  "localMemory.sharing": "Ken verwendet Ken-Quellen und persönliche Quellen. Andere Bots verwenden nur persönliche Quellen. In privaten Chats kann die AI passende Auszüge aus Dokumenten erhalten. Quellennamen, Notizen und Skills können bei jeder Nachricht übermittelt werden, auch ohne Treffer. Entferne eine Quelle, um sie nicht mehr zu verwenden.",
   "localMemory.formats": "{formats} · 512 KiB Text pro Quelle.",
   "localMemory.delete": "Auch alle lokalen Dateien, Notizen und Skills des Twins werden gelöscht. Exportiere jede Quelle vorher. Quellen von Ken und persönliche Quellen bleiben erhalten.",
   "localMemory.draft": "Für diesen Entwurf erhält {provider} die Namen der lokalen Twin-Quellen und passende Auszüge aus Dateien, Notizen und Skills. Das kann zusätzliche Tokens verbrauchen.",

@@ -95,13 +95,13 @@ public final class PhoneTwinChat {
         }
         try exec("BEGIN IMMEDIATE")
         do {
+            guard try statement("SELECT 1 FROM pragma_user_version WHERE user_version=0", { try step($0) }) else {
+                try exec("COMMIT")
+                return
+            }
             for table in ["chat","import_lessons"] {
                 let indexed = try statement("SELECT 1 FROM pragma_table_info('\(table)') WHERE name='lesson_key'") { try step($0) }
-                if indexed {
-                    try exec("UPDATE \(table) SET lesson_key=rtrim(lesson_key,' ؟?.!？。！') WHERE substr(lesson_key,-1)='؟'")
-                    continue
-                }
-                try exec("ALTER TABLE \(table) ADD COLUMN lesson_key TEXT")
+                if !indexed { try exec("ALTER TABLE \(table) ADD COLUMN lesson_key TEXT") }
                 try statement("SELECT rowid,question FROM \(table) WHERE question IS NOT NULL") { rows in
                     try statement("UPDATE \(table) SET lesson_key=? WHERE rowid=?") { update in
                         while try step(rows) {
@@ -112,9 +112,10 @@ public final class PhoneTwinChat {
                         }
                     }
                 }
-                try exec("CREATE INDEX \(table)_lesson_key ON \(table)(lesson_key) WHERE lesson_key IS NOT NULL")
+                try exec("CREATE INDEX IF NOT EXISTS \(table)_lesson_key ON \(table)(lesson_key) WHERE lesson_key IS NOT NULL")
             }
             try exec("CREATE TRIGGER IF NOT EXISTS withdraw_lesson_key AFTER UPDATE OF question ON chat WHEN NEW.question IS NULL BEGIN UPDATE chat SET lesson_key=NULL WHERE id=NEW.id; END")
+            try exec("PRAGMA user_version=1")
             try exec("COMMIT")
         } catch { try? exec("ROLLBACK"); throw error }
     }

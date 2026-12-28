@@ -419,10 +419,14 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     roomReply(room: string, question: string) {
       const twin = read().twin;
       if (!twin || twin.paused || containsTwinCredential(question)) return undefined;
-      const grants = twin.controls?.delegations;
-      const lesson = twin.lessons?.find((entry) => entry.origin === "manual" && safeLesson(entry) && grants?.some((grant) => grant.room === room && grant.lesson === entry.id)
-        && twinLessonKey(entry.question) === twinLessonKey(question));
-      return lesson && { answer: lesson.answer, twinId: twin.id, revision: twin.revision };
+      const key = twinLessonKey(question);
+      if (!key || !twin.controls?.delegations.some(grant => grant.room === room)) return;
+      const matches = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      if (matches?.length !== 1) return;
+      const lesson = matches[0]!;
+      if (lesson.origin !== "manual" || !safeLesson(lesson) || twinLessonKey(lesson.question) !== key ||
+          !twin.controls.delegations.some(grant => grant.room === room && grant.lesson === lesson.id)) return;
+      return { answer: lesson.answer, twinId: twin.id, revision: twin.revision };
     },
     get(): AiTwinView {
       return view(read(undefined, releaseDetails()));

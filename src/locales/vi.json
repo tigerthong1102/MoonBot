@@ -16687,7 +16687,7 @@
   "localMemory.paste": "Dán văn bản",
   "localMemory.storage": "Nguồn chỉ lưu trên máy này. Khi đổi máy, hãy xuất bộ nhớ hoặc từng nguồn rồi nhập vào đúng mục. Ai có tệp xuất cũng đọc được.",
   "localMemory.twinSharing": "Khi soạn nháp, AI có thể nhận tên nguồn, ghi chú và hướng dẫn trong Skill dù câu hỏi không trùng từ khóa.",
-  "localMemory.sharing": "Ken dùng cả nguồn của Ken và Cá nhân. Các bot khác chỉ dùng nguồn Cá nhân. Mỗi lượt trò chuyện riêng có thể gửi tên nguồn, ghi chú và Skill cho AI ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng.",
+  "localMemory.sharing": "Ken dùng cả nguồn của Ken và Cá nhân. Các bot khác chỉ dùng nguồn Cá nhân. Trong trò chuyện riêng, AI có thể nhận các đoạn trích liên quan từ tài liệu. Tên nguồn, ghi chú và Skill có thể được gửi ở mỗi lượt, ngay cả khi không khớp câu hỏi. Xoá nguồn để ngừng sử dụng.",
   "localMemory.formats": "Tối đa 512 KiB văn bản mỗi nguồn · {formats}",
   "localMemory.delete": "Thao tác này cũng xoá mọi tệp, ghi chú và Skill của Twin trên máy. Hãy xuất từng nguồn trước. Nguồn của Ken và Cá nhân vẫn được giữ.",
   "localMemory.draft": "Khi soạn nháp, {provider} nhận tên nguồn và các đoạn trích liên quan từ tệp, ghi chú và Skill của Twin trên máy cho lượt này. Có thể tốn thêm token.",

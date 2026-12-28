@@ -16687,7 +16687,7 @@
   "localMemory.paste": "Paste text",
   "localMemory.storage": "Sources are saved immediately on this device only. To switch devices, export a group or individual sources and import them under the same destination. Anyone with the file can read it.",
   "localMemory.twinSharing": "When drafting, AI may receive source names, notes and Skill instructions even without matching keywords.",
-  "localMemory.sharing": "Ken uses both Ken and Personal sources. Other bots use only Personal sources. Private chats may send source names, notes and Skills to AI on every turn, even without a match. Remove a source to stop using it.",
+  "localMemory.sharing": "Ken uses both Ken and Personal sources. Other bots use only Personal sources. Private chats may send relevant document excerpts to AI. Source names, notes and Skills may be sent on every turn, even without a match. Remove a source to stop using it.",
   "localMemory.formats": "Up to 512 KiB of text per source · {formats}",
   "localMemory.delete": "This also deletes all Twin files, notes and Skills on this device. Export each source first. Ken and personal sources are kept.",
   "localMemory.draft": "Drafting sends local Twin source names and relevant excerpts from files, notes and Skills to {provider} for this request. This can use extra tokens.",

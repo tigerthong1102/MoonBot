@@ -10635,7 +10635,7 @@
   "localMemory.paste": "Wklej tekst",
   "localMemory.storage": "Dane są zapisywane na tym urządzeniu. Aby zmienić urządzenie, wyeksportuj każde źródło i zaimportuj je w tej samej sekcji. Każdy, kto ma plik, może go odczytać.",
   "localMemory.twinSharing": "Podczas tworzenia wersji roboczej AI może otrzymać nazwy źródeł, notatki i instrukcje Skill nawet bez zgodnych słów kluczowych.",
-  "localMemory.sharing": "Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W każdej prywatnej wiadomości AI może otrzymać nazwy źródeł, notatki i Skill nawet bez dopasowania. Usuń źródło, aby przestać go używać.",
+  "localMemory.sharing": "Ken korzysta z własnych źródeł oraz źródeł osobistych. Pozostałe boty korzystają tylko z osobistych. W prywatnych czatach AI może otrzymywać odpowiednie fragmenty dokumentów. Nazwy źródeł, notatki i Skill mogą być wysyłane z każdą wiadomością, nawet bez dopasowania. Usuń źródło, aby przestać go używać.",
   "localMemory.formats": "{formats} · 512 KiB tekstu na źródło.",
   "localMemory.delete": "Usuniesz też wszystkie lokalne pliki, notatki i Skill Twin. Najpierw wyeksportuj każde źródło. Źródła Kena i osobiste zostaną zachowane.",
   "localMemory.draft": "Aby przygotować tę wersję roboczą, aplikacja wyśle do {provider} nazwy lokalnych źródeł Twin i odpowiednie fragmenty plików, notatek i Skill. Może to zużyć dodatkowe tokeny.",

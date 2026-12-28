@@ -499,4 +499,33 @@ class PhoneTwinChatTest {
             assertEquals(1202, ids.size)
         }
     }
+
+    @Test fun migratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() {
+        val path = File(temp.root, "legacy-keys.db")
+        val question = "ما السعر؟ ؟"
+        val other = "ما التكلفة؟؟"
+        PhoneTwinChat(path).use { chat ->
+            chat.approve(chat.send("Q: $question\nA: 19 USD"), true)
+            chat.importLessons("prior", listOf(other to "29 USD"))
+            chat.memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "old", "skill", "Old price"))
+        }
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            db.execSQL("UPDATE chat SET lesson_key='ما السعر'")
+            db.execSQL("UPDATE import_lessons SET lesson_key=question")
+            db.version = 0
+        }
+        repeat(2) { attempt ->
+            PhoneTwinChat(path).use { chat ->
+                assertEquals("19 USD", chat.approvedAnswer(question))
+                assertEquals("29 USD", chat.approvedAnswer("ما التكلفة"))
+                assertTrue(chat.memory.recall("twin", question, true).isEmpty())
+                assertTrue(chat.memory.recall("twin", other, true).isEmpty())
+            }
+            if (attempt == 0) android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+                for (table in listOf("chat", "import_lessons")) {
+                    db.execSQL("CREATE TRIGGER watch_$table BEFORE UPDATE OF lesson_key ON $table BEGIN SELECT RAISE(ABORT,'repeated reindex'); END")
+                }
+            }
+        }
+    }
 }

@@ -39,24 +39,25 @@ internal class PhoneTwinChat(file: File) : Closeable {
     private fun indexLessonKeys() {
         db.beginTransaction()
         try {
+            if (db.version != 0) {
+                db.setTransactionSuccessful()
+                return
+            }
             for (table in listOf("chat","import_lessons")) {
                 val indexed = db.rawQuery("PRAGMA table_info($table)", null).use { rows ->
                     var found = false
                     while (rows.moveToNext()) if (rows.getString(1) == "lesson_key") found = true
                     found
                 }
-                if (indexed) {
-                    db.execSQL("UPDATE $table SET lesson_key=rtrim(lesson_key,' ؟?.!？。！') WHERE substr(lesson_key,-1)='؟'")
-                    continue
-                }
-                db.execSQL("ALTER TABLE $table ADD COLUMN lesson_key TEXT")
+                if (!indexed) db.execSQL("ALTER TABLE $table ADD COLUMN lesson_key TEXT")
                 db.rawQuery("SELECT rowid,question FROM $table WHERE question IS NOT NULL", null).use { rows ->
                     while (rows.moveToNext()) db.execSQL("UPDATE $table SET lesson_key=? WHERE rowid=?",
                         arrayOf<Any>(lessonKey(rows.getString(1)), rows.getLong(0)))
                 }
-                db.execSQL("CREATE INDEX ${table}_lesson_key ON $table(lesson_key) WHERE lesson_key IS NOT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS ${table}_lesson_key ON $table(lesson_key) WHERE lesson_key IS NOT NULL")
             }
             db.execSQL("CREATE TRIGGER IF NOT EXISTS withdraw_lesson_key AFTER UPDATE OF question ON chat WHEN NEW.question IS NULL BEGIN UPDATE chat SET lesson_key=NULL WHERE id=NEW.id; END")
+            db.version = 1
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }

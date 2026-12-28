@@ -33,6 +33,7 @@ it("localizes labels and privacy copy, keeps Skill unchanged and offers direct p
   expect(await loadLocale("fr")).toBe("fr");
   await withMemory(async (host,editing) => {
     expect(host.textContent).toContain("Mémoire");
+    expect(host.textContent).toContain(t("localMemory.twinSharing"));
     expect(button(host, "+ Skill")).toBeDefined();
     expect(button(host, "Coller du texte")).toBeUndefined();
     expect(button(host,t("common.save"))).toBeUndefined();
@@ -68,7 +69,12 @@ it("focuses Cancel on destructive actions and links each preview to its disclosu
     expect(document.activeElement).toBe(button(host,t("common.cancel")));
     await act(async ()=>(document.activeElement as HTMLElement).click());
     expect(remove).not.toHaveBeenCalled();
-    expect(button(host,t("common.delete"))).toBeDefined();
+    expect(document.activeElement).toBe(button(host,t("common.delete")));
+    expect(document.getElementById(del.getAttribute("aria-describedby")!)?.textContent).toBe("sample.md");
+    await act(async ()=>del.click());
+    await act(async ()=>{document.activeElement!.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));});
+    expect(document.activeElement).toBe(del);
+    expect(remove).not.toHaveBeenCalled();
   });
 });
 

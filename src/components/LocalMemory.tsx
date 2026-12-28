@@ -45,6 +45,16 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
   const [draft,setDraft]=useState("");
   const [failedFiles,setFailedFiles]=useState<{files:File[];asSkill:boolean}>();
   const previewId=useId();
+  const deleteTrigger=useRef<HTMLButtonElement|null>(null);
+  function requestRemoval(id:string, trigger:HTMLButtonElement) {
+    deleteTrigger.current=trigger;
+    ask(id);
+  }
+  function cancelRemoval() {
+    ask(undefined);
+    deleteTrigger.current?.focus();
+    deleteTrigger.current=null;
+  }
   const editing=!!draft || pending;
   const [preview,display]=useState<{id:string;text:string}>();
   const [confirm,ask]=useState<string>();
@@ -168,8 +178,8 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
   }
   if (!owner && !error) return null;
   const locked=scope==="twin" && (paused || page?.deleting);
-  return <details open={opened} onToggle={e=>setOpened(e.currentTarget.open)} className="min-w-0 border-t border-hairline text-(length:--sb-content) leading-5 [overflow-wrap:anywhere]"
-    onKeyDown={e=>{if (e.key==="Escape" && confirm) { e.stopPropagation(); e.preventDefault(); ask(undefined); }}}>
+  return <details open={opened} onToggle={e=>{setOpened(e.currentTarget.open); if (!e.currentTarget.open) ask(undefined);}} className="min-w-0 border-t border-hairline text-(length:--sb-content) leading-5 [overflow-wrap:anywhere]"
+    onKeyDown={e=>{if (e.key==="Escape" && confirm) { e.stopPropagation(); e.preventDefault(); cancelRemoval(); }}}>
     <summary className="cursor-pointer py-(--space-row) font-medium">{t("memory.title")} · {t("composer.attachFiles")}
       {page && !opened && page.used>0 && <span className="ms-2 text-(length:--sb-detail) text-ink-secondary">{size(page.used)} / {size(page.limit)}</span>}
     </summary>
@@ -187,15 +197,16 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
         </div>
         <div className={"grid gap-(--space-small) "+detail}>
           <p>{t("localMemory.storage")} {web && t("localMemory.exportFirst")}</p>
-          {scope!=="twin" && <p>{t("localMemory.sharing")}</p>}
+          <p>{t(scope==="twin"?"localMemory.twinSharing":"localMemory.sharing")}</p>
         </div>
         {page.deleting && <div role="alert" className="grid gap-2 text-danger">
           {t("localMemory.paused")}
-          <button type="button" className={button} onClick={()=>{
-            if (confirm!==page.deleting) return ask(page.deleting);
+          <button type="button" className={button} onClick={event=>{
+            if (!page.deleting) return;
+            if (confirm!==page.deleting) return requestRemoval(page.deleting,event.currentTarget);
             void run(async key=>{await removeMemory(key,"twin",undefined,page.deleting); changed();});
           }}>{confirm===page.deleting?t("approval.action.confirm"):t("localMemory.finish")}</button>
-          {confirm===page.deleting && <button type="button" className={button} ref={focusCancel} onClick={()=>ask(undefined)}>{t("common.cancel")}</button>}
+          {confirm===page.deleting && <button type="button" className={button} ref={focusCancel} onClick={cancelRemoval}>{t("common.cancel")}</button>}
         </div>}
         {!locked && <>
           <input hidden type="file" multiple ref={input} accept={fileTypes}
@@ -230,13 +241,13 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
         {page.items.slice(0,count).map(item=><div key={item.id} className="grid min-w-0 gap-1 border-t border-hairline pt-2">
           <button type="button" className="min-w-0 py-1 text-start font-medium touch:min-h-11!" aria-controls={previewId+item.id} aria-expanded={preview?.id===item.id}
             onClick={()=>togglePreview(item)}>
-            <bdi>{item.name}</bdi> · {item.kind==="skill" && <>{t("localMemory.skill")} · </>}{size(item.bytes)}
+            <bdi id={previewId+"-name-"+item.id}>{item.name}</bdi> · {item.kind==="skill" && <>{t("localMemory.skill")} · </>}{size(item.bytes)}
           </button>
           <div id={previewId+item.id} hidden={preview?.id!==item.id} dir="auto" className="max-h-48 overflow-auto whitespace-pre-wrap text-ink-secondary">{preview?.id===item.id && preview.text}</div>
           <div className={row}>
-            <button type="button" className={button} onClick={()=>download(item)}>{t("data.card.export")}</button>
-            {confirm===item.id && <button type="button" className={button} ref={focusCancel} onClick={()=>ask(undefined)}>{t("common.cancel")}</button>}
-            <button type="button" className={button+" text-danger!"} onClick={()=>confirm!==item.id ? ask(item.id) :
+            <button type="button" className={button} aria-describedby={previewId+"-name-"+item.id} onClick={()=>download(item)}>{t("data.card.export")}</button>
+            {confirm===item.id && <button type="button" className={button} ref={focusCancel} onClick={cancelRemoval}>{t("common.cancel")}</button>}
+            <button type="button" className={button+" text-danger!"} aria-describedby={previewId+"-name-"+item.id} onClick={event=>confirm!==item.id ? requestRemoval(item.id,event.currentTarget) :
               void run(async key=>{await removeMemory(key,scope,item.id);changed();})}>{t(confirm===item.id?"approval.action.confirm":"common.delete")}</button>
           </div>
         </div>)}

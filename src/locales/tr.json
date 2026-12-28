@@ -9745,6 +9745,7 @@
   "localMemory.personal": "Kişisel",
   "localMemory.paste": "Metin yapıştır",
   "localMemory.storage": "Veriler bu cihaza kaydedilir. AI Twin metni cihazda arar. Soru sorduğunuzda Ken ve özel sohbetteki botlar ilgili alıntıları alır. Cihaz değiştirirken her kaynağı dışa aktarın ve yeni cihazda aynı bölüme içe aktarın. Dosyaya sahip herkes içeriğini okuyabilir.",
+  "localMemory.twinSharing": "Taslak oluştururken anahtar kelimeler eşleşmese de kaynak adları, notlar ve Skill talimatları yapay zekâya gönderilebilir.",
   "localMemory.sharing": "Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve Skill yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin.",
   "localMemory.formats": "{formats} · Kaynak başına 512 KiB metin.",
   "localMemory.delete": "Cihazdaki tüm Twin dosyaları, notları ve Skill içerikleri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur.",

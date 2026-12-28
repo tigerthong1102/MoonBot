@@ -15440,6 +15440,7 @@
   "localMemory.personal": "個人",
   "localMemory.paste": "貼上文字",
   "localMemory.storage": "資料儲存在這部裝置上。AI Twin 會在本機搜尋文字。提問時，Ken 和私人對話中的機器人會收到相關片段。更換裝置時，請逐一匯出來源，再匯入新裝置的相同欄目。取得檔案的人都能閱讀。",
+  "localMemory.twinSharing": "產生草稿時，即使關鍵字不符，AI 也可能收到來源名稱、筆記和 Skill 指示。",
   "localMemory.sharing": "Ken 會使用 Ken 和個人兩個欄目的來源，其他機器人只使用個人來源。 每次私人對話都可能將來源名稱、筆記和Skill傳送給 AI，即使與問題不符。刪除來源即可停止使用。",
   "localMemory.formats": "支援 {formats}，每個來源最多 512 KiB 文字。",
   "localMemory.delete": "這也會刪除裝置上所有 Twin 檔案、筆記和Skill。請先逐一匯出來源。Ken 和個人來源會保留。",

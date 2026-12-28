@@ -10064,6 +10064,7 @@
   "localMemory.personal": "Personal",
   "localMemory.paste": "Pegar texto",
   "localMemory.storage": "Se guarda en este dispositivo. AI Twin busca el texto aquí. Cuando preguntas, Ken y los bots de los chats privados reciben fragmentos relevantes. Para cambiar de dispositivo, exporta cada fuente e impórtala en la misma sección. Cualquiera que tenga el archivo puede leerlo.",
+  "localMemory.twinSharing": "Al crear un borrador, la IA puede recibir nombres de fuentes, notas e instrucciones de Skill aunque no coincidan las palabras clave.",
   "localMemory.sharing": "Ken usa tanto sus propias fuentes como las personales. Los demás bots solo usan las personales. En cada mensaje privado se pueden enviar a la IA nombres de fuentes, notas y Skills aunque no haya coincidencias. Elimina una fuente para dejar de usarla.",
   "localMemory.formats": "{formats} · 512 KiB de texto por fuente.",
   "localMemory.delete": "También se borrarán los archivos, notas y Skills locales de Twin. Exporta cada fuente antes. Se conservarán las fuentes de Ken y las personales.",

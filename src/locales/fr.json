@@ -8061,6 +8061,7 @@
   "localMemory.personal": "Personnel",
   "localMemory.paste": "Coller du texte",
   "localMemory.storage": "Enregistrement sur cet appareil. AI Twin recherche le texte localement. Quand vous posez une question, Ken et les bots en discussion privée reçoivent les extraits pertinents. Pour changer d’appareil, exportez chaque source et importez-la dans la même rubrique. Toute personne ayant le fichier peut le lire.",
+  "localMemory.twinSharing": "Pour rédiger un brouillon, l’IA peut recevoir les noms des sources, les notes et les consignes du Skill même sans mot-clé commun.",
   "localMemory.sharing": "Ken utilise ses propres sources et les sources personnelles. Les autres bots utilisent uniquement les sources personnelles. À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser.",
   "localMemory.formats": "{formats} · 512 KiB de texte par source.",
   "localMemory.delete": "Les fichiers, notes et Skills de Twin sur cet appareil seront aussi supprimés. Exportez chaque source au préalable. Les sources de Ken et les sources personnelles sont conservées.",

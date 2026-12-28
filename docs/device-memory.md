@@ -1,6 +1,6 @@
 # Tài liệu trong bộ nhớ trên thiết bị
 
-Vào **Cài đặt → AI Twin → Bộ nhớ**. Trên iOS và Android, mở AI Twin trên điện thoại và xác thực để truy cập. Chọn nơi lưu trước khi dán văn bản hoặc chọn tệp. Nguồn được lưu ngay cả khi chưa lưu tên và cách viết của Twin.
+Vào **Cài đặt → AI Twin → Bộ nhớ**. Trên iOS và Android, mở AI Twin trên điện thoại và xác thực để truy cập. Chọn nơi lưu. Nhập hoặc dán trực tiếp vào ô ghi chú, rồi chọn **Lưu**. Khi đính kèm tệp, ứng dụng tự lưu những tệp đọc được. Trên web và desktop, nếu một tệp lỗi, **Thử lại** chỉ xử lý các tệp chưa lưu. Nguồn được lưu ngay cả khi chưa lưu tên và cách viết của Twin.
 
 | Nơi lưu | Khi nào ứng dụng dùng nguồn |
 | --- | --- |

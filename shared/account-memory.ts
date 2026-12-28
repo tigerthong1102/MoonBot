@@ -76,10 +76,11 @@ const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\
 export function priceEvidence(text:string) {
   return amount.test(text) || amount.test(memoryRate(text)?.rest ?? "") || currencyAmount(text);
 }
-function currencyAmount(text:string) {
+function currencyAmount(text:string, wanted?:readonly string[]) {
   for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))/gu)) {
     currencies ??= new Set(Intl.supportedValuesOf("currency"));
-    if (currencies.has((hit[1]??hit[2]).toUpperCase())) return true;
+    const code=hit[1]??hit[2];
+    if (wanted ? wanted.includes(code) : currencies.has(code.toUpperCase())) return true;
   }
   return false;
 }
@@ -214,7 +215,7 @@ function sourceClauses(text:string) {
     const previous=parts.at(-1);
     const candidate=currencyLine.exec(part)?.[1];
     const code=candidate && requestedCurrencies(candidate.toUpperCase())[0];
-    if (code && (!previous || part.trim().endsWith(":"))) {
+    if (code && (!previous || part.trim().endsWith(":") || !parts.some(p=>priceEvidence(p) || labels(fold(p)).length))) {
       heading=code;
       continue;
     }
@@ -329,7 +330,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     if (years && activeYears && !years.some(year=>activeYears.includes(year))) continue;
     const client=clients.get(plan) ?? introductory;
     if (client && activeClient && client!==activeClient) continue;
-    if (!qualifiesPrice && codes.length && !codes.some(code=>memoryKeywords(part).includes(code))) continue;
+    if (!qualifiesPrice && codes.length && !codes.some(code=>memoryKeywords(part).includes(code)) && !currencyAmount(part,codes)) continue;
     if (billing && !qualifiesPrice && memoryRate(part,billing,priced || asksPrice)?.unit!==billing) continue;
     if ((years && !activeYears) || (client && !activeClient) || (wanted && !counts.size && !limit)) provisional=true;
     else pending.delete(plan);

@@ -240,11 +240,12 @@ extension PhoneTwinChat {
             period(value)?.rest.range(of:pattern,options:.regularExpression) != nil { return true }
         return hasCurrencyAmount(value)
     }
-    private static func hasCurrencyAmount(_ value:String) -> Bool {
+    private static func hasCurrencyAmount(_ value:String, wanted:Set<String>? = nil) -> Bool {
         let codes = currencyAmount?.matches(in:value,range:NSRange(value.startIndex...,in:value)) ?? []
         return codes.contains { match in
             let slot = match.range(at:1).location == NSNotFound ? 2 : 1
             guard let range = Range(match.range(at:slot),in:value) else { return false }
+            if let wanted { return wanted.contains(value[range].lowercased()) }
             return Locale.commonISOCurrencyCodes.contains(value[range].uppercased())
         }
     }
@@ -447,7 +448,7 @@ extension PhoneTwinChat {
             let clean = part.trimmingCharacters(in:.whitespacesAndNewlines)
             if clean.isEmpty { continue }
             let code = field(currencyLine,part).flatMap { Locale.commonISOCurrencyCodes.contains($0.uppercased()) ? $0 : nil }
-            if let code, parts.isEmpty || clean.hasSuffix(":") {
+            if let code, clean.hasSuffix(":") || !parts.contains(where:{ priceEvidence($0) || queryTerms($0).contains(where:{ $0.contains(" ") }) }) {
                 heading = code
                 continue
             }
@@ -569,7 +570,7 @@ extension PhoneTwinChat {
             if !activeYears.isEmpty && years.isDisjoint(with:activeYears) { continue }
             let client = clients[plan] ?? introductory
             if let client, let activeClient, client != activeClient { continue }
-            if !qualifiesPrice && !codes.isEmpty && codes.isDisjoint(with:lookupTerms(clause)) { continue }
+            if !qualifiesPrice && !codes.isEmpty && codes.isDisjoint(with:lookupTerms(clause)) && !hasCurrencyAmount(clause,wanted:codes) { continue }
             if let billing, !qualifiesPrice, period(clause,desired:billing,priced:priced || asksPrice)?.unit != billing { continue }
             if (!years.isEmpty && activeYears.isEmpty) || (client != nil && activeClient == nil) ||
                 (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
@@ -696,7 +697,7 @@ extension PhoneTwinChat {
                         if !labels.isEmpty {
                             let ids = Self.queryTerms(body).filter { $0.contains(" ") }
                             context.formUnion(ids)
-                            if context.isDisjoint(with:labels) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                            if context.isDisjoint(with:labels) { continue }
                             if !Self.offerSupports(row.text,unit:period?.unit,plans:Set(ids).intersection(labels),requested:seats,currency:currency,query:search) { continue }
                             if !seats.isEmpty {
                                 let offered = Self.seatsByPlan(row.text,ids,question:false,wanted:seats)

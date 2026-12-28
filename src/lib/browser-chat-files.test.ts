@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {memoryPassages} from "./local-memory";
-import {byteSize, lastPriceHeading, memoryKeywords, memoryRate, offerSupports, pricePassage} from "../../shared/account-memory";
+import {byteSize, lastPriceHeading, memoryKeywords, memoryRate, offerSupports, pricePassage, requestedCurrencies, seatsByPlan} from "../../shared/account-memory";
 import {readChatFiles, readMemoryText} from "./browser-chat-files";
 
 it("keeps filenames, UTF-8 content and document order",async()=>{
@@ -79,5 +79,9 @@ it("retains restrictions and multiline amounts on the first and later pages",()=
   }
   expect(lastPriceHeading("Monthly prices:\n","for Acme Inc only\nPlan A $10")).toBe(title.trim());
   const intro="Monthly prices:\n2026 only\n10-20 seats\nCurrency: USD\n";
-  expect(pricePassage(intro+"Plan A\n","",["plan a"],"$10\nPlan B $14")).toBe(intro+"Plan A\n$10");
+  const quote=pricePassage(intro+"Plan A\n","",["plan a"],"$10\nPlan B $14");
+  expect(quote).toBe(intro+"Plan A\n$10");
+  const supports=(q:string)=>offerSupports(quote,"month",["plan a"],seatsByPlan(q,["plan a"]),requestedCurrencies(q),q);
+  for (const terms of ["in USD","in 2026","for 15 users"]) expect(supports("Plan A monthly "+terms+"?")).toBe(true);
+  for (const terms of ["in EUR","in 2025","for 25 users"]) expect(supports("Plan A monthly "+terms+"?")).toBe(false);
 });

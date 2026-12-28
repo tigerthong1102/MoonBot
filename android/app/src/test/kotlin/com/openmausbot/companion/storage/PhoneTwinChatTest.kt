@@ -174,6 +174,18 @@ class PhoneTwinChatTest {
             save("USD",usd)
             assertEquals(listOf(usd),hits("Plan A monthly for Acme Inc in USD?"))
             assertTrue(hits("Plan A monthly for Acme in USD?").isEmpty())
+            val compact="Plan B for Acme Inc USD10 monthly"
+            save("Joined",compact)
+            assertEquals(listOf(compact),hits("Plan B monthly for Acme Inc in USD?"))
+            assertTrue(hits("Plan B monthly for Acme Inc in EUR?").isEmpty())
+            val terms="Monthly prices:\n2026 only\n10-20 seats\nCurrency: USD\nPlan C\n$10"
+            save("Terms",terms)
+            for (condition in listOf("in 2026","for 15 users","in USD")) {
+                assertEquals(listOf(terms),hits("Plan C monthly $condition?"))
+            }
+            for (condition in listOf("in 2025","for 25 users","in EUR")) {
+                assertTrue(hits("Plan C monthly $condition?").isEmpty())
+            }
             val quote="Plan A for Smith and Sons $10 monthly"
             save("Quote",quote)
             assertTrue(hits("Plan A monthly for Smith and Daughters?").isEmpty())

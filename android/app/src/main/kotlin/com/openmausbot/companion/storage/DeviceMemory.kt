@@ -155,9 +155,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private val amount=Regex("""\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]""",RegexOption.IGNORE_CASE)
     private val currencyAmount=Regex("""(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))""")
     private fun priceEvidence(text:String):Boolean = amount.containsMatchIn(text) || amount.containsMatchIn(period(text)?.rest.orEmpty()) || hasCurrencyAmount(text)
-    private fun hasCurrencyAmount(text:String)=currencyAmount.findAll(text.lowercase()).any {
+    private fun hasCurrencyAmount(text:String,wanted:Collection<String>?=null)=currencyAmount.findAll(text.lowercase()).any {
         val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
-        runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
+        wanted?.contains(code) ?: runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
     private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
@@ -319,7 +319,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             val part=if (title==null) clause else clause.substring(title.range.last+1)
             if (part.isBlank()) continue
             val code=currencyLine.matchEntire(part)?.groupValues?.get(1)?.takeIf { runCatching { java.util.Currency.getInstance(it.uppercase()) }.isSuccess }
-            if (code!=null && (parts.isEmpty() || part.trimEnd().endsWith(":"))) {
+            if (code!=null && (part.trimEnd().endsWith(":") || parts.none { priceEvidence(it) || queryTerms(it).any { term -> ' ' in term } })) {
                 heading=code
                 continue
             }
@@ -440,7 +440,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             if (bounds!=null && wanted!=null && wanted.none { it.toInt() in bounds }) continue
             val client=clients[current] ?: introductory
             if (client!=null && activeClient!=null && client!=activeClient) continue
-            if (!qualifiesPrice && codes.isNotEmpty() && lookupTerms(part).none { it in codes }) continue
+            if (!qualifiesPrice && codes.isNotEmpty() && lookupTerms(part).none { it in codes } && !hasCurrencyAmount(part,codes)) continue
             if (activeYears.isNotEmpty() && activeYears.none { it in years }) continue
             if (billing!=null && !qualifiesPrice && period(part,billing,priced || asksPrice)?.unit!=billing) continue
             if ((years.isNotEmpty() && activeYears.isEmpty()) || (client!=null && activeClient==null) ||
@@ -555,7 +555,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                         if (ids.isNotEmpty()) {
                             val sourceIds=queryTerms(body).filter { ' ' in it }
                             context.addAll(sourceIds)
-                            if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
+                            if (ids.none { it in context }) continue
                             if (!offerSupports(row.text,requestedPeriod?.unit,sourceIds.intersect(ids.toSet()),requestedSeats,currency,search)) continue
                             if (requestedSeats.isNotEmpty()) {
                                 val offered=seatsByPlan(row.text,sourceIds,question=false,wanted=requestedSeats)

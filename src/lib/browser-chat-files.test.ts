@@ -1,4 +1,6 @@
 import {expect,it} from "vitest";
+import {memoryPassages} from "./local-memory";
+import {byteSize, memoryKeywords} from "../../shared/account-memory";
 import {readChatFiles, readMemoryText} from "./browser-chat-files";
 
 it("keeps filenames, UTF-8 content and document order",async()=>{
@@ -31,4 +33,12 @@ it("counts only the extracted UTF-8 content for a memory source",async()=>{
   const text="đ".repeat(262144);
   await expect(readMemoryText(new File([text],"Hướng dẫn.txt"))).resolves.toEqual(text);
   await expect(readMemoryText(new File([text,"a"],"SKILL.md"))).rejects.toThrow("length");
+});
+
+it("indexes entire multibyte passages within the provider budget without changing the export",()=>{
+  const text="甲".repeat(650)+"團隊的開會時間為九點"+"🌐".repeat(600)+"\ufeffNgày hẹn ".repeat(200);
+  const parts=memoryPassages(new TextEncoder().encode(text));
+  expect(parts.join("")).toBe(text);
+  expect(parts.every(part=>byteSize(part)<=1200)).toBe(true);
+  expect(parts.find(part=>memoryKeywords(part).includes("開會"))).toContain("開會時間為九點");
 });

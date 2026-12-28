@@ -99,6 +99,26 @@ export function listMemory(owner: string, scope: MemoryScope) {
   });
 }
 
+// Index only complete UTF-8 passages that fit in the per-turn budget. A character
+// count would index the end of a multibyte passage but then hide it from the model.
+export function memoryPassages(data: Uint8Array) {
+  const decoder = new TextDecoder("utf-8", {fatal:true,ignoreBOM:true});
+  const passages:string[]=[];
+  for (let start=0; start<data.length;) {
+    let end=Math.min(start+1200,data.length);
+    if (end<data.length) {
+      while (end>start && (data[end] & 0xc0)===0x80) end--;
+      if (end===start) throw Error("invalid");
+      for (let i=end-1; i>=start+960; i--) {
+        if ([9,10,12,13,32].includes(data[i])) { end=i+1; break; }
+      }
+    }
+    passages.push(decoder.decode(data.subarray(start,end)));
+    start=end;
+  }
+  return passages;
+}
+
 export async function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance()) {
   const error = checkSource(source);
   if (error) throw Error(error);
@@ -106,19 +126,9 @@ export async function addMemory(owner: string, source: MemoryExcerpt, limit = me
   const data = new TextEncoder().encode(text);
   const hash = await sha256Hex(data);
   const id = String(Date.now()).padStart(15,"0")+"-"+randomUuid();
-  const chunks: Part[] = [];
-  for (let start=0; start<text.length;) {
-    let end = Math.min(start+1000,text.length);
-    if (end<text.length) {
-      const split = Math.max(text.lastIndexOf("\n",end-1),text.lastIndexOf(" ",end-1));
-      if (split>start+600) end=split+1;
-      if (/[\ud800-\udbff]/u.test(text[end-1])) end--;
-    }
-    const section = text.slice(start,end);
-    chunks.push({id,scope,kind,name,part:chunks.length,text:section,
-      terms:memoryKeywords(section).map(word=>scope+"/"+word)});
-    start=end;
-  }
+  const chunks:Part[]=memoryPassages(data).map((section,part)=>({
+    id,scope,kind,name,part,text:section,terms:memoryKeywords(section).map(word=>scope+"/"+word),
+  }));
   await access(owner,true,async (files,parts,state)=>{
     const used: number = (await result(state.get("bytes"))) ?? 0;
     if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
@@ -194,7 +204,8 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
     let available=MEMORY_CONTEXT_BYTES;
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {
       if (available<160 || output.length===5) break;
-      const text = new TextDecoder().decode(new TextEncoder().encode(row.text).slice(0,Math.min(available,1600))).replace(/\ufffd$/u,"");
+      const text=row.text;
+      if (byteSize(text)>available) continue;
       const item={scope:row.scope,name:row.name,kind:row.kind,text};
       if (checkSource(item)) continue;
       output.push(item);

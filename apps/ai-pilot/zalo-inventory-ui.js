@@ -1,3 +1,4 @@
+import {shareText} from "./zalo-share-ui.js";
 import {shopText as tr,unitLabel} from "./zalo-language.js";
 
 const locale=()=>tr("vi-VN","en-US");
@@ -11,6 +12,53 @@ const labels=()=>({
   sale:tr("Đã giao","Delivered")
 });
 
+export function stockFigures(s){
+  if(s.inventory?.enabled)return [true,s.inventory.rows];
+  return [false,s.shop?.products,s.orders.filter(o=>["kitchen","shipping","done"].includes(o.phase)).map(o=>o.items)];
+}
+
+export function sameDeskAccess(before,after){
+  return !!before && ["thread","slot","authority","canManage","phase"].every(key=>before[key]===after[key]);
+}
+
+export function retainStockDrafts(root,before,after){
+  const panel=root.querySelector(".zalo-stock[open]");
+  if(!panel || !sameDeskAccess(before,after) || !before.inventory?.enabled || !after.inventory?.enabled)return;
+  const focus=root.getRootNode().activeElement;
+  const filter=panel.querySelector("input[type=search]");
+  const rows=s=>new Map((s.inventory.rows??[]).map(row=>[row.name,JSON.stringify(row)]));
+  const old=rows(before),fresh=rows(after),drafts=new Map();
+  for(const item of panel.querySelectorAll("[data-stock-item][open]")){
+    const select=item.querySelector("select"),name=item.dataset.stockItem;
+    if(!select || !old.has(name))continue;
+    const fields=[...item.querySelectorAll("input")];
+    if(item.hasAttribute("data-sync") && !item.contains(focus))continue;
+    drafts.set(name,{op:select.value,same:old.get(name)===fresh.get(name),
+      values:fields.map(input=>input.value),focus:[select,...fields].indexOf(focus)});
+  }
+  return ()=>{
+    const stock=root.querySelector(".zalo-stock[open]");
+    if(!stock)return;
+    if(filter && focus===filter){
+      const search=stock.querySelector("input[type=search]");
+      search?.focus({preventScroll:true});
+      search?.setSelectionRange(filter.selectionStart,filter.selectionEnd);
+    }
+    for(const item of stock.querySelectorAll("[data-stock-item]")){
+      const draft=drafts.get(item.dataset.stockItem),select=item.querySelector("select");
+      if(!select || !draft)continue;
+      select.value=draft.op;select.onchange();
+      if(!draft.same){item.open=false;continue;}
+      const fields=[...item.querySelectorAll("input")];
+      if(fields.length!==draft.values.length)continue;
+      fields.forEach((input,i)=>{input.value=draft.values[i];input.oninput?.();});
+      const target=[select,...fields][draft.focus];
+      if(!item.hidden && target)target.focus({preventScroll:true});
+      delete item.dataset.sync;
+    }
+  };
+}
+
 export function inventoryPanel(parent,s,request,{node,group,button,field}){
   const state=s.inventory,enabled=!!state?.enabled;
   const rows=state?.rows??[];
@@ -20,12 +68,20 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
   panel.className="zalo-stock";
   panel.dataset.sync="";
   const send=(operation,data={})=>request("inventory",{operation,authority:s.authority,consent:true,...data});
+  const list=[];
+  function renderShare(parent,lines) {
+    if(parent.dataset.stale)return;
+    parent.dataset.summary="stock";
+    parent.replaceChildren();
+    if(lines.length)shareText(parent,[tr("Kho","Stock"),...lines].join("\n"),undefined,false,true);
+  }
   if(!enabled){
     node(panel,"p",tr("Dùng số lượng trong bảng giá làm tồn đầu. Đơn đã chốt được giữ hàng, giao xong mới xuất kho. Hàng còn lại chuyển sang ca sau.",
       "Start with quantities from your price list. Confirmed orders reserve stock. Delivery deducts it. Remaining stock carries to the next shift."));
     if(s.canManage!==false)button(panel,tr("Bật theo dõi kho","Track inventory"),()=>send("enable"),"primary");
     for(const p of s.shop.products){
       const sum=phases=>s.orders.filter(o=>phases.includes(o.phase)).reduce((n,o)=>n+(o.items.find(i=>i.name===p.name)?.count||0),0);
+      list.push(p.name+" · "+cash(p.price)+tr(" · Còn bán "," · Available ")+qty(p.limit-sum(["kitchen","shipping","done"]),p.unit));
       node(panel,"p",p.name+tr(" · Cần làm "," · To prepare ")+qty(sum(["kitchen"]),p.unit)+tr(" · Còn bán "," · Available ")+qty(p.limit-sum(["kitchen","shipping","done"]),p.unit));
     }
   }else{
@@ -50,6 +106,7 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
     const items=[];
     for(const r of [...rows].sort((a,b)=>Number(b.low)-Number(a.low))){
       const item=group(panel,"");
+      list.push(r.name+tr(" · Còn bán "," · Available ")+qty(r.available,r.unit)+tr(" · Đã giữ "," · Reserved ")+qty(r.held,r.unit));
       item.dataset.stockItem=r.name;
       item.dataset.sync="";
       item.addEventListener("input",()=>{delete item.dataset.sync;},true);
@@ -108,12 +165,16 @@ export function inventoryPanel(parent,s,request,{node,group,button,field}){
     const empty=node(panel,"p",tr("Không tìm thấy mặt hàng.","No matching items."));
     empty.hidden=true;
     empty.setAttribute("role","status");
+    const actions=node(panel,"div");
+    renderShare(actions,list);
     filter.oninput=()=>{
       const query=normalize(filter.value);
       for(const [item,name,low] of items)item.hidden=!name.includes(query)||(!low && restock.getAttribute("aria-pressed")==="true");
       empty.hidden=items.some(([item])=>!item.hidden);
+      renderShare(actions,list.filter((_,i)=>!items[i][0].hidden));
     };
   }
+  if(!enabled && list.length)renderShare(node(panel,"div"),list);
   historyPanel(panel,state,inventoryBefore=>request("sync",{changePage:true,inventoryBefore}),{node,group,button});
   if(enabled && s.canManage!==false){
     const settings=group(panel,tr("Quản lý theo dõi kho","Manage tracking"));

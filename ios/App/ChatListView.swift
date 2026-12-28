@@ -120,8 +120,17 @@ struct ChatListView: View {
         }
     }
 
+    private var rosterWithShopNotices: some View {
+        VStack(spacing: 0) {
+            if session.isMobileAccount && session.status != .unauthorized && session.status != .unpaired {
+                ZaloAttentionBanner(revision: session.clientRevision).id(session.clientRevision)
+            }
+            rosterTabs
+        }
+    }
+
     private var activeRoster: some View {
-        rosterTabs
+        rosterWithShopNotices
             .toolbar(.hidden, for: .navigationBar)
             .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                 deviceRegion = Locale.current.region?.identifier

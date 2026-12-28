@@ -1,3 +1,4 @@
+import {oaProfile} from "./oa-profile.mjs";
 import {Buffer} from "node:buffer";
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {privacyRequest} from "../zalo-shop-consent.mjs";
@@ -191,7 +192,13 @@ export function storeFor(ctx,env,provider,tenant){
     shutdown:()=>channel.shutdown(),
     async command(session,body){
       if(!tenant||!session)deny();
-      try{return await execute(null,"admin",session,body);}
+      try{
+        if(["oaList","oaConnect","oaRefresh","oaDisconnect"].includes(body.action)){
+          if(!tenant.active||!await tenant.active())deny();
+          return reply(200,await oaProfile({db,key,scope:context,provider,active:tenant.active},body));
+        }
+        return await execute(null,"admin",session,body);
+      }
       catch(e){return e instanceof Fault?reply(e.status,{error:{code:e.message}}):reply(503,{error:{code:"unavailable"}});}
     },
     async fetch(req,receivedAt=Date.now()){

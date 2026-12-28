@@ -90,16 +90,33 @@
 #zaloPanel .zalo-figures{padding-block:13px;border-block:1px solid var(--color-hairline);gap:13px}
 #zaloPanel .zalo-figures>div{flex:1 1 max-content;min-width:0}
 #zaloPanel #zaloContent :is(.zalo-take,.zalo-tabs button,article>strong,code){font:inherit;font-size:var(--zalo-text);font-weight:600}
-#zaloPanel #zaloContent .zalo-tabs button{font-weight:500}
+#zaloPanel #zaloContent .zalo-tabs{align-items:stretch;grid-auto-rows:1fr}
+#zaloPanel #zaloContent .zalo-tabs button{font-weight:500;text-wrap:balance}
 #zaloPanel .zalo-proof-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px 13px}
 #zaloPanel .zalo-proof-row b{margin-inline-start:auto}
 #zaloPanel .zalo-dock[hidden],#zaloPanel .zalo-alert{display:none}
+#zaloPanel .zalo-dock:not([hidden]){
+  position:sticky;bottom:0;display:grid;flex:none;grid-template-columns:repeat(4,minmax(0,1fr));
+  padding:8px 13px calc(8px + env(safe-area-inset-bottom));background:var(--color-app);gap:8px;z-index:1;
+  border-top:1px solid var(--color-hairline)
+}
+#zaloPanel .zalo-dock button:not([hidden]){
+  display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;margin:0;
+  color:var(--color-ink);background:var(--color-control);font:inherit;font-size:var(--zalo-text);
+  line-height:1.35;padding:5px 3px;min-width:0;min-height:48px;overflow-wrap:anywhere
+}
+#zaloPanel .zalo-dock button[aria-current]:not([hidden]){color:var(--color-app);background:var(--color-ink);font-weight:600}
+#zaloPanel .zalo-dock svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#zaloPanel .zalo-inbox-pane{display:none;min-width:0;grid-column:1/-1}
+#zaloPanel #zaloContent[data-pane=messages]>.zalo-inbox-pane{display:grid;grid-template-columns:minmax(0,1.618fr) minmax(0,1fr);gap:21px}
+#zaloPanel #zaloContent[data-pane=messages]>div,
+#zaloPanel #zaloContent[data-pane=stock]>div:first-child,
+#zaloPanel #zaloContent[data-pane=stock]>div+div>:not(.zalo-stock,.zalo-add-item){display:none}
+#zaloPanel #zaloContent[data-pane=stock]>div+div{grid-column:1/-1;border:0;padding:0}
 @media(min-width:741px){
   #zaloPanel:has(.board){width:min(1060px,96vw)}
-  #zaloPanel .zalo-dock{display:none}
-  #zaloPanel:has([data-pane=report]) .zalo-dock:not([hidden]){display:block;position:absolute;inset:8px 104px auto auto;z-index:2}
-  #zaloPanel:has([data-pane=report]) #zaloTitle{padding-inline-end:133px}
-  #zaloPanel .zalo-dock :is(svg,button+button){display:none}
+  #zaloPanel #zaloContent[data-pane=shift]>div:first-child{display:none}
+  #zaloPanel #zaloContent[data-pane=shift]>div+div{grid-column:1/-1;max-width:680px;width:100%;margin-inline:auto;box-sizing:border-box;border:0;padding:0}
 }
 @media(max-width:740px){
   #zaloPanel[open]{display:flex;flex-direction:column}
@@ -114,18 +131,25 @@
   #zaloPanel #zaloContent .zalo-filter{margin-bottom:13px}
   #zaloPanel :is(input:not([type=checkbox]),button,a,select,summary){min-height:48px}
   #zaloPanel #zaloContent .zalo-ticket .controls>button{flex:1 1 auto}
-  #zaloPanel .zalo-dock{position:sticky;bottom:0;flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 8px calc(5px + env(safe-area-inset-bottom));border-top:1px solid var(--color-hairline);background:var(--color-app);gap:5px;z-index:1}
-  #zaloPanel .zalo-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;background:transparent;color:var(--color-ink-secondary);font-size:var(--zalo-text);line-height:1.3;padding:5px 0;min-width:0;min-height:55px}
-  #zaloPanel .zalo-dock [aria-current]{color:var(--color-ink);background:var(--color-control);font-weight:600}
-  #zaloPanel .zalo-dock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+  #zaloPanel #zaloContent[data-pane=messages]>.zalo-inbox-pane{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  #zaloPanel{container:zalo-phone / inline-size}
+  #zaloPanel .zalo-dock:not([hidden]){gap:4px;padding:5px 5px calc(5px + env(safe-area-inset-bottom))}
+  #zaloPanel .zalo-dock button:not([hidden]){
+    flex-direction:column;gap:3px;min-height:54px;padding:5px 1px;font-size:max(14px,.875rem);line-height:1.25
+  }
+  #zaloPanel{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+}
+@container zalo-phone (width < 19.5rem){
+  #zaloPanel .zalo-dock:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-height:450px) and (max-width:740px){
-  #zaloPanel .zalo-dock svg{display:none}
-  #zaloPanel .zalo-dock button{min-height:48px}
+  #zaloPanel .zalo-dock:not([hidden]){position:static}
   #zaloPanel #zaloBar{position:static}
 }
 #zaloPanel details>a{display:flex;align-items:center;box-sizing:border-box;min-height:48px;padding-inline:0}
-#zaloPanel .zalo-ticket-options{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px}
+#zaloPanel .zalo-ticket-options{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin-block-start:8px}
 #zaloPanel .zalo-ticket-options>details{min-width:0;max-width:100%}
 #zaloPanel .zalo-ticket-options>details[open]{width:100%}
 #zaloPanel .zalo-suffix{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -145,12 +169,13 @@
 #zaloPanel #zaloBar .zalo-symbol{display:none}
 #zaloPanel:has(#zaloContent:not(.board)) #zaloBar .zalo-symbol{display:block}
 #zaloPanel .zalo-api{display:grid;gap:8px;align-items:stretch;margin:13px 0 5px;grid-template-columns:minmax(0,1fr)}
+#zaloPanel .zalo-api[hidden],#zaloPanel .ui-button[hidden]{display:none}
 #zaloPanel .zalo-api label{font-weight:500}
 #zaloPanel #zaloContent .zalo-api input{height:48px;margin:5px 0 0;font-size:var(--zalo-text);padding-inline:13px}
 #zaloPanel #zaloContent .zalo-api button{min-height:55px;margin:5px 0;width:100%}
-#zaloPanel #zaloContent .zalo-api summary{cursor:pointer;min-height:48px;padding-block:12px}
+#zaloPanel #zaloContent .zalo-api summary{color:var(--color-ink-secondary);cursor:pointer;min-height:48px;padding-block:12px}
 #zaloPanel #zaloContent .zalo-api details p{margin:0 0 8px;line-height:1.5}
-#zaloPanel .zalo-tasks{margin-block:0 8px;padding:0 13px;background:var(--color-panel,var(--color-app));border:1px solid var(--color-hairline);border-radius:13px}
+#zaloPanel .zalo-tasks{margin-block:8px;padding:0 13px;background:var(--color-panel,var(--color-app));border:1px solid var(--color-hairline);border-radius:13px}
 #zaloPanel .zalo-tasks>summary{font-weight:600;min-height:48px;box-sizing:border-box}
 #zaloPanel .zalo-tasks[open]{padding-bottom:13px}
 #zaloPanel .zalo-tasks .controls button{min-height:48px;flex:1 1 auto;text-align:start}
@@ -168,6 +193,7 @@
 #zaloPanel [data-stale="true"] :is(.zalo-share,.zalo-ticket-options>details,.zalo-ticket>.controls){display:none}
 #zaloPanel .zalo-conversation{display:grid;gap:8px;min-width:0;padding-block:13px;overflow-wrap:anywhere}
 #zaloPanel .zalo-conversation p{margin:0;white-space:pre-wrap}
+#zaloPanel .zalo-conversation[aria-current="true"]{border-inline-start:3px solid currentColor;padding-inline-start:10px;scroll-margin-block-start:12px}
 #zaloPanel .zalo-conversation textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
 #zaloPanel .zalo-conversation .controls{display:flex;flex-wrap:wrap}
 #zaloPanel #zaloContent .zalo-conversation .controls button{margin:0}
@@ -202,5 +228,22 @@
 #zaloPanel .zalo-stock-status:after{content:"";width:7px;height:7px;flex-shrink:0;margin-inline:5px;border-inline-end:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg)}
 #zaloPanel [data-stock-item][open] .zalo-stock-status:after{transform:rotate(225deg)}
 #zaloPanel .zalo-stock :is(input,select){border:1px solid var(--color-ink-secondary)}
+@media(forced-colors:none){
+  #zaloPanel .zalo-stock select{
+    appearance:none;padding-inline:8px 28px;background-color:var(--color-app);color:var(--color-ink);
+    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+    background-size:6px 6px;background-repeat:no-repeat;background-position:right 16px center,right 10px center
+  }
+  #zaloPanel .zalo-stock select:dir(rtl){background-position:left 10px center,left 16px center}
+}
 #zaloPanel .zalo-stock :is(summary,input,select,button){scroll-margin-block:13px}
 #zaloPanel .zalo-stock :is(summary,input,select,button):focus-visible{outline:2px solid var(--color-ink);outline-offset:2px}
+
+#zaloPanel .zalo-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#zaloPanel .zalo-methods button{margin:0;min-height:48px;padding:8px;overflow-wrap:anywhere}
+#zaloPanel .zalo-methods button[aria-pressed=true]{background:var(--color-ink);color:var(--color-app);border-color:var(--color-ink)}
+
+#zaloPanel #zaloContent .zalo-share{display:flex;justify-content:flex-end;gap:5px;margin-block:5px}
+#zaloPanel #zaloContent .zalo-share .zalo-action{color:var(--color-ink-secondary);border:0}
+#zaloPanel #zaloContent .zalo-share .zalo-action svg{width:17px;height:17px}
+#zaloPanel #zaloContent .zalo-oa-guide summary{color:var(--color-ink-secondary)}

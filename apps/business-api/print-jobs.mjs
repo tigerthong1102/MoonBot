@@ -4,13 +4,13 @@ import {createHash,randomUUID} from "node:crypto";
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const valid=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
 const ready=o=>["kitchen","shipping","done"].includes(o.phase) && !o.sample && !o.hold && !o.paymentReview;
-const snapshot=(o,print=false)=>hash(JSON.stringify([sale(o),o.phase==="cancelled",...(print && o.instruction?[o.instruction]:[])]));
-const paperVersion=o=>hash(JSON.stringify([snapshot(o,true),o.paid??0,o.settled??0]));
+const snapshot=o=>hash(JSON.stringify([sale(o),o.phase==="cancelled",...(o.instruction?[o.instruction]:[])]));
+const paperVersion=o=>hash(JSON.stringify([snapshot(o),o.paid??0,o.settled??0]));
 function status(o,job){
   if(!job)return;
   if(job.state==="queued" && o.phase==="cancelled")return job.copy?"changed":"skipped";
   if(o.pos===job && job.state==="checked" && job.reviewed!==paperVersion(o))return "changed";
-  if(["submitted","checked"].includes(job.state) && snapshot(o,o.pos===job)!==job.snapshot)return "changed";
+  if(["submitted","checked"].includes(job.state) && snapshot(o)!==job.snapshot)return "changed";
   return job.state;
 }
 const expired=(o,p,now)=>o.pos?.state==="queued" && o.phase!=="cancelled" &&
@@ -23,14 +23,14 @@ export function printerStatus(data,now){
   if(!p)return;
   const {at,last,until}=p;
   const queue=data.book.orders.filter(o=>o.pos?.station===p.id);
-  return {enabled:until>now,remembered:p.remembered===true,automatic:p.automatic!==false,at,last,until,waiting:until>now?queue.filter(o=>o.pos.state==="queued" && ready(o)).length:0,
+  return {enabled:until>now,remembered:p.remembered===true,automatic:p.automatic!==false,showInZalo:p.showInZalo!==false,at,last,until,waiting:until>now?queue.filter(o=>o.pos.state==="queued" && ready(o)).length:0,
     uncertain:data.book.orders.filter(o=>expired(o,p,now)||["claimed","unknown","changed"].includes(status(o,o.pos))).map(o=>o.id)};
 }
 export function prepareReceipt(data,o,now,timestamp,receivedAt){
   const p=data.printer;
   if(!p || p.automatic===false || p.until<=now || !ready(o) || o.pos ||
     ![timestamp,receivedAt].every(t=>Number.isSafeInteger(t)&&t>=(p.autoSince??p.at)+1&&t<p.until))return;
-  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued"};
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",automatic:true};
 }
 export function manualPrint(data,id,now,copy=false){
   const p=data.printer,o=data.book.orders.find(o=>o.id===id);
@@ -40,16 +40,29 @@ export function manualPrint(data,id,now,copy=false){
     // Only an owner who has just reconciled the same version can replace a slip.
     if(status(o,previous)!=="checked" || previous.reviewed!==paperVersion(o))return false;
   }else if(previous && (previous.copy || !["missed","skipped"].includes(previous.state)))return false;
-  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",...(copy?{copy:true,reviewed:previous.reviewed}:{})};
+  o.pos={id:randomUUID(),station:p.id,queued:now,state:"queued",reviewed:paperVersion(o),...(copy?{copy:true}:{})};
   return true;
 }
+const automaticSlip=job=>job.automatic===true || (job.automatic===undefined && !job.reviewed && !job.copy);
 export function station(data,cmd,now,thread){
   const p=data.printer;
   if(cmd.action==="posPrint")return {changed:cmd.consent===true && manualPrint(data,cmd.order,now,cmd.copy===true)};
   if(cmd.action==="posMode"){
     if(!p || p.until<=now || cmd.consent!==true || typeof cmd.automatic!=="boolean")return;
+    if(cmd.showInZalo!==undefined && (typeof cmd.showInZalo!=="boolean" || (!cmd.showInZalo && cmd.automatic)))return;
+    if(cmd.showInZalo!==undefined)p.showInZalo=cmd.showInZalo;
+    if(cmd.automatic)p.showInZalo=true;
+    const skipped=[];
+    if(!cmd.automatic){
+      for(const o of data.book.orders){
+        if(o.pos?.station===p.id && o.pos.state==="queued" && automaticSlip(o.pos)){
+          o.pos.state="skipped";
+          skipped.push(o);
+        }
+      }
+    }
     p.automatic=cmd.automatic;p.autoSince=now;
-    return {changed:true};
+    return {changed:true,skipped};
   }
   if(cmd.action==="posStop"){
     if(!p || cmd.consent!==true || (cmd.proof!==undefined && (!valid(cmd.proof)||hash(cmd.proof)!==p.proof)))return;
@@ -84,14 +97,17 @@ export function station(data,cmd,now,thread){
   const skipped=[];
   let o;
   for(const item of queued){
-    if(now-item.pos.queued>900000 || (item.pos.copy && item.pos.reviewed!==paperVersion(item))){
+    if(p.automatic===false && automaticSlip(item.pos)){
+      item.pos.state="skipped";
+      skipped.push(item);
+    }else if(now-item.pos.queued>900000 || ((item.pos.copy || item.pos.reviewed) && item.pos.reviewed!==paperVersion(item))){
       item.pos.state=item.pos.copy?"changed":"missed";
       p.last={state:item.pos.state,order:item.id,at:now};
       skipped.push(item);
     }else if(!o || item.pos.queued<o.pos.queued)o=item;
   }
   if(!o)return {changed:!!renewed || skipped.length>0,skipped};
-  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o,true);
+  o.pos.state="claimed";o.pos.at=now;o.pos.snapshot=snapshot(o);
   p.last={state:"claimed",order:o.id,at:now};
   const label=String(data.name??"").replace(/[\p{Cc}\p{Cf}]/gu," ").trim().slice(0,48);
   const shop=thread?[label,hash(thread).slice(0,10).toUpperCase()].filter(Boolean).join(" · "):label;
@@ -106,11 +122,11 @@ function sale(o){
 
 
 const retailers=new Set(["kiotviet","sapo"]);
-export function orderTransfer(data,cmd,now){
+export function orderTransfer(data,cmd,now,hasReceipt){
   const o=data.book.orders.find(order=>order.id===cmd.order);
   if(!o || !retailers.has(cmd.provider))return;
   if(cmd.action==="saleClaim"){
-    if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid ||
+    if(cmd.consent!==true || !ready(o) || o.phase!=="kitchen" || o.sale || !o.pickup || o.fee || o.paid || o.settled || o.instruction ||
       o.revision!==cmd.orderRevision || o.at!==cmd.orderAt || cmd.total!==o.total)return;
     const dst=cmd.destination;
     if(!dst || (cmd.provider==="kiotviet"?(!Number.isSafeInteger(dst.branch) || dst.branch<=0):dst.branch!==undefined) || typeof dst.store!=="string" || !/^[a-z0-9-]{1,63}$/.test(dst.store) ||
@@ -123,6 +139,11 @@ export function orderTransfer(data,cmd,now){
     o.sale.provider!==cmd.provider || !["submitted","unknown"].includes(cmd.result))return;
   if(cmd.result==="submitted"){
     if(typeof cmd.remote!=="string" || !/^[1-9]\d{0,18}$/.test(cmd.remote))return;
+    if(hasReceipt?.(cmd.provider,o.sale.destination.store,cmd.remote) || data.book.orders.some(other=>other!==o && other.sale?.provider===cmd.provider &&
+        other.sale.remote===cmd.remote && other.sale.destination?.store===o.sale.destination.store)){
+      o.sale.state="unknown";
+      return {recorded:true,result:"unknown"};
+    }
     o.sale.remote=cmd.remote;
   }
   o.sale.state=cmd.result;
@@ -145,6 +166,6 @@ export function reconcileHandoff(data,cmd,now){
       (pending.state==="claimed" && now-pending.at>=120000)))return;
   if(cmd.kind==="print")pending.reviewed=paperVersion(order);
   pending.state="checked";
-  pending.at=now;pending.snapshot=snapshot(order,cmd.kind==="print");
+  pending.at=now;pending.snapshot=snapshot(order);
   return true;
 }

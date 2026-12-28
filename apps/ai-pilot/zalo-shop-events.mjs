@@ -69,7 +69,7 @@ export function shopEvents(store,clock,desk=false) {
       if(counter)store.save(row);
       return counter;
     }
-    if (e.text.startsWith("/")) {
+    if (e.text.startsWith("/") && !/^\/(?:huy|cancel)\b/.test(text)) {
       if (!invitation || invitation.expires<=clock() || invitation.candidate || digest(e.text.trim())!==invitation.digest ||
           Object.values(roles).some(p=>p.sender===e.senderId || p.chat===e.conversationId) ||
           book.orders.some(o=>o.sender===customer)) return false;
@@ -189,7 +189,9 @@ export function shopEvents(store,clock,desk=false) {
     }
     const o=book.orders.find(o=>o.id===body.id);
     if (!o || o.revision!==body.orderRevision) bad();
-    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded && body.amount===o.paid) {
+    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded &&
+        body.amount===o.paid && (body.orderAt===undefined || body.orderAt===o.at) &&
+        (body.authority===undefined || body.authority===row.data.authority)) {
       o.refunded=true;o.revision++;store.record(row,o);
       store.publish(row,"Chủ cửa hàng · "+o.id,"Đã xác nhận hoàn "+o.paid.toLocaleString("vi-VN")+" ₫.");
       store.save(row);return;
@@ -214,6 +216,7 @@ export function shopEvents(store,clock,desk=false) {
     } else if (body.action==="destination" && typeof body.address==="string") {
       ok=changeDestination(book,o.id,o.revision,body.address);
     } else if (body.action==="payment" && body.consent===true) {
+      if(body.completedOnly && (o.phase!=="done" || o.paymentReview || o.at!==body.orderAt))bad();
       ok=o.phase==="done"?settle(book,o,body.amount):reconcile(book,o.id,o.revision,body.amount);
     }
     if (!ok) bad();

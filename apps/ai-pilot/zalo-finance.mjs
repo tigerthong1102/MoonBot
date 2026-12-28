@@ -55,7 +55,8 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
   const inventory=inventoryStore(db,key,clock);
   const pack=(a,t,x)=>seal(key,token(a,t),JSON.stringify(x));
   const unpack=(a,t,b)=>JSON.parse(open(key,token(a,t),b));
-  const handoffs=handoffLedger(ledger,pack,unpack);
+  const handoffs=handoffLedger(ledger,pack,unpack,(...fields)=>createHmac("sha256",key)
+    .update(JSON.stringify(["zalo-retail-receipt-v1",...fields])).digest("hex"));
   const account=row=>({owner:row.owner,slot:row.slot,book:row.data.ledgerId});
   const latest=db.prepare("SELECT * FROM zalo_entries WHERE book=? AND bill=? AND until IS NULL");
   const read=(a,r)=>unpack(a,["bill",r.bill,r.at,r.seq],r.content);
@@ -238,7 +239,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     }
     apply(a,{...o,settled:o.settled+b.amount},prev,now,prev.closed);
   }
-  return {create,record,handoff,close,report,collect,watermark,reconcileOffline,inventory};
+  return {create,record,handoff,close,report,collect,watermark,reconcileOffline,inventory,hasReceipt:handoffs.hasReceipt};
 }
 
 export function financeText(r,english=false) {

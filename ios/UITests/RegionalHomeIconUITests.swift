@@ -36,12 +36,12 @@ final class RegionalHomeIconUITests: XCTestCase {
             return XCTFail("Region search did not receive focus")
         }
         app.typeText("Japan")
-        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Japan"), object: search)
-        guard XCTWaiter.wait(for: [entered], timeout: 5) == .completed else {
-            return XCTFail("Japan was not entered in region search")
-        }
         let japan = app.buttons["home-region-JP"]
-        XCTAssertTrue(japan.waitForExistence(timeout: 5))
+        guard japan.waitForExistence(timeout: 20),
+              japan.wait(for: \.isHittable, toEqual: true, timeout: 10) else {
+            return XCTFail("Japan did not become selectable in region search")
+        }
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "Japan")
         japan.tap()
         let machiya = app.buttons["home-style-JP:machiya"]
         let gassho = app.buttons["home-style-JP:gassho"]

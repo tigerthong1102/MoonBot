@@ -204,6 +204,10 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
       scrubExpired.run(row.endpoint,now);
       const expired=book.orders.filter(o=>!o.contactExpired && contactDeadline(row,o.sender)<=now);
       let removed=pruneGrants(row,now);
+      if(row.data.printer?.proof && row.data.printer.until<=now){
+        delete row.data.printer.proof;
+        removed=true;
+      }
       if(row.data.counterLink?.until<=now){
         delete row.data.counterLink;
         removed=true;

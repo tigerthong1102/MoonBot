@@ -6,7 +6,7 @@ struct ConnectionHub: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Connect an app or plugin", tableName: "ConnectAPI")
+                Text("Connect Apps")
                     .font(CompanionType.title)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)

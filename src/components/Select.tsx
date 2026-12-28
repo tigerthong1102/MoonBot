@@ -22,6 +22,7 @@ const GHOST = { select: "pl-2.5 pr-[18px] text-[13px]", chevron: "right-1" };
 
 // The 14px chevron draws its stroke ~3.5px inside its box, so the box sits that much nearer the edge than the text's padding.
 const SIZES = {
+  body: { select: "min-h-12 py-2 pl-3 pr-8 text-base", chevron: "right-2" },
   lg: { select: "py-2.5 pl-3 pr-9 text-[15px]", chevron: "right-2" },
   md: { select: "py-2 pl-3 pr-9 text-[13px]", chevron: "right-2" },
   sm: { select: "py-1.5 pl-2.5 pr-8 text-[13px]", chevron: "right-1.5" },
@@ -35,7 +36,7 @@ function fold(text: string): string {
 
 type SelectProps = Omit<ComponentProps<"select">, "size"> & { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES; native?: boolean };
 
-type Look = { box: string; width: string; wrapper: string; chevron: string; chevronSize: number; settings: boolean };
+type Look = { box: string; width: string; wrapper: string; chevron: string; chevronSize: number; settings: boolean; bodySize: boolean };
 
 /** The one dropdown. With a mouse or trackpad it opens the app's own menu; on a touch screen, the platform's picker.
  * Either way a real `<select>` holds the value, so `name`, `form`, refs and `onChange` work as on a native one. */
@@ -51,6 +52,7 @@ export function Select({ className, variant = "field", size = "md", native = fal
     wrapper: cn("relative min-w-0", search ? "inline-grid grid-cols-1" : "inline-flex", settings ? "min-w-[160px] max-w-[240px] [width:var(--settings-select-width,auto)]" : className),
     chevron: cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50", ghost ? GHOST.chevron : SIZES[size].chevron, search && "rtl:left-1 rtl:right-auto"),
     chevronSize: ghost ? 12 : 14,
+    bodySize: !ghost && size === "body",
     settings,
   };
   return native || (touch && !search) || props.multiple ? <NativeSelect look={look} props={props} /> : <MenuSelect look={look} props={props} search={search} />;
@@ -337,7 +339,8 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
     return (
       <div key={index} id={optionId(index)} role="option" aria-selected={index === menu!.selected} aria-disabled={choice.disabled || undefined}
         data-value={choice.value} data-active={current ? "" : undefined}
-        className={cn(MENU_ROW, "h-auto min-h-[30px] cursor-default py-1", search && "max-sm:min-h-11 pointer-coarse:min-h-11 rtl:text-right", current && "bg-ink/[0.06]", choice.disabled && "opacity-50 hover:bg-transparent")}
+        className={cn(MENU_ROW, "h-auto min-h-[30px] cursor-default py-1", look.bodySize && "text-base leading-normal min-h-11 [overflow-wrap:anywhere]",
+          search && "max-sm:min-h-11 pointer-coarse:min-h-11 rtl:text-right", current && "bg-ink/[0.06]", choice.disabled && "opacity-50 hover:bg-transparent")}
         onMouseDown={search ? event => event.preventDefault() : undefined}
         onMouseMove={() => { if (!choice.disabled && !current) setActive(index); }}
         onClick={() => pick(index, "pointer")}>

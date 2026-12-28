@@ -95,7 +95,7 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
     if(b.revision!==s.revision || b.authority!==s.authority)return failure("refresh");
     if(["posStart","posStop","posMode","posPrint","checkHandoff","cashierInvite","cashierPair","cashierForget"].includes(action)){
       if(b.consent!==true)invalid();
-      const result=await rpc(action,{...guard,proof:b.proof,remember:b.remember,copy:b.copy,order:b.order,kind:b.kind,automatic:b.automatic,candidate:b.candidate});
+      const result=await rpc(action,{...guard,proof:b.proof,remember:b.remember,copy:b.copy,order:b.order,kind:b.kind,automatic:b.automatic,candidate:b.candidate,...(action==="posMode"?{showInZalo:b.showInZalo}:{})});
       if(!result.ok)return result;
       const next=await result.json();
       return reply(200,{...shopView(next),code:next.code});
@@ -128,6 +128,7 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
     const result=await submit(plan);
     const receipt=await rpc("saleReceipt",{...ref,id:saved.id,...result});
     if(!receipt.ok)return failure("check_destination");
+    if((await receipt.json()).result==="unknown")return reply(200,{result:"unknown"});
     return reply(200,result);
   }catch(e){
     return failure(["check_item","check_order"].includes(e.message)?e.message:"check_connection");

@@ -32,7 +32,7 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
     const started=epoch;
     try{
       await memory?.restore((key,record)=>{
-        if(stations.has(key)||![58,80].includes(record.width)||!safe(record.device)||
+        if(stations.has(key)||![58,80,210].includes(record.width)||!safe(record.device)||
            ![record.binding,record.slot,record.thread].every(safe)||!/^[a-f0-9]{64}$/.test(record.proof))return;
         listen(key,transport(record,started),record,true);
       },()=>started===epoch);
@@ -70,7 +70,7 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
           }
           await rpc("posReceipt",{proof,job:job.id,result:"submitted"});
         }
-        if(current())local.timer=setTimeout(next,job?650:7000).unref();
+        if(current())local.timer=setTimeout(next,job?50:7000).unref();
       }catch(error){
         if(!current())return;
         if(error.message==="stopped")forget(key);
@@ -101,20 +101,21 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
       if((await rpc("identity")).binding!==binding)return failure;
       const devices=(await sender.getPrintersAsync()).map(p=>p.name).filter(safe);
       if(action==="devices")return {status:200,data:{devices,canRemember:!!(await memory?.available())}};
-      if(![58,80].includes(width)||!devices.includes(device)||!current())return failure;
+      if(![58,80,210].includes(width)||!devices.includes(device)||!current())return failure;
       const test=action==="printTest";
       const remember=!test && b.remember===true;
       if(remember && !await memory?.available())return failure;
       const s=test?null:await rpc("details");
       if(!test && (!s?.automatic || s.thread!==thread || !safe(s.name) || s.printer?.enabled))return failure;
       const prompt=await dialog.showMessageBox({type:"question",cancelId:0,defaultId:0,noLink:true,
-        buttons:[tr("Hủy","Cancel"),test?tr("In thử","Test print"):tr("Ghép máy in","Pair printer")],
-        message:test?tr("In một phiếu thử?","Print one test slip?"):remember?tr("Ghi nhớ máy in và tự in đơn mới?","Remember printer and auto-print new orders?"):tr("Cho phép in từ xa trong 12 giờ?","Allow remote printing for 12 hours?"),
-        detail:[device+" · "+width+" mm",test?tr("Dữ liệu mẫu","Sample data"):s.name,
+        buttons:test?[tr("Hủy","Cancel"),tr("In thử","Test print")]:
+          [tr("Hủy","Cancel"),tr("Ghép và tự in","Pair and auto-print"),tr("Chỉ in thủ công","Manual printing only")],
+        message:test?tr("In một phiếu thử?","Print one test slip?"):remember?tr("Ghép và ghi nhớ máy in?","Pair and remember this printer?"):tr("Cho phép in từ xa trong 12 giờ?","Allow remote printing for 12 hours?"),
+        detail:[device+" · "+(width===210?"A4":width+" mm"),test?tr("Dữ liệu mẫu","Sample data"):s.name,
           remember?tr("Tự kết nối lại khi mở ứng dụng. Ngắt trong mục Máy in hoặc đăng xuất để dừng.","Reconnect on app launch. Disconnect in Printer or sign out to stop."):"",
-          test?"":tr("Đơn mới chốt được in tự động. Chủ có thể tắt tự in hoặc yêu cầu in từ thiết bị khác.",
-            "New confirmations print automatically. The owner can turn off automation or request a print from another device.")].join("\n")});
-      if(prompt.response!==1 || !current())return {status:200,data:{cancelled:true}};
+          test?"":tr("Chọn tự in khi khách chốt đơn hoặc chỉ in khi bạn bấm In phiếu.",
+            "Print each new confirmed order automatically or print only on request.")].join("\n")});
+      if((prompt.response!==1 && (test || prompt.response!==2)) || !current())return {status:200,data:{cancelled:true}};
       if(test){
         if((await rpc("identity")).binding!==binding)return failure;
         const submitted=await print(BrowserWindow,{order:"DH000",pickup:false,fee:15000,total:105000,paid:40000,test:true,
@@ -122,7 +123,7 @@ export function businessCounter({api,dialog,BrowserWindow,memory,print=spool}){
         return {status:200,data:{submitted}};
       }
       const proof=randomBytes(32).toString("hex");
-      const response=await rpc("posStart",{proof,remember,authority:s.authority,revision:s.revision,automatic:true,consent:true});
+      const response=await rpc("posStart",{proof,remember,authority:s.authority,revision:s.revision,automatic:prompt.response===1,consent:true});
       if(!response.printer?.enabled || !current())return failure;
       const record={binding,slot,thread,proof,device,width,language};
       if(remember){

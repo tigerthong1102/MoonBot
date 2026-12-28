@@ -247,6 +247,8 @@ it("exposes the desktop connection only for an eligible signed-in account and ne
     expect(await app.run("send",{...scope,text:"Xuất sổ Zalo ra XML",consent:true})).toEqual({ok:true});
     expect(urls).toEqual([origin+"/mobile#zalo",origin+"/mobile#zalo",origin+"/mobile#zalo-export-xlsx",
       origin+"/mobile#zalo-books-2025-12-export-pdf",origin+"/mobile#zalo-export-xml"]);
+    expect(await app.run("send",{...scope,text:"Xuất sổ Zalo ra XLM",consent:true})).toEqual({ok:true});
+    expect(urls.at(-1)).toBe(origin+"/mobile#zalo-export-xlm");
     const {thread}=await activate();
     await hook(event("a","2 cơm gà"));
     const sale=await app.run("read",{threadId:thread});

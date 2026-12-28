@@ -83,10 +83,27 @@ it("offers auto-print on the chosen desktop with one installed printer and expos
   try{
     const clickText=async(text:string)=>act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent===text)!.click());
     expect(dialog()!.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(true);
-    await clickText("Ghép và tự in đơn mới");
+    await clickText("Ghép máy in");
     await clickText("Tắt tự in đơn mới");
     expect(dialog()?.textContent).toContain("Bật tự in khi khách chốt");
     expect(send).not.toHaveBeenCalled();
+  }finally{await p.unmount();}
+});
+
+it.each([false,true])("opens the POS printer for the selected Zalo shop without a retail account, web=%s",async web=>{
+  const p=await panel(web,"vi","@counter-pos");
+  try{
+    const choose=async(text:string)=>act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent===text)!.click());
+    await choose("Máy in POS");
+    expect(dialog()?.textContent).toContain(store.name);
+    if(web)expect(dialog()?.textContent).toContain("ghép lần đầu");
+    else {
+      await choose("Ghép máy in");
+      expect(p.invoke.mock.calls.find(([b])=>b.action==="pairPrinter")?.[0]).toMatchObject({thread:store.thread,slot:store.slot});
+      expect(dialog()?.textContent).toContain("Tắt tự in đơn mới");
+    }
+    expect(p.invoke.mock.calls.filter(([b])=>b.action==="devices")).toHaveLength(web?0:1);
+    expect(p.invoke.mock.calls.some(([b])=>["transfer","posPrint","catalog"].includes(String(b.action)))).toBe(false);
   }finally{await p.unmount();}
 });
 
@@ -237,4 +254,67 @@ it.each(["vi","en","pt-br"])("keeps the provider consent and its submit action t
       action:"connect",version:1,binding:"owner",provider:"kiotviet",store:"qa-store",key:"qa-key",secret:"qa-secret",consent:true,
     }]);
   }finally{await act(async()=>root.unmount());}
+});
+
+it.each(["kiotviet","sapo"])("keeps only the store name after a failed %s connection",async provider=>{
+  const p=await panel(true,"vi");
+  try{
+    await p.click('[data-native-card="'+provider+'"]');
+    const form=dialog()!.querySelector("form")!;
+    const input=(name:string)=>form.querySelector<HTMLInputElement>('[name="'+name+'"]')!;
+    for(const name of ["store","key","secret"])input(name).value="qa-"+name;
+    await act(async()=>form.querySelector<HTMLButtonElement>('[type="submit"]')!.click());
+    expect(p.invoke).toHaveBeenCalledWith(expect.objectContaining({action:"connect",store:"qa-store",provider}));
+    expect(input("store").value).toBe("qa-store");
+    expect(input("key").value).toBe("");
+    expect(input("secret").value).toBe("");
+    expect(form.isConnected).toBe(true);
+    await p.click('[aria-label="Đóng"]');
+    await p.click('[data-native-card="'+provider+'"]');
+    expect(dialog()!.querySelector<HTMLInputElement>('[name="store"]')!.value).toBe("");
+  }finally{await p.unmount();}
+});
+
+it("retires a queued print notice when the counter acknowledges that order",async()=>{
+  vi.useFakeTimers({toFake:["setInterval","clearInterval"]});
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  vi.stubGlobal("ogb",undefined);
+  setLocale("vi");
+  let state:string|undefined;
+  let prints=0;
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const b=JSON.parse(String(init.body));
+    if(b.action==="posPrint"){
+      expect(b.order).toBe("DH021");
+      prints++;
+      state="queued";
+    }
+    const data=b.action==="identity"?{binding:"session"}:b.action==="list"?{links:[],sources:[store]}:{
+      ...store,orders:[{id:"DH020",phase:"kitchen",total:30000,pickup:true},
+        {id:"DH021",phase:"kitchen",total:81000,pickup:true,printState:state}],
+      printer:{enabled:true,remembered:true,automatic:false,waiting:state==="queued"?1:0,uncertain:[],
+        last:state==="submitted"?{order:"DH021",state}:undefined}
+    };
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"printer",close:vi.fn()})));
+    const selected=()=>Array.from(dialog()!.querySelectorAll("[data-selected-order] bdi"),node=>node.textContent);
+    const amount=(value:number)=>new Intl.NumberFormat(intlLocale(),{style:"currency",currency:"VND"}).format(value);
+    expect(selected()).toEqual([]);
+    await pickOption('button[aria-label="Đơn hàng"]',"DH020",dialog()!);
+    expect(selected()).toEqual(["DH020",amount(30000)]);
+    await pickOption('button[aria-label="Đơn hàng"]',"DH021",dialog()!);
+    expect(selected()).toEqual(["DH021",amount(81000)]);
+    expect(prints).toBe(0);
+    await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="In phiếu")!.click());
+    expect(dialog()?.textContent).toContain("Đã xếp in");
+    expect(selected()).toEqual([]);
+    state="submitted";
+    await act(async()=>{await vi.advanceTimersByTimeAsync(6000);});
+    expect(dialog()?.textContent).toContain("DH021 · Đã gửi tới máy in");
+    expect(dialog()?.textContent).not.toContain("Đã xếp in");
+    expect(prints).toBe(1);
+  }finally{await act(async()=>root.unmount());vi.useRealTimers();}
 });

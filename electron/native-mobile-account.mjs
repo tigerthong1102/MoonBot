@@ -4,7 +4,7 @@ import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
 
-const { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand } = await import(import.meta.url.includes("/app.asar/")
+const { zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget } = await import(import.meta.url.includes("/app.asar/")
   ? "../../ui/zalo/zalo-command.mjs" : "../shared/zalo-command.mjs");
 export const MAX_MESSAGE_BYTES = 8192;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -442,12 +442,12 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
         const finance=view.zaloShop && !binding.pending && zaloFinanceCommand(args.text);
         if (finance) {
-          await openBrowser(origin+"/mobile#zalo-books-"+finance.period+(finance.format?"-export-"+finance.format:""));
+          await openBrowser(origin+"/mobile#zalo-books-"+finance.period+(finance.format?"-export-"+zaloExportTarget(args.text,finance.format):""));
           return {ok:true};
         }
         const report=view.zaloShop && !binding.pending && zaloReportCommand(args.text);
         if (view.zaloShop && !binding.pending && (report || zaloSetupCommand(args.text) || zaloOrdersCommand(args.text))) {
-          await openBrowser(origin+"/mobile#zalo"+(report?"-export-"+report:""));
+          await openBrowser(origin+"/mobile#zalo"+(report?"-export-"+zaloExportTarget(args.text,report):""));
           return {ok:true};
         }
         if (view.zaloThreads?.includes(view.threadId)) throw Error("conflict");

@@ -59,8 +59,9 @@ export function needsOwnerReply(store,row,customer,text,active){
   // Do not treat the word "hồi" in a product name as an enquiry. Keep changes,
   // payment claims and safety instructions on the order for reconciliation.
   if(active){
-    return /\b(?:cho ngoi|ghe em be|cho dau xe|cho de xe|wifi|nha ve sinh|parking|high chair|wheelchair)\b/.test(text) &&
-      !/\d|\b(?:huy|doi|them|bot|bo|tra|giao|ck|thanh toan|chuyen|coc|di ung|cancel|change|paid|allergies)\b/.test(text);
+    const query=text.replace(/[.?!？]+$/u,"").trim().replace(/^(?:cho (?:em|minh) (?:hoi|xin)|xin hoi|cho hoi|xin) /,"");
+    return /^(?:(?:quan|shop|ben minh|cua hang|o day) )?(?:co )?(?:cho ngoi(?: cho em be)?|ghe em be|cho dau xe|cho de xe|(?:mat khau |pass )?wi-?fi|nha ve sinh)(?: o day| cua quan)?(?: khong| ko| k| o dau| la gi)?(?: a| nhe| voi)?$/.test(query) ||
+      /^(?:(?:do you have|is there|where is|what is) )?(?:a |the )?(?:parking|high chair|wheelchair|wi-?fi(?: password)?)(?: please)?$/.test(query);
   }
   if(/[?？]/u.test(text) || /\b(?:cho hoi|minh hoi|xin hoi|tu van|co the|can ho tro|khieu nai|bao hanh|doi tra|dat lich|lich trong|hen tu van|appointment|help|can you|can i|do you)\b/.test(text) ||
      /\b(?:khong|duoc khong|co ko|ko|khong a|duoc ko|may gio|o dau|the nao|bao gio)[.! ]*$/.test(text) ||

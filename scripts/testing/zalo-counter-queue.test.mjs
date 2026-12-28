@@ -22,6 +22,32 @@ function enqueue(data,t,fields={}){
 }
 
 afterEach(()=>vi.useRealTimers());
+it("stops pending automatic slips on opt-out without cancelling manual or claimed jobs",()=>{
+  const data=start(),first=enqueue(data,2),second=enqueue(data,3,{id:"DH002"});
+  const manual={...order,id:"DH003"};
+  data.book.orders.push(manual);
+  expect(manualPrint(data,manual.id,4)).toBe(true);
+  const {job}=station(data,claim,5);
+  const mode={action:"posMode",consent:true,automatic:false,showInZalo:false};
+  expect(station(data,mode,6).skipped).toEqual([second]);
+  expect(handoffView(second).printState).toBe("skipped");
+  expect(handoffView(first).printState).toBe("claimed");
+  expect(station(data,{action:"posReceipt",job:job.id,result:"submitted",proof},7).changed).toBe(true);
+  expect(station(data,claim,8).job.order).toBe(manual.id);
+  station(data,{...mode,automatic:true,showInZalo:true},9);
+  expect(station(data,claim,10).job).toBeUndefined();
+  expect(manualPrint(data,second.id,11)).toBe(true);
+});
+it.each([false,true])("does not print an unmarked legacy slip after opt-out, already disabled: %s",disabled=>{
+  const data=start(),item=enqueue(data,2);
+  delete item.pos.automatic;
+  if(disabled)data.printer.automatic=false;
+  else expect(station(data,{action:"posMode",consent:true,automatic:false},3).skipped).toEqual([item]);
+  expect(station(data,claim,4).job).toBeUndefined();
+  expect(handoffView(item).printState).toBe("skipped");
+  expect(manualPrint(data,item.id,5)).toBe(true);
+  expect(station(data,claim,6).job.order).toBe(item.id);
+});
 it("skips 1,000 expired slips in one poll, returns only the oldest live order and records every expiry",()=>{
   const data=start();
   for(let i=0;i<1000;i++)enqueue(data,20+i,{id:"DH"+(1000+i)});

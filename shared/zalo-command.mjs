@@ -15,6 +15,13 @@ export function zaloSetupCommand(input) {
 
 // Match an explicit owner request only. A navigation link may focus a format, never trigger a download.
 const reportType=word=>({excel:"xlsx",word:"docx",note:"txt","ghi chu":"txt",xlm:"xml"})[word] || word;
+export function zaloExportTarget(input,format) {
+  return format==="xml" && /\bxlm\b/i.test(input)?"xlm":format;
+}
+export function zaloExportQuestion(english) {
+  return english?"Did you mean to export an XML file? (I read “XLM” as “XML”.)":
+    "Bạn muốn xuất tệp XML phải không? (Mình hiểu “XLM” là “XML”.)";
+}
 export function zaloReportCommand(input) {
   if (typeof input!=="string" || input.length>120 || /[\r\n]/.test(input)) return;
   const text=input.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim().replace(/[.!]+$/,"").replace(/\s+/g," ");
@@ -84,7 +91,7 @@ export function zaloFinanceCommand(input,now=Date.now()) {
   const daily=/^(?:hom nay |zalo hom nay )?(?:ban duoc bao nhieu(?: tien)?|thu duoc bao nhieu(?: tien)?|da thu bao nhieu(?: tien)?|ai con no(?: tien)?|con bao nhieu tien (?:can hoan|thu ho|coc|chua thu)|doi soat cuoi ngay|xem so cuoi ngay)(?: (?:tren )?zalo)?(?: hom nay)?$/.test(text);
   if(daily && /\b(?:zalo|hom nay|cuoi ngay)\b/.test(text))return {period:localDay(now)};
   if(/^(?:who still owes me on zalo|show (?:my )?zalo (?:deposits|refunds|cash on delivery) today)$/.test(text))return {period:localDay(now)};
-  const query=/^(?:(?:show|check|summarize|export)(?: my)? )?zalo (?:revenue|sales|receivables|outstanding payments)(?: for)?(?: (today|yesterday|this month|last month|this year|last year|all time|20\d\d(?:-\d\d(?:-\d\d)?)?))?(?: (?:as|to) (excel|word|pdf|txt|xml|docx|xlsx))?$/.exec(text);
+  const query=/^(?:(?:show|check|summarize|export)(?: my)? )?zalo (?:revenue|sales|receivables|outstanding payments)(?: for)?(?: (today|yesterday|this month|last month|this year|last year|all time|20\d\d(?:-\d\d(?:-\d\d)?)?))?(?: (?:as|to) (excel|word|pdf|txt|xml|xlm|docx|xlsx))?$/.exec(text);
   if(query) {
     const key=({"this month":"month","last month":"last-month","this year":"year","last year":"last-year","all time":"all"})[query[1]] ?? query[1] ?? "all";
     return {period:businessPeriod(key,now)?.key ?? "invalid",format:query[2]?reportType(query[2]):undefined};

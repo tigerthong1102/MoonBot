@@ -15,7 +15,7 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
   const queue=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' ORDER BY rowid LIMIT ?");
   const recent=db.prepare("SELECT count(*) n,min(attempted) oldest FROM zalo_shop_outbox WHERE endpoint=? AND attempted>?");
   const reserve=db.prepare("UPDATE zalo_shop_outbox SET status='sending',attempted=? WHERE id=? AND status='pending'");
-  const record=db.prepare("UPDATE zalo_shop_outbox SET status=?,sentAt=?,receipt=CASE WHEN expires>? THEN ? ELSE NULL END WHERE id=? AND status='sending'");
+  const record=db.prepare("UPDATE zalo_shop_outbox SET status=?,sentAt=?,attempted=max(attempted,?),receipt=CASE WHEN expires>? THEN ? ELSE NULL END WHERE id=? AND status='sending'");
   function claim(owner) {
     if (stopped || !enabled(owner)) return;
     const meta=store.header(owner);
@@ -59,15 +59,18 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     if(batch.length)return {batch,endpoint:meta.endpoint,token:store.token(meta)};
   }
   async function deliver(owner,group,work,signal) {
-    let receipt;
-    try { receipt=await provider.send(group.token,work.recipient,work.text,signal,work.photo); }
-    catch { receipt=null; }
+    let receipt,dispatched;
+    try {
+      const request=provider.send(group.token,work.recipient,work.text,signal,work.photo);
+      dispatched=clock();
+      receipt=await request;
+    } catch { receipt=null; }
     if(stopped)return false;
     ledger.tx(()=>{
       const row=store.header(owner);
       if (!row || row.endpoint!==group.endpoint) return;
       const now=clock();
-      if(!record.run(receipt?"sent":"unknown",receipt?now:null,now,receipt ?? null,work.item.id).changes)return;
+      if(!record.run(receipt?"sent":"unknown",receipt?now:null,dispatched ?? now,now,receipt ?? null,work.item.id).changes)return;
       if (work.photo && receipt)
         store.publish(row,work.item.orderId,"Zalo đã nhận tin kèm QR thanh toán cho khách. Chưa xác nhận tiền về.");
       if (!receipt) store.publish(row,work.item.orderId,(work.photo?"Chưa rõ kết quả gửi QR.":"Chưa rõ kết quả gửi.")+" Đã dừng hàng đợi để đối chiếu, không gửi lại.");

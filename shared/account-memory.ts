@@ -81,11 +81,20 @@ export function priceEvidence(text:string) {
   }
   return false;
 }
-export function memoryRate(text: string, desired?:string) {
+const billed=/\b(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?)\b|(?:giá|thanh toán|tính phí|thu phí)/u;
+const featureSchedule=/\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)/gu;
+export function memoryRate(text: string, desired?:string, priced?:boolean) {
   let value=text.normalize("NFKC").toLowerCase().replaceAll("_"," ").replace(/tháng\s+1\s+năm/gu,"tháng năm");
-  if (desired && /\b(?:every|each)\s+(?:month|year|annum)\b/u.test(value)) {
-    value=value.split(/[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and)\s+/u).map(part=>
-      priceEvidence(part) || /\b(?:charged|billed|payable|invoiced)\s+(?:each|every)\b/u.test(part) ? part : part.replace(/\b(?:every|each)\s+(?:month|year|annum)\b/gu," ")).join(" ");
+  if (desired) {
+    const requireCharge=priced ?? priceEvidence(value);
+    if (requireCharge || /\b(?:every|each)\s+(?:month|year|annum)\b/u.test(value)) {
+      value=value.split(/[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+/u).map(part=>{
+        if (requireCharge) part=part.replace(featureSchedule," ");
+        if (billed.test(part) || priceEvidence(part)) return part;
+        return requireCharge ? part.replace(monthlyRate," ").replace(annualRate," ") :
+          part.replace(/\b(?:every|each)\s+(?:month|year|annum)\b/gu," ");
+      }).join(" ");
+    }
   }
   const monthly=value.replace(monthlyRate," ");
   const annual=value.replace(annualRate," ");
@@ -165,7 +174,9 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const byIdentity=!!(allYears || introductory || clients.size);
   if (!comparison && !byIdentity && !unit && !requested.size && !currency.length) return true;
   let years=allYears, codes=currency, billing=unit;
-  const needsAmount=byIdentity && !unit && !currency.length && /(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query) && priceEvidence(text);
+  const priced=priceEvidence(text);
+  const asksPrice=/(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query);
+  const needsAmount=byIdentity && !unit && !currency.length && asksPrice && priced;
   const common=unit && /^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:/iu.test(text) && memoryRate(text)?.unit===unit;
   const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
@@ -212,7 +223,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     const client=clients.get(plan) ?? introductory;
     if (client && activeClient && client!==activeClient) continue;
     if (!qualifiesPrice && codes.length && !codes.some(code=>memoryKeywords(part).includes(code))) continue;
-    if (billing && !common && !qualifiesPrice && memoryRate(part,billing)?.unit!==billing) continue;
+    if (billing && !common && !qualifiesPrice && memoryRate(part,billing,priced || asksPrice)?.unit!==billing) continue;
     if ((years && !activeYears) || (client && !activeClient) || (wanted && !counts.size && !limit)) provisional=true;
     else pending.delete(plan);
   }

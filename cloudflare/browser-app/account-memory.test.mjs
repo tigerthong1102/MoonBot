@@ -205,6 +205,23 @@ test("price evidence keeps each requested customer, amount and period attached t
   assert.ok(!seatsByPlan("What does Plan A include? Plan B for 5 users each month?",ids).has("plan a"));
 });
 
+test("included features do not supply the billing period for a different price",()=>{
+  const matches=(text,unit="month")=>offerSupports(text,unit,["plan a"],new Map(),[],"Plan A price per "+unit+"?");
+  for (const suffix of ["; monthly reports included.",". Reports are sent monthly.",", including monthly backups",
+    " with free monthly newsletters"," and usage reports every month","\nMonthly webinars"]) {
+    const text="Plan A $120 yearly"+suffix;
+    assert.ok(!matches(text),text);
+    assert.ok(matches(text,"year"),text);
+    assert.equal(memoryRate(text,"month")?.unit,"year");
+  }
+  assert.ok(!matches("Plan A $20 monthly; annual reviews included.","year"));
+  assert.ok(matches("Plan A $120 yearly; $12 monthly"));
+  assert.ok(matches("Plan A $12; billed monthly"));
+  assert.ok(matches("Plan A subscription billed monthly"));
+  assert.ok(!matches("Plan A monthly reports included."));
+  assert.ok(!offerSupports("Gói A 120 USD mỗi năm, kèm báo cáo hàng tháng","month",["goi a"],new Map()));
+});
+
 test("separates a shared offer from unrelated claims, features and events",()=>{
   for (const query of ["How much is plan a monthly for Acme?","How much do plan a and plan b cost?"]) {
     assert.ok(memoryQueryTerms(query).includes("plan a"));

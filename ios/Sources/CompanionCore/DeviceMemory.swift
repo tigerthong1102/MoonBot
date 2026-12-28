@@ -244,16 +244,28 @@ extension PhoneTwinChat {
             return Locale.commonISOCurrencyCodes.contains(value[range].uppercased())
         }
     }
-    private static func period(_ text: String, desired:Period? = nil) -> (unit:Period, rest:String)? {
+    private static let billed = try? NSRegularExpression(pattern:#"\b(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?)\b|(?:giá|thanh toán|tính phí|thu phí)"#)
+    private static let featureSchedule = try? NSRegularExpression(pattern:#"\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)"#)
+    private static func period(_ text: String, desired:Period? = nil, priced:Bool? = nil) -> (unit:Period, rest:String)? {
         guard let monthlyRate, let annualRate else { return nil }
         var value = text.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of:"_",with:" ")
             .replacingOccurrences(of:#"tháng\s+1\s+năm"#,with:"tháng năm",options:.regularExpression)
-        if desired != nil && (value.contains("every") || value.contains("each")) {
-            let parts = value.replacingOccurrences(of:#"[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and)\s+"#,with:"\0",options:.regularExpression)
-            value = parts.components(separatedBy:"\0").map { part in
-                if priceEvidence(part) || part.range(of:#"\b(?:charged|billed|payable|invoiced)\s+(?:each|every)\b"#,options:.regularExpression) != nil { return part }
-                return part.replacingOccurrences(of:#"\b(?:every|each)\s+(?:month|year|annum)\b"#,with:" ",options:.regularExpression)
-            }.joined(separator:" ")
+        if desired != nil {
+            let requireCharge = priced ?? priceEvidence(value)
+            if requireCharge || value.contains("every") || value.contains("each") {
+                let parts = value.replacingOccurrences(of:#"[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
+                value = parts.components(separatedBy:"\0").map { raw in
+                    var part = raw
+                    if requireCharge {
+                        part = featureSchedule?.stringByReplacingMatches(in:raw,range:NSRange(raw.startIndex...,in:raw),withTemplate:" ") ?? raw
+                    }
+                    let range = NSRange(part.startIndex...,in:part)
+                    if billed?.firstMatch(in:part,range:range) != nil || priceEvidence(part) { return part }
+                    if !requireCharge { return part.replacingOccurrences(of:#"\b(?:every|each)\s+(?:month|year|annum)\b"#,with:" ",options:.regularExpression) }
+                    let rest = monthlyRate.stringByReplacingMatches(in:part,range:range,withTemplate:" ")
+                    return annualRate.stringByReplacingMatches(in:rest,range:NSRange(rest.startIndex...,in:rest),withTemplate:" ")
+                }.joined(separator:" ")
+            }
         }
         let range = NSRange(value.startIndex...,in:value)
         let monthly = monthlyRate.stringByReplacingMatches(in:value,range:range,withTemplate:" ")
@@ -369,8 +381,9 @@ extension PhoneTwinChat {
         let byIdentity = !allYears.isEmpty || introductory != nil || !clients.isEmpty
         if !comparison && !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
         var years = allYears, codes = currency, billing = unit
-        let needsAmount = byIdentity && unit == nil && currency.isEmpty &&
-            query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil && priceEvidence(text)
+        let priced = priceEvidence(text)
+        let asksPrice = query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil
+        let needsAmount = byIdentity && unit == nil && currency.isEmpty && asksPrice && priced
         let common = unit != nil && text.lowercased().range(of:#"^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:"#,options:.regularExpression) != nil && period(text)?.unit == unit
         let offers = text.lowercased().replacingOccurrences(of:#"^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
         var pending = plans, counts = Set<String>()
@@ -416,7 +429,7 @@ extension PhoneTwinChat {
             let client = clients[plan] ?? introductory
             if let client, let activeClient, client != activeClient { continue }
             if !qualifiesPrice && !codes.isEmpty && codes.isDisjoint(with:lookupTerms(clause)) { continue }
-            if let billing, !common, !qualifiesPrice, period(clause,desired:billing)?.unit != billing { continue }
+            if let billing, !common, !qualifiesPrice, period(clause,desired:billing,priced:priced || asksPrice)?.unit != billing { continue }
             if (!years.isEmpty && activeYears.isEmpty) || (client != nil && activeClient == nil) ||
                 (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
             else { pending.remove(plan) }

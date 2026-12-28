@@ -157,14 +157,21 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
         runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
-    private fun period(text: String, desired:Period?=null): Rate? {
+    private val chargeParts=Regex("""[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
+    private val billed=Regex("""\b(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?)\b|(?:giá|thanh toán|tính phí|thu phí)""")
+    private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
+    private fun period(text: String, desired:Period?=null, priced:Boolean?=null): Rate? {
         var value=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKC).lowercase().replace('_',' ')
             .replace(Regex("""tháng\s+1\s+năm"""),"tháng năm")
-        if (desired!=null && ("every" in value || "each" in value)) {
-            val billed=Regex("""\b(?:charged|billed|payable|invoiced)\s+(?:each|every)\b""")
-            value=value.split(Regex("""[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and)\s+""")).joinToString(" ") { part ->
-                if (priceEvidence(part) || billed.containsMatchIn(part)) part
-                else part.replace(Regex("""\b(?:every|each)\s+(?:month|year|annum)\b""")," ")
+        if (desired!=null) {
+            val requireCharge=priced ?: priceEvidence(value)
+            if (requireCharge || "every" in value || "each" in value) {
+                value=value.split(chargeParts).joinToString(" ") { raw ->
+                    val part=if (requireCharge) raw.replace(featureSchedule," ") else raw
+                    if (billed.containsMatchIn(part) || priceEvidence(part)) part
+                    else if (requireCharge) part.replace(monthlyRate," ").replace(annualRate," ")
+                    else part.replace(Regex("""\b(?:every|each)\s+(?:month|year|annum)\b""")," ")
+                }
             }
         }
         val monthly=value.replace(monthlyRate," ")
@@ -267,7 +274,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         var years=allYears
         var codes=currency
         var billing=unit
-        val needsAmount=byIdentity && unit==null && currency.isEmpty() && priceQuery.containsMatchIn(query) && priceEvidence(text)
+        val priced=priceEvidence(text)
+        val asksPrice=priceQuery.containsMatchIn(query)
+        val needsAmount=byIdentity && unit==null && currency.isEmpty() && asksPrice && priced
         val common=unit!=null && commonOffer.containsMatchIn(text.lowercase()) && period(text)?.unit==unit
         val pending=plans.toMutableSet()
         var provisional=false
@@ -318,7 +327,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
             if (client!=null && activeClient!=null && client!=activeClient) continue
             if (!qualifiesPrice && codes.isNotEmpty() && lookupTerms(part).none { it in codes }) continue
             if (activeYears.isNotEmpty() && activeYears.none { it in years }) continue
-            if (billing!=null && !common && !qualifiesPrice && period(part,billing)?.unit!=billing) continue
+            if (billing!=null && !common && !qualifiesPrice && period(part,billing,priced || asksPrice)?.unit!=billing) continue
             if ((years.isNotEmpty() && activeYears.isEmpty()) || (client!=null && activeClient==null) ||
                 (wanted!=null && counts.isEmpty() && limit==null)) provisional=true
             else pending.remove(current)

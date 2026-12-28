@@ -163,6 +163,7 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
           echo "::notice::iOS project preparation: $((SECONDS - phase_started)) seconds"
           phase_started=$SECONDS
+          settings+=(-jobs 4)
           python3 -u -B build_for_testing.py "${settings[@]}" -showBuildTimingSummary
           echo "::notice::iOS build-for-testing: $((SECONDS - phase_started)) seconds"
           xcrun simctl bootstatus "$SIMULATOR_ID" -b

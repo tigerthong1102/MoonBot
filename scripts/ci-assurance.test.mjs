@@ -86,6 +86,21 @@ it("executes the native verdict including intentional and unexpected skips", () 
   expect(check("schedule", "true", { ios: { result: "skipped" } })).toBe(1);
 });
 
+it("allows an Intel desktop update smoke only on explicit manual dispatch", () => {
+  const workflow = parse(readFileSync(new URL("../.github/workflows/desktop-update-smoke.yml", import.meta.url), "utf8"));
+  const job = workflow.jobs.packaged;
+  const runners = (event_name, macos_runner) => job.strategy.matrix.os.map(entry => {
+    const github = { event_name };
+    const os = interpolate(entry, { github, inputs: { macos_runner } });
+    return interpolate(job["runs-on"], { github, matrix: { os } });
+  });
+  expect(workflow.on.workflow_dispatch.inputs.macos_runner.default).toBe("macos-26");
+  for (const event of ["pull_request", "merge_group", "workflow_dispatch"]) {
+    expect(runners(event)).toEqual(["macos-26", "windows-latest"]);
+    expect(runners(event, "macos-26-intel")).toEqual([event === "workflow_dispatch" ? "macos-26-intel" : "macos-26", "windows-latest"]);
+  }
+});
+
 it("runs Twin and Zalo macOS pull request checks on Apple Silicon", () => {
   for (const [file, name] of [["twin-review-window", "review-window"], ["zalo-qualification", "lab"]]) {
     const job = parse(readFileSync(new URL(`../.github/workflows/${file}.yml`, import.meta.url), "utf8")).jobs[name];

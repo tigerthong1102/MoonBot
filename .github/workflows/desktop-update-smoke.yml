@@ -16,7 +16,7 @@ on:
       macos_runner:
         type: choice
         description: macOS runner for the native update
-        default: macos-26-intel
+        default: macos-26
         options: [macos-26-intel, macos-26]
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["${{ inputs.macos_runner || 'macos-26-intel' }}", windows-latest]
+        os: ["${{ github.event_name == 'workflow_dispatch' && inputs.macos_runner || 'macos-26' }}", windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

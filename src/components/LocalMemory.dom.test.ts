@@ -29,6 +29,30 @@ async function withMemory(check: (host:HTMLElement, editing:ReturnType<typeof vi
 }
 const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("button")].find(element => element.textContent === label)!;
 
+it("updates the sharing disclosure without closing the editor or losing the unsaved note", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const render = (allowReferences: boolean) => act(async () => root.render(createElement(LocalMemory, { expanded: true, allowReferences })));
+  try {
+    await render(true);
+    const input = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input, "Keep this note");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await render(false);
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(t("localMemory.twinSharing"));
+    expect(host.querySelector("textarea")?.value).toBe("Keep this note");
+    await render(true);
+    expect(host.textContent).toContain(t("localMemory.twinSharing"));
+    expect(host.querySelector("textarea")).toBe(input);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it("restores an unsaved note after revalidation only within its owner and Twin profile", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);

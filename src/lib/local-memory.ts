@@ -6,6 +6,7 @@ import { randomUuid } from "./random-uuid";
 import { sha256Hex } from "./sha256";
 import { pageIsThisComputer } from "./companion-bridge";
 import { browserStorageOwner, serverFetch } from "./relay-server";
+import { readReferencePermission } from "./browser-reference-permission";
 
 export async function memoryOwner(onAccountChange?: () => void) {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return browserStorageOwner();
@@ -233,8 +234,7 @@ export async function privateTurnOwner(onAccountChange?: () => void) {
 export async function currentReferences(owner: string, scope: MemoryScope, question: string) {
   const excerpts = await recallMemory(owner, scope, question);
   if (excerpts.length && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
-    const permission = await serverFetch("/api/web/twin?references=1", {cache:"no-store", redirect:"error"});
-    if (!permission.ok || (await permission.json()).allowReferences !== true) return [];
+    if (!await readReferencePermission()) return [];
   }
   return excerpts;
 }

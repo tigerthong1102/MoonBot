@@ -3,6 +3,7 @@ import {
 } from "../../shared/ai-twin";
 import { LocalMemory } from "./LocalMemory";
 import { forPrivateTurn, deleteWithTwinSources } from "@/lib/local-memory";
+import { watchReferencePermission } from "@/lib/browser-reference-permission";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
@@ -46,6 +47,14 @@ export function BrowserTwin() {
     },()=>{if(!abort.signal.aborted)setError(t("settings.aiTwin.loadError"));});
     return ()=>abort.abort();
   },[reload]);
+  const version = view?.version;
+  useEffect(() => {
+    if (version === undefined) return;
+    return watchReferencePermission(allowReferences => {
+      setView(current => current?.version === version && current.allowReferences !== allowReferences
+        ? { ...current, allowReferences } : current);
+    });
+  }, [version]);
   const twin=view?.twin;
   const match=twin?.lessons.find(l=>normalize(l.question)===normalize(sample));
   async function submit(action:string,fields:Record<string,unknown>={}) {
@@ -157,7 +166,7 @@ export function BrowserTwin() {
           </div>
         </div>}
       </>)}
-      {view && !editing && <LocalMemory onEditingChange={setSourceEditing} ownerRef={owner} key={view.version+":"+cleanupRevision} paused={twin?.paused} onChange={()=>show("")}/>}
+      {view && !editing && <LocalMemory allowReferences={view.allowReferences} onEditingChange={setSourceEditing} ownerRef={owner} key={view.version+":"+cleanupRevision} paused={twin?.paused} onChange={()=>show("")}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
         <button disabled={sourceEditing} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>

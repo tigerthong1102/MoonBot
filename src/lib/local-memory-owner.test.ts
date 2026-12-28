@@ -1,11 +1,51 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import { forPrivateTurn, memoryOwner } from "./local-memory";
+import { notifyReferencePermissionChange, watchReferencePermission } from "./browser-reference-permission";
 
 const session = vi.hoisted(() => vi.fn());
 vi.mock("./relay-server", () => ({serverFetch:session}));
 vi.mock("./companion-bridge", () => ({pageIsThisComputer:()=>true}));
 afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
+
+it("checks server permission after another tab saves and ignores late reads after focus or unmount", async () => {
+  const changes = new EventTarget();
+  const post = vi.fn(() => changes.dispatchEvent(new Event("message")));
+  vi.stubGlobal("BroadcastChannel", class {
+    addEventListener = changes.addEventListener.bind(changes);
+    removeEventListener = changes.removeEventListener.bind(changes);
+    postMessage = post;
+    close() {}
+  });
+  const waiting = Promise.withResolvers<Response>();
+  const closed = Promise.withResolvers<Response>();
+  session.mockReturnValueOnce(waiting.promise)
+    .mockResolvedValueOnce(Response.json({ allowReferences: false }))
+    .mockResolvedValueOnce(Response.json({ allowReferences: true }))
+    .mockReturnValueOnce(closed.promise);
+  const changed = vi.fn();
+  const stop = watchReferencePermission(changed);
+  try {
+    window.dispatchEvent(new Event("focus"));
+    notifyReferencePermissionChange();
+    expect(post).toHaveBeenCalledWith(null);
+    expect(session).toHaveBeenCalledWith("/api/web/twin?references=1", expect.objectContaining({cache:"no-store",redirect:"error"}));
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(false));
+    waiting.resolve(Response.json({ allowReferences: true }));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
+    expect(changed.mock.calls).toEqual([[false], [true]]);
+    notifyReferencePermissionChange();
+  } finally {
+    stop();
+  }
+  closed.resolve(Response.json({ allowReferences: false }));
+  window.dispatchEvent(new Event("focus"));
+  notifyReferencePermissionChange();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(session).toHaveBeenCalledTimes(4);
+  expect(changed.mock.calls).toEqual([[false], [true]]);
+});
 
 it("keeps the original owner pinned across the desktop session probe even without an account event", async () => {
   let account = "first";

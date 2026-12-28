@@ -34,7 +34,8 @@ async function sourceFrom(file:File, scope:MemoryScope, skill:boolean):Promise<M
 
 export type MemoryNote = { owner:string; profile:string; scope:MemoryScope; text:string };
 
-export function LocalMemory({expanded=false, paused=false, onChange, onPickerChange, onEditingChange, ownerRef, editingRef, note, profile}:{
+export function LocalMemory({expanded=false, paused=false, allowReferences=true, onChange, onPickerChange, onEditingChange, ownerRef, editingRef, note, profile}:{
+  allowReferences?:boolean;
   note?:RefObject<MemoryNote | undefined>; profile?:string|null;
   onEditingChange?:(editing:boolean)=>void; ownerRef?:RefObject<string|undefined>; editingRef?:RefObject<boolean>;
   expanded?:boolean; paused?:boolean; onChange?:()=>void; onPickerChange?:(open:boolean)=>void;
@@ -219,7 +220,7 @@ export function LocalMemory({expanded=false, paused=false, onChange, onPickerCha
         </div>
         <div className={"grid gap-(--space-small) "+detail}>
           <p>{t("localMemory.storage")} {web && t("localMemory.exportFirst")}</p>
-          <p>{t(scope==="twin"?"localMemory.twinSharing":"localMemory.sharing")}</p>
+          <p>{t(!allowReferences ? "localMemory.disabled" : scope==="twin" ? "localMemory.twinSharing" : "localMemory.sharing")}</p>
         </div>
         {page.deleting && <div role="alert" className="grid gap-2 text-danger">
           {t("localMemory.paused")}

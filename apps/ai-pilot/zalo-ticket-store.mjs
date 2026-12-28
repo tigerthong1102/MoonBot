@@ -50,7 +50,8 @@ export function ticketStore(db,key,clock){
     const tickets=records.map(record=>{
       const {customer:_contact,...item}=decode(row,record);
       const suggestions=replyOptions(item);
-      return {...item,...(suggestions.length?{suggestions}:{}),delivery:delivery.get(item.id)?.customer};
+      const messages=item.messages.map(({order:_order,...message})=>message);
+      return {...item,messages,...(suggestions.length?{suggestions}:{}),delivery:delivery.get(item.id)?.customer};
     });
     return {tickets,ticketPage:index,ticketPages:pages,ticketTotal:n,ticketOpen:n-closed};
   }

@@ -137,10 +137,12 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
   return { items, loose, measure, pickup, address, conflict, clarify, choices, instruction:packed.instruction ?? instruction, spelling };
 }
 
-export function catalogPurchase(text:string,products:Product[]) {
+export function catalogPurchase(text:string,products:Product[],mode:"exact"|"review"="exact") {
   const normalized=normalizeOrderText(text);
   const draft=parse(inlinePickup(normalized,products) ?? text,products);
-  return !draft.conflict && draft.items.length>0 &&
+  // Timing and preparation notes can require review even for a clearly
+  // identified purchase. The order parser still enforces every quote check.
+  return (mode==="review" || !draft.conflict) && draft.items.length>0 &&
     draft.items.every(i=>i.count>0 && normalized.includes(normalizeOrderText(i.name)));
 }
 

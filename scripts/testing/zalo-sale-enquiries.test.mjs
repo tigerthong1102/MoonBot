@@ -70,16 +70,21 @@ it("invalidates only the affected buyer's old reply when they order, edit and ca
   expect(bot.sent.at(-1).chat_id).toBe("room-friend");
 });
 
-it.each(["hủy đơn","đổi thành 1"])("withdraws only the affected queued inbox reply after %s",async change=>{
+it.each([
+  ["hủy đơn","2 cơm gà tự lấy","Hai phần đang chuẩn bị"],
+  ["đổi thành 1","2 cơm gà tự lấy","Hai phần đang chuẩn bị"],
+  ["hủy đơn","2 cơm gà giao 12 Lê Lợi","Hai phần sẽ tới lúc 12h, tổng 105.000đ."],
+])("withdraws only the affected queued inbox reply after %s · %s",async(change,request,stale)=>{
   const {hook,event,command,bot,f}=await setup("manual");
   for(const buyer of ["buyer","friend"])await hook(event(buyer,"Cho hỏi, 2 cơm gà giảm giá được không?"));
-  await hook(event("buyer","2 cơm gà tự lấy"));
+  await hook(event("buyer",request));
+  await f.reopen();
   bot.lose=true;
   await hook(event("other","Menu"));
   bot.lose=false;
   const before=await command("sync");
   const buyer=before.tickets.find(t=>t.messages.length===2),friend=before.tickets.find(t=>t.id!==buyer.id);
-  const stale="Hai phần đang chuẩn bị",fresh="Để mình kiểm tra.";
+  const fresh="Để mình kiểm tra.";
   for(const [ticket,text] of [[buyer,stale],[friend,fresh]]){
     await command("ticketReply",{authority:before.authority,consent:true,id:ticket.id,ticketVersion:ticket.version,text},before);
   }
@@ -137,6 +142,8 @@ it.each(["refund","collect","payment"])("invalidates only the affected drafts an
 
 it.each([
   ["Xin hoàn tiền cho đơn mình đặt hôm qua DH001","support"],
+  ["Xin hoàn tiền đơn hôm qua DH001 cho 2 cơm gà","support"],
+  ["Đã CK đơn cũ DH001 cho 2 cơm gà","payment"],
   ["Order number DH001 has already been paid","payment"],
   ["Đã CK đơn DH001, mình đã đặt 2 cơm gà hôm qua","payment"],
   ["Mình đã đặt 2 cơm gà hôm qua, đã chuyển khoản rồi","payment"],
@@ -203,6 +210,8 @@ it.each([
   "Đã CK đơn DH001, đặt cho mình 2 cơm gà tự lấy",
   "Đã CK đơn DH001 đặt cho mình 2 cơm gà tự lấy",
   "Đã CK đơn DH001, cho mình 2 cơm gà tự lấy",
+  "Đã CK đơn DH001, đặt thêm 2 cơm gà giao 12 Lê Lợi trước 12h",
+  "Đã CK đơn DH001, đặt thêm 2 cơm gà không hành",
   "Đã CK đơn DH001, đặt cho mình 2 cơm gà lúc 12h",
   "Đã CK đơn DH001, đặt cho mình 2 cơm gà giao lúc 12h",
   "I paid for DH001. Please order 2 cơm gà pickup at 12:30",

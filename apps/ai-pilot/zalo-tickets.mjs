@@ -9,8 +9,9 @@ export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 const historicalPurchase=/\b(?:da dat|da mua|hom (?:qua|kia|truoc)|(?:don|lan|tuan|thang) truoc|don cu|yesterday|last (?:week|month)|previous order)\b/;
 
 function newOrderClause(text,products){
-  // In short messages the old order reference itself often ends the first clause.
-  const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|(?<=\bdh\d+) /);
+  // “DH001 cho 2 cơm” describes the old order. Split at an unpunctuated
+  // reference only when the next words can start a new request.
+  const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|(?<=\bdh\d+) (?!cho (?!minh |em |toi |them |xin ))/);
   return clauses.some(part=>{
     if(historicalPurchase.test(part) || /\bdh\d+\b/.test(part))return false;
     const request=/^(?:(?:xin|cho|minh|em|toi|muon|please|i|want to|would like to|i['’]d like to) )*(?:dat|cho|mua|lay|doi sang|doi thanh|order|buy|reorder) (?:them |lai )?(.+)$/.exec(part.trim());
@@ -18,7 +19,7 @@ function newOrderClause(text,products){
     const item=request[1].replace(/ (?:nhe|nha|a|please)$/,"")
       .replace(/ (?:(?:giao|ship|deliver) )?(?:luc|at) \d{1,2}(?::\d\d|h\d{0,2}| gio| ?[ap]m)?$/,"")
       .replace(/ deliver(?: to)? (?=\d)/," giao ");
-    return catalogPurchase(item,products);
+    return catalogPurchase(item,products,"review");
   });
 }
 
@@ -176,9 +177,10 @@ function continuation(item,text,category,now,at){
 
 // Keep only order references and two flags with the encrypted reply. A later
 // question from the same buyer must not change what this reply referred to.
-function replyScope(question="",reply=""){
+function replyScope(question="",reply="",order){
   const text=normalizeOrderText(question+" "+reply);
   const orders=[...new Set(text.match(/\bdh\d+\b/g)??[])];
+  if(order && !orders.includes(order.toLowerCase()))orders.push(order.toLowerCase());
   const financial=topic(question)==="payment" || topic(reply)==="payment" ||
     /\b(?:hoan tien|nhan (?:duoc |du )?tien|thu tien|tra lai tien|refund(?:ed|s)?|money back|received (?:the )?money)\b/.test(text);
   const sale=orders.length>0 || /\b(?:don|dat hang|chot|chuan bi|giao hang|ship|tu lay|order|preparing|delivering|pickup|delivery)\b/.test(text);
@@ -190,7 +192,7 @@ function previousScope(item,text){
   // never a question that arrived after the reply was queued.
   const i=item.messages.findLastIndex(m=>m.from!=="customer" && (m.text===text || m.text+automaticLabel===text));
   const question=i<0?undefined:item.messages.slice(0,i).findLast(m=>m.from==="customer");
-  return replyScope(question?.text,text);
+  return replyScope(question?.text,text,question?.order);
 }
 
 // A sale can change the conversation without taking the inbox route.
@@ -211,13 +213,13 @@ export function syncOrderTicket(store,row,order,notes,now){
     item.updated=now;
   }else if(!incoming){
     const question=item.messages.findLast(m=>m.from==="customer");
-    const scope=replyScope(question?.text,item.messages.at(-1)?.text);
+    const scope=replyScope(question?.text,item.messages.at(-1)?.text,question?.order);
     if(!applies(scope) || (!scope.financial && !changed))return;
   }
   if(item.state==="closed")return;
   for(const message of notes){
     if(message.order===order.id && message.to==="inbound"){
-      item.messages.push({from:"customer",text:message.text,at:order.at});
+      item.messages.push({from:"customer",text:message.text,at:order.at,order:order.id});
       item.updated=now;
     }
   }
@@ -255,7 +257,7 @@ export function updateTicket(store,row,b,now){
     if(b.consent!==true||!text||text.length>1500||item.state==="closed"||store.unsettledSend(row,item.id))throw new Fault(409,"shop_changed");
     const chat=JSON.parse(item.customer)[1];
     const question=item.messages.findLast(m=>m.from==="customer");
-    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,replyScope(question?.text,text));
+    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,replyScope(question?.text,text,question?.order));
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);
     item.state="waiting";

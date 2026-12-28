@@ -12,7 +12,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         private val fillerTerms = "the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
         private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
-        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per|with|without|before|after|incl(?:uding)?|plus)\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
+        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:tax(?:es)?|vat|gst|fees?|usd|eur|vnd|discounts?|seat|user))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -171,6 +171,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         if (knownLesson) return emptyList()
         val search=question.take(2048).replace(article," ")
         val terms=queryTerms(search)
+        val annualTerms=setOf("annual","annually","yearly")
+        val monthly="monthly" in terms
+        val annual=terms.any { it in annualTerms }
+        val topic=terms.take(12).filterNot { it=="monthly" || it in annualTerms }
         val ids=terms.filter { ' ' in it }
         val currency=if (ids.isEmpty()) emptyList() else Regex("""\b[A-Z]{3}\b""").findAll(search)
             .mapNotNull { runCatching { java.util.Currency.getInstance(it.value).currencyCode.lowercase() }.getOrNull() }.toList()
@@ -191,6 +195,11 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                         if (ids.isNotEmpty()) {
                             context.addAll(queryTerms(row.text).filter { ' ' in it })
                             if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
+                        }
+                        if (monthly!=annual && (row.kind=="document" || ids.isNotEmpty())) {
+                            val month="monthly" in context
+                            val year=context.any { it in annualTerms }
+                            if ((month!=year && month!=monthly) || (terms.size>1 && topic.none { it in context })) continue
                         }
                         scores[row]=context.intersect(terms.take(12).toSet())
                     } else found.add(row)

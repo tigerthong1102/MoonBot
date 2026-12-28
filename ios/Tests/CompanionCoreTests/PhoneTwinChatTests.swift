@@ -33,15 +33,20 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertEqual(try chat.references(for:"Gói \(i) giá bao nhiêu?",scope:"twin",drafting:true),[items[i-1]])
         }
         XCTAssertTrue(try chat.references(for:"What is the callback policy for Nova?",scope:"twin",drafting:true).isEmpty)
-        for text in ["Plan A fees are $199 monthly","Site visit Friday","Monthly meeting Fridays","Annual meeting Mondays"] {
+        for text in ["Plan A fees are $199 monthly","Site visit Friday","Customer renewal","Monthly meeting Fridays","Annual meeting Mondays"] {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
         }
         XCTAssertEqual(try chat.references(for:"How do I plan an annual meeting?",scope:"twin").map(\.name),["Annual meeting Mondays"])
         XCTAssertEqual(try chat.references(for:"How do I plan a monthly meeting?",scope:"twin").map(\.name),["Monthly meeting Fridays"])
+        XCTAssertTrue(try chat.references(for:"What are plan a annual fees?",scope:"twin").isEmpty)
+        let monthly = try XCTUnwrap(chat.deviceSources("twin").first { $0.name == "Monthly meeting Fridays" })
+        try chat.forgetDeviceSource(monthly)
+        XCTAssertTrue(try chat.references(for:"How do I plan a monthly meeting?",scope:"twin").isEmpty)
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly with tax?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly ",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How do I plan a site visit?",scope:"twin").map(\.name),["Site visit Friday"])
+        XCTAssertEqual(try chat.references(for:"How do I plan a renewal with a customer?",scope:"twin").map(\.name),["Customer renewal"])
         XCTAssertEqual(try chat.references(for:"How much does plan a cost?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         let policy = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Atlas Pro annual discounts require approval.")
         try chat.saveDeviceSource(policy,scope:"twin")

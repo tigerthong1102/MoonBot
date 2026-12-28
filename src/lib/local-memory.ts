@@ -291,7 +291,8 @@ function updateTerms(parts: IDBObjectStore, row: Part) {
 function indexPage(owner:string) {
   return access(owner,true,async (_,parts,state)=>{
     const last=await result(state.get("legacyTerms"));
-    if (last===false || await result(state.get("deletingTwin"))) return false;
+    if (last===false) return false;
+    if (await result(state.get("deletingTwin"))) return null;
     const rows:Part[]=await result(parts.getAll(last ? IDBKeyRange.lowerBound(last,true) : undefined,32));
     for (const row of rows) updateTerms(parts,row);
     const end=rows.at(-1);
@@ -305,14 +306,26 @@ const scheduled = new Set<string>();
 function continueIndexing(owner:string) {
   if (scheduled.has(owner)) return;
   scheduled.add(owner);
-  window.setTimeout(async()=>{
-    let more=false;
+  let stopped=false;
+  let checkAt=Date.now()+60000;
+  const off=window.ogb?.personalAccount?.onChange?.(()=>{stopped=true;});
+  const advance=async()=>{
     try {
-      if (!document.hidden && await memoryOwner()===owner) more=await indexPage(owner);
+      // Desktop owner resolution can involve a remote account check. Use
+      // the local change event between infrequent session revalidations.
+      if (!stopped && !document.hidden && Date.now()>=checkAt) {
+        if (await memoryOwner()!==owner) stopped=true;
+        checkAt=Date.now()+60000;
+      }
+      if (!stopped && !document.hidden && await indexPage(owner)) {
+        window.setTimeout(advance,150);
+        return;
+      }
     } catch { /* Resume from the last committed page on the next lookup. */ }
-    finally { scheduled.delete(owner); }
-    if (more) continueIndexing(owner);
-  },150);
+    off?.();
+    scheduled.delete(owner);
+  };
+  window.setTimeout(advance,150);
 }
 
 // Old stores have "plan", but not "plan a". Prioritize the requested
@@ -327,6 +340,7 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
       groups.set(prefix,group);
     }
   }
+  const incomplete=new Set(groups.keys());
   let pages=3;
   for (const [prefix,terms] of groups) {
     const marker="legacyLabel/"+prefix;
@@ -377,18 +391,40 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
         return false;
       });
     }
+    if (!more) incomplete.delete(prefix);
   }
+  return incomplete;
 }
 
 export async function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
   const words = memoryQueryTerms(query);
   const labels=words.filter(word=>word.includes(" "));
-  if (await indexPage(owner)) {
-    continueIndexing(owner);
-    if (labels.length) await prepareLabels(owner,scope,labels);
+  const monthly=words.includes("monthly");
+  const annual=words.some(word=>["annual","annually","yearly"].includes(word));
+  let readOnlyFallback=false;
+  let incomplete:Set<string>|undefined;
+  try {
+    const pending=await indexPage(owner);
+    if (pending) continueIndexing(owner);
+    // A pending Twin deletion pauses general indexing, but does not
+    // quarantine Personal or Ken. Their prefix cursors stay independent.
+    if (labels.length && pending!==false && (pending || scope!=="twin")) incomplete=await prepareLabels(owner,scope,labels);
+  } catch {
+    // Out of disk space, for example. A failed optional index upgrade must
+    // not hide readable sources. The read still checks the deletion marker.
+    readOnlyFallback=true;
   }
   return access(owner,false,async (_,parts,state)=>{
     if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
+    // The general pass advances oldest first. Until a prefix is complete,
+    // never expose an old quote below the newest-first cursor as current.
+    const floors=new Map<string,IDBValidKey|undefined>();
+    if (incomplete?.size && await result(state.get("legacyTerms"))!==false) {
+      for (const prefix of incomplete) {
+        const key=await result(state.get("legacyLabel/"+prefix));
+        if (key!==false) floors.set(prefix,key);
+      }
+    }
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
     const currency=labels.length ? requestedCurrencies(query) : [];
     function add(row: Part, score: number) {
@@ -407,16 +443,44 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       for (const term of terms) {
         const indexed=await recent(parts.index("tokens"),term,8);
         for (const row of indexed) add(row,0);
+        if (readOnlyFallback && term.includes(" ")) {
+          const [prefix,number]=term.split(" ");
+          const key=/^\d{2,48}$/.test(number) ? audience+"/"+number : prefix;
+          for (const row of await recent(parts.index("tokens"),key,32)) {
+            if (memoryKeywords(row.text).some(word=>audience+"/"+word===term)) {
+              if (!row.terms.includes(term)) row.terms.push(term);
+              add(row,0);
+            }
+          }
+        }
       }
       // Only candidate discovery is recency-limited. A passage found via a
       // rare word must still get credit for its other matches beyond that cap.
       const candidates=[...scores.values()].filter(({row})=>{
         if (row.scope!==audience) return false;
+        if (monthly!==annual && (row.kind==="document" || labels.length)) {
+          const includes=(term:string)=>row.terms.includes(audience+"/"+term);
+          const month=includes("monthly");
+          const year=["annual","annually","yearly"].some(includes);
+          // Matching a billing period alone is not evidence for the topic.
+          const onlyPeriod=words.length>1 && !words.some(word=>
+            !["monthly","annual","annually","yearly"].includes(word) && includes(word));
+          if (onlyPeriod || (month!==year && month!==monthly)) {
+            scores.delete(row.id+"/"+row.part);
+            return false;
+          }
+        }
         if (!labels.length) return true;
         for (const label of labels) {
           if (!row.terms.includes(audience+"/"+label) && memoryKeywords(row.text).includes(label)) row.terms.push(audience+"/"+label);
         }
-        if (labels.some(label=>row.terms.includes(audience+"/"+label)) &&
+        if (labels.some(label=>{
+          if (!row.terms.includes(audience+"/"+label)) return false;
+          const prefix=audience+"/"+label.split(" ")[0];
+          if (!floors.has(prefix)) return true;
+          const floor=floors.get(prefix);
+          return floor!==undefined && indexedDB.cmp([row.id,row.part],floor)>=0;
+        }) &&
             (!currency.length || currency.some(code=>row.terms.includes(audience+"/"+code)))) return true;
         scores.delete(row.id+"/"+row.part);
         return false;

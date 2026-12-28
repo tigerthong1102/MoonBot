@@ -21,6 +21,7 @@ const twinStatus=()=>api<{version:string;paused:boolean;allowReferences:boolean}
 const row = "flex flex-wrap items-center gap-2";
 const secondary = "ui-button touch:min-h-11!";
 const focusCancel=(element:HTMLButtonElement|null)=>{element?.focus();};
+const focusConflict=(element:HTMLDivElement|null)=>{element?.focus();};
 const primary = secondary+" ui-button-primary";
 const input = SETTINGS_INPUT+" touch:min-h-11! touch:text-base!";
 const area = input+" h-auto! min-h-20! touch:min-h-20! py-2";
@@ -78,6 +79,7 @@ export function BrowserTwin() {
     return watchReferencePermission(allowReferences => {
       setView(current => current?.version === version && current.allowReferences !== allowReferences
         ? { ...current, allowReferences } : current);
+      setCollision(current=>current ? {...current,view:{...current.view,allowReferences}} : current);
     });
   }, [version]);
   const twin=view?.twin;
@@ -176,7 +178,7 @@ export function BrowserTwin() {
         resetLesson(n=>n+1);
         remove(false);
         forgetId("");
-        ask("");
+        if (action!=="lesson" || !twin?.id || next.twin?.id!==twin.id) ask("");
       }
     } catch(e) {
       if(action==="delete") recheckCleanup(n=>n+1);
@@ -300,7 +302,7 @@ export function BrowserTwin() {
           <label className={field}>{t("settings.aiTwin.lessonAnswer")}
             <textarea name="answer" className={area} dir="auto" maxLength={AI_TWIN_LESSON_ANSWER_MAX} required defaultValue={lesson?.answer}/>
           </label>
-          {collision && <div role="alert" className="grid gap-2 rounded-lg border border-hairline p-3">
+          {collision && <div ref={focusConflict} tabIndex={-1} role="alert" className="grid gap-2 rounded-lg border border-hairline p-3">
             <p>{t("settings.aiTwin.conflict")}</p>
             <strong dir="auto">{collision.latest.question}</strong>
             <span>{t("settings.aiTwin.lessonSource")}</span>

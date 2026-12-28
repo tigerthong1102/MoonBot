@@ -20,6 +20,7 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("What is the tax?"),["tax"]);
   assert.deepEqual(memoryQueryTerms("How do I plan an annual meeting?"),["meeting","annual"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a monthly meeting?"),["monthly","meeting"]);
+  assert.deepEqual(memoryQueryTerms("How do I plan a renewal with a customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal meeting?"),["renewal","meeting"]);
   assert.equal(memoryQueryTerms("How much is plan a monthly with tax?")[0],"plan a");
   assert.equal(memoryQueryTerms("How much is plan a monthly ")[0],"plan a");

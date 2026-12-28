@@ -258,8 +258,11 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|in|for|per|with|without|before|after|incl(?:uding)?|plus)\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:tax(?:es)?|vat|gst|fees?|usd|eur|vnd|discounts?|seat|user))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let terms = Self.queryTerms(search)
+        let annualTerms: Set<String> = ["annual","annually","yearly"]
+        let monthly = terms.contains("monthly"), annual = !annualTerms.isDisjoint(with:terms)
+        let topic = Set(terms.prefix(12)).subtracting(annualTerms).subtracting(["monthly"])
         let labels = Set(terms.filter { $0.contains(" ") })
         let currency = Set(search.split { !$0.isLetter }.filter {
             !labels.isEmpty && $0.count == 3 && Locale.commonISOCurrencyCodes.contains(String($0))
@@ -285,6 +288,10 @@ extension PhoneTwinChat {
                         if !labels.isEmpty {
                             context.formUnion(Self.queryTerms(row.text).filter { $0.contains(" ") })
                             if labels.isDisjoint(with:context) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                        }
+                        if monthly != annual && (row.kind == "document" || !labels.isEmpty) {
+                            let month = context.contains("monthly"), year = !annualTerms.isDisjoint(with:context)
+                            if (month != year && month != monthly) || (terms.count > 1 && topic.isDisjoint(with:context)) { continue }
                         }
                         order.append(row)
                         scores[row] = context.intersection(terms.prefix(12))

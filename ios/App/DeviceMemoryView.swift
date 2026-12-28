@@ -2,6 +2,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 import CompanionCore
 
+struct DeviceMemoryPreview: Identifiable {
+    let id: Int64
+    let source: DeviceSource
+}
+
 struct DeviceMemoryInput {
     var scope = "twin"
     var draft = ""
@@ -17,7 +22,6 @@ struct DeviceMemoryView: View {
     @Binding var input: DeviceMemoryInput
     let lessonRevision: Int
     let canAccess: () -> Bool
-    let changed: () -> Void
     private var scope: String { input.scope }
     private var draft: String { input.draft }
     private var skill: Bool { input.skill }
@@ -31,12 +35,8 @@ struct DeviceMemoryView: View {
     @State private var file: PhoneTwinExportDocument?
     @State private var url: URL?
     @FocusState private var editing: Bool
-    @Environment(\.scenePhase) private var phase
-    private struct Preview: Identifiable {
-        let id: Int64
-        let source: DeviceSource
-    }
-    @State private var preview: Preview?
+    @Binding var preview: DeviceMemoryPreview?
+    let changed: () -> Void
     @State private var failed = false
     @State private var sensitive = false
     @State private var filename = ""
@@ -114,11 +114,14 @@ struct DeviceMemoryView: View {
                 Button {
                     guard canAccess() else { return }
                     editing = false
-                    do { preview = Preview(id: item.id, source: try store.deviceSource(item)) } catch { failed = true }
+                    do { preview = DeviceMemoryPreview(id: item.id, source: try store.deviceSource(item)) } catch { failed = true }
                 } label: {
                     let size = ByteCountFormatter.string(fromByteCount:Int64(item.bytes),countStyle:.decimal)
                     Text(verbatim:(item.kind == "skill" ? "Skill · " : "") + item.name + " · " + size)
+                        .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
                 .id("memory-source-\(item.id)")
                 HStack {
                     Button {
@@ -149,27 +152,10 @@ struct DeviceMemoryView: View {
                 exporting = true
             } catch { if canAccess() { failed = true } }
         }
-        .onAppear { reload() }
+        .onAppear { if preview == nil { reload() } }
         .onChange(of:scope) { _,_ in input.draft = ""; count = 10; input.skill = false; failed = false; sensitive = false; reload() }
         // A preview inserted after the tapped row can land below the visible
         // portion of the Form, especially with larger text or the keyboard up.
-        .sheet(item:$preview) { selected in
-            NavigationStack {
-                ScrollView {
-                    if canAccess() { Text(verbatim: selected.source.text).padding() }
-                }
-                .privacySensitive()
-                .navigationTitle(Text("Memory", tableName: "DeviceMemory"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { preview = nil }
-                            .accessibilityIdentifier("memory-preview-close")
-                    }
-                }
-            }
-            .opacity(phase == .active ? 1 : 0)
-        }
         .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {
                 guard canAccess() else { return }

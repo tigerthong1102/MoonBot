@@ -30,6 +30,7 @@ private struct ScopedPhoneTwinChatView: View {
     @State private var presented = false
     @State private var draft = ""
     @State private var memoryInput = DeviceMemoryInput()
+    @State private var preview: DeviceMemoryPreview?
     @State private var replyTo: Int64?
     @State private var prompt: String?
     @State private var paused = false
@@ -45,6 +46,25 @@ private struct ScopedPhoneTwinChatView: View {
                     memoryInput.revealSource = nil
                 }
             }
+        }
+        // Keep the presentation host alive when the Memory disclosure header
+        // scrolls offscreen and SwiftUI recycles its row.
+        .sheet(item:$preview) { selected in
+            NavigationStack {
+                ScrollView {
+                    if canAccess { Text(verbatim: selected.source.text).padding() }
+                }
+                .privacySensitive()
+                .navigationTitle(Text("Memory", tableName: "DeviceMemory"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { preview = nil }
+                            .accessibilityIdentifier("memory-preview-close")
+                    }
+                }
+            }
+            .opacity(phase == .active ? 1 : 0)
         }
     }
 
@@ -66,7 +86,7 @@ private struct ScopedPhoneTwinChatView: View {
                 })
                 .id("profile-\(ObjectIdentifier(store))")
                 if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
-                DeviceMemoryView(store: store, owner: scope, paused: paused, input: $memoryInput, lessonRevision: lessonRevision, canAccess: { canAccess && self.store === store }) { load(cursors) }
+                DeviceMemoryView(store: store, owner: scope, paused: paused, input: $memoryInput, lessonRevision: lessonRevision, canAccess: { canAccess && self.store === store }, preview: $preview) { load(cursors) }
                     .id("memory-\(ObjectIdentifier(store))")
                 PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
                     .id("import-\(ObjectIdentifier(store))")
@@ -166,6 +186,7 @@ private struct ScopedPhoneTwinChatView: View {
     }
 
     private func closeStore(saveDraft: Bool = true) {
+        preview = nil
         failed = false
         if !saveDraft || !presented || session.phoneTwinScope != scope { memoryInput = DeviceMemoryInput() }
         if saveDraft && session.phoneTwinScope == scope {

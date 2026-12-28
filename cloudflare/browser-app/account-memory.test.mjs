@@ -205,6 +205,36 @@ test("price evidence keeps each requested customer, amount and period attached t
   assert.ok(!seatsByPlan("What does Plan A include? Plan B for 5 users each month?",ids).has("plan a"));
 });
 
+test("sentence boundaries isolate prices while a bare continuation qualifies the preceding quote",()=>{
+  const plan=["plan a"];
+  const sized=n=>new Map([["plan a",new Set([String(n)])]]);
+  const rows="Plan A 5 users $10.50 monthly. 10 users $100 yearly.";
+  assert.ok(!offerSupports(rows,"month",plan,sized(10)));
+  assert.ok(offerSupports(rows,"month",plan,sized(5)));
+  assert.ok(offerSupports(rows,"year",plan,sized(10)));
+  const currencies="Plan A 10 USD monthly. 20 EUR yearly.";
+  assert.ok(!offerSupports(currencies,"month",plan,new Map(),["eur"]));
+  assert.ok(offerSupports(currencies,"year",plan,new Map(),["eur"]));
+  assert.ok(!offerSupports("Plan A 2025 10 USD monthly. 2026 20 USD yearly.","month",plan,new Map(),[],"Plan A monthly in 2026?"));
+  for (const sep of ["\n","\r\n",", ","; "]) {
+    for (const [period,unit] of [["per month","month"],["par mois","month"],["hằng năm","year"],["annually","year"]]) {
+      const text="Plan A: 10.50 EUR"+sep+period+".";
+      assert.equal(memoryRate(text,unit)?.unit,unit,text);
+      assert.ok(offerSupports(text,unit,plan,new Map(),["eur"]),text);
+    }
+    assert.ok(offerSupports("Plan A: $10"+sep+"per month","month",plan,new Map()));
+    assert.ok(!offerSupports("Plan A: $10"+sep+"reports per month","month",plan,new Map()));
+  }
+  for (const text of ["Plan A requires at least 10 users at $10 per month with a maximum of 20 users.",
+    "Plan A up to 20 users at $10 per month with a minimum of 10 users.",
+    "Gói A tối đa 20 người giá 10 USD mỗi tháng tối thiểu 10 người."]) {
+    const label=text.startsWith("Gói") ? "goi a" : "plan a";
+    for (const n of [5,9,10,15,20,21,25]) {
+      assert.equal(offerSupports(text,"month",[label],new Map([[label,new Set([String(n)])]])),n>=10 && n<=20,text+" "+n);
+    }
+  }
+});
+
 test("included features do not supply the billing period for a different price",()=>{
   const matches=(text,unit="month")=>offerSupports(text,unit,["plan a"],new Map(),[],"Plan A price per "+unit+"?");
   for (const suffix of ["; monthly reports included.",". Reports are sent monthly.",", including monthly backups",

@@ -180,7 +180,12 @@ class PhoneTwinChatTest {
                 "Plan 11 $12; billed monthly",
                 "Plan 12 19 EUR, facturé mensuellement.",
                 "Plan 13 19 EUR, monatlich abgerechnet.",
-                "Plan 14 19 EUR, cobrado mensalmente.")
+                "Plan 14 19 EUR, cobrado mensalmente.",
+                "Plan 15 5 users $10.50 monthly. 10 users $100 yearly.",
+                "Plan 16 10 USD monthly. 20 EUR yearly.",
+                "Plan 17: $10\nper month",
+                "Plan 18 requires at least 10 users at $10 per month with a maximum of 20 users.",
+                "Plan 19 up to 20 users at $10 per month with a minimum of 10 users.")
             for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","offer$i","document",text))
             fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
             for (q in listOf("Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?",
@@ -216,6 +221,15 @@ class PhoneTwinChatTest {
             assertEquals(listOf(records[38]),hits("Plan 12 par mois ?"))
             assertEquals(listOf(records[39]),hits("Plan 13 pro Monat?"))
             assertEquals(listOf(records[40]),hits("Plan 14 por mês?"))
+            assertTrue(hits("Plan 15 monthly price for 10 users?").isEmpty())
+            assertEquals(listOf(records[41]),hits("Plan 15 monthly price for 5 users?"))
+            assertTrue(hits("Plan 16 monthly in EUR?").isEmpty())
+            assertEquals(listOf(records[42]),hits("Plan 16 yearly in EUR?"))
+            assertEquals(listOf(records[43]),hits("Plan 17 monthly price?"))
+            assertTrue(hits("Plan 18 monthly for 25 users?").isEmpty())
+            assertTrue(hits("Plan 19 monthly for 5 users?").isEmpty())
+            assertEquals(listOf(records[44]),hits("Plan 18 monthly for 20 users?"))
+            assertEquals(listOf(records[45]),hits("Plan 19 monthly for 10 users?"))
             assertEquals(listOf(records[0]),hits("Plan B monthly?"))
             assertEquals(listOf(records[1]),hits("Plan C monthly in USD?"))
             assertEquals(listOf(records[5]),hits("Plan G for 5 users monthly?"))

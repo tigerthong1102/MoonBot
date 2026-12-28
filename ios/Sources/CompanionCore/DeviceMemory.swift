@@ -246,6 +246,11 @@ extension PhoneTwinChat {
     }
     private static let billed = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क"#)
     private static let featureSchedule = try? NSRegularExpression(pattern:#"\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)"#)
+    private static func barePeriod(_ text:String) -> Bool {
+        guard let rate = period(text) else { return false }
+        return rate.rest.rangeOfCharacter(from:.alphanumerics) == nil
+    }
+
     private static func period(_ text: String, desired:Period? = nil, priced:Bool? = nil) -> (unit:Period, rest:String)? {
         guard let monthlyRate, let annualRate else { return nil }
         var value = text.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of:"_",with:" ")
@@ -253,8 +258,10 @@ extension PhoneTwinChat {
         if desired != nil {
             let requireCharge = priced ?? priceEvidence(value)
             if requireCharge || value.contains("every") || value.contains("each") {
-                let parts = value.replacingOccurrences(of:#"[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
-                value = parts.components(separatedBy:"\0").map { raw in
+                let parts = value.replacingOccurrences(of:#"[;!?。！？；\r\n]+|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
+                let segments = parts.components(separatedBy:"\0").filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+                value = segments.enumerated().map { index, raw in
+                    if requireCharge && index > 0 && barePeriod(raw) && priceEvidence(segments[index-1]) && period(segments[index-1]) == nil { return raw }
                     var part = raw
                     if requireCharge {
                         part = featureSchedule?.stringByReplacingMatches(in:raw,range:NSRange(raw.startIndex...,in:raw),withTemplate:" ") ?? raw
@@ -298,12 +305,17 @@ extension PhoneTwinChat {
     }
 
     private static func seatLimits(_ text:String) -> (low:Int,high:Int)? {
-        guard let hit = seatBand?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)) else { return nil }
-        func count(_ index:Int) -> Int? {
-            guard let range = Range(hit.range(at:index),in:text) else { return nil }
-            return Int(text[range])
+        guard let hits = seatBand?.matches(in:text,range:NSRange(text.startIndex...,in:text)), !hits.isEmpty else { return nil }
+        var low = 0, high = Int.max
+        for hit in hits {
+            func count(_ index:Int) -> Int? {
+                guard let range = Range(hit.range(at:index),in:text) else { return nil }
+                return Int(text[range])
+            }
+            low = max(low,count(1) ?? count(3) ?? count(4) ?? 0)
+            high = min(high,count(2) ?? count(5) ?? Int.max)
         }
-        return (count(1) ?? count(3) ?? count(4) ?? 0, count(2) ?? count(5) ?? Int.max)
+        return (low,high)
     }
 
     private static func seatCounts(_ text:String) -> Set<String> {
@@ -330,7 +342,7 @@ extension PhoneTwinChat {
         func multiple(_ part:String) -> Bool { queryTerms(part).filter { $0.contains(" ") }.count > 1 }
         let value = normalizeSeats(text)
         var clauses = [String]()
-        for part in split(value,#"[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
+        for part in split(value,#"[;!?。！？；\r\n]|\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
             guard multiple(part) else { clauses.append(part); continue }
             for piece in split(part,#"\s+với\s+"#) {
                 clauses += multiple(piece) ? split(piece,#"(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"#) : [piece]
@@ -340,13 +352,13 @@ extension PhoneTwinChat {
     }
 
     private static func sourceClauses(_ text:String) -> [String] {
-        var parts = offerClauses(text)
+        var parts = offerClauses(text).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
         for i in parts.indices.dropFirst() {
             let detail = parts[i], quote = parts[i-1]
-            if billed?.firstMatch(in:detail,range:NSRange(detail.startIndex...,in:detail)) != nil,
+            if billed?.firstMatch(in:detail,range:NSRange(detail.startIndex...,in:detail)) != nil || barePeriod(detail),
                !queryTerms(detail).contains(where:{ $0.contains(" ") }), !priceEvidence(detail), period(detail) != nil,
                priceEvidence(quote), period(quote) == nil {
-                parts[i-1] = quote + ", " + detail
+                parts[i-1] = quote + " " + detail
                 parts[i] = ""
             }
         }

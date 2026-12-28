@@ -157,21 +157,25 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
         runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
-    private val chargeParts=Regex("""[;!?\r\n]|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
+    private val chargeParts=Regex("""[;!?。！？；\r\n]+|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
     private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
+    private fun barePeriod(text:String): Boolean = period(text)?.rest?.none { it.isLetterOrDigit() } == true
+
     private fun period(text: String, desired:Period?=null, priced:Boolean?=null): Rate? {
         var value=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKC).lowercase().replace('_',' ')
             .replace(Regex("""tháng\s+1\s+năm"""),"tháng năm")
         if (desired!=null) {
             val requireCharge=priced ?: priceEvidence(value)
             if (requireCharge || "every" in value || "each" in value) {
-                value=value.split(chargeParts).joinToString(" ") { raw ->
+                val segments=value.split(chargeParts).filter { it.isNotBlank() }
+                value=segments.mapIndexed { index,raw ->
+                    if (requireCharge && index>0 && barePeriod(raw) && priceEvidence(segments[index-1]) && period(segments[index-1])==null) return@mapIndexed raw
                     val part=if (requireCharge) raw.replace(featureSchedule," ") else raw
                     if (billed.containsMatchIn(part) || priceEvidence(part)) part
                     else if (requireCharge) part.replace(monthlyRate," ").replace(annualRate," ")
                     else part.replace(Regex("""\b(?:every|each)\s+(?:month|year|annum)\b""")," ")
-                }
+                }.joinToString(" ")
             }
         }
         val monthly=value.replace(monthlyRate," ")
@@ -196,10 +200,16 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         .replace(betweenSeats,"$1-$2").replace(lowerFirst,"$1$2-$3").replace(upperFirst,"$2$3-$1")
 
     private fun seatLimits(part:String): IntRange? {
-        val groups=seatRange.find(part)?.groups ?: return null
-        val low=(groups[1] ?: groups[3] ?: groups[4])?.value?.toInt() ?: 0
-        val high=(groups[2] ?: groups[5])?.value?.toInt() ?: Int.MAX_VALUE
-        return low..high
+        var low=0
+        var high=Int.MAX_VALUE
+        var found=false
+        for (hit in seatRange.findAll(part)) {
+            val groups=hit.groups
+            found=true
+            low=maxOf(low,(groups[1] ?: groups[3] ?: groups[4])?.value?.toInt() ?: 0)
+            high=minOf(high,(groups[2] ?: groups[5])?.value?.toInt() ?: Int.MAX_VALUE)
+        }
+        return if (found) low..high else null
     }
 
     private val seats=Regex("""(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])""")
@@ -226,7 +236,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private fun offerClauses(text:String): List<String> {
-        val parts=normalizeSeats(text).split(Regex("""[;!?\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
+        val parts=normalizeSeats(text).split(Regex("""[;!?。！？；\r\n]|\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
         fun multiple(part:String)=queryTerms(part).count { ' ' in it }>1
         return parts.flatMap { part ->
             if (!multiple(part)) listOf(part) else part.split(Regex("""\s+với\s+""")).flatMap { piece ->
@@ -236,13 +246,13 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private fun sourceClauses(text:String): List<String> {
-        val parts=offerClauses(text).toMutableList()
+        val parts=offerClauses(text).filter { it.isNotBlank() }.toMutableList()
         for (i in 1 until parts.size) {
             val detail=parts[i]
             val quote=parts[i-1]
-            if (billed.containsMatchIn(detail) && queryTerms(detail).none { ' ' in it } &&
+            if ((billed.containsMatchIn(detail) || barePeriod(detail)) && queryTerms(detail).none { ' ' in it } &&
                 !priceEvidence(detail) && period(detail)!=null && priceEvidence(quote) && period(quote)==null) {
-                parts[i-1]=quote+", "+detail
+                parts[i-1]=quote+" "+detail
                 parts[i]=""
             }
         }

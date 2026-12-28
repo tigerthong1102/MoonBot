@@ -166,7 +166,12 @@ final class PhoneTwinChatTests: XCTestCase {
                 "Plan 11 $12; billed monthly",
                 "Plan 12 19 EUR, facturé mensuellement.",
                 "Plan 13 19 EUR, monatlich abgerechnet.",
-                "Plan 14 19 EUR, cobrado mensalmente."]
+                "Plan 14 19 EUR, cobrado mensalmente.",
+                "Plan 15 5 users $10.50 monthly. 10 users $100 yearly.",
+                "Plan 16 10 USD monthly. 20 EUR yearly.",
+                "Plan 17: $10\nper month",
+                "Plan 18 requires at least 10 users at $10 per month with a maximum of 20 users.",
+                "Plan 19 up to 20 users at $10 per month with a minimum of 10 users."]
         for (i,text) in records.enumerated() {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
         }
@@ -204,6 +209,15 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 12 par mois ?"),[records[38]])
         XCTAssertEqual(try hits("Plan 13 pro Monat?"),[records[39]])
         XCTAssertEqual(try hits("Plan 14 por mês?"),[records[40]])
+        XCTAssertTrue(try hits("Plan 15 monthly price for 10 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 15 monthly price for 5 users?"),[records[41]])
+        XCTAssertTrue(try hits("Plan 16 monthly in EUR?").isEmpty)
+        XCTAssertEqual(try hits("Plan 16 yearly in EUR?"),[records[42]])
+        XCTAssertEqual(try hits("Plan 17 monthly price?"),[records[43]])
+        XCTAssertTrue(try hits("Plan 18 monthly for 25 users?").isEmpty)
+        XCTAssertTrue(try hits("Plan 19 monthly for 5 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 18 monthly for 20 users?"),[records[44]])
+        XCTAssertEqual(try hits("Plan 19 monthly for 10 users?"),[records[45]])
         XCTAssertEqual(try hits("Plan B monthly?"),[records[0]])
         XCTAssertEqual(try hits("Plan C monthly in USD?"),[records[1]])
         XCTAssertEqual(try hits("Plan G for 5 users monthly?"),[records[5]])

@@ -157,7 +157,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
         runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
-    private val chargeParts=Regex("""[;!?。！？；\r\n]+|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
+    private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|(?<!pr)\.)(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
     private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
     private fun barePeriod(text:String): Boolean = period(text)?.rest?.none { it.isLetterOrDigit() } == true
@@ -236,7 +236,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private fun offerClauses(text:String): List<String> {
-        val parts=normalizeSeats(text).split(Regex("""[;!?。！？；\r\n]|\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
+        val parts=normalizeSeats(text).split(Regex("""[;!?。！？；\r\n]|(?<!pr)\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
         fun multiple(part:String)=queryTerms(part).count { ' ' in it }>1
         return parts.flatMap { part ->
             if (!multiple(part)) listOf(part) else part.split(Regex("""\s+với\s+""")).flatMap { piece ->

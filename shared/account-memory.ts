@@ -93,7 +93,7 @@ export function memoryRate(text: string, desired?:string, priced?:boolean) {
   if (desired) {
     const requireCharge=priced ?? priceEvidence(value);
     if (requireCharge || /\b(?:every|each)\s+(?:month|year|annum)\b/u.test(value)) {
-      value=value.split(/[;!?。！？；\r\n]+|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+/u).filter(part=>part.trim()).map((part,i,parts)=>{
+      value=value.split(/[;!?。！？；\r\n]+|(?:,|(?<!pr)\.)(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+/u).filter(part=>part.trim()).map((part,i,parts)=>{
         if (requireCharge && i>0 && barePeriod(part) && priceEvidence(parts[i-1]) && !memoryRate(parts[i-1])) return part;
         if (requireCharge) part=part.replace(featureSchedule," ");
         if (billed.test(part) || priceEvidence(part)) return part;
@@ -140,7 +140,7 @@ export function memorySeats(text: string) {
 }
 
 function offerClauses(text:string) {
-  const parts=normalizeSeats(text).split(/[;!?。！？；\r\n]|\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
+  const parts=normalizeSeats(text).split(/[;!?。！？；\r\n]|(?<!pr)\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
   return parts.flatMap(part=>{
     if (labels(fold(part)).length<=1) return [part];
     return part.split(/\s+với\s+/u).flatMap(piece=>

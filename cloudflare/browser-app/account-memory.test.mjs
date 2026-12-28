@@ -61,6 +61,12 @@ test("keeps local period recognition aligned in browser and both native stores",
   assert.ok(!offerSupports("Plan A for Acme costs $17 monthly.","month",["plan a"],new Map(),[],"Plan A monthly for Nam?"));
   assert.ok(!offerSupports("Plan A up to 5 users monthly","month",["plan a"],new Map([["plan a",new Set(["10"])]])));
   assert.equal(memoryRate("Plan A costă lunar 30 de lei")?.unit,"month");
+  for (const [unit,period] of [["month","pr. måned"],["year","pr. år"]]) {
+    const invoice="Plan A · 19,50 USD "+period+".";
+    assert.equal(memoryRate(invoice,unit)?.unit,unit);
+    assert.ok(offerSupports(invoice,unit,["plan a"],new Map(),[],"Plan A "+period+"?"));
+    assert.ok(!offerSupports(invoice,unit==="month"?"year":"month",["plan a"],new Map()));
+  }
   assert.equal(memoryRate("Plan A $100/yr. Usage reports every month.","month")?.unit,"year");
   assert.equal(memoryRate("Plan A activation fee $90. Usage reports every month.","month"),undefined);
   assert.equal(memoryQueryTerms("What does plan a renewal for kim cost?")[0],"plan a");

@@ -258,7 +258,7 @@ extension PhoneTwinChat {
         if desired != nil {
             let requireCharge = priced ?? priceEvidence(value)
             if requireCharge || value.contains("every") || value.contains("each") {
-                let parts = value.replacingOccurrences(of:#"[;!?。！？；\r\n]+|[.,](?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
+                let parts = value.replacingOccurrences(of:#"[;!?。！？；\r\n]+|(?:,|(?<!pr)\.)(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
                 let segments = parts.components(separatedBy:"\0").filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
                 value = segments.enumerated().map { index, raw in
                     if requireCharge && index > 0 && barePeriod(raw) && priceEvidence(segments[index-1]) && period(segments[index-1]) == nil { return raw }
@@ -342,7 +342,7 @@ extension PhoneTwinChat {
         func multiple(_ part:String) -> Bool { queryTerms(part).filter { $0.contains(" ") }.count > 1 }
         let value = normalizeSeats(text)
         var clauses = [String]()
-        for part in split(value,#"[;!?。！？；\r\n]|\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
+        for part in split(value,#"[;!?。！？；\r\n]|(?<!pr)\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
             guard multiple(part) else { clauses.append(part); continue }
             for piece in split(part,#"\s+với\s+"#) {
                 clauses += multiple(piece) ? split(piece,#"(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"#) : [piece]

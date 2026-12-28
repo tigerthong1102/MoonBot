@@ -12,7 +12,6 @@ data class DeviceSource(val scope: String, val name: String, val kind: String, v
 }
 
 // Keep desktop commands out of local lookup and the message body, before server routing.
-// Patterns mirror apps/ai-pilot/mobile-desktop-task.mjs and are checked by its tests.
 internal object ChatMemory {
     private val polite = Regex("""^(?:(?:hãy|vui lòng|làm ơn|nhờ(?: bạn)?|giúp tôi|please|can you|could you)\s+)+""", RegexOption.IGNORE_CASE)
     private val startApp = Regex("""^(?:mở|chạy|khởi động|open|launch|start|run)\s+(?:(?:phần mềm|ứng dụng|ứng dụng kế toán|microsoft|the)\s+)*(?:misa|excel|quickbooks|word|powerpoint|outlook|finder|file explorer|notepad|photoshop|autocad|visual studio code)(?=$|[\s.,!?:])""", RegexOption.IGNORE_CASE)

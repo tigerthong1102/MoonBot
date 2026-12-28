@@ -193,7 +193,6 @@ extension PhoneTwinChat {
 }
 
 // Keep desktop commands out of local lookup and the message body, before server routing.
-// Patterns mirror apps/ai-pilot/mobile-desktop-task.mjs and are checked by its tests.
 extension DeviceSource {
     public static func allowsChatMemory(_ prompt: String) -> Bool {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping

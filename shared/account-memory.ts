@@ -152,7 +152,7 @@ function offerClauses(text:string) {
 
 const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$/u;
 function sourceClauses(text:string) {
-  const parts:string[]=[];
+  let parts:string[]=[];
   const defaults=new Map<number,string>();
   let heading:string|undefined;
   for (const part of offerClauses(text)) {
@@ -177,6 +177,19 @@ function sourceClauses(text:string) {
     const part=parts[i];
     if (priceEvidence(part) && !currencyAmount(part) && !/\b(?:in|bằng)\s+[a-z]{3}\b/u.test(part)) parts[i]=part+" "+code;
   }
+  for (let i=0;i<parts.length;i++) {
+    const detail=parts[i];
+    if (!seatLimits(detail) || priceEvidence(detail)) continue;
+    const next=parts[i+1], previous=parts[i-1];
+    if (next && !labels(fold(next)).length && priceEvidence(next) && !seatLimits(next) && !memorySeats(next).size) {
+      parts[i+1]=detail+"; "+next;
+      parts[i]="";
+    } else if (previous && !labels(fold(detail)).length && priceEvidence(previous)) {
+      parts[i-1]=previous+"; "+detail;
+      parts[i]="";
+    }
+  }
+  parts=parts.filter(Boolean);
   const first=parts.findIndex(part=>labels(fold(part)).length>0);
   if (first<=0) return parts;
   let start=first;
@@ -296,7 +309,7 @@ export function seatsByPlan(text:string, plans:readonly string[], question=true,
 
 export function memoryQueryTerms(query: string, rateRemoved=false) {
   const input=query.slice(0,2048);
-  const text = input.replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs|versus)\s+(?:plan|model)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
+  const text = input.replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
   const terms = memoryKeywords(text);
   if (identifiers.length) {

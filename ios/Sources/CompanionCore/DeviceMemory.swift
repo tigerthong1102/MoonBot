@@ -381,6 +381,19 @@ extension PhoneTwinChat {
                 parts[i] += " " + code
             }
         }
+        for i in parts.indices {
+            let detail = parts[i]
+            guard seatLimits(detail) != nil, !priceEvidence(detail) else { continue }
+            if i+1 < parts.count, !queryTerms(parts[i+1]).contains(where:{ $0.contains(" ") }),
+               priceEvidence(parts[i+1]), seatLimits(parts[i+1]) == nil, seatCounts(parts[i+1]).isEmpty {
+                parts[i+1] = detail + "; " + parts[i+1]
+                parts[i] = ""
+            } else if i > 0, !queryTerms(detail).contains(where:{ $0.contains(" ") }), priceEvidence(parts[i-1]) {
+                parts[i-1] += "; " + detail
+                parts[i] = ""
+            }
+        }
+        parts.removeAll(where: { $0.isEmpty })
         guard let first = parts.firstIndex(where:{ queryTerms($0).contains(where:{ $0.contains(" ") }) }), first > 0 else { return parts }
         var start = first
         while start > 0 {
@@ -534,7 +547,7 @@ extension PhoneTwinChat {
         }
         if knownLesson { return [] }
         let input = String(question.prefix(2048))
-        let search = input.replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs|versus)\s+(?:plan|model)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = input.replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let raw = Self.queryTerms(search)
         let period = Self.period(search)
         let labels = raw.prefix(12).filter { $0.contains(" ") }

@@ -113,6 +113,16 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
       assert.equal(quantities.get("plan a").has(String(n)),eligible);
     }
   }
+  for (const line of ["Plan A requires at least 10 users; $10 monthly; maximum of 20 users",
+    "Plan A supports up to 20 seats\n$10 monthly\nminimum of 10 users", "Plan A up to 20 seats $10 monthly; at least 10 users"]) {
+    for (const n of [5,10,15,20,25]) {
+      const eligible=n>=10 && n<=20;
+      assert.equal(matches(line,n),eligible,line);
+      const seats=seatsByPlan(line,["plan a"],false,new Map([["plan a",new Set([String(n)])]]));
+      assert.equal(seats.get("plan a")?.has(String(n)) ?? false,eligible,line);
+    }
+  }
+  assert.ok(matches("Plan A up to 5 seats; $9 monthly; up to 10 seats; $16 yearly",4));
   for (const head of ["Plan A supports up to 5 users", "Plan A; maximum of 5 seats", "Plan A, at most 5 seats", "Plan A tối đa 5 người"]) {
     for (const separator of ["; ",", ","\n"]) {
       const sheet=head+separator+"$10 per month.\nPlan B $15 monthly";
@@ -356,6 +366,10 @@ test("distinguishes explicit price periods without treating dates as rates",()=>
 });
 
 test("distinguishes short business identifiers and drops filler-only matches",()=>{
+  for (const sep of ["vs","vs.","versus","and","or"]) {
+    assert.deepEqual(memoryQueryTerms("compare plan a monthly "+sep+" plan b yearly").slice(0,2),["plan a","plan b"]);
+    assert.deepEqual(memoryQueryTerms("model a yearly "+sep+" Model B monthly").slice(0,2),["model a","model b"]);
+  }
   const samples=["Gói 1 giá bao nhiêu?","Gói 2 giá bao nhiêu?","Series A","Series B","Plan 12"];
   for (const question of samples) {
     const terms=memoryQueryTerms(question);

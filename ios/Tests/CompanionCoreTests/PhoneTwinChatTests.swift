@@ -41,6 +41,7 @@ final class PhoneTwinChatTests: XCTestCase {
         func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
         XCTAssertEqual(try hits("Plan A monthly?"), ["Plan A 19 USD per month"])
         XCTAssertEqual(try hits("Plan A annual fees?"), ["Plan A 199 USD per year"])
+        XCTAssertEqual(try hits("compare plan a monthly vs plan b yearly"), ["Plan A 19 USD per month"])
         XCTAssertEqual(try hits("Gói A giá mỗi tháng?"), ["Gói A 190.000đ/tháng"])
         XCTAssertEqual(try hits("Gói A giá theo năm?"), ["Gói A 1.900.000đ/năm"])
     }
@@ -179,7 +180,8 @@ final class PhoneTwinChatTests: XCTestCase {
                 "Plan 24 $10 monthly; billed in USD",
                 "Plan 25 $10 monthly; valid in 2025 and 2026",
                 "Plan 26 for Acme only $10 monthly",
-                "Prices in USD:\nPlan 27 10 EUR monthly"]
+                "Prices in USD:\nPlan 27 10 EUR monthly",
+                "Plan 28 requires at least 10 users; $10 monthly; maximum of 20 users"]
         for (i,text) in records.enumerated() {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
         }
@@ -241,6 +243,9 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertTrue(try hits("Plan 26 monthly for Beta?").isEmpty)
         XCTAssertTrue(try hits("Plan 27 monthly in USD?").isEmpty)
         XCTAssertEqual(try hits("Plan 27 monthly in EUR?"),[records[53]])
+        XCTAssertTrue(try hits("Plan 28 monthly price for 25 users?").isEmpty)
+        XCTAssertTrue(try hits("Plan 28 monthly price for 5 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 28 monthly price for 15 users?"),[records[54]])
         XCTAssertEqual(try hits("Plan B monthly?"),[records[0]])
         XCTAssertEqual(try hits("Plan C monthly in USD?"),[records[1]])
         XCTAssertEqual(try hits("Plan G for 5 users monthly?"),[records[5]])

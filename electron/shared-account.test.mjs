@@ -10,7 +10,7 @@ function fixture() {
 }
 
 describe("StartupBot shared email account", () => {
-  it("rejects an owner read that finishes after sign-out", async () => {
+  it.each(["success", "offline", "unavailable"])("rejects a late owner read after sign-out (%s)", async result => {
     const {account,storage} = fixture();
     const started = Promise.withResolvers();
     const session = Promise.withResolvers();
@@ -21,8 +21,17 @@ describe("StartupBot shared email account", () => {
     await started.promise;
     await account.signOut();
     expect(await account.localOwner()).toBe("device");
-    session.resolve(Response.json({user,session:{userId:user.id}}));
+    if (result === "offline") session.reject(new TypeError("offline"));
+    else if (result === "unavailable") session.resolve(new Response(null,{status:503}));
+    else session.resolve(Response.json({user,session:{userId:user.id}}));
     expect(await before).toBeNull();
+  });
+
+  it("preserves an account lookup failure when there was no session change", async () => {
+    const {account,storage} = fixture();
+    storage.cookies.get.mockResolvedValueOnce([{}]);
+    storage.fetch.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(account.localOwner()).rejects.toThrow("offline");
   });
 
   it("separates verified memory owners, including users who share a display email", async () => {

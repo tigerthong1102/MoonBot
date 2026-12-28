@@ -208,8 +208,14 @@ export function sharedAccount(issuer, partition) {
   async function localOwner() {
     if (busy || pending) return null;
     const revision = sessionRevision;
-    const key = await readSession(true);
-    return revision !== sessionRevision || busy || pending || key === false ? null : key ?? "device";
+    const changed = () => revision !== sessionRevision || busy || pending;
+    try {
+      const key = await readSession(true);
+      return changed() || key === false ? null : key ?? "device";
+    } catch (error) {
+      if (changed()) return null;
+      throw error;
+    }
   }
 
   const direct = desktopEmailLogin(origin, {

@@ -55,9 +55,30 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
                 .callTimeout(90, TimeUnit.SECONDS).build()
         }
-        private val unavailable = setOf("inactive", "retired", "disabled", "discontinued", "removed", "unavailable")
+        private val unavailable = setOf("inactive", "retired", "disabled", "discontinued", "removed", "unavailable", "archived", "decommissioned")
         private val syntax = Regex("[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*")
-        private val excluded = Regex("(?:^|[.:/_-])(?:audio|speech|image|images|realtime|embed[a-z]*|moderation|whisper|transcribe|tts|sora|video|batch|rerank|live|codex|deep-research|computer-use|search-api|guard|instruct-search)(?:[.:/_-]|$)", RegexOption.IGNORE_CASE)
+        private val excluded = Regex("""(?:^|[.:/_-])(?:audio|speech|images?|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)""")
+        private val unsupportedOpenAI = Regex("""(?:-pro\b|-(?:turbo-instruct|search-preview|preview-search)(?:-|$))""")
+    }
+
+    fun supportsChat(model: String): Boolean {
+        val name = model.trim().lowercase()
+        val id = if (this == OPENAI && name.startsWith("ft:")) name.removePrefix("ft:").substringBefore(':') else name
+        if (id.isEmpty() || excluded.containsMatchIn(id)) return false
+        return when (this) {
+            OPENAI -> !unsupportedOpenAI.containsMatchIn(id)
+            GEMINI -> listOf("imagen-", "veo-", "lyria-", "gemini-omni-").none(id::startsWith) &&
+                id != "aqa" && id != "gemini-2.5-flash"
+            OPENROUTER -> !id.startsWith("google/gemini-omni-")
+            GROK -> !id.startsWith("grok-imagine")
+            DEEPSEEK -> id != "deepseek-v4-flash" && id != "deepseek-v4-flash-vision-exp"
+            GROQ -> !id.startsWith("canopylabs/orpheus")
+            KIMI -> id != "kimi-k2.5"
+            MINIMAX -> !id.startsWith("music-") && !id.startsWith("hailuo-")
+            QWEN -> !id.startsWith("wan2.") && !id.startsWith("wanx-")
+            GLM -> listOf("cogview", "cogvideo", "vidu").none(id::startsWith)
+            CLAUDE, MISTRAL -> true
+        }
     }
 
     fun accepts(key: String, model: String): Boolean =
@@ -75,7 +96,7 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
 
     internal fun chatRequest(key: String, model: String, messages: List<String>): Request {
         if (messages.size > 101) throw TooLong()
-        require(accepts(key, model) && messages.isNotEmpty() && messages.size % 2 == 1)
+        require(supportsChat(model) && accepts(key, model) && messages.isNotEmpty() && messages.size % 2 == 1)
         if (messages.sumOf { it.toByteArray().size } > 128000) throw TooLong()
         require(messages.none { it.contains(key) })
         val content = buildJsonObject {
@@ -94,6 +115,11 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
     }
 
     class Rejected : Exception()
+    class RefreshModels : Exception()
+    internal fun checkResponse(method: String, code: Int) {
+        if (method == "POST" && code in setOf(400, 403, 404, 410, 422)) throw RefreshModels()
+        if (code == 401 || code == 403) throw Rejected()
+    }
     class TooLong : Exception()
     class Reply(val text: String, val partial: Boolean)
     private suspend fun fetch(request: Request, max: Long): String = suspendCancellableCoroutine { continuation ->
@@ -106,7 +132,7 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                 continuation.resumeWith(runCatching {
                     response.use {
-                        if (it.code == 401 || it.code == 403) throw Rejected()
+                        checkResponse(request.method, it.code)
                         check(it.code == 200 && it.request.url == request.url)
                         val source = requireNotNull(it.body).source()
                         check(!source.request(max + 1))
@@ -126,40 +152,83 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
         val initial = request(key, path).build()
         val seen = mutableSetOf<String>()
         val models = mutableSetOf<String>()
+        val owners = mutableMapOf<String, String>()
+        val ambiguous = mutableSetOf<String>()
         var url = initial.url
         var size = 0
         while (true) {
             val data = get(initial.newBuilder().url(url).build())
             size += data.toByteArray().size
             require(size <= 12_000_000)
-            val page = Json.parseToJsonElement(data).jsonObject
+            val payload = Json.parseToJsonElement(data)
+            val page = if (this == MISTRAL && payload is JsonArray) buildJsonObject { put("data", payload) }
+                else payload.jsonObject
             val rows = (page["data"] ?: page.getValue("models")).jsonArray
+            var hasValidID = false
             for (entry in rows) {
                 val row = entry.jsonObject
-                if (row["active"]?.jsonPrimitive?.booleanOrNull == false ||
-                    row["status"]?.jsonPrimitive?.contentOrNull?.lowercase() in unavailable) continue
-                val arch = row["architecture"] as? JsonObject ?: row
-                fun supports(obj: JsonObject, field: String, value: String) =
-                    (obj[field] as? JsonArray)?.any { it.jsonPrimitive.content == value } != false
-                if (!supports(arch,"input_modalities","text") || !supports(arch,"output_modalities","text") ||
-                    !supports(row,"supportedGenerationMethods","generateContent") ||
-                    (row["capabilities"] as? JsonObject)?.get("completion_chat")?.jsonPrimitive?.booleanOrNull == false) continue
-                val name = (row["id"] ?: row["name"])?.jsonPrimitive?.contentOrNull ?: continue
-                val aliases = if (this == GROK) (row["aliases"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty() else emptyList()
-                for (raw in listOf(name) + aliases) {
-                    val id = if (this == GEMINI) raw.removePrefix("models/") else raw
-                    if (accepts(key, id) && !excluded.containsMatchIn(id)) models.add(id)
+                val raw = (row["id"] ?: if (this == GEMINI) row["name"] else null)?.jsonPrimitive
+                require(raw != null && raw.isString && raw.content.isNotBlank())
+                val source = if (this == GEMINI) raw.content.removePrefix("models/") else raw.content
+                if (!accepts(key, source)) continue
+                hasValidID = true
+                val available = chats(row) && supportsChat(source)
+                val aliases = if (this == GROK || this == MISTRAL) row.array("aliases")?.map { it.jsonPrimitive.content }.orEmpty() else emptyList()
+                for (id in listOf(source) + aliases) {
+                    if (!accepts(key, id)) continue
+                    val prior = owners.put(id, source)
+                    if (prior != null && prior != source) ambiguous.add(id)
+                    if (available && supportsChat(id)) models.add(id)
                 }
             }
-            val more = page["has_more"]?.jsonPrimitive?.booleanOrNull == true
-            val cursor = if (more) page.getValue("last_id").jsonPrimitive.content.also { last ->
+            require(hasValidID || rows.isEmpty())
+            val more = page.flag("has_more") == true
+            val cursor = if (more) requireNotNull(page.string("last_id")).also { last ->
                 require(rows.any { it.jsonObject["id"]?.jsonPrimitive?.content == last })
-            } else page["nextPageToken"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() } ?: break
+            } else page.string("nextPageToken")?.takeIf { it.isNotEmpty() } ?: break
             require(cursor.length in 1..512 && !cursor.contains(key) && seen.size < 64 && seen.add(cursor))
             val param = if (!more) "pageToken" else if (this == CLAUDE) "after_id" else "after"
             url = initial.url.newBuilder().addQueryParameter(param, cursor).build()
         }
-        return models.sorted()
+        return (models - ambiguous).sorted()
+    }
+
+    private fun JsonObject.flag(field: String): Boolean? {
+        val value = this[field]?.takeUnless { it is JsonNull } ?: return null
+        require(value is JsonPrimitive && !value.isString)
+        return requireNotNull(value.booleanOrNull)
+    }
+
+    private fun JsonObject.string(field: String): String? {
+        val value = this[field]?.takeUnless { it is JsonNull } ?: return null
+        require(value is JsonPrimitive && value.isString)
+        return value.content
+    }
+
+    private fun JsonObject.array(field: String): JsonArray? {
+        val value = this[field]?.takeUnless { it is JsonNull } ?: return null
+        require(value is JsonArray && value.all { it is JsonPrimitive && it.isString })
+        return value
+    }
+
+    private fun chats(row: JsonObject): Boolean {
+        if (row.flag("active") == false || row.flag("archived") == true ||
+            row.string("status")?.lowercase() in unavailable ||
+            row["capabilities"]?.takeUnless { it is JsonNull }?.jsonObject?.flag("completion_chat") == false) return false
+        val arch = row["architecture"]?.takeUnless { it is JsonNull }?.jsonObject
+        fun supportsText(field: String, grokMode: String): Boolean =
+            (arch?.array(field) ?: row.array(field))?.any {
+                val kind = it.jsonPrimitive.content.lowercase()
+                kind == "text" || this == GROK && kind == grokMode
+            } != false
+        val route = if (this == CLAUDE) "messages" else "chat/completions"
+        return supportsText("input_modalities", "prompt_modality_text") &&
+            supportsText("output_modalities", "sampler_modality_text") &&
+            row.array("supportedGenerationMethods")?.any { it.jsonPrimitive.content == "generateContent" } != false &&
+            row.array("supported_endpoints")?.any {
+                val path = it.jsonPrimitive.content.lowercase().replace('.', '/')
+                path == route || path.endsWith("/$route")
+            } != false
     }
 
     suspend fun complete(key: String, model: String, turns: List<String>, approved: () -> Boolean): Reply =
@@ -172,23 +241,31 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             reply
         }
 
+    private fun textBlocks(content: JsonArray): String =
+        content.mapNotNull { block ->
+            val part = block.jsonObject
+            if (part.string("type") == "text") part.string("text") else null
+        }.joinToString("\n")
+
     internal fun decodeAnswer(data: String, key: String): Reply {
-            val reply = Json.parseToJsonElement(data).jsonObject
-            val partial: Boolean
-            val text = if (this == CLAUDE) {
-                val stop = reply["stop_reason"]?.jsonPrimitive?.content
-                check(stop == "end_turn" || stop == "max_tokens")
-                partial = stop == "max_tokens"
-                reply.getValue("content").jsonArray.filter { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
-                    .joinToString("\n") { it.jsonObject.getValue("text").jsonPrimitive.content }
-            } else {
-                val choice = reply.getValue("choices").jsonArray.first().jsonObject
-                val stop = choice["finish_reason"]?.jsonPrimitive?.content
-                check(stop == "stop" || stop == "length")
-                partial = stop == "length"
-                choice.getValue("message").jsonObject.getValue("content").jsonPrimitive.contentOrNull.orEmpty()
-            }
-            check(text.isNotBlank() && !text.contains(key))
-            return Reply(text,partial)
+        val reply = Json.parseToJsonElement(data).jsonObject
+        check("error" !in reply)
+        val partial: Boolean
+        val text = if (this == CLAUDE) {
+            val stop = reply["stop_reason"]?.jsonPrimitive?.content
+            check(stop == "end_turn" || stop == "max_tokens")
+            partial = stop == "max_tokens"
+            textBlocks(reply.getValue("content").jsonArray)
+        } else {
+            val choice = reply.getValue("choices").jsonArray.first().jsonObject
+            val stop = choice["finish_reason"]?.jsonPrimitive?.content
+            check(stop == "stop" || stop == "length")
+            partial = stop == "length"
+            val message = choice.getValue("message").jsonObject
+            val content = message.getValue("content")
+            if (this == MISTRAL && content is JsonArray) textBlocks(content) else message.string("content").orEmpty()
         }
+        check(text.isNotBlank() && !text.contains(key))
+        return Reply(text,partial)
+    }
 }

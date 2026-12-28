@@ -260,7 +260,7 @@ struct DirectChatView: View {
             .accessibilityValue(Text(verbatim: selection.preset.isEmpty ? custom : selection.preset))
             .accessibilityIdentifier("direct-chat-model-picker")
             .onChange(of: selection.preset) { _, _ in error = nil }
-            if !catalog.canChoose(model) && error == nil && catalogError == nil {
+            if unavailableModel && error == nil && catalogError == nil {
                 Text("This model is no longer listed. Choose another model.", tableName: "StartupBotMobile").foregroundStyle(Color.primary.opacity(0.82))
             }
             if selection.preset.isEmpty {
@@ -310,7 +310,7 @@ struct DirectChatView: View {
                 Button("Save", role: .destructive) { save(confirmed: true) }
                 Button("Cancel", role: .cancel) {}
             } message: { storage }
-            .disabled(brokenID != nil || discovery != nil || !catalog.canChoose(model) || (!modelOnly && newKey.isEmpty) || model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(brokenID != nil || discovery != nil || unavailableModel || (!modelOnly && newKey.isEmpty) || model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if savedID != nil { Button("Cancel") { if inHome == nil { dismiss() } else { load() } } }
         } header: {
             Text("No StartupBot account or computer needed.", tableName: "DirectChat").textCase(nil)
@@ -353,7 +353,7 @@ struct DirectChatView: View {
                 storage.font(CompanionType.detail).foregroundStyle(Color.primary.opacity(0.82))
             } label: { destination.accessibilityIdentifier("home-api-details") }
             if discovery != nil { ProgressView() }
-            if unavailableModel && catalog.list?.isEmpty == false {
+            if unavailableModel && catalog.list?.isEmpty != true {
                 Button { editModel() } label: {
                     Label { Text("This model is no longer listed. Choose another model.", tableName: "StartupBotMobile") } icon: { Image(systemName: "exclamationmark.triangle") }
                 }
@@ -441,7 +441,7 @@ struct DirectChatView: View {
 
     private func errorText(_ failure: DirectChatError) -> Text {
         switch failure {
-        case .invalid: Text("Check your API key and model ID.", tableName: "DirectChat")
+        case .invalid, .refreshModels, .rejected: Text("Check your API key and model ID.", tableName: "DirectChat")
         case .unavailable: Text("Keychain unavailable. Try again.", tableName: "DirectChat")
         case .tooLong: Text("Message too long. Shorten it or clear the chat.", tableName: "DirectChat")
         case .cancelled: Text("Cancelled") + Text(verbatim: " · ") + disclosure
@@ -461,7 +461,7 @@ struct DirectChatView: View {
         catalog = DirectModelCatalog()
     }
 
-    private var unavailableModel: Bool { !catalog.canChoose(model) }
+    private var unavailableModel: Bool { !provider.supportsChat(model) || !catalog.canChoose(model) }
 
     private func editModel() {
         modelOnly = true
@@ -570,7 +570,7 @@ struct DirectChatView: View {
     }
 
     private func save(confirmed: Bool = false) {
-        guard discovery == nil, catalog.canChoose(model) else { return }
+        guard discovery == nil, !unavailableModel else { return }
         do {
             var key = newKey
             if modelOnly {
@@ -638,7 +638,17 @@ struct DirectChatView: View {
                 if answer.incomplete { error = .incomplete }
                 draft = ""
             } catch {
-                if !Task.isCancelled { self.error = error as? DirectChatError ?? .failed }
+                guard !Task.isCancelled, inHome == home.active, inHome.scope == session.providerHomeScope else { return }
+                self.error = error as? DirectChatError ?? .failed
+                if self.error == .rejected {
+                    catalog.replace([])
+                    savedCatalog = catalog
+                } else if self.error == .refreshModels {
+                    catalog.invalidate()
+                    savedCatalog = catalog
+                    operation = nil
+                    updateSavedModels(force: true)
+                }
             }
         }
     }

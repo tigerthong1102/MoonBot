@@ -205,7 +205,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             refreshing = false
         }
     }
-    val unavailableModel = verified?.contains(model.trim()) == false
+    val unavailableModel = !provider.supportsChat(model) || verified?.contains(model.trim()) == false
     fun run(cancellable: Boolean = false, block: suspend () -> Unit) {
         if (busy || refreshing || !current()) return
         busy = true
@@ -213,6 +213,13 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         operation = scope.launch {
             try { block() }
             catch (_: PhoneProvider.Rejected) { acceptModels(emptyList()) }
+            catch (_: PhoneProvider.RefreshModels) {
+                if (current()) {
+                    error = R.string.phone_provider_invalid
+                    checkedAt = null
+                    refreshTick++
+                }
+            }
             catch (_: PhoneProvider.TooLong) { error = R.string.phone_provider_too_long }
             catch (_: TimeoutCancellationException) { error = R.string.phone_provider_failed }
             catch (cancel: CancellationException) {
@@ -233,7 +240,10 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         run {
             val (entries, existing) = withContext(Dispatchers.IO) {
                 val data = context.assets.open("direct-models.json").bufferedReader().use { it.readText() }
-                val entries = Json.decodeFromString<Map<String,List<String>>>(data)
+                val bundled = Json.decodeFromString<Map<String,List<String>>>(data)
+                val entries = PhoneProvider.entries.associate { api ->
+                    api.catalog to bundled[api.catalog].orEmpty().filter(api::supportsChat)
+                }
                 entries to KeystoreTokenStore.openPrefs(context).getString(storage,null)?.let(LocalSource::decode)
             }
             if (current()) {
@@ -386,7 +396,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             TextButton(onClick = { editing = true },enabled = !busy) {
                 Text(title, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             }
-            if (unavailableModel && verified?.isNotEmpty() == true) TextButton(onClick = { editing = true }, enabled = !busy) {
+            if (unavailableModel && verified?.isEmpty() != true) TextButton(onClick = { editing = true }, enabled = !busy) {
                 Text(stringResource(R.string.phone_provider_not_listed))
             }
             LaunchedEffect(messages.size) { scroll.scrollTo(scroll.maxValue) }

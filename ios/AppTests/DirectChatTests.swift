@@ -182,6 +182,10 @@ final class DirectChatTests: XCTestCase {
 }
 
 final class DirectCatalogTests: XCTestCase {
+    private let key = "fixture-fake-key"
+    private let client = DirectChatTransport()
+    private let turn = DirectMessage(fromUser: true, text: "Hello")
+
     func testAllProviderListsKeepKeysOnTheirFixedOriginAndRejectOtherModes() async throws {
         for provider in DirectProvider.allCases {
             let secret = "fixture-only-secret"
@@ -212,6 +216,93 @@ final class DirectCatalogTests: XCTestCase {
         }
     }
 
+    func testResponsesOnlyModelsStayEditableButCannotReceiveChatCompletions() async throws {
+        let saved = try DirectCredential(provider: .openAI, model: "gpt-5.4-pro", key: key)
+        let ids = try await DirectModelCatalog.collect(saved) { _ in
+            Data(#"{"data":[{"id":"gpt-5.4-pro"},{"id":"o3-pro-2025-06-10"},{"id":"gpt-5.4-mini"}]}"#.utf8)
+        }
+        XCTAssertEqual(ids, ["gpt-5.4-mini"])
+        XCTAssertFalse(DirectProvider.openAI.models.contains(saved.model))
+        for id in ["gpt-5.2-pro", "gpt-5.4-PRO-2026-01-01", "ft:gpt-5.4-pro:org:custom"] {
+            let credential = try DirectCredential(provider: .openAI, model: id, key: key)
+            XCTAssertFalse(credential.provider.supportsChat(id))
+            XCTAssertThrowsError(try client.request(credential, messages: [turn]))
+        }
+        XCTAssertTrue(DirectProvider.openAI.supportsChat("ft:gpt-5.4-mini:some-pro:custom"))
+        XCTAssertTrue(DirectProvider.gemini.supportsChat("gemini-3-pro"))
+        XCTAssertTrue(DirectProvider.openRouter.supportsChat("openai/gpt-5.4-pro"))
+    }
+
+    func testEveryProviderAppliesTheSamePolicyOfflineAndAfterRefresh() async throws {
+        struct Cases: Decodable { let keep: [String]; let drop: [String] }
+        let url = try XCTUnwrap(Bundle(for: DirectCatalogTests.self).url(forResource: "direct-chat-cases", withExtension: "json"))
+        let cases = try JSONDecoder().decode([String: Cases].self, from: Data(contentsOf: url))
+        XCTAssertEqual(cases.count, DirectProvider.allCases.count)
+        for provider in DirectProvider.allCases {
+            let sample = try XCTUnwrap(cases[provider == .claude ? "anthropic" : provider.rawValue.lowercased()])
+            let keep = sample.keep + ["future-chat"]
+            let credential = try DirectCredential(provider: provider, model: provider.example, key: key)
+            let result = try await DirectModelCatalog.collect(credential) { _ in
+                try JSONSerialization.data(withJSONObject: ["data": (keep + sample.drop).map { ["id": $0] }])
+            }
+            XCTAssertEqual(Set(result), Set(keep), provider.rawValue)
+            for id in keep + sample.drop {
+                let stored = try DirectCredential(provider: provider, model: id, key: key)
+                if keep.contains(id) {
+                    XCTAssertNoThrow(try client.request(stored, messages: [turn]), id)
+                } else {
+                    XCTAssertThrowsError(try client.request(stored, messages: [turn]), id)
+                }
+            }
+        }
+    }
+
+    func testCatalogRoutesAliasesAndNonChatMetadata() async throws {
+        func read(_ provider: DirectProvider, _ data: String) async throws -> [String] {
+            let credential = try DirectCredential(provider: provider, model: provider.example, key: key)
+            return try await DirectModelCatalog.collect(credential) { _ in Data(data.utf8) }
+        }
+        let rows = #"[{"id":"small","aliases":["latest","latest"]},{"id":"old","archived":true,"aliases":["v1"]},{"id":"embedder","capabilities":{"completion_chat":false}},{"id":"speech-only","aliases":["bad"]}]"#
+        for data in [rows, #"{"data":\#(rows)}"#] {
+            let models = try await read(.mistral, data)
+            XCTAssertEqual(models, ["latest", "small"])
+        }
+        let mistral = try DirectCredential(provider: .mistral, model: "small", key: key)
+        let body = #"{"choices":[{"message":{"content":[{"type":"thinking","text":"private"},{"type":"text","text":"OK"}]},"finish_reason":"stop"}]}"#
+        XCTAssertEqual(try client.reply(Data(body.utf8), status: 200, credential: mistral).text, "OK")
+        let grok = try await read(.grok, #"{"models":[{"id":"one","aliases":["a","a","conflict"],"input_modalities":["PROMPT_MODALITY_TEXT"],"output_modalities":["SAMPLER_MODALITY_TEXT"]},{"id":"two","aliases":["conflict"]}]}"#)
+        XCTAssertEqual(grok, ["a", "one", "two"])
+        let gemini = try await read(.gemini, #"{"models":[{"name":"models/flash","supportedGenerationMethods":["generateContent"]},{"name":"models/not-chat","supportedGenerationMethods":["embedContent"]}]}"#)
+        XCTAssertEqual(gemini, ["flash"])
+        let routed = try await read(.openRouter, #"{"data":[{"id":"a/pro","supported_endpoints":["/v1/chat/completions"]},{"id":"a/b","supported_endpoints":["/v1/responses"]},{"id":"a/c","architecture":{"output_modalities":["audio"]}}]}"#)
+        XCTAssertEqual(routed, ["a/pro"])
+    }
+
+    func testMalformedCatalogDoesNotReplaceTheLastGoodList() async throws {
+        let credential = try DirectCredential(provider: .openAI, model: "good", key: key)
+        var catalog = DirectModelCatalog(list: ["good"])
+        for row in [#"{"id":null}"#, #"{"id":4}"#, #"{"name":"not-an-id"}"#, #"{"id":""}"#,
+                    #"{"id":"bad id"}"#, #"{"id":"new-chat","supported_endpoints":"responses"}"#] {
+            do {
+                let result = try await DirectModelCatalog.collect(credential) { _ in Data(#"{"data":[\#(row)]}"#.utf8) }
+                catalog.replace(result)
+                XCTFail("Accepted malformed model")
+            } catch {
+                XCTAssertEqual(catalog.list, ["good"])
+            }
+        }
+    }
+
+    func testModelRejectionTriggersDiscoveryWithoutResendingTheMessage() throws {
+        let credential = try DirectCredential(provider: .openAI, model: "good", key: key)
+        for status in [400, 401, 403, 404, 410, 422] {
+            XCTAssertThrowsError(try client.reply(Data(), status: status, credential: credential)) {
+                XCTAssertEqual($0 as? DirectChatError, status == 401 ? .rejected : .refreshModels)
+            }
+        }
+    }
+
+
     func testCatalogUpdatesReplaceRetiredSelectionsAndPreserveOnlyCurrentModels() async throws {
         let saved = try DirectCredential(provider: .openAI, model: "old-chat", key: "fixture-only-secret")
         let now = Date(timeIntervalSince1970: 10000)
@@ -220,6 +311,9 @@ final class DirectCatalogTests: XCTestCase {
         catalog.replace(["old-chat"], at: now)
         XCTAssertFalse(catalog.needsRefresh(at: now.addingTimeInterval(899)))
         XCTAssertTrue(catalog.needsRefresh(at: now.addingTimeInterval(900)))
+        catalog.invalidate()
+        XCTAssertTrue(catalog.needsRefresh(at: now))
+        XCTAssertEqual(catalog.list, ["old-chat"])
         let updated = try await DirectModelCatalog.collect(saved) { _ in
             Data(#"{"data":[{"id":"old-chat","status":"retired"},{"id":"new-chat"},{"id":"closed","active":false}]}"#.utf8)
         }

@@ -2,6 +2,7 @@ package com.openmausbot.companion.core
 
 import java.io.File
 import kotlin.test.*
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Buffer
 
@@ -64,6 +65,109 @@ class PhoneProviderTest {
         val result = PhoneProvider.OPENAI.decodeAnswer("""{"choices":[{"finish_reason":"length","message":{"content":"Draft"}}]}""",fake)
         assertTrue(result.partial)
         assertEquals("Draft",result.text)
+    }
+
+    @Test
+    fun responsesOnlyModelsStayEditableButCannotReceiveChatCompletions() = kotlinx.coroutines.runBlocking<Unit> {
+        val api = PhoneProvider.OPENAI
+        val list = api.collectModels(fake) {
+            """{"data":[{"id":"gpt-5.4-pro"},{"id":"o3-pro-2025-06-10"},{"id":"gpt-5.4-mini"}]}"""
+        }
+        assertEquals(listOf("gpt-5.4-mini"), list)
+        for (id in listOf("gpt-5.2-pro", "gpt-5.4-PRO-2026-01-01", "ft:gpt-5.4-pro:org:custom")) {
+            assertTrue(api.accepts(fake, id))
+            assertFalse(api.supportsChat(id))
+            assertFailsWith<IllegalArgumentException> { api.chatRequest(fake, id, listOf("hello")) }
+        }
+        assertTrue(api.supportsChat("ft:gpt-5.4-mini:some-pro:custom"))
+        assertTrue(PhoneProvider.GEMINI.supportsChat("gemini-3-pro"))
+        assertTrue(PhoneProvider.OPENROUTER.supportsChat("openai/gpt-5.4-pro"))
+    }
+
+    @Test
+    fun everyProviderAppliesTheSamePolicyOfflineAndAfterRefresh() = kotlinx.coroutines.runBlocking<Unit> {
+        val cases = Json.decodeFromString<Map<String, Map<String, List<String>>>>(
+            File("../../shared/direct-chat-cases.json").readText()
+        )
+        assertEquals(PhoneProvider.entries.map { it.catalog }.toSet(), cases.keys)
+        for (api in PhoneProvider.entries) {
+            val sample = cases.getValue(api.catalog)
+            val keep = sample.getValue("keep") + "future-chat"
+            val drop = sample.getValue("drop")
+            val result = api.collectModels(fake) {
+                Json.encodeToString(mapOf("data" to (keep + drop).map { mapOf("id" to it) }))
+            }
+            assertEquals(keep.sorted(), result, api.title)
+            keep.forEach { api.chatRequest(fake, it, listOf("hello")) }
+            drop.forEach { id ->
+                assertTrue(api.accepts(fake, id), id)
+                assertFailsWith<IllegalArgumentException>(id) { api.chatRequest(fake, id, listOf("hello")) }
+            }
+        }
+    }
+
+    @Test
+    fun respectsRoutesAliasesAndNonChatMetadata() = kotlinx.coroutines.runBlocking<Unit> {
+        val api = PhoneProvider.MISTRAL
+        val rows = """[{"id":"small","aliases":["latest","latest"]},{"id":"old","archived":true,"aliases":["v1"]},{"id":"embedder","capabilities":{"completion_chat":false}},{"id":"speech-only","aliases":["bad"]}]"""
+        for (data in listOf(rows, """{"data":$rows}""")) {
+            assertEquals(listOf("latest","small"), api.collectModels(fake) { data })
+        }
+        val reply = api.decodeAnswer("""{"choices":[{"message":{"content":[{"type":"thinking","text":"private"},{"type":"text","text":"OK"}]},"finish_reason":"stop"}]}""", fake)
+        assertEquals("OK", reply.text)
+        val grok = PhoneProvider.GROK.collectModels(fake) {
+            """{"models":[{"id":"one","aliases":["a","a","conflict"],"input_modalities":["PROMPT_MODALITY_TEXT"],"output_modalities":["SAMPLER_MODALITY_TEXT"]},{"id":"two","aliases":["conflict"]}]}"""
+        }
+        assertEquals(listOf("a","one","two"), grok)
+        val models = PhoneProvider.GEMINI.collectModels(fake) {
+            """{"models":[{"name":"models/flash","supportedGenerationMethods":["generateContent"]},{"name":"models/not-chat","supportedGenerationMethods":["embedContent"]}]}"""
+        }
+        assertEquals(listOf("flash"), models)
+        val routed = PhoneProvider.OPENROUTER.collectModels(fake) {
+            """{"data":[{"id":"a/pro","supported_endpoints":["/v1/chat/completions"]},{"id":"a/b","supported_endpoints":["/v1/responses"]},{"id":"a/c","architecture":{"output_modalities":["audio"]}}]}"""
+        }
+        assertEquals(listOf("a/pro"), routed)
+    }
+
+    @Test
+    fun malformedCatalogDoesNotReplaceTheLastGoodList() = kotlinx.coroutines.runBlocking<Unit> {
+        for (row in listOf("""{"id":null}""", """{"id":4}""", """{"name":"not-an-id"}""", """{"id":""}""")) {
+            assertFailsWith<IllegalArgumentException> {
+                PhoneProvider.OPENAI.collectModels(fake) { """{"data":[{"id":"good"},$row]}""" }
+            }
+        }
+    }
+
+    @Test
+    fun onlyModelErrorsTriggerAnotherGetAndNeverRetryThePost() {
+        val api = PhoneProvider.OPENAI
+        for (code in listOf(400, 403, 404, 410, 422)) {
+            assertFailsWith<PhoneProvider.RefreshModels> { api.checkResponse("POST", code) }
+        }
+        assertFailsWith<PhoneProvider.Rejected> { api.checkResponse("POST", 401) }
+        assertFailsWith<PhoneProvider.Rejected> { api.checkResponse("GET", 403) }
+        api.checkResponse("GET", 404)
+    }
+
+    @Test
+    fun malformedMetadataAndInvalidIDsFailDiscovery() = kotlinx.coroutines.runBlocking<Unit> {
+        for (row in listOf("""{"id":"bad id"}""", """{"id":"new-chat","supported_endpoints":"responses"}""")) {
+            assertFailsWith<IllegalArgumentException> {
+                PhoneProvider.OPENAI.collectModels(fake) { """{"data":[$row]}""" }
+            }
+        }
+    }
+
+    @Test
+    fun invalidFieldsNeverCommitTheReplyOrAPartialCatalog() = kotlinx.coroutines.runBlocking<Unit> {
+        for (field in listOf("null","41")) {
+            assertFails { PhoneProvider.MISTRAL.decodeAnswer("""{"choices":[{"message":{"content":[{"type":"text","text":$field}]},"finish_reason":"stop"}]}""", fake) }
+            assertFails { PhoneProvider.CLAUDE.decodeAnswer("""{"content":[{"type":"text","text":$field}],"stop_reason":"end_turn"}""", fake) }
+            assertFails { PhoneProvider.OPENAI.decodeAnswer("""{"choices":[{"message":{"content":$field},"finish_reason":"stop"}]}""", fake) }
+        }
+        for (json in listOf("""{"data":[{"id":"a"}],"has_more":1}""", """{"data":[{"id":"a","capabilities":"no-chat"}]}""")) {
+            assertFails { PhoneProvider.OPENAI.collectModels(fake) { json } }
+        }
     }
 
     @Test

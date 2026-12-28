@@ -9,6 +9,10 @@ struct DirectModelCatalog {
         refreshed = date
     }
 
+    mutating func invalidate() {
+        refreshed = nil
+    }
+
     func needsRefresh(at date: Date = .now) -> Bool {
         guard let refreshed else { return true }
         let age = date.timeIntervalSince(refreshed)
@@ -37,15 +41,25 @@ struct DirectModelCatalog {
             let output_modalities: [String]?
             let supportedGenerationMethods: [String]?
             let active: Bool?
+            let archived: Bool?
+            let supported_endpoints: [String]?
             let status: String?
 
-            var chat: Bool {
+            func chats(on provider: DirectProvider) -> Bool {
                 let input = architecture?.input_modalities ?? input_modalities
                 let output = architecture?.output_modalities ?? output_modalities
-                let unavailable = ["inactive", "retired", "discontinued", "disabled", "removed", "unavailable"]
-                return active != false && !unavailable.contains(status?.lowercased() ?? "") &&
-                    input?.contains("text") != false && output?.contains("text") != false &&
-                    capabilities?.completion_chat != false && supportedGenerationMethods?.contains("generateContent") != false
+                let unavailable = ["inactive", "retired", "discontinued", "disabled", "removed", "unavailable", "archived", "decommissioned"]
+                let route = provider == .claude ? "messages" : "chat/completions"
+                func text(_ values: [String]?, _ kind: String) -> Bool {
+                    values?.contains { $0.lowercased() == "text" || (provider == .grok && $0.lowercased() == kind) } != false
+                }
+                return active != false && archived != true && !unavailable.contains(status?.lowercased() ?? "") &&
+                    text(input, "prompt_modality_text") && text(output, "sampler_modality_text") &&
+                    capabilities?.completion_chat != false && supportedGenerationMethods?.contains("generateContent") != false &&
+                    supported_endpoints?.contains(where: {
+                        let path = $0.lowercased().replacingOccurrences(of: ".", with: "/")
+                        return path == route || path.hasSuffix("/" + route)
+                    }) != false
             }
         }
         let data: [Entry]?
@@ -77,29 +91,41 @@ struct DirectModelCatalog {
     static func collect(_ credential: DirectCredential, fetch: (URLRequest) async throws -> Data) async throws -> [String] {
         let provider = credential.provider
         var next: URLQueryItem?
-        var seen = Set<String>()
+        var owners = [String: String]()
+        var ambiguous = Set<String>()
         var cursors = Set<String>()
-        var models = [String]()
-        let excluded = #"(?:^|[.:/_-])(?:audio|speech|image|images|realtime|embed[a-z]*|moderation|whisper|transcribe|tts|sora|video|batch|rerank|live|codex|deep-research|computer-use|search-api|guard|instruct-search)(?:[.:/_-]|$)"#
+        var models = Set<String>()
         var bytes = 0
         repeat {
             try Task.checkCancellation()
             let data = try await fetch(request(credential, next: next))
             bytes += data.count
             guard bytes <= 12_000_000 else { throw DirectChatError.failed }
-            let page = try JSONDecoder().decode(Page.self, from: data)
+            let decoder = JSONDecoder()
+            let page: Page
+            if provider == .mistral, let array = try? decoder.decode([Page.Entry].self, from: data) {
+                page = Page(data: array, models: nil, has_more: nil, last_id: nil, nextPageToken: nil)
+            } else {
+                page = try decoder.decode(Page.self, from: data)
+            }
             guard let rows = page.data ?? page.models else { throw DirectChatError.failed }
-            for row in rows where row.chat {
-                guard let raw = row.id ?? row.name else { continue }
-                let names = [raw] + (provider == .grok ? row.aliases ?? [] : [])
-                for name in names {
-                    let id = provider == .gemini && name.hasPrefix("models/") ? String(name.dropFirst(7)) : name
-                    guard id.range(of: excluded, options: [.regularExpression, .caseInsensitive]) == nil,
-                          (try? DirectCredential(provider: provider, model: id, key: credential.key)) != nil,
-                          seen.insert(id).inserted else { continue }
-                    models.append(id)
+            var hasValidID = false
+            for row in rows {
+                guard let raw = row.id ?? (provider == .gemini ? row.name : nil),
+                      !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw DirectChatError.failed }
+                let source = provider == .gemini && raw.hasPrefix("models/") ? String(raw.dropFirst(7)) : raw
+                guard (try? DirectCredential(provider: provider, model: source, key: credential.key))?.model == source else { continue }
+                hasValidID = true
+                let available = row.chats(on: provider) && provider.supportsChat(source)
+                let aliases = provider == .grok || provider == .mistral ? row.aliases ?? [] : []
+                for id in [source] + aliases {
+                    guard (try? DirectCredential(provider: provider, model: id, key: credential.key))?.model == id else { continue }
+                    if let owner = owners[id], owner != source { ambiguous.insert(id) }
+                    owners[id] = source
+                    if available && provider.supportsChat(id) { models.insert(id) }
                 }
             }
+            guard hasValidID || rows.isEmpty else { throw DirectChatError.failed }
             next = nil
             if page.has_more == true {
                 guard let last = page.last_id, rows.contains(where: { $0.id == last }) else { throw DirectChatError.failed }
@@ -112,7 +138,7 @@ struct DirectModelCatalog {
                       cursors.count < 64, cursors.insert(cursor).inserted else { throw DirectChatError.failed }
             }
         } while next != nil
-        return models.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return models.subtracting(ambiguous).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     static func read(_ credential: DirectCredential) async throws -> [String] {

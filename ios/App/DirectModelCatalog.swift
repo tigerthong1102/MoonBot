@@ -155,17 +155,30 @@ struct DirectModelCatalog {
         config.httpCookieStorage = nil
         config.timeoutIntervalForResource = 15
         let session = URLSession(configuration: config, delegate: DirectChatTransport(), delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+        let timeout = Task {
+            try await Task.sleep(until: deadline, clock: .continuous)
+            session.invalidateAndCancel()
+        }
+        defer {
+            timeout.cancel()
+            session.invalidateAndCancel()
+        }
         return try await collect(credential) { request in
+            let remaining = ContinuousClock.now.duration(to: deadline)
+            guard remaining > .zero else { throw DirectChatError.failed }
+            var request = request
+            request.timeoutInterval = min(15, Double(remaining.components.seconds) + Double(remaining.components.attoseconds) / 1e18)
             let (bytes, response) = try await session.bytes(for: request)
             guard let http = response as? HTTPURLResponse, http.url == request.url else { throw DirectChatError.failed }
             if [401, 403].contains(http.statusCode) { throw DirectChatError.invalid }
             guard http.statusCode == 200 else { throw DirectChatError.failed }
             var body = Data()
             for try await byte in bytes {
-                guard body.count < 6_000_000 else { throw DirectChatError.failed }
+                guard body.count < 6_000_000, body.count % 4096 != 0 || ContinuousClock.now < deadline else { throw DirectChatError.failed }
                 body.append(byte)
             }
+            guard ContinuousClock.now < deadline else { throw DirectChatError.failed }
             return body
         }
     }

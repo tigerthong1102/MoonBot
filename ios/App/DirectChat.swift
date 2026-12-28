@@ -48,11 +48,14 @@ enum DirectProvider: String, CaseIterable, Codable {
               let data = try? Data(contentsOf: url),
               let entries = try? JSONDecoder().decode([String: [String]].self, from: data)
         else { return [:] }
-        return entries
+        return Dictionary(uniqueKeysWithValues: allCases.map { provider in
+            let id = provider == .claude ? "anthropic" : provider.rawValue.lowercased()
+            return (id, (entries[id] ?? [provider.example]).filter(provider.supportsChat))
+        })
     }()
 
     var models: [String] {
-        (Self.catalog[self == .claude ? "anthropic" : rawValue.lowercased()] ?? [example]).filter(supportsChat)
+        Self.catalog[self == .claude ? "anthropic" : rawValue.lowercased()] ?? [example]
     }
 
     private static let notChat = try! NSRegularExpression(pattern: #"(?:^|[.:/_-])(?:audio|speech|images?|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)"#)
@@ -223,17 +226,28 @@ struct DirectTranscript {
     private(set) var boundaries: Set<UUID> = []
     private var start = 0
 
-    var nextCount: Int { visible.count - start + 1 }
+    private(set) var pendingNewThread = false
+    var nextCount: Int { pendingNewThread ? 1 : visible.count - start + 1 }
+    var historyBytes: Int { pendingNewThread ? 0 : visible[start...].reduce(0) { $0 + $1.text.utf8.count } }
+
+    mutating func begin(newThread: Bool) {
+        if newThread && !visible.isEmpty { pendingNewThread = true }
+    }
+
+    func canIncludeHistory(_ text: String) -> Bool {
+        !pendingNewThread && nextCount <= 101 && historyBytes + text.utf8.count <= 128_000
+    }
 
     func request(_ turn: DirectMessage, newThread: Bool) -> [DirectMessage] {
-        newThread ? [turn] : Array(visible[start...]) + [turn]
+        newThread || pendingNewThread ? [turn] : Array(visible[start...]) + [turn]
     }
 
     mutating func accept(_ turn: DirectMessage, reply: String, newThread: Bool) {
-        if newThread && !visible.isEmpty {
+        if (newThread || pendingNewThread) && !visible.isEmpty {
             boundaries.insert(turn.id)
             start = visible.count
         }
+        pendingNewThread = false
         visible.append(turn)
         visible.append(DirectMessage(fromUser: false, text: reply))
     }
@@ -310,6 +324,7 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
+        config.timeoutIntervalForRequest = 120
         config.timeoutIntervalForResource = 120
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         defer { session.invalidateAndCancel() }

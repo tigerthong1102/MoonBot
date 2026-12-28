@@ -11,19 +11,27 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody
 
 class PhoneTranscript private constructor(
     val visible: List<String>, val boundaries: Set<Int>, private val start: Int,
+    val pendingNewThread: Boolean = false,
 ) {
     constructor() : this(emptyList(), emptySet(), 0)
-    val nextCount get() = visible.size - start + 1
+    val nextCount get() = if (pendingNewThread) 1 else visible.size - start + 1
+    val historyBytes get() = if (pendingNewThread) 0 else visible.subList(start, visible.size).sumOf { it.toByteArray().size }
+
+    fun begin(newThread: Boolean): PhoneTranscript =
+        if (newThread && visible.isNotEmpty()) PhoneTranscript(visible, boundaries, start, true) else this
+
+    fun canIncludeHistory(text: String) =
+        !pendingNewThread && nextCount <= 101 && historyBytes + text.toByteArray().size <= 128_000
 
     fun request(text: String, newThread: Boolean) =
-        if (newThread) listOf(text) else visible.drop(start) + text
+        if (newThread || pendingNewThread) listOf(text) else visible.drop(start) + text
 
     fun accept(text: String, reply: String, newThread: Boolean): PhoneTranscript {
-        val split = newThread && visible.isNotEmpty()
+        val split = (newThread || pendingNewThread) && visible.isNotEmpty()
         return PhoneTranscript(visible + listOf(text, reply),
             if (split) boundaries + visible.size else boundaries, if (split) visible.size else start)
     }
@@ -53,7 +61,7 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
         }
         private val transport by lazy {
             OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
-                .callTimeout(90, TimeUnit.SECONDS).build()
+                .readTimeout(90, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS).build()
         }
         private val unavailable = setOf("inactive", "retired", "disabled", "discontinued", "removed", "unavailable", "archived", "decommissioned")
         private val syntax = Regex("[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*")
@@ -110,8 +118,14 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             put(if (this@PhoneProvider == OPENAI) "max_completion_tokens" else "max_tokens", 4096)
             if (this@PhoneProvider == OPENAI) put("store", false)
         }
-        return request(key, if (this == CLAUDE) "messages" else "chat/completions")
-            .post(content.toString().toRequestBody("application/json".toMediaType())).build()
+        val bytes = content.toString().toByteArray()
+        val once = object : RequestBody() {
+            override fun contentType() = "application/json; charset=utf-8".toMediaType()
+            override fun contentLength() = bytes.size.toLong()
+            override fun isOneShot() = true
+            override fun writeTo(sink: okio.BufferedSink) { sink.write(bytes) }
+        }
+        return request(key, if (this == CLAUDE) "messages" else "chat/completions").post(once).build()
     }
 
     class Rejected : Exception()
@@ -231,11 +245,11 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             } != false
     }
 
-    suspend fun complete(key: String, model: String, turns: List<String>, approved: () -> Boolean): Reply =
+    suspend fun complete(key: String, model: String, turns: List<String>, approved: () -> Boolean, canDispatch: () -> Boolean = { true }): Reply =
         withContext(Dispatchers.IO) {
             val body = chatRequest(key, model, turns)
             ensureActive()
-            check(approved())
+            check(canDispatch() && approved())
             val reply = decodeAnswer(fetch(body,512000), key)
             check(approved())
             reply

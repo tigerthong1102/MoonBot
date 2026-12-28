@@ -23,6 +23,23 @@ class PhoneProviderTest {
     }
 
     @Test
+    fun retryAfterFailedSplitNeverReattachesOldTurns() {
+        val old = PhoneTranscript().accept("Hello", "☕", false)
+        assertEquals(8, old.historyBytes)
+        assertTrue(old.canIncludeHistory("a".repeat(127992)))
+        assertFalse(old.canIncludeHistory("a".repeat(127993)))
+        val retry = old.begin(true).begin(false)
+        assertEquals(2, retry.visible.size)
+        assertEquals(0, retry.historyBytes)
+        assertEquals(1, retry.nextCount)
+        assertEquals(listOf("Fresh"), retry.request("Fresh", false))
+        val next = retry.accept("Fresh","New",false)
+        assertEquals(setOf(2), next.boundaries)
+        assertTrue(next.canIncludeHistory("Next"))
+        assertEquals(8, next.historyBytes)
+    }
+
+    @Test
     fun preservesSharedCatalogAndDoesNotLeakKeysInPayloads() {
         val source = File("../../shared/direct-models.json").readText()
         assertEquals(source, File("../app/src/main/assets/direct-models.json").readText())
@@ -37,6 +54,7 @@ class PhoneProviderTest {
                 assertEquals(provider.host,request.url.host)
                 assertEquals("https",request.url.scheme)
                 assertFalse(request.url.toString().contains(fake))
+                assertTrue(request.body!!.isOneShot())
                 val output = Buffer()
                 request.body!!.writeTo(output)
                 val body = output.readUtf8()

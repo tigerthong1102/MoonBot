@@ -136,11 +136,15 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     var checkedAt by remember { mutableStateOf<Long?>(null) }
     var savedModels by remember { mutableStateOf<List<String>?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var foreground by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         foreground = true
-        onPauseOrDispose { foreground = false }
+        onPauseOrDispose {
+            foreground = false
+            if (confirmation == Action.SEND) confirmation = null
+        }
     }
     val holder: PhoneDraftModel = viewModel()
     val conversation = remember(session, account, epoch) { holder.open(session, account, epoch) }
@@ -185,7 +189,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         }
     }
     LaunchedEffect(foreground, bound, editing, ready, refreshTick) {
-        if (!foreground || !ready || bound == null || !current() || busy) return@LaunchedEffect
+        if (!foreground || !ready || bound == null || !current() || busy || confirmation == Action.SEND) return@LaunchedEffect
         if (verified == null) verified = savedModels
         if (!editing && !PhoneProvider.needsRefresh(checkedAt, SystemClock.elapsedRealtime())) return@LaunchedEffect
         refreshing = true
@@ -306,15 +310,17 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         val token = consent
         val source = saved ?: return
         val text = draft
-        val turns = transcript.request(text, newThread)
         fun allowed() = current() && (account == null || session.mobileSharing.permitsStep(account, token))
-        if (!allowed() || draft.isBlank() || editing || unavailableModel || refreshing) return
+        fun active() = foreground && lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED
+        if (!active() || !allowed() || draft.isBlank() || editing || unavailableModel || refreshing) return
+        transcript = transcript.begin(newThread)
+        val turns = transcript.request(text, newThread)
         run(cancellable = true) {
             val stored = withContext(Dispatchers.IO) { KeystoreTokenStore.openPrefs(context).getString(storage,null) }
             check(stored == source.encode())
             conversation.sending = true
             val reply = try {
-                source.provider.complete(source.credential,source.model,turns,::allowed)
+                source.provider.complete(source.credential, source.model, turns, ::allowed, ::active)
             } finally {
                 if (currentCoroutineContext().isActive || activity?.isChangingConfigurations != true) conversation.sending = false
             }
@@ -415,11 +421,14 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             if (messages.isNotEmpty()) TextButton(onClick = { confirmation = Action.CLEAR },enabled = !busy) {
                 Text(stringResource(R.string.phone_provider_clear))
             }
+            val oversized = draft.toByteArray().size > 128_000
+            if (oversized) Text(stringResource(R.string.ui_message) + " · " + draft.toByteArray().size + " B > 128 000 B", color = MaterialTheme.colorScheme.error)
             if (!approved) TextButton(onClick = { privacy = true }) { Text(stringResource(R.string.startupbot_sharing)) }
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { draft = it },Modifier.weight(1f),enabled = !busy,
                     label = { Text(stringResource(R.string.ui_message)) }, maxLines = 5)
-                TextButton(onClick = { confirmation = Action.SEND }, enabled = !busy && !refreshing && !unavailableModel && draft.isNotBlank()) {
+                TextButton(onClick = { confirmation = Action.SEND },
+                    enabled = !oversized && !busy && !refreshing && !unavailableModel && draft.isNotBlank()) {
                     Text(stringResource(R.string.ui_send))
                 }
             }
@@ -436,8 +445,15 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         }
         val stored = saved?.let { it.provider.title + " · " + it.model }.orEmpty()
         val target = when (decision) {
-            Action.SEND -> title + "\n" + cost + if (messages.isEmpty()) "" else
-                "\n" + stringResource(R.string.ui_messages) + " · " + transcript.nextCount + "  /  " + stringResource(R.string.ui_new_thread) + " · 1"
+            Action.SEND -> {
+                val bytes = draft.toByteArray().size.toLong()
+                fun size(count: Long) = java.text.NumberFormat.getIntegerInstance().format(count) + " B"
+                val history = if (transcript.canIncludeHistory(draft))
+                    "\n" + stringResource(R.string.ui_messages) + " · " + transcript.nextCount + " · " + size(bytes + transcript.historyBytes)
+                else ""
+                val fresh = if (messages.isNotEmpty()) "\n" + stringResource(R.string.ui_new_thread) + " · 1 · " + size(bytes) else ""
+                title + "\n" + cost + history + fresh
+            }
             Action.REMOVE -> stored + "\n" + stringResource(R.string.phone_provider_change)
             Action.CHANGE -> stored + " → " + title
             Action.EXIT -> stringResource(R.string.phone_provider_exit)
@@ -451,7 +467,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
                         Text(stringResource(R.string.ui_send) + " · " + stringResource(R.string.ui_new_thread))
                     }
                 }
-                TextButton(onClick = {
+                if (decision != Action.SEND || messages.isEmpty() || transcript.canIncludeHistory(draft)) TextButton(onClick = {
                     confirmation = null
                     when (decision) {
                         Action.SEND -> submit()

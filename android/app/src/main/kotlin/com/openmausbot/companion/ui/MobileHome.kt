@@ -81,7 +81,7 @@ internal class HomeComposer(
 @Composable
 internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubTab) -> Unit,
                        drafts: HomeDraftModel, generation: Int, owner: HomeOwner?, state: CompanionState,
-                       homeSelected: () -> Boolean) {
+                       retainedPlan: MutableState<PlanConversation?>?, homeSelected: () -> Boolean) {
     val session = LocalCompanion.current.session
     val chief = state.bots.homeChief()
     val connection by session.connection.collectAsState()
@@ -110,12 +110,12 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 active == HubTab.CONNECT -> MobileConnectScreen(navigator)
-                planConnection != null -> Column(Modifier.align(Alignment.Center),
+                planConnection != null && retainedPlan != null -> Column(Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     if (active == HubTab.HOME) {
                         MausAvatar(color = "chrome", bodyId = LocalAccountIcons.current?.mascot, size = 76.dp, animated = false)
                     }
-                    AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat))
+                    AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat), retainedPlan)
                     TextButton(onClick = { provider = true }) { Text(stringResource(R.string.phone_provider_key)) }
                     TextButton(onClick = { navigator.push(Destination.Settings) }) { Text(stringResource(R.string.ui_settings)) }
                 }

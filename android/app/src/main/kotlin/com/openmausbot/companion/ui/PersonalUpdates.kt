@@ -1,6 +1,8 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -58,30 +60,53 @@ internal fun PersonalUpdates(session: Session, connectionId: String, settings: B
         if (lifecycle.currentState != Lifecycle.State.RESUMED) open = false
         onDispose { lifecycle.removeObserver(observer) }
     }
-    ModalBottomSheet(onDismissRequest = { open = false }) {
+    var changed by remember(connectionId, epoch) { mutableStateOf(false) }
+    var saving by remember(connectionId, epoch) { mutableStateOf(false) }
+    EditableSheet(busy = saving, edited = changed, onClose = { open = false }) { close ->
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-                SheetCloseButton(onClose = { open = false })
+                SheetCloseButton(onClose = close)
             }
-            key(connectionId, epoch, locale) { UpdatePanel(session, connectionId, locale.toLanguageTag()) }
+            key(connectionId, epoch, locale) {
+                UpdatePanel(session, connectionId, locale.toLanguageTag()) { dirty, locked ->
+                    changed = dirty
+                    saving = locked
+                }
+            }
         }
     }
 }
+
+internal fun confirmsPreferenceSave(
+    submitted: CompanionClient.UpdateSettings?, current: CompanionClient.UpdateSettings,
+) = submitted?.copy(enabled = true) == current
 
 internal fun hasPendingPreferences(
     saved: CompanionClient.UpdateSettings, draft: CompanionClient.UpdateSettings, editing: Boolean,
 ) = editing || draft != saved
 
 @Composable
-private fun UpdatePanel(session: Session, id: String, lang: String) {
+internal fun UpdateToggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun UpdatePanel(session: Session, id: String, lang: String, onChange: (Boolean, Boolean) -> Unit) {
     val links = LocalUriHandler.current
     fun copy(en: String, vi: String) = if (lang.startsWith("vi")) vi else en
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     var data by remember { mutableStateOf<CompanionClient.Updates?>(null) }
     var draft by remember { mutableStateOf<CompanionClient.UpdateSettings?>(null) }
+    var submitted by remember { mutableStateOf<CompanionClient.UpdateSettings?>(null) }
     val notificationPermission = LocalCompanion.current.notifications
     val canPrompt = notificationPermission.access.value == NotificationAccess.ASKABLE
     var decided by remember { mutableStateOf(false) }
@@ -92,15 +117,18 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     suspend fun run(action: String?) {
         if (busy) return
         val epoch = session.clientEpoch.value
+        val recovering = failed && draft != data?.settings && action == null
         busy = true
         failed = false
         try {
             val snapshot = data
             if (snapshot != null && action != null) {
                 session.questionConsent = null
+                submitted = if (action == "save") draft else null
                 requireNotNull(session.mobileAccountRequest(id) {
-                    it.changeUpdates(snapshot, action, if (action == "save") draft else null)
-                })
+                    try { Result.success(it.changeUpdates(snapshot, action, if (action == "save") draft else null)) }
+                    catch (error: APIError.Transport) { Result.failure(error.cause ?: error) }
+                }).getOrThrow()
             }
             val result = requireNotNull(session.mobileAccountRequest(id) {
                 try { Result.success(it.updates(lang)) }
@@ -111,11 +139,18 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
                 val profile = CompanionClient.UpdateProfile(result.owner, result.revision, result.settings)
                 Session.QuestionConsent(epoch, profile, QuestionHints.load(context.assets)::match)
             } else null
+            val sameOwner = snapshot?.owner == result.owner
+            val confirmed = sameOwner && confirmsPreferenceSave(submitted, result.settings)
+            submitted = null
             data = result
+            if (recovering && sameOwner && !confirmsPreferenceSave(draft, result.settings)) {
+                personalizing = true
+                return
+            }
             draft = result.settings
             decided = result.settings.follow.isNotEmpty()
             personalizing = false
-            if (action == "save" && result.settings.alerts && snapshot?.settings?.alerts != true &&
+            if (confirmed && result.settings.alerts && snapshot?.settings?.alerts != true &&
                 android.os.Build.VERSION.SDK_INT >= 33 && canPrompt) {
                 notificationPermission.act()
             }
@@ -125,9 +160,12 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
             failed = true
             val offline = error is java.net.SocketTimeoutException || error is java.net.UnknownHostException ||
                 error is java.net.ConnectException
-            if (!offline || action != null || epoch != session.clientEpoch.value) {
+            if (!offline || (action != null && action != "save") || epoch != session.clientEpoch.value) {
                 data = null
                 draft = null
+                submitted = null
+            } else if (draft != data?.settings) {
+                personalizing = true
             }
         } finally {
             busy = false
@@ -136,8 +174,11 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     LaunchedEffect(Unit) { run(null) }
     val result = data
     val selected = draft
+    val dirty = selected != null && result != null && selected != result.settings
+    SideEffect { onChange(dirty, busy && dirty) }
     if (busy) { CircularProgressIndicator(); return }
-    if (failed) {
+    if (failed && dirty) Text(androidx.compose.ui.res.stringResource(R.string.ui_try_again), color = MaterialTheme.colorScheme.error)
+    if (failed && !dirty) {
         TextButton(onClick = { scope.launch { run(null) } }) { Text(copy("Refresh updates","Tải lại bản tin")) }
         TextButton(onClick = {
             try { links.openUri("https://news.startupbot.ai/" + copy("", "vi/")) }
@@ -149,7 +190,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     if (!editing && !failed) {
         TextButton(onClick = { scope.launch { run(null) } }) { Text(copy("Refresh updates", "Tải lại bản tin")) }
     }
-    val tip = result.tip
+    val tip = result.tip.takeUnless { dirty }
     if (tip != null) {
         var revealed by remember(tip) { mutableStateOf(false) }
         TextButton(onClick = { revealed = !revealed }) { Text(copy("Tip for you", "Mẹo cho bạn")) }
@@ -161,7 +202,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
             }) { Text(copy("Copy tip for AI Twin", "Sao chép gợi ý cho AI Twin")) }
         }
     }
-    Column {
+    if (!dirty) Column {
         var firstStory = true
         for (article in result.headlines) {
             val url = runCatching { URI(article.href) }.getOrNull() ?: continue
@@ -225,7 +266,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
         if (firstStory) Text(copy("No articles to show.", "Chưa có bài viết để hiển thị."))
     }
     HorizontalDivider()
-    TextButton(onClick = { personalizing = !personalizing }) { Text(copy("Personalize","Cá nhân hóa")) }
+    if (!dirty) TextButton(onClick = { personalizing = !personalizing }) { Text(copy("Personalize","Cá nhân hóa")) }
     if (!personalizing) return
     Text(copy("Topics on this account","Chủ đề của tài khoản"), style = MaterialTheme.typography.titleMedium)
     for ((key, label) in result.topics.toSortedMap()) {
@@ -254,30 +295,20 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
         }
     }
     if (selected.follow.isNotEmpty()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(copy("Notify me about new articles on followed topics while using StartupBot",
-                "Báo tôi khi có bài mới về chủ đề đã theo dõi trong lúc dùng StartupBot"), Modifier.weight(1f))
-            Switch(selected.alerts, { decided = true; draft = selected.copy(alerts = it) })
-        }
+        UpdateToggle(copy("Notify me about new articles on followed topics while using StartupBot",
+                "Báo tôi khi có bài mới về chủ đề đã theo dõi trong lúc dùng StartupBot"), selected.alerts) { decided = true; draft = selected.copy(alerts = it) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(copy("Match short questions on this device. Sync only topic counts for 30 days. Turn off to erase.",
-            "Nhận diện chủ đề câu hỏi ngắn trên thiết bị này. Chỉ đồng bộ số lần theo chủ đề trong 30 ngày. Tắt để xóa."), Modifier.weight(1f))
-        Switch(selected.questions, { draft = selected.copy(questions = it) })
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(copy("Learn from article opens and feature use","Học từ bài tôi mở và tính năng tôi dùng"), Modifier.weight(1f))
-        Switch(selected.learn, { draft = selected.copy(learn = it) })
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(copy("Include my region, guides and feature usage in group statistics","Góp dữ liệu khu vực, hướng dẫn và tính năng tôi dùng vào thống kê tổng hợp"), Modifier.weight(1f))
-        Switch(selected.measure, { draft = selected.copy(measure = it) })
-    }
+    UpdateToggle(copy("Match short questions on this device. Sync only topic counts for 30 days. Turn off to erase.",
+            "Nhận diện chủ đề câu hỏi ngắn trên thiết bị này. Chỉ đồng bộ số lần theo chủ đề trong 30 ngày. Tắt để xóa."), selected.questions) { draft = selected.copy(questions = it) }
+    UpdateToggle(copy("Learn from article opens and feature use","Học từ bài tôi mở và tính năng tôi dùng"), selected.learn) { draft = selected.copy(learn = it) }
+    UpdateToggle(copy("Include my region, guides and feature usage in group statistics","Góp dữ liệu khu vực, hướng dẫn và tính năng tôi dùng vào thống kê tổng hợp"), selected.measure) { draft = selected.copy(measure = it) }
     Text(copy("Each option syncs daily topic signals for 30 days. No chat text, files or keys are synced for suggestions. Turning off erases them.",
         "Mỗi lựa chọn đồng bộ tín hiệu chủ đề theo ngày trong 30 ngày. Không đồng bộ nội dung chat, tệp hay khóa cho gợi ý. Tắt để xóa."),
         style = MaterialTheme.typography.bodySmall)
-    Button(onClick = { scope.launch { run("save") } }) { Text(if (selected.alerts) copy("Save and enable alerts","Lưu và bật thông báo") else copy("Save and sync","Lưu và đồng bộ")) }
-    if (result.settings.enabled) {
+    if (failed && dirty) {
+        Button(onClick = { scope.launch { run(null) } }) { Text(copy("Refresh updates", "Tải lại bản tin")) }
+    } else Button(onClick = { scope.launch { run("save") } }) { Text(if (selected.alerts) copy("Save and enable alerts","Lưu và bật thông báo") else copy("Save and sync","Lưu và đồng bộ")) }
+    if (!dirty && result.settings.enabled) {
         TextButton(onClick = { scope.launch { run("clear") } }) { Text(copy("Clear activity","Xóa hoạt động")) }
         TextButton(onClick = { scope.launch { run("disable") } }) { Text(copy("Turn off and erase","Tắt và xóa sở thích")) }
     }

@@ -64,6 +64,7 @@ class Session(
         client.connectionMetadata()
     },
     val mobileSharing: MobileChatSharing = MobileChatSharing(),
+    private val forgetBotLooks: suspend (String) -> Unit = {},
     private val afterAttachmentDownload: suspend () -> Unit = {},
     private val deviceReferences: suspend (PhoneTwinOwner, Boolean, String) -> List<DeviceSource> = { _,_,_ -> emptyList() },
 ) {
@@ -297,6 +298,13 @@ class Session(
                 invalidatePairedReadLocked()
                 if (client === origin && streamJob === job && streamGeneration == generation) {
                     _status.value = Status.Unauthorized
+                    if (origin?.connection?.isMobileAccount == true) {
+                        scope.launch {
+                            gate.withLock {
+                                if (client === origin && _status.value == Status.Unauthorized) forgetBotLooks(origin.connection.id)
+                            }
+                        }
+                    }
                     if (origin?.connection?.isMobileAccount == true &&
                         client === origin && streamJob === job && streamGeneration == generation) {
                         // A cancelled finally block cannot reliably reacquire gate.
@@ -773,7 +781,9 @@ class Session(
                 removedBearer?.let { tokenStore.save(saved.id, it) }
                 throw error
             }
-            if (saved.isMobileAccount) mobileSharing.forget(saved.id)
+            if (saved.isMobileAccount) {
+                mobileSharing.forget(saved.id)
+            }
             registry = updated
             _connections.value = updated.connections
             if (wasActive) {
@@ -786,8 +796,9 @@ class Session(
                 _connection.value = null
                 _status.value = Status.Unpaired
                 _restoreState.value = RestoreState.Unpaired
-                restoreSelectedConnectionLocked()
             }
+            if (saved.isMobileAccount) forgetBotLooks(saved.id)
+            if (wasActive) restoreSelectedConnectionLocked()
             if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
             if (updated.connections.isEmpty()) {
                 try {
@@ -923,6 +934,7 @@ class Session(
                     return
                 }
                 TokenStore.ReadResult.Missing -> {
+                    if (saved.isMobileAccount) forgetBotLooks(saved.id)
                     registry = registry.remove(saved.id)
                     _connections.value = registry.connections
                     connectionStore.saveRegistry(registry)

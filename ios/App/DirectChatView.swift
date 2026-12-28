@@ -137,7 +137,7 @@ struct DirectChatView: View {
             }
         }
         .onChange(of: phase) { _, phase in
-            if phase != .active { cancelRefresh() }
+            if phase != .active { confirmSend = false; cancelRefresh() }
             else { updateSavedModels() }
         }
         .onChange(of: sharingAllowed) { _, allowed in
@@ -260,7 +260,7 @@ struct DirectChatView: View {
             .accessibilityValue(Text(verbatim: selection.preset.isEmpty ? custom : selection.preset))
             .accessibilityIdentifier("direct-chat-model-picker")
             .onChange(of: selection.preset) { _, _ in error = nil }
-            if unavailableModel && error == nil && catalogError == nil {
+            if !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && unavailableModel && error == nil && catalogError == nil {
                 Text("This model is no longer listed. Choose another model.", tableName: "StartupBotMobile").foregroundStyle(Color.primary.opacity(0.82))
             }
             if selection.preset.isEmpty {
@@ -367,12 +367,16 @@ struct DirectChatView: View {
     }
 
     private var composer: some View {
-        let canSend = discovery == nil && !unavailableModel && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let oversized = draft.utf8.count > 128_000
+        let canSend = !oversized && discovery == nil && !unavailableModel && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(spacing: CompanionSpacing.tight) {
             destination.font(CompanionType.detail).foregroundStyle(Color.primary.opacity(0.82))
                 .lineLimit(1).truncationMode(.middle)
                 .accessibilityLabel(destination)
                 .accessibilityIdentifier("home-api-recipient")
+            if oversized {
+                (Text("Message") + Text(verbatim: " · \(draft.utf8.count.formatted()) B > 128 000 B")).foregroundStyle(.red)
+            }
             HStack(alignment: .bottom, spacing: CompanionSpacing.tight) {
                 if composing {
                     Button { composing = false } label: {
@@ -407,7 +411,9 @@ struct DirectChatView: View {
                     .accessibilityIdentifier("direct-chat-send")
                     .alert(Text("Send this conversation?", tableName: "DirectChat"),
                            isPresented: $confirmSend) {
-                        Button("Send") { send() }
+                        if messages.isEmpty || transcript.canIncludeHistory(draft) {
+                            Button("Send") { send() }
+                        }
                         if !messages.isEmpty {
                             Button { send(newThread: true) } label: {
                                 Text("Send") + Text(verbatim: " · ") + Text("New thread")
@@ -415,12 +421,7 @@ struct DirectChatView: View {
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        if messages.isEmpty { destination + Text(verbatim: "\n") + disclosure }
-                        else {
-                            destination + Text(verbatim: "\n") + disclosure + Text(verbatim: "\n") +
-                                Text("Messages") + Text(verbatim: " · \(transcript.nextCount)  /  ") +
-                                Text("New thread") + Text(verbatim: " · 1")
-                        }
+                        destination + Text(verbatim: "\n") + disclosure + sendFootprint
                     }
             }
             }
@@ -437,6 +438,16 @@ struct DirectChatView: View {
         .padding(.horizontal, CompanionSpacing.row)
         .padding(.vertical, CompanionSpacing.tight)
         .background(.regularMaterial)
+    }
+
+    private var sendFootprint: Text {
+        let bytes = draft.utf8.count
+        let one = bytes.formatted() + " B"
+        if messages.isEmpty { return Text(verbatim: "\n") + Text("Message") + Text(verbatim: " · 1 · \(one)") }
+        let fresh = Text(verbatim: "\n") + Text("New thread") + Text(verbatim: " · 1 · \(one)")
+        guard transcript.canIncludeHistory(draft) else { return fresh }
+        let total = (transcript.historyBytes + bytes).formatted() + " B"
+        return Text(verbatim: "\n") + Text("Messages") + Text(verbatim: " · \(transcript.nextCount) · \(total)") + fresh
     }
 
     private func errorText(_ failure: DirectChatError) -> Text {
@@ -473,7 +484,7 @@ struct DirectChatView: View {
     private func updateSavedModels(force: Bool = false) {
         guard let inHome, inHome == home.active, savedID == inHome.credentialID,
               inHome.scope == session.providerHomeScope, !editing || modelOnly,
-              operation == nil, force || catalog.needsRefresh() else { return }
+              operation == nil, !confirmSend, force || catalog.needsRefresh() else { return }
         refreshModels(automatic: true)
     }
 
@@ -618,6 +629,7 @@ struct DirectChatView: View {
               inHome.scope == session.providerHomeScope, inHome == home.active else { return }
         error = nil
         composing = false
+        transcript.begin(newThread: newThread)
         let turn = DirectMessage(fromUser: true, text: draft)
         operation = Task { @MainActor in
             defer { operation = nil }

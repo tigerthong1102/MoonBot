@@ -50,9 +50,9 @@ internal fun usageAmount(micros: Long, locale: Locale): String {
 private fun CompanionClient.MobileHistoryScope.sameHistory(other: CompanionClient.MobileHistoryScope) =
     historyGeneration >= 0 && account == other.account && historyGeneration == other.historyGeneration
 
-private class PlanSubmission(val model: String, val text: String, val chat: Boolean, val id: UUID = UUID.randomUUID())
+internal class PlanSubmission(val model: String, val text: String, val chat: Boolean, val id: UUID = UUID.randomUUID())
 
-private class PlanConversation(private val owner: CompanionClient.MobileHistoryScope, val period: String) {
+internal class PlanConversation(private val owner: CompanionClient.MobileHistoryScope, val period: String) {
     val team = PlanTeamDraft()
     val model = mutableStateOf("")
     val text = mutableStateOf("")
@@ -85,12 +85,10 @@ private class PlanDraftOwner : ViewModel() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AccountUsageButton(session: Session, connectionId: String, label: String = stringResource(R.string.usage_title)) {
+internal fun rememberPlanDraft(session: Session, connectionId: String): MutableState<PlanConversation?> {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val revoked = status == Session.Status.Unauthorized
     val slot = rememberSaveable { UUID.randomUUID().toString() }
     val activity = LocalActivity.current
@@ -101,11 +99,26 @@ internal fun AccountUsageButton(session: Session, connectionId: String, label: S
     DisposableEffect(activity, entry) {
         onDispose { if (activity?.isChangingConfigurations != true) holder.close(slot, entry) }
     }
-    val retained = entry.chat
+    return entry.chat
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AccountUsageButton(
+    session: Session,
+    connectionId: String,
+    label: String = stringResource(R.string.usage_title),
+    retained: MutableState<PlanConversation?> = rememberPlanDraft(session, connectionId),
+) {
+    val epoch by session.clientEpoch.collectAsState()
+    val status by session.status.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val revoked = status == Session.Status.Unauthorized
     var open by remember(session, connectionId, epoch, revoked) { mutableStateOf(false) }
     fun dismiss() {
         open = false
-        if (retained.value?.team?.job?.value?.uncertain != true && retained.value?.pending == null) retained.value = null
+        val chat = retained.value ?: return
+        if (chat.pending == null && chat.team.job.value?.needsResume != true && chat.text.value.isBlank()) retained.value = null
     }
     SettingsButton(label) { open = true }
     if (!open) return
@@ -328,7 +341,11 @@ private fun PlanDraft(
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending && !teamActive && !teamBusy,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        if (!permitted()) Text(stringResource(R.string.native_file_review_privacy))
+        var privacy by remember(chat) { mutableStateOf(false) }
+        if (!permitted()) TextButton(onClick = { privacy = true }, enabled = !sending && !teamBusy) {
+            Text(stringResource(R.string.native_file_review_privacy))
+        }
+        if (privacy) PrivacyDialog(fromComposer = true, canChangeSharing = isOpen) { privacy = false }
         val ready = permitted() && model in current.models && !sending && !teamActive && !teamBusy && !failed && current.pending == 0L && text.isNotBlank()
         Button(enabled = ready && prior?.done != true && text.toByteArray().size <= 6000, onClick = {
             if (!permitted() || sending || teamActive || teamBusy || !isOpen()) return@Button

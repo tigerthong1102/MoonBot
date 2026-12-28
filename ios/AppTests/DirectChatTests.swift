@@ -21,6 +21,25 @@ final class DirectChatTests: XCTestCase {
         XCTAssertEqual(log.request(turn, newThread: false).map(\.text), ["Fresh question", "Fresh answer", "Hello"])
     }
 
+    func testRetryAfterFailedSplitNeverReattachesOldTurns() {
+        var log = DirectTranscript()
+        log.accept(turn, reply: "☕", newThread: false)
+        XCTAssertEqual(log.historyBytes, 8)
+        XCTAssertTrue(log.canIncludeHistory(String(repeating: "a", count: 127_992)))
+        XCTAssertFalse(log.canIncludeHistory(String(repeating: "a", count: 127_993)))
+        log.begin(newThread: true)
+        log.begin(newThread: false)
+        XCTAssertEqual(log.visible.count, 2)
+        XCTAssertEqual(log.historyBytes, 0)
+        XCTAssertEqual(log.nextCount, 1)
+        let fresh = DirectMessage(fromUser: true, text: "Fresh")
+        XCTAssertEqual(log.request(fresh, newThread: false).map(\.text), ["Fresh"])
+        log.accept(fresh, reply: "New", newThread: false)
+        XCTAssertTrue(log.boundaries.contains(fresh.id))
+        XCTAssertTrue(log.canIncludeHistory("Follow up"))
+        XCTAssertEqual(log.historyBytes, 8)
+    }
+
     func testSavingSameSourcePreservesConversationIdentity() throws {
         let original = try DirectCredential(provider: .openAI, model: "gpt-5.4-mini", key: key)
         XCTAssertTrue(original.matches(try DirectCredential(provider: .openAI, model: " gpt-5.4-mini ", key: key + " ")))

@@ -10,6 +10,8 @@ struct AccountAgentCreateSheet: View {
     @State private var name = ""
     @State private var busy = false
     @State private var failed = false
+    @State private var confirmingClose = false
+    private var edited: Bool { directory.pendingAgent == nil && !name.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -28,7 +30,7 @@ struct AccountAgentCreateSheet: View {
             .navigationTitle(Text("New AI Agent", tableName: "AccountWorkspace"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { if edited { confirmingClose = true } else { dismiss() } }.disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() }
                     else {
@@ -40,7 +42,11 @@ struct AccountAgentCreateSheet: View {
             }
         }
         .onAppear { if let pending = directory.pendingAgent { name = pending.name } }
-        .interactiveDismissDisabled(busy)
+        .interactiveDismissDisabled(busy || edited)
+        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmingClose, titleVisibility: .visible) {
+            Button(role: .destructive) { dismiss() } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+            Button("Cancel", role: .cancel) {}
+        }
         .presentationDetents([.medium, .large])
     }
 
@@ -70,6 +76,8 @@ struct AccountGroupCreateSheet: View {
     @State private var responder = ""
     @State private var busy = false
     @State private var failed = false
+    @State private var confirmingClose = false
+    private var edited: Bool { directory.pendingGroup == nil && (!name.isEmpty || !members.isEmpty) }
 
     private var agents: [Bot] { directory.current(session)?.agents.bots.filter { $0.hidden != true } ?? [] }
     private var locked: Bool { busy || directory.pendingGroup != nil }
@@ -127,7 +135,7 @@ struct AccountGroupCreateSheet: View {
             .navigationTitle("New group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { if edited { confirmingClose = true } else { dismiss() } }.disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() }
                     else {
@@ -146,7 +154,11 @@ struct AccountGroupCreateSheet: View {
         .onChange(of: members) { _, value in
             if !value.contains(responder) { responder = ordered.first ?? "" }
         }
-        .interactiveDismissDisabled(busy)
+        .interactiveDismissDisabled(busy || edited)
+        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmingClose, titleVisibility: .visible) {
+            Button(role: .destructive) { dismiss() } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+            Button("Cancel", role: .cancel) {}
+        }
         .presentationDetents([.large])
     }
     private func submit() {

@@ -27,6 +27,7 @@ struct AgentProfileView: View {
     @State private var selectedEffort: String?
     @State private var savedModel: ModelSelection
     @State private var busy = false
+    @State private var savingPortrait = false
     @StateObject private var voicePreview = VoicePreviewPlayer()
     @State private var baseline: ProfileFormSnapshot
 
@@ -182,7 +183,11 @@ struct AgentProfileView: View {
                 }
 
                 if session.isMobileAccount {
-                    MobileChiefAvatarSection(bot: current)
+                    if let file = session.botLookFile(current) {
+                        PhoneBotLookEditor(bot: current, file: file, saving: $savingPortrait).id(file)
+                    } else {
+                        MobileChiefAvatarSection(bot: current)
+                    }
                 }
 
                 if !session.isMobileAccount {
@@ -330,12 +335,13 @@ struct AgentProfileView: View {
                 }
             }
             .onAppear { ProductAnalytics.log(.agent) }
-            .navigationTitle(session.isMobileAccount ? Text("Model") : Text("Bot settings"))
+            .navigationTitle(session.isMobileAccount && session.botLookFile(current) == nil ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(savingPortrait) }
             }
-            .overlay { if busy { ProgressView().controlSize(.large) } }
+            .interactiveDismissDisabled(savingPortrait)
+            .overlay { if busy || savingPortrait { ProgressView().controlSize(.large) } }
             .onDisappear { voicePreview.stop() }
             .task {
                 if session.isMobileAccount {

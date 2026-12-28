@@ -93,6 +93,7 @@ final class Session: ObservableObject {
             if status != .live && !workspaceAccessSuspended { workspaceAccessSuspended = true }
             cancelAccountOutageCheck()
             if status == .unauthorized {
+                if isMobileAccount, let connection { PhoneBotLooks.shared.forget(connection) }
                 notificationChat = nil
                 pendingNotification = nil
                 pendingSwitches.removeAll()
@@ -617,6 +618,7 @@ final class Session: ObservableObject {
         }
         guard let stored else {
             ThreadShortcuts(saved).forget()
+            PhoneBotLooks.shared.forget(saved)
             AccountSharingPreference.forget(saved.id)
             LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
@@ -855,6 +857,7 @@ final class Session: ObservableObject {
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         ThreadShortcuts(forgotten).forget()
         ChiefAvatarPreferences.shared.forget(forgotten)
+        PhoneBotLooks.shared.forget(forgotten)
         AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)

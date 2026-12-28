@@ -44,6 +44,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -101,6 +103,16 @@ class AndroidThreadNavigationTest {
     val compose = createAndroidComposeRule<ComponentActivity>(
         effectContext = object : MotionDurationScale { override val scaleFactor = 0f },
     )
+
+    @Test
+    fun updatesLabelOperatesItsNamedSwitch() {
+        val checked = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            UpdateToggle("Follow this topic", checked.value) { checked.value = it }
+        }
+        compose.onNodeWithText("Follow this topic").assertIsOff().performClick()
+        compose.onNodeWithText("Follow this topic").assertIsOn()
+    }
 
     @Test
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -267,6 +279,27 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
         compose.onNodeWithText("USD 0.000042").assertDoesNotExist()
         assertEquals(1, requests.count { it.path == "/api/account-usage" })
+    }
+
+    @Test
+    fun planDraftSurvivesAnExcursionToProviderSettings() {
+        val provider = androidx.compose.runtime.mutableStateOf(false)
+        lateinit var active: androidx.compose.runtime.MutableState<PlanConversation?>
+        mount(mobile = true) {
+            val retained = rememberPlanDraft(scene.session, "thread-fixture")
+            androidx.compose.runtime.SideEffect { active = retained }
+            if (!provider.value) AccountUsageButton(scene.session, "thread-fixture", retained = retained)
+        }
+        val draft = PlanConversation(com.openmausbot.companion.core.CompanionClient.MobileHistoryScope("alice", 3), "period")
+        compose.runOnIdle {
+            draft.text.value = "unfinished"
+            active.value = draft
+            provider.value = true
+        }
+        compose.onNodeWithText("Balance and usage").assertDoesNotExist()
+        compose.runOnIdle { provider.value = false }
+        compose.onNodeWithText("Balance and usage").assertExists()
+        compose.runOnIdle { assertEquals("unfinished", active.value?.text?.value) }
     }
 
     @Test
@@ -495,6 +528,9 @@ class AndroidThreadNavigationTest {
         val saved = com.openmausbot.companion.core.CompanionClient.UpdateSettings(
             enabled = true, follow = listOf("updates"), mute = emptyList(), learn = false, measure = false,
         )
+        assertTrue(confirmsPreferenceSave(saved.copy(enabled = false, alerts = true), saved.copy(alerts = true)))
+        assertFalse(confirmsPreferenceSave(saved, saved.copy(alerts = true)))
+        assertFalse(confirmsPreferenceSave(null, saved))
         assertFalse(hasPendingPreferences(saved, saved, false))
         assertTrue(hasPendingPreferences(saved, saved, true))
         for (draft in listOf(saved.copy(measure = true), saved.copy(learn = true),

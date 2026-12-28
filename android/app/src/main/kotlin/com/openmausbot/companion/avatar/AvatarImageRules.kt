@@ -59,7 +59,7 @@ object AvatarImageRules {
         return PreparedAvatar.Ready(data = data, mime = mime)
     }
 
-    suspend fun prepare(stream: InputStream, capacityHint: Long? = null): PreparedAvatar {
+    suspend fun prepare(stream: InputStream, capacityHint: Long? = null, localPortrait: Boolean = false): PreparedAvatar {
         val initial = capacityHint
             ?.takeIf { it > 0 }
             ?.toInt()
@@ -78,7 +78,17 @@ object AvatarImageRules {
             total += read
             buffer.write(chunk, 0, read)
         }
-        return prepare(buffer.toByteArray())
+        val data = buffer.toByteArray()
+        if (localPortrait && data.size > MAX_BYTES) return PreparedAvatar.Rejected(SIZE_ERROR)
+        if (localPortrait && data.size >= 12 && data.decodeToString(4, 8) == "ftyp") {
+            val mime = when (data.decodeToString(8, 12)) {
+                "heic", "heix", "hevc", "hevx", "mif1", "msf1" -> "image/heif"
+                "avif", "avis" -> "image/avif"
+                else -> null
+            }
+            if (mime != null) return PreparedAvatar.Ready(data, mime)
+        }
+        return prepare(data)
     }
 
     fun intendedUploadCrop(selected: AvatarCrop): AvatarCrop =

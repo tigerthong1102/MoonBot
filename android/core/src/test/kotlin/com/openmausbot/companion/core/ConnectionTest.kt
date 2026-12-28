@@ -33,6 +33,18 @@ import kotlin.test.assertTrue
 
 class ConnectionTest {
     @Test
+    fun cloudComputerRequiresAnAdministrativePairing() {
+        val local = Connection(name = "QA", host = "localhost", port = 1234)
+        val server = local.copy(serverEnvironmentId = "server")
+        val admin = server.copy(serverScopes = listOf("admin"))
+        assertTrue(local.canAdministerComputer)
+        assertFalse(server.canAdministerComputer)
+        assertFalse(server.copy(serverScopes = listOf("chat")).canAdministerComputer)
+        assertTrue(admin.canAdministerComputer)
+        assertFalse(admin.copy(serverEnvironmentId = "startupbot-mobile:test").canAdministerComputer)
+    }
+
+    @Test
     fun encryptedInviteCannotFallBackToPlainLAN() {
         val direct = "startupbot://pair?address=mac.local&code=123456"
         assertNotNull(PairingInvite.parse(direct))

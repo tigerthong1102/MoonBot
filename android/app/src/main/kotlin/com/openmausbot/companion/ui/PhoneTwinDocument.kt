@@ -11,14 +11,14 @@ internal object PhoneTwinDocument {
     private const val maxText = 65536
     private const val word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
-    fun read(bytes: ByteArray, extension: String): String {
+    fun read(bytes: ByteArray, extension: String, forMemory: Boolean = false): String {
         require(bytes.size <= maxFile)
         val text = when (extension) {
             "txt", "md", "markdown" -> decode(bytes)
             "docx" -> wordText(bytes)
             else -> error("Unsupported document")
         }
-        require(text.isNotBlank() && text.toByteArray().size <= maxText)
+        require(text.isNotBlank() && text.toByteArray().size <= (if (forMemory) 524288 else maxText))
         return text
     }
 
@@ -85,7 +85,7 @@ internal object PhoneTwinDocument {
                     if (bodyDepth != 0 && parser.namespace == word && parser.name == "p") output.append('\n')
                 }
             }
-            require(output.length <= maxText)
+            require(output.length <= com.openmausbot.companion.core.DeviceSource.MAX_BYTES)
         }
         return output.toString().trimEnd()
     }

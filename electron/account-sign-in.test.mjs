@@ -61,6 +61,30 @@ it.each(["password","email"])("obeys server-required second factor on %s",async 
   expect(check).toHaveBeenCalledTimes(method==="password"?2:1);
 });
 
+it.each(["password", "email"])("rechecks only the approved %s grant when polling is interrupted", async method => {
+  const { app, begin, requests, check } = setup([grant, ...(method === "email" ? [{success:true}] : []),
+    {ok:true}, Error("offline"), new Response(null, {status:503}), approved]);
+  await begin(method);
+  expect(await app.run("login", {...login, value:method === "email" ? login.value : "fixture password"})).toEqual({step:"pending"});
+  expect(await app.run("login", {save:true})).toEqual({step:"pending"});
+  expect(await app.run("login", {save:true})).toEqual({ok:true});
+  expect(check).toHaveBeenCalledTimes(1);
+  expect(requests.filter(r => r.body.password || r.body.otp)).toHaveLength(1);
+  const polls = requests.filter(r => r.url === gateway + "/mobile/device/poll");
+  expect(polls).toHaveLength(3);
+  for (const poll of polls) expect(poll.body).toEqual(polls[0].body);
+});
+
+it("discards the polling grant on Change and never hides expiry", async () => {
+  const { app, begin } = setup([grant, {ok:true}, Error("offline"), grant, {ok:true}, new Response(null, {status:410})]);
+  await begin("password");
+  expect(await app.run("login", login)).toEqual({step:"pending"});
+  await app.run("cancelLogin");
+  expect(await app.run("login", {save:true})).toEqual({error:"deviceExpired"});
+  await begin("password");
+  expect(await app.run("login", login)).toEqual({error:"deviceExpired"});
+});
+
 it("only rechecks the same grant after a dropped confirmation", async () => {
   const {app,begin,requests} = setup([grant,{success:true},Error("lost response"),{pending:true},approved]);
   await begin();
@@ -100,4 +124,17 @@ it("coalesces double submits and discards an unfinished verification when the wi
   pending.resolve("fixture");
   expect(await first).toEqual({error:"expired"});
   expect(requests).toHaveLength(1);
+});
+
+it.each(["email", "password"])("stops before sending %s when the background check fails", async method => {
+  const check = vi.fn(async () => { throw new Error("verification"); });
+  const { app, begin, requests, open } = setup([grant], check);
+  const first = await begin(method);
+  const result = method === "email" ? first : await app.run("login", { ...login, value: "fixture password" });
+  expect(result).toEqual({error:"verification"});
+  expect(check).toHaveBeenCalledOnce();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].url.startsWith(gateway + "/")).toBe(true);
+  expect(requests[0].body).not.toHaveProperty("password");
+  expect(open).not.toHaveBeenCalled();
 });

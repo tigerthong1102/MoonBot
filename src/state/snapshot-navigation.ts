@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { branchLeafFrom } from "../../shared/conversation-branch";
+import { reconcileDrafts } from "./draft-block";
 import type { AppState, Bot, Group, Message } from "./store";
 
 export function switchBotBranch(state: AppState, botId: string, threadId: string, messageId: string): AppState {
@@ -66,6 +67,10 @@ function reconcileTranscript(previous: Message[], incoming: Message[]): { messag
 }
 
 export function keepBotNavigation(previous: Bot | undefined, incoming: Bot, preserve: boolean, taskIdsAtStart?: ReadonlySet<string>): Bot {
+  if (!preserve && previous && previous.id === incoming.id && previous.threadId === incoming.threadId) {
+    const messages = reconcileDrafts(previous.messages, incoming.messages);
+    if (messages !== incoming.messages) incoming = { ...incoming, messages };
+  }
   // A reconnect snapshot can still name the thread that was open before the hand-off.
   const keepHandoff = previous !== undefined && !preserve && viewingHandoff(previous, incoming);
   if ((!preserve && !keepHandoff) || !previous) return incoming;

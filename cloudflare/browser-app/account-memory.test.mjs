@@ -1,0 +1,91 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {sqlite} from "./sqlite.mjs";
+import {allowedMemory,checkSource,memoryKeywords,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
+import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
+
+const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
+const ken={scope:"ken",name:"SKILL.md",kind:"skill",text:"Ken preferences Orchard"};
+const personal={scope:"personal",name:"me.txt",kind:"text",text:"Use a numbered summary"};
+
+test("per-device storage benefits, overlapping plans, add-on expiry and downgrade",()=>{
+  assert.equal(memoryAllowance(),2e9);
+  const cloud=[{plan:"cloud",until:10},{plan:"cloud",mb:25,until:8}];
+  assert.deepEqual(memoryEntitlements(cloud,5),{localBytes:2e9,cloudBytes:0});
+  assert.deepEqual(memoryEntitlements(cloud,5,true),{localBytes:2e9,cloudBytes:50.025e9});
+  assert.equal(memoryEntitlements(cloud,10,true).cloudBytes,0);
+  const grants=[{plan:"ai",until:5},{plan:"pro",until:6},{plan:"storage",mb:300,until:7}];
+  assert.equal(memoryAllowance(grants,4),20.3e9);
+  assert.equal(memoryAllowance(grants,6),2.3e9);
+  assert.equal(memoryAllowance(grants,7),2e9);
+  assert.equal(memoryAllowance([{plan:"storage",mb:-10}]),2e9);
+});
+
+test("transfer keeps page breaks and multilingual lookup works inside unspaced text",()=>{
+  const entry={...twin,text:"Hợp đồng\f團隊的開會時間已確定 資料は来週公開されます"};
+  assert.deepEqual(allowedMemory([entry],"twin"),[entry]);
+  assert.equal(checkSource({...entry,text:"invalid\u001b"}),"invalid");
+  const indexed=memoryKeywords(entry.text);
+  for (const term of ["hop","dong","開會","資料"]) assert.ok(indexed.includes(term),term);
+});
+
+test("scope, input sizes and private prompt support",async()=>{
+  assert.equal(checkSource({...twin,text:"😀".repeat(131073)}),"size");
+  assert.equal(checkSource({...ken,text:"OTP 123456"}),"sensitive");
+  assert.equal(checkSource({...twin,text:"\0"}),"invalid");
+  assert.deepEqual(allowedMemory([ken,twin],"ken"),[]);
+  assert.deepEqual(allowedMemory([ken,personal],"personal"),[]);
+  assert.equal(withMemory("Hi",allowedMemory([{...ken,text:"a".repeat(4801)}],"ken")),"Hi");
+  const desktop={kind:"loopback",desktopOwner:true};
+  const prompt=(auth,own=true)=>localReferenceSend(auth,own,"private","id",[ken],()=>privateTurnText("private","id",true,"Hi"))();
+  assert.match(prompt(desktop),/Orchard/);
+  assert.equal(prompt(desktop,false),"Hi");
+  assert.equal(prompt({...desktop,companionDevice:"phone"}),"Hi");
+  assert.equal(prompt({...desktop,trust:"service"}),"Hi");
+  assert.equal(prompt({kind:"session"}),"Hi");
+  await withLocalReferences("private","id",[ken,personal],async()=>{
+    await Promise.resolve();
+    const text=privateTurnText("private","id",true,"Hi");
+    assert.match(text,/Orchard/);
+    assert.match(text,/numbered/);
+    assert.equal(privateTurnText("private","id",false,"Hi"),"Hi");
+    assert.equal(privateTurnText("private","other",true,"Hi"),"Hi");
+    assert.equal(privateTurnText("else","id",true,"Hi"),"Hi");
+  });
+  assert.equal(privateTurnText("private","id",true,"Hi"),"Hi");
+});
+
+test("web sends source excerpts to the chosen model only and does not persist them in transcripts or backups",async t=>{
+  const db=sqlite();
+  t.after(()=>db.close());
+  const selection={instanceId:"openai",model:"gpt-5.4-mini"};
+  const app=db.start("alice",()=>{},selection);
+  const send=(path,data,generate)=>app.handle(new URL("/api/"+path,"https://app.startupbot.ai"),data?"POST":"GET",data??{},generate);
+  const profile=await (await send("web/twin",{version:"initial",name:"Twin",style:"",action:"profile"})).json();
+  const preview={action:"preview",version:profile.version,provider:selection.instanceId,model:selection.model,sample:"Hi",localMemory:[twin]};
+  let collected="";
+  const reply=async (_,messages)=>{collected=messages.at(-1).text;return "Test answer";};
+  assert.ok((await send("web/twin",preview,reply)).ok);
+  assert.match(collected,/Bluebell/);
+  assert.ok((await send("web/twin",{...preview,localMemory:[ken]},reply)).ok);
+  assert.equal(collected,"Hi");
+  const bot=(await (await send("bots")).json()).bots[0];
+  const chat="bots/"+bot.id+"/messages";
+  assert.ok((await send(chat,{sendId:"private",text:"Hi",localMemory:[ken,personal]},reply)).ok);
+  assert.match(collected,/Orchard/);
+  assert.match(collected,/numbered summary/);
+  assert.ok((await send(chat,{sendId:"private-2",text:"Hi again",localMemory:[twin]},reply)).ok);
+  assert.equal(collected,"Hi again");
+  assert.ok((await send(chat,{sendId:"search",text:"/search public news",localMemory:[ken]},reply)).ok);
+  assert.doesNotMatch(collected,/Orchard/);
+  const permission=async()=>(await send("web/twin?references=1")).json();
+  assert.deepEqual(await permission(),{allowReferences:true});
+  const privacy=await app.handle(new URL("/api/config","https://app.startupbot.ai"),"PATCH",{webSettings:{includeNotes:false}});
+  assert.ok(privacy.ok);
+  assert.deepEqual(await permission(),{allowReferences:false});
+  assert.ok((await send("web/twin",preview,reply)).ok);
+  assert.equal(collected,"Hi");
+  assert.ok((await send(chat,{sendId:"no-recall",text:"Private",localMemory:[ken]},reply)).ok);
+  assert.equal(collected,"Private");
+  assert.doesNotMatch(JSON.stringify(db.read()),/Orchard|Bluebell|numbered summary/);
+});

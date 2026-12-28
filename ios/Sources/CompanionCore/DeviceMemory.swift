@@ -1,0 +1,224 @@
+import Foundation
+import SQLite3
+import CryptoKit
+
+public struct DeviceSource: Codable, Sendable, Equatable {
+    public let format, scope, name, kind, text: String
+    public init(scope: String, name: String, kind: String, text: String) {
+        self.format = "startupbot-memory-v1"
+        self.scope = scope
+        self.name = name
+        self.kind = kind
+        self.text = text
+    }
+    public var wire: [String: String] { ["scope":scope, "name":name, "kind":kind, "text":text] }
+}
+
+public struct DeviceSourceInfo: Identifiable, Sendable {
+    public let id: Int64
+    public let name, kind, scope: String
+    public let bytes: Int
+}
+
+public enum DeviceMemoryError: Error { case invalid, full, duplicate, storage }
+
+extension PhoneTwinChat {
+    public static let localAllowance = 2_000_000_000
+    public static let maxSource = 524288
+    // Keep original passages and exports intact. Index extra terms only where unicode61
+    // misses Vietnamese diacritics or words inside unspaced Japanese/Chinese text.
+    private static func lookupTerms(_ text: String) -> [String] {
+        let normalized = text.decomposedStringWithCompatibilityMapping.lowercased()
+            .replacingOccurrences(of: #"\p{M}"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "đ", with: "d")
+        var terms = normalized.split { !$0.isLetter && !$0.isNumber }
+            .filter { $0.count > 1 }.map { String($0.prefix(48)) }
+        var previous: Unicode.Scalar?
+        for scalar in normalized.unicodeScalars {
+            if (0x3040...0x30ff).contains(scalar.value) || (0x3400...0x9fff).contains(scalar.value) {
+                if let previous { terms.append(String(previous)+String(scalar)) }
+                previous = scalar
+            } else { previous = nil }
+        }
+        var seen = Set<String>()
+        return terms.filter { seen.insert($0).inserted }
+    }
+
+    static let memoryTables = [
+        "CREATE TABLE IF NOT EXISTS device_sources(id INTEGER PRIMARY KEY AUTOINCREMENT,scope TEXT,name TEXT,kind TEXT,size INTEGER,hash TEXT,UNIQUE(scope,kind,hash))",
+        "CREATE TABLE IF NOT EXISTS device_parts(id INTEGER PRIMARY KEY,source INTEGER,part INTEGER,UNIQUE(source,part))",
+        "CREATE VIRTUAL TABLE IF NOT EXISTS device_text USING fts4(body,tokenize=unicode61)",
+        "CREATE VIRTUAL TABLE IF NOT EXISTS device_terms USING fts4(terms,tokenize=unicode61)",
+        """
+        CREATE TRIGGER IF NOT EXISTS drop_device_terms BEFORE DELETE ON device_parts BEGIN
+          DELETE FROM device_terms WHERE docid=OLD.id;
+        END
+        """,
+        """
+        CREATE TRIGGER IF NOT EXISTS drop_device_parts BEFORE DELETE ON device_sources BEGIN
+          DELETE FROM device_text WHERE docid IN (SELECT id FROM device_parts WHERE source=OLD.id);
+          DELETE FROM device_parts WHERE source=OLD.id;
+        END
+        """
+    ]
+
+    public func deviceUsage() throws -> Int {
+        try statement("SELECT coalesce(sum(size),0) FROM device_sources") {
+            guard try step($0) else { throw DeviceMemoryError.storage }
+            return Int(sqlite3_column_int64($0,0))
+        }
+    }
+
+    public func deviceSources(_ scope: String, limit: Int = 20) throws -> [DeviceSourceInfo] {
+        try statement("SELECT id,name,kind,size FROM device_sources WHERE scope=? ORDER BY id DESC LIMIT ?") { q in
+            try bind(scope,to:q,at:1)
+            sqlite3_bind_int64(q,2,Int64(limit))
+            var rows = [DeviceSourceInfo]()
+            while try step(q) {
+                rows.append(DeviceSourceInfo(id:sqlite3_column_int64(q,0), name:text(q,1) ?? "",
+                    kind:text(q,2) ?? "", scope:scope, bytes:Int(sqlite3_column_int64(q,3))))
+            }
+            return rows
+        }
+    }
+
+    public func saveDeviceSource(_ input: DeviceSource, scope: String) throws {
+        guard input.format == "startupbot-memory-v1", input.scope == scope,
+              ["twin","personal","ken"].contains(scope), ["skill","document","text"].contains(input.kind),
+              !input.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, input.name.utf16.count <= 180, input.name.rangeOfCharacter(from: CharacterSet(charactersIn:"/\\").union(.controlCharacters)) == nil,
+              !input.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, !input.text.unicodeScalars.contains(where: {
+                  $0.properties.generalCategory == .control && ![9,10,12,13].contains($0.value)
+              }),
+              input.text.utf8.count <= Self.maxSource else { throw DeviceMemoryError.invalid }
+        if scope == "twin", try profile().paused { throw DeviceMemoryError.invalid }
+        if PhoneTwinSensitive.blocks(input.name) || PhoneTwinSensitive.blocks(input.text) { throw PhoneTwinContentError.sensitive }
+        let hash = Data(SHA256.hash(data:Data(input.text.utf8))).base64EncodedString()
+        guard sqlite3_exec(db,"BEGIN IMMEDIATE",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+        do {
+            guard try deviceUsage()+input.text.utf8.count <= Self.localAllowance else { throw DeviceMemoryError.full }
+            try statement("INSERT OR IGNORE INTO device_sources(scope,name,kind,size,hash) VALUES(?,?,?,?,?)") { q in
+                try bind(scope,to:q,at:1)
+                try bind(input.name,to:q,at:2)
+                try bind(input.kind,to:q,at:3)
+                sqlite3_bind_int64(q,4,Int64(input.text.utf8.count))
+                try bind(hash,to:q,at:5)
+                _ = try step(q)
+                if sqlite3_changes(db) == 0 { throw DeviceMemoryError.duplicate }
+            }
+            let source = sqlite3_last_insert_rowid(db)
+            var part: Int64 = 0
+            var chunk = ""
+            func append() throws {
+                try statement("INSERT INTO device_parts(source,part) VALUES(?,?)") { q in
+                    sqlite3_bind_int64(q,1,source)
+                    sqlite3_bind_int64(q,2,part)
+                    _ = try step(q)
+                }
+                let row = sqlite3_last_insert_rowid(db)
+                try statement("INSERT INTO device_text(docid,body) VALUES(?,?)") { q in
+                    sqlite3_bind_int64(q,1,row)
+                    try bind(chunk,to:q,at:2)
+                    _ = try step(q)
+                }
+                if chunk.utf8.contains(where: { $0 >= 128 }) {
+                    try statement("INSERT INTO device_terms(docid,terms) VALUES(?,?)") { q in
+                        sqlite3_bind_int64(q,1,row)
+                        try bind(Self.lookupTerms(chunk).joined(separator:" "),to:q,at:2)
+                        _ = try step(q)
+                    }
+                }
+                part += 1
+                chunk = ""
+            }
+            for scalar in input.text.unicodeScalars {
+                if chunk.utf8.count+scalar.utf8.count>1200 { try append() }
+                chunk.unicodeScalars.append(scalar)
+                if scalar.properties.isWhitespace && chunk.utf8.count>960 { try append() }
+            }
+            if !chunk.isEmpty { try append() }
+            guard sqlite3_exec(db,"COMMIT",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+        } catch { sqlite3_exec(db,"ROLLBACK",nil,nil,nil); throw error }
+    }
+
+    public func deviceSource(_ item: DeviceSourceInfo) throws -> DeviceSource {
+        try statement("SELECT t.body FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? ORDER BY p.part") { q in
+            sqlite3_bind_int64(q,1,item.id)
+            var body = ""
+            while try step(q) { body += text(q,0) ?? "" }
+            guard !body.isEmpty, body.utf8.count==item.bytes else { throw DeviceMemoryError.invalid }
+            return DeviceSource(scope:item.scope,name:item.name,kind:item.kind,text:body)
+        }
+    }
+
+    public func forgetDeviceSource(_ item: DeviceSourceInfo) throws {
+        try statement("DELETE FROM device_sources WHERE id=? AND scope=?") { q in
+            sqlite3_bind_int64(q,1,item.id)
+            try bind(item.scope,to:q,at:2)
+            _ = try step(q)
+        }
+    }
+
+    public func references(for question: String, scope: String, drafting: Bool = false) throws -> [DeviceSource] {
+        if scope == "twin", try profile().paused { return [] }
+        let words = question.prefix(2048).split { !$0.isLetter && !$0.isNumber }.filter { $0.count>1 }
+            .sorted { $0.count>$1.count }.prefix(12).map { "\""+String($0.prefix(48))+"\"" }
+        let query = "SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
+        var found = [DeviceSource]()
+        func collect(_ condition: String, _ match: String? = nil) throws {
+            try statement(query+condition) { q in
+                try bind(scope,to:q,at:1)
+                try bind(scope=="ken" ? "personal" : scope,to:q,at:2)
+                if let match { try bind(match,to:q,at:3) }
+                while found.count<4, try step(q) {
+                    let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:text(q,3) ?? "")
+                    if !found.contains(row) && !PhoneTwinSensitive.blocks(row.text) { found.append(row) }
+                }
+            }
+        }
+        let guidance = scope != "twin" || drafting
+        if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
+        if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",words.joined(separator:" AND ")) }
+        for word in words where found.count < 4 {
+            try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 4",word)
+        }
+        if found.count < 4 {
+            for term in Self.lookupTerms(String(question.prefix(2048))).sorted(by: { $0.count > $1.count }).prefix(12) {
+                if found.count >= 4 { break }
+                try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 4","\""+term+"\"")
+            }
+        }
+        if guidance { try collect("p.part=0 AND s.kind IN ('skill','text') ORDER BY s.id DESC LIMIT 4") }
+        return found
+    }
+}
+
+// Keep desktop commands out of local lookup and the message body, before server routing.
+extension DeviceSource {
+    public static func allowsChatMemory(_ prompt: String) -> Bool {
+        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+        func strip(_ prefix: String, from value: String) -> String {
+            value.replacingOccurrences(of: prefix, with: "", options: [.regularExpression, .caseInsensitive])
+        }
+        let polite = #"^(?:(?:hãy|vui lòng|làm ơn|nhờ(?: bạn)?|giúp tôi|please|can you|could you)\s+)+"#
+        let startApp = #"^(?:mở|chạy|khởi động|open|launch|start|run)\s+(?:(?:phần mềm|ứng dụng|ứng dụng kế toán|microsoft|the)\s+)*(?:misa|excel|quickbooks|word|powerpoint|outlook|finder|file explorer|notepad|photoshop|autocad|visual studio code)(?=$|[\s.,!?:])"#
+        let explicitApp = #"^(?:mở|chạy|khởi động|open|start|launch|run)\s+(?:(?:the|desktop)\s+)?(?:ứng dụng|phần mềm|app(?:lication)?|program)\s+\S"#
+        let localFile = #"(?:^|\s)(?:[a-z]:[\\/]|~?\/(?:Users|home|Documents|Downloads|Desktop)\/)|(?:tệp|tập tin|thư mục|file|folder) .+\.(?:xlsx?|docx?|pptx?|pdf|csv)(?=$|[\s?!,])"#
+        let localAction = #"^(?:mở|chạy|cập nhật|chỉnh sửa|sửa|lưu|đối chiếu|nhập|xuất|ghi|xóa|kiểm tra|open|run|edit|update|save|reconcile|enter|import|export|delete|check)\s"#
+        let localTarget = #"(?:\b(?:misa|quickbooks)\b|(?:trên|trong|vào|từ) (?:phần mềm )?(?:misa|excel)|(?:in|into|from|using) (?:microsoft )?excel\b|(?:trên|từ) (?:máy tính|desktop|ổ đĩa)\b|(?:on|from) (?:my|the) (?:computer|desktop|local drive)\b)"#
+        let desktopControl = #"^(?:take (?:a )?screenshot of (?:my|the) (?:computer|desktop|laptop|mac|pc)\b|(?:click|type|scroll) .{0,100} (?:on my screen|in my browser)\b|chụp (?:ảnh )?màn hình (?:máy tính|laptop)|(?:run|execute) .{0,100} in (?:my )?(?:terminal|powershell)\b)"#
+        let launchTool = #"^(?:mở|chạy|khởi động|open|launch|start|run)\s+(?:google chrome|firefox|safari|terminal|powershell)(?=$|[\s.,!?:])"#
+        let fileOperation = #"^(?:find|move|rename|copy|print|install|uninstall|tìm|di chuyển|đổi tên|sao chép|in|cài đặt|gỡ cài đặt)\s"#
+        let machine = #"(?:(?:on|from|in|to) (?:my|the) (?:computer|desktop|laptop|pc|mac|local drive|downloads folder|documents folder|cloud pc|cloud desktop)\b|(?:trên|từ|trong|vào) (?:laptop|thư mục downloads|máy ảo|máy tính))"#
+        let web = #"(?:^(?:tìm|tìm kiếm|tra cứu|search|search the web|web search|look it up|browse the web)[\s.!?]*$)|(?:^(?:(?:hãy|thử|giúp tôi|bạn)\s+)*(?:tìm(?: kiếm)?|tra(?: cứu)?|kiểm tra)\s+(?:(?:giúp (?:tôi|mình)|thông tin)\s+)?(?:trên\s+)?(?:mạng|web|internet|google)(?:[\s,:.!?]|$))|(?:^(?:please\s+)?(?:search (?:the )?(?:web|internet|online)|web search|look (?:this |it )?up online|browse the web)(?:[\s,:.!?]|$))"#
+        if text.hasPrefix("/") || text.range(of: web, options: [.regularExpression, .caseInsensitive]) != nil { return false }
+        let request = strip(polite, from: text)
+        let task = strip(polite, from: strip(#"^would you\s+"#, from: request))
+        func matches(_ pattern: String) -> Bool {
+            task.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        if request.range(of: #"^run (?:a )?word count\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        if matches(startApp) || matches(explicitApp) || matches(desktopControl) || matches(launchTool) { return false }
+        if matches(localAction) && matches(localTarget) { return false }
+        return !((matches(localAction) || matches(fileOperation)) && (matches(machine) || matches(localFile)))
+    }
+}

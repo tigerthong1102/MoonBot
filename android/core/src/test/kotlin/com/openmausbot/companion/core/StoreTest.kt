@@ -652,6 +652,22 @@ class StreamingTest {
     }
 
     @Test
+    fun staleCompletionPreservesTheNextTurnAndResetClearsIt() {
+        val start = Frame.Runtime(RuntimeEvent("turn.started", "t1", turnId = "B"))
+        val state = CompanionState().apply(Frame.Runtime(RuntimeEvent("turn.started", "t1", turnId = "A")))
+            .apply(delta("A text")).apply(delta("A reasoning", kind = "reasoning_text"))
+            .apply(start).apply(delta("B text")).apply(start)
+            .apply(Frame.Runtime(RuntimeEvent("turn.completed", "t1", turnId = "A")))
+        assertNull(state.reasoning["t1"])
+        assertEquals("B", state.liveTurns["t1"])
+        assertEquals("B text", state.streaming["t1"])
+        assertNull(state.resetCursor("new:0").liveTurns["t1"])
+        val plan = CompanionJson.decodeFromString<Fleet>("""{"bots":[],"groups":[],"planOnly":true}""")
+        assertEquals(true, state.hydrate(plan).planOnly)
+        assertEquals(false, state.hydrate(Fleet(emptyList(), emptyList())).planOnly)
+    }
+
+    @Test
     fun turnEndingClearsEvenWithoutSettledMessage() {
         listOf("turn.completed", "turn.failed", "turn.aborted").forEach { ending ->
             val state = CompanionState().apply(delta("half a sentence")).apply(

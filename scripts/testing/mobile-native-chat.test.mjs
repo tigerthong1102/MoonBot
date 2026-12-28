@@ -228,6 +228,71 @@ it("continues a web OpenRouter conversation natively only after its owner select
   expect((await (await post("/history",{thread})).json()).turns.map(t=>t.prompt)).toEqual(["Translate a greeting",send.text]);
 });
 
+it("generates an explicitly approved mobile Twin draft with no saved conversation or duplicate charge",async()=>{
+  fixture.settings.mobileAccountChat=true;
+  const email="alice@example.test";
+  await fixture.call("/code",null,{email});
+  const {token,connectionId}=await (await fixture.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  fixture.grant("alice");
+  const source={name:"SKILL.md",text:"Use OrchidExample salutations",kind:"skill",scope:"twin"};
+  const input={question:"How should I say hello?",connection:connectionId,id:randomUUID(),localMemory:[source],consent:"one-managed-twin-draft"};
+  const preview=change=>request(token,"/api/device-twin/preview",{...input,...change});
+  expect((await preview({consent:""})).status).toBe(400);
+  expect((await preview({connection:"other"})).status).toBe(409);
+  expect((await preview({localMemory:[{...source,scope:"personal"}]})).status).toBe(400);
+  expect(fixture.generations).toHaveLength(0);
+  const reply=await preview({});
+  expect(reply.status).toBe(200);
+  expect(await reply.json()).toEqual({draft:"Xin chào"});
+  expect((await preview({})).status).toBe(409);
+  expect(fixture.generations).toHaveLength(1);
+  expect(fixture.generations[0].messages.at(-1).content).toContain("OrchidExample");
+  expect(fixture.generations[0].tools).toBeUndefined();
+  const history=await (await request(token,"/api/bots")).text();
+  expect(history).not.toContain("OrchidExample");
+  expect(history).not.toContain(input.question);
+  expect(history).not.toContain("Xin chào");
+});
+
+it("rejects a completed Twin draft when the owner signed out during generation", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const email = "alice@example.test";
+  await fixture.call("/code",null,{email});
+  const {token,connectionId} = await (await fixture.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  fixture.grant("alice");
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  fixture.behavior.onProviderStream = () => started.resolve();
+  fixture.behavior.chatGate = resume.promise;
+  const pending = request(token,"/api/device-twin/preview",{
+    id:randomUUID(), connection:connectionId, consent:"one-managed-twin-draft", question:"Say hello",
+    localMemory:[{scope:"twin",kind:"skill",name:"SKILL.md",text:"Greet the reader by name"}],
+  });
+  try {
+    await Promise.race([started.promise, pending.then(response=>{throw Error("Draft ended early: "+response.status);})]);
+    expect((await request(token,"/api/auth/logout",{})).status).toBe(200);
+  } finally {
+    resume.resolve();
+  }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({error:"Sign in to continue."});
+});
+
+it("sends local Ken references to the model on this phone without attaching them to history",async()=>{
+  const token=await signIn("alice");
+  fixture.grant("alice");
+  const [bot]=(await (await request(token,"/api/bots")).json()).bots;
+  expect(bot.chiefOfStaff).toBe(true);
+  const send=scope=>request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"Hello",
+    localMemory:[{scope,name:"SKILL.md",text:"LocalOrchidMarker",kind:"skill"}]});
+  expect((await send("ken")).status).toBe(200);
+  expect(fixture.generations[0].messages.at(-1).content).toContain("LocalOrchidMarker");
+  expect((await send("twin")).status).toBe(200);
+  expect(JSON.stringify(fixture.generations[1])).not.toContain("LocalOrchidMarker");
+  expect(await (await request(token,"/api/bots")).text()).not.toContain("LocalOrchidMarker");
+});
+
 it("hydrates the original companion roster, sends without a paired computer, and restores the reply on another phone", async () => {
   const token = await signIn("alice");
   fixture.grant("alice");

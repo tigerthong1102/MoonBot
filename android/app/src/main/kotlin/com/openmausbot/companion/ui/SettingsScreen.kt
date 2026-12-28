@@ -189,7 +189,7 @@ fun SettingsScreen(
         val epoch by session.clientEpoch.collectAsState()
         val restoreState by session.restoreState.collectAsState()
         val twinScope = remember(connection, status, epoch, restoreState) { session.phoneTwinScope }
-        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope }) { showingLocalTwin = false }
+        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope },session) { showingLocalTwin = false }
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
@@ -217,11 +217,11 @@ fun SettingsScreen(
         return
     }
 
-    var editingAddress by remember { mutableStateOf(false) }
-    var addressText by remember { mutableStateOf("") }
-    var addressError by remember { mutableStateOf<String?>(null) }
-    var showingFullAddress by remember { mutableStateOf(false) }
-    var addressCopied by remember { mutableStateOf(false) }
+    var editingAddress by remember(connection?.id) { mutableStateOf(false) }
+    var addressText by remember(connection?.id) { mutableStateOf("") }
+    var addressError by remember(connection?.id) { mutableStateOf<String?>(null) }
+    var showingFullAddress by remember(connection?.id) { mutableStateOf(false) }
+    var addressCopied by remember(connection?.id) { mutableStateOf(false) }
     var reconnecting by remember { mutableStateOf(false) }
     var confirmingUnpair by remember(connection?.id) { mutableStateOf<(() -> Unit)?>(null) }
     var pendingComputerRemoval by remember { mutableStateOf<Pair<Connection, () -> Unit>?>(null) }
@@ -270,7 +270,7 @@ fun SettingsScreen(
             }
 
             SettingsSection(stringResource(R.string.ui_computer)) {
-                val bound = connection
+                val bound = connection?.takeUnless { it.isMobileAccount }
                 if (bound != null) {
                     val address = SettingsPolicy.addressText(bound)
                     SettingsRow(stringResource(R.string.ui_name), bound.name)
@@ -307,10 +307,10 @@ fun SettingsScreen(
                 }
             }
 
-            val otherComputers = connections.filter { it.id != connection?.id }
-            if (otherComputers.isNotEmpty()) {
-                SettingsSection(stringResource(R.string.ui_other_computers)) {
-                    otherComputers.forEach { computer ->
+            val alternatives = connections.filter { it.id != connection?.id }
+            alternatives.groupBy { it.isMobileAccount }.forEach { (account, entries) ->
+                SettingsSection(stringResource(if (account) R.string.usage_account else R.string.ui_other_computers)) {
+                    entries.forEach { computer ->
                         SettingsButton(stringResource(R.string.ui_use, computer.name)) {
                             haptics.play(TactileAction.SWITCH_COMPUTER)
                             session.switchComputer(computer.id)
@@ -319,7 +319,7 @@ fun SettingsScreen(
                             pendingComputerRemoval = computer to session.prepareRemoval(computer.id, signOut = false)
                         }
                     }
-                    Footnote(stringResource(R.string.ui_each_computer_is_paired_separately_only_the_selected_computer_is))
+                    if (!account) Footnote(stringResource(R.string.ui_each_computer_is_paired_separately_only_the_selected_computer_is))
                 }
             }
 
@@ -380,7 +380,7 @@ fun SettingsScreen(
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
-                SettingsButton(stringResource(R.string.phone_twin_title)) { showingLocalTwin = true }
+                SettingsButton(stringResource(R.string.phone_twin_title)+" · "+stringResource(R.string.workspace_resource_memory)) { showingLocalTwin = true }
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()
@@ -482,7 +482,7 @@ fun SettingsScreen(
         }
     }
 
-    if (editingAddress) {
+    if (editingAddress && !mobileAccount && connection != null) {
         AlertDialog(
             onDismissRequest = { editingAddress = false },
             title = { Text(stringResource(R.string.ui_edit_address)) },

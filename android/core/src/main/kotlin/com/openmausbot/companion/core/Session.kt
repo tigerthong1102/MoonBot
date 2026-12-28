@@ -65,6 +65,7 @@ class Session(
     },
     val mobileSharing: MobileChatSharing = MobileChatSharing(),
     private val afterAttachmentDownload: suspend () -> Unit = {},
+    private val deviceReferences: suspend (PhoneTwinOwner, Boolean, String) -> List<DeviceSource> = { _,_,_ -> emptyList() },
 ) {
     sealed interface Status {
         data object Unpaired : Status
@@ -976,6 +977,20 @@ class Session(
             write(id, title, time, timeZone, updating)
     }
 
+    suspend fun deviceTwinDraft(scope: PhoneTwinScope, id: String, question: String, sources: List<DeviceSource>,
+                                stillApproved: () -> Boolean): String {
+        val active = client ?: throw kotlinx.coroutines.CancellationException()
+        fun checkAccess() {
+            if (client !== active || phoneTwinScope != scope || _status.value != Status.Live ||
+                !mobileSharing.permits(active.connection) || !stillApproved()) throw kotlinx.coroutines.CancellationException()
+        }
+        checkAccess()
+        val result = active.deviceTwinDraft(id,question,sources) { checkAccess() }
+        currentCoroutineContext().ensureActive()
+        checkAccess()
+        return result
+    }
+
     suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true, request = operation)
@@ -1337,6 +1352,29 @@ class Session(
         return { _connection.value?.id == connectionId && origin === mobileClient(connectionId) }
     }
 
+    suspend fun accountAppearance(connectionId: String, epoch: Long,
+                                  snapshot: CompanionClient.AccountAppearance? = null,
+                                  field: String = "", value: String = ""): CompanionClient.AccountAppearance {
+        val origin = checkNotNull(mobileClient(connectionId))
+        fun checkCurrent() {
+            check(origin === mobileClient(connectionId) && _clientEpoch.value == epoch && _status.value == Status.Live)
+        }
+        checkCurrent()
+        val result = try {
+            origin.accountAppearance(snapshot, field, value)
+        } catch (error: APIError) {
+            currentCoroutineContext().ensureActive()
+            if (error.isUnauthorized) gate.withLock {
+                if (origin === mobileClient(connectionId) && _clientEpoch.value == epoch)
+                    markUnauthorized(activeStreamAttempt)
+            }
+            throw error
+        }
+        checkCurrent()
+        check(snapshot == null || snapshot.owner == result.owner)
+        return result
+    }
+
     private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {
         it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     }
@@ -1678,7 +1716,7 @@ class Session(
             if (client !== activeClient) throw CancellationException("The originating computer changed")
             val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
             _state.update { current ->
-                if (cursor == null && current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) return@update current
+                if (cursor == null && current.planOnly == fleet.planOnly && current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) return@update current
                 val snapshot = current.hydrate(fleet, waiting)
                 val next = if (mobile) snapshot.retainAccountPages(current) else snapshot
                 if (cursor != null) next.resetCursor(cursor, replayMobileText = mobile)
@@ -1820,48 +1858,37 @@ class Session(
         return if (winner == null) routes else listOf(winner) + routes.filterNot { it.url == winner.url }
     }
 
-    fun updateAddress(text: String): Boolean {
-        val parsed = Connection.parse(text) ?: return false
-        val current = _connection.value ?: return false
+    private fun addressChange(text: String): Pair<Connection, CompanionEndpoint>? {
+        val current = _connection.value ?: return null
+        val parsed = Connection.parse(text) ?: return null
         val endpoint = parsed.activeEndpoint
             ?: CompanionEndpoint.direct(parsed.host, parsed.port, priority = 0)
-            ?: return false
-        val updated = current.resettingRoutePolicy(endpoint)
-        scope.launch {
-            gate.withLock {
-                synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
-                persistActiveConnectionLocked(updated)
-                rotation = CandidateRotation(liveRoutes(updated, endpoint))
-                val activeToken = token
-                if (activeToken != null) {
-                    client = clientFactory(updated, activeToken)
-                }
-                restartStreamLocked()
-            }
-        }
+            ?: return null
+        if (current.isMobileAccount && (current.baseUrl == null || current.baseUrl != endpoint.baseUrl)) return null
+        return current to endpoint
+    }
+
+    private suspend fun applyAddressChange(change: Pair<Connection, CompanionEndpoint>): Boolean = gate.withLock {
+        val (current, endpoint) = change
+        if (_connection.value !== current) return@withLock false
+        val updated = if (current.isMobileAccount) current else current.resettingRoutePolicy(endpoint)
+        synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
+        persistActiveConnectionLocked(updated)
+        rotation = CandidateRotation(liveRoutes(updated, if (current.isMobileAccount) current.activeEndpoint else endpoint))
+        token?.let { client = clientFactory(updated, it) }
+        restartStreamLocked()
+        true
+    }
+
+    fun updateAddress(text: String): Boolean {
+        val change = addressChange(text) ?: return false
+        scope.launch { applyAddressChange(change) }
         return true
     }
 
     suspend fun updateAddressAndAwait(text: String): Boolean {
-        val parsed = Connection.parse(text) ?: return false
-        val current = _connection.value ?: return false
-        val endpoint = parsed.activeEndpoint
-            ?: CompanionEndpoint.direct(parsed.host, parsed.port, priority = 0)
-            ?: return false
-        val updated = current.resettingRoutePolicy(endpoint)
-        gate.withLock {
-            synchronized(pairedReadLock) { invalidatePairedReadLocked(endAttempt = true) }
-            persistActiveConnectionLocked(updated)
-            rotation = CandidateRotation(liveRoutes(updated, endpoint))
-            val activeToken = token
-            if (activeToken != null) {
-                client = clientFactory(updated, activeToken)
-            }
-            restartStreamLocked()
-        }
-        return true
+        return applyAddressChange(addressChange(text) ?: return false)
     }
-
 
     suspend fun send(text: String, to: Chat): Boolean = send(text, emptyList(), to)
 
@@ -2003,7 +2030,27 @@ class Session(
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val hintRevision = questionConsent?.profile?.revision
-            val receipt = activeClient.send(message, destination, sendId, confirm)
+            val memoryScope=phoneTwinScope
+            val references=if (memoryScope!=null && activeClient.connection.isMobileAccount && to is Chat.BotChat && attachments.isEmpty() &&
+                ChatMemory.allowed(message)) {
+                deviceReferences(memoryScope.owner,to.bot.chiefOfStaff==true,message)
+            } else emptyList()
+            currentCoroutineContext().ensureActive()
+            if (memoryScope!=phoneTwinScope || activeClient!==client || !mobileSharing.permits(activeClient.connection)) return false
+            val verifyReferences: (suspend () -> Unit)? = if (references.isEmpty() || memoryScope == null || to !is Chat.BotChat) confirm else {
+                {
+                    if (memoryScope != phoneTwinScope || activeClient !== client || !mobileSharing.permits(activeClient.connection) ||
+                        deviceReferences(memoryScope.owner, to.bot.chiefOfStaff == true, message) != references) {
+                        throw CancellationException("Local sources changed")
+                    }
+                    currentCoroutineContext().ensureActive()
+                    confirm?.invoke()
+                    if (memoryScope != phoneTwinScope || activeClient !== client || !mobileSharing.permits(activeClient.connection)) {
+                        throw CancellationException("Sharing permission changed")
+                    }
+                }
+            }
+            val receipt = activeClient.send(message, destination, sendId, verifyReferences, references)
             currentCoroutineContext().ensureActive()
             if (home != null) {
                 val reportedThread = when (receipt) {
@@ -2378,13 +2425,27 @@ class Session(
         _state.update { state -> bots.fold(state) { current, bot -> current.apply(Frame.Bot(bot)) } }
     }) { it.assignSection(name, botIds) }
 
-    suspend fun interrupt(bot: Bot) {
-        val turn = bot.tasks?.firstOrNull { it.threadId == bot.threadId }?.mobileTurnId
+    suspend fun steerQueued(queueId: String, bot: Bot, epoch: Long, queuedNotice: String) {
+        if (epoch != clientEpoch.value || connection.value?.isMobileAccount != false ||
+            state.value.pendingQueued[bot.threadId].orEmpty().none { it.queueId == queueId }) return
+        perform {
+            if (!it.steerQueued(queueId, bot.id, bot.threadId) && epoch == clientEpoch.value) {
+                actionError = queuedNotice
+            }
+        }
+    }
+
+    suspend fun interrupt(bot: Bot, observedTurn: String? = null) {
+        val turn = bot.tasks?.firstOrNull { it.threadId == bot.threadId }?.mobileTurnId ?: observedTurn
+        if (turn == null && (state.value.liveTurns.containsKey(bot.threadId) || !state.value.pendingQueued[bot.threadId].isNullOrEmpty())) return
         perform { it.interrupt(bot.id, bot.threadId, turn) }
     }
 
     suspend fun cloudDesktop(forBot: Bot): URI {
         val activeClient = client ?: throw APIError.Transport("This computer is offline.")
+        if (!activeClient.connection.canAdministerComputer || activeClient.connection.id != connection.value?.id) {
+            throw APIError.BadUrl
+        }
         return try {
             val result = activeClient.cloudDesktop(forBot.id).url
             acceptCurrent(activeClient) { result }
@@ -3246,7 +3307,7 @@ class Session(
             card.botId == botId && (!startingWrite || card.canAdvanceRevision)
     }
 
-    suspend fun saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope): DraftBlockSaveReceipt? {
+    suspend fun saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope, baseEditedAt: Double? = null): DraftBlockSaveReceipt? {
         val id = scope.connectionId ?: return null
         val stream = scope.streamEpoch ?: return null
         if (!DraftBlockCardData.accepts(text) || !permitsDraftEdit(threadId, messageId, botId)) return null
@@ -3254,7 +3315,7 @@ class Session(
         val receipt = pairedInventoryRead(id, scope.epoch, stream, {
             it?.isMobileAccount == false && permitsDraftEdit(threadId, messageId, botId, startingWrite = false)
         }) { origin, confirm ->
-            origin.saveDraftBlock(threadId, messageId, text) {
+            origin.saveDraftBlock(threadId, messageId, text, baseEditedAt) {
                 confirm()
                 if (!permitsDraftEdit(threadId, messageId, botId)) throw CancellationException("Draft changed")
             }

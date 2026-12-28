@@ -10,7 +10,17 @@ Apply migration 0022 before upgrading an existing issuer. Proofs only authorize 
 
 Set `STARTUPBOT_PACKAGE_ACCOUNT_ORIGIN` for desktop builds to the exact HTTPS issuer configured as `STARTUPBOT_PILOT_ACCOUNT_ORIGIN` on the standalone gateway. For local desktop development use `STARTUPBOT_PILOT_ACCOUNT_ORIGIN`. The mobile client connects to its gateway, which uses that issuer. Keep the public build variable unset until the issuer accepts customers. Do not use the mobile chat URL or the Inbox URL as an issuer.
 
+When a desktop package specifies the pinned StartupBot mobile gateway but omits the account issuer, packaging uses the same pinned issuer as native sign-in. The gateway cannot supply a replacement login hostname. Custom gateways still require explicit issuer configuration for shared sign-in. The packaging check verifies the account, chat and legacy Inbox origins in the finished application.
+
 Shared sign-in uses a separate cookie partition per issuer. Desktop sign-out ends that session only. It does not transfer chat history, connect a computer, grant an AI plan or opt in to marketing. A legacy Inbox build uses `STARTUPBOT_INBOX_ORIGIN` separately. Setting both package origins fails the build to avoid ambiguous account ownership. No existing Inbox identity is migrated by email.
+
+## Account appearance rollout
+
+Apply `0034_account_appearance.sql` once on the standalone issuer database
+before enabling synced Home and Ken presets. Check the live migration history
+first. Numbers 0032 and 0033 belong to the referral rollout. Preserve both
+referral tables and existing session data. An application rollback can leave
+the new, additive table in place.
 
 ## Account security rollout
 
@@ -52,12 +62,25 @@ enabled. The app asks separately about AI use. No plan, credit or computer
 access is issued at signup.
 
 The companion starts a ten-minute grant through its configured gateway.
-The pinned issuer hosts an isolated Turnstile check at `GET /account/mobile-check`.
-Configure the public `TURNSTILE_SITE_KEY` for the issuer hostname and store
-`TURNSTILE_SECRET` as a Worker secret. Keep both bindings for native clients.
+The issuer serves a credential-free background check at `GET /account/mobile-check`
+for desktop, Android and iOS and at `GET /account/web-check` for the web app.
+Use the [Invisible widget mode](https://developers.cloudflare.com/turnstile/concepts/widget/)
+on the issuer hostname. Before enabling it, include the
+[Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/)
+in the published privacy policy. Set `TURNSTILE_SITE_KEY` for the issuer hostname
+and store the matching `TURNSTILE_SECRET` as a Worker secret.
+
+Switch the widget on the issuer before shipping the new clients. The appearance
+option alone cannot switch a Managed widget to Invisible. Test the issuer and
+each client with both email and password before rollout. An interactive request,
+unavailable service or script error must end the attempt without sending login data.
+A caller may retry explicitly with a new proof. Keep server-side Siteverify,
+hostname and action checks, rate limits, device approval and MFA active.
+If a platform cannot get a proof, hold rollout and restore the previous compatible
+client and issuer together. Never authorize an unverified request.
 Missing or partial configuration blocks native code requests and password
 sign-in with HTTP 503. Confirmation of an issued code needs no second widget.
-It never receives credentials through WebKit. The app posts the human check
+It never receives credentials through WebKit. The app posts the background proof
 and device proof directly to the issuer at /api/auth/mobile/send-code or
 /api/auth/mobile/password. The first route sends an eight-digit code bound
 to the grant, account email and security revision. The app submits that proof

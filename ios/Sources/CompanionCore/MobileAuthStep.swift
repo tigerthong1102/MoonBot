@@ -19,14 +19,14 @@ public enum MobileAuthFailure: String, Sendable {
 }
 
 enum MobileAuthStep {
-    case requestCode, verifyCode
+    case startDevice, requestCode, verifyCode
 
     func error(status: Int, body: Data = Data()) -> MobileAuthError {
         let reason: MobileAuthFailure
         switch (self, status) {
         case (_, 429):
             reason = .rateLimited
-        case (_, 500...599):
+        case (.startDevice, _), (_, 500...599):
             reason = .unavailable
         case (.verifyCode, 401):
             reason = .unverifiedCode

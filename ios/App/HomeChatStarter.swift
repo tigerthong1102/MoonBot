@@ -129,6 +129,21 @@ extension Session {
     }
 }
 
+struct PlanChatLink: View {
+    let connectionID: String
+
+    var body: some View {
+        NavigationLink {
+            AccountUsageView(connectionID: connectionID)
+        } label: {
+            Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                .frame(minHeight: CompanionSpacing.tapTarget)
+        }
+        .accessibilityHint(Text("Balance and usage", tableName: "StartupBotMobile"))
+        .accessibilityIdentifier("plan-chat-link")
+    }
+}
+
 struct HomeChatStarter: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
@@ -151,6 +166,16 @@ struct HomeChatStarter: View {
     private var canLaunch: Bool { canReview && !requiresReview }
 
     var body: some View {
+        if session.isMobileAccount, session.state.planOnly, let id = session.connection?.id {
+            PlanChatLink(connectionID: id)
+                .buttonStyle(.borderedProminent)
+                .padding(.bottom, CompanionSpacing.small)
+        } else {
+            composer
+        }
+    }
+
+    private var composer: some View {
         VStack(alignment: .leading, spacing: CompanionSpacing.small) {
             if session.homeChief == nil {
                 HStack {

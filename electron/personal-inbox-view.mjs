@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import {stationMemory} from "./business-api/station-memory.mjs";
 import {businessCounter} from "./business-api/counter.mjs";
 import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
+import { humanCheck } from "./account-human-check.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
 import { registerPrivateTwin } from "./inbox-private-twin.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
@@ -671,6 +673,12 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       return updates(enabled);
     });
     handle("personal-account:open", () => open(true));
+    handle("personal-account:local-owner", async () => {
+      if (shared) return shared.localOwner();
+      const base = origin();
+      const email = await personalAccountEmail(base);
+      return email ? createHash("sha256").update(JSON.stringify([base,email])).digest("hex") : "device";
+    });
     handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
     handle("personal-account:friend-code", (_event, sender, locale) => shared ? shared.friendCode(sender, locale) : null);
     handle("personal-account:invite-friend", (_event, sender, email, lang) => shared ? shared.inviteFriend(sender, email, lang) : 401);
@@ -699,6 +707,15 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       return "ok";
     }
     if (shared) {
+      if (shared.direct) handle("personal-account:direct", async (event, input) => {
+        const win = window();
+        const result = await shared.direct(input, {
+          language: locale(),
+          check: signal => humanCheck(win, signal, translate("native.accountChat.sign")),
+        });
+        if (result === "ok" && !event.sender.isDestroyed()) event.sender.send("personal-account:changed");
+        return result;
+      });
       handle("personal-account:browser", (_event, code) => shell.openExternal(shared.browserURL(code)));
       handle("personal-account:device", async (event, email, code) => {
         const result = await shared.device(email, code);
@@ -735,5 +752,5 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       void page.executeJavaScript('window.dispatchEvent(new CustomEvent("inbox-language", { detail: ' + tag + ' }))').catch(() => {});
     }
   }
-  return { sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
+  return { directAccountEnabled: !!shared?.direct, sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
 }

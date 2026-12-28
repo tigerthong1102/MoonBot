@@ -96,6 +96,7 @@ class ClientTest {
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/draft-block", request.path)
+        assertEquals("\"draft-0\"", request.getHeader("If-Match"))
         val body = CompanionJson.decodeFromString<Map<String, String>>(request.body.readUtf8())
         assertEquals(mapOf("threadId" to "t1", "messageId" to "m1", "text" to "Bản nháp mới\nسلام"), body)
     }
@@ -103,7 +104,8 @@ class ClientTest {
     @Test
     fun draftBlockAuthoritativeReceiptAndRevokedSession() = runBlocking {
         server.enqueue(json("""{"ok":true,"draftBlock":{"botId":"b1","text":"Server redacted","editedAt":45}}"""))
-        val receipt = client.saveDraftBlock("t", "m", "Original")
+        val receipt = client.saveDraftBlock("t", "m", "Original", 43.0)
+        assertEquals("\"draft-43\"", server.takeRequest().getHeader("If-Match"))
         assertEquals("Server redacted", receipt.draftBlock?.text)
         server.enqueue(json("""{"error":"Unauthorized"}""", 401))
         val failure = runCatching { client.saveDraftBlock("t", "m", "Original") }.exceptionOrNull()
@@ -201,7 +203,9 @@ class ClientTest {
         assertEquals("Desktop revision", edit.text)
         edit = edit.copy(text = "My unsaved revision").observe("Another desktop revision")
         assertEquals("My unsaved revision", edit.text)
+        assertEquals(true, edit.hasConflict)
         edit = edit.cancel()
+        assertEquals(false, edit.hasConflict)
         assertEquals("Another desktop revision", edit.text)
         edit = edit.copy(text = "Saved on phone").observe("Saved on phone")
         assertEquals(edit.saved, edit.text)

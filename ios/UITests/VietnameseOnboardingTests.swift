@@ -55,7 +55,7 @@ final class VietnameseOnboardingTests: XCTestCase {
             "-companion.prefs.language", "vi"
         ]
         let freshWelcome = "--startupbot-test-fresh-welcome"
-        app.launchArguments.append(freshWelcome)
+        app.launchArguments += [freshWelcome, "--startupbot-test-unpaired"]
         app.launch()
         XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)

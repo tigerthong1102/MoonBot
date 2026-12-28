@@ -8,6 +8,7 @@ import {browserTranscript} from "./account-transcript.mjs";
 import {clearPictures,pictureUsage,reservePictures,pagePictures,photoSelection,pictureResponse,pictureSchema,savePictures,unlinkPictures} from "./pictures.mjs";
 import {configureRoom,planRoom,answerRoom} from "./room-turns.mjs";
 import { normalizeConnectorScopes } from "../../shared/connector-scopes.ts";
+import {allowedMemory,withMemory} from "../../shared/account-memory.ts";
 import {webTwin} from "./twin.mjs";
 import {webIntent} from "./web-search.mjs";
 import {webToday} from "./today.mjs";
@@ -384,8 +385,12 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
     const payload=intent==="command"?{...input,text:text.slice(7).trim()}:data.webImage?{...input,webImage:data.webImage}:input;
     // The reference is part of the transcript. Only expand it for ordinary
     // chat, never silently add its contents to search or connected apps.
-    const turn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
+    const originalTurn=quote && !search && !apps.length && prefs().webSettings?.includeHistory!==false
       ? {...payload,text:promptWithReply(payload.text,quote)} : payload;
+    const privacy=prefs().webSettings;
+    const excerpts=!room && !apps.length && !search && !intent && !data.webImage && a.memoryEnabled!==false && privacy?.includeProfile!==false && privacy?.includeNotes!==false
+      ? allowedMemory(data.localMemory,isDefaultCeo(a)?"ken":"personal") : [];
+    const turn=excerpts.length ? {...originalTurn,text:withMemory(originalTurn.text,excerpts)} : originalTurn;
     // Only a definite 429, only direct text, and only a different model
     // on the same credential. Never replay an ambiguous billable request.
     const backup=a.webBackupModel, beforeRequest=cursor();
@@ -489,7 +494,11 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       turn.controller.abort();
       return json({stopped:true});
     }
-    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary},method,data,generate);
+    if (read && path==="/api/web/twin" && url.searchParams.get("references")==="1") {
+      const privacy = prefs().webSettings;
+      return json({allowReferences:privacy?.includeNotes!==false && privacy?.includeProfile!==false});
+    }
+    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;
       const empty=()=>json({text:null});

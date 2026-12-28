@@ -14,6 +14,60 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 
 class AiTwinClientTest {
+    @Test fun desktopRequestsExcludePrivateMemory() {
+        for (prompt in listOf("Mở Excel", "Nhờ mở Excel", "Mở ứng dụng quản lý kho", "Please launch the app Acme Books", "Mở Microsoft Word", "Open /Users/me/Documents/report.pdf", "Mở tệp doanh-thu.xlsx", "Nhờ bạn mở MISA", "Hãy đối chiếu sổ sách trong MISA", "Nhập hóa đơn vào MISA", "Please open the file on my computer", "Update the totals in Excel", "Please take a screenshot of my desktop", "Find the invoice in my Downloads folder", "Install the software on my cloud PC", "Could you launch Google Chrome?", "Run npm test in my terminal", "Move the report from my laptop to my desktop", "Would you please open Word", "Would you run a word count on my computer",
+            "/search flowers", "Tìm kiếm trên mạng hoa lan", "Please search the web for orchids")) {
+            assertEquals(false,ChatMemory.allowed(prompt),prompt)
+        }
+        for (prompt in listOf("Hướng dẫn tôi mở MISA", "Nhờ bạn hướng dẫn tôi mở Excel", "Viết công thức Excel tính thuế", "Mở rộng bài viết về ứng dụng quản lý kho", "Explain how to open Microsoft Word", "Explain how QuickBooks works", "Run a word count on the following paragraph", "Run word count on this text", "How do I install Excel on my cloud PC?", "Please explain how to take a screenshot of my desktop", "Write a script to rename files on my laptop", "Compare cloud PCs with laptops", "Dịch tài liệu này sang tiếng Anh", "Lập kế hoạch chiến dịch")) {
+            assertEquals(true,ChatMemory.allowed(prompt),prompt)
+        }
+    }
+
+    @Test
+    fun deviceDraftWaitsForGenerationAndChecksConsentBeforeDispatch() = runBlocking {
+        val origin = "https://mobile.example.invalid"
+        val connection = requireNotNull(Connection.parse(origin)).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
+        )
+        val drafts = mutableListOf<Pair<Int, String>>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val response = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"startupbot-mobile:$origin","label":"Fixture"}"""
+                "/api/device-twin/preview" -> {
+                    val buffer = Buffer()
+                    requireNotNull(request.body).writeTo(buffer)
+                    drafts += chain.readTimeoutMillis() to buffer.readUtf8()
+                    """{"draft":"A private response"}"""
+                }
+                else -> throw AssertionError("Unexpected path")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(response.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val client = CompanionClient(connection,"sb_mobile_fixture",http)
+        val skill = DeviceSource("twin","SKILL.md","skill","Use a warm greeting")
+        val id = java.util.UUID.randomUUID().toString()
+        assertFailsWith<IllegalStateException> {
+            client.deviceTwinDraft(id,"Hello",listOf(skill)) { error("Consent revoked") }
+        }
+        assertFailsWith<IllegalStateException> {
+            client.send("Hello", MessageDestination.Bot("bot", "thread"), id, {
+                error("Sharing revoked after environment check")
+            }, listOf(skill.copy(scope = "personal")))
+        }
+        assertEquals(0, drafts.size)
+        assertEquals("A private response", client.deviceTwinDraft(id,"Hello",listOf(skill)) {})
+        val (timeout, body) = drafts.single()
+        assertEquals(120_000, timeout)
+        val json = CompanionJson.parseToJsonElement(body).jsonObject
+        assertEquals(JsonPrimitive("one-managed-twin-draft"), json["consent"])
+        assertEquals(JsonPrimitive(connection.id), json["connection"])
+        assertEquals(CompanionJson.parseToJsonElement("""[{"scope":"twin","kind":"skill","name":"SKILL.md","text":"Use a warm greeting"}]"""),
+            json["localMemory"])
+    }
+
     @Test
     fun twinUsesAKnownProtectedRouteAndLeavesEnoughTimeForDrafting() = runBlocking {
         val hosted = requireNotNull(CompanionEndpoint.create("https://paired.example", CompanionEndpointKind.HOSTED, 50))

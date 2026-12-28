@@ -33,6 +33,13 @@ struct PhoneTwinOwner: Hashable {
         return folder.appendingPathComponent("chat.sqlite")
     }
 
+    nonisolated func chatReferences(_ question: String, chief: Bool) throws -> [DeviceSource] {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        let path = root.appendingPathComponent("PhoneTwin/accounts/" + directoryKey + "/chat.sqlite").path
+        guard FileManager.default.fileExists(atPath: path) else { return [] }
+        return try PhoneTwinChat(path: path).references(for: question, scope: chief ? "ken" : "personal")
+    }
+
     static func hasUnassignedLegacyData(in applicationSupport: URL) -> Bool {
         // Metadata check only; never open, export, migrate or delete this unassigned database.
         FileManager.default.fileExists(atPath:

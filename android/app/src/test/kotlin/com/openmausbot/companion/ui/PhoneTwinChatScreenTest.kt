@@ -8,8 +8,14 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -49,6 +55,29 @@ class PhoneTwinChatScreenTest {
         var requestCode = -1
         override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
             this.requestCode = requestCode
+        }
+    }
+
+    @Test fun memoryKeepsTheCurrentListAndProtectsUnfinishedNotes() {
+        val scope=PhoneTwinScope(owner('a'),1)
+        val picker=MemoryPicker().apply { expanded=true }
+        PhoneTwinChat(File(compose.activity.noBackupFilesDir,"memory-ui.sqlite")).use { store ->
+            store.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","sample.md","document","Apricot"))
+            compose.setContent {
+                androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+                    DeviceMemoryPanel(store,Triple(picker,{error("Unexpected picker")},{error("Unexpected export")}),
+                        false,null,scope,0,{true},{})
+                }
+            }
+            compose.onNodeWithText("✓ AI Twin").performClick()
+            compose.onNodeWithText("sample.md",substring=true).assertExists()
+            compose.onNodeWithText("Skill · SKILL.md").performClick().assertIsOn()
+            compose.onNode(hasSetTextAction()).performTextInput("Private note")
+            compose.onNodeWithText("Choose a document").assertIsNotEnabled()
+            compose.onNodeWithText("Export").assertIsNotEnabled()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithText("Choose a document").assertIsEnabled()
+            compose.onNodeWithText("Export").assertIsEnabled()
         }
     }
 

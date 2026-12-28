@@ -312,6 +312,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   }
   const latestDirect = db.prepare(`SELECT u.model FROM mobile_turns t JOIN mobile_byok_usage u USING(owner,id)
     WHERE t.owner=? AND t.thread=? AND u.provider='openai-direct' ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
+  function isChief(owner,id,threads,singleGroup,saved) {
+    return saved ? saved.role === "chief" : !chief(owner) && singleGroup && threads.some(t => t.id === id);
+  }
   function bot(owner, id, threads, limit, session, singleGroup = false) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
     const thread = threads.find(t => !t.shopReadOnly && t.id === selected?.thread) ?? threads.find(t => !t.shopReadOnly);
@@ -319,7 +322,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const root = threads.find(t => t.id === id) ?? thread;
     const config = models.readCatalog();
     const saved = profile(owner,id);
-    const authoritativeChief = saved ? saved.role === "chief" : !chief(owner) && singleGroup && threads.some(t => t.id === id);
+    const authoritativeChief = isChief(owner,id,threads,singleGroup,saved);
     return { id, threadId:thread.id, name:saved?.name ?? (authoritativeChief ? mobileBotName(root.title) : root.title), title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
@@ -631,7 +634,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
         json(200,{ok:true,threadId:thread.id}); return;
       }
       if (previous) throw new Fault(409,"request_exists");
-      return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider, model:body.model };
+      return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider, model:body.model,
+        ...(body.localMemory && {memoryScope:isChief(owner,id,threads,ownerGroups.size===1,profile(owner,id))?"ken":"personal"}) };
     }
     throw new Fault(404, "not_found");
   }

@@ -107,15 +107,22 @@ it("updates the open desk on printer expiry and never implies another station ca
   await message("chot DH001-1");
   const row=await sync();
   expect(row.orders[0].printState).toBe("queued");
+  const ledger=await fixture.command("statement",{period:"all"});
+  expect(ledger.accounts[0].handoffs[0].printState).toBe("queued");
+  expect((await fixture.command("statement",{period:"all",watermark:ledger.watermark})).unchanged).toBe(true);
   const after=row.printer.until+1;
   fixture.f.settings.zaloShop.clock=()=>after;
   await fixture.f.reopen();
   const expired=await fixture.command("sync",{},row);
   expect(expired.printer).toMatchObject({enabled:false,waiting:0,uncertain:["DH001"]});
   expect(expired.orders[0].printState).toBe("unknown");
+  const refreshed=await fixture.command("statement",{period:"all",watermark:ledger.watermark});
+  expect(refreshed.accounts[0].handoffs[0]).toMatchObject({printState:"unknown",recordedPrintState:"queued"});
   expect(await fixture.command("sync",{},expired)).toMatchObject({unchanged:true});
   await send("posStart",{proof});
   expect((await sync()).orders[0].printState).toBe("unknown");
+  const report=await fixture.command("report",{period:"all"});
+  expect(report.accounts[0].handoffs[0]).toMatchObject({printState:"unknown",recordedPrintState:"queued"});
   expect((await send("posClaim",{proof})).job).toBeUndefined();
 });
 

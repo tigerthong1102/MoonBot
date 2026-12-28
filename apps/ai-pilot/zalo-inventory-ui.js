@@ -17,6 +17,48 @@ export function stockFigures(s){
   return [false,s.shop?.products,s.orders.filter(o=>["kitchen","shipping","done"].includes(o.phase)).map(o=>o.items)];
 }
 
+export function sameDeskAccess(before,after){
+  return !!before && ["thread","slot","authority","canManage","phase"].every(key=>before[key]===after[key]);
+}
+
+export function retainStockDrafts(root,before,after){
+  const panel=root.querySelector(".zalo-stock[open]");
+  if(!panel || !sameDeskAccess(before,after) || !before.inventory?.enabled || !after.inventory?.enabled)return;
+  const focus=root.getRootNode().activeElement;
+  const filter=panel.querySelector("input[type=search]");
+  const rows=s=>new Map((s.inventory.rows??[]).map(row=>[row.name,JSON.stringify(row)]));
+  const old=rows(before),fresh=rows(after),drafts=new Map();
+  for(const item of panel.querySelectorAll("[data-stock-item][open]")){
+    const select=item.querySelector("select"),name=item.dataset.stockItem;
+    if(!select || !old.has(name))continue;
+    const fields=[...item.querySelectorAll("input")];
+    if(item.hasAttribute("data-sync") && !item.contains(focus))continue;
+    drafts.set(name,{op:select.value,same:old.get(name)===fresh.get(name),
+      values:fields.map(input=>input.value),focus:[select,...fields].indexOf(focus)});
+  }
+  return ()=>{
+    const stock=root.querySelector(".zalo-stock[open]");
+    if(!stock)return;
+    if(filter && focus===filter){
+      const search=stock.querySelector("input[type=search]");
+      search?.focus({preventScroll:true});
+      search?.setSelectionRange(filter.selectionStart,filter.selectionEnd);
+    }
+    for(const item of stock.querySelectorAll("[data-stock-item]")){
+      const draft=drafts.get(item.dataset.stockItem),select=item.querySelector("select");
+      if(!select || !draft)continue;
+      select.value=draft.op;select.onchange();
+      if(!draft.same){item.open=false;continue;}
+      const fields=[...item.querySelectorAll("input")];
+      if(fields.length!==draft.values.length)continue;
+      fields.forEach((input,i)=>{input.value=draft.values[i];input.oninput?.();});
+      const target=[select,...fields][draft.focus];
+      if(!item.hidden && target)target.focus({preventScroll:true});
+      delete item.dataset.sync;
+    }
+  };
+}
+
 export function inventoryPanel(parent,s,request,{node,group,button,field}){
   const state=s.inventory,enabled=!!state?.enabled;
   const rows=state?.rows??[];

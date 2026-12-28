@@ -4,6 +4,7 @@ import { createChannel } from "./zalo-shop.mjs";
 import { Fault } from "./fault.mjs";
 import { businessBooks, emptyTotals, financeText } from "./zalo-finance.mjs";
 import { businessPeriod } from "../../shared/zalo-command.mjs";
+import { printerStatus } from "../business-api/print-jobs.mjs";
 
 const deny=()=>{throw new Fault(404,"not_found");};
 export function createShop(options) {
@@ -94,11 +95,25 @@ export function createShop(options) {
     if(picker)lastOverview={snapshot,expires};
     return {phase:"overview",totals,accounts,...(picker?{addSlot:vacant(rows),snapshot}:{})};
   }
+  function currentPrintStatus(account,row){
+    const pending=account.handoffs?.filter(h=>!h.historical && !h.closed && h.printState==="queued");
+    if(!pending?.length || row?.data.ledgerId!==account.book)return;
+    const printer=printerStatus(row.data,now());
+    const uncertain=new Set(printer?.uncertain);
+    for(const h of pending){
+      if(!printer?.enabled || uncertain.has(h.id)){
+        h.recordedPrintState=h.printState;
+        h.printState="unknown";
+      }
+    }
+    if(pending.some(h=>h.printState==="queued"))return printer.until;
+  }
   function report(owner,b) {
     const r=books.report(owner,b.period,"full",b.book);
     if (r.current) for(const a of r.accounts) {
       const row=existing(a.slot)?.current(owner);
       if(!row || row.data.ledgerId!==a.book) continue;
+      currentPrintStatus(a,row);
       const known=new Set(a.orders.map(o=>o.id));
       const start=businessPeriod(r.period,options.clock?.()).start;
       const pending=row.data.book.orders.filter(o=>!known.has(o.id) && o.at>=start);
@@ -108,11 +123,15 @@ export function createShop(options) {
   }
   function statement(owner,period,book,known,before,handoffBefore) {
     const watermark=books.watermark(owner);
-    if (known===watermark) return {unchanged:true};
+    if (known===watermark || (typeof known==="string" && known.startsWith(watermark+"/") &&
+        Number(known.slice(watermark.length+1))>now())) return {unchanged:true};
     const result=books.report(owner,period,"debts",book,handoffBefore);
+    let expires=Infinity;
     for (const a of result.accounts) {
       const pending=a.orders.filter(o=>!o.due);
-      if((pending.length || a.handoffs?.length) && existing(a.slot)?.current(owner)?.data.ledgerId!==a.book){
+      const row=(pending.length || a.handoffs?.length)?existing(a.slot)?.current(owner):undefined;
+      if(result.current && row)expires=Math.min(expires,currentPrintStatus(a,row)??Infinity);
+      if((pending.length || a.handoffs?.length) && row?.data.ledgerId!==a.book){
         if(pending.length)a.offline=pending;
         if(a.handoffs?.length)a.offlineHandoffs=true;
       }
@@ -123,7 +142,7 @@ export function createShop(options) {
       const history=books.inventory.history({owner,slot:a.slot,book:a.book},before);
       if(history.entries.length)result.stockHistory=history;
     }
-    return {...result,watermark,...(handoffBefore?{handoffBefore}:{})};
+    return {...result,watermark:Number.isFinite(expires)?watermark+"/"+expires:watermark,...(handoffBefore?{handoffBefore}:{})};
   }
   function audit(owner,row,b) {
     if (!row || b.thread!==row.thread) deny();

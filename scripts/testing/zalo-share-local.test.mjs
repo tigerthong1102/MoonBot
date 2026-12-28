@@ -128,6 +128,15 @@ it("blocks sharing stale preparation lists and refunds even with all order cards
   expect(share).not.toHaveBeenCalled();
 });
 
+it("refreshes only the order log when every other source and permission still matches",async()=>{
+  const {onlyOrderMessagesChanged}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const before={slot:"a",thread:"t",authority:1,orders:[order],tickets:[],messages:[{text:"expired"}]};
+  const after={...before,revision:2,messages:[{text:"new"}]};
+  expect(onlyOrderMessagesChanged(before,after)).toBe(true);
+  for(const change of [{slot:"b"},{authority:2},{tickets:[{}]},{inventory:{}},{orders:[{...order,contactExpired:true}]}])
+    expect(onlyOrderMessagesChanged(before,{...after,...change})).toBe(false);
+});
+
 it("retains edits and slip text across unrelated message rotation only for the same order and authority",async()=>{
   const {retainOrderDrafts}=await import("../../apps/ai-pilot/zalo-edit-ui.js");
   const before={slot:"main",thread:"one",authority:2,orders:[order],shop:{products:order.items}};
@@ -145,6 +154,33 @@ it("retains edits and slip text across unrelated message rotation only for the s
     const keep=!Object.keys(change).length;
     expect(root.querySelector("input").value).toBe(keep?"7":"");
     expect(root.querySelector("textarea").value).toBe(keep?"Draft":"");
+  }
+});
+
+it.each(["in","out","count","settings"])("retains the stock %s draft only on a matching row",async op=>{
+  const {retainStockDrafts}=await import("../../apps/ai-pilot/zalo-inventory-ui.js");
+  const before={slot:"a",thread:"t",authority:1,inventory:{enabled:true,rows:[{name:"Rice",available:8}]}};
+  const root=document.body;
+  function draw(){
+    root.innerHTML='<details class="zalo-stock" open><details data-stock-item="Rice" open><select><option>in</option><option>out</option><option>count</option><option>settings</option></select><input type="number"><input type="number"></details></details>';
+    const choice=root.querySelector("select");
+    choice.onchange=()=>{for(const input of root.querySelectorAll("input"))input.value="";};
+    return [choice,...root.querySelectorAll("input")];
+  }
+  for(const change of [{},{slot:"b"},{thread:"x"},{authority:2},{canManage:false},
+      {inventory:{enabled:true,rows:[{name:"Rice",available:1}]}}]){
+    const [choice,qty,cost]=draw();
+    choice.value=op;qty.value="7";cost.value="18000";qty.focus();
+    const restore=retainStockDrafts(root,before,{...before,...change});
+    const [action,amount,price]=draw();
+    restore?.();
+    if(!Object.keys(change).length){
+      expect([action.value,amount.value,price.value]).toEqual([op,"7","18000"]);
+      expect(document.activeElement).toBe(amount);
+    }else{
+      expect([amount.value,price.value]).toEqual(["",""]);
+      if(change.inventory)expect(action.closest("details").open).toBe(false);
+    }
   }
 });
 

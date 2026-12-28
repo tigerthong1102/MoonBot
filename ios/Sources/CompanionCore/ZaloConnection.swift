@@ -52,6 +52,14 @@ public struct ZaloConnection: Decodable, Sendable {
         public let orders: [Order]
         public let tickets: [Ticket]
         public let messages: [Message]
+        public func retainedReplies(from previous: Desk?, drafts: [String: String]) -> [String: String] {
+            guard let previous, active, previous.slot == slot, previous.thread == thread,
+                  previous.authority == authority else { return [:] }
+            return drafts.filter { id, _ in
+                guard let ticket = tickets.first(where: { $0.id == id && $0.canReply }) else { return false }
+                return previous.tickets.contains(ticket)
+            }
+        }
     }
     public struct Stock: Decodable, Sendable {
         public let name: String
@@ -89,14 +97,14 @@ public struct ZaloConnection: Decodable, Sendable {
         public let unit: String?
         public let count: Double
     }
-    public struct Ticket: Decodable, Sendable, Identifiable {
+    public struct Ticket: Decodable, Sendable, Identifiable, Equatable {
         public let id, state: String
         public let version: Int
         public let delivery: String?
         public let canReply: Bool
         public let messages: [Message]
     }
-    public struct Message: Decodable, Sendable {
+    public struct Message: Decodable, Sendable, Equatable {
         public let text: String
         public let from, to, order: String?
     }

@@ -146,14 +146,15 @@ struct ZaloDashboard: View {
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
-        .onDisappear { sending?.cancel(); drafts.removeAll() }
+        .onDisappear { sending?.cancel(); drafts.removeAll(); change = nil; asked = false }
         // Recent iOS versions can hide the cancel action in a popover.
         .alert(confirmationTitle, isPresented: $asked) {
             Button(tr("Xác nhận", "Confirm")) {
-                if let change, let desk, !busy {
+                if let change, let desk, !busy, warning == nil {
+                    self.change = nil
                     sending = Task { await load(.change(owner: owner, desk: desk, change: change)) }
                 }
-            }
+            }.disabled(busy || warning != nil)
             Button(tr("Hủy", "Cancel"), role: .cancel) { change = nil }
         } message: {
             Text(verbatim: prompt)
@@ -558,7 +559,6 @@ struct ZaloDashboard: View {
     }
 
     private func refresh(_ page: Int? = nil) async {
-        guard !asked else { return }
         await load(.desk(owner: owner, shop: shop, page: page ?? desk?.ticketPage ?? 0, known: page == nil ? desk?.revision : nil))
     }
 
@@ -573,6 +573,9 @@ struct ZaloDashboard: View {
             _ = try session.reviewClient(revision)
             if result.phase == "unchanged", desk != nil { warning = nil; return }
             guard let next = result.desk, next.slot == shop.slot, next.thread == shop.thread else { throw APIError.badURL }
+            asked = false
+            change = nil
+            drafts = next.retainedReplies(from: desk, drafts: drafts)
             if case .change(_, _, .reply(let ticket, _)) = request { drafts[ticket.id] = nil }
             if case .change(_, _, .product) = request { item = ZaloNewProduct(); adding = false; query = "" }
             desk = next

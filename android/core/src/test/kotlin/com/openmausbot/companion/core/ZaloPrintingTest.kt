@@ -47,6 +47,20 @@ class ZaloPrintingTest {
         printing = mode, orders = listOf(row), stock = emptyList(), tickets = emptyList(), messages = emptyList()
     )
 
+    @Test fun onlyRetainsRepliesToUnchangedAuthorizedTickets() {
+        fun view(authority: Long = 1, version: Long = 1, allowed: Boolean = true, text: String? = "Hello") = ZaloDesk(
+            "main", "shop", 3, authority, true, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
+            orders = emptyList(), stock = emptyList(), messages = emptyList(),
+            tickets = listOf(ZaloDesk.Ticket("YC1", "open", allowed, version,
+                messages = listOfNotNull(text?.let { ZaloDesk.Message(it) })))
+        )
+        val drafts = mapOf("YC1" to "answer", "YC2" to "withdrawn")
+        assertEquals(mapOf("YC1" to "answer"), view().retainedReplies(view(), drafts))
+        for (changed in listOf(view(authority = 2), view(version = 2), view(allowed = false), view(text = null), shop(null))) {
+            assertEquals(emptyMap(), changed.retainedReplies(view(), drafts))
+        }
+    }
+
     @Test fun sendsOnlyTheApprovedOrderReference() {
         val body = ZaloRequest.Change(owner, shop("manual"), ZaloRequest.PrintSlip(order)).payload()
         assertEquals(setOf("binding", "slot", "thread", "authority", "revision", "ticketPage", "consent",

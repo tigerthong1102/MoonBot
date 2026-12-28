@@ -1,4 +1,4 @@
-import {inventoryPanel,stockFigures} from "./zalo-inventory-ui.js";
+import {inventoryPanel,retainStockDrafts,sameDeskAccess,stockFigures} from "./zalo-inventory-ui.js";
 import {inboxDesk,retainReplies} from "./zalo-tickets-ui.js";
 import {editTicket,retainOrderDrafts} from "./zalo-edit-ui.js";
 import { unitLabel,catalogUnit,customerLabel,shopText as tr } from "./zalo-language.js";
@@ -99,6 +99,10 @@ function missingDetails(o){
   if(!o.pickup && !o.address)fields.push("delivery address or pickup");
   return fields.length?"Waiting for "+fields.join(", ")+".":"Check the latest message.";
 }
+function orderMessages(parent,id,messages){
+  parent.replaceChildren();
+  for(const n of messages)if(n.order===id)node(parent,"p",people()[n.to]+" · "+n.text);
+}
 function ticket(list,o,data,request,files,requestedRole) {
   const card=node(list,"article",undefined,"zalo-ticket");
   card.dataset.order=o.id;
@@ -191,7 +195,9 @@ function ticket(list,o,data,request,files,requestedRole) {
     return;
   }
   const section=group(options,tr("Xem tin và xử lý","Messages and actions"));actionIcon(section.firstChild,"messages",o.id);
-  for (const n of data.messages.filter(n=>n.order===o.id)) node(section,"p",people()[n.to]+" · "+n.text);
+  const history=node(section,"div");
+  history.dataset.orderMessages=o.id;
+  orderMessages(history,o.id,data.messages);
   if (o.phase==="kitchen" || o.phase==="shipping") {
   if (o.paymentReview) {
     const verified=field(section,tr("Đã kiểm tra tiền về (₫)","Verified payment (₫)"),"","number");
@@ -242,6 +248,16 @@ export function historyRemoved(previous,next){
   };
   return !!previous.tickets?.some(t=>!tickets.has(t.id) || removed(t.messages,tickets.get(t.id).messages)) ||
     !!removed(previous.messages,next.messages);
+}
+
+export function onlyOrderMessagesChanged(before,after){
+  if(!Array.isArray(before.messages) || !Array.isArray(after.messages))return false;
+  const fields=new Set([...Object.keys(before),...Object.keys(after)]);
+  for(const key of fields){
+    if(["revision","used","messages"].includes(key))continue;
+    if(JSON.stringify(before[key])!==JSON.stringify(after[key]))return false;
+  }
+  return true;
 }
 
 export function invalidateSlips(content,previous,next){
@@ -414,8 +430,15 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
   function mountInbox(target,reveal){
     const pane=node(content,"aside","","zalo-inbox-pane");
     inboxDesk(node(pane,"div"),node(pane,"div"),state,request,{group,node,button},target,reveal);
+    renderOrderLog(pane);
+  }
+  function renderOrderLog(pane){
+    const old=pane.querySelector("[data-order-log]");
+    old?.remove();
     if(state.messages?.length){
       const logs=group(pane.firstElementChild,tr("Tin theo đơn","Order messages"));
+      logs.dataset.orderLog="";
+      logs.open=!!old?.open;
       for(const msg of [...state.messages].reverse()){
         const author=msg.to==="inbound"?tr("Khách","Customer"):"Ken";
         const line=[msg.order,author,msg.text].filter(Boolean).join(" · ");
@@ -460,7 +483,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     if (next.code) roleCode=next.code;
     if (!next.binding || next.binding.candidate) roleCode=undefined;
     deferred=undefined;
-    const keepStock=state?.thread===next.thread && content.querySelector(".zalo-stock[open]");
+    const keepStock=sameDeskAccess(state,next) && content.querySelector(".zalo-stock[open]");
     state=next;content.inert=false;announce();draw(previousQuery);
     const stock=keepStock && content.querySelector(".zalo-stock");
     if(stock){
@@ -507,12 +530,22 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       if (!background && ["statement","overview"].includes(next.phase)) panel.scrollTop=0;
       if (next.unchanged) { if (!background) announce(tr("Đã cập nhật.","Up to date."));return; }
       if (action==="check" && ["busy","pending"].includes(next.state)) return;
-      if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && next.revision===state.revision && next.used===state.used && !deferred && JSON.stringify(next.binding)===JSON.stringify(state.binding)) return;
-      if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && editing()) {
+      if (background && action==="sync" && sameDeskAccess(state,next) && next.revision===state.revision && next.used===state.used && !deferred && JSON.stringify(next.binding)===JSON.stringify(state.binding)) return;
+      if (background && action==="sync" && sameDeskAccess(state,next) && editing()) {
         if(historyRemoved(state,next)){
+          if(onlyOrderMessagesChanged(state,next)){
+            state=next;
+            deferred=undefined;
+            for(const history of content.querySelectorAll("[data-order-messages]"))
+              orderMessages(history,history.dataset.orderMessages,next.messages);
+            const pane=content.querySelector(".zalo-inbox-pane");
+            if(pane)renderOrderLog(pane);
+            return;
+          }
           const restore=retainReplies(content,state,next),orders=retainOrderDrafts(content,state,next);
+          const stock=retainStockDrafts(content,state,next);
           apply(next);
-          orders();restore();
+          orders();restore();stock?.();
           announce(tr("Đã cập nhật lịch sử tin nhắn.","Message history updated."));
           return;
         }

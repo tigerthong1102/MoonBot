@@ -46,6 +46,23 @@ final class ZaloConnectionTests: XCTestCase {
         XCTAssertThrowsError(try ZaloConnection.Request.verify(owner: owner, token: "bad token", language: "en").body())
     }
 
+    func testOnlyRetainsRepliesToUnchangedAuthorizedTickets() throws {
+        let json = #"""
+        {"phase":"desk","desk":{"slot":"main","thread":"store","active":true,"automatic":true,
+          "ticketPage":0,"ticketPages":1,"revision":20,"authority":9,"totals":{"finished":0,"gross":0,"received":0,"unsettled":0},
+          "tickets":[{"id":"YC1","version":1,"state":"open","canReply":true,"messages":[{"text":"Hello"}]}],
+          "messages":[],"stock":[],"orders":[]}}
+        """#
+        let prior = try XCTUnwrap(decode(json).desk)
+        let drafts = ["YC1": "answer", "YC2": "withdrawn"]
+        XCTAssertEqual(prior.retainedReplies(from: prior, drafts: drafts), ["YC1": "answer"])
+        for (old, new) in [(#"{"text":"Hello"}"#, ""), ("store", "other"), (#""authority":9"#, #""authority":10"#),
+                           (#""version":1"#, #""version":2"#), (#""canReply":true"#, #""canReply":false"#)] {
+            let desk = try XCTUnwrap(decode(json.replacingOccurrences(of: old, with: new)).desk)
+            XCTAssertTrue(desk.retainedReplies(from: prior, drafts: drafts).isEmpty)
+        }
+    }
+
     func testRefundRecordsOnlyVerifiedCancelledDeposits() throws {
         let owner = try decode(#"{"phase":"overview","binding":"b","accounts":[{"slot":"main","thread":"store","phase":"active"}]}"#)
         let json = #"""

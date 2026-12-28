@@ -59,6 +59,19 @@ class ZaloDesk(
     class Message(val text: String, val from: String? = null, val to: String? = null, val order: String? = null)
     @Serializable
     class Ticket(val id: String, val state: String, val canReply: Boolean, val version: Long, val delivery: String? = null, val messages: List<Message>)
+    fun retainedReplies(previous: ZaloDesk?, drafts: Map<String, String>): Map<String, String> {
+        if (previous == null || !active || slot != previous.slot || thread != previous.thread ||
+            authority != previous.authority) return emptyMap()
+        return drafts.filterKeys { id ->
+            val ticket = tickets.firstOrNull { it.id == id && it.canReply } ?: return@filterKeys false
+            val prior = previous.tickets.firstOrNull { it.id == id } ?: return@filterKeys false
+            ticket.version == prior.version && ticket.state == prior.state && prior.canReply &&
+                ticket.delivery == prior.delivery && ticket.messages.size == prior.messages.size &&
+                ticket.messages.zip(prior.messages).all { (a, b) ->
+                    a.text == b.text && a.from == b.from && a.to == b.to && a.order == b.order
+                }
+        }
+    }
 }
 
 sealed interface ZaloRequest {

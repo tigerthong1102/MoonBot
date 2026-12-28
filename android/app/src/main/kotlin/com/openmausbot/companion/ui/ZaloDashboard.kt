@@ -86,7 +86,7 @@ internal fun ZaloDashboard(
         return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
     }
     suspend fun load(page: Int? = null, edit: ZaloRequest.Edit? = null) {
-        if (busy || confirm != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (busy || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val prior = data
         val action = if (edit == null) ZaloRequest.Desk(owner, shop, page ?: prior?.ticketPage ?: 0, if (page == null) prior?.revision else null)
         else ZaloRequest.Change(owner, prior ?: return, edit)
@@ -97,6 +97,9 @@ internal fun ZaloDashboard(
             when {
                 result?.phase == "unchanged" && prior != null -> warning = null
                 next?.slot == shop.slot && next.thread == shop.thread -> {
+                    confirm = null
+                    val kept = next.retainedReplies(prior, drafts)
+                    drafts.keys.toList().filterNot { it in kept }.forEach { drafts.remove(it) }
                     data = next
                     warning = null
                     if (edit is ZaloRequest.Add) {
@@ -407,7 +410,14 @@ internal fun ZaloDashboard(
             text = if (edit is ZaloRequest.Reply) {
                 { Text(edit.text, Modifier.verticalScroll(rememberScrollState())) }
             } else null,
-            confirmButton = { TextButton(onClick = { confirm = null; scope.launch { load(edit = edit) } }) { Text(tr("Xác nhận", "Confirm")) } },
+            confirmButton = {
+                TextButton(enabled = write, onClick = {
+                    if (confirm?.second === edit && !busy && warning == null) {
+                        confirm = null
+                        scope.launch { if (data === view) load(edit = edit) }
+                    }
+                }) { Text(tr("Xác nhận", "Confirm")) }
+            },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Hủy", "Cancel")) } })
     }
 }

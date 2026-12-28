@@ -32,6 +32,7 @@ const presets = new Map<string, string[]>([
   ["https://openrouter.ai/api/v1", directModels.openrouter],
   ["https://dashscope-intl.aliyuncs.com/compatible-mode/v1", directModels.qwen],
   ["https://api.grok.com/v1", directModels.grok],
+  ["https://api.x.ai/v1", directModels.grok],
   ["https://api.mistral.ai/v1", directModels.mistral],
   ["https://api.moonshot.ai/v1", directModels.kimi],
   ["https://api.minimax.io/v1", directModels.minimax],

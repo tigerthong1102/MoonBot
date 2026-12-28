@@ -494,3 +494,15 @@ it("uses the exact server catalog and never offers an unavailable or cross-serve
   expect(compatibleChoices(url)).toContain("gpt-5.4-mini");
   expect(compatibleChoices("https://api.deepseek.com/v1/", server)).toContain("deepseek-flash");
 });
+
+it("offers the Grok catalog at the native xAI endpoint until the server reports its own models", () => {
+  const url = "https://api.x.ai/v1";
+  const options = compatibleChoices(url + "/");
+  expect(options).toContain("grok-4.7");
+  expect(options).toEqual(compatibleChoices("https://api.grok.com/v1"));
+  const server = instance("openai-compat-1", "xAI", {
+    url, models: { default: "live", options: [{ id: "live", label: "Live" }] },
+  });
+  expect(compatibleChoices(url, server)).toEqual(["live"]);
+  expect(compatibleChoices(url, { ...server, modelsUnconfirmed: true })).toEqual([]);
+});

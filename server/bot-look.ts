@@ -54,13 +54,3 @@ export function freshLook(
 
 /** The finish a new bot wears when neither its template nor its request names one. */
 export const NEW_BOT_FINISH: MascotMaterial = "matte";
-
-export function creationMascot(
-  bots: readonly BotRecord[], profile: Partial<Pick<BotRecord, "mascotBody" | "mascotBodyColor" | "mascotFaceColor" | "createdBy" | "reportsTo">>,
-  existingId: string | undefined, language: string | (() => string),
-) {
-  if (profile.mascotBody) return { mascotBody: profile.mascotBody };
-  if (existingId || profile.mascotBodyColor || profile.mascotFaceColor) return {};
-  const tag = typeof language === "string" ? language : language();
-  return { mascotBody: personalLook(bots, botOwner(profile), tag).mascotBody };
-}

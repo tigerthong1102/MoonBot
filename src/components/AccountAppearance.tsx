@@ -36,7 +36,7 @@ export function AccountAppearance() {
           const item = design?.region === region ? design : options.find(entry => entry.region === region);
           if (!item) return null;
           return <button key={region} type="button" disabled={busy} aria-pressed={item === design}
-            className="flex min-w-0 flex-col items-center rounded-lg p-2 text-xs hover:bg-surface-hover aria-pressed:bg-surface-hover"
+            className="flex min-w-0 flex-col items-center rounded-lg p-2 text-xs hover:bg-raised-hover aria-pressed:bg-raised aria-pressed:ring-1 aria-pressed:ring-accent"
             onClick={() => void choose("home", region + ":" + item.variant)}>
             <House design={item}/>{names.of(region)}
           </button>;

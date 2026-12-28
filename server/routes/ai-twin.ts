@@ -60,7 +60,6 @@ const paths = new Map([
   [AI_TWIN_PHONE_PATH, ["PATCH"]],
 ]);
 
-// Translate a miss only when a translated search could add a permitted answer.
 export function canExpandTwinLookup(observed: readonly string[], lessons: readonly {id:string; allowProvider?:boolean}[]) {
   return observed.length < 8 && lessons.some(entry => entry.allowProvider && !observed.includes(entry.id));
 }
@@ -388,7 +387,6 @@ export function createAiTwinRoutes(deps: {
             assertCurrent();
             if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) throw new TwinConflict();
           };
-          // A private or ambiguous lesson still rules out stale facts from a Skill.
           // Checking the key does not authorize sharing the lesson with a provider.
           const queryKey = twinLessonKey(question);
           const known = lesson || current.lessons?.some(entry => twinLessonKeys(entry).includes(queryKey));

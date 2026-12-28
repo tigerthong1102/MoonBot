@@ -58,7 +58,6 @@ export function memoryCloud(db: DatabaseSync, authorize: () => MemoryCloudAccess
   }
 
   return {
-    // The owner can erase remote data after opting out or after a grant expires.
     eraseAccount() {
       if (!enabled) throw Error("disabled");
       const account=authorize()?.account;
@@ -81,7 +80,6 @@ export function memoryCloud(db: DatabaseSync, authorize: () => MemoryCloudAccess
         }
         const changes=[];
         let cursor=after;
-        // Bounded even if all records contain heavily escaped 512 KiB texts.
         for (const row of db.prepare("SELECT revision,id,source FROM memory_changes WHERE account=? AND scope=? AND revision>? ORDER BY revision LIMIT 32").iterate(account,scope,after)) {
           const source=row.source===null ? null : JSON.parse(String(row.source));
           changes.push({id:String(row.id),source});

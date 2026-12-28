@@ -147,8 +147,6 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         val uri=state.selected ?: return@LaunchedEffect
         val destination=state.outgoing
         if (destination!=null) {
-            // The picker already confirmed the destination. Do not replay a
-            // write if the active view is disposed while the provider is busy.
             state.outgoing=null
             try {
                 val bytes=withContext(Dispatchers.IO) {

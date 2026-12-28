@@ -544,7 +544,6 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
           AND json_extract(data,'$.at')>=? AND json_extract(data,'$.at')<?
           AND (? IS NULL OR thread IN (SELECT json_extract(value,'$.threadId') FROM agents, json_each(agents.data,'$.tasks') WHERE agents.id=?))
         GROUP BY 1,2 ORDER BY messages DESC`,start,end,botId,botId);
-      // Preview calls belong to the account, never to an individual chat.
       if(botId===null){
         for(const preview of sql(`SELECT provider,model,COUNT(*) AS messages,COUNT(input) AS measured,
           COALESCE(SUM(input),0) AS input,COALESCE(SUM(output),0) AS output,

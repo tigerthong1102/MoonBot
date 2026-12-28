@@ -147,8 +147,6 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     draft = saved.body
                     replyTo = saved.parent
                     prompt = saved.prompt
-                    // Only publish a fully restored draft. A failed read must be retried
-                    // before pause can save anything back to this account's store.
                     chat = store
                 } catch (error: Exception) {
                     store.close()

@@ -114,8 +114,6 @@ export async function deleteWithTwinSources<T extends {twin?:unknown}>(
     sent=true;
     response=await request();
   } catch (error) {
-    // Both endpoints reject stale revisions before deleting. Only undo our
-    // own marker. Never unlock another tab's deletion or an uncertain write.
     if (!sent || (error instanceof ApiError && error.status===409 && error.body?.error==="twin_changed")) {
       await access(owner,true,async (_files,_,state)=>{
         if (await result(state.get("deletingTwin"))!==marker) return;
@@ -140,8 +138,6 @@ export function listMemory(owner: string, scope: MemoryScope) {
   });
 }
 
-// Index only complete UTF-8 passages that fit in the per-turn budget. A character
-// count would index the end of a multibyte passage but then hide it from the model.
 export function memoryPassages(data: Uint8Array) {
   const decoder = new TextDecoder("utf-8", {fatal:true,ignoreBOM:true});
   const passages:string[]=[];
@@ -187,8 +183,7 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
     if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
     if (scope==="twin" && epoch!==undefined && epoch!==((await result(state.get("twinEpoch"))) ?? "")) throw Error("erased");
     const created = Date.now();
-    // IndexedDB serializes these writes across tabs. Preserve their order
-    // even when two Skill saves share a clock tick or the clock moves back.
+    // IndexedDB serializes writes across tabs even when wall clocks disagree.
     const lastKey = (await result(files.openKeyCursor(null,"prev")))?.primaryKey;
     const lastTime = typeof lastKey==="string" ? Number(lastKey.slice(0,15)) : 0;
     const position = String(Math.max(created,lastTime+1)).padStart(15,"0");
@@ -269,7 +264,6 @@ function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) 
   });
 }
 
-// File IDs stay on this device. A delete and re-import creates a new ID.
 const selectedFiles = new WeakMap<MemoryExcerpt[], Set<string>>();
 
 export async function referencesStillSaved(owner: string, excerpts: MemoryExcerpt[]) {
@@ -312,8 +306,6 @@ function continueIndexing(owner:string) {
   const off=window.ogb?.personalAccount?.onChange?.(()=>{stopped=true;});
   const advance=async()=>{
     try {
-      // Desktop owner resolution can involve a remote account check. Use
-      // the local change event between infrequent session revalidations.
       if (!stopped && !document.hidden && Date.now()>=checkAt) {
         if (await memoryOwner()!==owner) stopped=true;
         checkAt=Date.now()+60000;
@@ -411,18 +403,14 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
   try {
     const pending=await indexPage(owner);
     if (pending) continueIndexing(owner);
-    // A pending Twin deletion pauses general indexing, but does not
-    // quarantine Personal or Ken. Their prefix cursors stay independent.
     if (labels.length && pending!==false && (pending || scope!=="twin")) incomplete=await prepareLabels(owner,scope,labels);
   } catch {
-    // Out of disk space, for example. A failed optional index upgrade must
-    // not hide readable sources. The read still checks the deletion marker.
+    // IndexedDB can deny writes at quota while still allowing reads.
     readOnlyFallback=true;
   }
   return access(owner,false,async (_,parts,state)=>{
     if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
-    // The general pass advances oldest first. Until a prefix is complete,
-    // never expose an old quote below the newest-first cursor as current.
+    // An unseen revision may supersede an older price.
     const floors=new Map<string,IDBValidKey|undefined>();
     const through=incomplete?.size || readOnlyFallback ? await result(state.get("legacyTerms")) : false;
     async function covered(floor:IDBValidKey|undefined) {
@@ -458,8 +446,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           const [prefix,number]=term.split(" ");
           const key=/^\d{2,48}$/.test(number) ? audience+"/"+number : prefix;
           const page=await recent(parts.index("tokens"),key,32);
-          // A prior upgrade page may have committed before quota ran out.
-          // Results below the inspected range may predate an unseen revision.
           if (page.length===32) {
             const floor=[page[31].id,page[31].part];
             const boundary=await result(state.get("legacyLabel/"+prefix));
@@ -507,15 +493,10 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         if (!labels.length) return true;
         const ids=memoryKeywords(row.text).filter(word=>word.includes(" "));
         const present=labels.filter(label=>ids.includes(label));
-        // On a partial read-only scan we have no freshness information
-        // for a second product mentioned in the same passage.
         if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();
         if (!present.length || currency.length && !currency.some(code=>row.terms.includes(audience+"/"+code))) return discard();
-        if ((currency.length || period || seats.size) &&
-            !offerSupports(row.text,period?.unit,present,seats,currency,query.slice(0,2048))) return discard();
+        if (!offerSupports(row.text,period?.unit,present,seats,currency,query.slice(0,2048))) return discard();
         const offered=seats.size ? seatsByPlan(row.text,ids,false) : undefined;
-        // A mixed passage cannot be redacted per label, so every requested
-        // identifier it mentions must be inside the inspected range.
         for (const label of present) {
           const token=audience+"/"+label;
           if (!row.terms.includes(token)) row.terms.push(token);

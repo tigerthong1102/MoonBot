@@ -122,6 +122,9 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     if (target && name) clients.set(target,name);
   }
   const years=query.toLowerCase().match(calendarYear);
+  const byIdentity=!!(years || introductory || clients.size);
+  if (!byIdentity && !unit && !requested.size && !currency.length) return true;
+  const needsAmount=byIdentity && !unit && !currency.length && priceEvidence(text);
   const common=unit && /^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:/iu.test(text) && memoryRate(text)?.unit===unit;
   const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
@@ -134,12 +137,22 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
       plan=id; counts.clear(); limit=undefined; offered=undefined; dates=undefined; provisional=false;
     }
     if (!plan || !pending.has(plan)) continue;
-    if (years) dates=part.match(calendarYear) ?? dates;
-    offered=customer.exec(part)?.[1] ?? offered;
     const wanted=requested.get(plan);
+    const nextDates=years && part.match(calendarYear);
+    const recipient=customer.exec(part)?.[1];
+    const anotherPrice=(provisional || needsAmount) && priceEvidence(part);
+    if (provisional && (!wanted || counts.size || limit) && (anotherPrice || (dates && nextDates?.includes(part.trim())))) {
+      pending.delete(plan);
+      provisional=false;
+      continue;
+    }
+    dates=nextDates ?? dates;
+    offered=recipient ?? offered;
     const seats=memorySeats(part), cap=maximum.exec(part)?.[1];
-    const qualifiesPrice=(!!cap || seats.size>0) && provisional && !priceEvidence(part) && !memoryRate(part);
-    if (seats.size || cap) { counts=seats; limit=cap; provisional=false; }
+    const qualifiesPrice=provisional && !anotherPrice && !!(cap || seats.size || nextDates || recipient) && !memoryRate(part);
+    if (qualifiesPrice || cap || seats.size) provisional=false;
+    if (seats.size || cap) { counts=seats; limit=cap; }
+    if (needsAmount && !anotherPrice && !qualifiesPrice) continue;
     if (wanted && counts.size && ![...counts].some(count=>wanted.has(count))) continue;
     if (limit && wanted && [...wanted].every(n=>Number(n)>Number(limit))) continue;
     if (years && dates && !dates.some(year=>years.includes(year))) continue;
@@ -147,7 +160,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     if (client && offered && client!==offered) continue;
     if (!qualifiesPrice && currency.length && !currency.some(code=>memoryKeywords(part).includes(code))) continue;
     if (unit && !common && !qualifiesPrice && memoryRate(part,unit)?.unit!==unit) continue;
-    if (wanted && !counts.size && !limit) provisional=true;
+    if (byIdentity || (wanted && !counts.size && !limit)) provisional=true;
     else pending.delete(plan);
   }
   if (plan && provisional) pending.delete(plan);

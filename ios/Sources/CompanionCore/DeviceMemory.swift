@@ -107,7 +107,6 @@ extension PhoneTwinChat {
         }
     }
 
-    // Jobs keep their own SQLite connection. No UI-owned connection crosses actors.
     public func transferWorker() throws -> DeviceMemoryWorker {
         guard let file = sqlite3_db_filename(db,"main"), file.pointee != 0 else { throw DeviceMemoryError.storage }
         return DeviceMemoryWorker(path:String(cString:file))
@@ -325,6 +324,9 @@ extension PhoneTwinChat {
             }
         }
         let years = calendarYears(query.lowercased())
+        let byIdentity = !years.isEmpty || introductory != nil || !clients.isEmpty
+        if !byIdentity && unit == nil && requested.isEmpty && currency.isEmpty { return true }
+        let needsAmount = byIdentity && unit == nil && currency.isEmpty && priceEvidence(text)
         let common = unit != nil && text.lowercased().range(of:#"^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:"#,options:.regularExpression) != nil && period(text)?.unit == unit
         let offers = text.lowercased().replacingOccurrences(of:#"^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
         var pending = plans, counts = Set<String>()
@@ -337,14 +339,22 @@ extension PhoneTwinChat {
                 plan = id; counts.removeAll(); limit = nil; offered = nil; dates.removeAll(); provisional = false
             }
             guard let plan, pending.contains(plan) else { continue }
-            offered = field(customer,clause) ?? offered
-            if !years.isEmpty {
-                let explicit = calendarYears(clause)
-                if !explicit.isEmpty { dates = explicit }
+            let nextDates:Set<String> = years.isEmpty ? [] : calendarYears(clause)
+            let recipient = field(customer,clause)
+            let anotherPrice = (provisional || needsAmount) && priceEvidence(clause)
+            let yearHeading = !dates.isEmpty && nextDates.contains(clause.trimmingCharacters(in:.whitespaces))
+            if provisional && (requested[plan] == nil || !counts.isEmpty || limit != nil) && (anotherPrice || yearHeading) {
+                pending.remove(plan)
+                provisional = false
+                continue
             }
+            if !nextDates.isEmpty { dates = nextDates }
+            offered = recipient ?? offered
             let seats = seatCounts(clause), cap = field(maximum,clause).flatMap(Int.init)
-            let qualifiesPrice = (cap != nil || !seats.isEmpty) && provisional && !priceEvidence(clause) && period(clause) == nil
-            if !seats.isEmpty || cap != nil { counts = seats; limit = cap; provisional = false }
+            let qualifiesPrice = provisional && !anotherPrice && (cap != nil || !seats.isEmpty || !nextDates.isEmpty || recipient != nil) && period(clause) == nil
+            if qualifiesPrice || cap != nil || !seats.isEmpty { provisional = false }
+            if !seats.isEmpty || cap != nil { counts = seats; limit = cap }
+            if needsAmount && !anotherPrice && !qualifiesPrice { continue }
             if let wanted = requested[plan], !counts.isEmpty && counts.isDisjoint(with:wanted) { continue }
             if let limit, let wanted = requested[plan],
                wanted.allSatisfy({ (Int($0) ?? 0) > limit }) { continue }
@@ -352,7 +362,7 @@ extension PhoneTwinChat {
             if let client = clients[plan] ?? introductory, let offered, client != offered { continue }
             if !qualifiesPrice && !currency.isEmpty && currency.isDisjoint(with:lookupTerms(clause)) { continue }
             if let unit, !common, !qualifiesPrice, period(clause,desired:unit)?.unit != unit { continue }
-            if requested[plan] != nil && counts.isEmpty && limit == nil { provisional = true }
+            if byIdentity || (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
             else { pending.remove(plan) }
         }
         if let plan, provisional { pending.remove(plan) }
@@ -472,8 +482,7 @@ extension PhoneTwinChat {
                             let ids = Self.queryTerms(body).filter { $0.contains(" ") }
                             context.formUnion(ids)
                             if context.isDisjoint(with:labels) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
-                            if (period != nil || !seats.isEmpty || !currency.isEmpty) &&
-                                !Self.offerSupports(row.text,unit:period?.unit,plans:Set(ids).intersection(labels),requested:seats,currency:currency,query:search) { continue }
+                            if !Self.offerSupports(row.text,unit:period?.unit,plans:Set(ids).intersection(labels),requested:seats,currency:currency,query:search) { continue }
                             if !seats.isEmpty {
                                 let offered = Self.seatsByPlan(row.text,ids,question:false)
                                 var mismatch = false

@@ -47,8 +47,6 @@ private struct ScopedPhoneTwinChatView: View {
                 }
             }
         }
-        // Keep the presentation host alive when the Memory disclosure header
-        // scrolls offscreen and SwiftUI recycles its row.
         .sheet(item:$preview) { selected in
             NavigationStack {
                 ScrollView {

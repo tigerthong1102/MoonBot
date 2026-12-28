@@ -127,6 +127,11 @@ test("price evidence keeps each requested customer, amount and period attached t
   }
   assert.ok(!supports("Plan A 2025 9 USD per month; Plan A 2026 90 USD per year","plan a","Plan A monthly in 2026?"));
   for (const separator of ["; ",", ","\n"]) {
+    const trailing="Plan A $10 per month"+separator+"valid in 2025 only";
+    assert.ok(!supports(trailing,"plan a","Plan A monthly in 2026?"));
+    assert.ok(supports(trailing,"plan a","Plan A monthly in 2025?"));
+    assert.ok(!offerSupports(trailing,undefined,["plan a"],new Map(),[],"Price of Plan A in 2026?"));
+    assert.ok(supports(trailing+"; Plan B $20 per month","plan b","Plan B monthly in 2026?"));
     const old="Plan A 2025"+separator+"$10 per month";
     assert.ok(!supports(old,"plan a","Plan A monthly in 2026?"));
     assert.ok(supports(old,"plan a","Plan A monthly in 2025?"));
@@ -165,6 +170,12 @@ test("separates a shared offer from unrelated claims, features and events",()=>{
   const ten=new Map([["plan a",new Set(["10"])]]);
   assert.ok(!offerSupports("Plan A and Plan B support up to 5 users at $10 per month.","month",["plan a"],ten));
   assert.ok(offerSupports("Plan A up to 5 users $120 annually; Plan A $10 monthly per user.","month",["plan a"],ten));
+  for (const offer of ["Plan A for Acme costs $29 monthly.","Plan A $29 monthly; for Acme."]) {
+    for (const q of ["What is the price of Plan A for Nam?","For Nam, what does Plan A cost?"]) {
+      assert.ok(!offerSupports(offer,undefined,["plan a"],new Map(),[],q));
+      assert.ok(offerSupports(offer,undefined,["plan a"],new Map(),[],q.replace("Nam","Acme")));
+    }
+  }
   const sheet="Plan A and Plan B cost $15 per month for Acme.";
   assert.ok(!offerSupports(sheet,"month",["plan a"],new Map(),[],"Plan A monthly for Nam?"));
   assert.ok(!offerSupports(sheet,"month",["plan a"],new Map(),[],"For Nam, what does Plan A cost per month?"));

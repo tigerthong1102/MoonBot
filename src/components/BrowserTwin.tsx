@@ -67,8 +67,6 @@ export function BrowserTwin() {
     return ()=>abort.abort();
   },[reload]);
   const version = view?.version;
-  // A source save may finish after a lesson editor has opened. Its revision
-  // must stay pinned to the answer the owner actually started editing.
   const refreshableVersion = useRef<string | undefined>(undefined);
   useLayoutEffect(()=>{
     refreshableVersion.current = editing || lessonDirty || lesson || busy ? undefined : version;

@@ -154,8 +154,6 @@ struct DeviceMemoryView: View {
         }
         .onAppear { if preview == nil { reload() } }
         .onChange(of:scope) { _,_ in input.draft = ""; count = 10; input.skill = false; failed = false; sensitive = false; reload() }
-        // A preview inserted after the tapped row can land below the visible
-        // portion of the Form, especially with larger text or the keyboard up.
         .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {
                 guard canAccess() else { return }

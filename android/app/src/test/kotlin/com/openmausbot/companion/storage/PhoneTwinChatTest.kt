@@ -50,6 +50,30 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun quotesStayWithTheirPlanAndTeamSize() {
+        PhoneTwinChat(File(temp.root,"seats.db")).use { chat ->
+            val rates=listOf("Plan A for 5 users costs 90 USD per month","Plan A for 10 users costs 170 USD per month",
+                "Model C 88 USD each month","Gói D giá 99.000đ một tháng","Gói E giá 999.000đ một năm")
+            for (text in rates) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertEquals(listOf(rates[0]),hits("How much is plan a monthly for 5 users?"))
+            assertEquals(listOf(rates[1]),hits("Plan A per month for 10 seats?"))
+            assertTrue(hits("Plan A for 7 users?").isEmpty())
+            assertEquals(rates.take(3).toSet(),hits("Plan A and Model C per month in USD?").toSet())
+            assertEquals(listOf(rates[3]),hits("Gói D giá 1 tháng?"))
+            assertTrue(hits("Gói D giá mỗi năm?").isEmpty())
+            assertTrue(hits("Gói E giá một tháng?").isEmpty())
+            val revised="Plan A 105 USD monthly for 5 users"
+            for (text in listOf(revised,"Plan B launched a year ago. It costs $19 monthly.","Plan C annual_fee 100","Acme 26 USD monthly")) {
+                chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            }
+            assertEquals(revised,hits("Plan A per month for 5 users?").first())
+            assertTrue(hits("Plan B annual fee?").isEmpty())
+            assertTrue(hits("Plan C monthly?").isEmpty())
+            assertTrue(hits("What is the monthly price for Nam?").isEmpty())
+        }
+    }
+
     @Test fun selectsExactlyOnePlanWithoutSendingUnrelatedDocuments() {
         PhoneTwinChat(File(temp.root,"label.db")).use { chat ->
             for (i in 1..9) chat.memory.add("twin",
@@ -70,6 +94,7 @@ class PhoneTwinChatTest {
             assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly ").single().name)
             assertEquals("Site visit Friday",chat.memory.recall("twin","How do I plan a site visit?").single().name)
             assertEquals("Customer renewal",chat.memory.recall("twin","How do I plan a renewal with a customer?").single().name)
+            assertEquals("Customer renewal",chat.memory.recall("twin","How do I plan a renewal with the customer?").single().name)
             assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much does plan a cost?").single().name)
             val policy=com.openmausbot.companion.core.DeviceSource("twin","Policy","document","Atlas Pro annual discounts require approval.")
             chat.memory.add("twin",policy)

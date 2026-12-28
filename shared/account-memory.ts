@@ -60,16 +60,24 @@ export function memoryKeywords(query: string): string[] {
 
 // Infer only explicit periods. "This year" can describe when an unrelated
 // monthly price took effect, so a bare year or month is not a billing rate.
-export function memoryPeriod(text: string) {
-  const value=text.normalize("NFC").toLowerCase();
-  const monthly=/(?:\bmonthly|\b(?:per|a|each)\s+month|\/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng)\b/u.test(value);
-  const annual=/(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)|\/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm)\b/u.test(value);
-  return monthly===annual ? undefined : monthly ? "month" : "year";
+export function memoryRate(text: string) {
+  const value=text.normalize("NFKC").toLowerCase().replaceAll("_"," ");
+  const monthly=/(?:\bmonthly|\b(?:per|a|each)\s+month(?!\s+ago\b)|\/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng|\b(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa)))\b/u.exec(value)?.[0];
+  const annual=/(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|\/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm|\b(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa)))\b/u.exec(value)?.[0];
+  if (!!monthly===!!annual) return undefined;
+  return monthly ? {unit:"month", phrase:monthly} : {unit:"year", phrase:annual!};
+}
+
+// Seat counts qualify a quote, including single digits that aren't indexed.
+// Leave general rates and ranges available for the reader to interpret.
+export function memorySeats(text: string) {
+  const value=text.normalize("NFC").toLowerCase().replace(/(?:\b(?:up to|at least|at most|to|through|tối đa|tối thiểu|đến)|[0-9]\s*[-–—])\s+[0-9]+/gu," ");
+  return new Set(Array.from(value.matchAll(/(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu), match=>match[1]));
 }
 
 export function memoryQueryTerms(query: string) {
   // In "plan a site visit" the article is not a plan identifier.
-  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
+  const text = query.slice(0,2048).replace(/\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[A-Z]{3}|usd|eur|vnd|gbp|vat|gst|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
   const terms = memoryKeywords(text);
   if (identifiers.length) {

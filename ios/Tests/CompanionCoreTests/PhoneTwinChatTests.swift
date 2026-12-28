@@ -34,6 +34,31 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Gói A giá theo năm?"), ["Gói A 1.900.000đ/năm"])
     }
 
+    func testQuotesStayWithTheirPlanAndTeamSize() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let rates = ["Plan A for 5 users costs 90 USD per month", "Plan A for 10 users costs 170 USD per month",
+                     "Model C 88 USD each month", "Gói D giá 99.000đ một tháng", "Gói E giá 999.000đ một năm"]
+        for text in rates {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("How much is plan a monthly for 5 users?"),[rates[0]])
+        XCTAssertEqual(try hits("Plan A per month for 10 seats?"),[rates[1]])
+        XCTAssertTrue(try hits("Plan A for 7 users?").isEmpty)
+        XCTAssertEqual(Set(try hits("Plan A and Model C per month in USD?")),Set(rates.prefix(3)))
+        XCTAssertEqual(try hits("Gói D giá 1 tháng?"),[rates[3]])
+        XCTAssertTrue(try hits("Gói D giá mỗi năm?").isEmpty)
+        XCTAssertTrue(try hits("Gói E giá một tháng?").isEmpty)
+        let revised = "Plan A 105 USD monthly for 5 users"
+        for text in [revised, "Plan B launched a year ago. It costs $19 monthly.", "Plan C annual_fee 100", "Acme 26 USD monthly"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan A per month for 5 users?").first,revised)
+        XCTAssertTrue(try hits("Plan B annual fee?").isEmpty)
+        XCTAssertTrue(try hits("Plan C monthly?").isEmpty)
+        XCTAssertTrue(try hits("What is the monthly price for Nam?").isEmpty)
+    }
+
     func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let items = (1...9).map { i in
@@ -61,6 +86,7 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try chat.references(for:"How much is plan a monthly ",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         XCTAssertEqual(try chat.references(for:"How do I plan a site visit?",scope:"twin").map(\.name),["Site visit Friday"])
         XCTAssertEqual(try chat.references(for:"How do I plan a renewal with a customer?",scope:"twin").map(\.name),["Customer renewal"])
+        XCTAssertEqual(try chat.references(for:"How do I plan a renewal with the customer?",scope:"twin").map(\.name),["Customer renewal"])
         XCTAssertEqual(try chat.references(for:"How much does plan a cost?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
         let policy = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Atlas Pro annual discounts require approval.")
         try chat.saveDeviceSource(policy,scope:"twin")

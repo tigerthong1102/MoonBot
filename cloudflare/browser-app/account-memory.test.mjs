@@ -1,17 +1,26 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryPeriod,memoryQueryTerms,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryRate,memoryQueryTerms,memorySeats,memoryAllowance,memoryEntitlements,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
 const ken={scope:"ken",name:"SKILL.md",kind:"skill",text:"Ken preferences Orchard"};
 const personal={scope:"personal",name:"me.txt",kind:"text",text:"Use a numbered summary"};
 
+test("recognizes seat counts without converting ranges or unit prices to fixed team sizes",()=>{
+  assert.deepEqual([...memorySeats("Plan A for 5 users or 10 seats")],["5","10"]);
+  assert.deepEqual([...memorySeats("Gói 5 người dùng")],["5"]);
+  for (const text of ["Plan A $5 per user", "up to 10 users", "2–5 seats", "3 - 10 seats", "tối đa 10 người"]) {
+    assert.equal(memorySeats(text).size,0);
+  }
+});
+
 test("distinguishes explicit price periods without treating dates as rates",()=>{
-  for (const text of ["monthly", "per month", "$20/month", "mỗi tháng", "150.000đ/tháng"]) assert.equal(memoryPeriod(text),"month");
-  for (const text of ["annual", "annually", "yearly", "per year", "per annum", "120 USD/yr", "hằng năm", "giá theo năm"]) assert.equal(memoryPeriod(text),"year");
-  for (const text of ["last year", "this month", "monthly and yearly rates"]) assert.equal(memoryPeriod(text),undefined);
+  const memoryPeriod=text=>memoryRate(text)?.unit;
+  for (const text of ["monthly", "per month", "$20/month", "mỗi tháng", "150.000đ một tháng", "1 tháng", "150.000đ/tháng"]) assert.equal(memoryPeriod(text),"month");
+  for (const text of ["annual", "annually", "yearly", "per year", "annual_fee", "ＡＮＮＵＡＬ", "per annum", "120 USD/yr", "hằng năm", "giá theo năm", "giá một năm", "1 năm"]) assert.equal(memoryPeriod(text),"year");
+  for (const text of ["last year", "a month ago", "a year ago", "1 tháng 5", "một năm trước", "this month", "monthly and yearly rates"]) assert.equal(memoryPeriod(text),undefined);
   assert.equal(memoryPeriod("This year our rate is $20 per month."),"month");
 });
 
@@ -27,6 +36,7 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("What is the tax?"),["tax"]);
   assert.deepEqual(memoryQueryTerms("How do I plan an annual meeting?"),["meeting","annual"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a monthly meeting?"),["monthly","meeting"]);
+  assert.deepEqual(memoryQueryTerms("How do I plan a renewal with the customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal with a customer?"),["customer","renewal"]);
   assert.deepEqual(memoryQueryTerms("How do I plan a renewal meeting?"),["renewal","meeting"]);
   for (const modifier of ["monthly in USD", "monthly with VAT", "monthly for 10 users", "yearly in GBP"]) {

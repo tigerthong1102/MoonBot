@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryPeriod, memoryQueryTerms, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, memoryQueryTerms, memorySeats, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -397,12 +397,13 @@ async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
   return incomplete;
 }
 
-const periodWords=new Set("monthly annual annually yearly month year annum per each moi hang theo thang nam".split(" "));
-
 export async function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
   const words = memoryQueryTerms(query);
   const labels=words.filter(word=>word.includes(" "));
-  const period=memoryPeriod(query.slice(0,2048));
+  const period=memoryRate(query.slice(0,2048));
+  // Only the actual phrase describes the rate. Nam and Theo can be names.
+  const rateWords=period ? memoryKeywords(period.phrase) : [];
+  const topics=words.filter(word=>!rateWords.includes(word));
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
   try {
@@ -435,6 +436,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     }
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
     const currency=labels.length ? requestedCurrencies(query) : [];
+    const seats=labels.length ? memorySeats(query.slice(0,2048)) : undefined;
     function add(row: Part, score: number) {
       const key = row.id+"/"+row.part;
       scores.set(key,{row,score:score+(scores.get(key)?.score??0),matches:0});
@@ -452,7 +454,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         // A page of annual prices can precede the matching monthly one.
         // Examine more candidates for the exact identifier, keeping the
         // same limits on excerpts and bytes sent to the provider.
-        const qualified=term.includes(" ") && (period || currency.length);
+        const qualified=term.includes(" ") && (period || currency.length || seats?.size);
         const indexed=await recent(parts.index("tokens"),term,qualified ? 32 : 8);
         for (const row of indexed) add(row,0);
         if (readOnlyFallback && term.includes(" ")) {
@@ -463,8 +465,13 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           // Results below the inspected range may predate an unseen revision.
           if (page.length===32) {
             const floor=[page[31].id,page[31].part];
-            const prior=floors.get(prefix);
-            if ((!prior || indexedDB.cmp(floor,prior)>0) && !await covered(floor)) floors.set(prefix,floor);
+            // A numeric fallback scans one suffix, not every plan. Do not
+            // hide Plan 34 just because the number 12 is very common.
+            const boundary=await result(state.get("legacyLabel/"+prefix));
+            if (boundary!==false) {
+              const inspected=boundary && indexedDB.cmp(boundary,floor)<0 ? boundary : floor;
+              if (!await covered(inspected)) floors.set(term,inspected);
+            }
           }
           for (const row of page) {
             if (memoryKeywords(row.text).some(word=>audience+"/"+word===term)) {
@@ -476,6 +483,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       }
       // Only candidate discovery is recency-limited. A passage found via a
       // rare word must still get credit for its other matches beyond that cap.
+      const samePeriod=new Set<Part>();
       const candidates=[...scores.values()].filter(({row})=>{
         if (row.scope!==audience) return false;
         for (const label of labels) {
@@ -483,20 +491,27 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         }
         if (period && (row.kind==="document" || labels.length)) {
           const includes=(term:string)=>row.terms.includes(audience+"/"+term);
-          const sourcePeriod=memoryPeriod(row.text);
+          const sourcePeriod=memoryRate(row.text);
+          if (sourcePeriod?.unit===period.unit) samePeriod.add(row);
           // Matching a billing period alone is not evidence for the topic.
-          const topics=words.filter(word=>!periodWords.has(word));
-          if (topics.length && !topics.some(includes) || sourcePeriod && sourcePeriod!==period) {
+          if (topics.length && !topics.some(includes) || sourcePeriod && sourcePeriod.unit!==period.unit) {
             scores.delete(row.id+"/"+row.part);
             return false;
           }
         }
         if (!labels.length) return true;
+        if (seats?.size) {
+          const counts=memorySeats(row.text);
+          if (counts.size && ![...counts].some(count=>seats.has(count))) {
+            scores.delete(row.id+"/"+row.part);
+            return false;
+          }
+        }
         if (labels.some(label=>{
           if (!row.terms.includes(audience+"/"+label)) return false;
-          const prefix=audience+"/"+label.split(" ")[0];
-          if (!floors.has(prefix)) return true;
-          const floor=floors.get(prefix);
+          const key=audience+"/"+(readOnlyFallback ? label : label.split(" ")[0]);
+          if (!floors.has(key)) return true;
+          const floor=floors.get(key);
           return floor!==undefined && indexedDB.cmp([row.id,row.part],floor)>=0;
         }) &&
             (!currency.length || currency.some(code=>row.terms.includes(audience+"/"+code)))) return true;
@@ -504,7 +519,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         return false;
       });
       for (const term of terms) {
-        const hits=candidates.filter(({row})=>row.terms.includes(term));
+        const rateTerm=rateWords.some(word=>term===audience+"/"+word);
+        const hits=candidates.filter(({row})=>row.terms.includes(term) || rateTerm && samePeriod.has(row));
         for (const hit of hits) {
           hit.score+=6+12/hits.length;
           hit.matches++;
@@ -515,10 +531,18 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       // evidence for that plan. A numbered quote belongs to the facts.
       if (voice && labels.length && best && !/\p{N}/u.test(voice.text) &&
           !memoryKeywords(voice.text).some(word=>word.includes(" "))) add(voice,100);
-      if (best>=3 || best===2 && (labels.length || words.length===2)) {
-        for (const {row,matches} of candidates) {
-          if (labels.length ? matches<best : row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
+      // A comparison can have differently worded evidence for each plan.
+      // Rank within each requested label, then reserve one slot per label.
+      if (labels.length) {
+        const winners=new Set<Part>();
+        for (const label of labels) {
+          const group=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
+          const top=Math.max(0,...group.map(hit=>hit.matches));
+          for (const hit of group) if (hit.matches===top) winners.add(hit.row);
         }
+        for (const {row} of candidates) if (!winners.has(row)) scores.delete(row.id+"/"+row.part);
+      } else if (best>=3 || best===2 && words.length===2) {
+        for (const {row,matches} of candidates) if (row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
       }
     }
     const output: MemoryExcerpt[] = [];
@@ -537,7 +561,12 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       (similar ? repeats : first).push(row);
       if (!similar && templates.length<5) templates.push({kind:row.kind,terms:new Set(row.terms)});
     }
-    for (const row of [...first,...repeats]) {
+    const priority=new Set<Part>();
+    if (labels.length>1) for (const label of labels) {
+      const match=first.find(row=>row.terms.includes(row.scope+"/"+label)) ?? repeats.find(row=>row.terms.includes(row.scope+"/"+label));
+      if (match) priority.add(match);
+    }
+    for (const row of new Set([...priority,...first,...repeats])) {
       if (available<160 || output.length===5) break;
       const text=row.text;
       if (byteSize(text)>available) continue;

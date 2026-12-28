@@ -229,12 +229,21 @@ extension PhoneTwinChat {
     private static let priceTerms: Set<String> = ["price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu"]
 
     private enum Period { case month, year }
-    private static let periodWords = Set("monthly annual annually yearly month year annum per each moi hang theo thang nam".components(separatedBy:" "))
-    private static func period(_ text: String) -> Period? {
-        let value = text.precomposedStringWithCanonicalMapping.lowercased()
-        let monthly = value.range(of: #"(?:\bmonthly|\b(?:per|a|each)\s+month|/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng)\b"#, options:.regularExpression) != nil
-        let annual = value.range(of: #"(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)|/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm)\b"#, options:.regularExpression) != nil
-        return monthly == annual ? nil : (monthly ? .month : .year)
+    private static func period(_ text: String) -> (unit:Period, phrase:String)? {
+        let value = text.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of:"_",with:" ")
+        let monthly = value.range(of: #"(?:\bmonthly|\b(?:per|a|each)\s+month(?!\s+ago\b)|/\s*(?:mo|month|tháng)|\b(?:mỗi|hàng|hằng|theo)\s+tháng|\b(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa)))\b"#, options:.regularExpression)
+        let annual = value.range(of: #"(?:\b(?:annual(?:ly)?|yearly)|\b(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|/\s*(?:yr|year|năm)|\b(?:mỗi|hàng|hằng|theo)\s+năm|\b(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa)))\b"#, options:.regularExpression)
+        if let monthly, annual == nil { return (.month,String(value[monthly])) }
+        if let annual, monthly == nil { return (.year,String(value[annual])) }
+        return nil
+    }
+
+    private static let seats = try? NSRegularExpression(pattern:#"(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])"#)
+    private static func seatCounts(_ text:String) -> Set<String> {
+        let value = text.precomposedStringWithCanonicalMapping.lowercased().replacingOccurrences(
+            of:#"(?:\b(?:up to|at least|at most|to|through|tối đa|tối thiểu|đến)|[0-9]\s*[-–—])\s+[0-9]+"#, with:" ", options:.regularExpression) as NSString
+        let matches = seats?.matches(in:value as String, range:NSRange(location:0,length:value.length)) ?? []
+        return Set(matches.map { value.substring(with:$0.range(at:1)) })
     }
 
     private static func queryTerms(_ query: String) -> [String] {
@@ -267,20 +276,22 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[a-zA-Z]{3}|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal)(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:[A-Z]{3}|usd|eur|vnd|gbp|vat|gst|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let terms = Self.queryTerms(search)
         let period = Self.period(search)
-        let topic = Set(terms.prefix(12)).subtracting(Self.periodWords)
-        let labels = Set(terms.filter { $0.contains(" ") })
+        let rateWords = period.map { Self.lookupTerms($0.phrase) } ?? []
+        let topic = Set(terms.prefix(12)).subtracting(rateWords)
+        let labels = terms.prefix(12).filter { $0.contains(" ") }
+        let seats = labels.isEmpty ? [] : Self.seatCounts(search)
         let currency = Set(search.split { !$0.isLetter }.filter {
             !labels.isEmpty && $0.count == 3 && Locale.commonISOCurrencyCodes.contains(String($0))
         }.map { $0.lowercased() })
         let words = terms.prefix(12).sorted { $0.count > $1.count }
             .map { "\"" + $0 + "\"" }
-        let query = "SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
+        let query = "SELECT s.scope,s.name,s.kind,t.body,t.docid FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         var found = [DeviceSource]()
         var scores = [DeviceSource:Set<String>]()
-        var order = [DeviceSource]()
+        var recency = [DeviceSource:Int64]()
         func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false) throws {
             try statement(query+condition) { q in
                 try bind(scope,to:q,at:1)
@@ -295,13 +306,20 @@ extension PhoneTwinChat {
                         var context = Set(Self.lookupTerms(row.text))
                         if !labels.isEmpty {
                             context.formUnion(Self.queryTerms(row.text).filter { $0.contains(" ") })
-                            if labels.isDisjoint(with:context) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                            if context.isDisjoint(with:labels) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                            if !seats.isEmpty {
+                                let counts = Self.seatCounts(row.text)
+                                if !counts.isEmpty && counts.isDisjoint(with:seats) { continue }
+                            }
                         }
                         if let period, row.kind == "document" || !labels.isEmpty {
-                            if let sourcePeriod = Self.period(row.text), sourcePeriod != period { continue }
+                            if let sourcePeriod = Self.period(row.text) {
+                                if sourcePeriod.unit != period.unit { continue }
+                                context.formUnion(rateWords)
+                            }
                             if !topic.isEmpty && topic.isDisjoint(with:context) { continue }
                         }
-                        order.append(row)
+                        recency[row] = sqlite3_column_int64(q,4)
                         scores[row] = context.intersection(terms.prefix(12))
                     } else { found.append(row) }
                 }
@@ -311,17 +329,31 @@ extension PhoneTwinChat {
         if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
         if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joined(separator:" AND "),ranked:true) }
         for word in words where found.count < 4 {
-            let limit = word.contains(" ") && (period != nil || !currency.isEmpty) ? 32 : 8
+            let limit = word.contains(" ") && (period != nil || !currency.isEmpty || !seats.isEmpty) ? 32 : 8
             try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT \(limit)",word,ranked:true)
             if !word.contains(" ") {
                 try collect("p.id IN (SELECT docid FROM device_terms WHERE device_terms MATCH ?) ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             }
         }
         let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) }
-        let best = scores.values.map(\.count).max() ?? 0
-        let eligible = order.filter {
-            let count = scores[$0,default:[]].count
-            return labels.isEmpty ? (!specific || $0.kind != "document" || count > 1) : count == best
+        let ranked = scores.keys.sorted { a,b in
+            let left = scores[a,default:[]].count, right = scores[b,default:[]].count
+            return left == right ? recency[a,default:0] > recency[b,default:0] : left > right
+        }
+        var eligible = [DeviceSource]()
+        if labels.isEmpty {
+            eligible = ranked.filter { !specific || $0.kind != "document" || scores[$0,default:[]].count > 1 }
+        } else {
+            // Select each requested plan's strongest evidence before ties.
+            var winners = Set<DeviceSource>()
+            for label in labels {
+                let group = ranked.filter { scores[$0]?.contains(label) == true }
+                guard let first = group.first else { continue }
+                if !eligible.contains(first) { eligible.append(first) }
+                winners.formUnion(group.prefix { scores[$0]?.count == scores[first]?.count })
+            }
+            let selected = Set(eligible)
+            eligible += ranked.filter { winners.contains($0) && !selected.contains($0) }
         }
         if scope == "twin" && drafting && !labels.isEmpty && !eligible.isEmpty {
             try statement(query+"p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") { q in
@@ -334,7 +366,7 @@ extension PhoneTwinChat {
             }
         }
         var templates = [(source:DeviceSource, terms:Set<String>)](), repeats = [DeviceSource]()
-        for item in eligible.sorted(by: { scores[$0,default:[]].count > scores[$1,default:[]].count }) {
+        for item in eligible {
             if found.count == 4 { break }
             let terms = Set(Self.lookupTerms(item.text))
             let similar = terms.count >= 5 && templates.contains { other in

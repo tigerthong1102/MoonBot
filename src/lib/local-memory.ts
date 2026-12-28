@@ -492,7 +492,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           normalized.set(row,context);
         }
         if (period && (row.kind!=="skill" || labels.length)) {
-          if (generic && !priceEvidence.test(row.text)) return discard();
+          if (generic && !priceEvidence(row.text)) return discard();
           const rate=memoryRate(row.text,period.unit);
           if (rate ? rate.unit!==period.unit : labels.length || !topics.length) return discard();
           const context=new Set(memoryKeywords(rate?.rest ?? row.text));
@@ -545,8 +545,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         const winners=new Set<Part>();
         for (const label of labels) {
           const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
-          const unquoted=matching.filter(hit=>!/(?:customer|buyer|client)\s+(?:claims?|says?|requests?)|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng)/iu.test(hit.row.text));
-          const pool=unquoted.length!==matching.length && unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text)) ? unquoted : matching;
+          const unquoted=matching.filter(hit=>!/(?:^|[\n“"]\s*)(?:(?:the )?(?:customer|buyer|client)\s+(?:claims?|says?|requests?|e-?mail|message|wrote)\b|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu.test(hit.row.text));
+          const pool=unquoted.length!==matching.length && unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text)) ? unquoted : matching;
           const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;
           const top=Math.max(0,...pool.map(strength));
           const group=pool.filter(hit=>strength(hit)===top);

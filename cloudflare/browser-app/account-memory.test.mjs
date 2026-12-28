@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryRate,offerSupports,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryRate,offerSupports,priceEvidence,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
@@ -105,7 +105,37 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
   assert.ok(!matches("Plan A supports up to 5 users; $10 per month; up to 10 users; $180 yearly",10));
   assert.ok(matches("Plan A up to 5 users $100 yearly; 10 users $18 monthly",10));
   assert.ok(!matches("Plan A $10 per month; supports up to 5 users",10));
+  assert.ok(matches("Plan A $10 per month; supports up to 5 users",3));
+  assert.ok(matches("Plan A $10 per month; supports up to 5 users",5));
   assert.ok(matches("Plan A $10 per month",10));
+});
+
+test("price evidence keeps each requested customer, amount and period attached to the right offer",()=>{
+  const query="Plan A monthly for Acme? Plan B monthly for Nam?";
+  const supports=(text,plan,q=query)=>offerSupports(text,"month",[plan],new Map(),[],q);
+  assert.ok(supports("Plan A for Acme costs $9 monthly","plan a"));
+  assert.ok(!supports("Plan B for Acme costs $19 monthly","plan b"));
+  assert.ok(supports("Plan B for Nam costs $29 monthly","plan b"));
+  assert.ok(supports("Monthly prices: Plan A $9, Plan B $15","plan b"));
+  assert.ok(supports("Plan A and Plan B cost $15 per month.","plan a"));
+  assert.ok(!supports("Plan A $100/year and Plan B $15 per month.","plan a"));
+  for (const text of ["Plan A costs $1999 per month.","Plan A costs 1999 USD per month.","Plan A is $5 monthly for 2000 users."]) {
+    assert.ok(supports(text,"plan a","Plan A monthly in 2026?"));
+  }
+  assert.ok(!supports("Plan A 2025 9 USD per month; Plan A 2026 90 USD per year","plan a","Plan A monthly in 2026?"));
+  assert.equal(memoryRate("Plan A maintenance costs $20 every month.","month")?.unit,"month");
+  assert.equal(memoryRate("Plan A activation fee $80. Usage reports are sent each month.","month"),undefined);
+  for (const code of ["AUD","GBP","CAD","USD","JPY"]) assert.ok(priceEvidence("29 "+code+" per month"));
+  assert.ok(priceEvidence("Monthly price: Free"));
+  assert.ok(!priceEvidence("Monthly pricing meeting"));
+  assert.ok(!priceEvidence("10 reports each month"));
+  assert.ok(!memoryQueryTerms("How much does it cost to plan a site visit?").includes("plan a"));
+  assert.ok(memoryQueryTerms("What is plan a annually for kim?").includes("plan a"));
+  const ids=["plan a","plan b"];
+  for (const q of ["Compare Plan A and Plan B for 5 users each","Compare both Plan A and Plan B for 5 users"]) {
+    assert.deepEqual(seatsByPlan(q,ids),new Map(ids.map(id=>[id,new Set(["5"])])));
+  }
+  assert.ok(!seatsByPlan("What does Plan A include? Plan B for 5 users each month?",ids).has("plan a"));
 });
 
 test("separates complete Thai words from similar prefixes",()=>{

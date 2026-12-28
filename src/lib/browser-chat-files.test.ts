@@ -102,8 +102,14 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
     }
   }
   const customerSheet=usd+"For Acme only\nMonthly prices:\nPlan A $10\nYearly prices:\nPrices in EUR:\nFor Beta only\nPlan B $99";
+  const reset="Currency: USD\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\nPlan B $20";
+  const unheaded="Plan A $10 monthly\nbilled in EUR\nPlan B $20 monthly\nYearly prices:\n";
+  expect(pricePassage(unheaded,undefined,["plan b"])).toBe("Plan B $20 monthly");
+  expect(pricePassage(unheaded,undefined,["plan a"])).toBe("Plan A $10 monthly\nbilled in EUR");
+  expect(pricePassage(reset,undefined,["plan b"])).not.toContain("Acme");
   const yearSheet="Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20";
   for (const [body,unit,yes,no] of [
+    [reset,"month","Plan B monthly for Beta?","Plan B monthly for Acme?"],
     [customerSheet,"year","Plan B yearly for Beta?","Plan B yearly for Acme?"],
     [yearSheet,"month","Plan B monthly in 2025?","Plan B monthly in 2026?"],
   ] as const) {
@@ -146,6 +152,19 @@ it("keeps the price heading on a late row without repeating unrelated rows or ch
   expect(pricePassage(right,undefined,["plan 61"],"",undefined,false)).toBe("Plan 61 $10 monthly");
   expect(pricePassage(left+"billed ",undefined,["plan 60"],"in EUR\nPlan 61 $10 monthly")).toBe("Plan 60 $10 monthly\nbilled in EUR");
   const section="Prices in USD:\nFor Acme only\nMonthly prices:\n";
+  const charges="Monthly prices:\nCurrency: USD\nSetup fee: $49.\nNo refunds.\nPlan A $10";
+  expect(pricePassage(charges,undefined,["plan a"])).toBe(charges);
+  const discounts=Array.from({length:50},(_,i)=>"Region "+i+" discount available.").join("\n");
+  const rates=usd+discounts+"\nPlan A $10 monthly\nPlan B $20 monthly";
+  expect(pricePassage(rates,undefined,["plan a"])).toBe(usd+"Plan A $10 monthly");
+  expect(pricePassage("Plan B $20 monthly",lastPriceHeading(rates),["plan b"])).toBe(usd+"Plan B $20 monthly");
+  const endOfPage=section+"Plan A $10\nYearly prices:\n";
+  const onNextPage="billed in EUR\nFor Beta only\nPlan B $99";
+  const annual=lastPriceHeading(endOfPage,onNextPage);
+  expect(annual).toBe("Yearly prices:\nbilled in EUR\nFor Beta only");
+  const pricedB=pricePassage(onNextPage,annual,["plan b"],"","billed in EUR",false);
+  expect(offerSupports(pricedB,"year",["plan b"],new Map(),["eur"],"Plan B yearly in EUR for Acme?")).toBe(false);
+  expect(offerSupports(pricedB,"year",["plan b"],new Map(),["eur"],"Plan B yearly in EUR for Beta?")).toBe(true);
   for (const count of [93,94,95,96]) {
     const body=section+Array.from({length:count},(_,i)=>"Plan "+(i+1)+" $"+(i+10)+"\n").join("")+next+"\nPlan C $119\n";
     const chunks=memoryPassages(new TextEncoder().encode(body));

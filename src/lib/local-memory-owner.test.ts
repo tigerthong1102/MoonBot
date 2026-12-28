@@ -22,6 +22,15 @@ it("shares bounded legacy sheet reads between matching parts without losing the 
     expect(parent.heading).toBe("Monthly prices:");
   }
   expect(read).not.toHaveBeenCalled();
+  const simple=sheetContextReader(read,undefined,async (_,code)=>code==="usd");
+  for (const scopedHeading of [true,2]) {
+    const sheetHeading="Prices in USD:\nMonthly prices:";
+    for (const item of matches) {
+      const result=await simple({...item,sheetHeading,sheetCurrency:"Prices in USD:",scopedHeading},true);
+      expect(result.heading).toBe(sheetHeading);
+    }
+  }
+  expect(read).not.toHaveBeenCalled();
   const sparse = sheetContextReader(read,async () => false);
   for (const item of matches) await sparse(item,true);
   expect(read).not.toHaveBeenCalled();

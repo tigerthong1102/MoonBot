@@ -172,6 +172,8 @@ final class PhoneTwinChatTests: XCTestCase {
             }
         }
         let client = usdHeading+"For Acme only\nMonthly prices:\nPlan A $10\n"
+        let reset = "Currency: USD\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\n"
+        let unheaded = "Plan A $10 monthly\nbilled in EUR\nPlan B $20 monthly\nYearly prices:\n"+sheet
         let dates = "Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20"
         let bounded = usdHeading+"Between 5 and 10 seats\nAll prices exclude VAT.\nPlan A $10 monthly\n"+sheet
         let yearlyEUR = usdHeading+"Monthly prices:\n"+(1...77).map { "Plan \($0) $\($0+9)\n" }.joined()
@@ -179,6 +181,10 @@ final class PhoneTwinChatTests: XCTestCase {
         for (body,yes,no,required) in [
             (client+"Yearly prices:\nPrices in EUR:\nFor Beta only\nPlan B $99","Plan B yearly for Beta?","Plan B yearly for Acme?","For Beta only"),
             (client+"Prices in EUR:\nFor Beta only\nPlan B $20 monthly\n"+sheet,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (reset+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (reset+String(sheet.dropFirst("Monthly prices:\n".count))+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (unheaded,"Plan B?","Plan B monthly in EUR?","Plan B $20 monthly"),
+            (unheaded,"Plan A monthly in EUR?","Plan A monthly in USD?","billed in EUR"),
             (dates,"Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
             (bounded,"Plan A monthly for 7 seats?","Plan A monthly for 12 seats?","Between 5 and 10 seats"),
             (bounded,"Does Plan A include VAT?","Plan A monthly for 4 seats?","All prices exclude VAT."),
@@ -203,6 +209,17 @@ final class PhoneTwinChatTests: XCTestCase {
         let nextSection = "Prices in EUR:\nFor Beta only\nYearly prices:\nPlan B $99"
         try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Sections",kind:"document",text:scope+monthly+nextSection+"\n"+yearly),scope:"twin")
         XCTAssertEqual(try tiers.references(for:"Plan B yearly for Beta?",scope:"twin").map(\.text),[nextSection])
+        let discounts = (1...50).map { "Region \($0) discount available.\n" }.joined()
+        for (intro,question,required) in [
+            ("Monthly prices:\nCurrency: USD\nSetup fee: $49.\nNo refunds.\n","Plan A setup fee?","Setup fee: $49.\nNo refunds."),
+            (usdHeading+discounts,"Plan A monthly?","Plan A $10 monthly"),
+            (usdHeading+discounts,"Plan B?","Plan B $20 monthly"),
+        ] {
+            let billing = try PhoneTwinChat(path:":memory:")
+            let body = intro+"Plan A $10 monthly\nPlan B $20 monthly\n"+sheet
+            try billing.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:body),scope:"twin")
+            XCTAssertTrue(try billing.references(for:question,scope:"twin").first?.text.contains(required) == true,question)
+        }
         let comparison = try PhoneTwinChat(path:":memory:")
         let comparisonSheet = (1...200).map { "Plan \($0) $10 monthly\n" + ($0 == 49 ? "billed in EUR\n" : "") }.joined()
         try comparison.saveDeviceSource(DeviceSource(scope:"twin",name:"Compare",kind:"document",text:comparisonSheet),scope:"twin")
@@ -285,6 +302,10 @@ final class PhoneTwinChatTests: XCTestCase {
             ("Plan 964 5 seats 10 USD monthly / 10 seats (save 10%) 99 EUR annually","Plan 964 monthly in USD for 5 seats?","Plan 964 monthly in EUR for 5 seats?"),
             ("Plan 965 5 seats 10 USD monthly / 10 seats free in 2025 only","Plan 965 monthly in USD for 5 seats in 2026?","Plan 965 monthly in USD for 10 seats?"),
             ("Plan 970 10 USD/5 seats monthly (annual renewal)","Plan 970 monthly in USD for 5 seats?","Plan 970 yearly in USD for 5 seats?"),
+            ("Plan 971 10 USD/5 seats monthly with free support","Plan 971 monthly in USD for 5 seats?","Plan 971 monthly in USD for 10 seats?"),
+            ("Plan 972 10 USD/5 users monthly including free setup","Plan 972 monthly in USD for 5 users?","Plan 972 yearly in USD for 5 users?"),
+            ("Plan 973 5 seats 10 USD monthly / 10 seats (promo) free in 2025 only","Plan 973 monthly in USD for 5 seats in 2026?","Plan 973 monthly in USD for 10 seats?"),
+            ("Plan 974 5 seats 10 USD monthly / 10 seats 99 EUR yearly with free onboarding","Plan 974 yearly in EUR for 10 seats?","Plan 974 monthly in USD for 10 seats?"),
             ("Plan 966 5 users 10 USD monthly / 10 users free","Plan 966 monthly in USD for 5 users?","Plan 966 monthly in USD for 10 users?"),
             ("PLAN 967 $10 FOR ALL 2025 ANNUAL CONTRACTS","Plan 967 price in 2025?","Plan 967 price in 2026?"),
             ("Subscribe to Plan 968 for ALL 1999 annually.","Plan 968 yearly in ALL in 2026?","Plan 968 yearly in USD in 2026?"),
@@ -304,6 +325,11 @@ final class PhoneTwinChatTests: XCTestCase {
             ("Plan 942 costs $10 monthly.","What does Plan 942 cost? Does Payroll include monthly reports?","What does Plan 942 cost? Does our current subscription include monthly reports?"),
             ("Plan 943 costs $10 monthly.","What does Plan 943 cost? Does Payroll include monthly reports?","What does Plan 943 cost? Does the same tier include monthly reports?"),
             ("Plan 944 costs $10 monthly.","What does Plan 944 cost? Does Payroll include monthly reports?","What does Plan 944 cost? Does the package include monthly reports?"),
+            ("Plan 975 ALL 1999 monthly including VAT","Plan 975 monthly in ALL in 2026?","Plan 975 monthly in USD in 2026?"),
+            ("Subscribe to Plan 976 for ALL 1999 monthly including taxes","Plan 976 monthly in ALL in 2026?","Plan 976 yearly in ALL in 2026?"),
+            ("PLAN 977 USD 10 FOR ALL 2025 YEARLY AGREEMENTS","Plan 977 price in 2025?","Plan 977 price in 2026?"),
+            ("Plan 978 from Acme costs $10 monthly.","Plan 978 price? Does the service desk at Beta send monthly reports?","I use Plan 978 from Acme. Does the plan from Acme include monthly reports?"),
+            ("Plan 979 from Acme includes monthly reports.","I use Plan 979 from Acme. Does the plan from Acme include monthly reports?","I use Plan 979 from Acme. Does my plan from Acme include monthly backups?"),
             ("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
             ("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
             ("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),

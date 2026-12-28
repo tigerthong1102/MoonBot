@@ -36,7 +36,8 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-type Part = MemoryExcerpt & { id: string; part: number; sheetHeading?:string; sheetCurrency?:string; scopedHeading?:number; terms: string[] };
+const SHEET_CONTEXT_VERSION=3;
+type Part = MemoryExcerpt & { id: string; part: number; sheetHeading?:string; sheetCurrency?:string; scopedHeading?:number|boolean; terms: string[] };
 type Info = MemoryItem & { hash: string };
 
 async function access<T>(owner: string, write: boolean, work: (files: IDBObjectStore, parts: IDBObjectStore, state: IDBObjectStore) => Promise<T>) {
@@ -202,7 +203,7 @@ async function storeSources(owner: string, scope: MemoryScope, sources: MemoryEx
       let sheetHeading="", sheetCurrency="";
       const pages=memoryPassages(data);
       for (const [part,text] of pages.entries()) {
-        parts.add({id,scope,kind,name,part,text,sheetHeading,sheetCurrency,scopedHeading:2,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+        parts.add({id,scope,kind,name,part,text,sheetHeading,sheetCurrency,scopedHeading:SHEET_CONTEXT_VERSION,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
         if (!part || text.includes(":") || text.includes("=") || /\bin\s|bằng\s/iu.test(text)) {
           const following=pages.slice(part+1,part+3).join("");
           sheetHeading=lastPriceHeading(text,following,sheetCurrency,sheetHeading,!part) ?? sheetHeading;
@@ -264,12 +265,22 @@ type SheetContext = {heading?:string; currency?:string};
 type SheetPart = Pick<Part,"id"|"scope"|"part"|"text"|"sheetHeading"|"sheetCurrency"|"scopedHeading">;
 
 export function sheetContextReader(read:(id:string,first:number,last:number)=>Promise<SheetPart[]>,
-    hasDeclaration?:(row:SheetPart)=>Promise<boolean>) {
+    hasDeclaration?:(row:SheetPart)=>Promise<boolean>,
+    onlyInitialCurrency?:(row:SheetPart,code:string)=>Promise<boolean>) {
   const sources=new Map<string,SheetContext[]>();
   return async (row:SheetPart,needCurrency=false):Promise<SheetContext>=>{
     const {sheetHeading:heading,sheetCurrency:currency}=row;
-    if (!row.part || row.scopedHeading===2 || (currency==="" && (heading==="" ||
+    if (!row.part || row.scopedHeading===SHEET_CONTEXT_VERSION || (currency==="" && (heading==="" ||
         heading && !lastSheetCurrency(heading,true) && lastPriceHeading(heading)))) return {heading,currency};
+    // Version 1/2 already stored simple currency + rate headings. Reuse a
+    // matching pair only when the index rules out later redeclarations.
+    if (row.scopedHeading && heading && currency && heading.startsWith(currency+"\n")) {
+      const rate=heading.slice(currency.length+1);
+      const code=/\b([a-z]{3})[.:]?$/iu.exec(currency)?.[1];
+      if (code && !rate.includes("\n") && lastSheetCurrency(currency,false)===currency &&
+          lastPriceHeading(rate)===rate && !lastSheetCurrency(rate,true) &&
+          await onlyInitialCurrency?.(row,code.toLowerCase())) return {heading,currency};
+    }
     if (heading==="" && !currency && !lastPriceHeading(row.text,"",undefined,undefined,!row.part) &&
         (hasDeclaration ? !await hasDeclaration(row) : !needCurrency)) return {heading,currency};
     const key=row.scope+"/"+row.id;
@@ -473,6 +484,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
     // Earlier builds stored an empty title without a currency field.
     // Check indexed declaration words before loading any preceding pages.
     const declaredFiles=new Map<string,Map<string,number>|null>();
+    const currencyKeys=new Map<string,[string,number][]>();
     const previousHeading=sheetContextReader((id,first,last)=>
       result(parts.getAll(IDBKeyRange.bound([id,first],[id,last]))),async row=>{
         if (!declaredFiles.has(row.scope)) {
@@ -495,6 +507,16 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         }
         const first=declaredFiles.get(row.scope);
         return !first || (first.get(row.id) ?? Infinity)<row.part;
+      },async (row,code)=>{
+        const key=row.scope+"/"+code;
+        let hits=currencyKeys.get(key);
+        if (!hits) {
+          hits=await result(parts.index("tokens").getAllKeys(key,128)) as [string,number][];
+          currencyKeys.set(key,hits);
+        }
+        if (hits.length===128) return false;
+        const prior=hits.filter(([id,part])=>id===row.id && part<row.part);
+        return prior.length===1 && prior[0][1]===0;
       });
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
     const currency=labels.length ? requestedCurrencies(query) : [];
@@ -561,7 +583,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         if (!labels.some(label=>row.terms.includes(audience+"/"+label)) &&
             !(readOnlyFallback && memoryKeywords(row.text).some(term=>labels.includes(term)))) continue;
         const {heading:title,currency:declared}=await previousHeading(row,!!currency.length);
-        if (!title && !declared && !/[\n\r\f]$/u.test(row.text) && !(currency.length && /[ \t]$/u.test(row.text)) && !lastPriceHeading(row.text,"",undefined,undefined,!row.part) &&
+        if (!title && !declared && !/[\n\r\f \t]$/u.test(row.text) && !lastPriceHeading(row.text,"",undefined,undefined,!row.part) &&
             !lastSheetCurrency(row.text,!row.part) && !lastSheetCurrency(row.text.split(/[\n\r\f]/u,1)[0],true)) continue;
         const key=IDBKeyRange.bound([row.id,row.part+1],[row.id,row.part+2]);
         const next:Part[]=await result(parts.getAll(key));

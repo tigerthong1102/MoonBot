@@ -16,6 +16,28 @@ public enum PhoneTwinContentError: Error { case sensitive }
 
 private enum ChatError: Error { case storage, invalidMessage, missingQuestion }
 
+public struct DeviceSourceBundle: Codable, Sendable {
+    public static let version = "startupbot-memory-bundle-v1"
+    public static let maxCount = 128
+    public static let maxExportText = 1024 * 1024
+    public let format, scope: String
+    public let sources: [DeviceSource]
+
+    public init(scope: String, sources: [DeviceSource]) {
+        (self.format, self.scope, self.sources) = (Self.version, scope, sources)
+    }
+
+    public func encoded() throws -> Data {
+        guard (1...Self.maxCount).contains(sources.count), sources.allSatisfy({ $0.scope == scope }),
+              sources.reduce(0, { $0 + $1.text.utf8.count }) <= PhoneTwinDocument.maxFile else {
+            throw DeviceMemoryError.invalid
+        }
+        let data = try JSONEncoder().encode(self)
+        guard data.count <= PhoneTwinDocument.maxFile else { throw DeviceMemoryError.full }
+        return data
+    }
+}
+
 public struct PhoneTwinImportDraft: Codable {
     public var transcript = ""
     public var name = ""

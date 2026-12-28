@@ -285,7 +285,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val code=currencyLine.matchEntire(line.lowercase())?.groupValues?.get(1) ?: return false
         return runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
-    private val billingRule=Regex("""\b(?:vat|gst|tax(?:es)?|surcharges?|discounts?|payment terms|due (?:on|within|in)|billed (?:monthly|annually|yearly))\b|thuế|phụ phí""")
+    private val billingRule=Regex("""\b(?:vat|gst|tax(?:es)?|surcharges?|fees?|refund(?:s|able|ed|ing)?|discounts?|payment terms|due (?:on|within|in)|billed (?:monthly|annually|yearly))\b|thuế|phụ phí|hoàn tiền""")
     private fun sheetRestriction(line:String):Boolean {
         val value=normalizeSeats(line)
         return billingRule.containsMatchIn(value) || sheetCurrency(line) || seatLimits(value)!=null || seatCounts(value).isNotEmpty() || year.containsMatchIn(value) || customer.containsMatchIn(value)
@@ -338,12 +338,13 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 if (rate!=null) {
                     val intro=block(rate)
                     val terms=intro.takeWhile { !sheetCurrency(it) }
-                    heading=(listOf(rate)+terms).joinToString("\n")
+                    rateFirst=terms.size<intro.size
+                    val replaced=currency!=null || lines.indexOfLast { it.trim()==declaration }>lines.indexOfLast { it.trim()==rate }
+                    heading=if (!rateFirst && replaced) rate else (listOf(rate)+terms).joinToString("\n")
                     val code=intro.getOrNull(terms.size)
                     if (currency==null && code!=null && (declaration==null || declaration==code ||
                         lines.indexOfLast { it.trim()==rate }>lines.indexOfLast { it.trim()==declaration })) {
                         currency=(listOf(code)+intro.drop(terms.size+1).filter(::sheetRestriction)).joinToString("\n")
-                        rateFirst=true
                     }
                 }
                 if (currency==null && declaration!=null) {
@@ -374,6 +375,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         if (part==0L && full==body) return body
         val rows=mutableListOf<String>()
         var selected=false
+        var beforeRows=part==0L
         var billingIntro:Boolean?=null
         var offset=0
         var included:String?=null
@@ -383,11 +385,15 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             val clean=line.trim()
             if (clean.isEmpty()) continue
             val billing=sheetTitle.matches(clean)
-            val starts=billingIntro!=null || (part==0L && heading==null && currency==null) || currencyDefault(clean)
+            val starts=billingIntro!=null || beforeRows || currencyDefault(clean)
             if (billing || (starts && sheetCurrency(clean))) {
                 if (continuation) break
                 if (billing) { heading=clean; rateFirst=currency==null }
-                else { currency=clean; if (billingIntro==true) rateFirst=true }
+                else {
+                    if (billingIntro==true || currency==null) rateFirst=true
+                    else if (!rateFirst) heading=heading?.substringBefore('\n')
+                    currency=clean
+                }
                 billingIntro=billing
                 selected=false
                 continue
@@ -395,12 +401,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             val ids=queryTerms(line).filter { ' ' in it }
             if (ids.isNotEmpty()) {
                 if (continuation) break
+                beforeRows=false
                 billingIntro=null
                 selected=ids.any { it in wanted }
                 if (selected) {
                     val context=(if (rateFirst) listOfNotNull(heading,currency) else listOfNotNull(currency,heading)).joinToString("\n")
-                    if (context.isEmpty()) return body
-                    if (included!=context) rows.add(context)
+                    if (context.isNotEmpty() && included!=context) rows.add(context)
                     included=context
                 }
             }
@@ -409,7 +415,14 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             if (selected) rows.add(line)
         }
         if (rows.isEmpty()) return body
-        return rows.joinToString("\n").takeIf { it.toByteArray().size<=1200 }
+        val excerpt=rows.joinToString("\n")
+        if (excerpt.toByteArray().size<=1200) return excerpt
+        val discount=Regex("""\bdiscounts?\b""")
+        return excerpt.lines().filter { line ->
+            val value=normalizeSeats(line)
+            !discount.containsMatchIn(value) || queryTerms(line).any { ' ' in it } || seatLimits(value)!=null ||
+                seatCounts(value).isNotEmpty() || year.containsMatchIn(value) || customer.containsMatchIn(value)
+        }.joinToString("\n").takeIf { it.toByteArray().size<=1200 }
     }
     private val currencyLine=Regex("""^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$""")
     private val alternative=Regex("""(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:/|\()\s*(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])""")
@@ -422,7 +435,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         for ((i,hit) in separators.withIndex()) {
             val left=clause.substring(start,hit.range.first)
             val next=hit.range.last+1
-            if (!priceEvidence(left) || !priceEvidence(clause.substring(next,separators.getOrNull(i+1)?.range?.first ?: clause.length).replace(Regex("\\([^()]*\\)|\\bfree[\\s-]+trials?\\b")," ").substringBefore('('))) continue
+            val quote=clause.substring(next,separators.getOrNull(i+1)?.range?.first ?: clause.length).replace(Regex("""(?:;\s*)?\([^()]*\)""")," ").substringBefore('(')
+            val freeSeats=Regex("""^\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người(?:\s+dùng)?)\s+(?:(?:is|are)\s+)?free\b(?=\s*(?:$|[).,;:]|(?:in|for|from|until|through|per|monthly|yearly|annually)\b))""").containsMatchIn(quote)
+            if (!priceEvidence(left) || (!freeSeats && !priceEvidence(quote.replace(Regex("""\bfree\b""")," ")))) continue
             options.add(left)
             start=next
         }
@@ -437,6 +452,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var rate:String?=null
         var rateTerms=""
         var currencyTerms=""
+        var rateFirst=false
         var billingIntro:Boolean?=null
         val rows=text.replace(Regex("""([,;；][ \t]*)currency[ \t]*[:=][ \t]*(?=[a-z]{3}\b)""",RegexOption.IGNORE_CASE),"$1billed in ")
         for (clause in offerClauses(rows).flatMap(::priceOptions)) {
@@ -444,12 +460,14 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             if (title!=null) {
                 rate=title.groupValues[1]
                 rateTerms=""
+                rateFirst=heading==null
                 billingIntro=true
             }
             var part=if (title==null) clause else clause.substring(title.range.last+1)
             if (part.isBlank()) continue
             val code=currencyLine.matchEntire(part)?.groupValues?.get(1)?.takeIf { runCatching { java.util.Currency.getInstance(it.uppercase()) }.isSuccess }
             if (code!=null && (billingIntro!=null || currencyDefault(part.trim()) || parts.none { priceEvidence(it) || queryTerms(it).any { term -> ' ' in term } })) {
+                if (billingIntro==true) rateFirst=true else if (!rateFirst) rateTerms=""
                 currencyTerms=""
                 billingIntro=false
                 heading=code
@@ -513,8 +531,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
     private val sharedContinuation="""[.;!?。！？；\r\n]\s*(?:both|cả hai)(?!\s+${sharedPlan}\b)\s+${predicateSentence}"""
     private val sharedPredicate=Regex("""(?:^|(?<=[.;:!?。！？；\r\n]))([ \t\u00a0]*)(?:(?:both|cả hai)\s+)?(${sharedPlan})\s+(?:and|or|và|hoặc)\s+(${sharedPlan})[\s\u00a0]+(${predicateSentence}(?:${sharedContinuation})*)""")
     private fun offerSupports(text:String, unit:Period?, plans:Set<String>, requested:Map<String,Set<String>>, currency:List<String>, query:String): Boolean {
-        val lek=Regex("""(?:(?<!\b[Ff][Oo][Rr]\s)|(?=ALL[ \t]+[0-9]{4}\s+(?i:(?:per|each|a|billed|charged|monthly|annual(?:ly)?|yearly))\b))\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?i:(?:(?:monthly|annual|yearly)\s+(?!(?:for|in|per|with)\b)\p{L}+|renewals?|orders?|users?|seats?|subscriptions?))\b)""")
-        val independentSubject=Regex("""^\s*(?:does|do|did|will|would|can|could|is|are)\s+(?!(?:it|they|either|both|this|that|these|those|i|we|you|each|one|any|all|there)\b)(?!(?:(?:the|my|our|your|their|its|a|an)\s+)?(?:(?:current|existing|same|first|second|new|selected|two)\s+)?(?:plans?|tiers?|subscriptions?|packages?|memberships?|options?|services?|products?|accounts?|one|former|latter|monthly|annual|yearly)\b(?!(?:\s+[\p{L}’\x27-]+){0,2}\s+(?:at|from|of)\s+\p{L}))""",RegexOption.IGNORE_CASE)
+        val lek=Regex("""(?:(?<!\b[Ff][Oo][Rr]\s)|(?=ALL[ \t]+[0-9]{4}\s+(?i:(?:per|each|a|billed|charged|monthly|annual(?:ly)?|yearly))\b))\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?i:(?:(?:monthly|annual|yearly)\s+)?(?:renewals?|orders?|users?|seats?|subscriptions?))\b)""")
+        fun normalizeCode(value:String)=value.replace(lek) { hit ->
+            val prefix=offerClauses(value.substring(0,hit.range.first)).lastOrNull().orEmpty()
+            if (Regex("""\bfor\s+$""").containsMatchIn(prefix) && priceEvidence(prefix)) hit.value else "ALL"
+        }
+        val independentSubject=Regex("""^\s*(?:does|do|did|will|would|can|could|is|are)\s+(?!(?:it|they|either|both|this|that|these|those|i|we|you|each|one|any|all|there)\b)(?!(?:(?:the|my|our|your|their|its|a|an)\s+)?(?:(?:current|existing|same|first|second|new|selected|two)\s+)?(?:plans?|tiers?|subscriptions?|packages?|memberships?|options?|services?|products?|accounts?|one|former|latter|monthly|annual|yearly)\b(?!(?:\s+[\p{L}’\x27-]+){1,2}\s+(?:at|from|of)\s+\p{L}))""",RegexOption.IGNORE_CASE)
         val featureQuery=query.split(Regex("""[!?。！？]|\.(?=\s)""")).dropWhile { queryTerms(it).none { key -> ' ' in key } }
             .filter { queryTerms(it).any { key -> ' ' in key } || !independentSubject.containsMatchIn(it) }.joinToString("; ").lowercase()
         val clients=mutableMapOf<String,String>()
@@ -533,7 +555,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 if (target!=null) clients[target]=name else introductory=name
             }
         }
-        val allYears=year.findAll(query.replace(lek,"ALL").lowercase()).map { it.value }.toSet()
+        val allYears=year.findAll(normalizeCode(query).lowercase()).map { it.value }.toSet()
         val byIdentity=allYears.isNotEmpty() || introductory!=null || clients.isNotEmpty()
         val schedule=featureSchedule.containsMatchIn(featureQuery)
         if (!schedule && !comparison && !byIdentity && unit==null && requested.isEmpty() && currency.isEmpty()) return true
@@ -545,7 +567,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val needsAmount=byIdentity && unit==null && currency.isEmpty() && asksPrice && priced
         val pending=plans.toMutableSet()
         var provisional=false
-        val offers=text.replace(lek,"ALL").lowercase().replace(sharedPredicate,"$1$2 $4;$3 $4")
+        val offers=normalizeCode(text).lowercase().replace(sharedPredicate,"$1$2 $4;$3 $4")
         var plan:String?=null
         var limit:IntRange?=null
         var dates=emptySet<String>()

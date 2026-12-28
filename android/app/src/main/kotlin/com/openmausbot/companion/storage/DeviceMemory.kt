@@ -153,11 +153,12 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private data class Rate(val unit:Period, val rest:String)
     private val amount=Regex("""\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]""",RegexOption.IGNORE_CASE)
     private val currencyAmount=Regex("""(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))""")
-    private fun priceEvidence(text:String):Boolean = amount.containsMatchIn(text) || amount.containsMatchIn(period(text)?.rest.orEmpty()) || currencyAmount.findAll(text.lowercase()).any {
+    private fun priceEvidence(text:String):Boolean = amount.containsMatchIn(text) || amount.containsMatchIn(period(text)?.rest.orEmpty()) || hasCurrencyAmount(text)
+    private fun hasCurrencyAmount(text:String)=currencyAmount.findAll(text.lowercase()).any {
         val code=it.groupValues[1].ifEmpty { it.groupValues[2] }
         runCatching { java.util.Currency.getInstance(code.uppercase()) }.isSuccess
     }
-    private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|(?<!pr)\.)(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
+    private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
     private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
     private fun barePeriod(text:String): Boolean = period(text)?.rest?.none { it.isLetterOrDigit() } == true
@@ -236,7 +237,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
 
     private fun offerClauses(text:String): List<String> {
-        val parts=normalizeSeats(text).split(Regex("""[;!?。！？；\r\n]|(?<!pr)\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
+        val parts=normalizeSeats(text).replace(Regex("""(?<=\b(?:19|20)[0-9]{2})(?:\s*,\s*(?:(?:and|or|và|hoặc)\s+)?|\s+(?:and|or|và|hoặc)\s+)(?=(?:19|20)[0-9]{2}\b(?:[ \t]*(?:$|[.,;!?\r\n])|\s+(?:only|and|or|và|hoặc)\b))""")," & ").split(Regex("""[;!?。！？；\r\n]|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"""))
         fun multiple(part:String)=queryTerms(part).count { ' ' in it }>1
         return parts.flatMap { part ->
             if (!multiple(part)) listOf(part) else part.split(Regex("""\s+với\s+""")).flatMap { piece ->
@@ -245,16 +246,31 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         }
     }
 
+    private val currencyLine=Regex("""^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$""")
     private fun sourceClauses(text:String): List<String> {
-        val parts=offerClauses(text).filter { it.isNotBlank() }.toMutableList()
-        for (i in 1 until parts.size) {
-            val detail=parts[i]
-            val quote=parts[i-1]
-            if ((billed.containsMatchIn(detail) || barePeriod(detail)) && queryTerms(detail).none { ' ' in it } &&
-                !priceEvidence(detail) && period(detail)!=null && priceEvidence(quote) && period(quote)==null) {
-                parts[i-1]=quote+" "+detail
-                parts[i]=""
+        val parts=mutableListOf<String>()
+        val defaults=mutableMapOf<Int,String>()
+        var heading:String?=null
+        for (part in offerClauses(text)) {
+            if (part.isBlank()) continue
+            val code=currencyLine.matchEntire(part)?.groupValues?.get(1)?.takeIf { runCatching { java.util.Currency.getInstance(it.uppercase()) }.isSuccess }
+            if (code!=null && (parts.isEmpty() || part.trimEnd().endsWith(":"))) {
+                heading=code
+                continue
             }
+            val quote=parts.lastOrNull()
+            if (quote!=null && (code!=null || billed.containsMatchIn(part) || barePeriod(part)) &&
+                queryTerms(part).none { ' ' in it } && !priceEvidence(part) && priceEvidence(quote) &&
+                (code!=null || (period(part)!=null && period(quote)==null))) {
+                if (code!=null) defaults[parts.lastIndex]=code else parts[parts.lastIndex]=quote+" "+part
+                continue
+            }
+            if (heading!=null) defaults[parts.size]=heading
+            parts.add(part)
+        }
+        for ((i,code) in defaults) {
+            val part=parts[i]
+            if (priceEvidence(part) && !hasCurrencyAmount(part) && !Regex("""\b(?:in|bằng)\s+[a-z]{3}\b""").containsMatchIn(part)) parts[i]=part+" "+code
         }
         val first=parts.indexOfFirst { part -> queryTerms(part).any { ' ' in it } }
         if (first<=0) return parts
@@ -267,7 +283,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         return listOf(parts.subList(start,first+1).joinToString(", "))+parts.drop(first+1)
     }
 
-    private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)""")
+    private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:(?:only|exclusively)\b|costs?|price|at|is|giá|[0-9\p{Sc}])|\s*(?:[?!.;,]|$))""")
     private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
     private val commonOffer=Regex("""^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:""")

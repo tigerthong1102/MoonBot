@@ -74,7 +74,9 @@ const monthlyRate=/(?:ក្នុងមួយខែ|တစ်လလျှင်
 const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:\/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))/gu;
 const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]/iu;
 export function priceEvidence(text:string) {
-  if (amount.test(text) || amount.test(memoryRate(text)?.rest ?? "")) return true;
+  return amount.test(text) || amount.test(memoryRate(text)?.rest ?? "") || currencyAmount(text);
+}
+function currencyAmount(text:string) {
   for (const hit of text.toLowerCase().matchAll(/(?:[0-9]\s*([a-z]{3})\b|\b([a-z]{3})(?=\s*[0-9]))/gu)) {
     currencies ??= new Set(Intl.supportedValuesOf("currency"));
     if (currencies.has((hit[1]??hit[2]).toUpperCase())) return true;
@@ -93,7 +95,7 @@ export function memoryRate(text: string, desired?:string, priced?:boolean) {
   if (desired) {
     const requireCharge=priced ?? priceEvidence(value);
     if (requireCharge || /\b(?:every|each)\s+(?:month|year|annum)\b/u.test(value)) {
-      value=value.split(/[;!?。！？；\r\n]+|(?:,|(?<!pr)\.)(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+/u).filter(part=>part.trim()).map((part,i,parts)=>{
+      value=value.split(/[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+/u).filter(part=>part.trim()).map((part,i,parts)=>{
         if (requireCharge && i>0 && barePeriod(part) && priceEvidence(parts[i-1]) && !memoryRate(parts[i-1])) return part;
         if (requireCharge) part=part.replace(featureSchedule," ");
         if (billed.test(part) || priceEvidence(part)) return part;
@@ -140,7 +142,7 @@ export function memorySeats(text: string) {
 }
 
 function offerClauses(text:string) {
-  const parts=normalizeSeats(text).split(/[;!?。！？；\r\n]|(?<!pr)\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
+  const parts=normalizeSeats(text).replace(/(?<=\b(?:19|20)[0-9]{2})(?:\s*,\s*(?:(?:and|or|và|hoặc)\s+)?|\s+(?:and|or|và|hoặc)\s+)(?=(?:19|20)[0-9]{2}\b(?:[ \t]*(?:$|[.,;!?\r\n])|\s+(?:only|and|or|và|hoặc)\b))/gu," & ").split(/[;!?。！？；\r\n]|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
   return parts.flatMap(part=>{
     if (labels(fold(part)).length<=1) return [part];
     return part.split(/\s+với\s+/u).flatMap(piece=>
@@ -148,14 +150,32 @@ function offerClauses(text:string) {
   });
 }
 
+const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$/u;
 function sourceClauses(text:string) {
-  const parts=offerClauses(text).filter(part=>part.trim());
-  for (let i=1;i<parts.length;i++) {
-    const detail=parts[i], quote=parts[i-1];
-    if ((billed.test(detail) || barePeriod(detail)) && !labels(fold(detail)).length && !priceEvidence(detail) && memoryRate(detail) && priceEvidence(quote) && !memoryRate(quote)) {
-      parts[i-1]=quote+" "+detail;
-      parts[i]="";
+  const parts:string[]=[];
+  const defaults=new Map<number,string>();
+  let heading:string|undefined;
+  for (const part of offerClauses(text)) {
+    if (!part.trim()) continue;
+    const previous=parts.at(-1);
+    const candidate=currencyLine.exec(part)?.[1];
+    const code=candidate && requestedCurrencies(candidate.toUpperCase())[0];
+    if (code && (!previous || part.trim().endsWith(":"))) {
+      heading=code;
+      continue;
     }
+    if (previous && (code || billed.test(part) || barePeriod(part)) && !labels(fold(part)).length &&
+        !priceEvidence(part) && priceEvidence(previous) && (code || (memoryRate(part) && !memoryRate(previous)))) {
+      if (code) defaults.set(parts.length-1,code);
+      else parts[parts.length-1]=previous+" "+part;
+      continue;
+    }
+    if (heading) defaults.set(parts.length,heading);
+    parts.push(part);
+  }
+  for (const [i,code] of defaults) {
+    const part=parts[i];
+    if (priceEvidence(part) && !currencyAmount(part) && !/\b(?:in|bằng)\s+[a-z]{3}\b/u.test(part)) parts[i]=part+" "+code;
   }
   const first=parts.findIndex(part=>labels(fold(part)).length>0);
   if (first<=0) return parts;
@@ -169,7 +189,7 @@ function sourceClauses(text:string) {
   return parts.slice(first);
 }
 
-const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$))/u;
+const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:(?:only|exclusively)\b|costs?|price|at|is|giá|[0-9\p{Sc}])|\s*(?:[?!.;,]|$)))/u;
 const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
   const pending=new Set(plans);

@@ -148,6 +148,33 @@ test("capacities apply to continuation prices until a new tier or plan",()=>{
   assert.ok(!matches("Plan A $20 per month; 10 seats: $100 annually",10));
 });
 
+test("scopes currency lines, coordinated years and customer-only quotes to the applicable price",()=>{
+  const match=(text,query="Plan A monthly price in USD?",unit="month")=>
+    offerSupports(text,unit,["plan a"],new Map(),requestedCurrencies(query),query);
+  for (const quote of ["Prices in USD:\nPlan A $10 monthly","Plan A $10 monthly; billed in USD",
+    "Plan A $10\nper month\ncharged in USD","Prices in EUR:\nPlan A $10 monthly; billed in USD"]) {
+    assert.ok(match(quote),quote);
+    assert.ok(!match(quote,"Plan A monthly price in EUR?"),quote);
+  }
+  assert.ok(!match("Prices in USD:\nPlan A 10 EUR monthly"));
+  assert.ok(!match("Prices in EUR:\nPlan A $10 monthly\nPrices in USD:\nPlan B $7 monthly"));
+  assert.ok(!match("Plan A $10 monthly; Plan B $15 monthly; billed in USD"));
+  for (const quote of ["Plan A 19 USD monthly with GDPR. 180 EUR yearly.","Plan A 19 USD pr. måned med GDPR. 180 EUR pr. år."]) {
+    assert.ok(match(quote));
+    assert.ok(match(quote,"Plan A yearly in EUR?","year"));
+    assert.ok(!match(quote,"Plan A monthly in EUR?"));
+    assert.ok(!match(quote,"Plan A yearly in USD?","year"));
+  }
+  for (const years of ["2025 and 2026","2024, 2025, and 2026","2025 or 2026","2025 và 2026"]) {
+    const quote="Plan A $10 monthly; valid in "+years;
+    for (const year of [2025,2026,2027]) assert.equal(match(quote,"Plan A monthly in "+year+"?"),year!==2027,years);
+  }
+  for (const quote of ["Plan A for Acme only $10 monthly","Plan A $10 monthly; for Acme only"]) {
+    assert.ok(!match(quote,"Plan A monthly for Beta?"));
+    assert.ok(match(quote,"Plan A monthly for Acme?"));
+  }
+});
+
 test("plan comparisons keep each currency, billing period and year with the requested plan",()=>{
   const compare=(query,text,plans=["plan a","plan b"])=>offerSupports(text,memoryRate(query)?.unit,plans,new Map(),requestedCurrencies(query),query);
   const q="Compare Plan A monthly in USD vs Plan B monthly in EUR";

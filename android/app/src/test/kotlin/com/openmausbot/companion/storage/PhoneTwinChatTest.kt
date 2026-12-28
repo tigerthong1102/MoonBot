@@ -187,7 +187,13 @@ class PhoneTwinChatTest {
                 "Plan 18 requires at least 10 users at $10 per month with a maximum of 20 users.",
                 "Plan 19 up to 20 users at $10 per month with a minimum of 10 users.",
                 "Plan 20 · 19 USD pr. måned.",
-                "Plan 21 · 180 USD pr. år.")
+                "Plan 21 · 180 USD pr. år.",
+                "Plan 22 19 USD pr. måned med GDPR. 180 EUR pr. år.",
+                "Prices in USD:\nPlan 23 $10 monthly",
+                "Plan 24 $10 monthly; billed in USD",
+                "Plan 25 $10 monthly; valid in 2025 and 2026",
+                "Plan 26 for Acme only $10 monthly",
+                "Prices in USD:\nPlan 27 10 EUR monthly")
             for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","offer$i","document",text))
             fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
             for (q in listOf("Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?",
@@ -234,6 +240,19 @@ class PhoneTwinChatTest {
             assertEquals(listOf(records[45]),hits("Plan 19 monthly for 10 users?"))
             assertEquals(listOf(records[46]),hits("Plan 20 pr. måned?"))
             assertEquals(listOf(records[47]),hits("Plan 21 pr. år?"))
+            assertEquals(listOf(records[48]),hits("Plan 22 monthly in USD?"))
+            assertEquals(listOf(records[48]),hits("Plan 22 yearly in EUR?"))
+            assertTrue(hits("Plan 22 monthly in EUR?").isEmpty())
+            assertTrue(hits("Plan 22 yearly in USD?").isEmpty())
+            assertEquals(listOf(records[49]),hits("Plan 23 monthly price in USD?"))
+            assertEquals(listOf(records[50]),hits("Plan 24 monthly price in USD?"))
+            assertEquals(listOf(records[51]),hits("Plan 25 monthly in 2025?"))
+            assertEquals(listOf(records[51]),hits("Plan 25 monthly in 2026?"))
+            assertTrue(hits("Plan 25 monthly in 2027?").isEmpty())
+            assertEquals(listOf(records[52]),hits("Plan 26 monthly for Acme?"))
+            assertTrue(hits("Plan 26 monthly for Beta?").isEmpty())
+            assertTrue(hits("Plan 27 monthly in USD?").isEmpty())
+            assertEquals(listOf(records[53]),hits("Plan 27 monthly in EUR?"))
             assertEquals(listOf(records[0]),hits("Plan B monthly?"))
             assertEquals(listOf(records[1]),hits("Plan C monthly in USD?"))
             assertEquals(listOf(records[5]),hits("Plan G for 5 users monthly?"))

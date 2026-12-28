@@ -237,6 +237,9 @@ extension PhoneTwinChat {
         let pattern = #"\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]"#
         if value.range(of:pattern,options:.regularExpression) != nil ||
             period(value)?.rest.range(of:pattern,options:.regularExpression) != nil { return true }
+        return hasCurrencyAmount(value)
+    }
+    private static func hasCurrencyAmount(_ value:String) -> Bool {
         let codes = currencyAmount?.matches(in:value,range:NSRange(value.startIndex...,in:value)) ?? []
         return codes.contains { match in
             let slot = match.range(at:1).location == NSNotFound ? 2 : 1
@@ -258,7 +261,7 @@ extension PhoneTwinChat {
         if desired != nil {
             let requireCharge = priced ?? priceEvidence(value)
             if requireCharge || value.contains("every") || value.contains("each") {
-                let parts = value.replacingOccurrences(of:#"[;!?。！？；\r\n]+|(?:,|(?<!pr)\.)(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
+                let parts = value.replacingOccurrences(of:#"[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+"#,with:"\0",options:.regularExpression)
                 let segments = parts.components(separatedBy:"\0").filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
                 value = segments.enumerated().map { index, raw in
                     if requireCharge && index > 0 && barePeriod(raw) && priceEvidence(segments[index-1]) && period(segments[index-1]) == nil { return raw }
@@ -340,9 +343,9 @@ extension PhoneTwinChat {
             value.replacingOccurrences(of:pattern,with:"\0",options:.regularExpression).components(separatedBy:"\0")
         }
         func multiple(_ part:String) -> Bool { queryTerms(part).filter { $0.contains(" ") }.count > 1 }
-        let value = normalizeSeats(text)
+        let value = normalizeSeats(text).replacingOccurrences(of:#"(?<=\b(?:19|20)[0-9]{2})(?:\s*,\s*(?:(?:and|or|và|hoặc)\s+)?|\s+(?:and|or|và|hoặc)\s+)(?=(?:19|20)[0-9]{2}\b(?:[ \t]*(?:$|[.,;!?\r\n])|\s+(?:only|and|or|và|hoặc)\b))"#,with:" & ",options:.regularExpression)
         var clauses = [String]()
-        for part in split(value,#"[;!?。！？；\r\n]|(?<!pr)\.(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
+        for part in split(value,#"[;!?。！？；\r\n]|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+"#) {
             guard multiple(part) else { clauses.append(part); continue }
             for piece in split(part,#"\s+với\s+"#) {
                 clauses += multiple(piece) ? split(piece,#"(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"#) : [piece]
@@ -351,15 +354,31 @@ extension PhoneTwinChat {
         return clauses
     }
 
+    private static let currencyLine = try? NSRegularExpression(pattern:#"^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$"#)
     private static func sourceClauses(_ text:String) -> [String] {
-        var parts = offerClauses(text).filter { !$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
-        for i in parts.indices.dropFirst() {
-            let detail = parts[i], quote = parts[i-1]
-            if billed?.firstMatch(in:detail,range:NSRange(detail.startIndex...,in:detail)) != nil || barePeriod(detail),
-               !queryTerms(detail).contains(where:{ $0.contains(" ") }), !priceEvidence(detail), period(detail) != nil,
-               priceEvidence(quote), period(quote) == nil {
-                parts[i-1] = quote + " " + detail
-                parts[i] = ""
+        var parts = [String](), defaults = [Int:String]()
+        var heading:String?
+        for part in offerClauses(text) {
+            let clean = part.trimmingCharacters(in:.whitespacesAndNewlines)
+            if clean.isEmpty { continue }
+            let code = field(currencyLine,part).flatMap { Locale.commonISOCurrencyCodes.contains($0.uppercased()) ? $0 : nil }
+            if let code, parts.isEmpty || clean.hasSuffix(":") {
+                heading = code
+                continue
+            }
+            if let quote = parts.last, code != nil || billed?.firstMatch(in:part,range:NSRange(part.startIndex...,in:part)) != nil || barePeriod(part),
+               !queryTerms(part).contains(where:{ $0.contains(" ") }), !priceEvidence(part), priceEvidence(quote),
+               code != nil || (period(part) != nil && period(quote) == nil) {
+                if let code { defaults[parts.count-1] = code } else { parts[parts.count-1] += " " + part }
+                continue
+            }
+            if let heading { defaults[parts.count] = heading }
+            parts.append(part)
+        }
+        for (i,code) in defaults {
+            let part = parts[i]
+            if priceEvidence(part), !hasCurrencyAmount(part), part.range(of:#"\b(?:in|bằng)\s+[a-z]{3}\b"#,options:.regularExpression) == nil {
+                parts[i] += " " + code
             }
         }
         guard let first = parts.firstIndex(where:{ queryTerms($0).contains(where:{ $0.contains(" ") }) }), first > 0 else { return parts }
@@ -373,7 +392,7 @@ extension PhoneTwinChat {
         return Array(parts.dropFirst(first))
     }
 
-    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:costs?|price|at|is|giá|[0-9\p{Sc}])|[?!.;,]|$)"#)
+    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:(?:only|exclusively)\b|costs?|price|at|is|giá|[0-9\p{Sc}])|\s*(?:[?!.;,]|$))"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
               let range = Range(hit.range(at:1),in:text) else { return nil }

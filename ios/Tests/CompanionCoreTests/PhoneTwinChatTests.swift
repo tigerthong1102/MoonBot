@@ -173,7 +173,13 @@ final class PhoneTwinChatTests: XCTestCase {
                 "Plan 18 requires at least 10 users at $10 per month with a maximum of 20 users.",
                 "Plan 19 up to 20 users at $10 per month with a minimum of 10 users.",
                 "Plan 20 · 19 USD pr. måned.",
-                "Plan 21 · 180 USD pr. år."]
+                "Plan 21 · 180 USD pr. år.",
+                "Plan 22 19 USD pr. måned med GDPR. 180 EUR pr. år.",
+                "Prices in USD:\nPlan 23 $10 monthly",
+                "Plan 24 $10 monthly; billed in USD",
+                "Plan 25 $10 monthly; valid in 2025 and 2026",
+                "Plan 26 for Acme only $10 monthly",
+                "Prices in USD:\nPlan 27 10 EUR monthly"]
         for (i,text) in records.enumerated() {
             try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
         }
@@ -222,6 +228,19 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 19 monthly for 10 users?"),[records[45]])
         XCTAssertEqual(try hits("Plan 20 pr. måned?"),[records[46]])
         XCTAssertEqual(try hits("Plan 21 pr. år?"),[records[47]])
+        XCTAssertEqual(try hits("Plan 22 monthly in USD?"),[records[48]])
+        XCTAssertEqual(try hits("Plan 22 yearly in EUR?"),[records[48]])
+        XCTAssertTrue(try hits("Plan 22 monthly in EUR?").isEmpty)
+        XCTAssertTrue(try hits("Plan 22 yearly in USD?").isEmpty)
+        XCTAssertEqual(try hits("Plan 23 monthly price in USD?"),[records[49]])
+        XCTAssertEqual(try hits("Plan 24 monthly price in USD?"),[records[50]])
+        XCTAssertEqual(try hits("Plan 25 monthly in 2025?"),[records[51]])
+        XCTAssertEqual(try hits("Plan 25 monthly in 2026?"),[records[51]])
+        XCTAssertTrue(try hits("Plan 25 monthly in 2027?").isEmpty)
+        XCTAssertEqual(try hits("Plan 26 monthly for Acme?"),[records[52]])
+        XCTAssertTrue(try hits("Plan 26 monthly for Beta?").isEmpty)
+        XCTAssertTrue(try hits("Plan 27 monthly in USD?").isEmpty)
+        XCTAssertEqual(try hits("Plan 27 monthly in EUR?"),[records[53]])
         XCTAssertEqual(try hits("Plan B monthly?"),[records[0]])
         XCTAssertEqual(try hits("Plan C monthly in USD?"),[records[1]])
         XCTAssertEqual(try hits("Plan G for 5 users monthly?"),[records[5]])

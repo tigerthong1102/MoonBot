@@ -361,21 +361,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         .font(CompanionType.content)
         .disabled(submitting)
         .padding(.horizontal, CompanionSpacing.row)
-        .padding(.bottom, CompanionSpacing.row).padding(.top, verifying && onClose != nil ? CompanionSpacing.primaryControl : CompanionSpacing.row)
-        .overlay(alignment: .topLeading) {
-            header().padding(4)
-        }
-        .overlay(alignment: .topTrailing) {
-            if let onClose {
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(CompanionType.content)
-                        .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Not now")
-                    .accessibilityIdentifier("welcome-skip").padding(4)
-            }
-        }
+        .padding(.vertical, CompanionSpacing.row)
         .onChange(of: form.code) { _, value in if !submitting && !value.isEmpty { error = nil } }
         .task(id: submitting) {
             guard submitting else { return }
@@ -404,6 +390,38 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     @State private var formHeight: CGFloat?
 
     private var page: some View {
+        // Keep the first tap independent of the form settling or scrolling as the keyboard opens.
+        VStack(spacing: 0) {
+            if let onClose {
+                HStack {
+                    header()
+                    Spacer(minLength: CompanionSpacing.small)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(CompanionType.content)
+                            .frame(minWidth: CompanionSpacing.tapTarget, minHeight: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Not now")
+                    .accessibilityIdentifier("welcome-skip")
+                }
+                .padding(.horizontal, CompanionSpacing.small + 4)
+                .padding(.vertical, 4)
+                .frame(maxWidth: 480)
+            } else {
+                header()
+            }
+            formViewport
+        }
+        .background {
+            LinearGradient(colors: [.accentColor.opacity(0.075), .clear], startPoint: .top, endPoint: .center)
+                .background(Color(uiColor: .systemBackground))
+                .ignoresSafeArea(.container)
+        }
+    }
+
+    private var formViewport: some View {
         GeometryReader { viewport in
             let pinned = verifying && !checking && viewport.size.height >= minimumViewport
             // Hug a short form. Only let the fields scroll away from the action when space runs out.
@@ -436,11 +454,6 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background {
-                LinearGradient(colors: [.accentColor.opacity(0.075), .clear], startPoint: .top, endPoint: .center)
-                    .background(Color(uiColor: .systemBackground))
-                    .ignoresSafeArea(.container)
-            }
             // The welcome panel has its own top controls, with no overlaid toolbar.
             if #available(iOS 26.0, *), onConnect != nil {
                 page.scrollEdgeEffectHidden(true, for: .top)

@@ -118,7 +118,7 @@ function sale(o){
 
 
 const retailers=new Set(["kiotviet","sapo"]);
-export function orderTransfer(data,cmd,now){
+export function orderTransfer(data,cmd,now,hasReceipt){
   const o=data.book.orders.find(order=>order.id===cmd.order);
   if(!o || !retailers.has(cmd.provider))return;
   if(cmd.action==="saleClaim"){
@@ -135,7 +135,7 @@ export function orderTransfer(data,cmd,now){
     o.sale.provider!==cmd.provider || !["submitted","unknown"].includes(cmd.result))return;
   if(cmd.result==="submitted"){
     if(typeof cmd.remote!=="string" || !/^[1-9]\d{0,18}$/.test(cmd.remote))return;
-    if(data.book.orders.some(other=>other!==o && other.sale?.provider===cmd.provider &&
+    if(hasReceipt?.(cmd.provider,o.sale.destination.store,cmd.remote) || data.book.orders.some(other=>other!==o && other.sale?.provider===cmd.provider &&
         other.sale.remote===cmd.remote && other.sale.destination?.store===o.sale.destination.store)){
       o.sale.state="unknown";
       return {recorded:true,result:"unknown"};

@@ -186,6 +186,7 @@
 #zaloPanel [data-stale="true"] :is(.zalo-share,.zalo-ticket-options>details,.zalo-ticket>.controls){display:none}
 #zaloPanel .zalo-conversation{display:grid;gap:8px;min-width:0;padding-block:13px;overflow-wrap:anywhere}
 #zaloPanel .zalo-conversation p{margin:0;white-space:pre-wrap}
+#zaloPanel .zalo-conversation[aria-current="true"]{border-inline-start:3px solid currentColor;padding-inline-start:10px;scroll-margin-block-start:12px}
 #zaloPanel .zalo-conversation textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
 #zaloPanel .zalo-conversation .controls{display:flex;flex-wrap:wrap}
 #zaloPanel #zaloContent .zalo-conversation .controls button{margin:0}

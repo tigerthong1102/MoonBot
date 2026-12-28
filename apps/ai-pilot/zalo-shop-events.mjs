@@ -189,7 +189,9 @@ export function shopEvents(store,clock,desk=false) {
     }
     const o=book.orders.find(o=>o.id===body.id);
     if (!o || o.revision!==body.orderRevision) bad();
-    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded && body.amount===o.paid) {
+    if (body.action==="refund" && body.consent===true && o.phase==="cancelled" && !o.paymentReview && o.paid && !o.refunded &&
+        body.amount===o.paid && (body.orderAt===undefined || body.orderAt===o.at) &&
+        (body.authority===undefined || body.authority===row.data.authority)) {
       o.refunded=true;o.revision++;store.record(row,o);
       store.publish(row,"Chủ cửa hàng · "+o.id,"Đã xác nhận hoàn "+o.paid.toLocaleString("vi-VN")+" ₫.");
       store.save(row);return;

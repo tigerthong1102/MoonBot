@@ -27,6 +27,16 @@ class ZaloPrintingTest {
         val cancel = """"phase":"cancelled","paid":75000,"total":0,"hold":false"""
         assertEquals(true, row(cancel).needsAttention)
         assertEquals(false, row(cancel + ""","refunded":true""").needsAttention)
+        val due = row(cancel)
+        val body = ZaloRequest.Change(owner, shop(null, due), ZaloRequest.Refund(due)).payload()
+        assertEquals(JsonPrimitive("refund"), body["action"])
+        assertEquals(JsonPrimitive(75000), body["amount"])
+        assertEquals(JsonPrimitive(true), body["consent"])
+        for (invalid in listOf(row(priced), row(cancel + ""","refunded":true"""), row(cancel + ""","paymentReview":true"""))) {
+            assertFailsWith<IllegalArgumentException> {
+                ZaloRequest.Change(owner, shop(null, invalid), ZaloRequest.Refund(invalid)).payload()
+            }
+        }
     }
     private fun shop(mode: String?, row: ZaloDesk.Order = order) = ZaloDesk(
         "main", "shop", 3, 2, true, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),

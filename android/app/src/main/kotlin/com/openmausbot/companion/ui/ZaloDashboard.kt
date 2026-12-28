@@ -259,6 +259,14 @@ internal fun ZaloDashboard(
                         if (order.pickup) Text(tr("Khách tự lấy", "Pickup")) else order.address?.let { Text(it) }
                         order.instruction?.let { Text(it) }
                         order.proposedAddress?.let { Text(tr("Địa chỉ đề xuất · ", "Proposed address · ") + it) }
+                        if (view.active && order.phase == "cancelled" && !order.refunded && !order.paymentReview && order.paid > 0) {
+                            val amount = money(order.paid)
+                            TextButton(onClick = {
+                                val question = order.id + " · " + tr("Bạn đã kiểm tra và hoàn đủ ", "Have you verified the full refund of ") +
+                                    amount + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the refund only. No money will be sent.")
+                                confirm = question to ZaloRequest.Refund(order)
+                            }, enabled = write) { Text(tr("Ghi nhận đã hoàn ", "Record refund of ") + amount) }
+                        }
                         if (view.active && !order.hold && !order.paymentReview && order.phase == "done" && order.total > order.paid) {
                             val amount = money(order.total - order.paid)
                             TextButton(onClick = {

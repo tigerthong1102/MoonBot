@@ -1,5 +1,5 @@
 import {inventoryPanel} from "./zalo-inventory-ui.js";
-import {inboxDesk} from "./zalo-tickets-ui.js";
+import {inboxDesk,retainReplies} from "./zalo-tickets-ui.js";
 import {editTicket} from "./zalo-edit-ui.js";
 import { unitLabel,catalogUnit,customerLabel,shopText as tr } from "./zalo-language.js";
 import { extraFilters,shiftTasks,pickSheet,paymentDraft,remaining } from "./zalo-priorities.js";
@@ -10,7 +10,7 @@ import {paymentPanel,transferImage,eligibleQr} from "./zalo-payment-ui.js";
 import { actionIcon,shareText,shareOrder } from "./zalo-share-ui.js";
 import { drawStatement } from "./zalo-statement-ui.js";
 import { fileTools } from "./zalo-files-ui.js";
-import { drawOverview,drawAudit,assignment,deskNav,shiftSummary,botApiField,sendLimit } from "./zalo-hub-ui.js";
+import { drawOverview,drawAudit,assignment,deskNav,shiftSummary,shiftBalances,botApiField,sendLimit } from "./zalo-hub-ui.js";
 import { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget, zaloExportQuestion } from "./zalo-command.mjs";
 
 const phaseLabels=()=>({missing:tr("Chờ bổ sung","Missing details"),quote:tr("Chờ chốt","Awaiting confirmation"),review:tr("Cần duyệt","Needs review"),kitchen:tr("Chuẩn bị","Preparing"),shipping:tr("Chờ giao hoặc lấy","Ready for delivery or pickup"),done:tr("Hoàn tất","Completed"),cancelled:tr("Đã hủy","Cancelled")});
@@ -248,6 +248,17 @@ export function invalidateSlips(content,previous,next){
   const fresh=new Map(next.orders.map(o=>[o.id,o]));
   const old=new Map(previous.orders.map(o=>[o.id,o]));
   let stale=false;
+  for(const summary of content.querySelectorAll("[data-summary]")){
+    const shift=summary.dataset.summary==="shift";
+    const source=s=>shift?[s.name,shiftBalances(s.orders)]:pickSheet(s.orders);
+    if(JSON.stringify(source(previous))===JSON.stringify(source(next)))continue;
+    stale=true;
+    if(summary.dataset.stale)continue;
+    summary.dataset.stale="true";
+    for(const button of summary.querySelectorAll("button"))button.disabled=true;
+    const warning=node(summary,"p",tr("Số liệu đã thay đổi. Tải lại trước khi chia sẻ.","Figures changed. Refresh before sharing."),"danger");
+    warning.setAttribute("role","alert");summary.prepend(warning);
+  }
   for(const card of content.querySelectorAll(".zalo-ticket[data-order]")){
     const id=card.dataset.order,o=fresh.get(id),before=old.get(id);
     if(o && before && JSON.stringify(o)===JSON.stringify(before))continue;
@@ -392,15 +403,16 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
   launch.append(zaloIcon(document,28));
   el("zaloTitle").before(zaloIcon(document,32));
   const nav=deskNav(panel,content,request,key=>{
+    if(key!=="messages")focusItem=undefined;
     if(key==="messages" && !content.querySelector(".zalo-inbox-pane"))mountInbox();
     if(key==="stock"){
       const stock=content.querySelector(".zalo-stock");
       if(stock)stock.open=true;
     }
   });
-  function mountInbox(target){
+  function mountInbox(target,reveal){
     const pane=node(content,"aside","","zalo-inbox-pane");
-    inboxDesk(node(pane,"div"),node(pane,"div"),state,request,{group,node,button},target);
+    inboxDesk(node(pane,"div"),node(pane,"div"),state,request,{group,node,button},target,reveal);
     if(state.messages?.length){
       const logs=group(pane.firstElementChild,tr("Tin theo đơn","Order messages"));
       for(const msg of [...state.messages].reverse()){
@@ -497,8 +509,10 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && next.revision===state.revision && next.used===state.used && !deferred && JSON.stringify(next.binding)===JSON.stringify(state.binding)) return;
       if (background && action==="sync" && next.thread===state.thread && next.phase===state.phase && editing()) {
         if(historyRemoved(state,next)){
+          const restore=retainReplies(content,state,next);
           apply(next);
-          announce(tr("Đã cập nhật để ẩn thông tin không còn được chia sẻ.","Updated to hide information no longer shared."));
+          restore();
+          announce(tr("Đã cập nhật lịch sử tin nhắn.","Message history updated."));
           return;
         }
         deferred=next;
@@ -656,16 +670,19 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
         button(right,title,()=>request("resolve",{id:s.held.id,consent:true,verdict}));
     }
     const target=focusItem && focusItem.thread===s.thread?focusItem.id:undefined;
-    focusItem=undefined;
+    const highlighted=s.tickets?.find(t=>t.id===target && t.state!=="closed");
+    const reveal=!focusItem?.shown || (focusItem.waiting && highlighted?.delivery!==focusItem.waiting);
+    focusItem=highlighted?{id:target,thread:s.thread,shown:true,
+      waiting:["pending","sending","unknown","deferred"].includes(highlighted.delivery)?highlighted.delivery:undefined}:undefined;
     if(!inbox){
       if(conversations || target?.startsWith("YC-"))nav.show("messages");
       else if(target)nav.show("orders");
       conversations=false;
-      if(content.dataset.pane==="messages")mountInbox(target);
+      if(content.dataset.pane==="messages")mountInbox(target,reveal);
       if(s.ticketTotal)button(main,tr("Tin cần xử lý","Open conversations")+" · "+s.ticketOpen,()=>nav.go("messages"));
     }
     if(inbox){
-      inboxDesk(main,right,s,request,{group,node,button},target);
+      inboxDesk(main,right,s,request,{group,node,button},target,reveal);
       if(s.canManage===false)return;
       if(s.phase==="active"){
         const ready=s.authorization?.mode==="ready" && s.authorization.version===termsVersion;
@@ -707,7 +724,9 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       const sheet=pickSheet(s.orders);
       if(sheet) {
         node(focus,"small",tr("Phiếu cho bếp hoặc kho chỉ gồm đơn đã chốt đang chuẩn bị. Kiểm tra ghi chú riêng trước khi chuyển.","Only confirmed orders in preparation are listed. Check individual notes before sharing."));
-        shareText(focus,sheet,tr("Xem phiếu chuẩn bị chung","Review combined picking list"));
+        const share=node(focus,"div");
+        share.dataset.summary="picking";
+        shareText(share,sheet,tr("Xem phiếu chuẩn bị chung","Review combined picking list"));
       }
     }
     if(target && s.orders.some(o=>o.id===target))search=target;
@@ -772,6 +791,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     }
     node(right,"h3",tr("Sổ ca","Shift"));
     const debt=shiftSummary(right,s);
+    if(deferred)invalidateSlips(content,s,deferred);
     button(right,tr("Báo cáo","Reports"),()=>nav.go("report"));
     if (s.phase==="active"){
       inventoryPanel(right,s,request,{node,group,field,button});

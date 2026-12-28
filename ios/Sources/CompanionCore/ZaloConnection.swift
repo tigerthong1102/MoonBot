@@ -99,6 +99,7 @@ public struct ZaloConnection: Decodable, Sendable {
     public enum Change: Sendable {
         case step(Order, String, skipQr: Bool = false)
         case receipt(Order)
+        case refund(Order)
         case printSlip(Order)
         case printMode(String)
         case reply(Ticket, String)
@@ -169,6 +170,17 @@ public struct ZaloConnection: Decodable, Sendable {
                     b["id"] = order.id
                     b["orderRevision"] = order.revision
                     b["orderAt"] = order.at
+                case let .refund(order):
+                    guard order.phase == "cancelled", order.refunded == false, order.paymentReview == false, order.paid > 0,
+                          desk.orders.contains(where: { $0.id == order.id && $0.at == order.at &&
+                              $0.revision == order.revision && $0.paid == order.paid && $0.phase == "cancelled" &&
+                              $0.refunded == false && $0.paymentReview == false })
+                    else { throw APIError.badURL }
+                    b["action"] = "refund"
+                    b["id"] = order.id
+                    b["orderRevision"] = order.revision
+                    b["orderAt"] = order.at
+                    b["amount"] = order.paid
                 case let .receipt(order):
                     guard order.phase == "done", !order.hold, order.paymentReview != true,
                           order.total > order.paid, order.paid >= 0,

@@ -249,6 +249,7 @@ struct ZaloDashboard: View {
         switch change {
         case .printSlip, .printMode: tr("In phiếu", "Print slips")
         case .receipt: tr("Ghi nhận tiền đã thu", "Record payment")
+        case .refund: tr("Đối chiếu tiền hoàn", "Check refund")
         case .step: tr("Cập nhật đơn hàng", "Update order")
         case .product: tr("Thêm mặt hàng", "Add item")
         case .reply: tr("Trả lời khách", "Reply to customer")
@@ -281,6 +282,9 @@ struct ZaloDashboard: View {
             return tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") + order.id + " · " + money(order.total) + "?"
         case let .printMode(mode):
             return printModeLabel(mode) + " · " + (shop.name ?? "Zalo") + "?"
+        case let .refund(o):
+            return o.id + " · " + tr("Bạn đã kiểm tra và hoàn đủ ", "Have you verified the full refund of ") +
+                money(o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the refund only. No money will be sent.")
         case let .receipt(o):
             return o.id + " · " + tr("Bạn đã kiểm tra và nhận đủ ", "Have you verified receipt of ") +
                 money(o.total - o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the payment only.")
@@ -419,6 +423,16 @@ struct ZaloDashboard: View {
                         Label(tr("Ghi nhận đã thu ", "Record payment of ") + money(o.total - o.paid), systemImage: "banknote")
                     }
                     .disabled(busy || warning != nil).accessibilityIdentifier("zalo-receipt-" + o.id)
+                }
+                if data.active && shop.phase == "active" && o.phase == "cancelled" &&
+                    o.paymentReview == false && o.refunded == false && o.paid > 0 {
+                    Button {
+                        change = .refund(o)
+                        asked = true
+                    } label: {
+                        Label(tr("Ghi nhận đã hoàn ", "Record refund of ") + money(o.paid), systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(busy || warning != nil).accessibilityIdentifier("zalo-refund-" + o.id)
                 }
                 if o.canShareSlip { sharing(receiptText(o, payment: payment)) }
             }

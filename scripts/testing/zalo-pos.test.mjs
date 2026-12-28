@@ -53,6 +53,10 @@ it.each([
   ["instruction as a delivery question",["2ga giao 12 Le Loi","giao khong hanh duoc khong?","chot DH001-1"]],
   ["instruction mixed with price",["2ga tu lay","gia bao nhieu, dung cho lac?","chot DH001-1"]],
   ["unknown item instead of an address",["2ga","2 kem dua","chot DH001-2"]],
+  ["bottles added to a rice order",["2 cơm gà tự lấy","thêm 2 chai","chot DH001-2"]],
+  ["a second dish instead of an address",["2 cơm gà","2 trứng ốp la","chot DH001-2"]],
+  ["delivery schedule in the address",["2 cơm gà giao 12 Lê Lợi tối nay","chot DH001-1"]],
+  ["seasoning in the address",["2 com ga giao 12 Le Loi an nhat nhe","chot DH001-1"]],
   ["delivery time instead of an address",["1 cơm gà giao 30 phút nữa","chot DH001-1"]],
   ["price question in delivery details",["2 cơm gà giao 12 Lê Lợi hết nhiêu","chot DH001-1"]],
 ])("blocks printing and alerts the owner for %s",async(_reason,messages)=>{
@@ -700,6 +704,30 @@ it.each([false,true])("retains the actual handoff day and cursor when only fulfi
   books.handoff(row,{...o,phase:"shipping",revision:2});
   expect(books.report(owner,"2026-12-26").accounts[0].handoffs).toEqual(prior);
   expect(books.report(owner,"2026-12-27").accounts[0].handoffs).toBeUndefined();
+});
+
+it("records one verified refund on mobile, updating attention and the ledger without transferring funds",async()=>{
+  await setup();
+  await message("2 cơm gà tự lấy, đã chuyển khoản cọc 30.000 đồng");
+  await message("Hủy đơn");
+  const row=await sync(),[o]=row.orders;
+  const paid=await send("payment",{id:o.id,orderRevision:o.revision,amount:30000},row);
+  const request={action:"refund",binding:"b".repeat(64),slot:paid.slot,thread:paid.thread,revision:paid.revision,
+    authority:paid.authority,id:o.id,orderAt:o.at,orderRevision:paid.orders[0].revision,amount:30000,consent:true};
+  const mobile=extra=>mobileZaloConnection({...request,...extra},async({binding,...fields})=>{
+    expect(binding).toBe(request.binding);
+    const response=await fixture.call(fields);
+    if(!response.ok)throw Error((await response.json()).error.code);
+    return response.json();
+  });
+  expect((await fixture.command("attention")).kind).toBe("refund");
+  await expect(mobile({consent:false})).rejects.toThrow("invalid_request");
+  for(const mismatch of [{orderAt:o.at+1},{amount:1},{authority:paid.authority+1}])
+    await expect(mobile(mismatch)).rejects.toThrow("shop_changed");
+  expect((await mobile()).desk.totals.refund).toBe(0);
+  expect((await fixture.command("attention")).count).toBe(0);
+  await expect(mobile()).rejects.toThrow("shop_changed");
+  expect((await fixture.command("report",{period:"all"})).totals).toMatchObject({net:0,returned:30000,received:30000});
 });
 
 it("lets the signed-in mobile owner opt into a printer, print once and hide it again",async()=>{

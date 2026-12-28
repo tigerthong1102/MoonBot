@@ -67,7 +67,7 @@ const withoutCourtesy=(text:string)=>text.normalize("NFC").replace(/\s+ạ(?=\s|
 function parse(text: string, products: Product[], pending?: Item, pickupReply=false, allowBare=false) {
   const raw = spokenRequest(withoutCourtesy(text).trim().replace(/\s+/g," "));
   const normalized = normalizeOrderText(raw)
-    .replace(/(?:^|,? )(?:(?:minh|mik|e|em|toi) )?(?:ghe|qua|tu) lay(?: nha| nhe| a)?[.!]?$/," tu lay").trim();
+    .replace(/(?:^|,? )(?:(?:minh|mik|e|em) )?(?:ghe|qua|tu) lay(?: nha| nhe| a)?[.!]?$/," tu lay").trim();
   const match = /(?:^|[ ,;])(?:giao(?: den| toi| tai)?|ship(?: den| toi)?|dia chi|dc|gui toi)\s*[:.-]?\s+(.+)$/u.exec(normalized);
   const pickup = pickupReply || /\b(?:tu lay|den lay|toi lay|lay tai (?:quan|tiem)|mang ve)\b/.test(normalized);
   const address = match ? raw.slice(-match[1].length).trim().replace(/[.!]$/,"") : "";
@@ -139,6 +139,7 @@ function addressWords(address:string) {
 function addressNeedsReview(address:string) {
   if(!address)return false;
   const normalized=addressWords(address);
+  if(/\b(?:(?:sang|trua|chieu|toi|dem) (?:nay|mai)|hom nay|an (?:nhat|man|cay|it|kieng|chay)|trung (?:op la|chien|ran|luoc|long dao))\b/.test(normalized))return true;
   if(/\b(?:chay|di ?u(?:n|g|ng)|(?:em|be|minh|toi|con|khach) (?:an|bi|so|khong|k|ko)|allerg\w*|vegan|vegetarian|without|no (?:peanuts?|nuts?|shrimp))\b/.test(normalized))return true;
   if(/\b(?:dung (?:cho|bo|them|lay|dung|an|dau|lac|hanh|ot|toi|trung|sua|duong|da|cay|rau|muoi|sot|tieu|bot ngot)|het (?:bao )?nhieu|bao nhieu tien|may tien)\b/.test(normalized))return true;
   if(/\b\d+\s*(?:phut|tieng|gio|ngay nua|trua|sang nay|toi nay|chieu nay|mins?|minutes?|hours?|days?)\b/.test(normalized))return true;
@@ -232,7 +233,8 @@ function reviseQuantity(b:OrderBook,o:Order,text:string) {
   const request=trimChatEnding(match[2].replace(/[.!]$/,"").trim(),menu);
   if(menu.some(({key})=>key.length>name.length && request.endsWith(" "+key)))return false;
   const raw=request.endsWith(" "+name)?request.slice(0,-name.length-1):request;
-  if(!/^(?:\d{1,5}(?:[.,]\d{1,2})?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s*[a-z]*$/.test(raw))return false;
+  const measure=/^(?:\d{1,5}(?:[.,]\d{1,2})?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s*([a-z]*)$/.exec(raw);
+  if(!measure || (!item.unit && measure[1]))return false;
   const amount=quantity(raw,item.unit);
   if(!amount || (match[1]==="tang len" && amount<=item.count) || (match[1]==="giam con" && amount>=item.count))return false;
   const count=match[1]==="them"?(scaled(item.count)+scaled(amount))/1000:amount;

@@ -69,6 +69,7 @@ sealed interface ZaloRequest {
     sealed interface Edit
     class Step(val order: ZaloDesk.Order, val step: String, val skipQr: Boolean) : Edit
     class Receipt(val order: ZaloDesk.Order) : Edit
+    class Refund(val order: ZaloDesk.Order) : Edit
     class PrintSlip(val order: ZaloDesk.Order) : Edit
     class PrintMode(val mode: String) : Edit
     class Reply(val ticket: ZaloDesk.Ticket, val text: String) : Edit
@@ -144,6 +145,16 @@ internal fun ZaloRequest.payload() = buildJsonObject {
                     put("id", order.id)
                     put("orderAt", order.at)
                     put("orderRevision", order.revision)
+                }
+                is ZaloRequest.Refund -> {
+                    val order = change.order
+                    require(order in desk.orders && order.phase == "cancelled" && order.paid > 0)
+                    require(!order.refunded && !order.paymentReview)
+                    put("action", "refund")
+                    put("id", order.id)
+                    put("orderRevision", order.revision)
+                    put("orderAt", order.at)
+                    put("amount", order.paid)
                 }
                 is ZaloRequest.Receipt -> {
                     val order = change.order

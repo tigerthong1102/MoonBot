@@ -42,6 +42,26 @@ final class ZaloConnectionTests: XCTestCase {
         XCTAssertThrowsError(try ZaloConnection.Request.verify(owner: owner, token: "bad token", language: "en").body())
     }
 
+    func testRefundRecordsOnlyVerifiedCancelledDeposits() throws {
+        let owner = try decode(#"{"phase":"overview","binding":"b","accounts":[{"slot":"main","thread":"store","phase":"active"}]}"#)
+        let json = #"""
+        {"phase":"desk","desk":{"slot":"main","thread":"store","active":true,"automatic":true,
+          "ticketPage":0,"ticketPages":1,"revision":20,"authority":9,"totals":{"finished":0,"gross":0,"received":0,"unsettled":0},
+          "tickets":[],"messages":[],"stock":[],"orders":[{"id":"DH021","customer":"Private","phase":"cancelled","at":30,
+          "revision":2,"total":0,"paid":21000,"fee":0,"hold":false,"refunded":false,"paymentReview":false,
+          "pickup":true,"dispatched":false,"offerQr":false,"items":[]}]}}
+        """#
+        let desk = try XCTUnwrap(decode(json).desk)
+        let order = try XCTUnwrap(desk.orders.first)
+        let body = try ZaloConnection.Request.change(owner: owner, desk: desk, change: .refund(order)).body()
+        XCTAssertEqual(body["action"] as? String, "refund")
+        XCTAssertEqual(body["amount"] as? Int, 21000)
+        XCTAssertEqual(body["consent"] as? Bool, true)
+        XCTAssertNil(body["customer"])
+        let paid = try XCTUnwrap(decode(json.replacingOccurrences(of: "\"refunded\":false", with: "\"refunded\":true")).desk)
+        XCTAssertThrowsError(try ZaloConnection.Request.change(owner: owner, desk: paid, change: .refund(order)).body())
+    }
+
     func testPrinterRequiresPairedShopAndUsesOneOrderReference() throws {
         let owner = try decode(#"{"phase":"overview","binding":"b","accounts":[{"slot":"main","thread":"store","phase":"active"}]}"#)
         let json = #"""

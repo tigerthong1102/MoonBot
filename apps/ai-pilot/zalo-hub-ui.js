@@ -207,7 +207,9 @@ export function shiftSummary(right,s){
     const summary=add(right,"details","");
     add(summary,"summary",tr("Đối chiếu và chia sẻ sổ ca","Review and share shift"));
     add(summary,"small",tr("Chỉ tính đơn của ca này. Xem Báo cáo để đối chiếu tiền thực nhận theo ngày, gồm cả thu nợ từ ca trước.","This shift only. See Reports for daily receipts including payments on older orders."));
-    shareText(right,[s.name+tr(" · Ca hiện tại"," · Current shift"),...rows.map(([name,value])=>name+" · "+money(value))].join("\n"));
+    const share=add(right,"div","");
+    share.dataset.summary="shift";
+    shareText(share,[s.name+tr(" · Ca hiện tại"," · Current shift"),...rows.map(([name,value])=>name+" · "+money(value))].join("\n"));
   }
   add(right,"small",(s.providerPlan?s.used:s.used+"/"+s.limit)+tr(" lượt gửi trong 24 giờ · "," sends in 24 hours · ")+((s.queue.pending||0)+(s.queue.deferred||0))+tr(" tin chờ · "," pending · ")+(s.queue.sent||0)+tr(" tin Zalo đã xác nhận trong sổ"," accepted by Zalo"));
   if ((!s.providerPlan && s.used>=s.limit)) add(right,"p",tr("Đã chạm hạn mức. Kiểm tra và phản hồi thủ công.","Sending limit reached. Review and reply manually.")).className="danger";

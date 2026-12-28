@@ -91,6 +91,22 @@ it.each(["2 ngày nữa","12 trưa nhé","12 Lê Lợi k hạt điều","12 Lê 
     expect(b.notes.some(n=>n.to==="kitchen" || n.to==="driver")).toBe(false);
   });
 
+it.each(["2 cơm gà tỏi tự lấy","2 com ga toi tu lay","2 cơm gà tỏi mình ghé lấy"])("keeps the product suffix at pickup · %s",text=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Cơm gà tỏi",price:65000,limit:20});
+  expect(sampleMessage(b,text)).toMatchObject({phase:"quote",pickup:true,items:[{name:"Cơm gà tỏi",count:2}],total:130000});
+  expect(sampleMessage(b,"2 cơm gà tôi tự lấy")).toMatchObject({phase:"quote",total:90000});
+});
+
+it.each([["Nấm xào","Nấm xào tỏi"],["Ba chỉ","Ba chỉ nướng"],["Ba chỉ","Cơm ba chỉ"]])("asks for quantity on a shortened name · %s",(short,name)=>{
+  const b=newOrderBook();
+  b.shop.products.push({name,price:60000,limit:20});
+  const draft=sampleMessage(b,short+" tự lấy")!;
+  expect(draft).toMatchObject({phase:"missing",items:[{name,count:0}]});
+  sampleMessage(b,"2",draft);
+  expect(draft).toMatchObject({phase:"quote",total:120000});
+});
+
 it.each([["Nấm xào",60000,"60.000"],["Ba rọi nướng",55000,"55.000"]] as const)(
   "treats the complete menu label as a name rather than a spoken count · %s",(name,price,label)=>{
     const b=newOrderBook();

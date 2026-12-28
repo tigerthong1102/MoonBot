@@ -1,7 +1,31 @@
 import {shareText} from "./zalo-share-ui.js";
 import {shopText as tr} from "./zalo-language.js";
 
-export function inboxDesk(main,right,s,request,{group,node,button},target){
+export function retainReplies(content,previous,next){
+  const drafts=new Map();
+  if(previous.slot===next.slot && previous.thread===next.thread && previous.authority===next.authority){
+    for(const card of content.querySelectorAll(".zalo-conversation[data-ticket]")){
+      const input=card.querySelector("textarea[data-reply]");
+      if(!input?.value)continue;
+      const before=previous.tickets?.find(t=>t.id===card.dataset.ticket);
+      const after=next.tickets?.find(t=>t.id===card.dataset.ticket);
+      if(before && after && before.version===after.version && JSON.stringify(before.messages)===JSON.stringify(after.messages))
+        drafts.set(before.id,{text:input.value,open:input.closest("details").open,focused:input===input.getRootNode().activeElement,
+          start:input.selectionStart,end:input.selectionEnd});
+    }
+  }
+  return ()=>{
+    for(const card of content.querySelectorAll(".zalo-conversation[data-ticket]")){
+      const draft=drafts.get(card.dataset.ticket),input=card.querySelector("textarea[data-reply]");
+      if(!draft || !input)continue;
+      input.value=draft.text;input.oninput();
+      input.closest("details").open=draft.open;
+      if(draft.focused){input.focus({preventScroll:true});input.setSelectionRange(draft.start,draft.end);}
+    }
+  };
+}
+
+export function inboxDesk(main,right,s,request,{group,node,button},target,reveal=true){
   const labels={open:tr("Mới","New"),working:tr("Đang xử lý","In progress"),waiting:tr("Chờ khách","Awaiting reply"),closed:tr("Đã xong","Closed")};
   const topics={capacity:tr("Cần xử lý ngoài ca","Shift full, review request"),booking:tr("Đặt lịch","Appointment"),price:tr("Báo giá","Pricing"),support:tr("Hỗ trợ","Support"),payment:tr("Thanh toán","Payment"),message:tr("Tư vấn","Enquiry")};
   const authors={customer:tr("Khách","Customer"),owner:tr("Bạn","You"),ken:"Ken"};
@@ -11,7 +35,7 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
     button(main,tr("Xem tin nhắn","View messages"),()=>request("audit"));
     return;
   }
-  const sorted=[...s.tickets].sort((a,b)=>b.updated-a.updated);
+  const sorted=[...s.tickets].sort((a,b)=>Number(b.id===target)-Number(a.id===target) || b.updated-a.updated);
   const active=sorted.filter(t=>t.state!=="closed"),closed=sorted.filter(t=>t.state==="closed");
   node(main,"h3",tr("Tin cần xử lý","Open conversations")+" · "+(s.ticketOpen??active.length));
   if(!(s.ticketOpen??active.length))node(main,"p",tr("Đã xử lý hết tin. Khi khách nhắn lại, cuộc trò chuyện sẽ tự mở.","All caught up. Conversations reopen when customers write back."),"quiet");
@@ -31,6 +55,11 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
   const draw=(parent,t)=>{
     const card=node(parent,"article",undefined,"zalo-conversation");
     Object.assign(card.dataset,{ticket:t.id,state:t.state,version:t.version,receipt:t.delivery||""});
+    if(t.id===target){
+      card.setAttribute("aria-current","true");
+      node(card,"strong",tr("Tin từ thông báo","Conversation from your alert"));
+      if(reveal)requestAnimationFrame(()=>card.scrollIntoView?.({block:"start"}));
+    }
     node(card,"strong",topics[t.topic]+" · "+labels[t.state]);
     node(card,"small",t.id.slice(-6).toUpperCase()+" · "+new Date(t.updated).toLocaleString(tr("vi-VN","en-GB"),{dateStyle:"short",timeStyle:"short"}),"quiet");
     if(t.state!=="closed"&&t.messages.some(m=>m.from==="customer"&&/(?:chuyển khoản|thanh toán|\bpaid\b|\bpayment\b|\btransfer\b)/iu.test(m.text)))
@@ -63,10 +92,8 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
     if(s.held||(!s.providerPlan && s.used>=s.limit)||["pending","sending","unknown","deferred"].includes(t.delivery))return;
     const form=group(card,tr("Trả lời khách","Reply to customer"));
     const input=node(form,"textarea");
-    if(t.id===target){
-      form.open=true;
-      requestAnimationFrame(()=>card.scrollIntoView?.({block:"nearest"}));
-    }
+    input.dataset.reply="";
+    if(t.id===target && reveal)form.open=true;
     input.rows=3;input.maxLength=1500;
     input.setAttribute("aria-label",tr("Nội dung trả lời","Your reply"));
     const submit=button(form,tr("Gửi qua Zalo","Send via Zalo"),()=>{
@@ -81,6 +108,7 @@ export function inboxDesk(main,right,s,request,{group,node,button},target){
   if(closed.length){
     const past=group(main,tr("Đã xong","Closed")+" · "+closed.length);
     past.dataset.sync="";
+    if(closed.some(t=>t.id===target))past.open=true;
     for(const t of closed)draw(past,t);
   }
   button(right,tr("Xem nhật ký","View activity"),()=>request("audit"));

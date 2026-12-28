@@ -251,7 +251,8 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         const transfer=b.action==="saleClaim" || b.action==="saleReceipt";
         if((setup || b.action==="saleClaim") && (b.revision!==fresh.revision || b.authority!==fresh.data.authority))fail("shop_changed");
         const result=b.action.startsWith("cashier")?cashier(fresh.data,b,clock()):b.action==="checkHandoff"?{changed:reconcileHandoff(fresh.data,b,clock())}:
-          transfer?orderTransfer(fresh.data,b,clock()):station(fresh.data,b,clock(),fresh.thread);
+          transfer?orderTransfer(fresh.data,b,clock(),(provider,store,remote)=>books.hasReceipt(owner,provider,store,remote)):
+          station(fresh.data,b,clock(),fresh.thread);
         if(!result || (setup && !result.changed))fail("shop_changed");
         if(transfer || result.changed){
           if(setup)fresh.data.authority++;

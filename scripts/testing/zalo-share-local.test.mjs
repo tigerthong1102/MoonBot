@@ -106,6 +106,45 @@ it("groups receivables in one book only without exposing customer identity in th
   expect(JSON.stringify(customers[0].orders)).not.toMatch(/private|buyer/);
 });
 
+it("blocks sharing stale preparation lists and refunds even with all order cards filtered out",async()=>{
+  const {invalidateSlips}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const {shiftSummary}=await import("../../apps/ai-pilot/zalo-hub-ui.js");
+  const root=document.body,share=vi.fn();
+  vi.stubGlobal("navigator",{share});
+  const preparing={...order,phase:"kitchen"},cancelled={...order,id:"DH013",phase:"cancelled",settled:0};
+  const previous={name:"Shop",orders:[preparing,cancelled],queue:{}};
+  const list=document.createElement("div");list.dataset.summary="picking";root.append(list);
+  shareText(list,"DH012");
+  shiftSummary(root,previous);
+  const cash=root.querySelector('[data-summary="shift"]');
+  expect(invalidateSlips(root,previous,{...previous,orders:[preparing,{...cancelled,refunded:true}]})).toBe(true);
+  expect(cash.dataset.stale).toBe("true");
+  expect(list.dataset.stale).toBeUndefined();
+  expect(invalidateSlips(root,previous,{...previous,orders:[{...preparing,phase:"cancelled"},cancelled]})).toBe(true);
+  for(const button of root.querySelectorAll(".zalo-share button")){
+    expect(button.disabled).toBe(true);
+    await button.onclick();
+  }
+  expect(share).not.toHaveBeenCalled();
+});
+
+it("retains unsent replies only on matching conversations after messages leave the history window",async()=>{
+  const {retainReplies}=await import("../../apps/ai-pilot/zalo-tickets-ui.js");
+  const root=document.body;
+  const render=()=>{
+    root.innerHTML='<article class="zalo-conversation" data-ticket="YC-1"><details open><textarea data-reply></textarea></details></article>';
+    const input=root.querySelector("textarea");input.oninput=vi.fn();return input;
+  };
+  const ticket={id:"YC-1",version:1,messages:[{text:"Question"}]};
+  const original={thread:"A",slot:"main",authority:1,tickets:[ticket]};
+  for(const change of [{},{thread:"B"},{slot:"other"},{authority:2},{tickets:[{...ticket,version:2}]},{tickets:[{...ticket,messages:[]}]}]){
+    render().value="Draft";
+    const restore=retainReplies(root,original,{...original,...change});
+    const reply=render();restore();
+    expect(reply.value).toBe(Object.keys(change).length?"":"Draft");
+  }
+});
+
 it("blocks a stale slip after a payment on a second device without resetting another active draft",async()=>{
   const {invalidateSlips}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
   const root=document.body.appendChild(document.createElement("div"));

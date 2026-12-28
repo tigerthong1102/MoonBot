@@ -10,6 +10,7 @@ export function spokenRequest(input:string) {
     .replace(/^(?:bán|lấy|cho|mua) (?:dùm|giúp)(?: mình| em)? /iu,"")
     .replace(/^bán (?:mình|em|cho mình|cho em) /iu,"")
     .replace(/^(?:mình|em|tôi) chốt (?=\d)/iu,"")
+    .replace(/ tôi (?=tự lấy(?: nhé| nha)?[.!]?$)/iu," ")
     .replace(/,? (?:khỏi (?:ship|giao)[, ]+)?(?:(?:mình|em|tôi) )?(?:ghé|qua) lấy(?: tại (?:quầy|tiệm|quán)| sau)?(?: nhé| nha)?[.!]?$/iu," tự lấy")
     .replace(/,? gửi (?:chung )?(?:về|đến) (?=\d)/iu," giao ");
 }
@@ -102,10 +103,12 @@ export function chatLine(input:string,menu:{p:Product;key:string}[],allowBare:bo
     .replace(/ (?:tu lay|den lay|toi lay|mang ve|lay tai (?:quan|tiem))(?: nha| nhe| a)?$/,"");
   const line=trimChatEnding(requestText,menu)
     .replace(/^([a-z ]+) ([1-9]\d?) (suat|phan|ly|hop|cai)$/,"$2 $3 $1");
-  const request=/^([1-9]\d?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (.+)$/.exec(line);
+  let request=/^([1-9]\d?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (.+)$/.exec(line);
   const fullName=request && menu.find(item=>item.key===line);
   if(fullName)return {hit:fullName,count:0};
-  if(!request && !allowBare && !/^(?:cho|dat|lay|mua) /.test(input.trim()) &&
+  const partialName=request && menu.some(item=>(" "+item.key+" ").includes(" "+line+" "));
+  if(partialName)request=null;
+  if(!request && !partialName && !allowBare && !/^(?:cho|dat|lay|mua) /.test(input.trim()) &&
     !/^(?:cf|ca phe|bac xiu|com|ga|suon|pho|banh|bun|chay)\b/.test(line))return;
   if(!request && !line)return;
   const amount=request?.[1]??"";

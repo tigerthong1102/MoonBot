@@ -38,7 +38,7 @@ export async function mobileZaloConnection(input, call, counter) {
     return {phase:"oa",profiles:result.profiles.map(({oaId,name,checked,version})=>({oaId,name,checked,version}))};
   }
   if (!valid(slot,/^[a-z][a-z0-9_-]{0,39}$/)) bad();
-  if (["desk","step","recordReceipt","ticketReply","addProduct","printSlip","printMode"].includes(action)) return desk(input,call,counter);
+  if (["desk","step","recordReceipt","refund","ticketReply","addProduct","printSlip","printMode"].includes(action)) return desk(input,call,counter);
   if (action === "begin") {
     if (!valid(input.token,/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/)) bad();
     const c = await call({action,binding,slot,token:input.token});
@@ -107,10 +107,11 @@ async function desk(input,call,counter) {
          (unit!==undefined&&typeof unit!=="string")||typeof input.firstCatalog!=="boolean")bad();
       command={...target,action,authority,revision,consent:true,firstCatalog:input.firstCatalog,
         product:{name:name.trim(),price,limit,...(unit?{unit:unit.trim()}:{})}};
-    }else if(action==="recordReceipt"){
+    }else if(action==="recordReceipt" || action==="refund"){
       const {amount,orderAt,orderRevision}=input;
       if(!valid(id,/^DH[0-9]{3,12}$/)||!natural(orderAt)||!natural(orderRevision)||!natural(amount)||!amount)bad();
-      command={...target,action:"payment",id,orderAt,orderRevision,authority,revision,amount,consent:true,completedOnly:true};
+      command={...target,id,orderAt,orderRevision,authority,revision,amount,consent:true,
+        ...(action==="refund"?{action}:{action:"payment",completedOnly:true})};
     }else if(action==="step"){
       const {step,orderAt,orderRevision}=input;
       if(!valid(id,/^DH[0-9]{3,12}$/)||!["ready","dispatch","delivered"].includes(step)||

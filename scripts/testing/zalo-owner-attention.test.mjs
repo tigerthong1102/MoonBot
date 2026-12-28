@@ -141,3 +141,34 @@ it("keeps a question in English and clears its notification when claimed on a se
   await hook(event("guest","For a van"));
   expect(await command("attention")).toMatchObject({count:1,id:item.id,kind:"question"});
 });
+
+it("opens the exact alert after 35 newer conversations and only drafts the owner's reviewed response",async()=>{
+  const {hook,event,command,f}=await setup({products:[{name:"Bánh mì",price:25000,unit:"ổ",limit:10}],fee:0});
+  await hook(event("visitor","Bên mình có chỗ ngồi cho em bé không?"));
+  const flag=await command("attention");
+  expect(flag.id).toMatch(/^YC-/);
+  for(let i=0;i<35;i++)await hook(event("later"+i,"Có chỗ đậu xe không?"));
+  const latest=await command("sync");
+  expect(latest.tickets.some(t=>t.id===flag.id)).toBe(false);
+  const page=await command("sync",{changePage:true,focusTicket:flag.id},latest);
+  expect(page.ticketPage).toBe(1);
+  const ticket=page.tickets.find(t=>t.id===flag.id);
+  expect(ticket.suggestions).toEqual(["Dạ bên mình có ghế cho bé ạ.","Dạ bên mình chưa có ghế cho bé ạ."]);
+  expect(ticket.messages.every(m=>m.from!=="owner")).toBe(true);
+  expect((await command("sync",{changePage:true,ticketPage:0},latest)).ticketPage).toBe(0);
+  expect(f.generations).toHaveLength(0);
+},25000);
+
+it("keeps order history in one shop and never groups customers by their display name",async()=>{
+  const {hook,event,command}=await setup({products:[{name:"Bánh mì",price:25000,unit:"ổ",limit:10}],fee:0});
+  await hook(event("one","1 ổ bánh mì tự lấy"));
+  await hook(event("two","2 ổ bánh mì tự lấy"));
+  const before=await command("sync");
+  expect(before.orders.map(o=>o.customerRef).sort()).toEqual(["DH001","DH002"]);
+  expect(before.orders.some(o=>Object.hasOwn(o,"sender"))).toBe(false);
+  await hook(event("one","Hủy đơn"));
+  await hook(event("one","3 ổ bánh mì tự lấy"));
+  const after=await command("sync");
+  expect(after.orders.filter(o=>o.customerRef==="DH001").map(o=>o.id).sort()).toEqual(["DH001","DH003"]);
+  expect(after.orders.find(o=>o.id==="DH002").customerRef).toBe("DH002");
+});

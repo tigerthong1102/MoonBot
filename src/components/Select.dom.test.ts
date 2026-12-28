@@ -112,6 +112,17 @@ describe("Select with a mouse or trackpad", () => {
     expect(menu()).toBeNull();
   });
 
+  it("ignores a delayed scroll event after opening a body-sized picker until its anchor moves", async () => {
+    await mount(createElement(Controlled, { size: "body" }));
+    const bounds = vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(new DOMRect(24, 310, 200, 48));
+    await openSelect(trigger());
+    await act(async () => { host.dispatchEvent(new Event("scroll")); });
+    expect(menu()).not.toBeNull();
+    bounds.mockReturnValue(new DOMRect(24, 260, 200, 48));
+    await act(async () => { host.dispatchEvent(new Event("scroll")); });
+    expect(menu()).toBeNull();
+  });
+
   it("ignores a click on a disabled option", async () => {
     const onChange = vi.fn();
     await mount(createElement(Controlled, { onChange }));

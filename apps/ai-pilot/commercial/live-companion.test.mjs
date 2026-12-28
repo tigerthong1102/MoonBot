@@ -237,6 +237,17 @@ test("a connected phone sends slip and automatic printing commands to its own co
   const { token } = await post("/mobile/login", { client: "companion", email: account, otp: "12345678", desktopDrafts: "deny" });
   const command = { ...scope, binding, action: "printSlip", id: order.id, orderAt: order.at, orderRevision: order.revision };
   await post("/api/connections/business", command, token, 404);
+  const path = "/api/connections/retail";
+  assert.deepEqual(await post(path, {action:"identity"}, token), {account, binding:counterBinding});
+  await post(path, {action:"list",binding:counterBinding}, token);
+  assert.deepEqual(calls.shift(),{action:"list",version:1,binding:counterBinding});
+  for (const action of ["posStart","posClaim","posReceipt","saleVerify","transfer","applyPrices"])
+    await post(path, {action,binding:counterBinding}, token,400);
+  const connect={action:"connect",provider:"sapo",store:"shop",key:"test",secret:"test",binding:counterBinding};
+  await post(path, connect, token,400);
+  await post(path, {...connect,consent:true,proof:"station"}, token,400);
+  await post(path, {...connect,consent:true}, token);
+  assert.deepEqual(calls.shift(),{...connect,version:1,consent:true});
   await post("/api/connections/zalo", { ...command, revision: 1 }, token, 409);
   await post("/api/connections/zalo", command, token);
   await post("/api/connections/zalo", { ...scope, binding, action: "printMode", mode: "auto" }, token);

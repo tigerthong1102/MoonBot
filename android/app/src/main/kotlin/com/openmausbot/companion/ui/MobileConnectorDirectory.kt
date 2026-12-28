@@ -22,6 +22,18 @@ internal object MobileConnectorDirectory {
     )
     private val slug = Regex("[A-Za-z0-9_-]{1,128}")
 
+    private val webSlug = Regex("[a-z][a-z0-9_-]{0,84}")
+
+    fun counterUrl(id: String): String? = when (id) {
+        "printer", "pos", "kiotviet", "sapo" -> "https://app.startupbot.ai/#counter-$id"
+        else -> null
+    }
+
+    fun featuredUrl(card: ConnectorCard, bundled: List<ConnectorCard>): String? {
+        if (!webSlug.matches(card.slug) || bundled.singleOrNull { it.slug == card.slug } != card) return null
+        return "https://app.startupbot.ai/#connect-${card.slug}"
+    }
+
     fun bundled(text: String): List<ConnectorCard> =
         CompanionJson.decodeFromString(ListSerializer(ConnectorCard.serializer()), text)
 

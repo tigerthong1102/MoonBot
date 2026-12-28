@@ -7,12 +7,13 @@ export type Source = { name: string; thread: string; slot: string; inboxOnly?: b
 export type Branch = { id: number; name: string };
 export type Sale = {
   id:string; total:number; paid?:number; phase:string; hold?:boolean; pickup:boolean; paymentReview?:boolean; printState?:string;
+  hasInstruction?:boolean; unsupportedQuantity?:boolean; fee?:number; sample?:boolean;
   transfer?:{provider:Provider; state:string; remote?:string; destination?:{store:string; name?:string; branch?:number}};
 };
 export type Counter = Source & {
   automatic:boolean; orders: Sale[]; revision:number; authority:number;
   cashier?:{paired:boolean;challenge:boolean;invitation?:string;until?:number};code?:string;
-  printer?:{enabled:boolean;online?:boolean;remembered?:boolean;automatic:boolean;waiting:number;uncertain:string[];until:number;last?:{state:string;order:string}};
+  printer?:{enabled:boolean;online?:boolean;remembered?:boolean;automatic:boolean;waiting:number;uncertain:string[];at?:number;until:number;last?:{state:string;order:string}};
 };
 export type Catalog = {branches:Branch[];products:{name:string;price:number;code:string;unit:string}[]};
 export type Inventory = {links:Link[];sources:Source[]};

@@ -20,6 +20,7 @@ struct ZaloAttentionBanner: View {
     private var vi: Bool { AppLanguage.currentLocale.language.languageCode?.identifier == "vi" }
     private func summary(_ item: ZaloConnection.Attention) -> String {
         switch item.topic ?? item.kind {
+        case "sendLimit": return vi ? "Hết lượt gửi. Kiểm tra đơn đang chờ báo khách." : "Sending limit reached. Check the order awaiting a reply."
         case "parking": return vi ? "Khách hỏi chỗ đậu xe. Bạn xác nhận nhé." : "Please confirm where the customer can park."
         case "price": return vi ? "Khách cần báo giá. Bạn xác nhận giá giúp Ken." : "Please confirm a price for the customer."
         case "booking": return vi ? "Khách muốn đặt lịch. Bạn kiểm tra giờ trống." : "Check availability for a booking request."

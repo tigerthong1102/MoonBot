@@ -525,3 +525,31 @@ it("does not guess numeric product codes, modifiers, allergies or change a price
   expect(serviceAnswer(fresh,"2 cmo ga bn tien?")).toContain("(Mình hiểu “cmo ga” là “Cơm gà”.)");
   expect(fresh.orders).toEqual([]);
 });
+
+it.each(["1 cơm gà no pickup","1 cơm gà pickup?","1 cơm gà giao 12 Lê Lợi, pickup","1 cơm gà pickup or delivery","1 cơm gà đã ck pickup","1 cơm gà pickup, I already paid"])(
+  "never treats an unclear pickup or a payment statement as an agreed pickup · %s",text=>{
+    const b=newOrderBook();
+    const o=sampleMessage(b,text)!;
+    expect(o.phase).not.toBe("quote");
+    expect(o.pickup).toBe(false);
+    expect(used(b,"Cơm gà")).toBe(0);
+  });
+
+it("keeps a catalog suffix named Pickup instead of quoting the shorter item",()=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Cơm gà Pickup",price:70000,limit:5});
+  const o=sampleMessage(b,"1 cơm gà pickup")!;
+  expect(o).toMatchObject({phase:"missing",pickup:false,items:[{name:"Cơm gà Pickup",price:70000}]});
+});
+
+it("keeps an English pickup complete when the customer thanks the shop",()=>{
+  const b=newOrderBook();
+  b.shop.products[0].unit="suất";
+  const o=sampleMessage(b,"2 cơm gà pickup")!;
+  expect(o.question).toContain("2 portions × Cơm gà · Pickup · Total 90,000 VND");
+  sampleMessage(b,"Confirm DH001-1",o);
+  stepOrder(b,o.id,o.revision,"ready");
+  stepOrder(b,o.id,o.revision,"delivered");
+  for(const text of ["Thanks!","Cảm ơn shop!","👍","OK ạ"])expect(sampleMessage(b,text,o)).toBeUndefined();
+  expect(b.orders).toMatchObject([{phase:"done",total:90000}]);
+});

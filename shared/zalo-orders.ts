@@ -1,5 +1,5 @@
-import {askMeasure,chatLine,choiceQuestion,compactCounts,packageRequest,possibleItem,servicePriceQuestion,spokenRequest,trimChatEnding} from "./zalo-spoken.ts";
-import { lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validStock,validUnit } from "./zalo-units.ts";
+import {askMeasure,catalogPage,chatLine,choiceQuestion,compactCounts,inlinePickup,isAcknowledgement,packageRequest,possibleItem,servicePriceQuestion,spokenRequest,trimChatEnding} from "./zalo-spoken.ts";
+import { englishUnit,lineAmount,normalizeOrderText,quantity,scaled,validQuantity,validStock,validUnit } from "./zalo-units.ts";
 export { normalizeOrderText } from "./zalo-units.ts";
 export interface Product { unit?: string; name: string; price: number; limit: number }
 export interface Shop {
@@ -193,7 +193,7 @@ function quote(b: OrderBook,o: Order,choices?:string[]) {
     o.question="Please send "+fields.join(", ")+".";
   } else if (o.replyLanguage==="en") {
     o.phase="quote";
-    const items=o.items.map(i=>i.count.toLocaleString("en-US")+(i.unit?" "+i.unit:"")+" × "+i.name).join(", ");
+    const items=o.items.map(i=>i.count.toLocaleString("en-US")+(i.unit?" "+englishUnit(i.unit,i.count):"")+" × "+i.name).join(", ");
     const delivery=o.pickup?"Pickup":o.address+" · Delivery "+englishMoney(o.fee);
     const paid=o.paid?" · Paid "+englishMoney(o.paid)+" · Due "+englishMoney(o.total-o.paid):"";
     o.question=items+(o.instruction?" · "+o.instruction:"")+" · "+delivery+" · Total "+englishMoney(o.total)+paid+
@@ -262,7 +262,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   const isConfirm=/^chot dh\d+-\d+$/.test(text);
   const cancel=/^huy(?: don)?[.!]?$/.test(text);
   const ended=latest && ["done","cancelled"].includes(latest.phase);
-  if ((!latest || ended) && (isConfirm || cancel || /^(?:ok|cam on|da|vang)[.!]?$/.test(text))) return;
+  if ((!latest || ended) && (isConfirm || cancel || isAcknowledgement(text))) return;
   let o=latest;
   if (!o || ended) {
     b.sequence=(b.sequence ?? b.orders.length)+1;
@@ -276,8 +276,10 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     const answer=serviceAnswer(b,e.text,o);
     if (answer) {note(b,o,"customer",answer);return o;}
   }
+  const englishPickup=inlinePickup(text,b.shop.products);
+  const request=englishPickup ?? e.text;
   if (!o.revision) {
-    const draft=parse(e.text,b.shop.products);
+    const draft=parse(request,b.shop.products);
     if (draft.conflict || !b.shop.automatic || draft.items.some(i=>!i.price)) {
       if (draft.items.length===new Set(draft.items.map(i=>i.name)).size) o.items=draft.items;
       if (validAddress(draft.address) && !/\b(?:ck|chuyen khoan|da tra|da gui tien|thanh toan|tra truoc|coc|da thu|hoan tien)\b/.test(normalizeOrderText(draft.address))) o.address=draft.address;
@@ -319,7 +321,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     /^pick[ -]?up(?:,? please)?[.!]*$/.test(text);
   const correction=o.phase==="missing" && o.spelling && o.choices?.length===1 && /^(?:đúng(?: rồi)?|dung roi)[.!]?$/iu.test(e.text.normalize("NFC").trim())
     ? o.choices[0] : undefined;
-  const p=parse(correction ?? (bareAddress ? "giao "+e.text : e.text),b.shop.products,o.items.length===1?o.items[0]:undefined,pickupReply,!!o.loose && !o.items.length);
+  const p=parse(correction ?? (bareAddress ? "giao "+e.text : request),b.shop.products,o.items.length===1?o.items[0]:undefined,pickupReply,!!o.loose && !o.items.length);
   if (o.phase==="quote" && quoteQuestion(text,o)) {
     note(b,o,"customer",o.items.map(i=>i.name+" "+money(i.price)+"/"+(i.unit ?? "phần")).join(", ")+". "+o.question);
     return o;
@@ -373,7 +375,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   if (p.loose && !p.items.length && o.items.length===1 && !o.items[0].count) o.items[0].count=p.loose;
   if (p.address && validAddress(p.address)) o.address=p.address;
   if (p.pickup) {
-    if (pickupReply) o.replyLanguage="en";
+    if (pickupReply || englishPickup) o.replyLanguage="en";
     o.pickup=true;o.address="";
   }
   if(p.instruction)o.instruction=p.instruction;
@@ -476,9 +478,14 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
   const q=normalizeOrderText(withoutCourtesy(input)).replace(/[.?!]+$/,"").trim()
     .replace(/^(?:cho (?:minh |mik |e |em |toi )?hoi|xin hoi) /,"")
     .replace(/ (?:bn|bnh|bnhiu|bao nhieu|nhieu|nhiu)(?: tien)?(?: vay| a| nhe)?$/," bao nhieu");
-  if (/^(?:(?:cho minh|cho em|xin|xem|gui minh) )?(?:thuc don|menu|bang gia|hom nay co gi|con mon gi|con hang gi)(?: nhe)?$/.test(q)) {
-    const available=b.shop.products.filter(p=>p.price && used(b,p.name)<p.limit);
-    return available.length ? available.map(p=>p.name+" "+money(p.price)+(p.unit?"/"+p.unit:"")).join(" · ")+". Gửi số lượng, tên hàng và địa chỉ hoặc ghi “tự lấy” nhé." : "Hiện chưa có mặt hàng sẵn bán.";
+  const menu=/^(?:(?:cho minh|cho em|xin|xem|gui minh) )?(?:thuc don|menu|bang gia|hom nay co gi|con mon gi|con hang gi|price list)(?: (?:trang|page) (\d{1,3}))?(?: nhe)?$/.exec(q);
+  if (menu) {
+    const taken=new Map<string,number>();
+    for(const o of b.orders)if(committed(o))for(const i of o.items)taken.set(i.name,(taken.get(i.name) ?? 0)+scaled(i.count));
+    const available=b.shop.products.filter(p=>p.price && (taken.get(p.name) ?? 0)<scaled(p.limit));
+    const english=q.startsWith("price list") || q.startsWith("menu page");
+    return catalogPage(available.map(p=>p.name+" "+(english?englishMoney(p.price):money(p.price))+
+      (p.unit?"/"+(english?englishUnit(p.unit):p.unit):"")),Number(menu[1] ?? 1),english);
   }
   if (/^(?:phi giao(?: hang)?|phi ship|tien ship|ship)(?: bao nhieu| bao nhieu tien| may tien)?$/.test(q))
     return "Phí giao "+money(b.shop.fee)+" mỗi đơn. Khách tự lấy không mất phí.";
@@ -511,14 +518,24 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
     if(!detail.conflict && detail.spelling && detail.choices)return "Bạn muốn hỏi giá "+detail.choices[0]+" phải không? (Mình hiểu “"+detail.spelling+"” là “"+detail.choices[0]+"”.) Nếu đúng, nhắn “Giá "+detail.loose+" "+detail.choices[0]+"” nhé.";
     if(!detail.conflict && detail.choices)return "Bạn muốn hỏi giá "+detail.choices.join(" hay ")+"?";
     if (!detail.conflict && !detail.address && detail.items.length) {
-      let total=0;
+      let total=0,complete=true;
+      const lines:string[]=[];
       for (const item of detail.items) {
         const product=b.shop.products.find(p=>p.name===item.name)!;
-        if (!item.price) return "Cửa hàng cần xác nhận lại giá "+item.name+".";
-        if (scaled(item.count || 1)+scaled(used(b,item.name))>scaled(product.limit)) return item.name+" không đủ số lượng sẵn bán.";
-        total+=lineAmount(item.count || 1,item.price);
+        const available=scaled(product.limit)-scaled(used(b,item.name));
+        if (!item.price) lines.push("Cửa hàng cần xác nhận lại giá "+item.name);
+        else if (!item.count && item.unit && available>0 && available<1000)
+          lines.push(item.name+" "+money(item.price)+"/"+item.unit+" · Hiện còn "+(available/1000).toLocaleString("vi-VN")+" "+item.unit);
+        else if (scaled(item.count || 1)>available) lines.push(item.name+" không đủ số lượng sẵn bán");
+        else {
+          lines.push((item.count || 1).toLocaleString("vi-VN")+(item.unit?" "+item.unit:"")+" "+item.name+" × "+money(item.price));
+          total+=lineAmount(item.count || 1,item.price);
+          continue;
+        }
+        complete=false;
       }
-      if (Number.isSafeInteger(total)) return detail.items.map(i=>(i.count || 1).toLocaleString("vi-VN")+(i.unit?" "+i.unit:"")+" "+i.name+" × "+money(i.price)).join(", ")+
+      if (!complete) return lines.join(", ")+".";
+      if (Number.isSafeInteger(total)) return lines.join(", ")+
         " · Tiền hàng "+money(total)+(service?".":detail.pickup?". Tự lấy miễn phí.":". Phí giao "+money(b.shop.fee)+".");
     }
   }

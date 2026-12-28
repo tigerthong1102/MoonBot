@@ -2,7 +2,7 @@ import printerMark from "@/assets/retail/printer.png";
 import posMark from "@/assets/retail/pos.png";
 import kiotvietMark from "@/assets/retail/kiotviet.png";
 import sapoMark from "@/assets/retail/sapo.png";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Copy, Plus, Printer, RefreshCw, X } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
@@ -22,6 +22,7 @@ function title(key:AppKey){
 const field="block w-full min-w-0 min-h-12 mt-1 rounded-xl border border-ink-secondary bg-app px-3 py-2 text-base text-ink";
 const picker="mt-1 min-h-12 w-full";
 const button="ui-button min-h-12 max-w-full whitespace-normal";
+const disconnectButton=button+" mt-2 w-full border-danger";
 const blank:Inventory={links:[],sources:[]};
 type Props={web:boolean;enabled:boolean;search:string;category:string|null;connected:boolean;initial?:string};
 export function useBusinessApps({web,enabled,search,category,connected,initial}:Props){
@@ -84,6 +85,11 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const [expiredThrough,setExpiredThrough]=useState(0);
   const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>;queuedOrder?:string}>();
   const showNotice=(key:LocaleKey,values?:Record<string,string|number>)=>setNotice({key,values});
+  const status=useRef<HTMLDivElement>(null);
+  const invalidStore=notice?.key==="business.retail.storeFormat";
+  useLayoutEffect(()=>{
+    if(notice && !busy)status.current?.scrollIntoView({block:invalidStore?"end":"nearest"});
+  },[notice,busy,invalidStore]);
   const until=s?.cashier?.until;
   const invitation=until && until>Math.max(Date.now(),expiredThrough) ? s?.cashier?.invitation : undefined;
   const code=issued && issued.id===invitation ? issued.text : undefined;
@@ -103,7 +109,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const scope={slot:s?.slot,thread:s?.thread,revision:s?.revision,authority:s?.authority};
   const destination={...scope,provider,...(provider==="kiotviet"?{branch}:{}),order,link:link?.id};
   const clear=()=>{setProof(undefined);setOrder("");setEntry(undefined);setIssued(undefined);};
-  async function run(work:()=>Promise<void>){
+  async function run(work:()=>Promise<void>,fallback:LocaleKey="business.status.unconfirmed"){
     if(working.current)return;
     working.current=true;setBusy(true);setNotice(undefined);
     try{await work();}catch(e){
@@ -112,9 +118,10 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       if(["account_changed","sign_in","unauthorized"].includes(reason)){
         binding.current="";setData(blank);setShop(undefined);setCatalog(undefined);clear();setReady(false);
         showNotice("business.status.signIn");
-      }else showNotice(["check_item","check_order"].includes(reason)?
-        "business.status.checkItems":
-        "business.status.unconfirmed");
+      }else if(reason==="check_notes")showNotice("business.transfer.notes",{orders:order});
+      else if(reason==="check_destination")showNotice("business.transfer.checkDestination");
+      else if(["check_item","check_order"].includes(reason))showNotice("business.status.checkItems");
+      else showNotice(fallback);
     }finally{working.current=false;setBusy(false);}
   }
   async function refresh(thread=s?.thread){
@@ -218,13 +225,19 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     e.preventDefault();
     const form=e.currentTarget;
     const values=new FormData(form);
+    const store=String(values.get("store")).toLowerCase().trim();
+    if(!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(store)){
+      showNotice("business.retail.storeFormat");
+      form.querySelector<HTMLInputElement>('[name="store"]')?.focus({preventScroll:true});
+      return;
+    }
     for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value = "";
     void run(async()=>{
-      await api("connect",{store:String(values.get("store")).toLowerCase().trim(),provider,key:String(values.get("key")).trim(),
+      await api("connect",{store,provider,key:String(values.get("key")).trim(),
         secret:String(values.get("secret")).trim(),consent:true});
       await refresh();
       showNotice("business.retail.connected");
-    });
+    },"business.retail.checkConnection");
   }
   const printer=s?.printer;
   const sourceOptions=data.sources.map((a,i)=><option value={a.thread} key={a.thread}>
@@ -235,9 +248,18 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     {data.sources.length>1?"#"+(sourceIndex+1)+" · ":""}{data.sources[sourceIndex]?.name}
   </span>;
   const noticeVisible=!notice?.queuedOrder || s?.orders.some(o=>o.id===notice.queuedOrder && o.printState==="queued");
-  const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
-  const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
-  const previous=s?.orders.filter(o=>o.printState==="submitted" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
+  const message=<div ref={status} id="counter-status" role="status" aria-live="polite" className="shrink-0 scroll-my-2">
+    {busy?t("common.checking"):notice && noticeVisible && t(notice.key,notice.values)}
+  </div>;
+  const pickup=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer && !o.sample)??[];
+  const eligible=pickup.filter(o=>!o.hasInstruction && !o.unsupportedQuantity && !o.fee);
+  const withNotes=pickup.filter(o=>o.hasInstruction).map(o=>o.id);
+  const transfers=s?.orders.filter(o=>o.transfer)??[];
+  const pending=transfers.filter(o=>!["checked","submitted"].includes(o.transfer!.state));
+  const slips=s?.orders.filter(o=>!o.sample && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
+  const printable=slips.filter(o=>!o.printState || ["missed","skipped"].includes(o.printState));
+  const queued=slips.filter(o=>o.printState==="queued" && !printer?.uncertain.includes(o.id)).map(o=>o.id);
+  const previous=slips.filter(o=>o.printState==="submitted");
   const [replacement,setReplacement]=useState("");
   useEffect(()=>setReplacement(""),[s?.thread]);
   // A closed native picker can truncate two different orders to the same prefix.
@@ -262,7 +284,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
           <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
         </div>
       </div>
-      <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && noticeVisible && t(notice.key,notice.values)}</div>
+      {!invalidStore && message}
       {ready && <div className="min-h-0 min-w-0 overflow-y-auto px-1 pb-3 @max-xs:shrink-0 @max-xs:overflow-visible">
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
@@ -272,9 +294,14 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
         {s && !s.automatic && <p>{t("business.order.enableOrdering")}</p>}
         {panel==="printer" ? <>
           <p>{t("business.printer.desktopGuide")}</p>
-          {printer?.enabled?<><p>{t("business.printer.waiting",{count:printer.waiting.toLocaleString(numberLocale)})} · {printer.remembered?t("business.printer.remembered"):t("business.printer.until",{time:new Date(printer.until).toLocaleString(numberLocale)})}</p>
+          {printer?.enabled?<><div>
+            <p>{printer.remembered?t("business.printer.remembered"):t("business.printer.until",{time:new Date(printer.until).toLocaleString(numberLocale)})}</p>
+            <p><strong>{t("business.printer.waiting",{count:printer.waiting.toLocaleString(numberLocale)})}</strong>
+              {queued.length>0 && <> · <bdi>{queued.join(", ")}</bdi></>}</p>
+          </div>
             {printer.online===false && <p role="alert">{t("business.printer.offline")}</p>}
             {printer.last && <p>{printer.last.order} · {printer.last.state==="submitted"?t("business.printer.submitted"):t("business.printer.checkCounter")}</p>}
+            {printer.automatic && printer.waiting>0 && <p>{t("business.printer.keepQueue")}</p>}
             <button type="button" className={button} onClick={()=>command("posMode",{automatic:!printer.automatic})}>
               {printer.automatic?t("business.printer.turnOffAuto"):t("business.printer.turnOnAuto")}</button>
             {printable.some(o=>o.printState==="missed") && <p>{t("business.printer.missed")}</p>}
@@ -296,7 +323,12 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
                 <button className={button} onClick={()=>command("posPrint",{order:o.id,copy:true})}>{t("business.printer.confirmReprint",{order:o.id})}</button>
               </details>)}
             {printable.length>0 && <>{selection(printable)}<button className={button} disabled={!order || !printable.some(o=>o.id===order)} onClick={()=>command("posPrint",{order})}>{t("business.printer.printSlip")}</button></>}
-            <button className={button} onClick={()=>command("posStop")}>{t("business.printer.stop")}</button></>:
+            <details key={JSON.stringify([s?.thread,printer.at,queued])}>
+              <summary className="min-h-12 cursor-pointer">{t("connectors.disconnect")} · {title("printer")}</summary>
+              {selectedSource}
+              <p>{t("business.printer.waiting",{count:printer.waiting.toLocaleString(numberLocale)})}{queued.length>0 && <> · <bdi>{queued.join(", ")}</bdi></>}</p>
+              <button type="button" className={disconnectButton} onClick={()=>command("posStop")}>{t("business.printer.stop")}</button>
+            </details></>:
             web?<p>{t("business.printer.pairOnDesktop")}</p>:
             devices.length?<><label>{t("business.printer.device")}<Select size="body" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
               <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select>
@@ -310,8 +342,14 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
               {canRemember && <label className="flex min-h-12 items-center gap-2"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} className="size-5 shrink-0"/>{t("business.printer.remember")}</label>}
               <button className={button} disabled={!s?.automatic || !device} onClick={()=>command("pairPrinter",{device,width,remember:canRemember && remember,language:locale==="vi"?"vi":"en"})}>{canRemember && remember?t("business.printer.pair"):t("business.printer.pairTemporary")}</button></>:
               <p>{t("business.printer.install")}</p>}
-          {printer?.uncertain.map(id=><div key={id}>{id} · {t("business.printer.reviewBeforeClose")}
-            <button className={button} onClick={()=>command("checkHandoff",{kind:"print",order:id})}>{t("business.order.checked")}</button></div>)}
+          {!!printer?.uncertain.length && <section>
+            <strong>{t("business.printer.review",{count:printer.uncertain.length.toLocaleString(numberLocale)})}</strong>
+            <p>{t("business.printer.reviewBeforeClose")}</p>
+            {printer.uncertain.map(id=><div key={id} className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <bdi>{id}</bdi>
+              <button className={button} onClick={()=>command("checkHandoff",{kind:"print",order:id})}>{t("business.order.checked")} · {id}</button>
+            </div>)}
+          </section>}
           {s?.automatic && <details><summary className="min-h-12 cursor-pointer">{t("business.cashier.title")}</summary>
             {s.cashier?.paired?<><p>{t("business.cashier.commandGuide")}</p>
               <button className={button} onClick={()=>command("cashierForget")}>{t("business.cashier.remove")}</button></>:
@@ -342,11 +380,16 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
               {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="body" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
                 <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select>
                 {catalog.branches.map(a=>a.id===branch && <bdi key={a.id} className="mt-1 block text-ink-secondary">{a.name} #{a.id}</bdi>)}</label>:<p>{t("business.transfer.sapoDestination")}</p>}
+              {pickup.some(o=>o.unsupportedQuantity || o.fee) && <p>{t("business.status.checkItems")}</p>}
+              {withNotes.length>0 && <p>{t("business.transfer.notes",{orders:withNotes.join(", ")})}</p>}
               {eligible.length?<>{selection(eligible)}
                 <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{t("business.transfer.preview")}</button></>:
-                <p>{t("business.transfer.eligible")}</p>}
+                !withNotes.length && <p>{t("business.transfer.eligible")}</p>}
               {proof?.lines && <div className="grid gap-2">
-                <strong>{order} · {proof.branch} · {money(proof.total!)}</strong>
+                <strong>{order} · {money(proof.total!)}</strong>
+                <p>{t("business.order.source")}{selectedSource}</p>
+                <p>{t("business.transfer.destination")} · {title(provider)} · <bdi>{link.store}</bdi>
+                  {provider==="kiotviet" && <> · <bdi>{proof.branch} #{branch}</bdi></>}</p>
                 {proof.lines.map(l=><p key={l.productCode}>{l.productName} · {l.productCode} · {l.quantity.toLocaleString(numberLocale)} × {money(l.price)}</p>)}
                 <p>{t("business.transfer.stockConsent")}</p>
                 <button className={button} onClick={()=>void run(async()=>{
@@ -355,21 +398,25 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
                 })}>{t("business.transfer.approve")}</button></div>}
             </>}
           </>}
-          {s?.orders.filter(o=>o.transfer).map(o=>{
+          {pending.length>0 && <strong>{t("business.transfer.review",{count:pending.length.toLocaleString(numberLocale)})}</strong>}
+          {[...pending,...transfers.filter(o=>["checked","submitted"].includes(o.transfer!.state))].map(o=>{
             const l=o.transfer!,d=l.destination;
             return <div key={o.id}>{o.id} · {title(l.provider)} · {d?.store}{l.provider==="kiotviet" && d?" / "+d.name+" #"+d.branch:""}
               {l.remote && <strong> · #{l.remote}</strong>}
               {l.state==="checked" || l.state==="submitted"?<> · {t(l.state==="checked"?"business.transfer.checked":"business.transfer.submitted")}</>:
                 <><p>{l.state==="changed"?t("business.transfer.orderChanged"):
                   t("business.transfer.wait")}</p>
-                  <button className={button} onClick={()=>command("checkHandoff",{order:o.id,kind:"transfer"})}>{t("business.order.checked")}</button></>}</div>;
+                  <button className={button} onClick={()=>command("checkHandoff",{order:o.id,kind:"transfer"})}>{t("business.order.checked")} · {o.id}</button></>}</div>;
           })}
         </>}
         {(panel==="kiotviet" || panel==="sapo") && (!link?
           <form key={provider} className="grid min-w-0 gap-3" onSubmit={connect} autoComplete="off">
             <p>{t("business.retail.permissions")}</p>
             <label>{provider==="kiotviet"?t("business.retail.kiotvietStore"):t("business.retail.sapoStore")}
-              <input className={field} required name="store" spellCheck={false} autoCapitalize="none" maxLength={63}/></label>
+              <input className={field} required name="store" spellCheck={false} autoCapitalize="none" maxLength={63}
+                aria-invalid={invalidStore} aria-describedby={invalidStore?"counter-status":undefined}
+                onInput={()=>{if(invalidStore)setNotice(undefined);}}/></label>
+            {invalidStore && message}
             <label>{provider==="kiotviet"?t("mcp.oauth.clientId"):t("model.simple.apiKey")}<input required className={field} name="key" type="password" autoComplete="new-password" maxLength={256}/></label>
             <label>{provider==="kiotviet"?t("mcp.oauth.clientSecret"):t("business.retail.apiSecret")}<input required className={field} name="secret" type="password" autoComplete="new-password" maxLength={512}/></label>
             <p>{t("business.retail.storeConsent")}</p>
@@ -388,9 +435,13 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
                 await api("applyPrices",{...destination,token:proof.token,consent:true});await refresh();showNotice("business.retail.savedPrices");
               })}>{t("business.retail.apply")}</button></>:<p>{t("business.retail.noChanges")}</p>)}
             <button className={button} onClick={()=>{setPanel("pos");setProof(undefined);}}>{t("business.retail.openPos")}</button>
-            <button className={button} onClick={()=>void run(async()=>{
-              await api("disconnect",{provider,link:link.id,consent:true});await refresh();showNotice("business.retail.removed");
-            })}>{t("business.retail.disconnect")}</button>
+            <details key={link.id}>
+              <summary className="min-h-12 cursor-pointer">{t("connectors.disconnect")} · {title(provider)}</summary>
+              <strong>{title(provider)} · <bdi>{link.store}</bdi></strong>
+              <button type="button" className={disconnectButton} onClick={()=>void run(async()=>{
+                await api("disconnect",{provider,link:link.id,consent:true});await refresh();showNotice("business.retail.removed");
+              })}>{t("business.retail.disconnect")}</button>
+            </details>
           </>)}
         </fieldset>
       </div>}

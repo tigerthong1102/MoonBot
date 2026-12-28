@@ -7,6 +7,8 @@ struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scene
     @State private var linkedShops: (UUID, ZaloConnection)?
+    @State private var linkedStores: (UUID, [RetailConnection.Link])?
+    @State private var reloadLinks = 0
     var embedded = false
 
     private var shopRevision: UUID? {
@@ -18,6 +20,7 @@ struct ConnectedAppsView: View {
         guard let linkedShops, linkedShops.0 == shopRevision else { return nil }
         return linkedShops.1
     }
+    @State private var selectedShop: ShopShortcut?
     @State private var direct: ConnectorChatOwner?
 
     private var owner: ConnectorChatOwner? {
@@ -34,12 +37,27 @@ struct ConnectedAppsView: View {
             if let scope = session.connectorScope {
                 ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, shopOwner: shopOwner, openDirect: openDirect).id(scope)
             } else {
-                ConnectorDiscoveryView(linkedOnly: embedded, shopOwner: shopOwner, openDirect: openDirect)
+                ConnectorDiscoveryView(linkedOnly: embedded, shopOwner: shopOwner,
+                    retail: linkedStores?.0 == shopRevision ? linkedStores?.1 ?? [] : [], openDirect: openDirect)
             }
         }
         .modifier(ConnectorNavigation(embedded: embedded))
+        .environment(\.shopSelection, $selectedShop)
+        // The hub already owns a NavigationStack. Reuse it so switching apps to
+        // copy a key never reattaches the same navigation item to two bars.
+        .navigationDestination(item: $selectedShop) { service in
+            if service.id == "zalo" {
+                ZaloConnectionSheet(revision: session.clientRevision)
+            } else {
+                RetailConnectionSheet(kind: service.id, title: service.label, revision: session.clientRevision)
+            }
+        }
+        .onChange(of: selectedShop) { _, value in
+            if value == nil { reloadLinks += 1 }
+        }
+        .onChange(of: session.clientRevision) { _, _ in selectedShop = nil }
         // A SwiftUI lazy section with no rows may never mount.
-        .task(id: shopRevision) {
+        .task(id: LinkRefresh(revision: shopRevision, serial: reloadLinks)) {
             guard let revision = shopRevision else { linkedShops = nil; return }
             do {
                 let snapshot = try await session.reviewClient(revision).zaloConnection(.list)
@@ -47,6 +65,18 @@ struct ConnectedAppsView: View {
                 guard session.clientRevision == revision else { return }
                 linkedShops = (revision, snapshot)
             } catch { if !Task.isCancelled { linkedShops = nil } }
+        }
+        .task(id: LinkRefresh(revision: shopRevision, serial: reloadLinks)) {
+            guard let revision = shopRevision else { linkedStores = nil; return }
+            do {
+                let client = try session.reviewClient(revision)
+                let user = try await client.retailConnection(RetailRequest("identity"))
+                guard let binding = user.binding else { return }
+                _ = try session.reviewClient(revision)
+                let snapshot = try await client.retailConnection(RetailRequest("list", binding: binding))
+                _ = try session.reviewClient(revision)
+                linkedStores = (revision, snapshot.links ?? [])
+            } catch { if !Task.isCancelled { linkedStores = nil } }
         }
         .sheet(item: $direct) { presented in
             if presented == owner {
@@ -57,6 +87,11 @@ struct ConnectedAppsView: View {
             if direct != current { direct = nil }
         }
     }
+}
+
+private struct LinkRefresh: Equatable {
+    let revision: UUID?
+    let serial: Int
 }
 
 struct ConnectorChatOwner: Identifiable, Equatable {
@@ -88,6 +123,12 @@ enum ConnectorDirectory {
 
     static let order = ["Productivity", "Developer tools", "Communication", "Files",
                         "Automation", "Sales and CRM", "Design", "Social", "Finance", "Other apps"]
+
+    static func browserURL(for slug: String) -> URL? {
+        guard featured.contains(where: { $0.slug == slug }),
+              slug.range(of: #"^[a-z][a-z0-9_-]{0,84}$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://app.startupbot.ai/#connect-" + slug)
+    }
 
     static func accountingFirst(region: String? = Locale.autoupdatingCurrent.region?.identifier) -> Bool {
         region?.uppercased() == "VN"
@@ -149,7 +190,7 @@ private struct ConnectorMark: View {
     }
 }
 
-private struct ShopShortcut: Identifiable {
+private struct ShopShortcut: Identifiable, Hashable {
     let id: String
     let label: String
 
@@ -173,30 +214,25 @@ private struct ShopShortcut: Identifiable {
     }
 }
 
+private extension EnvironmentValues {
+    @Entry var shopSelection: Binding<ShopShortcut?> = .constant(nil)
+}
+
 private struct ShopShortcuts: View {
-    @EnvironmentObject private var session: Session
-    @State private var showingZalo = false
+    @Environment(\.shopSelection) private var selection
     let services: [ShopShortcut]
 
     var body: some View {
         if !services.isEmpty {
             Section {
                 ForEach(services) { service in
-                    Group {
-                        if service.id == "zalo" {
-                            Button { showingZalo = true } label: { row(service) }
-                        } else if let url = URL(string: "https://app.startupbot.ai/#counter-" + service.id) {
-                            Link(destination: url) { row(service) }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("shop-open-" + service.id)
-                    .accessibilityHint(Text("Connect"))
-                    .listRowInsets(ConnectorListStyle.rowInsets)
+                    Button { selection.wrappedValue = service } label: { row(service) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("shop-open-" + service.id)
+                        .accessibilityHint(Text("Connect"))
+                        .listRowInsets(ConnectorListStyle.rowInsets)
                 }
             }
-            .sheet(isPresented: $showingZalo) { ZaloConnectionSheet(revision: session.clientRevision) }
-            .onChange(of: session.clientRevision) { _, _ in showingZalo = false }
         }
     }
 
@@ -248,9 +284,56 @@ private struct ConnectorSearchField: View {
     }
 }
 
+private struct BrowserConnectorView: View {
+    let card: ConnectorCard
+    let url: URL
+    let owner: ConnectorChatOwner
+    @EnvironmentObject private var session: Session
+    @State private var open = false
+
+    private var current: Bool {
+        session.isMobileAccount && owner == ConnectorChatOwner(
+            connectionID: session.connection?.id, revision: session.clientRevision, status: session.status)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: CompanionSpacing.row) {
+                    ConnectorMark(card: card)
+                    VStack(alignment: .leading) {
+                        Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
+                        Text(verbatim: "app.startupbot.ai").font(CompanionType.detail).foregroundStyle(.secondary)
+                    }
+                }
+                Text("Use the same account in your browser.", tableName: "StartupBotMobile")
+                Text("Connect through Composio. This connection is for your web session only.", tableName: "ConnectorDirectory")
+                Button {
+                    if current { open = true }
+                } label: {
+                    Label { Text("Open in browser", tableName: "StartupBotMobile") }
+                        icon: { Image(systemName: "safari") }
+                        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .disabled(!current)
+                .accessibilityIdentifier("catalog-browser-open-" + card.slug)
+            }
+        }
+        .navigationTitle(Text(verbatim: card.label))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $open) {
+            if current { CloudDesktopBrowser(url: url).ignoresSafeArea() }
+        }
+        .onChange(of: current) { _, active in if !active { open = false } }
+    }
+}
+
 private struct ConnectorDiscoveryView: View {
     let linkedOnly: Bool
     let shopOwner: ZaloConnection?
+    let retail: [RetailConnection.Link]
+    @Environment(\.shopSelection) private var selection
     let openDirect: (Session.ConnectorScope) -> Void
     @EnvironmentObject private var session: Session
     @State private var query = ""
@@ -290,8 +373,47 @@ private struct ConnectorDiscoveryView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
             }
-            if let shopOwner, query.isEmpty {
+            if let shopOwner, shopOwner.binding != nil, query.isEmpty,
+               shopOwner.accounts?.contains(where: { ["active", "paused", "repair"].contains($0.phase) && $0.thread != nil }) == true {
                 ZaloLinkedShops(revision: session.clientRevision, owner: shopOwner)
+            } else if linkedOnly && session.isMobileAccount {
+                Section {
+                    Button {
+                        selection.wrappedValue = ShopShortcut(id: "zalo", label: "Zalo")
+                    } label: {
+                        let vi = AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
+                        HStack(spacing: CompanionSpacing.row) {
+                            Image("shop-zalo").resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: vi ? "Kết nối Zalo" : "Connect Zalo").font(CompanionType.content.weight(.medium))
+                                Text(verbatim: vi ? "Nhận tin nhắn, quản lý khách và đơn hàng." : "Manage messages, customers and orders.")
+                                    .font(CompanionType.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "plus").frame(width: 44, height: 44).accessibilityHidden(true)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("hub-start-zalo")
+                }
+            }
+            if linkedOnly && !retail.isEmpty {
+                Section {
+                    ForEach(retail) { item in
+                        if let app = ShopShortcut.matches("").first(where: { $0.id == item.provider }) {
+                            Button { selection.wrappedValue = app } label: {
+                                HStack(spacing: CompanionSpacing.row) {
+                                    Image("shop-" + app.id).resizable().scaledToFit().frame(width: 28, height: 28)
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading) {
+                                        Text(verbatim: app.label).font(CompanionType.content.weight(.medium))
+                                        Text(verbatim: item.store).font(CompanionType.detail).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                }.frame(minHeight: 44).contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityIdentifier("hub-shop-" + app.id)
+                        }
+                    }
+                }
             }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
@@ -303,23 +425,7 @@ private struct ConnectorDiscoveryView: View {
             let exactShop = shortcuts.contains { $0.id == query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
             let groups = ConnectorDirectory.groups(ConnectorDirectory.featured, query: query, includeAccounting: accounting != nil && accountingFirst, exactShop: exactShop)
             let shopSearch = groups.isEmpty && !shortcuts.isEmpty && query.contains { !$0.isWhitespace }
-            if session.isMobileAccount && !shopSearch {
-                Section {
-                    NavigationLink { ConnectedComputersView() } label: {
-                        HStack(spacing: CompanionSpacing.row) {
-                            Image(systemName: "laptopcomputer").accessibilityHidden(true)
-                            Text("Connect to your computer").font(CompanionType.content)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("hub-apps-choose-computer")
-                    .listRowInsets(ConnectorListStyle.rowInsets)
-                } header: {
-                    Text("Computer only").font(CompanionType.detail.weight(.semibold)).textCase(nil)
-                }
-            } else if !shopSearch {
+            if !session.isMobileAccount && !shopSearch {
                 Section {
                     Label("Connection unknown", systemImage: "questionmark.circle")
                         .font(CompanionType.content.weight(.semibold))
@@ -340,24 +446,27 @@ private struct ConnectorDiscoveryView: View {
                         AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
                     }
                     ForEach(group.cards) { card in
-                        NavigationLink {
-                            ConnectedComputersView()
-                        } label: {
-                            HStack(spacing: CompanionSpacing.row) {
-                                ConnectorMark(card: card)
-                                Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
-                                Spacer()
-                                Image(systemName: "plus")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(Color.primary)
-                                    .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
-                                    .accessibilityHidden(true)
+                        Group {
+                            if session.isMobileAccount,
+                               let owner = ConnectorChatOwner(connectionID: session.connection?.id, revision: session.clientRevision, status: session.status),
+                               let url = ConnectorDirectory.browserURL(for: card.slug) {
+                                NavigationLink {
+                                    BrowserConnectorView(card: card, url: url, owner: owner)
+                                } label: {
+                                    catalogLabel(card, icon: "safari")
+                                }
+                                .accessibilityValue(Text("Open in browser", tableName: "StartupBotMobile"))
+                            } else if session.isMobileAccount {
+                                catalogLabel(card, icon: "questionmark.circle").foregroundStyle(.secondary)
+                                    .accessibilityValue(Text("Connection unknown"))
+                            } else {
+                                NavigationLink { ConnectedComputersView() } label: {
+                                    catalogLabel(card, icon: "laptopcomputer")
+                                }
+                                .accessibilityHint(Text("Connect to your computer"))
+                                .accessibilityValue(Text("Connection unknown"))
                             }
-                            .frame(minHeight: CompanionSpacing.tapTarget)
-                            .contentShape(Rectangle())
                         }
-                        .accessibilityHint(Text("Connect to your computer"))
-                        .accessibilityValue(Text(session.isMobileAccount ? LocalizedStringKey("Computer only") : LocalizedStringKey("Connection unknown")))
                         .accessibilityIdentifier("catalog-card-" + card.slug)
                         .listRowInsets(ConnectorListStyle.rowInsets)
                     }
@@ -375,6 +484,17 @@ private struct ConnectorDiscoveryView: View {
             }
         }
         .modifier(ConnectorListStyle())
+    }
+
+    private func catalogLabel(_ card: ConnectorCard, icon: String) -> some View {
+        HStack(spacing: CompanionSpacing.row) {
+            ConnectorMark(card: card)
+            Text(verbatim: card.label).font(CompanionType.content.weight(.medium))
+            Spacer()
+            Image(systemName: icon).foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .frame(minHeight: CompanionSpacing.tapTarget)
+        .contentShape(Rectangle())
     }
 }
 

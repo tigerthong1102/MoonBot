@@ -1,3 +1,4 @@
+import {replyOptions} from "./zalo-reply-options.mjs";
 import {digest} from "./ledger-digest.mjs";
 import {open,seal} from "./ledger-seal.mjs";
 
@@ -31,17 +32,25 @@ export function ticketStore(db,key,clock){
       "ON t.endpoint=a.endpoint AND t.id=a.id WHERE t.endpoint=? AND t.done=0 AND t.expires>? ORDER BY t.updated DESC,t.id LIMIT 1")
       .get(row.endpoint,clock());
   }
-  function page(row,requested,delivery){
+  function page(row,requested,delivery,focusTicket){
     const now=clock();
     const {n,closed}=db.prepare("SELECT count(*) n,coalesce(sum(done),0) closed FROM zalo_tickets WHERE endpoint=? AND expires>?").get(row.endpoint,now);
     const pages=Math.max(1,Math.ceil(n/size));
+    // Alerts can move beyond the first page while the owner opens the app.
+    if(pages>1 && typeof focusTicket==="string" && /^YC-[a-z0-9-]{1,64}$/i.test(focusTicket)){
+      const pos=db.prepare("SELECT rank FROM (SELECT t.id,row_number() OVER(ORDER BY t.done,a.id IS NULL,t.updated DESC,t.id) AS rank "+
+        "FROM zalo_tickets t LEFT JOIN zalo_ticket_alerts a ON t.endpoint=a.endpoint AND t.id=a.id "+
+        "WHERE t.endpoint=? AND t.expires>?) WHERE id=?").get(row.endpoint,now,focusTicket);
+      if(pos)requested=Math.floor((pos.rank-1)/size);
+    }
     const index=Number.isSafeInteger(requested)?Math.max(0,Math.min(requested,pages-1)):0;
     const records=db.prepare("SELECT t.id,t.content FROM zalo_tickets t LEFT JOIN zalo_ticket_alerts a ON t.endpoint=a.endpoint AND t.id=a.id "+
       "WHERE t.endpoint=? AND t.expires>? ORDER BY t.done,a.id IS NULL,t.updated DESC,t.id LIMIT ? OFFSET ?")
       .all(row.endpoint,now,size,index*size);
     const tickets=records.map(record=>{
       const {customer:_contact,...item}=decode(row,record);
-      return {...item,delivery:delivery.get(item.id)?.customer};
+      const suggestions=replyOptions(item);
+      return {...item,...(suggestions.length?{suggestions}:{}),delivery:delivery.get(item.id)?.customer};
     });
     return {tickets,ticketPage:index,ticketPages:pages,ticketTotal:n,ticketOpen:n-closed};
   }

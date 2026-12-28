@@ -3,6 +3,7 @@ import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
 import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
+export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
@@ -10,14 +11,25 @@ function topic(text){
   const price=/\b(?:gia|price|quote|pricing|quotation)\b/.test(value);
   const booking=/\b(?:dat lich|lich hen|lich trong|hen (?:gap|tu van|vao|luc|ngay)|book|booking|appointment|schedule)\b/.test(value);
   const money=booking||/\b(?:bao gia|hoi gia|xin gia|price|quote|pricing|quotation)\b/.test(value)?value.replace(/\b(?:chua (?:thanh toan|chuyen khoan)|(?:not|haven['’]t|hasn['’]t) paid)\b/g," "):value;
-  if(/\b(?:thanh toan|chuyen khoan|cong no|payment|paid|transfer)\b/.test(money))return "payment";
+  if(/\b(?:thanh toan|chuyen khoan|ck|da chuyen|da gui tien|da tra|tra roi|tra du|cong no|payment|paid|transfer)\b/.test(money))return "payment";
   if(booking)return "booking";
   if(price)return "price";
   return "message";
 }
-export function isAcknowledgement(text){
-  const words=text.replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
-  return /^(?:(?:da|vang|ok|okay) )?(?:ok|okay|cam on|cam on nhieu|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|ban|anh|chi|em|ken))?(?: (?:a|nha|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
+export function paymentFollowUp(text,products,activeId){
+  if(topic(text)!=="payment")return false;
+  const refs=text.match(/\bdh\d+\b/g);
+  // A customer-supplied reference never identifies an order to update.
+  if(refs)return !activeId || !refs.includes(activeId.toLowerCase());
+  if(activeId || /\b(?:dat|mua|tu lay|den lay|buy|pick[ -]?up|(?:giao|ship|deliver)(?: den| toi| to)? (?:so )?\d[\d/-]* [a-z]{2,})\b/.test(text))return false;
+  // A product name or a shipping fee can describe a payment. Keep a quantity
+  // with its product on the order-review path, without treating a price as one.
+  return !products.some(p=>{
+    const index=text.indexOf(normalizeOrderText(p.name));
+    if(index<=0)return false;
+    const before=text.slice(0,index).trim().split(" ");
+    return [1,2,3].some(n=>n<=before.length && quantity(before.slice(-n).join(" "),p.unit)>0);
+  });
 }
 function asksPrice(raw,text,products,unit){
   if(/\b(?:bao gia|xin gia|gia (?:bao nhieu|the nao|sao|may|ra sao|tinh|het|la)|price|quote|pricing)\b/.test(text))return true;

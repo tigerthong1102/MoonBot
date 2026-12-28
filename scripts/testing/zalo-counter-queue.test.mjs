@@ -22,21 +22,25 @@ function enqueue(data,t,fields={}){
 }
 
 afterEach(()=>vi.useRealTimers());
-it("stops pending automatic slips on opt-out without cancelling manual or claimed jobs",()=>{
+it("keeps already queued automatic and manual slips when changing future orders to manual",()=>{
   const data=start(),first=enqueue(data,2),second=enqueue(data,3,{id:"DH002"});
   const manual={...order,id:"DH003"};
   data.book.orders.push(manual);
   expect(manualPrint(data,manual.id,4)).toBe(true);
   const {job}=station(data,claim,5);
   const mode={action:"posMode",consent:true,automatic:false,showInZalo:false};
-  expect(station(data,mode,6).skipped).toEqual([second]);
-  expect(handoffView(second).printState).toBe("skipped");
+  expect(station(data,mode,6).skipped).toEqual([]);
+  expect(handoffView(second).printState).toBe("queued");
+  const later=enqueue(data,7,{id:"DH004"});
+  expect(later.pos).toBeUndefined();
   expect(handoffView(first).printState).toBe("claimed");
   expect(station(data,{action:"posReceipt",job:job.id,result:"submitted",proof},7).changed).toBe(true);
-  expect(station(data,claim,8).job.order).toBe(manual.id);
+  expect(station(data,claim,8).job.order).toBe(second.id);
+  expect(station(data,claim,9).job.order).toBe(manual.id);
   station(data,{...mode,automatic:true,showInZalo:true},9);
   expect(station(data,claim,10).job).toBeUndefined();
-  expect(manualPrint(data,second.id,11)).toBe(true);
+  expect(manualPrint(data,second.id,11)).toBe(false);
+  expect(manualPrint(data,later.id,11)).toBe(true);
 });
 it.each([false,true])("does not print an unmarked legacy slip after opt-out, already disabled: %s",disabled=>{
   const data=start(),item=enqueue(data,2);
@@ -140,4 +144,20 @@ it("rejects a delayed pairing command even after the buyer opts back in to order
   expect(answer).not.toHaveBeenCalled();
   expect(operatorEvent(data,e(code,132),133,134,answer,vi.fn(),endpoint)).toBe(true);
   expect(answer).toHaveBeenCalledOnce();
+});
+
+it("prevents downgrading a verified station or acknowledging a paper that was never verified",()=>{
+  const data={book:{orders:[]}};
+  station(data,{action:"posStart",proof,verifiedBridge:true,consent:true,remember:true},100);
+  const o=enqueue(data,200);
+  expect(station(data,claim,300)).toBeUndefined();
+  expect(data.printer.until).toBe(120100);
+  const {job}=station(data,{...claim,verifiedBridge:true},400);
+  expect(data.printer.until).toBe(400+30*86400000);
+  const ack={action:"posReceipt",job:job.id,proof,result:"submitted"};
+  expect(station(data,ack,500)).toBeUndefined();
+  expect(o.pos.state).toBe("claimed");
+  expect(station(data,{action:"posVerify",job:job.id,proof},600).verified).toBe(job.id);
+  expect(station(data,ack,700).changed).toBe(true);
+  expect(o.pos.state).toBe("submitted");
 });

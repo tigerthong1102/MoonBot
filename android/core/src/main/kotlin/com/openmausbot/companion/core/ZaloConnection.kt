@@ -35,7 +35,10 @@ class ZaloDesk(
     val unitNames: Map<String, List<String>> = emptyMap(),
     val orders: List<Order>, val stock: List<Stock>, val tickets: List<Ticket>, val messages: List<Message>,
     val draftVersions: Map<String, Long> = emptyMap(),
+    val sendLimitReached: Boolean = false,
 ) {
+    val refreshRevision: Long? get() = revision.takeUnless { sendLimitReached }
+
     @Serializable
     class Totals(val finished: Long, val gross: Long, val received: Long, val unsettled: Long, val cod: Long, val advances: Long, val refund: Long)
     @Serializable
@@ -50,6 +53,7 @@ class ZaloDesk(
         val canPrint: Boolean = false, val printState: String? = null,
         val address: String? = null, val instruction: String? = null, val proposedAddress: String? = null,
         val contactExpired: Boolean = false,
+        val customerRef: String? = null, val customerDelivery: String? = null,
     ) {
         val hasPricedItems: Boolean get() = total > 0 && items.isNotEmpty() && items.all { it.count > 0 } &&
             phase in listOf("quote", "kitchen", "shipping", "done")
@@ -58,10 +62,37 @@ class ZaloDesk(
         val needsAttention: Boolean get() = paymentReview || (phase == "cancelled" && paid > 0 && !refunded) ||
             (hold && !contactExpired)
     }
+    class CustomerHistory internal constructor(val orders: List<Order>) {
+        val completed = orders.count { it.phase == "done" }
+        val processing = orders.count { it.phase != "done" && it.phase != "cancelled" }
+        val due = orders.sumOf { if (it.phase == "done" && it.paid in 0L..it.total) it.total - it.paid else 0L }
+        val refund = orders.sumOf { if (it.phase == "cancelled" && !it.refunded && it.paid > 0) it.paid else 0L }
+    }
+
+    fun customerHistories(): Map<Order, CustomerHistory> {
+        val reference = Regex("DH[0-9]{3,12}")
+        val customers = orders.filter { !it.contactExpired && it.customerRef?.matches(reference) == true }
+            .groupBy { it.customerRef }
+        return buildMap {
+            for (rows in customers.values) {
+                val history = CustomerHistory(rows.sortedByDescending { it.at })
+                if (rows.size > 1 || history.due > 0 || history.refund > 0) {
+                    for (row in rows) put(row, history)
+                }
+            }
+        }
+    }
+
     @Serializable
     class Message(val text: String, val from: String? = null, val to: String? = null, val order: String? = null)
     @Serializable
-    class Ticket(val id: String, val state: String, val canReply: Boolean, val version: Long, val delivery: String? = null, val messages: List<Message>)
+    class Ticket(
+        val id: String, val state: String, val canReply: Boolean, val version: Long, val delivery: String? = null,
+        val messages: List<Message>, val suggestions: List<String> = emptyList(),
+    ) {
+        val quickReplies: List<String> get() = if (!canReply) emptyList() else suggestions.asSequence()
+            .map { it.trim() }.filter { it.length in 1..1500 }.distinct().take(3).toList()
+    }
     fun retainedReplies(previous: ZaloDesk?, drafts: Map<String, String>): Map<String, String> {
         if (previous == null || !active || slot != previous.slot || thread != previous.thread ||
             authority != previous.authority) return emptyMap()
@@ -86,7 +117,10 @@ sealed interface ZaloRequest {
     class Attention(val binding: String?) : ZaloRequest
     class Add(val name: String, val price: Long, val limit: Double, val unit: String) : Edit
     class OA(val owner: ZaloConnection, val action: String, val id: String? = null, val version: String? = null, val token: String? = null) : ZaloRequest
-    class Desk(val owner: ZaloConnection, val shop: ZaloShopSummary, val page: Int, val known: Long?, val draftIds: List<String> = emptyList()) : ZaloRequest
+    class Desk(
+        val owner: ZaloConnection, val shop: ZaloShopSummary, val page: Int, val known: Long?,
+        val draftIds: List<String> = emptyList(), val focusTicket: String? = null,
+    ) : ZaloRequest
     class Change(val owner: ZaloConnection, val desk: ZaloDesk, val edit: Edit, val draftIds: List<String> = emptyList()) : ZaloRequest
     sealed interface Edit
     class Step(val order: ZaloDesk.Order, val step: String, val skipQr: Boolean) : Edit
@@ -130,6 +164,10 @@ internal fun ZaloRequest.payload() = buildJsonObject {
             put("slot", input.shop.slot)
             put("thread", requireNotNull(input.shop.thread))
             put("ticketPage", input.page)
+            input.focusTicket?.let {
+                require(it.matches(Regex("YC-[a-zA-Z0-9-]{1,64}")))
+                put("focusTicket", it)
+            }
             if (input.draftIds.isNotEmpty()) put("draftIds", JsonArray(input.draftIds.take(128).map { JsonPrimitive(it) }))
             input.known?.let { put("revision", it) }
         }

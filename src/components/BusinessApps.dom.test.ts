@@ -275,6 +275,98 @@ it.each(["kiotviet","sapo"])("keeps only the store name after a failed %s connec
   }finally{await p.unmount();}
 });
 
+it.each(["kiotviet","sapo"])("points out a pasted %s address before submitting any credentials",async provider=>{
+  const p=await panel(true,"vi","@counter-"+provider);
+  try{
+    const form=dialog()!.querySelector("form")!;
+    const input=(name:string)=>form.querySelector<HTMLInputElement>('[name="'+name+'"]')!;
+    input("store").value=provider==="sapo"?"qashop.mysapo.net":"https://qashop.kiotviet.vn";
+    input("key").value="qa-key";
+    input("secret").value="qa-value";
+    await p.click('form button[type="submit"]');
+    expect(p.invoke.mock.calls.some(([b])=>b.action==="connect")).toBe(false);
+    expect(input("store").getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(input("store"));
+    const hint=form.querySelector('[role="status"]')!;
+    expect(hint.id).toBe(input("store").getAttribute("aria-describedby"));
+    expect(hint.textContent).toContain("qashop");
+    input("store").value="QAShop";
+    await act(async()=>{input("store").dispatchEvent(new Event("input",{bubbles:true}));});
+    expect(input("store").getAttribute("aria-invalid")).toBe("false");
+    await p.click('form button[type="submit"]');
+    expect(p.invoke).toHaveBeenCalledWith(expect.objectContaining({action:"connect",store:"qashop",provider}));
+    expect(input("secret").value).toBe("");
+  }finally{await p.unmount();}
+});
+
+it("keeps orders with notes out of the POS menu and identifies unresolved transfers and newly added notes",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("en");
+  const item={total:15000,phase:"kitchen",pickup:true};
+  const source={...store,orders:[
+    {...item,id:"DH001",hasInstruction:true},{...item,id:"DH002"},
+    {...item,id:"DH003",transfer:{provider:"sapo",state:"unknown",destination:{store:"shop-b"}}},
+    {...item,id:"DH004",sample:true},
+  ]};
+  const actions:string[]=[];
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const b=JSON.parse(String(init.body));actions.push(b.action);
+    if(b.action==="preview")return {status:409,json:async()=>({error:{code:"check_notes"}})};
+    const data=b.action==="identity"?{binding:"account"}:
+      b.action==="list"?{links:[{provider:"sapo",id:"b",store:"shop-b"}],sources:[store]}:
+      b.action==="catalog"?{branches:[],products:[]}:source;
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  const click=async(text:string)=>act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent===text)!.click());
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"pos",close:vi.fn()})));
+    expect(dialog()?.textContent).toContain("Transfers to check (1)");
+    expect(dialog()?.textContent).toContain("DH003 · Sapo Web · shop-b");
+    await click("Load branches and prices");
+    expect(dialog()?.textContent).toContain("special instructions");
+    expect(dialog()?.textContent).toContain("DH001");
+    const orders=Array.from(dialog()!.querySelectorAll<HTMLOptionElement>("option"),o=>o.value).filter(id=>id.startsWith("DH"));
+    expect(orders).toEqual(["DH002"]);
+    await pickOption('button[aria-label="Order"]',"DH002",dialog()!);
+    await click("Preview order");
+    expect(dialog()!.querySelector('[role="status"]')?.textContent).toMatch(/special instructions.*DH002/);
+    expect(actions).not.toContain("transfer");
+    expect(actions).not.toContain("checkHandoff");
+  }finally{await act(async()=>root.unmount());}
+});
+
+it("lists queued and uncertain slips separately and keeps disconnect outside routine print actions",async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("vi");
+  const item={total:15000,phase:"kitchen",pickup:true};
+  const source={...store,orders:[{...item,id:"DH011",printState:"queued"},{...item,id:"DH012",printState:"unknown"}],
+    printer:{enabled:true,remembered:true,waiting:1,automatic:true,uncertain:["DH012"]}};
+  const actions:string[]=[];
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const {action}=JSON.parse(String(init.body));actions.push(action);
+    const data=action==="identity"?{binding:"account"}:action==="list"?{links:[],sources:[store]}:source;
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"printer",close:vi.fn()})));
+    const el=dialog()!;
+    expect(el.textContent).toContain("Đang chờ in 1 · DH011");
+    expect(el.textContent).toContain("Phiếu cần kiểm tra tại quầy (1)");
+    expect(el.textContent).toContain("Tôi đã kiểm tra · DH012");
+    const stop=[...el.querySelectorAll("button")].find(b=>b.textContent==="Ngắt máy in và bỏ các phiếu chờ")!;
+    const section=stop.closest("details")!;
+    expect(section.open).toBe(false);
+    expect(section.textContent).toContain(store.name);
+    expect(section.textContent).toContain("DH011");
+    expect(section.textContent).not.toContain("DH012");
+    await act(async()=>section.querySelector("summary")!.click());
+    expect(actions).not.toContain("posStop");
+    expect(actions).not.toContain("checkHandoff");
+  }finally{await act(async()=>root.unmount());}
+});
+
 it("retires a queued print notice when the counter acknowledges that order",async()=>{
   vi.useFakeTimers({toFake:["setInterval","clearInterval"]});
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);

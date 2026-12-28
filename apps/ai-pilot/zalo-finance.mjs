@@ -210,7 +210,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     o.manual=true;o.hold=false;
     if(o.phase==="cancelled"){
       const transfer=handoffs.get(a,o.id,"transfer")?.value;
-      if(transfer)handoffs.save(a,o.id,"transfer",{...transfer,state:"changed"},now);
+      if(transfer && transfer.state!=="skipped")handoffs.save(a,o.id,"transfer",{...transfer,state:"changed"},now);
       const print=handoffs.get(a,o.id,"printState")?.value;
       if(print && !["missed","skipped"].includes(print))
         handoffs.save(a,o.id,"printState",print==="queued"?"skipped":"changed",now);

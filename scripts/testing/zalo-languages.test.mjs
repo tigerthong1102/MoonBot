@@ -109,7 +109,10 @@ it.each(["vi","en"])("keeps the order, editor, shift and report in one language 
   expect(select).toHaveBeenCalledWith("statement",{period:"2026-12-24",book:undefined});
 });
 
-it.each(["vi","en"])("keeps inbox alerts localized and sends only a versioned explicit reply · %s",async language=>{
+it.each([
+  ["vi","price","Thanh toán"],["en","price","Payment"],
+  ["vi","payment","Đã CK DH001"],["en","payment","CK DH001"],
+])("keeps inbox alerts localized and sends only a versioned explicit reply · %s · %s",async(language,topic,text)=>{
   vi.resetModules();
   document.documentElement.lang=language;
   const page=renderMobilePage(html,mobileCatalog(language));
@@ -118,8 +121,8 @@ it.each(["vi","en"])("keeps inbox alerts localized and sends only a versioned ex
   const panel=el("zaloPanel");
   panel.showModal=()=>{panel.open=true;};
   panel.close=()=>{panel.open=false;};
-  const t={id:"YC-12345678",state:"open",topic:"price",version:3,updated:Date.now(),delivery:"sent",
-    messages:[{from:"customer",text:language==="en"?"Payment <img>":"Thanh toán <img>"}]};
+  const t={id:"YC-12345678",state:"open",topic,version:3,updated:Date.now(),delivery:"sent",
+    messages:[{from:"customer",text:text+" <img>"}]};
   const row={slot:"self",thread:"test",revision:11,authority:2,phase:"active",name:"bot.12345",canManage:false,
     shop:{products:[],automatic:false,fee:0},used:2,limit:10,tickets:[t],ticketOpen:1,ticketPage:0,ticketPages:2};
   const api=vi.fn(async()=>Response.json(row));
@@ -316,5 +319,33 @@ it.each(["vi","en"])("asks before using the XLM correction in the owner panel ·
   expect(shop.command(request)).toBe(true);
   await vi.waitFor(()=>expect(api).toHaveBeenCalledTimes(1));
   expect(panel.open).toBe(true);
+  shop.available(false);
+});
+
+it("opens the conversation from an alert, fills only that draft and never sends on a suggestion tap",async()=>{
+  vi.resetModules();
+  document.documentElement.lang="vi";
+  const page=renderMobilePage(html,mobileCatalog("vi"));
+  document.body.innerHTML=page.split("<body>")[1].split('<script type="module"')[0];
+  const {installZaloShop:install}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const panel=el("zaloPanel");
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  const t={id:"YC-12345678",state:"open",topic:"support",version:1,updated:123,
+    suggestions:["Có chỗ để xe.","Chưa có chỗ để xe."],messages:[{from:"customer",text:"Có chỗ để xe không?"}]};
+  const row={slot:"main",thread:"thread1",revision:11,authority:2,phase:"active",name:"Zalo",canManage:false,
+    shop:{products:[],automatic:false,fee:0},used:2,limit:10,tickets:[{...t,id:"YC-87654321"},t],ticketOpen:2,ticketPage:1,ticketPages:2};
+  const api=vi.fn(async()=>Response.json(row));
+  const shop=install({el,api,owner:()=>"seller"});
+  shop.available(true);shop.review({thread:row.thread,id:t.id,kind:"question"});
+  await vi.waitFor(()=>expect(panel.querySelector("[data-suggestion]")).toBeTruthy());
+  expect(api.mock.calls[0][1]).toMatchObject({thread:row.thread,focusTicket:t.id});
+  const [target,other]=panel.querySelectorAll("[data-ticket]");
+  expect(target.dataset.ticket).toBe(t.id);
+  expect(target.querySelector("[data-reply]").closest("details").open).toBe(true);
+  target.querySelector("[data-suggestion]").click();
+  expect(target.querySelector("[data-reply]").value).toBe(t.suggestions[0]);
+  expect(other.querySelector("[data-reply]").value).toBe("");
+  expect(api).toHaveBeenCalledTimes(1);
   shop.available(false);
 });

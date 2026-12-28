@@ -17,7 +17,7 @@ export async function mobileZaloConnection(input, call, counter) {
     if(!connected || !natural(count) || !count)return base;
     if(!valid(id,/^(DH[0-9]{3,12}|YC-[a-z0-9-]{1,64})$/i)||!valid(thread,/^[a-zA-Z0-9_-]{1,128}$/)||
       !["question","order","payment","refund"].includes(kind))bad();
-    return {...base,attention:{count,kind,id,thread,topic:["parking","booking","price","support","payment"].includes(topic)?topic:undefined}};
+    return {...base,attention:{count,kind,id,thread,topic:["parking","booking","price","support","payment","sendLimit"].includes(topic)?topic:undefined}};
   }
   if (action === "list") {
     const identity = await call({action:"identity"});
@@ -94,6 +94,10 @@ async function desk(input,call,counter) {
   if(!valid(thread,/^[a-zA-Z0-9_-]{1,128}$/) || !natural(ticketPage) || ticketPage>100000 ||
     (revision!==undefined && !natural(revision)))bad();
   const target={binding,slot,thread,ticketPage};
+  if(action==="desk" && input.focusTicket!==undefined){
+    if(!valid(input.focusTicket,/^YC-[a-z0-9-]{1,64}$/i))bad();
+    target.focusTicket=input.focusTicket;
+  }
   if(input.draftIds!==undefined){
     if(!Array.isArray(input.draftIds) || input.draftIds.length>128 ||
         input.draftIds.some(id=>!valid(id,/^YC-[a-z0-9-]{1,64}$/i)))bad();
@@ -145,17 +149,20 @@ async function desk(input,call,counter) {
   const printing=r.printer?.enabled && !printBlock
     ? r.printer.showInZalo===false?"off":r.printer.automatic?"auto":"manual" : undefined;
   const orders=r.orders.map(o=>({
+    ...(["pending","sending","unknown","cancelled"].includes(o.delivery?.customer)?{customerDelivery:o.delivery.customer}:{}),
     ...(printing && printing!=="off" && printable(o)?{canPrint:true}:{}),
     ...(o.printState?{printState:o.printState}:{}),
     ...(o.contactExpired?{contactExpired:true}:{}),
     offerQr:showQr(o),refunded:!!o.refunded,paymentReview:!!o.paymentReview,
     holdReason:o.hold||undefined,proposedAddress:o.proposedAddress,
+    ...(!o.contactExpired && valid(o.customerRef,/^DH[0-9]{3,12}$/)?{customerRef:o.customerRef}:{}),
     id:o.id,phase:o.phase,customer:o.customer,at:o.at,revision:o.revision,hold:!!o.hold,
     pickup:!!o.pickup,dispatched:!!o.dispatched,address:o.address,instruction:o.instruction,fee:o.fee,
     total:o.total,paid:(o.paid??0)+(o.settled??0),
     items:o.items.map(({name,count,unit,price})=>({name,count,unit,price}))
   }));
-  const tickets=(r.tickets??[]).map(({id,version,state,messages,delivery})=>({id,version,state,delivery,
+  const tickets=(r.tickets??[]).map(({id,version,state,messages,delivery,suggestions})=>({id,version,state,delivery,
+    ...(Array.isArray(suggestions)?{suggestions:suggestions.slice(0,3)}:{}),
     canReply:r.phase==="active"&&state!=="closed"&&!r.held&&!!(r.providerPlan||r.used<r.limit)&&!["pending","sending","unknown","deferred"].includes(delivery),
     messages:messages.map(({from,text,at})=>({from,text,at}))}));
   const messages=(r.messages??[]).map(({order,to,text})=>({order,to,text}));
@@ -166,6 +173,7 @@ async function desk(input,call,counter) {
     .map(u=>[u,[unitLabel(u,1,en),unitLabel(u,2,en)]]));
   const {completed,gross,received,due,cod,advances,refund}=shiftBalances(r.orders);
   return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,printing,printBlock,revision:r.revision,authority:r.authority,
+    ...(!r.providerPlan && r.used>=r.limit?{sendLimitReached:true}:{}),
     ...(r.draftVersions?{draftVersions:r.draftVersions}:{}),
     active:r.phase==="active",automatic:!!r.shop.automatic,pricing:!!r.shop.automatic||r.authorization?.mode==="ready",orders,tickets,messages,stock,ticketPage:r.ticketPage??0,ticketPages:r.ticketPages??1,
     totals:{finished:completed,gross,received,unsettled:due,cod,advances,refund}}};

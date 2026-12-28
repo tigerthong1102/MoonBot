@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import featured from "../cloudflare/browser-app/featured-apps.json";
 import { configStatusFromFrame, initialState, type Action, type AppState, type ConfigStatusFrame } from "./state/store";
 
 const state: AppState = { ...initialState, connected: true, hydrated: true };
@@ -88,9 +89,18 @@ it("reopens the requested sales app and drops the prior form when a phone reuses
       expect(form().value).toBe("");
       expect(window.location.hash).toBe("");
     }
+    for (const {slug} of featured) {
+      const before = form();
+      const hash = "#connect-" + slug;
+      open(hash);
+      expect(opens().at(-1)).toEqual({type:"togglePlugins",open:true,surface:"apps",search:hash});
+      expect(form()).not.toBe(before);
+      expect(window.location.hash).toBe("");
+    }
     const before = form();
     const actions = opens().length;
     open("#counter-pos/transfer");
+    for (const slug of ["unknown", "Gmail", "gmail?code=1", "gmail/authorize", "gmail&token=x", "gmail%2f", "zalo", "pos"]) open("#connect-" + slug);
     expect(form()).toBe(before);
     expect(opens()).toHaveLength(actions);
   } finally {

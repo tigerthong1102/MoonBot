@@ -1,0 +1,241 @@
+package com.openmausbot.companion.ui
+
+import android.content.ClipboardManager
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.openmausbot.companion.core.*
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "vi-w360dp-h840dp")
+class ZaloDashboardTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val shop = ZaloShopSummary("main", "Quán", "active", "shop")
+    private val owner = ZaloConnection("ready", "owner", accounts = listOf(shop))
+    private val requests = CopyOnWriteArrayList<JsonObject>()
+
+    private fun snapshot(request: Int): String {
+        fun order(
+            id: String, item: String, phase: String, paid: Long,
+            ref: String? = "DH001", expired: Boolean = false,
+        ) = ZaloDesk.Order(id, id.drop(2).toLong(), 2, "An", phase, listOf(ZaloDesk.Item(item, 2.0)),
+            80_000, paid, 0, dispatched = false, pickup = true, hold = false, offerQr = false,
+            customerRef = ref, contactExpired = expired, customerDelivery = if (request == 1) "pending" else null)
+        val desk = ZaloDesk(
+            "main", "shop", if (request < 3) 11 else 12, 2, true, true, 0, 1,
+            ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), sendLimitReached = request == 1,
+            orders = listOf(
+                order("DH021", "Cà phê", "kitchen", 0),
+                order("DH011", "Trà đào", "done", 20_000, expired = request >= 3),
+                order("DH014", "Bánh", "cancelled", 25_000, expired = request >= 3),
+                order("DH015", "Đã hết hạn", "done", 0, expired = true),
+                order("DH016", "Khách trùng tên", "done", 0, ref = "DH016"),
+                order("DH017", "Thiếu mã", "done", 0, ref = null),
+            ),
+            stock = emptyList(), messages = emptyList(), tickets = emptyList(),
+        )
+        return Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
+    }
+
+    private fun localSession(scope: CoroutineScope, reply: (JsonObject) -> String = { snapshot(requests.size) }): Session {
+        val origin = "https://account.example.invalid"
+        val connection = requireNotNull(Connection.parse(origin)).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
+        )
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val text = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" ->
+                    """{"environmentId":"startupbot-mobile:$origin","label":"Test"}"""
+                "/api/connections/zalo" -> {
+                    val buffer = Buffer()
+                    requireNotNull(request.body).writeTo(buffer)
+                    val payload = Json.parseToJsonElement(buffer.readUtf8()).jsonObject
+                    requests.add(payload)
+                    reply(payload)
+                }
+                else -> error("Unexpected request")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(text.toResponseBody()).build()
+        }.build()
+        return Session(scope, object : ConnectionStore {
+            override suspend fun load() = connection
+            override suspend fun save(connection: Connection) = Unit
+            override suspend fun clear() = Unit
+        }, object : TokenStore {
+            override suspend fun read(connectionId: String) = TokenStore.ReadResult.Found("sb_mobile_fixture")
+            override suspend fun save(connectionId: String, token: String) = Unit
+            override suspend fun remove(connectionId: String) = Unit
+        }, InMemoryOnboardingStore(), { "Test" }, httpClient = http)
+    }
+
+    @Test fun historyIgnoresSearchAndStaysOutOfSharedSlipsWhileQuotaRefreshes() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val session = localSession(scope)
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        Column { ZaloDashboard(session, session.clientEpoch.value, owner, shop, true) {} }
+                    }
+                }
+            }
+            fun visible(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            val quota = "Đã hết lượt gửi."
+            compose.waitUntil(8_000) { visible(quota) }
+            compose.onNode(hasSetTextAction()).performTextReplacement("DH021")
+            compose.onNodeWithText("Tin cho khách đang chờ gửi").assertIsDisplayed()
+            val history = compose.onNodeWithText("Lịch sử khách · 3")
+            compose.onNodeWithText("Trà đào", substring = true).assertDoesNotExist()
+            history.assertIsDisplayed().performClick()
+            compose.onNodeWithText("Đã xong 1 · Đang xử lý 1").assertIsDisplayed()
+            compose.onNodeWithText("Còn thu 60.000 ₫").assertIsDisplayed()
+            compose.onNodeWithText("Cần hoàn 25.000 ₫").assertIsDisplayed()
+            compose.onNodeWithText("DH011 · 2 × Trà đào", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("DH014 · 2 × Bánh · 80.000 ₫ · Đã hủy").assertIsDisplayed()
+            for (hidden in listOf("DH001", "Đã hết hạn", "Khách trùng tên", "Thiếu mã")) {
+                compose.onNodeWithText(hidden, substring = true).assertDoesNotExist()
+            }
+            compose.onNodeWithContentDescription("Sao chép").performScrollTo().performClick()
+            val clipboard = requireNotNull(compose.activity.getSystemService(ClipboardManager::class.java))
+            val slip = requireNotNull(clipboard.primaryClip?.getItemAt(0)?.text).toString()
+            assertTrue(slip.contains("DH021") && slip.contains("Cà phê"))
+            for (hidden in listOf("DH001", "DH011", "DH014", "Trà đào", "Còn thu", "Cần hoàn")) {
+                assertFalse(slip.contains(hidden))
+            }
+            compose.onNodeWithContentDescription("Chia sẻ").performClick()
+            val chooser = requireNotNull(shadowOf(compose.activity).nextStartedActivity)
+            val shared = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
+            assertEquals(slip, shared.getStringExtra(Intent.EXTRA_TEXT))
+            val refresh = compose.onNodeWithContentDescription("Làm mới")
+            refresh.performClick()
+            compose.waitUntil(8_000) { requests.size >= 2 && !visible(quota) }
+            assertFalse("revision" in requests[1])
+            history.assertExists()
+            refresh.performClick()
+            compose.waitUntil(8_000) { requests.size >= 3 && !visible("Lịch sử khách") }
+            assertEquals(JsonPrimitive(11), requests[2]["revision"])
+            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") })
+            compose.onNodeWithText("Trà đào", substring = true).assertDoesNotExist()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun tapAlertLoadsTheFocusedPageAndSuggestionsOnlyFillItsDraft() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val id = "YC-123456"
+        val answer = "Let me check for you."
+        val ticket = ZaloDesk.Ticket(
+            id, "open", true, 12, messages = listOf(ZaloDesk.Message("Can I park there?", "customer")),
+            suggestions = listOf(answer, "Yes, there is parking.", "No parking nearby.", "Fourth option"),
+        )
+        val other = ZaloDesk.Ticket(
+            "YC-000789", "closed", false, 3, messages = listOf(ZaloDesk.Message("Other customer", "customer")),
+            suggestions = listOf("Closed suggestion"),
+        )
+        val previous = ZaloDesk.Ticket(
+            "YC-000888", "open", true, 9, messages = listOf(ZaloDesk.Message("Trang trước", "customer")),
+            suggestions = listOf("Cảm ơn bạn."),
+        )
+        val session = localSession(scope) { request ->
+            val result = when (request["action"]) {
+                JsonPrimitive("attention") -> ZaloConnection("attention", binding = owner.binding, connected = true,
+                    attention = ZaloAttention("shop", id, "question", 1))
+                JsonPrimitive("list") -> ZaloConnection("overview", binding = owner.binding, accounts = owner.accounts)
+                JsonPrimitive("desk") -> {
+                    val focused = request["focusTicket"] == JsonPrimitive(id)
+                    val desk = ZaloDesk(
+                        "main", "shop", 18, 2, true, true, if (focused) 2 else 1, 3,
+                        ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), orders = emptyList(), stock = emptyList(),
+                        messages = emptyList(), tickets = if (focused) listOf(other, ticket) else listOf(previous),
+                        draftVersions = if (focused) emptyMap() else mapOf(id to 12L),
+                    )
+                    ZaloConnection("desk", desk = desk)
+                }
+                else -> error("Unexpected change")
+            }
+            Json.encodeToString(ZaloConnection.serializer(), result)
+        }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        ZaloAttentionBar(session, session.clientEpoch.value)
+                    }
+                }
+            }
+            fun waitFor(text: String) = compose.waitUntil(8_000) {
+                compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            val notice = "Khách đang chờ bạn trả lời."
+            waitFor(notice)
+            compose.onNodeWithText(notice).assertIsDisplayed().performClick()
+            waitFor(answer)
+            assertEquals(JsonPrimitive(id), requests.last()["focusTicket"])
+            compose.onNodeWithText("Khách đang chờ").assertIsDisplayed()
+            compose.onNodeWithText("Hội thoại 123456 · Mới").assertIsDisplayed()
+            compose.onNodeWithText("Fourth option").assertDoesNotExist()
+            compose.onNodeWithText("Closed suggestion").assertDoesNotExist()
+            compose.onNodeWithText("Gửi").assertIsNotEnabled()
+            compose.onNodeWithText(answer).assertIsDisplayed().performClick()
+            fun draft() = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+            assertEquals(answer, draft())
+            compose.onNodeWithText("Yes, there is parking.").assertDoesNotExist()
+            assertEquals(3, requests.size)
+            compose.onNodeWithText("Gửi").performClick()
+            compose.onNodeWithText("Gửi vào hội thoại 123456?").assertIsDisplayed()
+            compose.onNodeWithText("Hủy").performClick()
+            assertEquals(3, requests.size)
+            compose.onNodeWithText("Trước").performScrollTo().performClick()
+            waitFor("Trang trước")
+            assertEquals(JsonPrimitive(1), requests.last()["ticketPage"])
+            assertFalse("focusTicket" in requests.last())
+            assertEquals("", draft())
+            compose.onNodeWithText("Cảm ơn bạn.").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Làm mới").performClick()
+            compose.waitUntil(8_000) { requests.size >= 5 }
+            assertFalse("focusTicket" in requests.last())
+            assertEquals(JsonPrimitive(1), requests.last()["ticketPage"])
+            assertTrue(requests.none { "text" in it || "consent" in it })
+        } finally {
+            scope.cancel()
+        }
+    }
+}

@@ -1,0 +1,135 @@
+// @vitest-environment happy-dom
+import {act, createElement} from "react";
+import {createRoot} from "react-dom/client";
+import {afterEach, expect, it, vi} from "vitest";
+import featured from "../../cloudflare/browser-app/featured-apps.json";
+import {getDraft,setDraft} from "@/lib/drafts";
+import {newChatThreadId} from "@/state/new-chat";
+
+const fixture = vi.hoisted(() => ({
+  state: {pluginsSurface:"apps", pluginsSearch:"#connect-googlesheets", bots:[{id:"ken",name:"Ken",modelSelection:{instanceId:"web"},composio:true}], instances:[], config:{profile:{email:"owner@example.test"}}},
+  dispatch:vi.fn(),
+  connected:false,
+  configured:true,
+  stale:false,
+  pending:false,
+  multiple:false,
+}));
+vi.mock("@/state/store", () => ({
+  api: vi.fn(async (path:string) => {
+    if (path === "/api/connectors/catalog") return {
+      cards:[...featured, {slug:"not-selected",label:"Google Sheets",blurb:"catalog match"}],
+      source:"api", configured:fixture.configured, mode:fixture.configured ? "self-hosted" : "unavailable"
+    };
+    if (path === "/api/connectors/googlesheets/authorize") return {url:"https://connect.composio.dev/fixture"};
+    if (path === "/api/connectors?services=googlesheets") return {services:{googlesheets:{connected:true,accounts:[{id:"work",status:"ACTIVE"}]}}};
+    throw Error("Unexpected request");
+  }),
+  useStore: () => ({state:fixture.state, dispatch:fixture.dispatch})
+}));
+vi.mock("@/lib/connected-apps", () => ({
+  preloadConnectedApps: async () => ({authoritative:!fixture.stale,services:{
+    googlesheets:fixture.connected ? {connected:true,pending:fixture.pending,accounts:[{id:"work",status:"ACTIVE"},...(fixture.multiple?[{id:"home",status:"ACTIVE"}]:[])]} : {connected:false,pending:fixture.pending},
+    gmail:{connected:true,accounts:[{id:"other-app",status:"ACTIVE"}]}
+  }}),
+  connectorStatusMemory:()=>null,rememberConnectorStatus:()=>{},ownAppsPossible:()=>false
+}));
+vi.mock("@/lib/connector-oauth", () => ({
+  reserveConnectionPage:()=>({open:async()=>false,cancel:()=>{}}),
+  reusableConnectionUrl:(pending?:{url:string})=>pending?.url ?? null
+}));
+vi.mock("@/lib/github-sign-in",()=>({useGithubConnected:()=>null,useGithubShown:()=>false}));
+vi.mock("@/lib/use-owner-or-admin",()=>({useOwnerOrAdmin:()=>true}));
+vi.mock("@/lib/product-events",()=>({connectorConnect:vi.fn()}));
+vi.mock("./McpServersPanel",()=>({McpServersPanel:()=>null}));
+
+vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP","1");
+const {api}=await import("@/state/store");
+const {PluginsPanel}=await import("./PluginsPanel");
+
+const draftId="bot:ken:"+newChatThreadId("ken");
+afterEach(() => { setDraft(localStorage,draftId,""); vi.clearAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+
+it.each(["signed-out","ready","active","pending","stale","multiple","disabled","occupied","linking","remote"])("selects only the requested app without granting access (%s)", async state => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch",vi.fn(async()=>{throw Error("Offline")}));
+  fixture.configured=state!=="signed-out";
+  fixture.connected=["active","stale","multiple","disabled","occupied","linking","remote"].includes(state);
+  fixture.pending=state==="pending" || state==="linking";
+  fixture.multiple=state==="multiple";
+  fixture.state.bots[0].composio=state!=="disabled";
+  fixture.state.bots[0].id=state==="remote"?"cloud:ken":"ken";
+  if(state==="occupied")setDraft(localStorage,draftId,"My existing draft");
+  fixture.stale=state==="stale";
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  try {
+    await act(async()=>root.render(createElement(PluginsPanel)));
+    const tile=host.querySelector<HTMLElement>('[data-app-tile="googlesheets"]')!;
+    const available=fixture.configured && !fixture.stale;
+    expect(host.querySelectorAll("[data-app-tile]")).toHaveLength(available ? 1 : 0);
+    expect(host.querySelector("#plugins-title")?.textContent).toBe("Google Sheets");
+    if (available) expect(tile.textContent).toContain("Google Sheets");
+    expect(host.textContent).toContain(fixture.state.config.profile.email);
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.querySelector("[data-native-card]")).toBeNull();
+    expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
+    expect(vi.mocked(api).mock.calls.map(c=>c[0])).toEqual(["/api/connectors/catalog"]);
+    if(state==="signed-out")expect(host.querySelector("[data-web-connections]")?.textContent).toContain("Sign in with Composio");
+    const chat=host.querySelector<HTMLButtonElement>("[data-linked-chat]");
+    expect(!!chat).toBe(state==="active" || state==="occupied");
+    if(state==="active" || state==="occupied"){
+      expect(host.textContent).toContain("current web session only");
+      expect(chat!.textContent).toBe("Ask Ken about Google Sheets");
+      expect(tile.textContent).toContain("work");
+      await act(async()=>chat!.click());
+      expect(api).toHaveBeenCalledTimes(1);
+      if(state==="occupied"){
+        expect(fixture.dispatch).not.toHaveBeenCalled();
+        expect(getDraft(localStorage,draftId)).toBe("My existing draft");
+      }else{
+        expect(fixture.dispatch.mock.calls.map(([action])=>action)).toEqual([{type:"togglePlugins",open:false},{type:"newTask",botId:"ken"}]);
+        expect(getDraft(localStorage,draftId)).toBe("@Google Sheets ");
+      }
+    }
+    if(state==="multiple"){
+      await act(async()=>host.querySelector<HTMLButtonElement>("[data-web-connections] button[aria-expanded]")!.click());
+      expect([...host.querySelectorAll("select option:not([disabled])")].map(o=>o.textContent)).toEqual(["Google Sheets · work","Google Sheets · home"]);
+      const select=host.querySelector("select")!;
+      expect(select.value).toBe("");
+      expect(host.querySelector("textarea")).toBeNull();
+      await act(async()=>{select.value="home"; select.dispatchEvent(new Event("change",{bubbles:true}));});
+      expect(host.querySelector("textarea")!.value).toBe("");
+      expect(api).toHaveBeenCalledTimes(1);
+    }
+    if(state==="pending"){
+      await act(async()=>tile.querySelector("button")!.click());
+      expect(api).toHaveBeenCalledTimes(1);
+      expect(tile.querySelector("form")).toBeNull();
+    }
+    if(state==="stale"){
+      expect(host.textContent).not.toContain("work");
+      expect(host.querySelector('[role="alert"] button')?.textContent).toBe("Retry");
+    }
+    if(state==="ready"){
+      await act(async()=>tile.querySelector("button")!.click());
+      expect(api).toHaveBeenCalledTimes(1);
+      const input=tile.querySelector("input")!;
+      act(()=>{
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(input,"fixture");
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      });
+      vi.useFakeTimers({toFake:["setInterval","clearInterval"]});
+      try{
+        await act(async()=>tile.querySelector("form")!.requestSubmit());
+        expect(api).toHaveBeenLastCalledWith("/api/connectors/googlesheets/authorize",{method:"POST",body:JSON.stringify({alias:"fixture"})});
+        expect(tile.querySelector('[aria-label="Connected"]')).toBeNull();
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain("blocked the connection page");
+        expect(host.querySelector("[data-linked-chat]")).toBeNull();
+        await act(async()=>{await vi.advanceTimersByTimeAsync(5000);});
+        expect(host.querySelector("[data-linked-chat]")).toBeTruthy();
+        expect(host.querySelector('[role="alert"]')).toBeNull();
+      } finally {vi.useRealTimers();}
+    }
+  } finally { await act(async()=>root.unmount()); }
+});

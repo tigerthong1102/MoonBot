@@ -62,6 +62,16 @@ final class ConnectorDirectoryTests: XCTestCase {
         }
     }
 
+    func testBrowserSetupOnlyOpensReviewedAppsWithoutAccountOrActionParameters() throws {
+        for card in ConnectorDirectory.featured {
+            let url = try XCTUnwrap(ConnectorDirectory.browserURL(for: card.slug))
+            XCTAssertEqual(url.absoluteString, "https://app.startupbot.ai/#connect-" + card.slug)
+        }
+        for slug in ["", "Gmail", "gmail\n", "gmail?code=1", "gmail/authorize", "gmail#slack", "gmail%2F", "unknown", "zalo", "pos"] {
+            XCTAssertNil(ConnectorDirectory.browserURL(for: slug))
+        }
+    }
+
     func testDirectoryUsesBuiltInReviewedCatalogAndLocalMarks() {
         let cards = ConnectorDirectory.featured
         XCTAssertEqual(cards.count, Set(cards.map(\.slug)).count)

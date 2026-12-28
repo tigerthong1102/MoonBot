@@ -46,6 +46,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let active, automatic: Bool
         public let pricing: Bool?
         public let printing, printBlock: String?
+        public let sendLimitReached: Bool?
         public let totals: Totals
         public let unitNames: [String: [String]]?
         public let stock: [Stock]
@@ -80,6 +81,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let address, instruction, proposedAddress, holdReason: String?
         public let refunded, paymentReview, canPrint, contactExpired: Bool?
         public let printState: String?
+        public let customerDelivery, customerRef: String?
         public let items: [Item]
         public var hasPricedItems: Bool {
             total > 0 && !items.isEmpty && items.allSatisfy { $0.count > 0 } &&
@@ -107,6 +109,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let version: Int
         public let delivery: String?
         public let canReply: Bool
+        public let suggestions: [String]?
         public let messages: [Message]
     }
     public struct Message: Decodable, Sendable, Equatable {
@@ -130,7 +133,7 @@ public struct ZaloConnection: Decodable, Sendable {
         case list
         case attention(binding: String?)
         case oa(binding: String, OA)
-        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?, draftIds: [String] = [])
+        case desk(owner: ZaloConnection, shop: Shop, page: Int, known: Int?, draftIds: [String] = [], focusTicket: String? = nil)
         case change(owner: ZaloConnection, desk: Desk, change: Change, draftIds: [String] = [])
         case verify(owner: ZaloConnection, token: String, language: String)
         case approve(owner: ZaloConnection, candidate: ZaloConnection)
@@ -159,13 +162,14 @@ public struct ZaloConnection: Decodable, Sendable {
                     body["version"] = profile.version
                 }
                 return body
-            case let .desk(owner, shop, page, known, draftIds):
+            case let .desk(owner, shop, page, known, draftIds, focusTicket):
                 guard let binding = owner.binding, let thread = shop.thread, ["active", "paused", "repair"].contains(shop.phase),
                       owner.accounts?.contains(where: { $0.slot == shop.slot && $0.thread == thread }) == true,
                       page >= 0 else { throw APIError.badURL }
                 var b: [String: Any] = ["action": "desk", "binding": binding, "thread": thread,
                                       "slot": shop.slot, "ticketPage": page]
                 if let known { b["revision"] = known }
+                if let focusTicket, focusTicket.hasPrefix("YC-") { b["focusTicket"] = focusTicket }
                 if !draftIds.isEmpty { b["draftIds"] = Array(draftIds.prefix(128)) }
                 return b
             case let .change(owner, desk, change, draftIds):

@@ -38,6 +38,8 @@ export type ConnectWhom = "me" | "team";
 
 export interface AppTileProps {
   card: ToolkitCard;
+  /** A phone link opens just one card. An existing pending login is checked, never restarted. */
+  checkStatus?: () => void;
   serviceStatus: ConnectorStatus | undefined;
   pendingUrl: PendingAuthorization | undefined;
   /** The account name being typed for this app; null while its form is closed. */
@@ -84,7 +86,8 @@ export function useTileActions(actions: AppTileActions): AppTileActions {
 }
 
 /** One app in the Apps panel. Props only and no hooks: it is rendered again only when something it shows changed. */
-export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy, configured, inventoryPhase, mode, policy, usedBy, limited, canChangeBots, whom, actions }: AppTileProps) {
+export function AppTileView({ card, checkStatus, serviceStatus, pendingUrl, aliasDraft, busy, configured, inventoryPhase, mode, policy, usedBy, limited, canChangeBots, whom, actions }: AppTileProps) {
+  const focused = Boolean(checkStatus);
   const { failed, pending, accounts, included, connected } = tileStanding(card, serviceStatus);
   const activeAccounts = accounts.filter((account) => /^active$/i.test(account.status));
   const foldSignedOut = activeAccounts.length > 0 && accounts.some(needsReconnect);
@@ -113,11 +116,11 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
     const active = /^active$/i.test(account.status);
     const reconnectable = needsReconnect(account) && account.id !== reconnect?.id;
     return (
-      <div key={account.id} className="flex min-w-0 items-center gap-2 text-[12px] leading-5">
+      <div key={account.id} className={cn("flex min-w-0 items-center gap-2 leading-5",focused ? "flex-wrap text-sm" : "text-[12px]")}>
         {active ? <Check size={12} className="shrink-0 text-success" /> : <span className="size-3 shrink-0" />}
-        <span className="min-w-0 truncate text-ink" title={`${account.alias ? `${account.id} · ` : ""}${account.status.toLowerCase()}`}>
+        <span className={cn("min-w-0 text-ink",focused ? "flex-1 basis-3/4 break-all" : "truncate")} title={`${account.alias ? `${account.id} · ` : ""}${account.status.toLowerCase()}`}>
           {account.alias || account.id}
-          <span className="text-ink-secondary"> · {account.status.toLowerCase()}</span>
+          <span className="text-ink-secondary"> · {focused && active ? t("apps.connected") : account.status.toLowerCase()}</span>
         </span>
         {reconnectable && (
           <button
@@ -151,7 +154,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
       data-app-tile={card.slug}
       className="flex min-w-0 flex-col rounded-xl px-2 py-2 transition-colors hover:bg-raised/40"
     >
-      <div className="flex items-center gap-3">
+      <div className={cn("flex items-center gap-3", focused && "flex-wrap")}>
         <ServiceIcon card={card} className="size-10 shrink-0 rounded-[8px]" />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
@@ -184,7 +187,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               </span>
             )}
           </div>
-          <div className="truncate text-[13px] leading-[18px] text-ink-secondary" title={description}>
+          <div className={cn("text-ink-secondary",focused ? "text-sm leading-5" : "truncate text-[13px] leading-[18px]")} title={description}>
             {description}
           </div>
         </div>
@@ -197,6 +200,8 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               const url = reusableConnectionUrl(pendingAuthorization);
               if (url) {
                 actions.openUrl(url);
+              } else if (checkStatus) {
+                checkStatus();
               } else {
                 actions.connect(card.slug);
               }
@@ -206,17 +211,18 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               actions.toggleAlias(card.slug);
             }
           }}
-          className="inline-flex h-7 min-w-[64px] shrink-0 items-center justify-center gap-2 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink transition-colors hover:bg-raised-hover disabled:opacity-40"
+          className={cn("inline-flex min-w-[64px] shrink-0 items-center justify-center gap-2 rounded-full font-medium leading-5 disabled:opacity-40",
+            focused ? cn("ui-button w-full whitespace-normal", !addingAccount && !connected && "ui-button-primary") : "h-7 bg-control/80 px-3 text-[13px] text-ink transition-colors hover:bg-raised-hover")}
         >
           {unavailableReason ? (
             t("connectors.selfHostOnly")
           ) : busy ? (
             <Loader2 size={14} className="animate-spin" />
-          ) : (
+          ) : focused && addingAccount ? t("common.cancel") : (
             connectorActionLabel(inventoryPhase, {
               busy,
               included,
-              canContinue: Boolean(pendingAuthorization),
+              canContinue: Boolean(focused ? authorizationUrl : pendingAuthorization),
               pending,
               reconnect: Boolean(reconnect),
               hasAccounts: accounts.length > 0,
@@ -225,14 +231,14 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
           )}
         </button>
       </div>
-      <div className="ps-[52px]">
+      <div className={focused ? "" : "ps-[52px]"}>
         {authorizationUrl && (
           <a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => {
             if (!reusableConnectionUrl(pendingAuthorization)) {
               event.preventDefault();
-              actions.connect(card.slug);
+              if (checkStatus) checkStatus(); else actions.connect(card.slug);
             }
-          }} className="mt-1.5 inline-block text-[12px] text-accent-text underline underline-offset-2">
+          }} className={cn("mt-1.5 text-accent-text underline underline-offset-2",focused ? "inline-flex min-h-11 items-center text-sm" : "inline-block text-[12px]")}>
             {t("connectors.openAuthorizationPage")}
           </a>
         )}
@@ -309,7 +315,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
         )}
         {addingAccount && (
           <form
-            className="mt-2 flex items-center gap-2"
+            className={cn("mt-2 flex items-center gap-2",focused && "flex-col [&>*]:w-full [&_input]:flex-none")}
             onSubmit={(event) => {
               event.preventDefault();
               const alias = (aliasDraft ?? "").trim();
@@ -320,6 +326,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
               actions.connect(card.slug, alias);
             }}
           >
+            {focused && <span className="text-sm text-ink-secondary">{t(accounts.length ? "connectors.aliasAriaAnother" : "connectors.aliasAriaNew", {service:card.label})}</span>}
             <input
               autoFocus
               value={aliasDraft ?? ""}
@@ -334,7 +341,7 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
             <button
               type="submit"
               disabled={busy || !(aliasDraft ?? "").trim()}
-              className="inline-flex h-7 shrink-0 items-center rounded-full bg-accent px-3 text-[13px] font-medium leading-5 text-accent-ink disabled:opacity-40"
+              className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-accent px-3 text-[13px] font-medium leading-5 text-accent-ink disabled:opacity-40"
             >
               {t("connectors.action.continue")}
             </button>

@@ -103,7 +103,25 @@ function orderMessages(parent,id,messages){
   parent.replaceChildren();
   for(const n of messages)if(n.order===id)node(parent,"p",people()[n.to]+" · "+n.text);
 }
-function ticket(list,o,data,request,files,requestedRole) {
+function buyerHistory(card,history) {
+  if(!history?.length)return;
+  const {completed,due,refund}=shiftBalances(history);
+  if(history.length<2 && !due && !refund)return;
+  const open=history.filter(x=>!["done","cancelled"].includes(x.phase)).length;
+  const details=node(card,"details");
+  node(details,"summary",tr("Lịch sử khách","Customer history")+" · "+history.length);
+  node(details,"p",tr("Đã xong ","Completed ")+completed+tr(" · Đang xử lý "," · In progress ")+open);
+  if(due)node(details,"p",tr("Còn thu ","Due ")+money(due));
+  if(refund)node(details,"p",tr("Cần hoàn ","To refund ")+money(refund));
+  details.addEventListener("toggle",()=>{
+    if(!details.open)return;
+    for(const other of [...history].sort((a,b)=>b.at-a.at)){
+      node(details,"p",other.id+" · "+other.items.map(i=>i.count+" × "+i.name).join(", ")+
+        " · "+money(other.total)+(other.phase==="cancelled"?tr(" · Đã hủy"," · Cancelled"):""));
+    }
+  },{once:true});
+}
+function ticket(list,o,data,request,files,requestedRole,buyerOrders) {
   const card=node(list,"article",undefined,"zalo-ticket");
   card.dataset.order=o.id;
   const act=(action,extra)=>request(action,{id:o.id,orderRevision:o.revision,orderAt:o.at,authority:data.authority,...extra});
@@ -127,6 +145,7 @@ function ticket(list,o,data,request,files,requestedRole) {
     if(o.paid)node(card,"p",tr("Đã nhận ","Received ")+money(o.paid)+tr(" · Còn "," · Due ")+money(remaining(o)));
   } else if (o.question) node(card,"small",tr(o.question,missingDetails(o)));
   if (o.instruction) node(card,"p",o.instruction);
+  buyerHistory(card,buyerOrders);
   if (o.address && !o.pickup && !o.question && !quote) node(card,"p",o.address);
   const balance=remaining(o);
   if(o.phase==="shipping" && !o.hold) node(card,"p",balance>0?(o.pickup?tr("Thu khi lấy ","Pay on pickup "):tr("Thu hộ ","Collect "))+money(balance):tr("Đã nhận đủ tiền","Paid in full"));
@@ -513,7 +532,10 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       const send=async body=>(await api("zalo-shop",body,task.signal)).json();
       const cursor=background && deferred?deferred:state;
       const {showInbox,...fields}=extra;
-      let next=await send({action,slot:cursor?.slot,thread:cursor?.thread,revision:cursor?.revision,ticketPage:cursor?.ticketPage,...fields});
+      // The rolling send window can reopen without a new order revision.
+      if(action==="sync" && focusItem?.id?.startsWith("YC-") && !fields.changePage)fields.focusTicket=focusItem.id;
+      const limited=action==="sync" && !cursor?.providerPlan && cursor?.used>=cursor?.limit;
+      let next=await send({action,slot:cursor?.slot,thread:cursor?.thread,revision:limited?undefined:cursor?.revision,ticketPage:cursor?.ticketPage,...fields});
       if (!current()) return;
       if (action==="sync" && (!state || state.phase==="overview") && next.phase==="off" && next.method==="managed")
         next=await send({action:"begin",slot:next.slot});
@@ -600,7 +622,9 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     node(content,"small",tr(officialHint,"Use the official Zalo API for a bot you own or are authorized to manage."),"quiet");
     if (s.state==="candidate") {
       node(content,"h3",s.accountName || "Zalo Bot");
-      node(content,"p",tr("Mã định danh ","Bot ID ")+s.accountId+tr(" · Tài khoản "," · Account ")+owner(),"quiet");
+      if(owner())node(content,"small","StartupBot · "+owner(),"quiet");
+      const identity=group(content,tr("Chi tiết kết nối","Connection details"));
+      node(identity,"small",tr("ID Bot trên Zalo","Zalo bot ID")+" · "+s.accountId,"quiet");
       if (s.shop) {
         const menu=group(content,tr("Bảng giá · ","Prices · ")+s.shop.products.length+tr(" mặt hàng · Giao "," items · Delivery ")+money(s.shop.fee));
         for (const p of s.shop.products) node(menu,"p",p.name+" · "+money(p.price)+(p.unit?"/"+unitLabel(p.unit):"")+tr(" · Còn "," · Available ")+p.limit);
@@ -805,6 +829,13 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     }
     printingPanel(main,s,request,printerGuide);
     const list=node(main,"div");
+    const histories=new Map();
+    for(const order of s.orders){
+      const ref=order.customerRef;
+      if(order.contactExpired || !/^DH[0-9]{3,12}$/.test(ref??""))continue;
+      if(!histories.has(ref))histories.set(ref,[]);
+      histories.get(ref).push(order);
+    }
     function results() {
       list.replaceChildren();
       const q=simple(search);
@@ -812,7 +843,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
         .sort((a,b)=>Number(Boolean(b.hold))-Number(Boolean(a.hold)) || (["kitchen","shipping","ready","debt","refund"].includes(filter)?a.at-b.at:b.at-a.at));
       if (q) node(list,"small",rows.length+tr(" kết quả trong tất cả đơn"," matches across all orders"));
       if (!rows.length && !q) node(list,"h3",s.orders.length?tr("Chưa có đơn trong mục này.","No orders in this view."):tr("Khi khách nhắn bot, đơn sẽ xuất hiện ở đây.","Orders appear here when customers message your bot."),"zalo-empty");
-      for (const o of rows.slice(0,limit)) ticket(list,o,state,request,files,draft?.order===o.id?draft.role:undefined);
+      for (const o of rows.slice(0,limit)) ticket(list,o,state,request,files,draft?.order===o.id?draft.role:undefined,o.contactExpired?undefined:histories.get(o.customerRef));
       if(deferred)invalidateSlips(list,s,deferred);
       if (rows.length>limit) button(list,tr("Xem thêm đơn","Show more orders"),()=>{limit+=20;results();});
       tabs.hidden=compact.hidden=!!q;

@@ -1,6 +1,7 @@
 import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import { webIntent } from "../../shared/web-intent.ts";
 import { allowedMemory, withMemory } from "../../shared/account-memory.ts";
+import { retailCommand } from "./mobile-retail-connection.mjs";
 import { mobileZaloConnection } from "./mobile-zalo-connection.mjs";
 import { createShop } from "./zalo-hub.mjs";
 import { slipRequest, zaloOrdersCommand, zaloSetupCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget, zaloExportQuestion } from "../../shared/zalo-command.mjs";
@@ -374,7 +375,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
     const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
-    const hasBody = method === "PATCH" || (method === "POST" && (twinPreview || draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/zalo-shop" || path === "/api/discovery" || path === "/api/connections/zalo" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || path === "/api/account-agents" || path === "/api/account-groups" || /^\/api\/account-groups\/[\da-fA-F-]{36}\/consent$/.test(path) || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (twinPreview || draftSetting || commercialDraft || path === "/api/friend-invites" || path === "/api/zalo-shop" || path === "/api/discovery" || path === "/api/connections/zalo" || path === "/api/connections/retail" || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || path === "/api/account-agents" || path === "/api/account-groups" || /^\/api\/account-groups\/[\da-fA-F-]{36}\/consent$/.test(path) || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -561,7 +562,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           throw error;
         }
       }
-      if (companion && method === "POST" && path === "/api/connections/zalo") {
+      if (companion && method === "POST" && ["/api/connections/zalo","/api/connections/retail"].includes(path)) {
         res.setHeader("Cache-Control","private, no-store");
         const dispatch = (command, business = false) => {
           requireCurrentSession();
@@ -577,7 +578,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             throw new Fault(503,"unavailable");
           });
         };
-        const result = await mobileZaloConnection(body, command => dispatch(command), command => dispatch(command,true));
+        const result = path === "/api/connections/retail" ? await dispatch(retailCommand(body),true) :
+          await mobileZaloConnection(body, command => dispatch(command), command => dispatch(command,true));
         requireCurrentSession();
         return json(200,result);
       }

@@ -62,7 +62,7 @@ export function inboxDesk(main,right,s,request,{group,node,button},target,reveal
     }
     node(card,"strong",topics[t.topic]+" · "+labels[t.state]);
     node(card,"small",t.id.slice(-6).toUpperCase()+" · "+new Date(t.updated).toLocaleString(tr("vi-VN","en-GB"),{dateStyle:"short",timeStyle:"short"}),"quiet");
-    if(t.state!=="closed"&&t.messages.some(m=>m.from==="customer"&&/(?:chuyển khoản|thanh toán|\bpaid\b|\bpayment\b|\btransfer\b)/iu.test(m.text)))
+    if(t.state!=="closed"&&(t.topic==="payment"||t.messages.some(m=>m.from==="customer"&&/(?:chuyển khoản|thanh toán|\b(?:ck|paid|payment|transfer)\b)/iu.test(m.text))))
       node(card,"small",tr("Khách nhắc đến thanh toán. Kiểm tra tiền về trước khi ghi sổ.","Payment mentioned. Verify the transaction before recording it."),"zalo-check-money");
     const past=t.messages.length>4?group(card,tr("Xem tin trước","Earlier messages")):card;
     for(const [i,m] of t.messages.entries()){
@@ -91,7 +91,17 @@ export function inboxDesk(main,right,s,request,{group,node,button},target,reveal
     change("closed",tr("Đánh dấu xong","Mark as done"));
     if(s.held||(!s.providerPlan && s.used>=s.limit)||["pending","sending","unknown","deferred"].includes(t.delivery))return;
     const form=group(card,tr("Trả lời khách","Reply to customer"));
+    const choices=node(form,"div","","controls");
     const input=node(form,"textarea");
+    for(const draft of t.suggestions?.slice(0,3)??[]){
+      const option=button(choices,draft,()=>{
+        if(input.value.trim())return;
+        input.value=draft;
+        input.oninput();
+        input.focus({preventScroll:true});
+      });
+      option.dataset.suggestion="";
+    }
     input.dataset.reply="";
     if(t.id===target && reveal)form.open=true;
     input.rows=3;input.maxLength=1500;
@@ -102,7 +112,11 @@ export function inboxDesk(main,right,s,request,{group,node,button},target,reveal
     },"primary");
     submit.dataset.action="reply";
     submit.disabled=true;
-    input.oninput=()=>{submit.disabled=!input.value.trim();};
+    input.oninput=()=>{
+      submit.disabled=!input.value.trim();
+      choices.hidden=!choices.childElementCount || !submit.disabled;
+    };
+    input.oninput();
   };
   for(const t of active)draw(main,t);
   if(closed.length){

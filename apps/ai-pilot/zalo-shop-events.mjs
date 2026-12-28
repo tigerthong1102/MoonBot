@@ -1,7 +1,7 @@
 import {operatorEvent} from "../business-api/operator.mjs";
 import {prepareReceipt} from "../business-api/print-jobs.mjs";
 import {repeatQuote} from "./zalo-favorites.mjs";
-import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply} from "./zalo-tickets.mjs";
+import {captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply,paymentFollowUp} from "./zalo-tickets.mjs";
 import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
@@ -102,7 +102,11 @@ export function shopEvents(store,clock,desk=false) {
     e={...e,text:admitted};
     text=normalizeOrderText(admitted);
     const latest=book.orders.find(o=>o.sender===customer);
-    if (latest && e.timestamp<=latest.at) {
+    const active=latest && !["done","cancelled"].includes(latest.phase);
+    if(!active && isAcknowledgement(text)){store.save(row);return true;}
+    const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
+    const simultaneousQuestion=latest?.phase==="quote" && e.timestamp===latest.at && (hello || serviceAnswer(book,e.text,latest));
+    if (latest && e.timestamp<=latest.at && !simultaneousQuestion) {
       if (!["done","cancelled"].includes(latest.phase)) {
         holdLateOrder(book,latest,e.text);
         emit(row,latest,n,"Tin đến muộn · "+latest.id);
@@ -111,8 +115,6 @@ export function shopEvents(store,clock,desk=false) {
       captureTicket(store,row,customer,e,admitted,clock(),false);return true;
     }
     const profile=row.data.assistant;
-    const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
-    const active=latest && !["done","cancelled"].includes(latest.phase);
     const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
     if(favorite?.reply){
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
@@ -123,14 +125,28 @@ export function shopEvents(store,clock,desk=false) {
     }
     const welcome=profile==="marketing"?"Chào bạn! Đây là bảng hàng hiện có. ":
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
-    const info=book.shop.automatic && (hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
-    if (info && (!latest || ["done","cancelled"].includes(latest.phase))) {
-      if (info.length+automaticLabel.length<=2000) store.enqueue(row,latest?.id ?? "-", "customer", e.conversationId,info,undefined,contactDeadline(row,customer));
-      store.publish(row,"Khách hỏi thông tin",info.length+automaticLabel.length<=2000 ? "Đã xếp gửi phản hồi." : "Cần rút gọn bảng hàng");
+    const englishHello=/^(?:hi|hello)[!. ]*$/.test(text);
+    const info=book.shop.automatic && (englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
+      : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest));
+    if (info) {
+      if(info.length+automaticLabel.length>2000){
+        captureTicket(store,row,customer,e,admitted,clock(),true);return true;
+      }
+      if(!store.recentAnswer(row,e.conversationId,info)) {
+        if(desk && store.atLimit(row)){
+          captureTicket(store,row,customer,e,admitted,clock(),false);return true;
+        }
+        // Sending a menu must not change the delivery status of a quote.
+        store.enqueue(row,"-", "customer", e.conversationId,info,undefined,contactDeadline(row,customer));
+        store.publish(row,"Khách hỏi thông tin","Đã xếp gửi phản hồi.");
+      }
       store.save(row);return true;
     }
+    if(paymentFollowUp(text,book.shop.products,active?latest.id:undefined)){
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true);
+      return true;
+    }
     if(!active && book.orders.length>=1000){
-      if(isAcknowledgement(text)){store.save(row);return true;}
       const overflow=!!favorite?.items || fullShiftOrder(store,row,customer,admitted);
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;
@@ -140,7 +156,7 @@ export function shopEvents(store,clock,desk=false) {
       emit(row,o,n,"Khách · "+o.id);
       return true;
     }
-    if(desk && !info && needsOwnerReply(store,row,customer,text,active)) {
+    if(desk && needsOwnerReply(store,row,customer,text,active)) {
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);
       return true;
     }

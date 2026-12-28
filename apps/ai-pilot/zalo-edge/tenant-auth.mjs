@@ -13,7 +13,7 @@ export async function shopCommand(env,account,session,body,email,business=false)
   if(!body||typeof body.action!=="string"||Array.isArray(body))return reply(400);
   const tenant=tag(env,"owner",account);
   if(!(await env.ACCESS.limit({key:tenant})).success)return reply(429);
-  if(!business && /^(?:pos|saleClaim|saleReceipt|checkHandoff|cashier)/.test(body.action))return reply(403);
+  if(!business && /^(?:pos|saleClaim|saleVerify|saleReceipt|checkHandoff|cashier)/.test(body.action))return reply(403);
   const binding=tag(env,business?"business-session":"session",account,session);
   if(body.action==="identity")return reply(200,{account:email,binding});
   if(body.binding!==binding)return reply(409,{error:{code:"account_changed"}});

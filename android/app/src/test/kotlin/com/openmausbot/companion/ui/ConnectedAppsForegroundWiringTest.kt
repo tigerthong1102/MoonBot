@@ -3,7 +3,10 @@ package com.openmausbot.companion.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.provider.Browser
 import androidx.activity.ComponentActivity
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -44,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -130,6 +134,8 @@ class ConnectedAppsForegroundWiringTest {
             "the resume that comes with entering the screen asked a second time",
         )
         assertEquals(1, asked("/api/connectors/catalog"))
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
+        compose.onNodeWithText("Composio · app.startupbot.ai").assertDoesNotExist()
 
         owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
@@ -367,9 +373,15 @@ class ConnectedAppsForegroundWiringTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertIsDisplayed()
+        compose.onAllNodesWithText("Composio · app.startupbot.ai")[0].assertIsDisplayed()
+        compose.onNodeWithText("Connect Zalo").assertIsDisplayed()
+        compose.onNodeWithText("Manage messages, customers and orders.").assertIsDisplayed()
         compose.onNodeWithText("Google Calendar").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("Zalo")
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
+        compose.onNodeWithText("Composio · app.startupbot.ai").assertDoesNotExist()
         compose.onNodeWithTag("shop-open-zalo").assertIsDisplayed().performClick()
         val guide = compose.onNodeWithTag("zalo-token-guide")
         val firstStep = compose.onNodeWithText("Zalo Bot Manager", substring = true)
@@ -388,6 +400,84 @@ class ConnectedAppsForegroundWiringTest {
         assertEquals(0, asked("/api/connectors/catalog"))
         assertEquals(0, asked("/api/connectors/connected"))
         assertEquals(false, scene.session.pairingRequested.value)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "vi-w360dp-h800dp")
+    fun mobileCatalogOpensEachWebSetupInACustomTabWithoutPairingOrForwardingCredentials() {
+        val connection = requireNotNull(Connection.parse("https://account.example.invalid")).copy(
+            id = "mobile-" + "a".repeat(64),
+            serverEnvironmentId = "startupbot-mobile:https://account.example.invalid",
+        )
+        val scene = WiringScene(connection = connection, token = "sb_mobile_fixture")
+        val activity = compose.activity
+        val entries = activity.resources.openRawResource(R.raw.featured_apps).bufferedReader().use {
+            MobileConnectorDirectory.bundled(it.readText())
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { MobileConnectScreen(rememberCompanionNavigator()) }
+            }
+        }
+        compose.onNodeWithText("Kết nối Zalo").assertIsDisplayed()
+        compose.onNodeWithText("Nhận tin nhắn, quản lý khách và đơn hàng.").assertIsDisplayed()
+        compose.onNodeWithTag("shop-open-zalo").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("zalo-token-guide").assertIsDisplayed()
+        compose.onNodeWithTag("zalo-close").assertIsDisplayed().performClick()
+        assertEquals(null, shadowOf(activity).nextStartedActivity)
+        fun assertSetup(fragment: String) {
+            val intent = requireNotNull(shadowOf(activity).nextStartedActivity)
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals("https://app.startupbot.ai/#$fragment", intent.dataString)
+            assertEquals(true, intent.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+            val headers = requireNotNull(intent.getBundleExtra(Browser.EXTRA_HEADERS))
+            assertEquals(setOf("Accept-Language"), headers.keySet())
+            assertEquals(android.os.LocaleList.getAdjustedDefault()[0]?.toLanguageTag(), headers.getString("Accept-Language"))
+            assertEquals(false, intent.hasExtra(Intent.EXTRA_TEXT))
+            assertEquals(null, intent.clipData)
+            compose.onNodeWithText(activity.getString(R.string.ui_connected)).assertDoesNotExist()
+            compose.onNodeWithText(activity.getString(R.string.ui_connect_a_computer)).assertDoesNotExist()
+        }
+        val search = compose.onNode(hasSetTextAction())
+        for (id in listOf("printer", "pos", "kiotviet", "sapo")) {
+            search.performTextReplacement(id)
+            compose.onNodeWithText("Composio · app.startupbot.ai").assertDoesNotExist()
+            compose.onNodeWithTag("shop-open-$id").assertIsDisplayed().performClick()
+            assertSetup("counter-$id")
+        }
+        for (card in entries) {
+            search.performTextReplacement(card.slug)
+            compose.onNodeWithContentDescription(activity.getString(R.string.ui_connect, card.label))
+                .assertIsDisplayed().performClick()
+            assertSetup("connect-${card.slug}")
+        }
+        search.performTextReplacement("gmail")
+        compose.onNodeWithText(activity.getString(R.string.usage_plans_account)).assertIsDisplayed()
+        compose.onNodeWithText("Composio · app.startupbot.ai").assertIsDisplayed()
+        compose.onNodeWithText("Gmail").assertIsDisplayed().performClick()
+        compose.onNodeWithText(activity.getString(R.string.mobile_device_open)).assertIsDisplayed().performClick()
+        assertSetup("connect-gmail")
+        assertEquals(null, shadowOf(activity).nextStartedActivity)
+        assertEquals(0, asked("/api/connectors/catalog"))
+        assertEquals(0, asked("/api/connectors/connected"))
+        assertEquals(false, scene.session.pairingRequested.value)
+    }
+
+    @Test
+    fun browserSetupOnlyAllowsSupportedCountersAndUniqueBundledApps() {
+        val gmail = ConnectorCard("gmail", "Gmail", "Mail")
+        with(MobileConnectorDirectory) {
+            assertEquals(null, featuredUrl(gmail, emptyList()))
+            assertEquals(null, featuredUrl(gmail, listOf(gmail, gmail)))
+            assertEquals(null, featuredUrl(gmail.copy(label = "Other"), listOf(gmail)))
+            for (slug in listOf("Gmail", "gmail?account=a", "gmail/approve", "gmail#x", "a".repeat(86))) {
+                val invalid = gmail.copy(slug = slug)
+                assertEquals(null, featuredUrl(invalid, listOf(invalid)))
+            }
+            for (id in listOf("zalo", "print", "pos/transfer", "sapo&token=x", "printer?order=DH001")) {
+                assertEquals(null, counterUrl(id))
+            }
+        }
     }
 
     @Test

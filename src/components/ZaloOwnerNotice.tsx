@@ -13,6 +13,7 @@ const reasons = {
 };
 
 const topics = {
+  sendLimit: ["Hết lượt gửi. Kiểm tra đơn đang chờ báo khách.", "Sending limit reached. Check the order awaiting a reply."],
   parking: ["Khách hỏi chỗ đậu xe. Bạn xác nhận giúp Ken.", "The customer asks about parking. Please confirm."],
   price: ["Khách cần báo giá. Bạn xác nhận giá giúp Ken.", "The customer needs a quote. Please confirm the price."],
   booking: ["Khách muốn đặt lịch. Bạn kiểm tra giờ trống.", "Booking request. Check availability."],
@@ -20,7 +21,7 @@ const topics = {
   payment: ["Khách hỏi thanh toán. Bạn kiểm tra giao dịch.", "Payment enquiry. Check the transaction."],
 };
 function summary(item:ZaloAttention) {
-  const text=item.kind==="question" && item.topic && Object.hasOwn(topics,item.topic)
+  const text=(item.kind==="question" || (item.kind==="order" && item.topic==="sendLimit")) && item.topic && Object.hasOwn(topics,item.topic)
     ?topics[item.topic as keyof typeof topics]:reasons[item.kind];
   return text[activeLocale()==="vi"?0:1];
 }

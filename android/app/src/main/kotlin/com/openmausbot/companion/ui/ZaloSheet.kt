@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.ZaloConnection
@@ -141,8 +140,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                 }
                 busy -> CircularProgressIndicator()
                 reply?.phase == "candidate" && user != null -> {
-                    Text((reply.name ?: "Zalo") + " · " + reply.accountId, style = MaterialTheme.typography.titleMedium)
-                    Text(user.account.orEmpty())
+                    Text(reply.name ?: "Zalo", style = MaterialTheme.typography.titleMedium)
+                    user.account?.takeIf { it.isNotBlank() }?.let { Text("StartupBot · " + it, style = MaterialTheme.typography.bodyMedium) }
                     Text(tr("Ken nhận tin khi khách đồng ý và tự nhận đơn sau khi bạn lưu bảng giá.",
                         "Ken responds with customer consent and automates orders after you save prices."))
                     Text(if (reply.providerPlan == true) tr("Dùng gói Zalo của bạn. Zalo có thể tính phí. StartupBot không tự mua thêm lượt.",
@@ -150,8 +149,12 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                     else tr("Giới hạn " + reply.limit + " tin trong 24 giờ, dùng hạn mức của bot.",
                         "Up to " + reply.limit + " messages per 24 hours, using your bot’s allowance."))
                     var expanded by remember { mutableStateOf(false) }
-                    TextButton(onClick = { expanded = !expanded }) { Text(tr("Điều khoản và quyền riêng tư", "Terms and privacy")) }
-                    if (expanded) Text(reply.terms.joinToString("\n\n"))
+                    TextButton(onClick = { expanded = !expanded }) { Text(tr("Chi tiết và điều khoản", "Details and terms")) }
+                    if (expanded) {
+                        Text(tr("ID Bot trên Zalo", "Zalo bot ID") + " · " + reply.accountId)
+                        Text(tr("Điều khoản và quyền riêng tư", "Terms and privacy"))
+                        Text(reply.terms.joinToString("\n\n"))
+                    }
                     Button(onClick = { approve(user, reply) }, modifier = Modifier.fillMaxWidth()) {
                         Text(tr("Đồng ý kết nối", "Agree and connect"))
                     }
@@ -196,8 +199,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                                             issue = null
                                         }
                                     },
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.52f else 0.3f)),
-                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge, fontSize = 15.sp) },
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.15f else 0.07f)),
+                                    label = { Text(title, style = MaterialTheme.typography.bodyLarge) },
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("zalo-method-$i"),
                                 )
                             }

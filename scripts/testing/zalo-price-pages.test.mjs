@@ -1,0 +1,74 @@
+import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {serviceAnswer} from "../../shared/zalo-orders.ts";
+import {shopFixture} from "./zalo-shop-fixture.mjs";
+
+let fixture;
+const products=Array.from({length:50},(_,i)=>({
+  name:"Sản phẩm S"+String(i).padStart(2,"0")+" phiên bản thử nghiệm đặc biệt",price:99000+i,limit:10,
+}));
+beforeEach(()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+});
+afterEach(async()=>{
+  try {await fixture?.f.close();} finally {fixture=undefined;vi.unstubAllEnvs();vi.restoreAllMocks();}
+});
+
+it("returns a single bounded page per request, even during an order, without losing SKUs",async()=>{
+  fixture=await shopFixture({shop:{products,fee:0}});
+  const {event,hook,activate,bot,command,f}=fixture;
+  await activate();
+  for(const text of ["Xin chào","Bang gia trang 2","Hello","Price list page 2"]){
+    expect((await hook(event("buyer",text))).status).toBe(200);
+  }
+  expect(bot.sent).toHaveLength(4);
+  const replies=bot.sent.map(r=>r.text);
+  for(const text of replies)expect(text.length).toBeLessThanOrEqual(2000);
+  expect(replies[0]).toContain("Bảng giá trang 2");
+  expect(replies[2]).toContain("Price list page 2");
+  expect(replies[3]).not.toContain("Gửi số lượng");
+  for(const offset of [0,2]){
+    const pair=replies.slice(offset,offset+2).join("\n");
+    for(const item of products)expect(pair.split(item.name)).toHaveLength(2);
+  }
+  expect((await command("sync")).orders).toHaveLength(0);
+  const active={shop:{products},orders:[{phase:"kitchen",items:[{name:products[0].name,count:10}]}]};
+  expect(serviceAnswer(active,"Bảng giá")).not.toContain(products[0].name);
+  expect(serviceAnswer(active,"Bảng giá trang 99")).toContain(products[49].name);
+  expect(f.generations).toHaveLength(0);
+});
+
+it("saves Zalo sends for another customer without coalescing their order or a different question",async()=>{
+  fixture=await shopFixture({limit:3});
+  const {event,hook,activate,bot,command}=fixture;
+  await activate();
+  for(const text of ["Giá cơm gà?","gia com ga","giá cơm gà?","giá cơm chay?"]){
+    expect((await hook(event("one",text))).status).toBe(200);
+  }
+  await hook(event("two","1 cơm gà tự lấy"));
+  expect(bot.sent.map(r=>r.chat_id)).toEqual(["room-one","room-one","room-two"]);
+  expect(bot.sent[1].text).toContain("35.000");
+  expect(bot.sent[2].text).toContain("Chốt DH001");
+  expect((await command("sync")).queue).toEqual({sent:3});
+});
+
+it("does not silence another buyer, a different shop, or the next request after the window",async()=>{
+  const realNow=Date.now;
+  let elapsed=0;
+  vi.spyOn(Date,"now").mockImplementation(()=>realNow()+elapsed);
+  fixture=await shopFixture({},true);
+  fixture.f.settings.zaloInboxDesk=true;await fixture.f.reopen();
+  const {event,hook,bot,west,command}=fixture;
+  for(const slot of ["main","west"]){
+    const {id,accountId}=await command("begin",{slot});
+    await command("activate",{slot,id,accountId,termsVersion,consent:true,automation:true,shop:fixture.shop});
+  }
+  for(const customer of ["one","two","two"])await hook(event(customer,"Phí giao?"));
+  await hook(event("one","Phí giao?"),west.secret,west);
+  expect(bot.sent).toHaveLength(2);
+  expect(west.sent).toHaveLength(1);
+  elapsed=11000;
+  await hook(event("two","Phí giao?"));
+  expect(bot.sent).toHaveLength(3);
+});

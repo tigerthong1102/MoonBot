@@ -5,7 +5,7 @@ function label(text){
   return escape(text);
 }
 export function receipt({order,shop,instruction,items,fee,total,pickup,paid=0,test=false,copy=false},width,lang){
-  if(![58,80].includes(width)||!Array.isArray(items)||!items.length||items.length>50||
+  if(![58,80,210].includes(width)||!Array.isArray(items)||!items.length||items.length>50||
     !/^DH[0-9]{3,12}$/.test(order)||!amount(fee)||!amount(total)||total===0||typeof pickup!=="boolean"||(pickup && fee))throw Error("invalid_bill");
   const en=lang==="en",n=v=>v.toLocaleString(en?"en-US":"vi-VN",{maximumFractionDigits:3});
   let sum=fee;
@@ -19,7 +19,7 @@ export function receipt({order,shop,instruction,items,fee,total,pickup,paid=0,te
   if(sum!==total || !amount(paid) || paid>total)throw Error("total_mismatch");
   return `<!doctype html><html lang="${en?"en":"vi"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<style>@page{margin:0}body{font:10pt/1.4 sans-serif;margin:2mm auto;width:${width===58?48:70}mm;color:black;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+<style>@page{${width===210?"size:A4;margin:14mm":"margin:0"}}body{font:${width===210?12:10}pt/1.4 sans-serif;margin:2mm auto;width:${width===210?174:width===58?48:70}mm;color:black;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 h1{font-size:12pt;text-align:center}.header,.note,.row{break-inside:avoid}.note{border-block:1px solid;padding:1mm 0;font-weight:bold}.row{display:flex;justify-content:space-between;gap:2mm;border-bottom:1px dashed;margin-bottom:2mm;padding-bottom:1mm}
 b{flex-shrink:0;max-width:60%}</style>
 <div class="header">

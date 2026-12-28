@@ -194,6 +194,57 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
   await close();
 });
 
+test("a connected phone sends slip and automatic printing commands to its own counter", async t => {
+  const { s, ai } = inferenceFixture();
+  const account = "shop@example.test", signed = randomUUID();
+  const user = { id: "shop", email: account, emailVerified: true };
+  const binding = "a".repeat(64), counterBinding = "b".repeat(64);
+  const scope = { slot: "shop", thread: "active", revision: 2, authority: 1, consent: true };
+  const order = { id: "DH001", at: 123, revision: 1, phase: "kitchen", items: [], total: 10000, fee: 0 };
+  const calls = [];
+  const http = async (raw, init) => {
+    const url = new URL(raw);
+    assert.equal(url.origin, accounts);
+    if (url.pathname === "/api/auth/sign-in/email-otp")
+      return Response.json({ user }, { headers: { "set-auth-token": signed } });
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + signed);
+    if (url.pathname === "/v1/me") return Response.json({ user });
+    const command = JSON.parse(init.body);
+    if (url.pathname === "/v1/connections/zalo") {
+      if (command.action === "identity") return Response.json({ account, binding });
+      assert.equal(command.action, "sync");
+      assert.equal(command.binding, binding);
+      return Response.json({ ...scope, phase: "active", shop: { automatic: true, products: [] },
+        orders: [order], printer: { enabled: true }, inventory: { enabled: true, rows: [] } });
+    }
+    assert.equal(url.pathname, "/v1/connections/business");
+    assert.equal(init.method, "POST");
+    if (command.action === "identity") return Response.json({ account, binding: counterBinding });
+    calls.push(command);
+    return Response.json({ ok: true });
+  };
+  const phone = await companionServer({ accountOrigin: accounts, mobileOrigin }, consumption(s, ai, ["shop"]), http);
+  const close = await listenLive([{ server: phone.server, port: 0 }]);
+  t.after(async () => { await close(); phone.dispose(); s.db.close(); });
+  const post = async (path, body, token, status = 200) => {
+    const res = await fetch(address(phone.server) + path, {
+      method: "POST", headers: { "content-type": "application/json", "x-startupbot-client": "companion",
+        ...(token ? { authorization: "Bearer " + token } : { origin: mobileOrigin }) }, body: JSON.stringify(body),
+    });
+    assert.equal(res.status, status, path + " " + (body.action ?? "login"));
+    return res.json();
+  };
+  const { token } = await post("/mobile/login", { client: "companion", email: account, otp: "12345678", desktopDrafts: "deny" });
+  const command = { ...scope, binding, action: "printSlip", id: order.id, orderAt: order.at, orderRevision: order.revision };
+  await post("/api/connections/business", command, token, 404);
+  await post("/api/connections/zalo", { ...command, revision: 1 }, token, 409);
+  await post("/api/connections/zalo", command, token);
+  await post("/api/connections/zalo", { ...scope, binding, action: "printMode", mode: "auto" }, token);
+  const target = { ...scope, binding: counterBinding, version: 1 };
+  assert.deepEqual(calls, [{ ...target, action: "posPrint", order: order.id },
+    { ...target, action: "posMode", automatic: true, showInZalo: true }]);
+});
+
 test("commercial companion exchanges browser approval only through the configured issuer", async t => {
   const email = "phone@example.test", code = "ABCDEF1234", secret = "a".repeat(64);
   const user = { id: "phone", email, emailVerified: true };

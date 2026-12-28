@@ -61,7 +61,7 @@
     <string name="ui_connect_a_computer">Connect a computer</string>
     <string name="ui_connect_another_computer">Connect another computer</string>
     <string name="ui_connected">Connected</string>
-    <string name="ui_connected_apps">Connect apps</string>
+    <string name="ui_connected_apps">Connect Apps</string>
     <string name="ui_connected_apps_need_setup">App connections need setup</string>
     <string name="ui_connecting">Connecting…</string>
     <string name="ui_connection">Connection</string>

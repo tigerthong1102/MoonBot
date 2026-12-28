@@ -8,6 +8,7 @@ import { readObject } from "../request-body.mjs";
 import { requireState as check } from "./periods.mjs";
 
 const identityRequests = new Set([
+  "POST /v1/connections/business",
   "GET /v1/me", "POST /api/auth/email-otp/send-verification-otp", "POST /api/auth/sign-in/email-otp",
   "POST /v1/friend-referral", "POST /v1/friend-invites", "POST /v1/discovery", "POST /v1/connections/zalo", "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
 ]);

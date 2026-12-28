@@ -82,6 +82,10 @@ it("pages concurrent inbox messages without leaking identifiers or duplicating t
     for(const t of r.tickets)ids.add(t.id);
   }
   expect(ids.size).toBe(68);
+  const {id,version}=initial.tickets[0];
+  const other=await command("sync",{ticketPage:1,changePage:true,draftIds:[id,"YC-none"]},initial);
+  expect(other.tickets.some(t=>t.id===id)).toBe(false);
+  expect(other.draftVersions).toEqual({[id]:version});
   expect(bot.sent).toHaveLength(0);
 });
 

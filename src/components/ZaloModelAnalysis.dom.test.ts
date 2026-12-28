@@ -1,10 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 import { api } from "@/state/api";
 import { ZaloModelAnalysis } from "./ZaloModelAnalysis";
+
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { vi.unstubAllGlobals(); });
+
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
 
 it("separates a text-free provider preview from explicit submission of a chosen line", async () => {

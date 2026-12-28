@@ -173,7 +173,10 @@ function applyList(data) {
 function payer(force = false) {
   const shopSelected=shopThreads.includes(thread);
   el("prompt").disabled=shopSelected && !zaloOnly;
-  el("prompt").placeholder=zaloOnly?tr("Hỏi Ken về đơn hàng hoặc doanh thu","Ask Ken about orders or sales"):shopSelected?tr("Mở ＋ Zalo để xử lý đơn","Open ＋ Zalo to manage orders"):t("message");
+  const prompt=el("prompt");
+  prompt.placeholder=zaloOnly?tr("Hỏi Ken","Ask Ken"):shopSelected?tr("Mở ＋ Zalo","Open ＋ Zalo"):t("message");
+  prompt.setAttribute("aria-label",zaloOnly?tr("Hỏi Ken về đơn hàng hoặc doanh thu","Ask Ken about orders or sales"):shopSelected?
+    tr("Mở ＋ Zalo để xử lý đơn","Open ＋ Zalo to manage orders"):t("message"));
   el("send").hidden=shopSelected && !zaloOnly;
   el("remove").hidden=shopSelected;
   const saved = conversations.find(item => item.id === thread);
@@ -450,7 +453,6 @@ async function openChat() {
   el("retry").hidden = true;
   let threads;
   try { threads = await list(); } catch (error) { el("retry").hidden = !el("login").hidden; throw error; }
-  el("prompt").placeholder = zaloOnly ? tr("Kết nối Zalo hoặc xem doanh thu","Connect Zalo or check sales") : t("message");
   el("chat").hidden = el("logout").hidden = false;
   el("login").hidden = true;
   if (callback) {

@@ -1,6 +1,10 @@
+import printerMark from "@/assets/retail/printer.png";
+import posMark from "@/assets/retail/pos.png";
+import kiotvietMark from "@/assets/retail/kiotviet.png";
+import sapoMark from "@/assets/retail/sapo.png";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Plus, Printer, RefreshCw, Store, ReceiptText, X } from "lucide-react";
+import { Copy, Plus, Printer, RefreshCw, X } from "lucide-react";
 import { intlLocale, t } from "@/lib/i18n";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import type { LocaleKey } from "@/locales";
@@ -10,6 +14,7 @@ import { Select } from "./Select";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { matchesCatalogSearch } from "../../shared/app-suggestions";
 
+const marks={printer:printerMark,pos:posMark,kiotviet:kiotvietMark,sapo:sapoMark};
 const keys:AppKey[]=["printer","pos","kiotviet","sapo"];
 function title(key:AppKey){
   return {printer:t("business.printer.title"),pos:"POS",kiotviet:"KiotViet Retail",sapo:"Sapo Web"}[key];
@@ -43,14 +48,15 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
   return {count:available?keys.filter(linked).length:0,visible:shown.length>0,
     cards:available && <>
       {shown.length>0 && <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{shown.map(key=>{
-        const Icon=key==="printer"?Printer:key==="pos"?ReceiptText:Store;
         return <button key={key} type="button" data-native-card={key} aria-haspopup="dialog" onClick={()=>setOpen(key)}
-          className="flex min-h-[64px] w-full min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
-          <Icon size={24} aria-hidden="true" className="shrink-0" />
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
-            <span className="block text-ink-secondary">{t("business.beta")}</span></span>
-          <span className="flex min-h-12 max-w-[46%] items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
-            {!linked(key) && <Plus size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
+          className="flex min-h-[64px] w-full min-w-0 flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
+          <span className="flex min-w-0 grow basis-[10rem] items-center gap-2">
+            <img src={marks[key]} alt="" className="size-[40px] shrink-0 object-contain" />
+            <span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
+              <span className="block text-ink-secondary">{t("business.beta")}</span></span>
+          </span>
+          <span className="ms-auto flex min-h-12 max-w-full items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
+            {!linked(key) && <Plus className="shrink-0" size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
         </button>;
       })}</div>}
       {open && <BusinessDialog web={web} initial={open} close={close}/>}
@@ -76,7 +82,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
   const [issued,setIssued]=useState<{id:string;text:string}>();
   const [entry,setEntry]=useState<{id:string;pin:string}>();
   const [expiredThrough,setExpiredThrough]=useState(0);
-  const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>}>();
+  const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>;queuedOrder?:string}>();
   const showNotice=(key:LocaleKey,values?:Record<string,string|number>)=>setNotice({key,values});
   const until=s?.cashier?.until;
   const invitation=until && until>Math.max(Date.now(),expiredThrough) ? s?.cashier?.invitation : undefined;
@@ -125,11 +131,19 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
         setShop(undefined);clear();throw error;
       }
     }
-    if(!web && panel==="printer"){
-      const {devices,canRemember}=await api<{devices:string[];canRemember:boolean}>("devices");
-      setCanRemember(canRemember);
-      setDevices(devices);setDevice(old=>devices.includes(old)?old:devices.length===1?devices[0]!:"");
-    }
+    if(!web && panel==="printer")await loadDevices();
+  }
+  async function loadDevices(){
+    const {devices,canRemember}=await api<{devices:string[];canRemember:boolean}>("devices");
+    setCanRemember(canRemember);
+    setDevices(devices);setDevice(old=>devices.includes(old)?old:devices.length===1?devices[0]!:"");
+  }
+  function openPrinter(){
+    void run(async()=>{
+      if(!web)await loadDevices();
+      clear();
+      setPanel("printer");
+    });
   }
   async function initialize(){
     const identity=await api<{binding:string}>("identity");
@@ -190,7 +204,10 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       setShop(next);
       if(next.code && next.cashier?.invitation)setIssued({id:next.cashier.invitation,text:next.code});
       setEntry(undefined);
-      showNotice(action==="posPrint"?"business.status.printQueued":action==="cashierPair" && !next.cashier?.paired?"business.status.invalidCode":"business.status.updated");
+      if(action==="posPrint" && typeof extra.order==="string"){
+        setOrder("");
+        setNotice({key:"business.status.printQueued",queuedOrder:extra.order});
+      }else showNotice(action==="cashierPair" && !next.cashier?.paired?"business.status.invalidCode":"business.status.updated");
     });
   }
   const openCatalog=async()=>{
@@ -201,7 +218,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     e.preventDefault();
     const form=e.currentTarget;
     const values=new FormData(form);
-    form.reset();
+    for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value = "";
     void run(async()=>{
       await api("connect",{store:String(values.get("store")).toLowerCase().trim(),provider,key:String(values.get("key")).trim(),
         secret:String(values.get("secret")).trim(),consent:true});
@@ -210,29 +227,47 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
     });
   }
   const printer=s?.printer;
+  const sourceOptions=data.sources.map((a,i)=><option value={a.thread} key={a.thread}>
+    {data.sources.length>1?"#"+(i+1)+" · ":""}Zalo · {a.name}
+  </option>);
+  const sourceIndex=data.sources.findIndex(a=>a.thread===s?.thread);
+  const selectedSource=sourceIndex>=0 && <span className="mt-1 block text-ink-secondary">
+    {data.sources.length>1?"#"+(sourceIndex+1)+" · ":""}{data.sources[sourceIndex]?.name}
+  </span>;
+  const noticeVisible=!notice?.queuedOrder || s?.orders.some(o=>o.id===notice.queuedOrder && o.printState==="queued");
   const eligible=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer)??[];
   const printable=s?.orders.filter(o=>(!o.printState || ["missed","skipped"].includes(o.printState)) && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
   const previous=s?.orders.filter(o=>o.printState==="submitted" && !o.hold && !o.paymentReview && ["kitchen","shipping","done"].includes(o.phase))??[];
   const [replacement,setReplacement]=useState("");
   useEffect(()=>setReplacement(""),[s?.thread]);
+  // A closed native picker can truncate two different orders to the same prefix.
+  const selectedOrder=(items:Counter["orders"],id:string)=>{
+    const selected=items.find(o=>o.id===id);
+    return selected && <span data-selected-order="" aria-live="polite" className="mt-1 flex flex-wrap justify-between gap-x-2 font-medium tabular-nums">
+      <bdi>{selected.id}</bdi><bdi>{money(selected.total)}</bdi>
+    </span>;
+  };
   const selection=(items:Counter["orders"])=><label>{t("business.order.label")}
-    <Select size="lg" className={picker} aria-label={t("business.order.label")} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
+    <Select size="body" className={picker} aria-label={t("business.order.label")} value={order} onChange={e=>{setOrder(e.target.value);setProof(undefined);}}>
       <option value="">{t("business.order.choose")}</option>
-      {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select></label>;
+      {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select>
+    {selectedOrder(items,order)}</label>;
   return createPortal(<div ref={ref} role="dialog" aria-modal="true" aria-labelledby="counter-title" tabIndex={-1}
-    className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-    <div className="ui-modal flex max-h-[90dvh] w-full max-w-lg flex-col gap-3 p-4 text-base text-ink [overflow-wrap:anywhere]">
-      <div className="flex shrink-0 items-center gap-2">
-        <h2 id="counter-title" className="min-w-0 flex-1 font-semibold">{title(panel)} <span className="inline-block font-normal text-ink-secondary">{t("business.beta")}</span></h2>
-        <button type="button" className={button} aria-label={t("organization.refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
-        <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
+    className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-[min(3vw,0.75rem)] sm:p-6">
+    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-[min(4vw,1rem)] text-base text-ink [overflow-wrap:anywhere] [&_.ui-button]:text-base">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <h2 id="counter-title" className="min-w-0 grow basis-[10rem] font-semibold">{title(panel)} <span className="font-normal text-ink-secondary">{t("business.beta")}</span></h2>
+        <div className="flex shrink-0 gap-2">
+          <button type="button" className={button} aria-label={t("organization.refresh")} disabled={busy} onClick={()=>void run(initialize)}><RefreshCw size={18}/></button>
+          <button type="button" className={button} aria-label={t("common.close")} onClick={close}><X size={18}/></button>
+        </div>
       </div>
-      <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && t(notice.key,notice.values)}</div>
-      {ready && <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1 pb-3">
+      <div role="status" aria-live="polite" className="shrink-0">{busy?t("common.checking"):notice && noticeVisible && t(notice.key,notice.values)}</div>
+      {ready && <div className="min-h-0 min-w-0 overflow-y-auto px-1 pb-3 @max-xs:shrink-0 @max-xs:overflow-visible">
         <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
         {(panel==="printer" || panel==="pos") && (data.sources.length?<label>{t("business.order.source")}
-          <Select size="lg" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
-            {data.sources.map((a,i)=><option value={a.thread} key={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</Select></label>:
+          <Select size="body" className={picker} aria-label={t("business.order.source")} value={s?.thread??""} onChange={e=>{const value=e.target.value;void run(()=>refresh(value));}}>
+            {sourceOptions}</Select>{selectedSource}</label>:
           <p>{t("business.order.connectZalo")}</p>)}
         {s && !s.automatic && <p>{t("business.order.enableOrdering")}</p>}
         {panel==="printer" ? <>
@@ -245,10 +280,11 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             {printable.some(o=>o.printState==="missed") && <p>{t("business.printer.missed")}</p>}
             {previous.length>0 && <details><summary className="min-h-12 cursor-pointer">{t("business.printer.damaged")}</summary>
               <label>{t("business.printer.beforeReprint")}
-                <Select size="lg" className={picker} aria-label={t("business.printer.beforeReprint")} value={replacement} onChange={e=>setReplacement(e.target.value)}>
+                <Select size="body" className={picker} aria-label={t("business.printer.beforeReprint")} value={replacement} onChange={e=>setReplacement(e.target.value)}>
                   <option value="">{t("business.printer.chooseSubmitted")}</option>
                   {previous.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}
                 </Select>
+                {selectedOrder(previous,replacement)}
               </label>
               <button className={button} disabled={!previous.some(o=>o.id===replacement)} onClick={()=>{
                 command("checkHandoff",{order:replacement,kind:"print"});setReplacement("");
@@ -262,10 +298,11 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             {printable.length>0 && <>{selection(printable)}<button className={button} disabled={!order || !printable.some(o=>o.id===order)} onClick={()=>command("posPrint",{order})}>{t("business.printer.printSlip")}</button></>}
             <button className={button} onClick={()=>command("posStop")}>{t("business.printer.stop")}</button></>:
             web?<p>{t("business.printer.pairOnDesktop")}</p>:
-            devices.length?<><label>{t("business.printer.device")}<Select size="lg" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
-              <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select></label>
-              <label>{t("business.printer.paperWidth")}<Select size="lg" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
-                {[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
+            devices.length?<><label>{t("business.printer.device")}<Select size="body" className={picker} aria-label={t("business.printer.device")} value={device} onChange={e=>setDevice(e.target.value)}>
+              <option value="">{t("business.printer.chooseDevice")}</option>{devices.map(d=><option key={d}>{d}</option>)}</Select>
+              {device && devices.includes(device) && <bdi className="mt-1 block text-ink-secondary">{device}</bdi>}</label>
+              <label>{t("business.printer.paperWidth")}<Select size="body" className={picker} aria-label={t("business.printer.paperWidth")} value={width} onChange={e=>setWidth(Number(e.target.value))}>
+                <option value={210}>A4</option>{[80,58].map(mm=><option key={mm} value={mm}>{mm.toLocaleString(numberLocale,{style:"unit",unit:"millimeter"})}</option>)}</Select></label>
               <button className={button} disabled={!device} onClick={()=>void run(async()=>{
                 const r=await api<{cancelled?:boolean;submitted:boolean}>("printTest",{device,width,language:locale==="vi"?"vi":"en"});
                 if(!r.cancelled)showNotice(r.submitted?"business.printer.testSubmitted":"business.printer.testUnconfirmed");
@@ -292,15 +329,19 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
           </details>}
         </>:null}
         {panel==="pos" && <>
+          {s?.automatic && <button type="button" className={button} onClick={openPrinter}>
+            <Printer size={18} aria-hidden="true"/>{t("business.printer.pos")}
+          </button>}
           <p>{t("business.transfer.intro")}</p>
-          <label>{t("business.transfer.destination")}<Select size="lg" className={picker} aria-label={t("business.transfer.destination")} value={provider} onChange={e=>{
+          <label>{t("business.transfer.destination")}<Select size="body" className={picker} aria-label={t("business.transfer.destination")} value={provider} onChange={e=>{
             setProvider(e.target.value as Provider);setCatalog(undefined);setBranch(0);clear();
           }}><option value="kiotviet">KiotViet Retail</option><option value="sapo">Sapo Web</option></Select></label>
           {!link?<button className={button} onClick={()=>setPanel(provider)}>{t("connectors.action.connect")} {title(provider)}</button>:<>
             <p>{title(provider)} · {link.store}</p>
             {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{t("business.transfer.loadCatalog")}</button>:<>
-              {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="lg" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
-                <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select></label>:<p>{t("business.transfer.sapoDestination")}</p>}
+              {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="body" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
+                <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select>
+                {catalog.branches.map(a=>a.id===branch && <bdi key={a.id} className="mt-1 block text-ink-secondary">{a.name} #{a.id}</bdi>)}</label>:<p>{t("business.transfer.sapoDestination")}</p>}
               {eligible.length?<>{selection(eligible)}
                 <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{t("business.transfer.preview")}</button></>:
                 <p>{t("business.transfer.eligible")}</p>}
@@ -325,7 +366,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
           })}
         </>}
         {(panel==="kiotviet" || panel==="sapo") && (!link?
-          <form className="grid min-w-0 gap-3" onSubmit={connect} autoComplete="off">
+          <form key={provider} className="grid min-w-0 gap-3" onSubmit={connect} autoComplete="off">
             <p>{t("business.retail.permissions")}</p>
             <label>{provider==="kiotviet"?t("business.retail.kiotvietStore"):t("business.retail.sapoStore")}
               <input className={field} required name="store" spellCheck={false} autoCapitalize="none" maxLength={63}/></label>
@@ -339,8 +380,8 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
             {catalog && <details open><summary>{t("business.retail.items",{count:catalog.products.length.toLocaleString(numberLocale)})}</summary>
               {catalog.products.slice(0,50).map(p=><p key={p.code}>{p.name} · {p.code} · {money(p.price)}</p>)}
               {catalog.products.length>50 && <p>{t("business.retail.firstFifty")}</p>}</details>}
-            {s && <><label>{t("business.retail.priceDestination")}<Select size="lg" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
-              {data.sources.map((a,i)=><option key={a.thread} value={a.thread}>Zalo · {a.name}{data.sources.length>1?" · #"+(i+1):""}</option>)}</Select></label>
+            {s && <><label>{t("business.retail.priceDestination")}<Select size="body" className={picker} aria-label={t("business.retail.priceDestination")} value={s.thread} onChange={e=>{const id=e.target.value;void run(()=>refresh(id));}}>
+              {sourceOptions}</Select>{selectedSource}</label>
               <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{t("business.retail.compare")}</button></>}
             {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}
               <button className={button} onClick={()=>void run(async()=>{

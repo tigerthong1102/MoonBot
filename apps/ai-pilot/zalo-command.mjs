@@ -1,1 +1,1 @@
-export { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand } from "../../shared/zalo-command.mjs";
+export { slipRequest, zaloSetupCommand, zaloOrdersCommand, zaloReportCommand, zaloFinanceCommand, zaloExportTarget, zaloExportQuestion } from "../../shared/zalo-command.mjs";

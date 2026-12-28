@@ -98,16 +98,16 @@ export function shareOrder(parent,o,role="customer") {
     add(body,"small",tr("Đơn chưa ở bước phù hợp với người nhận này. Chưa gửi tin.","The order is not ready for this recipient. Nothing sent."));
   }else draw();
 }
-export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","Edit before forwarding"),preview=false) {
+export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","Edit before forwarding"),preview=false,compact=false) {
   const row=add(parent,"div","","controls zalo-share");
   const edit=add(parent,"details","");
+  if(compact)edit.remove();
   add(edit,"summary",label);
   const area=add(edit,"textarea","");
   area.setAttribute("aria-label",tr("Nội dung chuyển tiếp","Forwarded text"));
   area.rows=preview?Math.min(7,text.split("\n").length+2):7;area.value=text;
   if(preview){
     edit.open=true;
-    parent.append(row);
     const length=add(edit,"small","");
     function count(){
       const n=area.value.length;
@@ -117,16 +117,18 @@ export function shareText(parent,text,label=tr("Soạn để chuyển tiếp","E
     area.oninput=count;count();
   }
   add(edit,"small",tr("Có thể sửa hoặc dán thêm trước khi gửi. Sổ gốc sẽ không thay đổi.","Edit or paste text before sharing. The original record stays unchanged."));
+  parent.append(row);
   const feedback=add(parent,"small","");
   feedback.setAttribute("role","status");
-  const content=()=>area.closest('[data-stale="true"]')?"":area.value.trim();
+  const content=()=>row.closest('[data-stale="true"]')?"":area.value.trim();
   async function copy(forward) {
     const value=content();
     if (value && await copyText(value)==="copied") {
       feedback.textContent=forward?tr("Đã sao chép. Dán vào Zalo hoặc ứng dụng muốn chuyển tiếp.","Copied. Paste into Zalo or another app."):tr("Đã sao chép. Bạn có thể dán vào tin nhắn hoặc ghi chú.","Copied. Paste into a message or note.");
       return;
     }
-    if (!parent.isConnected) return;
+    if (!row.isConnected || row.parentNode!==parent || row.closest('[data-stale="true"]')) return;
+    if(!edit.isConnected)parent.insertBefore(edit,row);
     edit.open=true;area.focus();area.select();
     feedback.textContent=value?tr("Hãy chọn Sao chép trong trình đơn của thiết bị.","Choose Copy in your device menu."):tr("Nhập nội dung trước khi chia sẻ.","Enter text before sharing.");
   }

@@ -20,7 +20,7 @@ export async function shopCommand(env,account,session,body,email,business=false)
   // Checking for alerts must not provision an empty shop for every signed-in user.
   if(body.action==="attention" && env.DIRECTORY && !(await env.DIRECTORY.getByName("routing").hasShop(tenant)))
     return reply(200,{connected:false});
-  if(["begin","activate"].includes(body.action)&&!(await env.LOGIN.limit({key:tenant})).success)return reply(429);
+  if(["begin","activate","oaConnect","oaRefresh"].includes(body.action)&&!(await env.LOGIN.limit({key:tenant})).success)return reply(429);
   const shop=env.SHOPS.getByName(tenant);
   return business ? shop.action(tenant,binding,body,account,true) : shop.action(tenant,binding,body,account);
 }

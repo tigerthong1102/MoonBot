@@ -5,7 +5,19 @@ import UIKit
 
 struct ConnectedAppsView: View {
     @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var scene
+    @State private var linkedShops: (UUID, ZaloConnection)?
     var embedded = false
+
+    private var shopRevision: UUID? {
+        guard embedded, session.isMobileAccount, session.status != .unauthorized,
+              session.status != .unpaired, scene == .active else { return nil }
+        return session.clientRevision
+    }
+    private var shopOwner: ZaloConnection? {
+        guard let linkedShops, linkedShops.0 == shopRevision else { return nil }
+        return linkedShops.1
+    }
     @State private var direct: ConnectorChatOwner?
 
     private var owner: ConnectorChatOwner? {
@@ -20,12 +32,22 @@ struct ConnectedAppsView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let scope = session.connectorScope {
-                ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, openDirect: openDirect).id(scope)
+                ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, shopOwner: shopOwner, openDirect: openDirect).id(scope)
             } else {
-                ConnectorDiscoveryView(linkedOnly: embedded, openDirect: openDirect)
+                ConnectorDiscoveryView(linkedOnly: embedded, shopOwner: shopOwner, openDirect: openDirect)
             }
         }
         .modifier(ConnectorNavigation(embedded: embedded))
+        // A SwiftUI lazy section with no rows may never mount.
+        .task(id: shopRevision) {
+            guard let revision = shopRevision else { linkedShops = nil; return }
+            do {
+                let snapshot = try await session.reviewClient(revision).zaloConnection(.list)
+                try Task.checkCancellation()
+                guard session.clientRevision == revision else { return }
+                linkedShops = (revision, snapshot)
+            } catch { if !Task.isCancelled { linkedShops = nil } }
+        }
         .sheet(item: $direct) { presented in
             if presented == owner {
                 DirectChatView(store: DirectKeychain(connectionID: presented.connectionID))
@@ -52,7 +74,7 @@ private struct ConnectorNavigation: ViewModifier {
     let embedded: Bool
     func body(content: Content) -> some View {
         if embedded { content }
-        else { content.navigationTitle("Connect apps").navigationBarTitleDisplayMode(.inline) }
+        else { content.navigationTitle("Connect Apps").navigationBarTitleDisplayMode(.inline) }
     }
 }
 
@@ -130,17 +152,16 @@ private struct ConnectorMark: View {
 private struct ShopShortcut: Identifiable {
     let id: String
     let label: String
-    let symbol: String
 
     static func matches(_ query: String, locale: Locale = AppLanguage.currentLocale) -> [Self] {
         let vi = locale.language.languageCode?.identifier == "vi"
         let beta = vi ? " (Thử nghiệm)" : " (Beta)"
         let services: [Self] = [
-            .init(id: "zalo", label: "Zalo", symbol: "message"),
-            .init(id: "printer", label: (vi ? "Máy in" : "Printer") + beta, symbol: "printer"),
-            .init(id: "pos", label: "POS" + beta, symbol: "receipt"),
-            .init(id: "kiotviet", label: "KiotViet Retail" + beta, symbol: "storefront"),
-            .init(id: "sapo", label: "Sapo Web" + beta, symbol: "storefront"),
+            .init(id: "zalo", label: "Zalo"),
+            .init(id: "printer", label: (vi ? "Máy in" : "Printer") + beta),
+            .init(id: "pos", label: "POS" + beta),
+            .init(id: "kiotviet", label: "KiotViet Retail" + beta),
+            .init(id: "sapo", label: "Sapo Web" + beta),
         ]
         let words = query.split(whereSeparator: { $0.isWhitespace })
         return services.filter { app in
@@ -181,14 +202,8 @@ private struct ShopShortcuts: View {
 
     private func row(_ service: ShopShortcut) -> some View {
         HStack(spacing: CompanionSpacing.row) {
-            Group {
-                if service.id == "zalo" {
-                    Image("shop-zalo").renderingMode(.original).resizable().scaledToFit()
-                        .frame(width: 28, height: 28)
-                } else {
-                    Image(systemName: service.symbol).foregroundStyle(.secondary)
-                }
-            }
+            Image("shop-" + service.id).renderingMode(.original).resizable().scaledToFit()
+                .frame(width: 28, height: 28)
             .frame(width: 36, height: 36)
             .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
             .accessibilityHidden(true)
@@ -235,6 +250,7 @@ private struct ConnectorSearchField: View {
 
 private struct ConnectorDiscoveryView: View {
     let linkedOnly: Bool
+    let shopOwner: ZaloConnection?
     let openDirect: (Session.ConnectorScope) -> Void
     @EnvironmentObject private var session: Session
     @State private var query = ""
@@ -273,6 +289,9 @@ private struct ConnectorDiscoveryView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
+            }
+            if let shopOwner, query.isEmpty {
+                ZaloLinkedShops(revision: session.clientRevision, owner: shopOwner)
             }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
@@ -365,7 +384,7 @@ private func connectorCategory(_ name: String) -> some View {
         .accessibilityAddTraits(.isHeader)
 }
 
-private struct ConnectorListStyle: ViewModifier {
+struct ConnectorListStyle: ViewModifier {
     static let rowInsets = EdgeInsets(top: 3, leading: CompanionSpacing.row, bottom: 3, trailing: CompanionSpacing.row)
 
     func body(content: Content) -> some View {
@@ -419,6 +438,7 @@ private struct ScopedConnectedAppsView: View {
 
     let scope: Session.ConnectorScope
     let linkedOnly: Bool
+    let shopOwner: ZaloConnection?
     let openDirect: (Session.ConnectorScope) -> Void
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scenePhase
@@ -482,6 +502,9 @@ private struct ScopedConnectedAppsView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             .listRowSeparator(.hidden)
+            if let shopOwner, query.isEmpty {
+                ZaloLinkedShops(revision: session.clientRevision, owner: shopOwner)
+            }
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
             if localZalo { ShopShortcuts(services: shortcuts.filter { $0.id == "zalo" }) }

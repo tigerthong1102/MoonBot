@@ -1,6 +1,6 @@
 import {Fault} from "./fault.mjs";
 
-export function handoffLedger(ledger,pack,unpack){
+export function handoffLedger(ledger,pack,unpack,receiptKey){
   const {db}=ledger;
   db.exec("CREATE TABLE IF NOT EXISTS zalo_handoff_log(seq INTEGER PRIMARY KEY AUTOINCREMENT,"+
     "book TEXT NOT NULL REFERENCES zalo_ledgers(book) ON DELETE CASCADE,bill TEXT NOT NULL,kind TEXT NOT NULL,"+
@@ -15,8 +15,27 @@ export function handoffLedger(ledger,pack,unpack){
     "ON h.until IS NULL AND e.book=h.book AND e.bill=h.bill AND e.until IS NULL "+
     "WHERE h.book=? AND h.at>=? AND h.at<? AND (h.until IS NULL OR h.until>=?) AND h.seq<? ORDER BY h.seq DESC LIMIT 51");
   const read=(a,r)=>unpack(a,["handoff",r.bill,r.kind,r.at],r.content);
+  function indexReceipts(){
+    db.exec("CREATE TABLE IF NOT EXISTS zalo_retail_receipts(tag TEXT PRIMARY KEY,"+
+      "book TEXT NOT NULL REFERENCES zalo_ledgers(book) ON DELETE CASCADE)");
+    const prior=db.prepare("SELECT h.*,l.owner,l.slot FROM zalo_handoff_log h JOIN zalo_ledgers l ON l.book=h.book "+
+      "WHERE h.kind='transfer' AND h.until IS NULL").iterate();
+    for(const row of prior)remember(row,read(row,row));
+  }
+  if(!db.prepare("PRAGMA table_info(zalo_retail_receipts)").all().length){
+    if(ledger.tx)ledger.tx(indexReceipts);
+    else indexReceipts();
+  }
+  const known=db.prepare("SELECT 1 FROM zalo_retail_receipts WHERE tag=?");
+  const hasReceipt=(...fields)=>!!known.get(receiptKey(...fields));
+  function remember(a,value){
+    if(value?.remote && value.destination?.store)
+      db.prepare("INSERT OR IGNORE INTO zalo_retail_receipts(tag,book) VALUES(?,?)")
+        .run(receiptKey(a.owner,value.provider,value.destination.store,value.remote),a.book);
+  }
   function append(a,id,kind,value,at,seq=null){
     insert.run(seq,a.book,id,kind,at,pack(a,["handoff",id,kind,at],value));
+    if(kind==="transfer")remember(a,value);
   }
   const legacyColumns=db.prepare("PRAGMA table_info(zalo_handoffs)");
   function migrate(){
@@ -58,5 +77,5 @@ export function handoffLedger(ledger,pack,unpack){
       ...(row.until!==null?{historical:true}:{}),...(row.closed!==null?{closed:true}:{})}));
   }
   const version=db.prepare("SELECT max(seq) AS stamp FROM zalo_handoff_log WHERE book=?");
-  return {get,save,rows,stamp:book=>version.get(book).stamp};
+  return {get,save,rows,hasReceipt,stamp:book=>version.get(book).stamp};
 }

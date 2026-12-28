@@ -25,6 +25,16 @@ it("keeps owner reports local and ignores questions, negations and external dest
     const answer=await f.call("/send",cookie,{id:crypto.randomUUID(),thread:crypto.randomUUID(),account:"alice",prompt,save:true});
     expect(await answer.text()).toContain("https://mobile.example.test/mobile#"+route);
   }
+  for(const [prompt,question] of [
+    ["Ken, xuất sổ Zalo tháng 12/2025 ra XLM","Mình hiểu “XLM” là “XML”"],
+    ["Export Zalo receivables this month as XLM","I read “XLM” as “XML”"],
+  ]){
+    const response=await f.call("/send",cookie,{id:crypto.randomUUID(),thread:crypto.randomUUID(),account:"alice",prompt,save:true});
+    const text=await response.text();
+    expect(text).toContain(question);
+    expect(text).toContain(prompt.replace("XLM","XML"));
+    expect(text).not.toContain("#zalo");
+  }
   expect(f.generations).toHaveLength(0);
 },30000);
 function workbook(change=()=>{}) {

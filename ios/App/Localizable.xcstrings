@@ -7842,8 +7842,8 @@
         "th": {"stringUnit": {"state": "translated", "value": "เชื่อมต่อแล้ว"}},
         "fa": {"stringUnit": {"state": "translated", "value": "متصل"}}
       }},
-    "Connect apps": {"localizations": {
-        "en": {"stringUnit": {"state": "translated", "value": "Connect apps"}},
+    "Connect Apps": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Connect Apps"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conectar aplicativos"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Kết nối ứng dụng"}},
         "de": {"stringUnit": {"state": "translated", "value": "Apps verbinden"}},

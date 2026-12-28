@@ -260,7 +260,7 @@ private fun ScopedConnectDirectory(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.row), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) HeaderBackButton(onBack)
-            Text(stringResource(R.string.mobile_connect_title), fontSize = CompanionType.title,
+            Text(stringResource(R.string.ui_connected_apps), fontSize = CompanionType.title,
                 fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
             IconButton(
                 onClick = {
@@ -271,7 +271,7 @@ private fun ScopedConnectDirectory(
                 },
                 modifier = Modifier.testTag("catalog-add"),
             ) {
-                Icon(Icons.Filled.Add, stringResource(R.string.mobile_connect_title))
+                Icon(Icons.Filled.Add, stringResource(R.string.ui_connected_apps))
             }
             if (!mobile) IconButton(onClick = ::reload, enabled = canReload) {
                 Icon(Icons.Filled.Refresh, stringResource(R.string.ui_refresh))
@@ -664,8 +664,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(services: Li
                 Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (id == "zalo") Image(painterResource(R.drawable.shop_zalo), null, modifier = Modifier.size(28.dp))
-                else Text(label.take(1), color = secondaryTint, fontWeight = FontWeight.SemiBold)
+                val mark = when (id) {
+                    "printer" -> R.drawable.shop_printer
+                    "pos" -> R.drawable.shop_pos
+                    "kiotviet" -> R.drawable.shop_kiotviet
+                    "sapo" -> R.drawable.shop_sapo
+                    else -> R.drawable.shop_zalo
+                }
+                Image(painterResource(mark), null, modifier = Modifier.size(28.dp))
             }
             Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Box(Modifier.size(MIN_TOUCH_TARGET), contentAlignment = Alignment.Center) {

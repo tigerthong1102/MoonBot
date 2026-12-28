@@ -5,6 +5,7 @@ import {
   BOOT_PROBE_FAST_INTERVAL_MS,
   BOOT_PROBE_FAST_WINDOW_MS,
   BOOT_PROBE_INTERVAL_MS,
+  SERVER_BOOT_TIMEOUT_MS,
   bootFailureMessage,
   listeningSignal,
   pollServerIdentity,
@@ -215,6 +216,25 @@ test("a server that binds shortly after fork is noticed within one fast poll", a
     outcome.latencyMs - listensAt <= BOOT_PROBE_FAST_INTERVAL_MS + 1,
     `noticed ${outcome.latencyMs - listensAt} ms after the server listened`,
   );
+});
+
+test("a cold child can answer after 30 seconds without announcing a listening socket", async () => {
+  const clock = fakeClock();
+  const readyAt = 32_000;
+  const respond = okFetch();
+  const outcome = await pollServerIdentity({
+    port: 8799,
+    pid: () => 4242,
+    bootTimeoutMs: SERVER_BOOT_TIMEOUT_MS,
+    now: clock.now,
+    sleep: clock.sleep,
+    fetchImpl: async () => {
+      if (clock.t < readyAt) throw new Error("ECONNREFUSED");
+      return respond();
+    },
+  });
+  assert.equal(outcome.outcome, "ready");
+  assert.ok(outcome.latencyMs >= readyAt && outcome.latencyMs <= readyAt + BOOT_PROBE_INTERVAL_MS);
 });
 
 test("polls fast during the usual boot window, then falls back to the slow interval", async () => {

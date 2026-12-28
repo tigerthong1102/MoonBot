@@ -191,6 +191,17 @@ class PhoneTwinChatTest {
             assertEquals(listOf("Monthly prices:\nCurrency: USD\nPlan 750\n$759"),hits("Plan 750 monthly in USD?"))
             assertTrue(hits("Plan 750 yearly in USD?").isEmpty())
             assertTrue(hits("Plan 75 monthly in USD?").isEmpty())
+            val scoped="Monthly prices:\nFor Acme only\nPlan K $19\nPlan L $29"
+            val mixed="Plan M 99 EUR monthly / 799 USD annually"
+            val reports="Plan D $120 annually includes monthly reports."
+            for (text in listOf(scoped,mixed,reports,"Plan D costs $19 monthly.","Plan A includes support","Plan B includes support")) save("Terms",text)
+            assertEquals(listOf(scoped),hits("Plan L monthly for Acme?"))
+            assertTrue(hits("Plan L monthly for Beta?").isEmpty())
+            assertEquals(listOf(mixed),hits("Plan M monthly in EUR?"))
+            assertEquals(listOf(mixed),hits("Plan M yearly in USD?"))
+            assertTrue(hits("Plan M monthly in USD?").isEmpty())
+            assertEquals(listOf(reports),hits("Does Plan D include monthly reports?"))
+            assertEquals(listOf("Plan A includes support"),hits("Does plan a include support?"))
             val quote="Plan A for Smith and Sons $10 monthly"
             save("Quote",quote)
             assertTrue(hits("Plan A monthly for Smith and Daughters?").isEmpty())
@@ -666,8 +677,10 @@ class PhoneTwinChatTest {
             chat.approve(chat.send("Q: $question\nA: 19 USD"), true)
             chat.importLessons("prior", listOf(other to "29 USD"))
             chat.memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "old", "skill", "Old price"))
+            chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Thai","document","ขนมปลา 50"))
         }
         android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            db.execSQL("UPDATE device_terms SET terms='ขนมปลา'")
             db.execSQL("UPDATE chat SET lesson_key='ما السعر'")
             db.execSQL("UPDATE import_lessons SET lesson_key=question")
             db.version = 0
@@ -676,10 +689,12 @@ class PhoneTwinChatTest {
             PhoneTwinChat(path).use { chat ->
                 assertEquals("19 USD", chat.approvedAnswer(question))
                 assertEquals("29 USD", chat.approvedAnswer("ما التكلفة"))
+                assertEquals("ขนมปลา 50",chat.memory.recall("twin","ราคาขนมปลาเท่าไร?").first().text)
                 assertTrue(chat.memory.recall("twin", question, true).isEmpty())
                 assertTrue(chat.memory.recall("twin", other, true).isEmpty())
             }
             if (attempt == 0) android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+                assertEquals(2,db.version)
                 for (table in listOf("chat", "import_lessons")) {
                     db.execSQL("CREATE TRIGGER watch_$table BEFORE UPDATE OF lesson_key ON $table BEGIN SELECT RAISE(ABORT,'repeated reindex'); END")
                 }

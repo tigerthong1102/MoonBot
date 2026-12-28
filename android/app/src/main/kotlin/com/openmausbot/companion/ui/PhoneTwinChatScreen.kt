@@ -166,6 +166,9 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
         } catch (_: PhoneTwinSensitiveContent) { sensitive = true; false }
         catch (_: Exception) { failed = true; false }
     }
+    if (access()) chat?.let { store ->
+        DeviceMemoryExport(store, memoryPicker.first) { canReceiveDocument() && access() && chat === store }
+    }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             HeaderBackButton(onBack)

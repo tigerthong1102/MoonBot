@@ -14,7 +14,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
         private val monthlyRate = Regex("""(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:de\s+)?(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))""")
         private val annualRate = Regex("""(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))""")
-        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
+        private val article = Regex("""(?<!\b(?:[Dd]oes|[Ii]s|[Ww]ill|[Hh]as|[Cc]an|[Ww]ould|[Dd]id|[Ss]hould|[Cc]ould|[Aa]bout|[Uu]nder|[Uu]sing|[Oo]n)\s)\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|includes?|covers?|supports?|allows?|offers?|provides?|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -33,6 +33,27 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
           DELETE FROM device_text WHERE docid IN (SELECT id FROM device_parts WHERE source=OLD.id);
           DELETE FROM device_parts WHERE source=OLD.id;
         END""")
+        if (db.version==1) indexDeviceTerms()
+    }
+
+    private fun indexDeviceTerms() {
+        db.beginTransaction()
+        try {
+            if (db.version==1) {
+                val query="SELECT docid,body FROM device_text WHERE body GLOB '*[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]*'"
+                db.rawQuery(query,null).use { rows ->
+                    db.compileStatement("INSERT OR REPLACE INTO device_terms(docid,terms) VALUES(?,?)").use { update ->
+                        while (rows.moveToNext()) {
+                            update.bindLong(1,rows.getLong(0))
+                            update.bindString(2,lookupTerms(rows.getString(1)).joinToString(" "))
+                            update.executeInsert()
+                        }
+                    }
+                }
+                db.version=2
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 
     fun usage(): Long = db.compileStatement("SELECT coalesce(sum(size),0) FROM device_sources").use { it.simpleQueryForLong() }
@@ -161,7 +182,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     }
     private val chargeParts=Regex("""[;!?。！？；\r\n]+|(?:,|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}])))(?=\s)|\s+(?:includes?|including|plus|with|and|comes with|bao gồm|kèm|và)\s+""")
     private val billed=Regex("""(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क""")
-    private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
+    private val featureSchedule=Regex("""\b(?:monthly|annual|yearly)\s+(?:(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)""")
     private fun barePeriod(text:String): Boolean = period(text)?.rest?.none { it.isLetterOrDigit() } == true
 
     private fun period(text: String, desired:Period?=null, priced:Boolean?=null): Rate? {
@@ -180,6 +201,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
                 }.joinToString(" ")
             }
         }
+        if (desired==null) value=value.replace(featureSchedule," ")
         val monthly=value.replace(monthlyRate," ")
         val annual=value.replace(annualRate," ")
         if (desired!=null && monthly!=value && annual!=value) return Rate(desired,monthly.replace(annualRate," "))
@@ -325,14 +347,28 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val rates=mutableMapOf<Int,String>()
         var heading:String?=null
         var rate:String?=null
-        for (clause in offerClauses(text)) {
+        var prefix=""
+        var beforeRows=false
+        val offers=text.replace(Regex("""\s+/\s+(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])""",RegexOption.IGNORE_CASE),"; ")
+        for (clause in offerClauses(offers)) {
             val title=rateHeading.find(clause)
-            if (title!=null) rate=title.groupValues[1]
-            val part=if (title==null) clause else clause.substring(title.range.last+1)
+            if (title!=null) {
+                rate=title.groupValues[1]
+                prefix=""
+                beforeRows=true
+            }
+            var part=if (title==null) clause else clause.substring(title.range.last+1)
             if (part.isBlank()) continue
             val code=currencyLine.matchEntire(part)?.groupValues?.get(1)?.takeIf { runCatching { java.util.Currency.getInstance(it.uppercase()) }.isSuccess }
-            if (code!=null && (part.trimEnd().endsWith(":") || parts.none { priceEvidence(it) || queryTerms(it).any { term -> ' ' in term } })) {
+            if (code!=null && (beforeRows || part.trimEnd().endsWith(":") || parts.none { priceEvidence(it) || queryTerms(it).any { term -> ' ' in term } })) {
                 heading=code
+                continue
+            }
+            if (rate!=null && queryTerms(part).any { ' ' in it }) {
+                beforeRows=false
+                part=prefix+part
+            } else if (beforeRows && !priceEvidence(part) && (seatLimits(part)!=null || seatCounts(part).isNotEmpty() || year.containsMatchIn(part) || customer.containsMatchIn(part))) {
+                prefix+=part+", "
                 continue
             }
             val quote=parts.lastOrNull()
@@ -382,6 +418,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
     private val sharedPredicate=Regex("""^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)""")
     private fun offerSupports(text:String, unit:Period?, plans:Set<String>, requested:Map<String,Set<String>>, currency:List<String>, query:String): Boolean {
+        if (featureSchedule.findAll(query.lowercase()).any { !text.contains(it.value,ignoreCase=true) }) return false
         val clients=mutableMapOf<String,String>()
         var target:String?=null
         var introductory:String?=null

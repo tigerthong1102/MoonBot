@@ -87,6 +87,28 @@ extension PhoneTwinChat {
         """
     ]
 
+    func indexDeviceTerms() throws {
+        guard sqlite3_exec(db,"BEGIN IMMEDIATE",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+        do {
+            if try statement("SELECT 1 FROM pragma_user_version WHERE user_version=1", { try step($0) }) {
+                let query = "SELECT docid,body FROM device_text WHERE body GLOB '*[\u{0e00}-\u{0eff}\u{1000}-\u{109f}\u{1780}-\u{17ff}]*'"
+                try statement(query) { rows in
+                    try statement("INSERT OR REPLACE INTO device_terms(docid,terms) VALUES(?,?)") { update in
+                        while try step(rows) {
+                            try Task.checkCancellation()
+                            sqlite3_bind_int64(update,1,sqlite3_column_int64(rows,0))
+                            try bind(Self.lookupTerms(text(rows,1) ?? "").joined(separator:" "),to:update,at:2)
+                            _ = try step(update)
+                            sqlite3_reset(update)
+                        }
+                    }
+                }
+                guard sqlite3_exec(db,"PRAGMA user_version=2",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+            }
+            guard sqlite3_exec(db,"COMMIT",nil,nil,nil) == SQLITE_OK else { throw DeviceMemoryError.storage }
+        } catch { sqlite3_exec(db,"ROLLBACK",nil,nil,nil); throw error }
+    }
+
     public func deviceUsage() throws -> Int {
         try statement("SELECT coalesce(sum(size),0) FROM device_sources") {
             guard try step($0) else { throw DeviceMemoryError.storage }
@@ -250,7 +272,7 @@ extension PhoneTwinChat {
         }
     }
     private static let billed = try? NSRegularExpression(pattern:#"(?<![\p{L}\p{M}])(?:charged|billed|payable|invoiced|billing|payments?|rates?|fees?|prices?|pricing|costs?|subscriptions?|giá|thanh toán|tính phí|thu phí|factur(?:é(?:e?s?)?|ad[oa]s?|ation|at[ăa]?|are)|faturad[oa]s?|cobrad[oa]s?|abgerechnet|abrechnung|berechnet|fatturat[oaie]|fatturazione|gefactureerd|geïncasseerd|fakturer(?:as|es|ing|t)|laskutetaan|rozliczan[ey]|оплата|оплачивается|взимается|сплачується|účtován[ao]?|faturalandırılır|ditagih|dikenakan bayaran|babayaran)(?![\p{L}\p{M}])|請求|收费|收費|计费|計費|청구|เรียกเก็บเงิน|शुल्क"#)
-    private static let featureSchedule = try? NSRegularExpression(pattern:#"\b(?:monthly|annual|yearly)\s+(?=(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)"#)
+    private static let featureSchedule = try? NSRegularExpression(pattern:#"\b(?:monthly|annual|yearly)\s+(?:(?:usage\s+)?(?:reports?|updates?|newsletters?|meetings?|summaries|summary|reviews?|emails?|backups?|webinars?)\b)|(?:báo cáo|cập nhật|bản tin|sao lưu)\s+(?:mỗi|hàng|hằng)\s+(?:tháng|năm)"#)
     private static func barePeriod(_ text:String) -> Bool {
         guard let rate = period(text) else { return false }
         return rate.rest.rangeOfCharacter(from:.alphanumerics) == nil
@@ -278,6 +300,9 @@ extension PhoneTwinChat {
                     return annualRate.stringByReplacingMatches(in:rest,range:NSRange(rest.startIndex...,in:rest),withTemplate:" ")
                 }.joined(separator:" ")
             }
+        }
+        if desired == nil {
+            value = featureSchedule?.stringByReplacingMatches(in:value,range:NSRange(value.startIndex...,in:value),withTemplate:" ") ?? value
         }
         let range = NSRange(value.startIndex...,in:value)
         let monthly = monthlyRate.stringByReplacingMatches(in:value,range:range,withTemplate:" ")
@@ -454,17 +479,28 @@ extension PhoneTwinChat {
         var parts = [String](), defaults = [Int:String]()
         var rates = [Int:String]()
         var heading:String?, rate:String?
-        for clause in offerClauses(text) {
+        var prefix = "", beforeRows = false
+        let offers = text.replacingOccurrences(of:#"\s+/\s+(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])"#,with:"; ",options:[.regularExpression,.caseInsensitive])
+        for clause in offerClauses(offers) {
             var part = clause
             if let title = field(rateHeading,clause), let colon = clause.firstIndex(of:":") {
                 rate = title
+                prefix = ""
+                beforeRows = true
                 part = String(clause[clause.index(after:colon)...])
             }
             let clean = part.trimmingCharacters(in:.whitespacesAndNewlines)
             if clean.isEmpty { continue }
             let code = field(currencyLine,part).flatMap { Locale.commonISOCurrencyCodes.contains($0.uppercased()) ? $0 : nil }
-            if let code, clean.hasSuffix(":") || !parts.contains(where:{ priceEvidence($0) || queryTerms($0).contains(where:{ $0.contains(" ") }) }) {
+            if let code, beforeRows || clean.hasSuffix(":") || !parts.contains(where:{ priceEvidence($0) || queryTerms($0).contains(where:{ $0.contains(" ") }) }) {
                 heading = code
+                continue
+            }
+            if rate != nil && queryTerms(part).contains(where:{ $0.contains(" ") }) {
+                beforeRows = false
+                part = prefix + part
+            } else if beforeRows && !priceEvidence(part) && (seatLimits(part) != nil || !seatCounts(part).isEmpty || !calendarYears(part).isEmpty || field(customer,part) != nil) {
+                prefix += part + ", "
                 continue
             }
             if let quote = parts.last, code != nil || billed?.firstMatch(in:part,range:NSRange(part.startIndex...,in:part)) != nil || barePeriod(part),
@@ -522,6 +558,10 @@ extension PhoneTwinChat {
         return Set(matches.map { (text as NSString).substring(with:$0.range) })
     }
     private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
+        let lower = query.lowercased()
+        for feature in featureSchedule?.matches(in:lower,range:NSRange(lower.startIndex...,in:lower)) ?? [] {
+            if !text.lowercased().contains((lower as NSString).substring(with:feature.range)) { return false }
+        }
         var clients = [String:String]()
         var target:String?, offered:String?, introductory:String?
         var byPlan = [String:[String]]()
@@ -651,7 +691,7 @@ extension PhoneTwinChat {
         }
         if knownLesson { return [] }
         let input = String(question.prefix(2048))
-        let search = input.replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = input.replacingOccurrences(of:#"(?<!\b(?:[Dd]oes|[Ii]s|[Ww]ill|[Hh]as|[Cc]an|[Ww]ould|[Dd]id|[Ss]hould|[Cc]ould|[Aa]bout|[Uu]nder|[Uu]sing|[Oo]n)\s)\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|includes?|covers?|supports?|allows?|offers?|provides?|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let raw = Self.queryTerms(search)
         let period = Self.period(search)
         let labels = raw.prefix(12).filter { $0.contains(" ") }

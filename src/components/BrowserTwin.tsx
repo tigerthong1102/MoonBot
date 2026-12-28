@@ -36,6 +36,7 @@ export function BrowserTwin() {
   const [busy,setBusy] = useState(false);
   const [reload,refresh] = useState(0);
   const [editing,edit] = useState(false);
+  const staleProfile = useRef(false);
   const [lesson,select] = useState<Lesson>();
   const [lessonEdited,markLessonDirty] = useState(false);
   const [collision,setCollision] = useState<{view:View; latest:Lesson}>();
@@ -139,6 +140,11 @@ export function BrowserTwin() {
     } catch { setError(t("settings.aiTwin.loadError")); }
     finally { setBusy(false); }
   }
+  function reloadTwin() {
+    staleProfile.current=false;
+    setView(undefined); remove(false); edit(false); select(undefined);
+    ask(""); show(""); find(false); setError(""); refresh(n=>n+1);
+  }
   async function submit(action:string,fields:Record<string,unknown>={}) {
     if(!view||busy||sourceEditing||collision)return;
     setBusy(true);
@@ -167,6 +173,7 @@ export function BrowserTwin() {
           }
         }) : send());
         setView(next);
+        staleProfile.current=false;
         edit(false);
         select(undefined);
         markLessonDirty(false);
@@ -177,6 +184,7 @@ export function BrowserTwin() {
     } catch(e) {
       if(action==="delete") recheckCleanup(n=>n+1);
       const reason=e instanceof ApiError?e.body?.error:null;
+      if (action==="profile" && reason==="twin_changed") staleProfile.current=true;
       if (reason==="twin_changed" && (action==="lesson" || action==="profile") && twin?.id) {
         const fresh=await api<View>(path,{cache:"no-store"}).catch(()=>undefined);
         const same=fresh?.twin && fresh.twin.id===twin.id;
@@ -186,7 +194,10 @@ export function BrowserTwin() {
           : !lesson || (prior?.question===lesson.question && prior.answer===lesson.answer);
         if (fresh && same && !fresh.twin?.paused) {
           remove(false);
-          if (unchanged) setView(fresh);
+          if (unchanged) {
+            staleProfile.current=false;
+            setView(fresh);
+          }
           else if (action==="lesson" && prior) {
             setCollision({view:fresh,latest:prior});
             return;
@@ -230,7 +241,10 @@ export function BrowserTwin() {
           <textarea name="style" className={area} dir="auto" maxLength={AI_TWIN_STYLE_MAX} defaultValue={twin?.style}/>
         </label>
         {!sourceEditing && <div className={row}><button className={primary}>{t(twin?"common.save":"settings.aiTwin.create")}</button>
-          <button type="button" className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>}
+          <button type="button" className={secondary} onClick={()=>{
+            if (staleProfile.current) reloadTwin();
+            else { edit(false); setError(""); }
+          }}>{t("common.cancel")}</button></div>}
         <LocalMemory {...memoryProps} expanded/>
       </form> : !twin ? <button className={primary+" justify-self-start"} disabled={sourceEditing || lessonDirty} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
       <>
@@ -323,7 +337,7 @@ export function BrowserTwin() {
       {view && !twin && !editing && <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
-        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={()=>{setView(undefined);remove(false);edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>
+        <button disabled={editing || sourceEditing || lessonDirty} className={secondary} onClick={reloadTwin}>{t("planUsage.refresh")}</button>
       </div>}
     </fieldset>
   </SettingsGroup>;

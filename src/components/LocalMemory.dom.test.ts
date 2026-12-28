@@ -134,6 +134,36 @@ it("offers a private draft for editing without saving or calling the provider ag
   } finally { await act(async()=>root.unmount());host.remove(); }
 });
 
+it("reopens the current profile after cancelling a conflicting edit",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  const latest={...webProfile,version:"v2",twin:{...webProfile.twin,name:"New name",style:"New style"}};
+  vi.mocked(api).mockResolvedValueOnce(webProfile)
+    .mockRejectedValueOnce(new ApiError("twin_changed",409,{error:"twin_changed"}))
+    .mockResolvedValueOnce(latest).mockResolvedValueOnce(latest)
+    .mockResolvedValueOnce({...latest,version:"v3"});
+  try {
+    await act(async()=>root.render(createElement(BrowserTwin)));
+    const edit=async()=>{await act(async()=>button(host,t("settings.aiTwin.edit")).click());};
+    const style=()=>host.querySelector<HTMLTextAreaElement>("textarea[name=style]")!;
+    const save=async()=>{await act(async()=>{style().form!.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));});};
+    await edit();
+    style().value="Unsaved draft";
+    await save();
+    expect(style().value).toBe("Unsaved draft");
+    expect(host.textContent).toContain(t("settings.aiTwin.conflict"));
+    await act(async()=>button(host,t("common.cancel")).click());
+    expect(host.textContent).toContain("New name");
+    await edit();
+    expect(style().value).toBe("New style");
+    style().value="Agreed style";
+    await save();
+    const writes=vi.mocked(api).mock.calls.filter(([,options])=>options?.body);
+    expect(writes).toHaveLength(2);
+    expect(JSON.parse(String(writes[1][1]?.body))).toMatchObject({version:"v2",name:"New name",style:"Agreed style"});
+  } finally { await act(async()=>root.unmount());host.remove(); }
+});
+
 it("keeps edited style on an unrelated lesson conflict and waits for the owner to resubmit",async()=>{
   const host=document.body.appendChild(document.createElement("div"));
   const root=createRoot(host);

@@ -226,6 +226,24 @@ test("a conjunction inside a customer name does not start another quote",()=>{
   assert.ok(!matches("Plan A for Smith and Sons $10 monthly and Plan B for Smith and Daughters $19 monthly","Plan A monthly for Smith and Daughters?"));
 });
 
+test("short sheet terms and individual currency options stay attached to their prices",()=>{
+  const match=(text,q)=>offerSupports(text,memoryRate(q)?.unit,memoryQueryTerms(q).filter(w=>w.includes(" ")),new Map(),requestedCurrencies(q),q);
+  const sheet="Monthly prices:\nFor Acme only\nPlan A $19\nPlan B $29";
+  assert.ok(!match(sheet,"What is Plan B monthly for Beta?"));
+  assert.ok(match(sheet,"What is Plan B monthly for Acme?"));
+  const mixed="Plan A 99 EUR monthly / 799 USD annually";
+  assert.ok(!match(mixed,"Plan A monthly in USD?"));
+  assert.ok(!match(mixed,"Plan A yearly in EUR?"));
+  assert.ok(match(mixed,"Plan A monthly in EUR?"));
+  assert.ok(match(mixed,"Plan A yearly in USD?"));
+  const question="Does Plan A include monthly reports?";
+  assert.equal(memoryRate(question),undefined);
+  assert.ok(match("Plan A $120 annually includes monthly reports.",question));
+  assert.ok(!match("Plan A costs $19 monthly.",question));
+  assert.equal(memoryQueryTerms("Does plan a include support?")[0],"plan a");
+  assert.ok(!memoryQueryTerms("Can you plan a meeting?").includes("plan a"));
+});
+
 test("plan comparisons keep each currency, billing period and year with the requested plan",()=>{
   const compare=(query,text,plans=["plan a","plan b"])=>offerSupports(text,memoryRate(query)?.unit,plans,new Map(),requestedCurrencies(query),query);
   const q="Compare Plan A monthly in USD vs Plan B monthly in EUR";

@@ -53,6 +53,7 @@ public final class PhoneTwinChat {
                 guard sqlite3_exec(db, command, nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
             }
             try indexLessonKeys()
+            try indexDeviceTerms()
         } catch {
             sqlite3_close(db)
             db = nil

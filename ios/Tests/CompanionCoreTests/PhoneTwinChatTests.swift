@@ -176,6 +176,19 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan 750 monthly in USD?"),["Monthly prices:\nCurrency: USD\nPlan 750\n$759"])
         XCTAssertTrue(try hits("Plan 750 yearly in USD?").isEmpty)
         XCTAssertTrue(try hits("Plan 75 monthly in USD?").isEmpty)
+        let scoped = "Monthly prices:\nFor Acme only\nPlan K $19\nPlan L $29"
+        let mixed = "Plan M 99 EUR monthly / 799 USD annually"
+        let reports = "Plan D $120 annually includes monthly reports."
+        for text in [scoped,mixed,reports,"Plan D costs $19 monthly.","Plan A includes support","Plan B includes support"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Terms",kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan L monthly for Acme?"),[scoped])
+        XCTAssertTrue(try hits("Plan L monthly for Beta?").isEmpty)
+        XCTAssertEqual(try hits("Plan M monthly in EUR?"),[mixed])
+        XCTAssertEqual(try hits("Plan M yearly in USD?"),[mixed])
+        XCTAssertTrue(try hits("Plan M monthly in USD?").isEmpty)
+        XCTAssertEqual(try hits("Does Plan D include monthly reports?"),[reports])
+        XCTAssertEqual(try hits("Does plan a include support?"),["Plan A includes support"])
         let quote = "Plan A for Smith and Sons $10 monthly"
         try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Quote",kind:"document",text:quote),scope:"twin")
         XCTAssertTrue(try hits("Plan A monthly for Smith and Daughters?").isEmpty)
@@ -709,7 +722,8 @@ final class PhoneTwinChatTests: XCTestCase {
             try chat.approve(chat.send("Q: \(question)\nA: 19 USD"), enabled: true)
             try chat.importLessons(name: "prior", pairs: [(other, "29 USD")])
             try chat.saveDeviceSource(DeviceSource(scope: "twin", name: "old", kind: "skill", text: "Old price"), scope: "twin")
-            for sql in ["UPDATE chat SET lesson_key='ما السعر'", "UPDATE import_lessons SET lesson_key=question", "PRAGMA user_version=0"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Thai",kind:"document",text:"ขนมปลา 50"),scope:"twin")
+            for sql in ["UPDATE device_terms SET terms='ขนมปลา'", "UPDATE chat SET lesson_key='ما السعر'", "UPDATE import_lessons SET lesson_key=question", "PRAGMA user_version=0"] {
                 try chat.statement(sql) { _ = try chat.step($0) }
             }
         }
@@ -717,6 +731,8 @@ final class PhoneTwinChatTests: XCTestCase {
             let chat = try PhoneTwinChat(path: path)
             XCTAssertEqual(try chat.approvedAnswer(question), "19 USD")
             XCTAssertEqual(try chat.approvedAnswer("ما التكلفة"), "29 USD")
+            XCTAssertEqual(try chat.references(for:"ราคาขนมปลาเท่าไร?",scope:"twin").first?.text,"ขนมปลา 50")
+            XCTAssertTrue(try chat.statement("SELECT 1 FROM pragma_user_version WHERE user_version=2") { try chat.step($0) })
             XCTAssertTrue(try chat.references(for: question, scope: "twin", drafting: true).isEmpty)
             XCTAssertTrue(try chat.references(for: other, scope: "twin", drafting: true).isEmpty)
             if attempt == 1 {

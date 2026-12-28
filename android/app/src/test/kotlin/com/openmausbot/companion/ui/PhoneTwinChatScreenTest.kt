@@ -83,6 +83,52 @@ class PhoneTwinChatScreenTest {
         }
     }
 
+    @Test fun memoryExportKeepsItsDestinationAndCanRetryWithoutTheRow() {
+        val ctx = compose.activity
+        val scope = PhoneTwinScope(owner('a'), 1)
+        val output = File.createTempFile("memory-bundle", ".json", ctx.cacheDir)
+        val uri = android.net.Uri.fromFile(output)
+        val visible = androidx.compose.runtime.mutableStateOf(false)
+        var allowed = false
+        PhoneTwinChat(File(ctx.noBackupFilesDir, "export-ui.sqlite")).use { store ->
+            store.memory.add("twin", DeviceSource("twin", "first.txt", "document", "First"))
+            store.memory.add("twin", DeviceSource("twin", "second.txt", "document", "Second"))
+            val items = store.memory.list("twin", 10)
+            val picker = MemoryPicker().apply {
+                expanded = true
+                outgoing = items
+                selected = uri
+            }
+            compose.setContent {
+                DeviceMemoryExport(store, picker) { allowed }
+                if (visible.value) {
+                    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+                        DeviceMemoryPanel(store, Triple(picker, { error("Unexpected import") }, { error("Unexpected picker") }),
+                            false, null, scope, 0, { true }, {})
+                    }
+                }
+            }
+            compose.waitUntil(5000) { picker.exportFailed }
+            assertEquals(uri, picker.selected)
+            assertEquals(items, picker.outgoing)
+            assertEquals(0L, output.length())
+            compose.runOnIdle { allowed = true; visible.value = true }
+            compose.onNodeWithText("Retry").performClick()
+            compose.waitUntil(5000) { picker.selected == null }
+            assertEquals(null, picker.outgoing)
+            assertTrue(!picker.exportFailed)
+            assertEquals(store.memory.exportBundle(items).decodeToString(), output.readText())
+            val single = File.createTempFile("memory-item", ".json", ctx.cacheDir)
+            compose.runOnIdle { visible.value = false }
+            compose.runOnIdle {
+                picker.outgoing = listOf(items.first())
+                picker.selected = android.net.Uri.fromFile(single)
+            }
+            compose.waitUntil(5000) { picker.selected == null }
+            assertEquals(store.memory.export(items.first()).decodeToString(), single.readText())
+        }
+    }
+
     @Test fun exportRequiresApprovalAndDeleteRequiresConfirmation() {
         val ctx = compose.activity
         val file = File(ctx.noBackupFilesDir, "profile-ui.sqlite")
@@ -193,6 +239,7 @@ class PhoneTwinChatScreenTest {
     @Test fun removingATwinDiscardsPendingFilesAndExportDestinations() {
         val picker = MemoryPicker().apply {
             awaiting = true
+            exportFailed = true
             selected = android.net.Uri.parse("content://fixture/twin")
             outgoing = listOf(com.openmausbot.companion.storage.DeviceMemory.Item(1L, "twin", "Old note", "text", 5))
             draftState.value = "Old note"
@@ -203,7 +250,7 @@ class PhoneTwinChatScreenTest {
         assertEquals(null, picker.selected)
         assertEquals(null, picker.outgoing)
         assertEquals("", picker.draftState.value)
-        assertTrue(!picker.awaiting && !picker.skill && !picker.expanded)
+        assertTrue(!picker.awaiting && !picker.skill && !picker.expanded && !picker.exportFailed)
     }
 
     @Test fun accountChangesSwitchStoresWithoutCredentialsAndKeepLegacyUnassigned() {

@@ -42,12 +42,17 @@ internal class MemoryPicker {
     var skill by mutableStateOf(false)
     var selected by mutableStateOf<Uri?>(null)
     var outgoing by mutableStateOf<List<DeviceMemory.Item>?>(null)
+    var exportFailed by mutableStateOf(false)
     var expanded by mutableStateOf(false)
     var awaiting = false
-    fun clear() {
-        awaiting = false
+    fun finishExport() {
         selected = null
         outgoing = null
+        exportFailed = false
+    }
+    fun clear() {
+        awaiting = false
+        finishExport()
         draftState.value = ""
         skill = false
         expanded = false
@@ -111,6 +116,30 @@ private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill
 }
 
 @Composable
+internal fun DeviceMemoryExport(store: PhoneTwinChat, state: MemoryPicker, access: () -> Boolean) {
+    val items = state.outgoing ?: return
+    val uri = state.selected ?: return
+    if (state.exportFailed) return
+    val resolver = LocalContext.current.contentResolver
+    LaunchedEffect(store, uri, items) {
+        try {
+            check(access())
+            val bytes = withContext(Dispatchers.IO) {
+                if (items.size == 1) store.memory.export(items.single()) else store.memory.exportBundle(items)
+            }
+            check(access() && state.outgoing === items && state.selected == uri)
+            withContext(Dispatchers.IO) {
+                requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }
+            if (state.outgoing === items && state.selected == uri) state.finishExport()
+        } catch (failure: Exception) {
+            if (state.outgoing === items && state.selected == uri) state.exportFailed = true
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+        }
+    }
+}
+
+@Composable
 internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker, () -> Unit, (List<DeviceMemory.Item>) -> Unit>,
                               paused: Boolean, session: com.openmausbot.companion.core.Session?,
                               owner: com.openmausbot.companion.core.PhoneTwinScope, revision: Int,
@@ -145,21 +174,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
     LaunchedEffect(store,state.selected) {
         if (!access()) return@LaunchedEffect
         val uri=state.selected ?: return@LaunchedEffect
-        val destination=state.outgoing
-        if (destination!=null) {
-            state.outgoing=null
-            try {
-                val bytes=withContext(Dispatchers.IO) {
-                    if (destination.size==1) store.memory.export(destination.single()) else store.memory.exportBundle(destination)
-                }
-                if (access()) withContext(Dispatchers.IO) {
-                    requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { it.write(bytes) }
-                }
-            } catch (cancel:kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_:Exception) { error=R.string.device_memory_error }
-            finally { if (state.selected==uri) state.selected=null }
-            return@LaunchedEffect
-        }
+        if (state.outgoing != null) return@LaunchedEffect
         val target=state.target
         val skill=state.skill
         try {
@@ -201,7 +216,13 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         if (state.target!="twin") Text(stringResource(R.string.device_memory_sharing),style=MaterialTheme.typography.bodySmall)
         Text(android.text.format.Formatter.formatFileSize(context,usage)+" / 2 GB")
         if (error!=0) Text(stringResource(error))
-        if (state.selected!=null) LinearProgressIndicator()
+        if (state.exportFailed) {
+            Text(stringResource(R.string.device_memory_error))
+            Row {
+                TextButton(onClick={ if (access()) state.exportFailed=false }) { Text(stringResource(R.string.phone_twin_retry)) }
+                TextButton(onClick={ state.finishExport() }) { Text(stringResource(R.string.twin_profile_cancel)) }
+            }
+        } else if (state.selected!=null) LinearProgressIndicator()
         if (state.selected==null && !(paused && state.target=="twin")) {
             Row(Modifier.heightIn(min=48.dp).toggleable(value=state.skill,role=Role.Checkbox,onValueChange={ state.skill=it }),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {

@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/state/api";
+import { t } from "@/lib/i18n";
 import { AiTwinSettings } from "./AiTwinSettings";
 
 vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() }));
@@ -16,12 +17,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount() {
+async function mount(localWorkspace = true) {
   const target = document.createElement("div");
   document.body.append(target);
   const root = createRoot(target);
   renders.push(root);
-  await act(async () => root.render(createElement(AiTwinSettings)));
+  await act(async () => root.render(createElement(AiTwinSettings, { localWorkspace })));
   return target;
 }
 
@@ -40,6 +41,13 @@ function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
 it("is absent when the desktop does not enable the feature", async () => {
   apiMock.mockRejectedValueOnce(new ApiError("not_found", 404));
   expect((await mount()).textContent).toBe("");
+});
+
+it.each([true, false])("limits the installation notice to a local workspace (local=%s)", async local => {
+  apiMock.mockResolvedValueOnce({ twin: null, creationEpoch: "initial" });
+  const profile = await mount(local);
+  expect(profile.textContent).toContain(t("settings.aiTwin.title"));
+  expect(profile.textContent?.includes(t("localMemory.workspace"))).toBe(local);
 });
 
 it("explains why a lesson containing a recognized credential was not saved", async () => {
@@ -671,6 +679,37 @@ it("shows the limits of future desktop conversations when the host can verify th
   expect(profile.textContent).toContain("Each pass checks up to 4,000 messages. You can continue a paused scan.");
 });
 
+it("keeps successful phone access after the owner closes the subsequent history review", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view={ twin, canEnablePhone:true, creationEpoch:"initial", lessons:[], controls:{sourceIds:[],delegations:[],phone:false} };
+  apiMock.mockResolvedValueOnce(view).mockResolvedValueOnce({conversations:[],rooms:[],examples:[]});
+  const profile=await mount();
+  await act(async()=>button(profile,"Sources and access").click());
+  apiMock.mockResolvedValueOnce({...view,twin:{...twin,revision:2},controls:{...view.controls,phone:true}})
+    .mockRejectedValueOnce(new ApiError("twin_review_declined",409,{error:"twin_review_declined"}));
+  await act(async()=>button(profile,"Allow phone access").click());
+  expect(profile.textContent).toContain("Revoke phone access");
+  expect(profile.textContent).toContain("Cancelled");
+  expect(profile.textContent).not.toContain("Couldn’t save");
+  apiMock.mockResolvedValueOnce({conversations:[],rooms:[],examples:[]});
+  await act(async()=>button(profile,"Try again").click());
+  expect(profile.textContent).not.toContain("Cancelled");
+});
+
+it("does not claim to retain a draft when the first lookup is declined",async()=>{
+  const twin = { id:"fixture",name:"Twin",style:"",revision:1,paused:false,createdAt:1,updatedAt:1 };
+  apiMock.mockResolvedValueOnce({twin,creationEpoch:"initial",lessons:[],controls:{sourceIds:[],delegations:[],phone:false}});
+  const profile=await mount();
+  await act(async()=>button(profile,"Try a reply").click());
+  const input=profile.querySelector("textarea")!;
+  await act(async()=>fill(input,"When do packages ship?"));
+  apiMock.mockRejectedValueOnce(new ApiError("twin_review_declined",409,{error:"twin_review_declined"}));
+  await act(async()=>button(profile,"Look up a lesson").click());
+  expect(input.value).toBe("When do packages ship?");
+  expect(profile.textContent).toContain("Cancelled");
+  expect(profile.textContent).not.toContain("Your draft is still here");
+});
+
 it("continues a partial scan when the owner requests the next batch", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
@@ -859,4 +898,45 @@ it("keeps a saving editor mounted when the native review returns focus to the sa
   expect(profile.querySelector("input")).toBe(name);
   await act(async () => finish({ ...view, twin: { ...twin, name: "New name", revision: 2 } }));
   expect(profile.textContent).toContain("New name");
+});
+
+it("restores a manual lesson after refocus only on the same profile revision", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, lessons: [], creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false } };
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => button(profile,"Private lessons").click());
+  await act(async () => button(profile,"Teach a lesson").click());
+  await act(async () => {
+    fill(profile.querySelector("input")!, "What time?");
+    fill(profile.querySelector("textarea")!, "Still typing");
+  });
+  apiMock.mockResolvedValueOnce(view);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("textarea")?.value).toBe("Still typing");
+  apiMock.mockResolvedValueOnce({...view,twin:{...twin,revision:2}});
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("textarea")?.value).not.toBe("Still typing");
+});
+
+it("drops unsaved profile content and a pending deletion when the account changes in the same workspace", async () => {
+  const listeners = new Set<()=>void>();
+  vi.stubGlobal("ogb",{personalAccount:{onChange:(listener:()=>void)=>{
+    listeners.add(listener);
+    return ()=>{listeners.delete(listener);};
+  }}});
+  const twin = { id:"fixture",name:"Original AI",style:"Existing",revision:1,paused:false,createdAt:1,updatedAt:1 };
+  apiMock.mockResolvedValue({twin,creationEpoch:"initial"});
+  const profile = await mount();
+  await act(async () => button(profile,"Edit profile").click());
+  await act(async () => fill(profile.querySelector("textarea")!,"Private draft"));
+  const change=async()=>act(async()=>{ for (const f of listeners) f(); });
+  await change();
+  expect(profile.querySelector("textarea")?.value).not.toBe("Private draft");
+  await act(async () => button(profile,"Delete AI Twin").click());
+  expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+  await change();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(profile.textContent).toContain("Original AI");
+  expect(apiMock.mock.calls.every(call=>!call[1]?.method)).toBe(true);
 });

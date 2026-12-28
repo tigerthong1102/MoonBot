@@ -4,7 +4,7 @@ import type { Bot } from "./store";
 import { forDirectSend } from "./direct-memory";
 
 const memory = vi.hoisted(() => ({
-  privateTurnOwner:vi.fn(), memoryOwner:vi.fn(), currentReferences:vi.fn(),
+  privateTurnOwner:vi.fn(), memoryOwner:vi.fn(), currentReferences:vi.fn(), referencesStillSaved:vi.fn(),
 }));
 vi.mock("@/lib/local-memory", () => memory);
 const bot = {id:"one", title:"Assistant"} as Bot;
@@ -21,6 +21,7 @@ beforeEach(() => {
   memory.privateTurnOwner.mockResolvedValue("A");
   memory.memoryOwner.mockResolvedValue("A");
   memory.currentReferences.mockResolvedValue([source]);
+  memory.referencesStillSaved.mockResolvedValue(true);
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
 
@@ -46,6 +47,16 @@ it.each(["no match","disabled","unavailable"])("rechecks the owner before a plai
   memory.memoryOwner.mockResolvedValueOnce(when==="unavailable" ? undefined : "B");
   await expect(send.post(post)).rejects.toMatchObject({name:"AbortError"});
   expect(post).toHaveBeenCalledOnce();
+  send.close?.();
+});
+
+it("omits files removed while verifying the account before dispatch",async()=>{
+  const send=prepare();
+  const post=vi.fn().mockResolvedValue({});
+  memory.referencesStillSaved.mockResolvedValueOnce(false);
+  await send.post(post);
+  await send.post(post);
+  expect(post.mock.calls.map(([refs])=>refs)).toEqual([undefined,undefined]);
   send.close?.();
 });
 

@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot utilise la caméra uniquement pour scanner le code QR d’association affiché sur votre ordinateur.";
 "NSMicrophoneUsageDescription" = "StartupBot utilise le micro lorsque vous dictez des messages ou enregistrez des messages vocaux.";
 "NSSpeechRecognitionUsageDescription" = "StartupBot vous permet de dicter des messages. Si votre appareil le permet, la reconnaissance vocale s’effectue sur celui-ci. Sinon, vos données audio peuvent être envoyées à Apple pour la reconnaissance vocale.";
-"NSFaceIDUsageDescription" = "Déverrouillez la discussion privée avec AI Twin sur ce téléphone.";

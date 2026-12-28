@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/state/api";
-import { AI_TWIN_FORGET_MANY_PATH, type AiTwinLesson, type AiTwinProfile } from "../../shared/ai-twin";
+import { AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, type AiTwinLesson, type AiTwinProfile } from "../../shared/ai-twin";
 import { AiTwinLessons } from "./AiTwinLessons";
 
 vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() }));
@@ -16,13 +16,17 @@ function button(scope: ParentNode, text: string): HTMLButtonElement {
   if (!found) throw new Error(`Missing button ${text}`);
   return found;
 }
-async function mount() {
+async function openLessons() {
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host); roots.push(root);
   const changed = vi.fn(), refresh = vi.fn();
   const render = (current = twin) => root.render(createElement(AiTwinLessons, { twin: current, lessons, changed, refresh }));
   await act(async () => render());
   await act(async () => button(host, "Private lessons").click());
+  return { host, root, changed, refresh, render };
+}
+async function mount() {
+  const { host, root, changed, refresh, render } = await openLessons();
   await act(async () => button(host, "Select lessons to forget").click());
   const checkboxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
   await act(async () => { checkboxes[0]!.click(); checkboxes[1]!.click(); });
@@ -31,6 +35,18 @@ async function mount() {
   await act(async () => opener.click());
   return { host, root, changed, refresh, render };
 }
+
+it("forgets only the clicked lesson immediately at the displayed revision", async () => {
+  const { host, changed } = await openLessons();
+  const view = { twin: { ...twin, revision: 3 }, creationEpoch: "initial", lessons: [lessons[0], lessons[2]] };
+  vi.mocked(api).mockResolvedValueOnce(view);
+  const second = [...host.querySelectorAll("button")].filter(node => node.textContent?.trim() === "Forget lesson")[1]!;
+  await act(async () => second.click());
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(vi.mocked(api)).toHaveBeenCalledExactlyOnceWith(AI_TWIN_LESSONS_PATH, expect.objectContaining({ method: "DELETE" }));
+  expect(JSON.parse(String(vi.mocked(api).mock.calls[0]![1]?.body))).toEqual({ id: twin.id, revision: 2, lessonId: "Second" });
+  expect(changed).toHaveBeenCalledExactlyOnceWith(view);
+});
 
 it("shows exactly what will be forgotten and only sends after confirmation", async () => {
   const { host, changed } = await mount();

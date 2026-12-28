@@ -71,6 +71,8 @@ const schema = [
   ...pictureSchema,
   "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, owner TEXT NOT NULL, prefs TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS web_twin_usage (at INTEGER NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, input INTEGER, output INTEGER, nanos INTEGER)",
+  "CREATE INDEX IF NOT EXISTS web_twin_usage_time ON web_twin_usage(at)",
   "CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, thread TEXT NOT NULL, data TEXT NOT NULL, send TEXT UNIQUE)",
   "CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread,seq)",
   "CREATE INDEX IF NOT EXISTS messages_children ON messages(thread,json_extract(data,'$.parentId'),seq)",
@@ -498,7 +500,7 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
       const privacy = prefs().webSettings;
       return json({allowReferences:privacy?.includeNotes!==false && privacy?.includeProfile!==false});
     }
-    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings},method,data,generate);
+    if (path==="/api/web/twin") return webTwin({sql,transaction,selection,temporary,privacy:prefs().webSettings,statusOnly:read && url.searchParams.get("status")==="1"},method,data,generate);
     if (post && path==="/api/suggested-reply") {
       const {threadId,botId,after,webSelection}=data;
       const empty=()=>json({text:null});
@@ -542,6 +544,17 @@ export function store(sql, transaction, owner, notify, selection=defaultModel, a
           AND json_extract(data,'$.at')>=? AND json_extract(data,'$.at')<?
           AND (? IS NULL OR thread IN (SELECT json_extract(value,'$.threadId') FROM agents, json_each(agents.data,'$.tasks') WHERE agents.id=?))
         GROUP BY 1,2 ORDER BY messages DESC`,start,end,botId,botId);
+      if(botId===null){
+        for(const preview of sql(`SELECT provider,model,COUNT(*) AS messages,COUNT(input) AS measured,
+          COALESCE(SUM(input),0) AS input,COALESCE(SUM(output),0) AS output,
+          COUNT(nanos) AS priced,COALESCE(SUM(nanos),0) AS nanos
+          FROM web_twin_usage WHERE at>=? AND at<? GROUP BY provider,model`,start,end)){
+          const row=rows.find(item=>item.provider===preview.provider && item.model===preview.model);
+          if(row)for(const key of ["messages","measured","input","output","priced","nanos"])row[key]+=preview[key];
+          else rows.push(preview);
+        }
+        rows.sort((a,b)=>b.messages-a.messages);
+      }
       for(const row of rows)if(!row.priced){delete row.priced;delete row.nanos;}
       return json({rows});
     }

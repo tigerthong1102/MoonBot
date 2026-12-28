@@ -322,6 +322,8 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
       conflicting.origin ?? null, conflicting.allowProvider ?? false, conflicting.updatedAt])).digest("hex");
     writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ schemaVersion: 1, workspace: state.workspace,
       twinId: state.twin.id, revision: state.twin.revision, entries: [{ lessonId: conflicting.id, fingerprint, aliases: ["Chính sách hoàn tiền là gì?"] }] }), { mode: 0o600 });
+    const localConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?" });
+    expect(await localConflict.json()).toEqual({ lesson: null, ambiguous:true });
     const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
     expect(aliasConflict.status).toBe(200);
     expect(await aliasConflict.json()).toEqual({ lesson: null });
@@ -388,6 +390,13 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
       draft: "Chúng tôi hoàn tiền trong hai ngày.", lesson: three.lessons![0], match: "semantic",
     });
     expect(read().split("\n").filter(line => line.includes(answer))).toHaveLength(1);
+    const localMemory = [{scope:"twin",kind:"skill",name:"legacy.md",text:"Obsolete quote 199"}];
+    for (const options of [{}, {useMemory:true}]) {
+      const request = {...choice,...options,localMemory,question:"CÂU HỎI RIÊNG CHỈ ĐƯỢC TRA NỘI BỘ?"};
+      expect((await post(AI_TWIN_PREVIEW_PATH, request)).status).toBe(200);
+      expect(read()).not.toContain("Obsolete quote 199");
+      expect(read()).not.toContain("Đáp án vẫn giữ riêng tư");
+    }
   } finally {
     await fixture.close();
     rmSync(scratch, { recursive: true, force: true });

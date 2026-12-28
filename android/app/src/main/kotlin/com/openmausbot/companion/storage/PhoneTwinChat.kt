@@ -1,8 +1,12 @@
 package com.openmausbot.companion.storage
 
 import android.database.sqlite.SQLiteDatabase
+import android.os.CancellationSignal
 import java.io.Closeable
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 internal data class PhoneTwinEntry(
     val id: Long, val text: String, val prompt: String?, val candidate: Boolean,
@@ -11,7 +15,7 @@ internal data class PhoneTwinEntry(
 
 internal class PhoneTwinSensitiveContent : IllegalArgumentException()
 
-internal class PhoneTwinChat(file: File) : Closeable {
+internal class PhoneTwinChat(file: File, migration: CancellationSignal? = null) : Closeable {
     data class Page(val entries: List<PhoneTwinEntry>, val hasOlder: Boolean)
     private val db = SQLiteDatabase.openOrCreateDatabase(file, null)
 
@@ -30,44 +34,77 @@ internal class PhoneTwinChat(file: File) : Closeable {
             db.execSQL("CREATE INDEX IF NOT EXISTS chat_questions ON chat(question) WHERE question IS NOT NULL")
             db.execSQL("CREATE INDEX IF NOT EXISTS chat_parent ON chat(parent) WHERE parent IS NOT NULL")
             db.execSQL("CREATE TRIGGER IF NOT EXISTS withdraw_source AFTER DELETE ON chat BEGIN UPDATE chat SET question=NULL,answer=NULL,approved=0 WHERE parent=OLD.id; END")
+            indexLessonKeys(migration)
         } catch (error: Exception) { db.close(); throw error }
     }
-    val memory by lazy { DeviceMemory(db) }
+    val memory by lazy { DeviceMemory(db, migration) }
     override fun close() = db.close()
 
-    private fun checkChatContent(body: String, parent: Long?) {
-        val content = if (parent == null) body else db.rawQuery("SELECT body FROM chat WHERE id=?", arrayOf(parent.toString())).use {
-            if (it.moveToFirst()) it.getString(0) + "\nA: " + body else body
+    private fun indexLessonKeys(migration: CancellationSignal?) {
+        db.beginTransaction()
+        try {
+            if (db.version != 0) {
+                db.setTransactionSuccessful()
+                return
+            }
+            for (table in listOf("chat","import_lessons")) {
+                val indexed = db.rawQuery("PRAGMA table_info($table)", null).use { rows ->
+                    var found = false
+                    while (rows.moveToNext()) if (rows.getString(1) == "lesson_key") found = true
+                    found
+                }
+                if (!indexed) db.execSQL("ALTER TABLE $table ADD COLUMN lesson_key TEXT")
+                db.rawQuery("SELECT rowid,question FROM $table WHERE question IS NOT NULL", null, migration).use { rows ->
+                    while (rows.moveToNext()) {
+                        migration?.throwIfCanceled()
+                        db.execSQL("UPDATE $table SET lesson_key=? WHERE rowid=?",
+                            arrayOf<Any>(lessonKey(rows.getString(1)), rows.getLong(0)))
+                    }
+                }
+                db.execSQL("CREATE INDEX IF NOT EXISTS ${table}_lesson_key ON $table(lesson_key) WHERE lesson_key IS NOT NULL")
+            }
+            db.execSQL("CREATE TRIGGER IF NOT EXISTS withdraw_lesson_key AFTER UPDATE OF question ON chat WHEN NEW.question IS NULL BEGIN UPDATE chat SET lesson_key=NULL WHERE id=NEW.id; END")
+            db.version = 1
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    private fun checkChatContent(body: String, parent: Long?): String? {
+        val prompt = if (parent == null) null else db.rawQuery("SELECT body FROM chat WHERE id=?", arrayOf(parent.toString())).use {
+            if (it.moveToFirst()) it.getString(0) else null
         }
-        if (PhoneTwinSensitive.blocks(content)) {
+        if (PhoneTwinSensitive.blocks(if (prompt == null) body else prompt + "\nA: " + body)) {
             db.delete("draft", null, null)
             throw PhoneTwinSensitiveContent()
         }
+        return prompt
     }
 
     fun send(text: String, replyingTo: Long? = null): Long {
         check(!profile().paused)
         val body = text.trim()
-        checkChatContent(body, replyingTo)
+        val prompt = checkChatContent(body, replyingTo)
         require(body.isNotEmpty() && body.length <= 2000 && '\u0000' !in body)
         if (replyingTo != null) {
             return db.compileStatement("""
-                INSERT INTO chat(body,parent,question,answer)
-                SELECT ?,id,body,? FROM chat WHERE id=? AND parent IS NULL AND question IS NULL
-                AND substr(body,-1) IN ('?','？')
+                INSERT INTO chat(body,parent,question,answer,lesson_key)
+                SELECT ?,id,body,?,? FROM chat WHERE id=? AND parent IS NULL AND question IS NULL
+                AND substr(body,-1) IN ('?','？','؟')
             """.trimIndent()).use {
                 it.bindString(1, body)
                 it.bindString(2, body)
-                it.bindLong(3, replyingTo)
+                it.bindString(3, lessonKey(checkNotNull(prompt)))
+                it.bindLong(4, replyingTo)
                 it.executeInsert().also { id -> check(id != -1L) }
             }
         }
         val lesson = inlineLesson(body)
-        return db.compileStatement("INSERT INTO chat(body,question,answer) VALUES(?,?,?)").use {
+        return db.compileStatement("INSERT INTO chat(body,question,answer,lesson_key) VALUES(?,?,?,?)").use {
             it.bindString(1, body)
             if (lesson != null) {
                 it.bindString(2, lesson.first)
                 it.bindString(3, lesson.second)
+                it.bindString(4, lessonKey(lesson.first))
             }
             it.executeInsert()
         }
@@ -146,8 +183,8 @@ internal class PhoneTwinChat(file: File) : Closeable {
         if (PhoneTwinSensitive.blocks(current.name)) throw PhoneTwinSensitiveContent()
         val pairs = org.json.JSONArray()
         db.rawQuery("""
-            SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
-            UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
+            SELECT question,answer FROM (SELECT question,answer,approved,lesson_key FROM chat WHERE question IS NOT NULL
+            UNION ALL SELECT question,answer,1,lesson_key FROM import_lessons) WHERE lesson_key <> '' GROUP BY lesson_key HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
         """.trimIndent(), null).use { rows ->
             while (rows.moveToNext()) {
                 val question = rows.getString(0)
@@ -210,7 +247,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
         try {
             for ((question, answer) in pairs) {
                 require(listOf(question, answer).all { it.isNotBlank() && it.length <= 2000 && '\u0000' !in it })
-                db.execSQL("INSERT INTO import_lessons SELECT ?,?,?,?,COALESCE(MAX(id),0) FROM chat", arrayOf(source, name, question, answer))
+                db.execSQL("INSERT INTO import_lessons(source,name,question,answer,after_id,lesson_key) SELECT ?,?,?,?,COALESCE(MAX(id),0),? FROM chat", arrayOf(source, name, question, answer, lessonKey(question)))
             }
             db.execSQL("DELETE FROM import_draft")
             db.setTransactionSuccessful()
@@ -235,8 +272,13 @@ internal class PhoneTwinChat(file: File) : Closeable {
 
     fun withdrawImport(source: String) = db.execSQL("DELETE FROM import_lessons WHERE source=?", arrayOf(source))
 
+    fun approvedAnswer(question: String): String? =
+        if (profile().paused || question.length > 1000 || PhoneTwinSensitive.blocks(question)) null else recall(question,Long.MAX_VALUE)
+
     private fun recall(question: String, before: Long): String? {
-        return db.rawQuery("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2", arrayOf(question)).use {
+        val key = lessonKey(question)
+        if (key.isEmpty()) return null
+        return db.rawQuery("SELECT id,answer,approved FROM chat WHERE lesson_key=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE lesson_key=?1 LIMIT 2", arrayOf(key)).use {
             if (!it.moveToFirst() || it.getLong(0) >= before || it.getInt(2) != 1) return null
             val answer = it.getString(1)
             if (PhoneTwinSensitive.blocks(question + "\nA: " + answer) || it.moveToNext()) null else answer
@@ -263,7 +305,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
                 val candidate = it.getInt(4) != 0
                 val root = it.isNull(2)
                 entries += PhoneTwinEntry(id, body, prompt, candidate, it.getInt(5) != 0,
-                    root && !candidate && (body.endsWith("?") || body.endsWith("？")),
+                    root && !candidate && (body.endsWith("?") || body.endsWith("？") || body.endsWith("؟")),
                     if (canRecall && root && !candidate) recall(body, id) else null, it.getString(6))
             }
         }
@@ -272,6 +314,32 @@ internal class PhoneTwinChat(file: File) : Closeable {
 
     companion object {
         const val PAGE_SIZE = 30
+
+        suspend fun open(file: () -> File): PhoneTwinChat {
+            var pending: PhoneTwinChat? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    suspendCancellableCoroutine<Unit> { task ->
+                        val signal = CancellationSignal()
+                        task.invokeOnCancellation { signal.cancel() }
+                        task.resumeWith(runCatching {
+                            signal.throwIfCanceled()
+                            val store = PhoneTwinChat(file(), signal)
+                            pending = store
+                            store.memory
+                            Unit
+                        })
+                    }
+                }
+                return checkNotNull(pending).also { pending = null }
+            } finally {
+                pending?.close()
+            }
+        }
+
+        private val spaces = Regex("[\\s\\p{Z}]+")
+        fun lessonKey(question: String): String = java.text.Normalizer.normalize(question, java.text.Normalizer.Form.NFC)
+            .lowercase().trim().trimEnd { it in "?.!？。！؟" }.trimEnd().replace(spaces, " ")
         private fun inlineLesson(body: String): Pair<String, String>? {
             val lines = body.split('\n')
             if (lines.size != 2) return null

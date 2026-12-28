@@ -2,8 +2,6 @@ package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.ProductAnalytics
 
-import android.app.Activity
-import android.app.KeyguardManager
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +38,9 @@ import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
 import com.openmausbot.companion.storage.PhoneTwinChat
 import com.openmausbot.companion.core.PhoneTwinOwner
 import com.openmausbot.companion.core.PhoneTwinScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 @Composable
 internal fun PhoneTwinChatScreen(scope: PhoneTwinScope?, currentScope: () -> PhoneTwinScope?, session: com.openmausbot.companion.core.Session? = null, onBack: () -> Unit) {
@@ -75,52 +77,47 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
     var sensitive by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
-    var unlocked by remember { mutableStateOf(false) }
-    var unlockFailed by remember { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var alive by remember { mutableStateOf(true) }
-    var pendingUnlock by remember { mutableStateOf(false) }
     var exportRequested by remember { mutableStateOf(false) }
     var importRequested by remember { mutableStateOf(false) }
     var legacyData by remember { mutableStateOf(false) }
     fun isCurrent() = alive && currentScope() == scope
-    fun access() = isCurrent() && unlocked && chat != null
+    fun access() = isCurrent() && resumed && chat != null
     var memoryRevision by remember { mutableStateOf(0) }
-    val memoryPicker=rememberMemoryPicker { isCurrent() }
+    // A file picker may outlive a pause, but must not outlive a deleted Twin.
+    var documentGeneration by remember { mutableStateOf(0) }
+    val generation = documentGeneration
+    fun canReceiveDocument() = isCurrent() && generation == documentGeneration
+    val memoryPicker = key(generation) { rememberMemoryPicker { canReceiveDocument() } }
     DisposableEffect(scope) {
         onDispose { alive = false }
     }
     var pendingExport by remember { mutableStateOf<android.net.Uri?>(null) }
-    val exportDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-        if (isCurrent() && exportRequested) pendingExport = it
-        exportRequested = false
-    }
+    val exportDocument = key(generation) { rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        if (canReceiveDocument() && exportRequested) { pendingExport = it; exportRequested = false }
+    } }
     var pendingFile by remember { mutableStateOf<android.net.Uri?>(null) }
-    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (isCurrent() && importRequested) pendingFile = it
-        importRequested = false
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        val authorized = isCurrent() && pendingUnlock
-        pendingUnlock = false
-        if (authorized) {
-            unlocked = it.resultCode == Activity.RESULT_OK
-            unlockFailed = !unlocked
-        }
-    }
-    LifecycleResumeEffect(Unit) {
+    val document = key(generation) { rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (canReceiveDocument() && importRequested) { pendingFile = it; importRequested = false }
+    } }
+    LifecycleResumeEffect(generation) {
+        resumed = true
+        retry++
         onPauseOrDispose {
             if (access()) {
                 try { chat?.saveDraft(draft, replyTo) } catch (_: Exception) { failed = true }
             }
-            unlocked = false
+            resumed = false
+            legacyData = false
+            paused = false
             sensitive = false
             chat?.close()
             chat = null
             page = PhoneTwinChat.Page(emptyList(), false)
             cursors = emptyList()
             draft = ""
-            memoryPicker.first.draftState.value = ""
             replyTo = null
             prompt = null
         }
@@ -133,6 +130,7 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
         try { chat?.saveDraft(body, parent); sensitive = false } catch (_: PhoneTwinSensitiveContent) { sensitive = true } catch (_: Exception) { failed = true }
     }
     fun load(pages: List<Long>) {
+        memoryRevision++
         if (!access()) return
         val store = chat ?: return
         try {
@@ -142,20 +140,32 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
             failed = false
         } catch (_: Exception) { page = PhoneTwinChat.Page(emptyList(), false); failed = true }
     }
-    LaunchedEffect(unlocked, retry) {
-        if (!unlocked || !isCurrent()) return@LaunchedEffect
+    val attempt = retry
+    LaunchedEffect(resumed, attempt) {
+        if (!resumed || !canReceiveDocument() || attempt != retry) return@LaunchedEffect
         try {
             if (chat == null) {
-                val store = PhoneTwinChat(scope.owner.database(context.noBackupFilesDir))
-                legacyData = PhoneTwinOwner.hasUnassignedLegacyData(context.noBackupFilesDir)
-                chat = store
-                val saved = store.draft()
-                draft = saved.body
-                replyTo = saved.parent
-                prompt = saved.prompt
+                failed = false
+                val store = PhoneTwinChat.open { scope.owner.database(context.noBackupFilesDir) }
+                try {
+                    if (!resumed || !canReceiveDocument() || attempt != retry) return@LaunchedEffect
+                    val saved = store.draft()
+                    legacyData = PhoneTwinOwner.hasUnassignedLegacyData(context.noBackupFilesDir)
+                    draft = saved.body
+                    replyTo = saved.parent
+                    prompt = saved.prompt
+                    chat = store
+                } finally {
+                    if (chat !== store) store.close()
+                }
             }
             load(cursors)
-        } catch (_: Exception) { failed = true }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            coroutineContext.ensureActive()
+            if (resumed && canReceiveDocument() && attempt == retry) failed = true
+        }
     }
     fun update(latest: Boolean = false, change: (PhoneTwinChat) -> Unit): Boolean {
         if (!access()) return false
@@ -167,27 +177,24 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
         } catch (_: PhoneTwinSensitiveContent) { sensitive = true; false }
         catch (_: Exception) { failed = true; false }
     }
+    if (access()) chat?.let { store ->
+        DeviceMemoryExport(store, memoryPicker.first) { canReceiveDocument() && access() && chat === store }
+    }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             HeaderBackButton(onBack)
             Text(stringResource(R.string.phone_twin_title))
             Text(stringResource(R.string.phone_twin_help))
             Text(stringResource(R.string.phone_twin_account_storage))
-            if (unlocked && legacyData) Text(stringResource(R.string.phone_twin_unassigned_legacy))
+            if (access() && legacyData) Text(stringResource(R.string.phone_twin_unassigned_legacy))
         }
-        if (!unlocked) item {
-            val title = stringResource(R.string.phone_twin_unlock)
-            Button(onClick = {
-                if (!isCurrent()) return@Button
-                val keyguard = context.getSystemService(KeyguardManager::class.java)
-                @Suppress("DEPRECATION")
-                val intent = keyguard?.createConfirmDeviceCredentialIntent(title, null)
-                if (intent == null) unlockFailed = true else { pendingUnlock = true; launcher.launch(intent) }
-            }) { Text(title) }
-            if (unlockFailed) Text(stringResource(R.string.phone_twin_credentials))
+        if (access() && sensitive) item { Text(stringResource(R.string.phone_twin_sensitive)) }
+        if (resumed && isCurrent() && chat == null && !failed) item {
+            var visible by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { delay(300); visible = true }
+            if (visible) LinearProgressIndicator()
         }
-        if (unlocked && sensitive) item { Text(stringResource(R.string.phone_twin_sensitive)) }
-        if (unlocked && failed) item {
+        if (resumed && isCurrent() && failed) item {
             Text(stringResource(R.string.phone_twin_failed))
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.phone_twin_retry)) }
         }
@@ -197,15 +204,18 @@ private fun ScopedPhoneTwinChatScreen(scope: PhoneTwinScope, currentScope: () ->
                     PhoneTwinProfile(store, pendingExport, {
                         if (access() && chat === store) { exportRequested = true; exportDocument.launch("startupbot-twin.json") }
                     }, { pendingExport = null }, { load(cursors) }, { access() && chat === store }, deleted = {
-                        memoryPicker.first.draftState.value = ""
-                        chat = null; store.close(); unlocked = false; draft = ""; prompt = null; replyTo = null; cursors = emptyList()
+                        memoryPicker.first.clear()
+                        documentGeneration++
+                        importRequested = false; exportRequested = false
+                        chat = null; store.close(); draft = ""; prompt = null; replyTo = null; cursors = emptyList()
+                        paused = false; sensitive = false; retry++
                         page = PhoneTwinChat.Page(emptyList(), false); pendingExport = null; pendingFile = null
                     }, memoryEditing = memoryPicker.first.draftState.value.isNotEmpty())
                     if (paused) Text(stringResource(R.string.twin_profile_paused))
                 }
             } }
             item { chat?.let { store ->
-                DeviceMemoryPanel(store,memoryPicker,paused,session,scope,memoryRevision,{access() && chat===store}) { memoryRevision++; load(cursors) }
+                DeviceMemoryPanel(store,memoryPicker,paused,session,scope,memoryRevision,{access() && chat===store}) { load(cursors) }
             } }
             item { chat?.let { store -> PhoneTwinImport(store, pendingFile, {
                 if (access() && chat === store) {

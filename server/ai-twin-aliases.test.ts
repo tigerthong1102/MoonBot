@@ -200,6 +200,27 @@ it("migrates a verified sidecar with the next profile write without reviving rem
   } finally { writes.fail = false; writes.beforeFailure = undefined; rmSync(directory, { recursive: true, force: true }); }
 });
 
+it("withholds ambiguous room replies even when only one of the legacy lessons is delegated", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-delegation-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const saved = store.saveLesson({ id: view.twin!.id, revision: 1, question: "ما السعر؟", answer: "19 USD", saveAsLesson: true });
+    const first = saved.lessons![0]!;
+    store.setDelegation({ id: view.twin!.id, revision: saved.twin!.revision, room: "room", lesson: first.id, enabled: true });
+    expect(store.roomReply("room", "ما السعر")?.answer).toBe("19 USD");
+    const file = join(directory, AI_TWIN_PRIVATE_DIR, "profile.json");
+    const legacy = JSON.parse(readFileSync(file, "utf8"));
+    const other = { ...legacy.twin.lessons[0], id: randomUUID(), question: "ما السعر", answer: "29 USD" };
+    legacy.twin.lessons.push(other);
+    for (const grant of [false, true]) {
+      if (grant) legacy.twin.controls.delegations.push({ room: "room", lesson: other.id });
+      writeFileSync(file, JSON.stringify(legacy), { mode: 0o600 });
+      for (const question of ["ما السعر", "ما السعر؟"]) expect(store.roomReply("room", question)).toBeUndefined();
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 it("saves explicitly supplied aliases, resolves them locally and revokes delegated grants on editing", () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-"));
   try {

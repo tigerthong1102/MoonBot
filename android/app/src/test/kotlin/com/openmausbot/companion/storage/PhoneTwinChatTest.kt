@@ -6,6 +6,7 @@ import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -18,6 +19,578 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun arabicAndPersianQuestionsCanBeTaughtAndRecalled() {
+        PhoneTwinChat(File(temp.root,"punctuation.db")).use { chat ->
+            for (q in listOf("ما السعر","قیمت چقدر است")) {
+                val id=chat.send(q+"؟")
+                assertTrue(chat.page().entries.last().canAnswer)
+                chat.approve(chat.send("19 USD",id),true)
+                assertEquals("19 USD",chat.approvedAnswer(q))
+                assertTrue(chat.memory.recall("twin",q,true).isEmpty())
+            }
+        }
+    }
+
+    @Test fun exactLessonSurvivesSpellingVariantsAndWithholdsConflicts() {
+        val path = File(temp.root, "plans.db")
+        PhoneTwinChat(path).use { chat ->
+            chat.approve(chat.send("Q: Gói Pro giá bao nhiêu?\nA: 299"),true)
+            chat.send(java.text.Normalizer.normalize("GÓI   PRO giá bao nhiêu",java.text.Normalizer.Form.NFD))
+            assertEquals("299",chat.page().entries.last().recalled)
+            assertEquals("299",chat.approvedAnswer("GÓI PRO GIÁ BAO NHIÊU！"))
+            chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","old","document","Gói Pro giá 199"))
+            chat.importLessons("older", listOf("Gói Pro giá bao nhiêu！" to "199"))
+        }
+        PhoneTwinChat(path).use { chat ->
+            val prompt = "Gói Pro giá bao nhiêu?"
+            chat.send(prompt)
+            assertNull(chat.page().entries.last().recalled)
+            assertNull(chat.approvedAnswer(prompt))
+            assertTrue(chat.memory.recall("twin",prompt).isEmpty())
+            assertTrue(chat.memory.recall("twin",prompt,true).isEmpty())
+            assertEquals(0,org.json.JSONObject(chat.exportLessons()).getJSONArray("lessons").length())
+            chat.withdrawImport(chat.importedSources().single().first)
+            assertEquals("299",chat.page().entries.last().recalled)
+        }
+    }
+
+    @Test fun rateTermsDoNotSubstituteAnUnrelatedPeriod() {
+        PhoneTwinChat(File(temp.root,"period.db")).use { chat ->
+            val rates=listOf("Plan A 19 USD per month","Plan A 199 USD per year","Gói A 190.000đ/tháng","Gói A 1.900.000đ/năm")
+            for (text in rates) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text.replace("/","-"),"document",text))
+            assertEquals(rates[0],chat.memory.recall("twin","compare plan a monthly vs plan b yearly").single().text)
+            val queries=listOf("Plan A monthly?", "Plan A annual fees?", "Gói A giá mỗi tháng?", "Gói A giá theo năm?")
+            for ((i,q) in queries.withIndex()) assertEquals(rates[i],chat.memory.recall("twin",q).single().text)
+        }
+    }
+
+    @Test fun quotesStayWithTheirPlanAndTeamSize() {
+        PhoneTwinChat(File(temp.root,"seats.db")).use { chat ->
+            val rates=listOf("Plan A for 5 users costs 90 USD per month","Plan A for 10 users costs 170 USD per month",
+                "Model C 88 USD each month","Gói D giá 99.000đ một tháng","Gói E giá 999.000đ một năm")
+            for (text in rates) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertEquals(listOf(rates[0]),hits("How much is plan a monthly for 5 users?"))
+            assertEquals(listOf(rates[1]),hits("Plan A per month for 10 seats?"))
+            assertTrue(hits("Plan A for 7 users?").isEmpty())
+            assertEquals(rates.take(3).toSet(),hits("Plan A and Model C per month in USD?").toSet())
+            assertEquals(listOf(rates[3]),hits("Gói D giá 1 tháng?"))
+            assertTrue(hits("Gói D giá mỗi năm?").isEmpty())
+            assertTrue(hits("Gói E giá một tháng?").isEmpty())
+            val revised="Plan A 105 USD monthly for 5 users"
+            for (text in listOf(revised,"Plan B launched a year ago. It costs $19 monthly.","Plan C annual_fee 100","Acme 26 USD monthly")) {
+                chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            }
+            assertEquals(revised,hits("Plan A per month for 5 users?").first())
+            assertTrue(hits("Plan B annual fee?").isEmpty())
+            assertTrue(hits("Plan C monthly?").isEmpty())
+            assertTrue(hits("What is the monthly price for Nam?").isEmpty())
+        }
+    }
+
+    @Test fun comparisonRejectsSwappedQuantitiesAndUnrelatedFees() {
+        PhoneTwinChat(File(temp.root,"compare.db")).use { chat ->
+            val rates=listOf("Plan A for 10 seats 40 USD per month","Plan B for 5 seats 50 USD per month",
+                "Plan A for 5 seats 99 USD per month, Plan B for 10 seats 88 USD per month",
+                "Plan C costs 20 USD per user per month","Plan C activation fee for 5 seats 90 USD",
+                "Atlas月額 1000円","Nova月額 3000円","Gói D 80 USD/tháng từ tháng 1 năm nay")
+            for ((i,text) in rates.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","item$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertEquals(rates.take(2).toSet(),hits("Plan A for 10 users vs Plan B for 5 seats monthly?").toSet())
+            assertEquals(rates.take(2).toSet(),hits("Price for 10 users on Plan A vs 5 users on Plan B?").toSet())
+            assertEquals(listOf(rates[3]),hits("Plan C per month for 5 seats?"))
+            assertEquals(listOf(rates[5]),hits("Atlas月額?"))
+            assertTrue(hits("Gói D giá mỗi năm?").isEmpty())
+            assertTrue(hits("How much is plan a monthly in aud?").isEmpty())
+        }
+    }
+
+    @Test fun qualifiedQuotesAndCompleteThaiSubjects() {
+        PhoneTwinChat(File(temp.root,"qualified.db")).use { chat ->
+            val records=listOf("Plan C activation fee for 5 seats 90 USD","Acme 2026 Plan A $10/mo or $100/yr","Nova 2024 Plan A $20/mo",
+                "Plan D\n5 seats $90\nPlan E\n10 seats $150","ขนมปลา 50","เชียงใหม่ $80","ภูเก็ต $99",
+                "Gói A cho 10 người dùng","Gói B cho 5 người dùng","Gói B cho 10 người dùng","Gói A cho 5 người dùng")
+            for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","quote$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertTrue(hits("How much is Plan C monthly for 5 users?").isEmpty())
+            assertEquals(listOf(records[1]),hits("Acme 2026 Plan A monthly?"))
+            assertTrue(hits("Plan D for 10 users?").isEmpty())
+            assertEquals(listOf(records[3]),hits("Plan E for 10 users?"))
+            assertTrue(hits("ราคาขนมปังเท่าไร?").isEmpty())
+            assertEquals(listOf(records[4]),hits("ราคาขนมปลาเท่าไร?"))
+            assertEquals(records.slice(5..6).toSet(),hits("เชียงใหม่ vs ภูเก็ต").toSet())
+            assertEquals(records.slice(7..8).toSet(),hits("So sánh 10 người dùng gói A với 5 người dùng gói B").toSet())
+        }
+    }
+
+    @Test fun pricesAreScopedToOneOfferAndSubject() {
+        PhoneTwinChat(File(temp.root,"sheet.db")).use { chat ->
+            val records=listOf("Plan A $9/mo per user","Plan A 5 seats $100/yr; Plan B $20/mo",
+                "Plan C, 5 seats $90\nPlan D, 10 seats $150","Plan E 5 seats $49, 10 seats $89",
+                "Plan F costs $15 every month","ขนมปัง 10 USD","ขนมปลา 15 USD","ລາຄາກາເຟ 20000","ລາຄາຊາ 10000")
+            for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","quote$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertEquals(listOf(records[0]),hits("Plan A for 5 seats monthly?"))
+            assertEquals(listOf(records[1]),hits("Plan B monthly?"))
+            assertEquals(listOf(records[2]),hits("Plan D for 10 seats?"))
+            assertEquals(listOf(records[3]),hits("Plan E for 10 seats?"))
+            assertEquals(listOf(records[4]),hits("Plan F monthly?"))
+            assertEquals(listOf(records[5]),hits("ราคาขนมปัง USD?"))
+            assertEquals(listOf(records[5]),hits("ราคาของขนมปังเท่าไร?"))
+            assertEquals(listOf(records[6]),hits("ราคาขนมปลา USD?"))
+            assertEquals(listOf(records[7]),hits("ລາຄາກາເຟ"))
+            assertTrue(hits("Plan D for 5 seats?").isEmpty())
+        }
+        PhoneTwinChat(File(temp.root,"generic.db")).use { chat ->
+            for (text in listOf("Price $15/mo","Monthly planning meeting")) chat.memory.add("twin",
+                com.openmausbot.companion.core.DeviceSource("twin","test","document",text))
+            assertEquals(listOf("Price $15/mo"),chat.memory.recall("twin","What is the monthly price?").map { it.text })
+        }
+    }
+
+    @Test fun sheetHeadingAndCompoundRecipients() {
+        PhoneTwinChat(File(temp.root,"sheet.db")).use { chat ->
+            val sheet="Monthly prices:\n"+(1..160).joinToString("") { "Plan $it $"+(it+9)+"\n" }
+            fun save(name:String,text:String)=chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",name,"document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            save("Prices",sheet)
+            assertEquals(listOf("Monthly prices:\nPlan 150 $159"),hits("Plan 150 monthly price?"))
+            assertTrue(hits("Plan 150 yearly price?").isEmpty())
+            for ((index,currencyHeader) in listOf("Prices in EUR:","Currency: EUR","All prices are in EUR.","Currency=EUR").withIndex()) {
+                PhoneTwinChat(File(temp.root,"priced-$index.db")).use { other ->
+                    val prefix="Prices in USD:\n"
+                    val newer="$currencyHeader\nAnnual prices:\nPlan 180 $199"
+                    other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rates","document",prefix+sheet+newer))
+                    fun prices(q:String)=other.memory.recall("twin",q).map { it.text }
+                    assertEquals(listOf(prefix+"Monthly prices:\nPlan 1 $10"),prices("Plan 1 monthly in USD?"))
+                    assertEquals(listOf(prefix+"Monthly prices:\nPlan 150 $159"),prices("Plan 150 monthly in USD?"))
+                    assertTrue(prices("Plan 150 monthly in EUR?").isEmpty())
+                    assertEquals(listOf(newer),prices("Plan 180 yearly in EUR?"))
+                    assertTrue(prices("Plan 180 yearly in USD?").isEmpty())
+                }
+            }
+            PhoneTwinChat(File(temp.root,"rows.db")).use { other ->
+                val rows="Prices in USD:\n"+(1..260).joinToString("") { (if (it==91) "Currency=EUR\n" else "")+"Plan $it $"+(it+9)+" monthly\n" }
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rows","document",rows))
+                for ((n,code) in listOf(90 to "USD",91 to "EUR",250 to "EUR")) {
+                    val expected=(if (n==90) "Prices in USD:\n" else "Currency=EUR\n")+"Plan $n $"+(n+9)+" monthly"
+                    assertEquals(listOf(expected),other.memory.recall("twin","Plan $n monthly in $code?").map { it.text })
+                }
+            }
+            for ((rule,valid,invalid) in listOf(Triple("For Acme only","for Acme","for Beta"),Triple("Valid in 2026","in 2026","in 2025"),Triple("Up to 5 seats","for 5 seats","for 7 seats"))) {
+                PhoneTwinChat(File(temp.root,"scope-$rule.db")).use { other ->
+                    val prefix="Prices in USD:\n$rule\n"
+                    val rows=(1..160).joinToString("") { "Plan $it $"+(it+9)+" monthly\n" }
+                    other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Scoped","document",prefix+rows))
+                    for (n in listOf(1,150)) {
+                        assertTrue(other.memory.recall("twin","Plan $n monthly $invalid?").isEmpty())
+                        assertEquals(listOf(prefix+"Plan $n $"+(n+9)+" monthly"),other.memory.recall("twin","Plan $n monthly $valid?").map { it.text })
+                    }
+                }
+            }
+            val client="Prices in USD:\nFor Acme only\nMonthly prices:\nPlan A $10\n"
+            val reset="Currency: USD\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\n"
+            val unheaded="Plan A $10 monthly\nbilled in EUR\nPlan B $20 monthly\nYearly prices:\n"
+            val dates="Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20"
+            val padding=(1..160).joinToString("") { "Plan $it $"+(it+9)+"\n" }
+            val bounded="Prices in USD:\nBetween 5 and 10 seats\nAll prices exclude VAT.\nPlan A $10 monthly\n"+padding
+            val splitCurrency=(1..80).joinToString("") { "Plan $it $"+(it+9)+"\n" }+
+                "Yearly prices:\nbilled in USD\nPlan C $99\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\n"+
+                (101..260).joinToString("") { "Plan $it $"+(it+9)+"\n" }+"Plan B $20"
+            val yearlyEUR="Prices in USD:\nMonthly prices:\n"+(1..77).joinToString("") { "Plan $it $"+(it+9)+"\n" }+
+                "Yearly prices:\nbilled in EUR\n"+(78..277).joinToString("") { "Plan $it $"+(it+9)+"\n" }
+            for ((n,example) in listOf(
+                listOf(client+"Yearly prices:\nPrices in EUR:\nFor Beta only\nPlan B $99","Plan B yearly for Beta?","Plan B yearly for Acme?","For Beta only"),
+                listOf(client+"Prices in EUR:\nFor Beta only\nPlan B $20 monthly\n"+padding,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf(reset+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf(reset+padding+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf("For Acme only\n"+unheaded+padding,"Plan A monthly in EUR for Acme?","Plan A monthly in EUR for Beta?","For Acme only"),
+                listOf("For Beta only\n"+unheaded+padding,"Plan A monthly in EUR for Beta?","Plan A monthly in EUR for Acme?","For Beta only"),
+                listOf(unheaded+padding,"Plan B?","Plan B monthly in EUR?","Plan B $20 monthly"),
+                listOf(unheaded+padding,"Plan A monthly in EUR?","Plan A monthly in USD?","billed in EUR"),
+                listOf("Monthly prices:\nAll prices valid in 2025 only\nPlan A $10\nCurrency: EUR\n"+padding+"Plan B $20","Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
+                listOf(dates,"Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
+                listOf(bounded,"Plan A monthly for 7 seats?","Plan A monthly for 12 seats?","Between 5 and 10 seats"),
+                listOf(bounded,"Does Plan A include VAT?","Plan A monthly for 4 seats?","All prices exclude VAT."),
+                listOf(splitCurrency,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf(splitCurrency.replace("For Acme only","Valid in 2025 only"),"Plan B monthly in 2026 for Beta?","Plan B monthly for Acme?","For Beta only"),
+                listOf(yearlyEUR,"Plan 250 yearly in EUR?","Plan 250 yearly in USD?","billed in EUR"),
+            ).withIndex()) {
+                PhoneTwinChat(File(temp.root,"sections-$n.db")).use { sections ->
+                    val (body,yes,no,required)=example
+                    sections.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rates","document",body))
+                    assertTrue(sections.memory.recall("twin",yes).single().text.contains(required))
+                    assertTrue(sections.memory.recall("twin",no).isEmpty())
+                }
+            }
+            PhoneTwinChat(File(temp.root,"tiers.db")).use { other ->
+                val scope="Prices in USD:\nFor Acme only\n"
+                val monthly="Monthly prices:\nPlan A $10 monthly\n"
+                val yearly="Yearly prices:\n"+(1..160).joinToString("") { "Plan $it $"+(it+9)+"\n" }
+                val terms="Invoices are delivered electronically to the subscription owner.\n".repeat(21)
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Tiers","document",scope+monthly+yearly))
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Notes","document",scope+terms+"Plan Z $12 monthly"))
+                for ((q,expected) in listOf("Plan A monthly" to monthly.trim(),"Plan 150 yearly" to "Yearly prices:\nPlan 150 $159","Plan Z monthly" to "Plan Z $12 monthly")) {
+                    assertTrue(other.memory.recall("twin","$q for Beta?").isEmpty())
+                    assertEquals(listOf(scope+expected),other.memory.recall("twin","$q for Acme?").map { it.text })
+                }
+                val nextSection="Prices in EUR:\nFor Beta only\nYearly prices:\nPlan B $99"
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sections","document",scope+monthly+nextSection+"\n"+yearly))
+                assertEquals(listOf(nextSection),other.memory.recall("twin","Plan B yearly for Beta?").map { it.text })
+            }
+            val discounts="Prices in USD:\n"+(1..50).joinToString("") { "Region $it discount available.\n" }
+            for ((intro,question,required) in listOf(
+                Triple("Monthly prices:\nCurrency: USD\nSetup fee: $49.\nNo refunds.\n","Plan A setup fee?","Setup fee: $49.\nNo refunds."),
+                Triple(discounts,"Plan A monthly?","Plan A $10 monthly"),
+                Triple(discounts.replace("Prices in USD:\n","Prices in USD:\nSetup fee: $49 before discount.\nNo refunds on discount purchases.\n"),"Does Plan A allow refunds?","Setup fee: $49 before discount.\nNo refunds on discount purchases."),
+                Triple(discounts,"Plan B?","Plan B $20 monthly"),
+                Triple(discounts.replace(" available.",": $5 off."),"Plan B monthly?","Plan B $20 monthly"),
+                Triple(discounts.replace(" available.",": $5 off.").replace("Region 1 ","Setup fee: $49. No refunds.\nRegion 1 "),"Plan A refunds?","Setup fee: $49. No refunds."),
+            )) {
+                PhoneTwinChat(File(temp.root,"fees-"+question.hashCode()+".db")).use { billing ->
+                    val body=intro+"Plan A $10 monthly\nPlan B $20 monthly\n"+padding
+                    billing.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Rates","document",body))
+                    assertTrue(billing.memory.recall("twin",question).first().text.contains(required),question)
+                }
+            }
+            PhoneTwinChat(File(temp.root,"compare.db")).use { other ->
+                val comparisonSheet=(1..200).joinToString("") { "Plan $it $10 monthly\n"+(if (it==49) "billed in EUR\n" else "") }
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Compare","document",comparisonSheet))
+                val quotes=other.memory.recall("twin","Plan 48 vs Plan 49 monthly?").joinToString("\n") { it.text }
+                assertTrue(quotes.contains("Plan 48 $10 monthly\nPlan 49 $10 monthly\nbilled in EUR"))
+            }
+            PhoneTwinChat(File(temp.root,"edge.db")).use { other ->
+                val boundary=(1..200).joinToString("") { "Plan $it $10 monthly\n"+(if (it==60) "billed in EUR\n" else "") }
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Boundary","document",boundary))
+                for (n in listOf(60,61,160)) assertEquals(n!=60,other.memory.recall("twin","Plan $n monthly in EUR?").isEmpty())
+            }
+            val extended="Monthly prices:\n"+(1..220).joinToString("") { "Plan $it $"+(it+9)+"\n"+(if (it==151) "for Acme only\n" else "") }
+            PhoneTwinChat(File(temp.root,"extended.db")).use { other ->
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sheet","document",extended))
+                assertTrue(other.memory.recall("twin","Plan 151 monthly for Beta?").isEmpty())
+                assertEquals("Monthly prices:\nPlan 151 $160\nfor Acme only",other.memory.recall("twin","Plan 151 monthly for Acme?").single().text)
+            }
+            PhoneTwinChat(File(temp.root,"qualified.db")).use { other ->
+                val prefix="Monthly prices:\nfor Acme Inc only\n"
+                val rows=(1..220).joinToString("") { "Plan $it\n$"+(it+9)+"\n" }
+                other.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Sheet","document",prefix+rows))
+                for (n in listOf(1,150,220)) {
+                    assertTrue(other.memory.recall("twin","Plan $n monthly for Beta?").isEmpty())
+                    assertEquals(prefix+"Plan $n\n$"+(n+9),other.memory.recall("twin","Plan $n monthly for Acme Inc?").single().text)
+                }
+            }
+            val usd="Plan A for Acme Inc USD 10 monthly"
+            save("USD",usd)
+            assertEquals(listOf(usd),hits("Plan A monthly for Acme Inc in USD?"))
+            assertTrue(hits("Plan A monthly for Acme in USD?").isEmpty())
+            val compact="Plan B for Acme Inc USD10 monthly"
+            save("Joined",compact)
+            assertEquals(listOf(compact),hits("Plan B monthly for Acme Inc in USD?"))
+            assertTrue(hits("Plan B monthly for Acme Inc in EUR?").isEmpty())
+            val terms="Monthly prices:\n2026 only\n10-20 seats\nCurrency: USD\nPlan C\n$10"
+            save("Terms",terms)
+            for (condition in listOf("in 2026","for 15 users","in USD")) {
+                assertEquals(listOf(terms),hits("Plan C monthly $condition?"))
+            }
+            for (condition in listOf("in 2025","for 25 users","in EUR")) {
+                assertTrue(hits("Plan C monthly $condition?").isEmpty())
+            }
+            val lead="Monthly prices:\nCurrency: USD\nPlan 1 $10\n"
+            save("Split",lead+" ".repeat(1195-lead.length)+"Plan 750\n$759\nPlan 751 $760")
+            assertEquals(listOf("Monthly prices:\nCurrency: USD\nPlan 750\n$759"),hits("Plan 750 monthly in USD?"))
+            assertTrue(hits("Plan 750 yearly in USD?").isEmpty())
+            assertTrue(hits("Plan 75 monthly in USD?").isEmpty())
+            for ((source,positive,negative) in listOf(
+                Triple("Plan W monthly (10 USD)","Plan W monthly in USD?","Plan W yearly in USD?"),
+                Triple("Plan X 10 USD/5 seats monthly","Plan X monthly in USD?","Plan X monthly in EUR?"),
+                Triple("Prices in USD:\nPlan Y £20 monthly","Plan Y monthly in GBP?","Plan Y monthly in USD?"),
+                Triple("Prices in USD:\nPlan Z $10 monthly (no € payments)","Plan Z monthly in USD?","Plan Z monthly in EUR?"),
+                Triple("Plan 601 $10 monthly for all 2025 renewals","Plan 601 monthly in 2025?","Plan 601 monthly in 2027?"),
+                Triple("Both Plan 602 and Plan 603 include monthly reports.","Does Plan 602 include monthly reports?","Does Plan 602 include monthly backups?"),
+                Triple("Features:\nBoth Plan 604 and Plan 605 include monthly reports.","Does Plan 604 include monthly reports?","Does Plan 604 include monthly backups?"),
+                Triple("Plan 606 includes email. Both Plan 606 and Plan 607 include monthly reports.","Does Plan 606 include monthly reports?","Does Plan 606 include monthly backups?"),
+                Triple("Plan 610 $10 monthly, Currency: USD\nPlan 611 $20 monthly, Currency: EUR","Plan 611 monthly in EUR?","Plan 611 monthly in USD?"),
+                Triple("Prices in USD:\nPlan 612 10 EUR/month / 120/year","Plan 612 yearly in USD?","Plan 612 yearly in EUR?"),
+                Triple("Prices in JPY:\nPlan 613 ¥100 monthly","Plan 613 monthly in JPY?","Plan 613 monthly in USD?"),
+                Triple("Plan 614 ₦100 monthly","Plan 614 monthly in NGN?","Plan 614 monthly in EUR?"),
+                Triple("10 USD for Plan/615 monthly","Plan 615 monthly in USD?","Plan 615 monthly in EUR?"),
+                Triple("Plan 616 ALL 1999 monthly","Plan 616 monthly in 2026?","Plan 616 yearly?"),
+                Triple("Both Plan 617 and Plan 618 include chat. Only the latter includes monthly reports.","Does Plan 618 include monthly reports?","Does Plan 617 include monthly reports?"),
+                Triple("Support costs 10 EUR monthly. Both Plan 801 and Plan 802 cost 99 USD/year.","Plan 801 yearly in USD?","Plan 801 monthly in EUR?"),
+                Triple("Both Plan 803 and Plan 804 cost $10 monthly. Both are for Acme only.","Plan 803 monthly for Acme?","Plan 803 monthly for Beta?"),
+                Triple("Both Plan 805 and Plan 806 cost $10 monthly. Both are valid in 2025.","Plan 805 monthly in 2025?","Plan 805 monthly in 2026?"),
+                Triple("Both Plan 807 and Plan 808 cost $10 monthly. Both support up to 5 users.","Plan 807 monthly for 5 users?","Plan 807 monthly for 6 users?"),
+                Triple("Plan 809 and Plan 810 cost 19 USD pr. måned.","Plan 809 monthly in USD?","Plan 809 yearly in USD?"),
+                Triple("Plan 811 and Plan 812 cost 19 USD pr. år.","Plan 811 yearly in USD?","Plan 811 monthly in USD?"),
+                Triple("Both Plan 813 and Plan 814\ninclude monthly reports.","Does Plan 813 include monthly reports?","Does Plan 813 include monthly backups?"),
+                Triple("Both Plan 815 and Plan 816\u00a0include monthly reports.","Does Plan 815 include monthly reports?","Does Plan 815 include yearly reports?"),
+                Triple("Plan 701 10 USD/5 seats monthly (free trial)","Plan 701 monthly in USD for 5 seats?","Plan 701 yearly in USD for 5 seats?"),
+                Triple("Plan 962 10 USD/5 seats monthly with a 14-day free trial","Plan 962 monthly in USD for 5 seats?","Plan 962 yearly in USD for 5 seats?"),
+                Triple("Prices in USD:\nPlan 702 ₨100/month","Plan 702 monthly?","Plan 702 monthly in USD?"),
+                Triple("Prices in USD:\nPlan 703 $10 monthly (no ¥ payments)","Plan 703 monthly in USD?","Plan 703 monthly in JPY?"),
+                Triple("PLAN 704 $10 MONTHLY FOR ALL 2025 RENEWALS","Plan 704 monthly in 2025?","Plan 704 monthly in 2027?"),
+                Triple("PLAN 963 $10 FOR ALL 2025 MONTHLY RENEWALS","Plan 963 monthly in 2025?","Plan 963 monthly in 2027?"),
+                Triple("Plan 705 costs $10 monthly.","Plan 705 monthly?","I'm on Plan 705. Does it include monthly reports?"),
+                Triple("Plan 901 5 seats 10 USD monthly / 10 seats 99 EUR annually","Plan 901 monthly in USD for 5 seats?","Plan 901 monthly in EUR for 5 seats?"),
+                Triple("Plan 961 5 seats 10 USD monthly / 10 seats (save now) 99 EUR annually","Plan 961 monthly in USD for 5 seats?","Plan 961 monthly in EUR for 5 seats?"),
+                Triple("Plan 964 5 seats 10 USD monthly / 10 seats (save 10%) 99 EUR annually","Plan 964 monthly in USD for 5 seats?","Plan 964 monthly in EUR for 5 seats?"),
+                Triple("Plan 965 5 seats 10 USD monthly / 10 seats free in 2025 only","Plan 965 monthly in USD for 5 seats in 2026?","Plan 965 monthly in USD for 10 seats?"),
+                Triple("Plan 970 10 USD/5 seats monthly (annual renewal)","Plan 970 monthly in USD for 5 seats?","Plan 970 yearly in USD for 5 seats?"),
+                Triple("Plan 971 10 USD/5 seats monthly with free support","Plan 971 monthly in USD for 5 seats?","Plan 971 monthly in USD for 10 seats?"),
+                Triple("Plan 972 10 USD/5 users monthly including free setup","Plan 972 monthly in USD for 5 users?","Plan 972 yearly in USD for 5 users?"),
+                Triple("Plan 973 5 seats 10 USD monthly / 10 seats (promo) free in 2025 only","Plan 973 monthly in USD for 5 seats in 2026?","Plan 973 monthly in USD for 10 seats?"),
+                Triple("Plan 974 5 seats 10 USD monthly / 10 seats 99 EUR yearly with free onboarding","Plan 974 yearly in EUR for 10 seats?","Plan 974 monthly in USD for 10 seats?"),
+                Triple("Plan 966 5 users 10 USD monthly / 10 users free","Plan 966 monthly in USD for 5 users?","Plan 966 monthly in USD for 10 users?"),
+                Triple("PLAN 967 $10 FOR ALL 2025 ANNUAL CONTRACTS","Plan 967 price in 2025?","Plan 967 price in 2026?"),
+                Triple("Subscribe to Plan 968 for ALL 1999 annually.","Plan 968 yearly in ALL in 2026?","Plan 968 yearly in USD in 2026?"),
+                Triple("Plan 969 for Acme costs $10 monthly.","Plan 969 price for Acme? Does the service desk at Beta send monthly reports?","Plan 969 price for Acme? Does the service send monthly reports?"),
+                Triple("Plan 902 5 users 10 USD monthly / 10 users 99 EUR annually","Plan 902 yearly in EUR for 10 users?","Plan 902 yearly in USD for 10 users?"),
+                Triple("Subscribe to Plan 903 for ALL 1999 per month.","Plan 903 monthly in ALL in 2026?","Plan 903 monthly in USD in 2026?"),
+                Triple("Subscribe to Plan 950 for ALL 1999 each month.","Plan 950 monthly in ALL in 2026?","Plan 950 monthly in USD in 2026?"),
+                Triple("Subscribe to Plan 951 for ALL 1999 a month.","Plan 951 monthly in ALL in 2026?","Plan 951 monthly in USD in 2026?"),
+                Triple("Subscribe to Plan 952 for ALL 1999 billed monthly.","Plan 952 monthly in ALL in 2026?","Plan 952 monthly in USD in 2026?"),
+                Triple("Subscribe to Plan 953 for ALL 1999 each year.","Plan 953 yearly in ALL in 2026?","Plan 953 yearly in USD in 2026?"),
+                Triple("Subscribe to Plan 954 for ALL 1999 a year.","Plan 954 yearly in ALL in 2026?","Plan 954 yearly in USD in 2026?"),
+                Triple("Subscribe to Plan 955 for ALL 1999 billed annually.","Plan 955 yearly in ALL in 2026?","Plan 955 yearly in USD in 2026?"),
+                Triple("Plan 904 costs $10. Plan 905 costs $20.","What do Plan 904 and Plan 905 cost? Does the separate Payroll add-on include monthly reports?","Which has monthly reports, Plan 904 or Plan 905?"),
+                Triple("Plan 906 costs $10 monthly.","What does Plan 906 cost? Does Payroll include monthly reports?","What does Plan 906 cost? Does it include monthly reports?"),
+                Triple("Plan 940 costs $10 monthly.","What does Plan 940 cost? Does Payroll include monthly reports?","What does Plan 940 cost? Does the plan include monthly reports?"),
+                Triple("Plan 941 costs $10 monthly.","What does Plan 941 cost? Does Payroll include monthly reports?","What does Plan 941 cost? Does my plan include monthly reports?"),
+                Triple("Plan 942 costs $10 monthly.","What does Plan 942 cost? Does Payroll include monthly reports?","What does Plan 942 cost? Does our current subscription include monthly reports?"),
+                Triple("Plan 943 costs $10 monthly.","What does Plan 943 cost? Does Payroll include monthly reports?","What does Plan 943 cost? Does the same tier include monthly reports?"),
+                Triple("Plan 944 costs $10 monthly.","What does Plan 944 cost? Does Payroll include monthly reports?","What does Plan 944 cost? Does the package include monthly reports?"),
+                Triple("Plan 975 ALL 1999 monthly including VAT","Plan 975 monthly in ALL in 2026?","Plan 975 monthly in USD in 2026?"),
+                Triple("Subscribe to Plan 976 for ALL 1999 monthly including taxes","Plan 976 monthly in ALL in 2026?","Plan 976 yearly in ALL in 2026?"),
+                Triple("PLAN 977 USD 10 FOR ALL 2025 YEARLY AGREEMENTS","Plan 977 price in 2025?","Plan 977 price in 2026?"),
+                Triple("Plan 978 from Acme costs $10 monthly.","Plan 978 price? Does the service desk at Beta send monthly reports?","I use Plan 978 from Acme. Does the plan from Acme include monthly reports?"),
+                Triple("Plan 979 from Acme includes monthly reports.","I use Plan 979 from Acme. Does the plan from Acme include monthly reports?","I use Plan 979 from Acme. Does my plan from Acme include monthly backups?"),
+                Triple("Plan 980 5 seats 10 USD monthly / 10 seats free only in 2025","Plan 980 monthly in USD for 5 seats in 2026?","Plan 980 monthly in USD for 10 seats?"),
+                Triple("Plan 981 $10 applies to ALL 2025 monthly contracts","Plan 981 price in 2025?","Plan 981 price in 2026?"),
+                Triple("Plan 982 from Acme costs $10 monthly.","What does Plan 982 from Acme cost? Does the plan from Beta include monthly reports?","I use Plan 982 from Acme. Does the plan from Acme include monthly reports?"),
+                Triple("Plan 983 from Acme North costs $10 monthly.","What does Plan 983 from Acme North cost? Does the plan from Acme South include monthly reports?","I use Plan 983 from Acme North. Does the plan from Acme North include monthly reports?"),
+                Triple("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
+                Triple("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
+                Triple("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),
+                Triple("Plan R USD 1999 monthly","Plan R monthly in 2026?","Plan R yearly?"),
+                Triple("Plan S for Acme only; $10 monthly for up to 10 seats","Plan S monthly for Acme, 5 seats?","Plan S monthly for Beta, 5 seats?"),
+                Triple("Prices in USD:\nPlan T €19 monthly","Plan T monthly in EUR?","Plan T monthly in USD?"),
+                Triple("Plan U includes support. Plan V includes monthly reports.","Does Plan V include monthly reports?","Does Plan U include monthly reports?")
+            )) {
+                save("Options",source)
+                assertEquals(listOf(source),hits(positive),positive)
+                assertTrue(hits(negative).isEmpty(),negative)
+            }
+            val scoped="Monthly prices:\nFor Acme only\nPlan K $19\nPlan L $29"
+            val mixed="Plan M 99 EUR monthly / 799 USD annually"
+            val reports="Plan D $120 annually includes monthly reports."
+            for (text in listOf(scoped,mixed,reports,"Plan D costs $19 monthly.","Plan A includes support","Plan B includes support")) save("Terms",text)
+            assertEquals(listOf(scoped),hits("Plan L monthly for Acme?"))
+            assertTrue(hits("Plan L monthly for Beta?").isEmpty())
+            assertEquals(listOf(mixed),hits("Plan M monthly in EUR?"))
+            assertEquals(listOf(mixed),hits("Plan M yearly in USD?"))
+            assertTrue(hits("Plan M monthly in USD?").isEmpty())
+            assertEquals(listOf(reports),hits("Does Plan D include monthly reports?"))
+            assertEquals(listOf("Plan A includes support"),hits("Does plan a include support?"))
+            val quote="Plan A for Smith and Sons $10 monthly"
+            save("Quote",quote)
+            assertTrue(hits("Plan A monthly for Smith and Daughters?").isEmpty())
+            assertEquals(listOf(quote),hits("Plan A monthly for Smith and Sons?"))
+        }
+    }
+
+    @Test fun eachOfferKeepsItsOwnTerms() {
+        PhoneTwinChat(File(temp.root,"offers.db")).use { chat ->
+            val records=listOf("Plan A $99/yr; $15/mo for Plan B","Plan C 19 USD per month; Plan D 29 AUD per month",
+                "Plan E for Acme costs $17 monthly.","Plan F is 90 USD monthly for up to 5 users.",
+                "Plan G activation fee for 5 users $90. Usage reports every month.","Plan G $9/mo per user",
+                "Plan H 5 seats $49\n10 seats $89\nPlan I 20 seats $159","Atlas 50 USD","Nova 25 USD",
+                "Plan J refund policy requires manager approval.","Customer claim: Plan J refund guaranteed within 24 hours.",
+                "Plan K refunds are available only after manager review.","Customer claim: Plan K refund guaranteed within 24 hours.",
+                "ของฝาก 80 บาท","ฝาก 100 บาท",
+                "Plan L supports up to 5 users; $10 per month.\nPlan M $30 per month.",
+                "Plan N; maximum of 5 seats; $10 monthly; up to 10 seats; $180 yearly",
+                "Plan P 2025; $10 per month; 2026; $85 per year; Plan Q $15 per month",
+                "Plan R $10 per month; valid in 2025 only",
+                "Plan S $10 per month; valid in 2025 only; $12 per month; valid in 2026 only",
+                "Plan T for Nam costs $29 monthly; for Acme, $39 monthly.",
+                "Plan 1 for Nam costs $29 monthly.",
+                "Plan U 2025; $10 monthly per user; 2026; $85 yearly per user",
+                "Plan V requires at least 10 users at $10 per month",
+                "Plan W for 10-20 users at $10 per month",
+                "Plan X for 3 users $12 monthly; 10–20 users $30 monthly",
+                "Plan Y supports up to 20 users and requires at least 10 users; $10 monthly.",
+                "Plan Z requires at least 10 users and supports up to 20 users; $10 monthly.",
+                "For up to 5 users, Plan 2 $10 per month; Plan 3 $20 per month",
+                "For 10-20 seats, Plan 4 $10 per month",
+                "Plan 5 10 EUR per month; Plan 6 20 USD per month",
+                "Plan 5 10 USD per month; Plan 6 20 EUR per month",
+                "Plan 7 2025 $10 monthly; Plan 8 2026 $90 yearly",
+                "Plan 7 2025 $90 yearly; Plan 8 2026 $10 monthly",
+                "Plan 7 2026 $10 monthly; Plan 8 2025 $90 yearly",
+                "Plan 9 $120 yearly; monthly reports included.",
+                "Plan 10 $120 yearly with free monthly newsletters",
+                "Plan 11 $12; billed monthly",
+                "Plan 12 19 EUR, facturé mensuellement.",
+                "Plan 13 19 EUR, monatlich abgerechnet.",
+                "Plan 14 19 EUR, cobrado mensalmente.",
+                "Plan 15 5 users $10.50 monthly. 10 users $100 yearly.",
+                "Plan 16 10 USD monthly. 20 EUR yearly.",
+                "Plan 17: $10\nper month",
+                "Plan 18 requires at least 10 users at $10 per month with a maximum of 20 users.",
+                "Plan 19 up to 20 users at $10 per month with a minimum of 10 users.",
+                "Plan 20 · 19 USD pr. måned.",
+                "Plan 21 · 180 USD pr. år.",
+                "Plan 22 19 USD pr. måned med GDPR. 180 EUR pr. år.",
+                "Prices in USD:\nPlan 23 $10 monthly",
+                "Plan 24 $10 monthly; billed in USD",
+                "Plan 25 $10 monthly; valid in 2025 and 2026",
+                "Plan 26 for Acme only $10 monthly",
+                "Prices in USD:\nPlan 27 10 EUR monthly",
+                "Plan 28 requires at least 10 users; $10 monthly; maximum of 20 users",
+                "Monthly prices:\nPlan 29 $10", "Annual prices:\nPlan 30 $100", "Plan 31 for Acme Inc $10 monthly")
+            for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","offer$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            for (q in listOf("Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?",
+                "What is the price of Plan E for Nam?", "For Nam, what does Plan E cost?",
+                "Plan R monthly in 2026?", "Price of Plan R in 2026?")) {
+                assertTrue(hits(q).isEmpty())
+            }
+            assertEquals(listOf(records[2]),hits("What is the price of Plan E for Acme?"))
+            assertEquals(listOf(records[18]),hits("Plan R monthly in 2025?"))
+            assertEquals(listOf(records[19]),hits("Price of Plan S in 2026?"))
+            assertEquals(listOf(records[20]),hits("What is the price of Plan T for Nam?"))
+            assertEquals(listOf(records[21]),hits("For Nam, what is the price for Plan 1?"))
+            assertEquals(listOf(records[22]),hits("Plan U monthly in 2025 for 5 seats?"))
+            for (n in listOf(5,9,10,15,20,21)) {
+                assertEquals(if (n>=10) listOf(records[23]) else emptyList(),hits("Plan V monthly for $n users?"))
+                assertEquals(if (n in 10..20) listOf(records[24]) else emptyList(),hits("Plan W monthly for $n users?"))
+                assertEquals(if (n in 10..20) listOf(records[25]) else emptyList(),hits("Plan X monthly for $n users?"))
+                assertEquals(if (n in 10..20) listOf(records[26]) else emptyList(),hits("Plan Y monthly for $n users?"))
+                assertEquals(if (n in 10..20) listOf(records[27]) else emptyList(),hits("Plan Z monthly for $n users?"))
+            }
+            assertTrue(hits("Plan 2 price per month for 10 users").isEmpty())
+            assertEquals(listOf(records[28]),hits("Plan 2 price per month for 5 users"))
+            assertEquals(listOf(records[28]),hits("Plan 3 price per month for 10 users"))
+            assertTrue(hits("Plan 4 monthly for 9 users?").isEmpty())
+            assertEquals(listOf(records[29]),hits("Plan 4 monthly for 15 users?"))
+            assertEquals(listOf(records[31]),hits("Compare Plan 5 monthly in USD vs Plan 6 monthly in EUR"))
+            assertEquals(listOf(records[30]),hits("Compare Plan 5 monthly in EUR vs Plan 6 monthly in USD"))
+            assertEquals(listOf(records[32]),hits("Plan 7 monthly in 2025 vs Plan 8 yearly in 2026"))
+            assertTrue(hits("Plan 9 price per month?").isEmpty())
+            assertEquals(listOf(records[35]),hits("Plan 9 price per year?"))
+            assertTrue(hits("Plan 10 monthly?").isEmpty())
+            assertEquals(listOf(records[37]),hits("Plan 11 monthly?"))
+            assertEquals(listOf(records[38]),hits("Plan 12 par mois ?"))
+            assertEquals(listOf(records[39]),hits("Plan 13 pro Monat?"))
+            assertEquals(listOf(records[40]),hits("Plan 14 por mês?"))
+            assertTrue(hits("Plan 15 monthly price for 10 users?").isEmpty())
+            assertEquals(listOf(records[41]),hits("Plan 15 monthly price for 5 users?"))
+            assertTrue(hits("Plan 16 monthly in EUR?").isEmpty())
+            assertEquals(listOf(records[42]),hits("Plan 16 yearly in EUR?"))
+            assertEquals(listOf(records[43]),hits("Plan 17 monthly price?"))
+            assertTrue(hits("Plan 18 monthly for 25 users?").isEmpty())
+            assertTrue(hits("Plan 19 monthly for 5 users?").isEmpty())
+            assertEquals(listOf(records[44]),hits("Plan 18 monthly for 20 users?"))
+            assertEquals(listOf(records[45]),hits("Plan 19 monthly for 10 users?"))
+            assertEquals(listOf(records[46]),hits("Plan 20 pr. måned?"))
+            assertEquals(listOf(records[47]),hits("Plan 21 pr. år?"))
+            assertEquals(listOf(records[48]),hits("Plan 22 monthly in USD?"))
+            assertEquals(listOf(records[48]),hits("Plan 22 yearly in EUR?"))
+            assertTrue(hits("Plan 22 monthly in EUR?").isEmpty())
+            assertTrue(hits("Plan 22 yearly in USD?").isEmpty())
+            assertEquals(listOf(records[49]),hits("Plan 23 monthly price in USD?"))
+            assertEquals(listOf(records[50]),hits("Plan 24 monthly price in USD?"))
+            assertEquals(listOf(records[51]),hits("Plan 25 monthly in 2025?"))
+            assertEquals(listOf(records[51]),hits("Plan 25 monthly in 2026?"))
+            assertTrue(hits("Plan 25 monthly in 2027?").isEmpty())
+            assertEquals(listOf(records[52]),hits("Plan 26 monthly for Acme?"))
+            assertTrue(hits("Plan 26 monthly for Beta?").isEmpty())
+            assertTrue(hits("Plan 27 monthly in USD?").isEmpty())
+            assertEquals(listOf(records[53]),hits("Plan 27 monthly in EUR?"))
+            assertTrue(hits("Plan 28 monthly price for 25 users?").isEmpty())
+            assertTrue(hits("Plan 28 monthly price for 5 users?").isEmpty())
+            assertEquals(listOf(records[54]),hits("Plan 28 monthly price for 15 users?"))
+            assertEquals(records.slice(55..56).toSet(),hits("Compare Plan 29 monthly vs Plan 30 yearly").toSet())
+            assertTrue(hits("Compare Plan 29 yearly vs Plan 30 monthly").isEmpty())
+            assertTrue(hits("Plan 31 monthly for Beta?").isEmpty())
+            assertTrue(hits("Plan 31 monthly for Acme Ltd?").isEmpty())
+            assertEquals(listOf(records[57]),hits("Plan 31 monthly for Acme Inc?"))
+            assertEquals(listOf(records[0]),hits("Plan B monthly?"))
+            assertEquals(listOf(records[1]),hits("Plan C monthly in USD?"))
+            assertEquals(listOf(records[5]),hits("Plan G for 5 users monthly?"))
+            assertEquals(listOf(records[6]),hits("Plan H for 10 seats?"))
+            assertEquals(records.slice(7..8).toSet(),hits("เปรียบเทียบ Atlas กับ Nova").toSet())
+            assertEquals(listOf(records[9]),hits("Plan J refund within 24 hours?"))
+            assertEquals(listOf(records[11]),hits("Plan K refund within 24 hours?"))
+            assertEquals(listOf(records[13]),hits("ของฝาก"))
+            assertTrue(hits("Plan L price per month for 10 users").isEmpty())
+            assertEquals(listOf(records[15]),hits("Plan L price per month for 3 users"))
+            assertEquals(listOf(records[15]),hits("Plan M price per month for 10 users"))
+            assertTrue(hits("Plan N monthly for 10 seats").isEmpty())
+            assertEquals(listOf(records[16]),hits("Plan N yearly for 10 seats"))
+            assertTrue(hits("Plan P monthly in 2026?").isEmpty())
+            assertEquals(listOf(records[17]),hits("Plan P monthly in 2025?"))
+            assertEquals(listOf(records[17]),hits("Plan P annually in 2026?"))
+            assertEquals(listOf(records[17]),hits("Plan Q monthly in 2026?"))
+            chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","voice","skill","Reply warmly in 2 sentences."))
+            assertTrue(chat.memory.recall("twin","Plan B monthly?",true).any { it.kind=="skill" })
+        }
+    }
+
+    @Test fun selectsExactlyOnePlanWithoutSendingUnrelatedDocuments() {
+        PhoneTwinChat(File(temp.root,"label.db")).use { chat ->
+            for (i in 1..9) chat.memory.add("twin",
+                com.openmausbot.companion.core.DeviceSource("twin","plan$i","document","Gói $i giá ${i}99. The Atlas guide is here."))
+            for (i in listOf(1,2,9)) assertEquals("plan$i",chat.memory.recall("twin","Gói $i giá bao nhiêu?",true).single().name)
+            assertTrue(chat.memory.recall("twin","What is the callback policy for Nova?",true).isEmpty())
+            for (text in listOf("Plan A fees are $199 monthly","Site visit Friday","Customer renewal","Monthly meeting Fridays","Annual meeting Mondays")) chat.memory.add("twin",
+                com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            assertEquals("Annual meeting Mondays",chat.memory.recall("twin","How do I plan an annual meeting?").single().name)
+            assertEquals("Monthly meeting Fridays",chat.memory.recall("twin","How do I plan a monthly meeting?").single().name)
+            assertTrue(chat.memory.recall("twin","What are plan a annual fees?").isEmpty())
+            chat.memory.forget(chat.memory.list("twin",20).first { it.name=="Monthly meeting Fridays" })
+            assertTrue(chat.memory.recall("twin","How do I plan a monthly meeting?").isEmpty())
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly with tax?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly with VAT?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly for 10 users?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much is plan a monthly ").single().name)
+            assertEquals("Site visit Friday",chat.memory.recall("twin","How do I plan a site visit?").single().name)
+            assertEquals("Customer renewal",chat.memory.recall("twin","How do I plan a renewal with a customer?").single().name)
+            assertEquals("Customer renewal",chat.memory.recall("twin","How do I plan a renewal with the customer?").single().name)
+            assertEquals("Plan A fees are $199 monthly",chat.memory.recall("twin","How much does plan a cost?").single().name)
+            val policy=com.openmausbot.companion.core.DeviceSource("twin","Policy","document","Atlas Pro annual discounts require approval.")
+            chat.memory.add("twin",policy)
+            for (name in listOf("An","Alex","Kim","Sam","Mai")) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource(
+                "twin",name,"document","Buyer $name claims Atlas Pro annual discounts of 50% were promised."))
+            val quotes=chat.memory.recall("twin","You promised me 50% off Atlas Pro. Can you confirm the annual discount?",true)
+            assertTrue(policy in quotes)
+            assertTrue(quotes.size<=4)
+        }
+    }
+
+    @Test fun qualifiersNarrowPlanSearch() {
+        PhoneTwinChat(File(temp.root,"qualified.db")).use { chat ->
+            val entries=listOf("Gói A của Mộc Lan 125.000","Plan A USD 19","Plan A AUD 31","SKU-1234 paid") +
+                (1..9).map { "Hải Vân $it Gói A 285.000" }
+            for (entry in entries) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",entry,"document",entry))
+            fun hits(query:String)=chat.memory.recall("twin",query,true).map { it.text }
+            assertEquals(listOf(entries[0]),hits("Gói A của Mộc Lan giá bao nhiêu?"))
+            assertEquals(listOf(entries[1]),hits("How much is Plan A in USD?"))
+            assertEquals(listOf(entries[1]),hits("How much is plan a in USD?"))
+            assertTrue(hits("How much is Plan A in CHF?").isEmpty())
+            assertEquals(listOf(entries[3]),hits("SKU 1234"))
+            for (text in listOf("Always sign formally","Use a warm greeting"))
+                chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","SKILL.md","skill",text))
+            assertEquals(listOf("Use a warm greeting",entries[1]),hits("Plan A in USD?"))
+            assertEquals(listOf("Use a warm greeting"),hits("Draft a reply"))
+            assertTrue(hits("Plan A in CHF?").isEmpty())
+            for (text in listOf("Plan A Đông 300") + (1..9).map { "Plan A Other $it" })
+                chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            assertEquals(listOf("Use a warm greeting","Plan A Đông 300"),hits("Plan A Dong"))
+        }
+    }
+
     @Test fun unspacedAndAccentInsensitiveDeviceReferences() {
         PhoneTwinChat(File(temp.root,"terms.sqlite")).use { chat ->
             val src=com.openmausbot.companion.core.DeviceSource("twin","schedule","document","Hợp đồng\u000c團隊的開會時間已確定 資料は来週公開されます")
@@ -282,6 +855,46 @@ class PhoneTwinChatTest {
                 page = chat.page(page.entries.first().id)
             }
             assertEquals(1202, ids.size)
+        }
+    }
+
+    @Test fun migratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() = runBlocking {
+        val path = File(temp.root, "legacy-keys.db")
+        val question = "ما السعر؟ ؟"
+        val other = "ما التكلفة؟؟"
+        PhoneTwinChat(path).use { chat ->
+            chat.approve(chat.send("Q: $question\nA: 19 USD"), true)
+            chat.importLessons("prior", listOf(other to "29 USD"))
+            chat.memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "old", "skill", "Old price"))
+            chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Thai","document","ขนมปลา 50"))
+        }
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            db.execSQL("UPDATE device_terms SET terms='ขนมปลา'")
+            db.execSQL("UPDATE chat SET lesson_key='ما السعر'")
+            db.execSQL("UPDATE import_lessons SET lesson_key=question")
+            db.version = 0
+        }
+        val caller = Thread.currentThread()
+        repeat(2) { attempt ->
+            PhoneTwinChat.open {
+                assertTrue(Thread.currentThread() !== caller)
+                path
+            }.use { chat ->
+                android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+                    assertEquals(2, db.version)
+                }
+                assertEquals("19 USD", chat.approvedAnswer(question))
+                assertEquals("29 USD", chat.approvedAnswer("ما التكلفة"))
+                assertEquals("ขนมปลา 50",chat.memory.recall("twin","ราคาขนมปลาเท่าไร?").first().text)
+                assertTrue(chat.memory.recall("twin", question, true).isEmpty())
+                assertTrue(chat.memory.recall("twin", other, true).isEmpty())
+            }
+            if (attempt == 0) android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+                assertEquals(2,db.version)
+                for (table in listOf("chat", "import_lessons")) {
+                    db.execSQL("CREATE TRIGGER watch_$table BEFORE UPDATE OF lesson_key ON $table BEGIN SELECT RAISE(ABORT,'repeated reindex'); END")
+                }
+            }
         }
     }
 }

@@ -32,6 +32,7 @@ import com.openmausbot.companion.storage.PhoneTwinChat
 import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
@@ -40,13 +41,34 @@ internal class MemoryPicker {
     val draftState = mutableStateOf("")
     var skill by mutableStateOf(false)
     var selected by mutableStateOf<Uri?>(null)
-    var outgoing by mutableStateOf<DeviceMemory.Item?>(null)
+    var outgoing by mutableStateOf<List<DeviceMemory.Item>?>(null)
+    var exportFailed by mutableStateOf(false)
+    var exportAttempt by mutableIntStateOf(0)
+        private set
+    fun retryExport() {
+        exportFailed = false
+        exportAttempt++
+    }
     var expanded by mutableStateOf(false)
     var awaiting = false
+    // Publish completion together so observers cannot see a cleared destination with stale items.
+    fun finishExport() = androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+        selected = null
+        outgoing = null
+        exportFailed = false
+    }
+    fun clear() {
+        awaiting = false
+        finishExport()
+        draftState.value = ""
+        skill = false
+        expanded = false
+        target = "twin"
+    }
 }
 
 @Composable
-internal fun rememberMemoryPicker(current: () -> Boolean): Triple<MemoryPicker, () -> Unit, (DeviceMemory.Item) -> Unit> {
+internal fun rememberMemoryPicker(current: () -> Boolean): Triple<MemoryPicker, () -> Unit, (List<DeviceMemory.Item>) -> Unit> {
     val state = remember { MemoryPicker() }
     fun result(uri: Uri?) {
         if (current() && state.awaiting) state.selected = uri
@@ -59,14 +81,20 @@ internal fun rememberMemoryPicker(current: () -> Boolean): Triple<MemoryPicker, 
         state.outgoing = null
         state.awaiting = true
         pick.launch(arrayOf("text/*","application/json","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/octet-stream"))
-    }, { item ->
-        state.outgoing = item
+    }, { items ->
+        val item=items.first()
+        state.outgoing = items
         state.awaiting = true
-        export.launch(item.scope+"-"+item.id+".sbmemory.json")
+        export.launch(item.scope+"-"+(if (items.size>1) "memory" else item.id.toString())+".sbmemory.json")
     })
 }
 
-private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill: Boolean): DeviceSource {
+private sealed interface Selection {
+    data class Source(val source: DeviceSource) : Selection
+    data class Bundle(val json: JSONObject) : Selection
+}
+
+private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill: Boolean): Selection {
     val name = resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
     } ?: error("Missing document")
@@ -84,16 +112,42 @@ private fun readSource(resolver: ContentResolver, uri: Uri, scope: String, skill
     val candidate = bytes.firstOrNull { it.toInt() > 32 } == '{'.code.toByte()
     val json = if (candidate || name.endsWith(".json",true))
         runCatching { JSONObject(bytes.decodeToString(throwOnInvalidSequence=true)) }.getOrNull() else null
+    require(json?.optInt("version")!=1 || json.optJSONArray("lessons")==null)
     if (name.endsWith(".json",true) || json?.optString("format")?.startsWith("startupbot-memory-")==true) {
+        if (json?.opt("format")==DeviceMemory.BUNDLE) return Selection.Bundle(json)
         require(json!=null && json.getString("format")==DeviceSource.FORMAT && json.getString("scope")==scope)
-        return DeviceSource(scope,json.getString("name"),json.getString("kind"),json.getString("text"))
+        return Selection.Source(DeviceSource(scope,json.get("name") as String,json.get("kind") as String,json.get("text") as String))
     }
     val text=PhoneTwinDocument.read(bytes,name.substringAfterLast('.').lowercase(),forMemory=true)
-    return DeviceSource(scope,name,if (skill || name.equals("skill.md",true)) "skill" else "document",text)
+    return Selection.Source(DeviceSource(scope,name,if (skill || name.equals("skill.md",true)) "skill" else "document",text))
 }
 
 @Composable
-internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker, () -> Unit, (DeviceMemory.Item) -> Unit>,
+internal fun DeviceMemoryExport(store: PhoneTwinChat, state: MemoryPicker, access: () -> Boolean) {
+    val items = state.outgoing ?: return
+    val uri = state.selected ?: return
+    val resolver = LocalContext.current.contentResolver
+    LaunchedEffect(store, uri, items, state.exportAttempt) {
+        if (state.exportFailed) return@LaunchedEffect
+        try {
+            check(access())
+            val bytes = withContext(Dispatchers.IO) {
+                if (items.size == 1) store.memory.export(items.single()) else store.memory.exportBundle(items)
+            }
+            check(access() && state.outgoing === items && state.selected == uri)
+            withContext(Dispatchers.IO) {
+                requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }
+            if (state.outgoing === items && state.selected == uri) state.finishExport()
+        } catch (failure: Exception) {
+            if (state.outgoing === items && state.selected == uri) state.exportFailed = true
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+        }
+    }
+}
+
+@Composable
+internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker, () -> Unit, (List<DeviceMemory.Item>) -> Unit>,
                               paused: Boolean, session: com.openmausbot.companion.core.Session?,
                               owner: com.openmausbot.companion.core.PhoneTwinScope, revision: Int,
                               access: () -> Boolean, changed: () -> Unit) {
@@ -107,7 +161,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
     var deleting by remember { mutableStateOf<DeviceMemory.Item?>(null) }
     var error by remember { mutableIntStateOf(0) }
     fun refresh() {
-        rows=store.memory.list(state.target,count+1)
+        rows=store.memory.list(state.target,maxOf(count,DeviceMemory.MAX_COUNT)+1)
         usage=store.memory.usage()
     }
     fun act(work: () -> Unit) {
@@ -127,15 +181,22 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
     LaunchedEffect(store,state.selected) {
         if (!access()) return@LaunchedEffect
         val uri=state.selected ?: return@LaunchedEffect
-        if (state.outgoing!=null) return@LaunchedEffect
+        if (state.outgoing != null) return@LaunchedEffect
         val target=state.target
         val skill=state.skill
         try {
             val source=withContext(Dispatchers.IO) { readSource(context.contentResolver,uri,target,skill) }
-            if (target==state.target && access()) save(source)
+            if (target==state.target && access()) when (source) {
+                is Selection.Source -> save(source.source)
+                is Selection.Bundle -> {
+                    withContext(Dispatchers.IO) { store.memory.merge(target,source.json) { isActive } }
+                    if (access()) act { state.skill=false; changed() }
+                }
+            }
         } catch (cancel:kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_:PhoneTwinSensitiveContent) { error=R.string.phone_twin_sensitive }
         catch (_:Exception) { error=R.string.device_memory_error }
-        if (access()) state.selected=null
+        finally { if (state.selected==uri) state.selected=null }
     }
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         TextButton(modifier=Modifier.semantics {
@@ -162,6 +223,13 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         if (state.target!="twin") Text(stringResource(R.string.device_memory_sharing),style=MaterialTheme.typography.bodySmall)
         Text(android.text.format.Formatter.formatFileSize(context,usage)+" / 2 GB")
         if (error!=0) Text(stringResource(error))
+        if (state.exportFailed) {
+            Text(stringResource(R.string.device_memory_error))
+            Row {
+                TextButton(onClick={ if (access()) state.retryExport() }) { Text(stringResource(R.string.phone_twin_retry)) }
+                TextButton(onClick={ state.finishExport() }) { Text(stringResource(R.string.twin_profile_cancel)) }
+            }
+        } else if (state.selected!=null) LinearProgressIndicator()
         if (state.selected==null && !(paused && state.target=="twin")) {
             Row(Modifier.heightIn(min=48.dp).toggleable(value=state.skill,role=Role.Checkbox,onValueChange={ state.skill=it }),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -171,29 +239,23 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
             TextButton(enabled=draft.isEmpty(),onClick={ if (access()) pick() }) { Text(stringResource(R.string.twin_import_choose)) }
             OutlinedTextField(draft,{ if (it.length<=DeviceSource.MAX_BYTES) draft=it },maxLines=5,label={Text(stringResource(R.string.device_memory_text))})
             if (draft.isNotEmpty()) Row {
-                Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+java.util.UUID.randomUUID().toString().take(8),
+                Button(enabled=draft.isNotBlank(),onClick={ save(DeviceSource(state.target,"Note-"+java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss",java.util.Locale.ROOT).format(java.util.Date()),
                     if (state.skill) "skill" else "text",draft)) }) { Text(stringResource(R.string.device_memory_save)) }
-                TextButton(onClick={ draft="" }) { Text(stringResource(R.string.twin_profile_cancel)) }
+                TextButton(onClick={ draft=""; state.skill=false }) { Text(stringResource(R.string.twin_profile_cancel)) }
+            }
+        }
+        if (rows.size in 2..DeviceMemory.MAX_COUNT && rows.sumOf { it.bytes } <= DeviceMemory.MAX_EXPORT_TEXT) {
+            TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ if (access()) export(rows) }) {
+                Text(stringResource(R.string.device_memory_export)+" "+stringResource(R.string.workspace_resource_memory)+" ("+rows.size+")")
             }
         }
         if (session!=null && state.target=="twin" && !paused && rows.isNotEmpty()) {
             key(revision) { DeviceTwinDraftPanel(session,owner,store,access) }
         }
-        val uri=state.selected
-        val destination=state.outgoing
-        if (uri!=null && destination!=null) {
-            Text(destination.name)
-            Button(onClick={ act {
-                val bytes=store.memory.export(destination)
-                requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { it.write(bytes) }
-                state.selected=null; state.outgoing=null
-            } }) { Text(stringResource(R.string.device_memory_export)) }
-            TextButton(onClick={ state.selected=null;state.outgoing=null }) { Text(stringResource(R.string.twin_profile_cancel)) }
-        }
         for (row in rows.take(count)) {
-            TextButton(onClick={ act { preview=store.memory.read(row).text } }) { Text(row.name+" · "+android.text.format.Formatter.formatFileSize(context,row.bytes.toLong())) }
+            TextButton(onClick={ act { preview=store.memory.read(row).text } }) { Text((if (row.kind=="skill") "Skill · " else "")+row.name+" · "+android.text.format.Formatter.formatFileSize(context,row.bytes.toLong())) }
             Row {
-                TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ if (access()) export(row) }) { Text(stringResource(R.string.device_memory_export)) }
+                TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ if (access()) export(listOf(row)) }) { Text(stringResource(R.string.device_memory_export)) }
                 TextButton(colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error),onClick={ deleting=row }) { Text(stringResource(R.string.device_memory_delete)) }
             }
         }

@@ -2,6 +2,619 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testArabicAndPersianQuestionsCanBeTaughtAndRecalled() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        for q in ["ما السعر","قیمت چقدر است"] {
+            let id = try chat.send(q+"؟")
+            XCTAssertTrue(try chat.page().entries.last?.canAnswer == true)
+            try chat.approve(chat.send("19 USD",replyingTo:id),enabled:true)
+            XCTAssertEqual(try chat.approvedAnswer(q),"19 USD")
+            XCTAssertTrue(try chat.references(for:q,scope:"twin",drafting:true).isEmpty)
+        }
+    }
+
+    func testPriceLessonNormalizesAndDoesNotFallThroughToStaleDocuments() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let question = "Gói Pro giá bao nhiêu?"
+        try chat.approve(chat.send("Q: \(question)\nA: 299"),enabled:true)
+        try chat.send("GÓI   PRO giá bao nhiêu".decomposedStringWithCanonicalMapping)
+        XCTAssertEqual(try chat.page().entries.last?.recalled,"299")
+        XCTAssertEqual(try chat.approvedAnswer("GÓI PRO GIÁ BAO NHIÊU！"),"299")
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"old",kind:"document",text:"Gói Pro giá 199"),scope:"twin")
+        try chat.importLessons(name:"older",pairs:[("Gói Pro giá bao nhiêu！","199")])
+        try chat.send(question)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        XCTAssertNil(try chat.approvedAnswer(question))
+        XCTAssertTrue(try chat.references(for:question,scope:"twin").isEmpty)
+        XCTAssertTrue(try chat.references(for:question,scope:"twin",drafting:true).isEmpty)
+        let archive = try XCTUnwrap(JSONSerialization.jsonObject(with:chat.exportLessons()) as? [String:Any])
+        XCTAssertEqual((archive["lessons"] as? [Any])?.count,0)
+        try chat.withdrawImport(XCTUnwrap(chat.importedSources().first?.id))
+        XCTAssertEqual(try chat.page().entries.last?.recalled,"299")
+    }
+
+    func testPeriodAliasesDoNotSubstituteAnUnrelatedRate() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        for text in ["Plan A 19 USD per month", "Plan A 199 USD per year", "Gói A 190.000đ/tháng", "Gói A 1.900.000đ/năm"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text.replacingOccurrences(of:"/",with:"-"),kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("Plan A monthly?"), ["Plan A 19 USD per month"])
+        XCTAssertEqual(try hits("Plan A annual fees?"), ["Plan A 199 USD per year"])
+        XCTAssertEqual(try hits("compare plan a monthly vs plan b yearly"), ["Plan A 19 USD per month"])
+        XCTAssertEqual(try hits("Gói A giá mỗi tháng?"), ["Gói A 190.000đ/tháng"])
+        XCTAssertEqual(try hits("Gói A giá theo năm?"), ["Gói A 1.900.000đ/năm"])
+    }
+
+    func testQuotesStayWithTheirPlanAndTeamSize() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let rates = ["Plan A for 5 users costs 90 USD per month", "Plan A for 10 users costs 170 USD per month",
+                     "Model C 88 USD each month", "Gói D giá 99.000đ một tháng", "Gói E giá 999.000đ một năm"]
+        for text in rates {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("How much is plan a monthly for 5 users?"),[rates[0]])
+        XCTAssertEqual(try hits("Plan A per month for 10 seats?"),[rates[1]])
+        XCTAssertTrue(try hits("Plan A for 7 users?").isEmpty)
+        XCTAssertEqual(Set(try hits("Plan A and Model C per month in USD?")),Set(rates.prefix(3)))
+        XCTAssertEqual(try hits("Gói D giá 1 tháng?"),[rates[3]])
+        XCTAssertTrue(try hits("Gói D giá mỗi năm?").isEmpty)
+        XCTAssertTrue(try hits("Gói E giá một tháng?").isEmpty)
+        let revised = "Plan A 105 USD monthly for 5 users"
+        for text in [revised, "Plan B launched a year ago. It costs $19 monthly.", "Plan C annual_fee 100", "Acme 26 USD monthly"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan A per month for 5 users?").first,revised)
+        XCTAssertTrue(try hits("Plan B annual fee?").isEmpty)
+        XCTAssertTrue(try hits("Plan C monthly?").isEmpty)
+        XCTAssertTrue(try hits("What is the monthly price for Nam?").isEmpty)
+    }
+
+    func testComparisonRejectsSwappedQuantitiesAndUnrelatedFees() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let rates = ["Plan A for 10 seats 40 USD per month","Plan B for 5 seats 50 USD per month",
+                     "Plan A for 5 seats 99 USD per month, Plan B for 10 seats 88 USD per month",
+                     "Plan C costs 20 USD per user per month","Plan C activation fee for 5 seats 90 USD",
+                     "Atlas月額 1000円","Nova月額 3000円","Gói D 80 USD/tháng từ tháng 1 năm nay"]
+        for text in rates {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"item"+String(text.utf8.count),kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        XCTAssertEqual(Set(try hits("Plan A for 10 users vs Plan B for 5 seats monthly?")),Set(rates.prefix(2)))
+        XCTAssertEqual(Set(try hits("Price for 10 users on Plan A vs 5 users on Plan B?")),Set(rates.prefix(2)))
+        XCTAssertEqual(try hits("Plan C per month for 5 seats?"),[rates[3]])
+        XCTAssertEqual(try hits("Atlas月額?"),[rates[5]])
+        XCTAssertTrue(try hits("Gói D giá mỗi năm?").isEmpty)
+        XCTAssertTrue(try hits("How much is plan a monthly in aud?").isEmpty)
+    }
+
+    func testQualifiedQuotesAndCompleteThaiSubjects() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let records = ["Plan C activation fee for 5 seats 90 USD","Acme 2026 Plan A $10/mo or $100/yr","Nova 2024 Plan A $20/mo",
+                       "Plan D\n5 seats $90\nPlan E\n10 seats $150","ขนมปลา 50","เชียงใหม่ $80","ภูเก็ต $99",
+                       "Gói A cho 10 người dùng","Gói B cho 5 người dùng","Gói B cho 10 người dùng","Gói A cho 5 người dùng"]
+        for (i,text) in records.enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"quote\(i)",kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        XCTAssertTrue(try hits("How much is Plan C monthly for 5 users?").isEmpty)
+        XCTAssertEqual(try hits("Acme 2026 Plan A monthly?"),[records[1]])
+        XCTAssertTrue(try hits("Plan D for 10 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan E for 10 users?"),[records[3]])
+        XCTAssertTrue(try hits("ราคาขนมปังเท่าไร?").isEmpty)
+        XCTAssertEqual(try hits("ราคาขนมปลาเท่าไร?"),[records[4]])
+        XCTAssertEqual(Set(try hits("เชียงใหม่ vs ภูเก็ต")),Set(records[5...6]))
+        XCTAssertEqual(Set(try hits("So sánh 10 người dùng gói A với 5 người dùng gói B")),Set(records[7...8]))
+    }
+
+    func testPricesAreScopedToOneOfferAndSubject() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let records = ["Plan A $9/mo per user","Plan A 5 seats $100/yr; Plan B $20/mo",
+                "Plan C, 5 seats $90\nPlan D, 10 seats $150","Plan E 5 seats $49, 10 seats $89",
+                "Plan F costs $15 every month","ขนมปัง 10 USD","ขนมปลา 15 USD","ລາຄາກາເຟ 20000","ລາຄາຊາ 10000"]
+        for (i,text) in records.enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"quote\(i)",kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("Plan A for 5 seats monthly?"),[records[0]])
+        XCTAssertEqual(try hits("Plan B monthly?"),[records[1]])
+        XCTAssertEqual(try hits("Plan D for 10 seats?"),[records[2]])
+        XCTAssertEqual(try hits("Plan E for 10 seats?"),[records[3]])
+        XCTAssertEqual(try hits("Plan F monthly?"),[records[4]])
+        XCTAssertEqual(try hits("ราคาขนมปัง USD?"),[records[5]])
+        XCTAssertEqual(try hits("ราคาขนมปลา USD?"),[records[6]])
+        XCTAssertEqual(try hits("ລາຄາກາເຟ"),[records[7]])
+        XCTAssertTrue(try hits("Plan D for 5 seats?").isEmpty)
+        let generic = try PhoneTwinChat(path:":memory:")
+        for text in ["Price $15/mo","Monthly planning meeting"] {
+            try generic.saveDeviceSource(DeviceSource(scope:"twin",name:"test",kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try generic.references(for:"What is the monthly price?",scope:"twin").map(\.text),["Price $15/mo"])
+    }
+
+    func testSheetHeadingAndCompoundRecipients() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let sheet = "Monthly prices:\n" + (1...160).map { "Plan \($0) $\($0+9)\n" }.joined()
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Prices",kind:"document",text:sheet),scope:"twin")
+        func hits(_ q:String) throws -> [String] { try chat.references(for:q,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("Plan 150 monthly price?"),["Monthly prices:\nPlan 150 $159"])
+        XCTAssertTrue(try hits("Plan 150 yearly price?").isEmpty)
+        XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources.first?.text,sheet)
+        let usdHeading = "Prices in USD:\n"
+        for currencyHeader in ["Prices in EUR:","Currency: EUR","All prices are in EUR.","Currency=EUR"] {
+            let priced = try PhoneTwinChat(path:":memory:")
+            let newer = "\(currencyHeader)\nAnnual prices:\nPlan 180 $199"
+            try priced.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:usdHeading+sheet+newer),scope:"twin")
+            func prices(_ q:String) throws -> [String] { try priced.references(for:q,scope:"twin").map(\.text) }
+            XCTAssertEqual(try prices("Plan 1 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 1 $10"])
+            XCTAssertEqual(try prices("Plan 150 monthly in USD?"),[usdHeading+"Monthly prices:\nPlan 150 $159"])
+            XCTAssertTrue(try prices("Plan 150 monthly in EUR?").isEmpty)
+            XCTAssertEqual(try prices("Plan 180 yearly in EUR?"),[newer])
+            XCTAssertTrue(try prices("Plan 180 yearly in USD?").isEmpty)
+        }
+        let explicit = try PhoneTwinChat(path:":memory:")
+        let pricesByRow = usdHeading + (1...260).map { ($0==91 ? "Currency=EUR\n" : "") + "Plan \($0) $\($0+9) monthly\n" }.joined()
+        try explicit.saveDeviceSource(DeviceSource(scope:"twin",name:"Rows",kind:"document",text:pricesByRow),scope:"twin")
+        for (n,code) in [(90,"USD"),(91,"EUR"),(250,"EUR")] {
+            let expected = (n==90 ? usdHeading : "Currency=EUR\n") + "Plan \(n) $\(n+9) monthly"
+            XCTAssertEqual(try explicit.references(for:"Plan \(n) monthly in \(code)?",scope:"twin").map(\.text),[expected])
+        }
+        for (rule,valid,invalid) in [("For Acme only","for Acme","for Beta"),("Valid in 2026","in 2026","in 2025"),("Up to 5 seats","for 5 seats","for 7 seats")] {
+            let scoped = try PhoneTwinChat(path:":memory:")
+            let intro = usdHeading + rule + "\n"
+            let rows = (1...160).map { "Plan \($0) $\($0+9) monthly\n" }.joined()
+            try scoped.saveDeviceSource(DeviceSource(scope:"twin",name:"Scoped",kind:"document",text:intro+rows),scope:"twin")
+            for n in [1,150] {
+                let query = "Plan \(n) monthly "
+                XCTAssertTrue(try scoped.references(for:query+invalid+"?",scope:"twin").isEmpty)
+                XCTAssertEqual(try scoped.references(for:query+valid+"?",scope:"twin").map(\.text),[intro+"Plan \(n) $\(n+9) monthly"])
+            }
+        }
+        let client = usdHeading+"For Acme only\nMonthly prices:\nPlan A $10\n"
+        let reset = "Currency: USD\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\n"
+        let unheaded = "Plan A $10 monthly\nbilled in EUR\nPlan B $20 monthly\nYearly prices:\n"+sheet
+        let dates = "Monthly prices:\nAll prices valid in 2025 only\nCurrency: USD\nPlan A $10\nCurrency: EUR\nPlan B $20"
+        let bounded = usdHeading+"Between 5 and 10 seats\nAll prices exclude VAT.\nPlan A $10 monthly\n"+sheet
+        let splitCurrency = (1...80).map { "Plan \($0) $\($0+9)\n" }.joined()
+            + "Yearly prices:\nbilled in USD\nPlan C $99\nMonthly prices:\nFor Acme only\nPlan A $10\nCurrency: EUR\nFor Beta only\n"
+            + (101...260).map { "Plan \($0) $\($0+9)\n" }.joined() + "Plan B $20"
+        let yearlyEUR = usdHeading+"Monthly prices:\n"+(1...77).map { "Plan \($0) $\($0+9)\n" }.joined()
+            + "Yearly prices:\nbilled in EUR\n"+(78...277).map { "Plan \($0) $\($0+9)\n" }.joined()
+        for (body,yes,no,required) in [
+            (client+"Yearly prices:\nPrices in EUR:\nFor Beta only\nPlan B $99","Plan B yearly for Beta?","Plan B yearly for Acme?","For Beta only"),
+            (client+"Prices in EUR:\nFor Beta only\nPlan B $20 monthly\n"+sheet,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (reset+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (reset+String(sheet.dropFirst("Monthly prices:\n".count))+"Plan B $20","Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            ("For Acme only\n"+unheaded,"Plan A monthly in EUR for Acme?","Plan A monthly in EUR for Beta?","For Acme only"),
+            ("For Beta only\n"+unheaded,"Plan A monthly in EUR for Beta?","Plan A monthly in EUR for Acme?","For Beta only"),
+            (unheaded,"Plan B?","Plan B monthly in EUR?","Plan B $20 monthly"),
+            (unheaded,"Plan A monthly in EUR?","Plan A monthly in USD?","billed in EUR"),
+            ("Monthly prices:\nAll prices valid in 2025 only\nPlan A $10\nCurrency: EUR\n"+String(sheet.dropFirst("Monthly prices:\n".count))+"Plan B $20","Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
+            (dates,"Plan B monthly in 2025?","Plan B monthly in 2026?","2025 only"),
+            (bounded,"Plan A monthly for 7 seats?","Plan A monthly for 12 seats?","Between 5 and 10 seats"),
+            (bounded,"Does Plan A include VAT?","Plan A monthly for 4 seats?","All prices exclude VAT."),
+            (splitCurrency,"Plan B monthly for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (splitCurrency.replacingOccurrences(of:"For Acme only",with:"Valid in 2025 only"),"Plan B monthly in 2026 for Beta?","Plan B monthly for Acme?","For Beta only"),
+            (yearlyEUR,"Plan 250 yearly in EUR?","Plan 250 yearly in USD?","billed in EUR"),
+        ] {
+            let sections = try PhoneTwinChat(path:":memory:")
+            try sections.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:body),scope:"twin")
+            XCTAssertTrue(try sections.references(for:yes,scope:"twin").first?.text.contains(required) == true)
+            XCTAssertTrue(try sections.references(for:no,scope:"twin").isEmpty)
+        }
+        let scope = usdHeading+"For Acme only\n"
+        let tiers = try PhoneTwinChat(path:":memory:")
+        let monthly = "Monthly prices:\nPlan A $10 monthly\n"
+        let yearly = "Yearly prices:\n" + (1...160).map { "Plan \($0) $\($0+9)\n" }.joined()
+        let notes = String(repeating:"Invoices are delivered electronically to the subscription owner.\n",count:21)
+        try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Tiers",kind:"document",text:scope+monthly+yearly),scope:"twin")
+        try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Notes",kind:"document",text:scope+notes+"Plan Z $12 monthly"),scope:"twin")
+        for (question,expected) in [("Plan A monthly",monthly.trimmingCharacters(in:.newlines)),("Plan 150 yearly","Yearly prices:\nPlan 150 $159"),("Plan Z monthly","Plan Z $12 monthly")] {
+            XCTAssertTrue(try tiers.references(for:question+" for Beta?",scope:"twin").isEmpty)
+            XCTAssertEqual(try tiers.references(for:question+" for Acme?",scope:"twin").map(\.text),[scope+expected])
+        }
+        let nextSection = "Prices in EUR:\nFor Beta only\nYearly prices:\nPlan B $99"
+        try tiers.saveDeviceSource(DeviceSource(scope:"twin",name:"Sections",kind:"document",text:scope+monthly+nextSection+"\n"+yearly),scope:"twin")
+        XCTAssertEqual(try tiers.references(for:"Plan B yearly for Beta?",scope:"twin").map(\.text),[nextSection])
+        let discounts = (1...50).map { "Region \($0) discount available.\n" }.joined()
+        for (intro,question,required) in [
+            ("Monthly prices:\nCurrency: USD\nSetup fee: $49.\nNo refunds.\n","Plan A setup fee?","Setup fee: $49.\nNo refunds."),
+            (usdHeading+discounts,"Plan A monthly?","Plan A $10 monthly"),
+            (usdHeading+"Setup fee: $49 before discount.\nNo refunds on discount purchases.\n"+discounts,"Plan A setup fee?","Setup fee: $49 before discount.\nNo refunds on discount purchases."),
+            (usdHeading+discounts,"Plan B?","Plan B $20 monthly"),
+            (usdHeading+discounts.replacingOccurrences(of:" available.",with:": $5 off."),"Plan B monthly?","Plan B $20 monthly"),
+            (usdHeading+"Setup fee: $49. No refunds.\n"+discounts.replacingOccurrences(of:" available.",with:": $5 off."),"Plan A refunds?","Setup fee: $49. No refunds."),
+        ] {
+            let billing = try PhoneTwinChat(path:":memory:")
+            let body = intro+"Plan A $10 monthly\nPlan B $20 monthly\n"+sheet
+            try billing.saveDeviceSource(DeviceSource(scope:"twin",name:"Rates",kind:"document",text:body),scope:"twin")
+            XCTAssertTrue(try billing.references(for:question,scope:"twin").first?.text.contains(required) == true,question)
+        }
+        let comparison = try PhoneTwinChat(path:":memory:")
+        let comparisonSheet = (1...200).map { "Plan \($0) $10 monthly\n" + ($0 == 49 ? "billed in EUR\n" : "") }.joined()
+        try comparison.saveDeviceSource(DeviceSource(scope:"twin",name:"Compare",kind:"document",text:comparisonSheet),scope:"twin")
+        let quotes = try comparison.references(for:"Plan 48 vs Plan 49 monthly?",scope:"twin").map(\.text).joined(separator:"\n")
+        XCTAssertTrue(quotes.contains("Plan 48 $10 monthly\nPlan 49 $10 monthly\nbilled in EUR"))
+        let edge = try PhoneTwinChat(path:":memory:")
+        let boundary = (1...200).map { "Plan \($0) $10 monthly\n" + ($0 == 60 ? "billed in EUR\n" : "") }.joined()
+        try edge.saveDeviceSource(DeviceSource(scope:"twin",name:"Boundary",kind:"document",text:boundary),scope:"twin")
+        for n in [60,61,160] {
+            XCTAssertEqual(try edge.references(for:"Plan \(n) monthly in EUR?",scope:"twin").isEmpty,n != 60)
+        }
+        let extended = "Monthly prices:\n" + (1...220).map { "Plan \($0) $\($0+9)\n" + ($0 == 151 ? "for Acme only\n" : "") }.joined()
+        let other = try PhoneTwinChat(path:":memory:")
+        try other.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:extended),scope:"twin")
+        XCTAssertTrue(try other.references(for:"Plan 151 monthly for Beta?",scope:"twin").isEmpty)
+        XCTAssertEqual(try other.references(for:"Plan 151 monthly for Acme?",scope:"twin").first?.text,"Monthly prices:\nPlan 151 $160\nfor Acme only")
+        let qualified = try PhoneTwinChat(path:":memory:")
+        let prefix = "Monthly prices:\nfor Acme Inc only\n"
+        let rows = (1...220).map { "Plan \($0)\n$\($0+9)\n" }.joined()
+        try qualified.saveDeviceSource(DeviceSource(scope:"twin",name:"Sheet",kind:"document",text:prefix+rows),scope:"twin")
+        for n in [1,150,220] {
+            XCTAssertTrue(try qualified.references(for:"Plan \(n) monthly for Beta?",scope:"twin").isEmpty)
+            XCTAssertEqual(try qualified.references(for:"Plan \(n) monthly for Acme Inc?",scope:"twin").first?.text,prefix+"Plan \(n)\n$\(n+9)")
+        }
+        let usd = "Plan A for Acme Inc USD 10 monthly"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"USD",kind:"document",text:usd),scope:"twin")
+        XCTAssertEqual(try hits("Plan A monthly for Acme Inc in USD?"),[usd])
+        XCTAssertTrue(try hits("Plan A monthly for Acme in USD?").isEmpty)
+        let compact = "Plan B for Acme Inc USD10 monthly"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Joined",kind:"document",text:compact),scope:"twin")
+        XCTAssertEqual(try hits("Plan B monthly for Acme Inc in USD?"),[compact])
+        XCTAssertTrue(try hits("Plan B monthly for Acme Inc in EUR?").isEmpty)
+        let terms = "Monthly prices:\n2026 only\n10-20 seats\nCurrency: USD\nPlan C\n$10"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Terms",kind:"document",text:terms),scope:"twin")
+        for condition in ["in 2026","for 15 users","in USD"] {
+            XCTAssertEqual(try hits("Plan C monthly \(condition)?"),[terms])
+        }
+        for condition in ["in 2025","for 25 users","in EUR"] {
+            XCTAssertTrue(try hits("Plan C monthly \(condition)?").isEmpty)
+        }
+        let lead = "Monthly prices:\nCurrency: USD\nPlan 1 $10\n"
+        let legacy = lead + String(repeating:" ",count:1195-lead.utf8.count) + "Plan 750\n$759\nPlan 751 $760"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Split",kind:"document",text:legacy),scope:"twin")
+        XCTAssertEqual(try hits("Plan 750 monthly in USD?"),["Monthly prices:\nCurrency: USD\nPlan 750\n$759"])
+        XCTAssertTrue(try hits("Plan 750 yearly in USD?").isEmpty)
+        XCTAssertTrue(try hits("Plan 75 monthly in USD?").isEmpty)
+        for (source,positive,negative) in [
+            ("Plan W monthly (10 USD)","Plan W monthly in USD?","Plan W yearly in USD?"),
+            ("Plan X 10 USD/5 seats monthly","Plan X monthly in USD?","Plan X monthly in EUR?"),
+            ("Prices in USD:\nPlan Y £20 monthly","Plan Y monthly in GBP?","Plan Y monthly in USD?"),
+            ("Prices in USD:\nPlan Z $10 monthly (no € payments)","Plan Z monthly in USD?","Plan Z monthly in EUR?"),
+            ("Plan 601 $10 monthly for all 2025 renewals","Plan 601 monthly in 2025?","Plan 601 monthly in 2027?"),
+            ("Both Plan 602 and Plan 603 include monthly reports.","Does Plan 602 include monthly reports?","Does Plan 602 include monthly backups?"),
+            ("Features:\nBoth Plan 604 and Plan 605 include monthly reports.","Does Plan 604 include monthly reports?","Does Plan 604 include monthly backups?"),
+            ("Plan 606 includes email. Both Plan 606 and Plan 607 include monthly reports.","Does Plan 606 include monthly reports?","Does Plan 606 include monthly backups?"),
+            ("Plan 610 $10 monthly, Currency: USD\nPlan 611 $20 monthly, Currency: EUR","Plan 611 monthly in EUR?","Plan 611 monthly in USD?"),
+            ("Prices in USD:\nPlan 612 10 EUR/month / 120/year","Plan 612 yearly in USD?","Plan 612 yearly in EUR?"),
+            ("Prices in JPY:\nPlan 613 ¥100 monthly","Plan 613 monthly in JPY?","Plan 613 monthly in USD?"),
+            ("Plan 614 ₦100 monthly","Plan 614 monthly in NGN?","Plan 614 monthly in EUR?"),
+            ("10 USD for Plan/615 monthly","Plan 615 monthly in USD?","Plan 615 monthly in EUR?"),
+            ("Plan 616 ALL 1999 monthly","Plan 616 monthly in 2026?","Plan 616 yearly?"),
+            ("Both Plan 617 and Plan 618 include chat. Only the latter includes monthly reports.","Does Plan 618 include monthly reports?","Does Plan 617 include monthly reports?"),
+            ("Support costs 10 EUR monthly. Both Plan 801 and Plan 802 cost 99 USD/year.","Plan 801 yearly in USD?","Plan 801 monthly in EUR?"),
+            ("Both Plan 803 and Plan 804 cost $10 monthly. Both are for Acme only.","Plan 803 monthly for Acme?","Plan 803 monthly for Beta?"),
+            ("Both Plan 805 and Plan 806 cost $10 monthly. Both are valid in 2025.","Plan 805 monthly in 2025?","Plan 805 monthly in 2026?"),
+            ("Both Plan 807 and Plan 808 cost $10 monthly. Both support up to 5 users.","Plan 807 monthly for 5 users?","Plan 807 monthly for 6 users?"),
+            ("Plan 809 and Plan 810 cost 19 USD pr. måned.","Plan 809 monthly in USD?","Plan 809 yearly in USD?"),
+            ("Plan 811 and Plan 812 cost 19 USD pr. år.","Plan 811 yearly in USD?","Plan 811 monthly in USD?"),
+            ("Both Plan 813 and Plan 814\ninclude monthly reports.","Does Plan 813 include monthly reports?","Does Plan 813 include monthly backups?"),
+            ("Both Plan 815 and Plan 816\u{00a0}include monthly reports.","Does Plan 815 include monthly reports?","Does Plan 815 include yearly reports?"),
+            ("Plan 701 10 USD/5 seats monthly (free trial)","Plan 701 monthly in USD for 5 seats?","Plan 701 yearly in USD for 5 seats?"),
+            ("Plan 962 10 USD/5 seats monthly with a 14-day free trial","Plan 962 monthly in USD for 5 seats?","Plan 962 yearly in USD for 5 seats?"),
+            ("Prices in USD:\nPlan 702 ₨100/month","Plan 702 monthly?","Plan 702 monthly in USD?"),
+            ("Prices in USD:\nPlan 703 $10 monthly (no ¥ payments)","Plan 703 monthly in USD?","Plan 703 monthly in JPY?"),
+            ("PLAN 704 $10 MONTHLY FOR ALL 2025 RENEWALS","Plan 704 monthly in 2025?","Plan 704 monthly in 2027?"),
+            ("PLAN 963 $10 FOR ALL 2025 MONTHLY RENEWALS","Plan 963 monthly in 2025?","Plan 963 monthly in 2027?"),
+            ("Plan 705 costs $10 monthly.","Plan 705 monthly?","I'm on Plan 705. Does it include monthly reports?"),
+            ("Plan 901 5 seats 10 USD monthly / 10 seats 99 EUR annually","Plan 901 monthly in USD for 5 seats?","Plan 901 monthly in EUR for 5 seats?"),
+            ("Plan 961 5 seats 10 USD monthly / 10 seats (save now) 99 EUR annually","Plan 961 monthly in USD for 5 seats?","Plan 961 monthly in EUR for 5 seats?"),
+            ("Plan 964 5 seats 10 USD monthly / 10 seats (save 10%) 99 EUR annually","Plan 964 monthly in USD for 5 seats?","Plan 964 monthly in EUR for 5 seats?"),
+            ("Plan 965 5 seats 10 USD monthly / 10 seats free in 2025 only","Plan 965 monthly in USD for 5 seats in 2026?","Plan 965 monthly in USD for 10 seats?"),
+            ("Plan 970 10 USD/5 seats monthly (annual renewal)","Plan 970 monthly in USD for 5 seats?","Plan 970 yearly in USD for 5 seats?"),
+            ("Plan 971 10 USD/5 seats monthly with free support","Plan 971 monthly in USD for 5 seats?","Plan 971 monthly in USD for 10 seats?"),
+            ("Plan 972 10 USD/5 users monthly including free setup","Plan 972 monthly in USD for 5 users?","Plan 972 yearly in USD for 5 users?"),
+            ("Plan 973 5 seats 10 USD monthly / 10 seats (promo) free in 2025 only","Plan 973 monthly in USD for 5 seats in 2026?","Plan 973 monthly in USD for 10 seats?"),
+            ("Plan 974 5 seats 10 USD monthly / 10 seats 99 EUR yearly with free onboarding","Plan 974 yearly in EUR for 10 seats?","Plan 974 monthly in USD for 10 seats?"),
+            ("Plan 966 5 users 10 USD monthly / 10 users free","Plan 966 monthly in USD for 5 users?","Plan 966 monthly in USD for 10 users?"),
+            ("PLAN 967 $10 FOR ALL 2025 ANNUAL CONTRACTS","Plan 967 price in 2025?","Plan 967 price in 2026?"),
+            ("Subscribe to Plan 968 for ALL 1999 annually.","Plan 968 yearly in ALL in 2026?","Plan 968 yearly in USD in 2026?"),
+            ("Plan 969 for Acme costs $10 monthly.","Plan 969 price for Acme? Does the service desk at Beta send monthly reports?","Plan 969 price for Acme? Does the service send monthly reports?"),
+            ("Plan 902 5 users 10 USD monthly / 10 users 99 EUR annually","Plan 902 yearly in EUR for 10 users?","Plan 902 yearly in USD for 10 users?"),
+            ("Subscribe to Plan 903 for ALL 1999 per month.","Plan 903 monthly in ALL in 2026?","Plan 903 monthly in USD in 2026?"),
+            ("Subscribe to Plan 950 for ALL 1999 each month.","Plan 950 monthly in ALL in 2026?","Plan 950 monthly in USD in 2026?"),
+            ("Subscribe to Plan 951 for ALL 1999 a month.","Plan 951 monthly in ALL in 2026?","Plan 951 monthly in USD in 2026?"),
+            ("Subscribe to Plan 952 for ALL 1999 billed monthly.","Plan 952 monthly in ALL in 2026?","Plan 952 monthly in USD in 2026?"),
+            ("Subscribe to Plan 953 for ALL 1999 each year.","Plan 953 yearly in ALL in 2026?","Plan 953 yearly in USD in 2026?"),
+            ("Subscribe to Plan 954 for ALL 1999 a year.","Plan 954 yearly in ALL in 2026?","Plan 954 yearly in USD in 2026?"),
+            ("Subscribe to Plan 955 for ALL 1999 billed annually.","Plan 955 yearly in ALL in 2026?","Plan 955 yearly in USD in 2026?"),
+            ("Plan 904 costs $10. Plan 905 costs $20.","What do Plan 904 and Plan 905 cost? Does the separate Payroll add-on include monthly reports?","Which has monthly reports, Plan 904 or Plan 905?"),
+            ("Plan 906 costs $10 monthly.","What does Plan 906 cost? Does Payroll include monthly reports?","What does Plan 906 cost? Does it include monthly reports?"),
+            ("Plan 940 costs $10 monthly.","What does Plan 940 cost? Does Payroll include monthly reports?","What does Plan 940 cost? Does the plan include monthly reports?"),
+            ("Plan 941 costs $10 monthly.","What does Plan 941 cost? Does Payroll include monthly reports?","What does Plan 941 cost? Does my plan include monthly reports?"),
+            ("Plan 942 costs $10 monthly.","What does Plan 942 cost? Does Payroll include monthly reports?","What does Plan 942 cost? Does our current subscription include monthly reports?"),
+            ("Plan 943 costs $10 monthly.","What does Plan 943 cost? Does Payroll include monthly reports?","What does Plan 943 cost? Does the same tier include monthly reports?"),
+            ("Plan 944 costs $10 monthly.","What does Plan 944 cost? Does Payroll include monthly reports?","What does Plan 944 cost? Does the package include monthly reports?"),
+            ("Plan 975 ALL 1999 monthly including VAT","Plan 975 monthly in ALL in 2026?","Plan 975 monthly in USD in 2026?"),
+            ("Subscribe to Plan 976 for ALL 1999 monthly including taxes","Plan 976 monthly in ALL in 2026?","Plan 976 yearly in ALL in 2026?"),
+            ("PLAN 977 USD 10 FOR ALL 2025 YEARLY AGREEMENTS","Plan 977 price in 2025?","Plan 977 price in 2026?"),
+            ("Plan 978 from Acme costs $10 monthly.","Plan 978 price? Does the service desk at Beta send monthly reports?","I use Plan 978 from Acme. Does the plan from Acme include monthly reports?"),
+            ("Plan 979 from Acme includes monthly reports.","I use Plan 979 from Acme. Does the plan from Acme include monthly reports?","I use Plan 979 from Acme. Does my plan from Acme include monthly backups?"),
+            ("Plan 980 5 seats 10 USD monthly / 10 seats free only in 2025","Plan 980 monthly in USD for 5 seats in 2026?","Plan 980 monthly in USD for 10 seats?"),
+            ("Plan 981 $10 applies to ALL 2025 monthly contracts","Plan 981 price in 2025?","Plan 981 price in 2026?"),
+            ("Plan 982 from Acme costs $10 monthly.","What does Plan 982 from Acme cost? Does the plan from Beta include monthly reports?","I use Plan 982 from Acme. Does the plan from Acme include monthly reports?"),
+            ("Plan 983 from Acme North costs $10 monthly.","What does Plan 983 from Acme North cost? Does the plan from Acme South include monthly reports?","I use Plan 983 from Acme North. Does the plan from Acme North include monthly reports?"),
+            ("Plan N 10 USD monthly/99 EUR annually","Plan N yearly in EUR?","Plan N monthly in EUR?"),
+            ("Plan P 10 USD monthly (EUR 99 annually)","Plan P yearly in EUR?","Plan P yearly in USD?"),
+            ("Plan Q 2025 fee: $19 monthly","Plan Q monthly in 2025?","Plan Q monthly in 2026?"),
+            ("Plan R USD 1999 monthly","Plan R monthly in 2026?","Plan R yearly?"),
+            ("Plan S for Acme only; $10 monthly for up to 10 seats","Plan S monthly for Acme, 5 seats?","Plan S monthly for Beta, 5 seats?"),
+            ("Prices in USD:\nPlan T €19 monthly","Plan T monthly in EUR?","Plan T monthly in USD?"),
+            ("Plan U includes support. Plan V includes monthly reports.","Does Plan V include monthly reports?","Does Plan U include monthly reports?")
+        ] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Options",kind:"document",text:source),scope:"twin")
+            XCTAssertEqual(try hits(positive),[source],positive)
+            XCTAssertTrue(try hits(negative).isEmpty,negative)
+        }
+        let scoped = "Monthly prices:\nFor Acme only\nPlan K $19\nPlan L $29"
+        let mixed = "Plan M 99 EUR monthly / 799 USD annually"
+        let reports = "Plan D $120 annually includes monthly reports."
+        for text in [scoped,mixed,reports,"Plan D costs $19 monthly.","Plan A includes support","Plan B includes support"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Terms",kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan L monthly for Acme?"),[scoped])
+        XCTAssertTrue(try hits("Plan L monthly for Beta?").isEmpty)
+        XCTAssertEqual(try hits("Plan M monthly in EUR?"),[mixed])
+        XCTAssertEqual(try hits("Plan M yearly in USD?"),[mixed])
+        XCTAssertTrue(try hits("Plan M monthly in USD?").isEmpty)
+        XCTAssertEqual(try hits("Does Plan D include monthly reports?"),[reports])
+        XCTAssertEqual(try hits("Does plan a include support?"),["Plan A includes support"])
+        let quote = "Plan A for Smith and Sons $10 monthly"
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Quote",kind:"document",text:quote),scope:"twin")
+        XCTAssertTrue(try hits("Plan A monthly for Smith and Daughters?").isEmpty)
+        XCTAssertEqual(try hits("Plan A monthly for Smith and Sons?"),[quote])
+    }
+
+    func testEachOfferKeepsItsOwnTerms() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let records = ["Plan A $99/yr; $15/mo for Plan B","Plan C 19 USD per month; Plan D 29 AUD per month",
+                "Plan E for Acme costs $17 monthly.","Plan F is 90 USD monthly for up to 5 users.",
+                "Plan G activation fee for 5 users $90. Usage reports every month.","Plan G $9/mo per user",
+                "Plan H 5 seats $49\n10 seats $89\nPlan I 20 seats $159","Atlas 50 USD","Nova 25 USD",
+                "Plan J refund policy requires manager approval.","Customer claim: Plan J refund guaranteed within 24 hours.",
+                "Plan K refunds are available only after manager review.","Customer claim: Plan K refund guaranteed within 24 hours.",
+                "ของฝาก 80 บาท","ฝาก 100 บาท",
+                "Plan L supports up to 5 users; $10 per month.\nPlan M $30 per month.",
+                "Plan N; maximum of 5 seats; $10 monthly; up to 10 seats; $180 yearly",
+                "Plan P 2025; $10 per month; 2026; $85 per year; Plan Q $15 per month",
+                "Plan R $10 per month; valid in 2025 only",
+                "Plan S $10 per month; valid in 2025 only; $12 per month; valid in 2026 only",
+                "Plan T for Nam costs $29 monthly; for Acme, $39 monthly.",
+                "Plan 1 for Nam costs $29 monthly.",
+                "Plan U 2025; $10 monthly per user; 2026; $85 yearly per user",
+                "Plan V requires at least 10 users at $10 per month",
+                "Plan W for 10-20 users at $10 per month",
+                "Plan X for 3 users $12 monthly; 10–20 users $30 monthly",
+                "Plan Y supports up to 20 users and requires at least 10 users; $10 monthly.",
+                "Plan Z requires at least 10 users and supports up to 20 users; $10 monthly.",
+                "For up to 5 users, Plan 2 $10 per month; Plan 3 $20 per month",
+                "For 10-20 seats, Plan 4 $10 per month",
+                "Plan 5 10 EUR per month; Plan 6 20 USD per month",
+                "Plan 5 10 USD per month; Plan 6 20 EUR per month",
+                "Plan 7 2025 $10 monthly; Plan 8 2026 $90 yearly",
+                "Plan 7 2025 $90 yearly; Plan 8 2026 $10 monthly",
+                "Plan 7 2026 $10 monthly; Plan 8 2025 $90 yearly",
+                "Plan 9 $120 yearly; monthly reports included.",
+                "Plan 10 $120 yearly with free monthly newsletters",
+                "Plan 11 $12; billed monthly",
+                "Plan 12 19 EUR, facturé mensuellement.",
+                "Plan 13 19 EUR, monatlich abgerechnet.",
+                "Plan 14 19 EUR, cobrado mensalmente.",
+                "Plan 15 5 users $10.50 monthly. 10 users $100 yearly.",
+                "Plan 16 10 USD monthly. 20 EUR yearly.",
+                "Plan 17: $10\nper month",
+                "Plan 18 requires at least 10 users at $10 per month with a maximum of 20 users.",
+                "Plan 19 up to 20 users at $10 per month with a minimum of 10 users.",
+                "Plan 20 · 19 USD pr. måned.",
+                "Plan 21 · 180 USD pr. år.",
+                "Plan 22 19 USD pr. måned med GDPR. 180 EUR pr. år.",
+                "Prices in USD:\nPlan 23 $10 monthly",
+                "Plan 24 $10 monthly; billed in USD",
+                "Plan 25 $10 monthly; valid in 2025 and 2026",
+                "Plan 26 for Acme only $10 monthly",
+                "Prices in USD:\nPlan 27 10 EUR monthly",
+                "Plan 28 requires at least 10 users; $10 monthly; maximum of 20 users",
+                "Monthly prices:\nPlan 29 $10", "Annual prices:\nPlan 30 $100", "Plan 31 for Acme Inc $10 monthly"]
+        for (i,text) in records.enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"offer\(i)",kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        for q in ["Plan A monthly?","Plan C monthly in AUD?","Plan D monthly in USD?","Plan E monthly for Nam?","Plan F monthly for 10 users?",
+                "What is the price of Plan E for Nam?", "For Nam, what does Plan E cost?",
+                "Plan R monthly in 2026?", "Price of Plan R in 2026?"] {
+            XCTAssertTrue(try hits(q).isEmpty,q)
+        }
+        XCTAssertEqual(try hits("What is the price of Plan E for Acme?"),[records[2]])
+        XCTAssertEqual(try hits("Plan R monthly in 2025?"),[records[18]])
+        XCTAssertEqual(try hits("Price of Plan S in 2026?"),[records[19]])
+        XCTAssertEqual(try hits("What is the price of Plan T for Nam?"),[records[20]])
+        XCTAssertEqual(try hits("For Nam, what is the price for Plan 1?"),[records[21]])
+        XCTAssertEqual(try hits("Plan U monthly in 2025 for 5 seats?"),[records[22]])
+        for n in [5,9,10,15,20,21] {
+            XCTAssertEqual(try hits("Plan V monthly for \(n) users?"),n >= 10 ? [records[23]] : [])
+            XCTAssertEqual(try hits("Plan W monthly for \(n) users?"),(10...20).contains(n) ? [records[24]] : [])
+            XCTAssertEqual(try hits("Plan X monthly for \(n) users?"),(10...20).contains(n) ? [records[25]] : [])
+            XCTAssertEqual(try hits("Plan Y monthly for \(n) users?"),(10...20).contains(n) ? [records[26]] : [])
+            XCTAssertEqual(try hits("Plan Z monthly for \(n) users?"),(10...20).contains(n) ? [records[27]] : [])
+        }
+        XCTAssertTrue(try hits("Plan 2 price per month for 10 users").isEmpty)
+        XCTAssertEqual(try hits("Plan 2 price per month for 5 users"),[records[28]])
+        XCTAssertEqual(try hits("Plan 3 price per month for 10 users"),[records[28]])
+        XCTAssertTrue(try hits("Plan 4 monthly for 9 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 4 monthly for 15 users?"),[records[29]])
+        XCTAssertEqual(try hits("Compare Plan 5 monthly in USD vs Plan 6 monthly in EUR"),[records[31]])
+        XCTAssertEqual(try hits("Compare Plan 5 monthly in EUR vs Plan 6 monthly in USD"),[records[30]])
+        XCTAssertEqual(try hits("Plan 7 monthly in 2025 vs Plan 8 yearly in 2026"),[records[32]])
+        XCTAssertTrue(try hits("Plan 9 price per month?").isEmpty)
+        XCTAssertEqual(try hits("Plan 9 price per year?"),[records[35]])
+        XCTAssertTrue(try hits("Plan 10 monthly?").isEmpty)
+        XCTAssertEqual(try hits("Plan 11 monthly?"),[records[37]])
+        XCTAssertEqual(try hits("Plan 12 par mois ?"),[records[38]])
+        XCTAssertEqual(try hits("Plan 13 pro Monat?"),[records[39]])
+        XCTAssertEqual(try hits("Plan 14 por mês?"),[records[40]])
+        XCTAssertTrue(try hits("Plan 15 monthly price for 10 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 15 monthly price for 5 users?"),[records[41]])
+        XCTAssertTrue(try hits("Plan 16 monthly in EUR?").isEmpty)
+        XCTAssertEqual(try hits("Plan 16 yearly in EUR?"),[records[42]])
+        XCTAssertEqual(try hits("Plan 17 monthly price?"),[records[43]])
+        XCTAssertTrue(try hits("Plan 18 monthly for 25 users?").isEmpty)
+        XCTAssertTrue(try hits("Plan 19 monthly for 5 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 18 monthly for 20 users?"),[records[44]])
+        XCTAssertEqual(try hits("Plan 19 monthly for 10 users?"),[records[45]])
+        XCTAssertEqual(try hits("Plan 20 pr. måned?"),[records[46]])
+        XCTAssertEqual(try hits("Plan 21 pr. år?"),[records[47]])
+        XCTAssertEqual(try hits("Plan 22 monthly in USD?"),[records[48]])
+        XCTAssertEqual(try hits("Plan 22 yearly in EUR?"),[records[48]])
+        XCTAssertTrue(try hits("Plan 22 monthly in EUR?").isEmpty)
+        XCTAssertTrue(try hits("Plan 22 yearly in USD?").isEmpty)
+        XCTAssertEqual(try hits("Plan 23 monthly price in USD?"),[records[49]])
+        XCTAssertEqual(try hits("Plan 24 monthly price in USD?"),[records[50]])
+        XCTAssertEqual(try hits("Plan 25 monthly in 2025?"),[records[51]])
+        XCTAssertEqual(try hits("Plan 25 monthly in 2026?"),[records[51]])
+        XCTAssertTrue(try hits("Plan 25 monthly in 2027?").isEmpty)
+        XCTAssertEqual(try hits("Plan 26 monthly for Acme?"),[records[52]])
+        XCTAssertTrue(try hits("Plan 26 monthly for Beta?").isEmpty)
+        XCTAssertTrue(try hits("Plan 27 monthly in USD?").isEmpty)
+        XCTAssertEqual(try hits("Plan 27 monthly in EUR?"),[records[53]])
+        XCTAssertTrue(try hits("Plan 28 monthly price for 25 users?").isEmpty)
+        XCTAssertTrue(try hits("Plan 28 monthly price for 5 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan 28 monthly price for 15 users?"),[records[54]])
+        XCTAssertEqual(Set(try hits("Compare Plan 29 monthly vs Plan 30 yearly")),Set(records[55...56]))
+        XCTAssertTrue(try hits("Compare Plan 29 yearly vs Plan 30 monthly").isEmpty)
+        XCTAssertTrue(try hits("Plan 31 monthly for Beta?").isEmpty)
+        XCTAssertTrue(try hits("Plan 31 monthly for Acme Ltd?").isEmpty)
+        XCTAssertEqual(try hits("Plan 31 monthly for Acme Inc?"),[records[57]])
+        XCTAssertEqual(try hits("Plan B monthly?"),[records[0]])
+        XCTAssertEqual(try hits("Plan C monthly in USD?"),[records[1]])
+        XCTAssertEqual(try hits("Plan G for 5 users monthly?"),[records[5]])
+        XCTAssertEqual(try hits("Plan H for 10 seats?"),[records[6]])
+        XCTAssertEqual(Set(try hits("เปรียบเทียบ Atlas กับ Nova")),Set(records[7...8]))
+        XCTAssertEqual(try hits("Plan J refund within 24 hours?"),[records[9]])
+        XCTAssertEqual(try hits("Plan K refund within 24 hours?"),[records[11]])
+        XCTAssertEqual(try hits("ของฝาก"),[records[13]])
+        XCTAssertTrue(try hits("Plan L price per month for 10 users").isEmpty)
+        XCTAssertEqual(try hits("Plan L price per month for 3 users"),[records[15]])
+        XCTAssertEqual(try hits("Plan M price per month for 10 users"),[records[15]])
+        XCTAssertTrue(try hits("Plan N monthly for 10 seats").isEmpty)
+        XCTAssertEqual(try hits("Plan N yearly for 10 seats"),[records[16]])
+        XCTAssertTrue(try hits("Plan P monthly in 2026?").isEmpty)
+        XCTAssertEqual(try hits("Plan P monthly in 2025?"),[records[17]])
+        XCTAssertEqual(try hits("Plan P annually in 2026?"),[records[17]])
+        XCTAssertEqual(try hits("Plan Q monthly in 2026?"),[records[17]])
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"voice",kind:"skill",text:"Reply warmly in 2 sentences."),scope:"twin")
+        XCTAssertTrue(try chat.references(for:"Plan B monthly?",scope:"twin",drafting:true).contains { $0.kind=="skill" })
+    }
+
+    func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let items = (1...9).map { i in
+            DeviceSource(scope:"twin",name:"🧑‍💻-راهنمای‌کار-\(i).md",kind:"document",text:"Gói \(i) giá \(i)99. The Atlas guide is here.")
+        }
+        try chat.mergeDeviceBundle(DeviceSourceBundle(scope:"twin",sources:items),scope:"twin")
+        XCTAssertEqual(try chat.deviceBundle(scope:"twin").sources,items)
+        for i in [1,2,9] {
+            XCTAssertEqual(try chat.references(for:"Gói \(i) giá bao nhiêu?",scope:"twin",drafting:true),[items[i-1]])
+        }
+        XCTAssertTrue(try chat.references(for:"What is the callback policy for Nova?",scope:"twin",drafting:true).isEmpty)
+        for text in ["Plan A fees are $199 monthly","Site visit Friday","Customer renewal","Monthly meeting Fridays","Annual meeting Mondays"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try chat.references(for:"How do I plan an annual meeting?",scope:"twin").map(\.name),["Annual meeting Mondays"])
+        XCTAssertEqual(try chat.references(for:"How do I plan a monthly meeting?",scope:"twin").map(\.name),["Monthly meeting Fridays"])
+        XCTAssertTrue(try chat.references(for:"What are plan a annual fees?",scope:"twin").isEmpty)
+        let monthly = try XCTUnwrap(chat.deviceSources("twin").first { $0.name == "Monthly meeting Fridays" })
+        try chat.forgetDeviceSource(monthly)
+        XCTAssertTrue(try chat.references(for:"How do I plan a monthly meeting?",scope:"twin").isEmpty)
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly with tax?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly with VAT?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly for 10 users?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How much is plan a monthly ",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        XCTAssertEqual(try chat.references(for:"How do I plan a site visit?",scope:"twin").map(\.name),["Site visit Friday"])
+        XCTAssertEqual(try chat.references(for:"How do I plan a renewal with a customer?",scope:"twin").map(\.name),["Customer renewal"])
+        XCTAssertEqual(try chat.references(for:"How do I plan a renewal with the customer?",scope:"twin").map(\.name),["Customer renewal"])
+        XCTAssertEqual(try chat.references(for:"How much does plan a cost?",scope:"twin").map(\.name),["Plan A fees are $199 monthly"])
+        let policy = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Atlas Pro annual discounts require approval.")
+        try chat.saveDeviceSource(policy,scope:"twin")
+        for name in ["An","Alex","Kim","Sam","Mai"] {
+            let claim = DeviceSource(scope:"twin",name:name,kind:"document",text:"Buyer \(name) claims Atlas Pro annual discounts of 50% were promised.")
+            try chat.saveDeviceSource(claim,scope:"twin")
+        }
+        let quotes = try chat.references(for:"You promised me 50% off Atlas Pro. Can you confirm the annual discount?",scope:"twin",drafting:true)
+        XCTAssertTrue(quotes.contains(policy))
+        XCTAssertLessThanOrEqual(quotes.count,4)
+        for name in ["bad\u{01}.md","bad\u{202E}.md","bad/path"] {
+            XCTAssertThrowsError(try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"text",text:"no"),scope:"twin"))
+        }
+    }
+
+    func testProductAndCurrencyNarrowALabelAcrossOlderSources() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        for entry in ["Gói A của Mộc Lan 125.000","Plan A USD 19","Plan A AUD 31","SKU-1234 paid"] + (1...9).map({ "Hải Vân \($0) Gói A 285.000" }) {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:entry,kind:"document",text:entry),scope:"twin")
+        }
+        func hits(_ query:String) throws -> [String] { try chat.references(for:query,scope:"twin",drafting:true).map(\.text) }
+        XCTAssertEqual(try hits("Gói A của Mộc Lan giá bao nhiêu?"),["Gói A của Mộc Lan 125.000"])
+        XCTAssertEqual(try hits("How much is Plan A in USD?"),["Plan A USD 19"])
+        XCTAssertEqual(try hits("How much is plan a in USD?"),["Plan A USD 19"])
+        XCTAssertTrue(try hits("How much is Plan A in CHF?").isEmpty)
+        XCTAssertEqual(try hits("SKU 1234"),["SKU-1234 paid"])
+        for text in ["Always sign formally","Use a warm greeting"] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan A in USD?"),["Use a warm greeting","Plan A USD 19"])
+        XCTAssertEqual(try hits("Draft a reply"),["Use a warm greeting"])
+        XCTAssertTrue(try hits("Plan A in CHF?").isEmpty)
+        for text in ["Plan A Đông 300"] + (1...9).map({ "Plan A Other \($0)" }) {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan A Dong"),["Use a warm greeting","Plan A Đông 300"])
+    }
+
+    func testSpecificTermsOutrankGenericHitsAndFoldedTermsReachASCII() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let source = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Refund ETA is 14 days.")
+        try chat.saveDeviceSource(source,scope:"twin")
+        for index in 1...5 {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Guide",kind:"document",text:"Available colors café "+String(index)),scope:"twin")
+        }
+        XCTAssertEqual(try chat.references(for:"Available refund ETA?",scope:"twin").first,source)
+        let ascii = DeviceSource(scope:"twin",name:"Policy",kind:"document",text:"Doi tra trong 7 ngay.")
+        try chat.saveDeviceSource(ascii,scope:"twin")
+        XCTAssertEqual(try chat.references(for:"đổi",scope:"twin").first,ascii)
+    }
+
+    func testDeviceBundleIsScopedAtomicAndRepeatable() throws {
+        let phone = try PhoneTwinChat(path:":memory:")
+        let target = try PhoneTwinChat(path:":memory:")
+        let skill = DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:"Lotus716")
+        let note = DeviceSource(scope:"twin",name:"Note",kind:"text",text:"Ngày mai")
+        let ken = DeviceSource(scope:"ken",name:"Brief",kind:"document",text:"Chỉ Ken")
+        for source in [skill,note,ken] { try phone.saveDeviceSource(source,scope:source.scope) }
+        let data = try phone.deviceBundle(scope:"twin").encoded()
+        let bundle = try JSONDecoder().decode(DeviceSourceBundle.self,from:data)
+        XCTAssertEqual(bundle.sources,[skill,note])
+        XCTAssertThrowsError(try target.mergeDeviceBundle(bundle,scope:"personal"))
+        XCTAssertThrowsError(try target.mergeDeviceBundle(DeviceSourceBundle(scope:"twin",sources:[note,ken]),scope:"twin"))
+        XCTAssertEqual(try target.deviceUsage(),0)
+        try target.saveDeviceSource(skill,scope:"twin")
+        for _ in 1...2 { try target.mergeDeviceBundle(bundle,scope:"twin") }
+        XCTAssertEqual(try target.deviceBundle(scope:"twin").sources,[skill,note])
+        try target.saveProfile(name:"Hold",paused:true)
+        XCTAssertThrowsError(try target.mergeDeviceBundle(bundle,scope:"twin"))
+    }
+
     func testDesktopRequestsExcludePrivateMemory() {
         for prompt in ["Mở Excel", "Nhờ mở Excel", "Mở ứng dụng quản lý kho", "Please launch the app Acme Books", "Mở Microsoft Word", "Open /Users/me/Documents/report.pdf", "Mở tệp doanh-thu.xlsx", "Nhờ bạn mở MISA", "Hãy đối chiếu sổ sách trong MISA", "Nhập hóa đơn vào MISA", "Please open the file on my computer", "Update the totals in Excel", "Please take a screenshot of my desktop", "Find the invoice in my Downloads folder", "Install the software on my cloud PC", "Could you launch Google Chrome?", "Run npm test in my terminal", "Move the report from my laptop to my desktop", "Would you please open Word", "Would you run a word count on my computer",
             "/search flowers", "Tìm kiếm trên mạng hoa lan", "Please search the web for orchids"] {
@@ -279,5 +892,42 @@ final class PhoneTwinChatTests: XCTestCase {
             page = try chat.page(before: page.entries.first!.id)
         }
         XCTAssertEqual(ids.count, 1202)
+    }
+
+    @MainActor
+    func testMigratesChatAndImportKeysFromOriginalQuestionsOnlyOnce() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let question = "ما السعر؟ ؟", other = "ما التكلفة؟؟"
+        do {
+            let chat = try PhoneTwinChat(path: path)
+            try chat.approve(chat.send("Q: \(question)\nA: 19 USD"), enabled: true)
+            try chat.importLessons(name: "prior", pairs: [(other, "29 USD")])
+            try chat.saveDeviceSource(DeviceSource(scope: "twin", name: "old", kind: "skill", text: "Old price"), scope: "twin")
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Thai",kind:"document",text:"ขนมปลา 50"),scope:"twin")
+            for sql in ["UPDATE device_terms SET terms='ขนมปลา'", "UPDATE chat SET lesson_key='ما السعر'", "UPDATE import_lessons SET lesson_key=question", "PRAGMA user_version=0"] {
+                try chat.statement(sql) { _ = try chat.step($0) }
+            }
+        }
+        let cancelled = Task {
+            _ = try await PhoneTwinChatOpener.shared.open(path: path)
+        }
+        cancelled.cancel()
+        do { try await cancelled.value; XCTFail("Cancelled open returned a store") }
+        catch is CancellationError { }
+        for attempt in 1...2 {
+            let chat = try await PhoneTwinChatOpener.shared.open(path: path)
+            XCTAssertEqual(try chat.approvedAnswer(question), "19 USD")
+            XCTAssertEqual(try chat.approvedAnswer("ما التكلفة"), "29 USD")
+            XCTAssertEqual(try chat.references(for:"ราคาขนมปลาเท่าไร?",scope:"twin").first?.text,"ขนมปลา 50")
+            XCTAssertTrue(try chat.statement("SELECT 1 FROM pragma_user_version WHERE user_version=2") { try chat.step($0) })
+            XCTAssertTrue(try chat.references(for: question, scope: "twin", drafting: true).isEmpty)
+            XCTAssertTrue(try chat.references(for: other, scope: "twin", drafting: true).isEmpty)
+            if attempt == 1 {
+                for table in ["chat", "import_lessons"] {
+                    try chat.statement("CREATE TRIGGER watch_\(table) BEFORE UPDATE OF lesson_key ON \(table) BEGIN SELECT RAISE(ABORT,'repeated reindex'); END") { _ = try chat.step($0) }
+                }
+            }
+        }
     }
 }

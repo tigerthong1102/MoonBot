@@ -2,7 +2,7 @@ import { twinExampleSource } from "./ai-twin-lesson-sources.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 import { z } from "zod";
 import {
-  AI_TWIN_LESSON_ALIAS_MAX, AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_QUESTION_MAX,
+  AI_TWIN_LESSON_ALIAS_MAX, AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_QUESTION_MAX, twinLessonKey,
 } from "../shared/ai-twin.ts";
 
 export const MAX_TWIN_LESSONS = 80;
@@ -23,9 +23,7 @@ export const storedTwinLesson = z.strictObject({
 });
 export const persistedTwinLesson = storedTwinLesson.omit({ aliases: true });
 
-export function twinLessonKey(text: string): string {
-  return text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim().replace(/\s+/gu, " ");
-}
+export { twinLessonKey };
 
 export function twinLessonKeys(lesson: { question: string; aliases?: readonly string[] }): string[] {
   const aliases = (lesson.aliases ?? []).filter(alias => twinQuestionsCompatible(lesson.question, alias));

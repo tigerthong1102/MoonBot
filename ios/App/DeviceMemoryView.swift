@@ -2,15 +2,30 @@ import SwiftUI
 import UniformTypeIdentifiers
 import CompanionCore
 
+struct DeviceMemoryPreview: Identifiable {
+    let id: Int64
+    let source: DeviceSource
+}
+
+struct DeviceMemoryInput {
+    var scope = "twin"
+    var draft = ""
+    var skill = false
+    var expanded = false
+    var revealSource: Int64?
+}
+
 struct DeviceMemoryView: View {
     let store: PhoneTwinChat
     let owner: PhoneTwinScope
     let paused: Bool
+    @Binding var input: DeviceMemoryInput
+    let lessonRevision: Int
     let canAccess: () -> Bool
-    let changed: () -> Void
-    @State private var scope = "twin"
-    @State private var draft = ""
-    @State private var skill = false
+    private var scope: String { input.scope }
+    private var draft: String { input.draft }
+    private var skill: Bool { input.skill }
+    @State private var preparing = false
     @State private var used = 0
     @State private var count = 10
     @State private var items = [DeviceSourceInfo]()
@@ -19,26 +34,41 @@ struct DeviceMemoryView: View {
     @State private var exporting = false
     @State private var file: PhoneTwinExportDocument?
     @State private var url: URL?
-    @State private var preview: DeviceSource?
+    @FocusState private var editing: Bool
+    @Binding var preview: DeviceMemoryPreview?
+    let changed: () -> Void
     @State private var failed = false
     @State private var sensitive = false
     @State private var filename = ""
+    @State private var bundleCount = 0
+
+    private enum Selection: Sendable {
+        case source(DeviceSource)
+        case bundle(DeviceSourceBundle)
+    }
+
+    private func noteName() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        return "Note-" + formatter.string(from:Date())
+    }
 
     var body: some View {
-        DisclosureGroup {
-            Picker(selection:$scope) {
+        DisclosureGroup(isExpanded:$input.expanded) {
+            Picker(selection:$input.scope) {
                 Text("AI Twin").tag("twin")
                 Text(verbatim:"Ken CEO").tag("ken")
                 Text("Personal",tableName:"DeviceMemory").tag("personal")
             } label: { Text("Memory",tableName:"DeviceMemory") }
+            .pickerStyle(.segmented)
             .disabled(!draft.isEmpty || url != nil)
-            Text("Storage notice",tableName:"DeviceMemory").font(.footnote).foregroundStyle(.secondary)
             if scope != "twin" { Text("Source sharing",tableName:"DeviceMemory").font(.footnote) }
             ProgressView(value:Double(used),total:Double(PhoneTwinChat.localAllowance)) {
                 Text(verbatim:ByteCountFormatter.string(fromByteCount:Int64(used),countStyle:.decimal) + " / 2 GB")
             }
-            if !(paused && scope=="twin") {
-                Toggle(isOn:$skill) { Text(verbatim:"Skill · SKILL.md") }.disabled(url != nil)
+            if !(paused && scope=="twin") || !draft.isEmpty {
+                Toggle(isOn:$input.skill) { Text(verbatim:"Skill · SKILL.md") }.disabled(url != nil)
                 Button { picking = true } label: { Text("Choose a document",tableName:"PhoneTwin") }
                     .disabled(!draft.isEmpty || url != nil)
                     .fileImporter(isPresented:$picking, allowedContentTypes:[.plainText,.json,UTType(filenameExtension:"md") ?? .text,UTType(filenameExtension:"docx") ?? .data]) {
@@ -46,20 +76,36 @@ struct DeviceMemoryView: View {
                         do { url = try $0.get() } catch { failed = true }
                     }
                 if url != nil { ProgressView() }
-                TextField(text:$draft,axis:.vertical) { Text("Paste text",tableName:"DeviceMemory") }
+                TextField(text:$input.draft,axis:.vertical) { Text("Paste text",tableName:"DeviceMemory") }
+                    .accessibilityIdentifier("twin-memory-text")
+                    .focused($editing)
                     .lineLimit(2...5).autocorrectionDisabled().textInputAutocapitalization(.never)
                     .disabled(url != nil)
                 if !draft.isEmpty {
                     HStack {
                         Button {
-                            save(DeviceSource(scope:scope,name:"Note-"+String(Int(Date().timeIntervalSince1970)),kind:skill ? "skill" : "text",text:draft))
-                        } label: { Text("Save") }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                        Button { draft = "" } label: { Text("Cancel") }
+                            save(DeviceSource(scope:scope,name:noteName(),kind:skill ? "skill" : "text",text:draft))
+                        } label: { Text("Save") }.disabled((paused && scope=="twin") || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        Button { editing = false; input.draft = ""; input.skill = false } label: { Text("Cancel") }
                     }.buttonStyle(.borderless).disabled(url != nil)
                 }
             }
+            Text("Storage notice",tableName:"DeviceMemory").font(.footnote).foregroundStyle(.secondary)
+            if bundleCount > 1 {
+                Button {
+                    guard canAccess() else { return }
+                    preparing = true
+                } label: {
+                    HStack {
+                        Image(systemName:"square.and.arrow.up")
+                        Text("Export",tableName:"DeviceMemory")
+                        Text("Memory",tableName:"DeviceMemory")
+                        Text(verbatim:"(\(bundleCount))")
+                    }
+                }.disabled(!draft.isEmpty || url != nil)
+            }
             if scope=="twin" && !paused && !items.isEmpty {
-                DeviceTwinDraftView(store:store,owner:owner,canAccess:canAccess)
+                DeviceTwinDraftView(store:store,owner:owner,canAccess:canAccess,lessonRevision:lessonRevision)
                     .id(used)
             }
             if sensitive { Text("Remove credentials or payment details before saving. The blocked content was not saved.",tableName:"PhoneTwin") }
@@ -67,10 +113,16 @@ struct DeviceMemoryView: View {
             ForEach(items.prefix(count)) { item in
                 Button {
                     guard canAccess() else { return }
-                    do { preview = try store.deviceSource(item) } catch { failed = true }
+                    editing = false
+                    do { preview = DeviceMemoryPreview(id: item.id, source: try store.deviceSource(item)) } catch { failed = true }
                 } label: {
-                    Text(verbatim:item.name + " · " + ByteCountFormatter.string(fromByteCount:Int64(item.bytes),countStyle:.decimal))
+                    let size = ByteCountFormatter.string(fromByteCount:Int64(item.bytes),countStyle:.decimal)
+                    Text(verbatim:(item.kind == "skill" ? "Skill · " : "") + item.name + " · " + size)
+                        .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
+                .id("memory-source-\(item.id)")
                 HStack {
                     Button {
                         guard canAccess() else { return }
@@ -85,25 +137,23 @@ struct DeviceMemoryView: View {
                 }.buttonStyle(.borderless)
             }
             if items.count>count { Button { count += 10; reload() } label: { Text("Show more",tableName:"DeviceMemory") } }
-        } label: { Label { Text("Memory",tableName:"DeviceMemory") } icon: { Image(systemName:"paperclip") } }
-        .onAppear { reload() }
-        .onChange(of:scope) { _,_ in draft = ""; count = 10; skill = false; failed = false; sensitive = false; reload() }
-        .sheet(isPresented:Binding(get:{ preview != nil },set:{ if !$0 { preview = nil } })) {
-            NavigationStack {
-                ScrollView {
-                    if canAccess(), let preview { Text(verbatim: preview.text).padding() }
-                }
-                .privacySensitive()
-                .navigationTitle(Text("Memory", tableName: "DeviceMemory"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        SheetCloseButton { preview = nil }
-                            .accessibilityIdentifier("memory-preview-close")
-                    }
-                }
-            }
+        } label: { Label { Text("Memory",tableName:"DeviceMemory") } icon: { Image(systemName:"paperclip") }.accessibilityIdentifier("twin-device-memory") }
+        .disabled(preparing)
+        .overlay { if preparing { ProgressView() } }
+        .task(id:preparing) {
+            guard preparing, canAccess() else { return }
+            defer { preparing = false }
+            let target = scope
+            do {
+                let data = try await store.transferWorker().export(scope:target,ids:items.map { $0.id })
+                guard !Task.isCancelled, canAccess(), target == scope else { return }
+                file = PhoneTwinExportDocument(data:data)
+                filename = target + "-memory.sbmemory.json"
+                exporting = true
+            } catch { if canAccess() { failed = true } }
         }
+        .onAppear { if preview == nil { reload() } }
+        .onChange(of:scope) { _,_ in input.draft = ""; count = 10; input.skill = false; failed = false; sensitive = false; reload() }
         .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {
                 guard canAccess() else { return }
@@ -121,15 +171,28 @@ struct DeviceMemoryView: View {
             defer { self.url = nil }
             do {
                 let source = try await Task.detached { try Self.read(url,scope:destination,skill:asSkill) }.value
-                if !Task.isCancelled && scope == destination { save(source) }
-            } catch { failed = true }
+                guard !Task.isCancelled, canAccess(), scope == destination else { return }
+                switch source {
+                case .source(let row): save(row)
+                case .bundle(let bundle):
+                    try await store.transferWorker().store(bundle,scope:destination)
+                    guard !Task.isCancelled, canAccess(), scope == destination else { return }
+                    failed = false; sensitive = false; input.skill = false; reload(); changed()
+                }
+            } catch PhoneTwinContentError.sensitive { sensitive = true }
+            catch { if canAccess() { failed = true } }
         }
     }
 
     private func reload() {
         guard canAccess() else { return }
-        do { items = try store.deviceSources(scope,limit:count+1); used = try store.deviceUsage() }
-        catch { items = []; failed = true }
+        preview = nil
+        do {
+            let rows = try store.deviceSources(scope,limit:max(count,DeviceSourceBundle.maxCount)+1)
+            items = rows
+            bundleCount = rows.count <= DeviceSourceBundle.maxCount && rows.reduce(0, { $0+$1.bytes }) <= DeviceSourceBundle.maxExportText ? rows.count : 0
+            used = try store.deviceUsage()
+        } catch { items = []; bundleCount = 0; failed = true }
     }
 
     private func save(_ source: DeviceSource) {
@@ -137,12 +200,13 @@ struct DeviceMemoryView: View {
         failed = false; sensitive = false
         do {
             try store.saveDeviceSource(source,scope:scope)
-            draft = ""; skill = false; reload(); changed()
+            editing = false; input.draft = ""; input.skill = false; reload(); changed()
+            input.revealSource = items.first?.id
         } catch PhoneTwinContentError.sensitive { sensitive = true }
         catch { failed = true }
     }
 
-    nonisolated private static func read(_ url: URL, scope: String, skill: Bool) throws -> DeviceSource {
+    nonisolated private static func read(_ url: URL, scope: String, skill: Bool) throws -> Selection {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let handle = try FileHandle(forReadingFrom:url)
@@ -154,17 +218,20 @@ struct DeviceMemoryView: View {
         }
         guard data.count <= PhoneTwinDocument.maxFile else { throw DeviceMemoryError.invalid }
         // A file picker may change the name of an exported source.
-        var isEnvelope = url.pathExtension.lowercased() == "json"
-        if !isEnvelope, data.first(where: { $0 > 32 }) == 0x7b,
-           let dictionary = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
-           let format = dictionary["format"] as? String {
-            isEnvelope = format.hasPrefix("startupbot-memory-")
+        if data.first(where: { $0 > 32 }) == 0x7b,
+           let dictionary = try? JSONSerialization.jsonObject(with:data) as? [String:Any] {
+            if dictionary["version"] as? Int == 1, dictionary["lessons"] is [Any] { throw DeviceMemoryError.invalid }
+            let format = dictionary["format"] as? String ?? ""
+            if format == DeviceSourceBundle.version {
+                return .bundle(try JSONDecoder().decode(DeviceSourceBundle.self,from:data))
+            }
+            if format.hasPrefix("startupbot-memory-") {
+                return .source(try JSONDecoder().decode(DeviceSource.self,from:data))
+            }
         }
-        if isEnvelope {
-            return try JSONDecoder().decode(DeviceSource.self,from:data)
-        }
+        guard url.pathExtension.lowercased() != "json" else { throw DeviceMemoryError.invalid }
         let body = try PhoneTwinDocument.read(data,extension:url.pathExtension.lowercased(),forMemory:true)
-        return DeviceSource(scope:scope,name:url.lastPathComponent,
-            kind:skill || url.lastPathComponent.lowercased()=="skill.md" ? "skill" : "document",text:body)
+        return .source(DeviceSource(scope:scope,name:url.lastPathComponent,
+            kind:skill || url.lastPathComponent.lowercased()=="skill.md" ? "skill" : "document",text:body))
     }
 }

@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot 仅使用相机扫描电脑上显示的配对二维码。";
 "NSMicrophoneUsageDescription" = "口述消息或录制语音消息时，StartupBot 会使用麦克风。";
 "NSSpeechRecognitionUsageDescription" = "StartupBot 可将语音转成文字，方便你撰写消息。设备支持时，语音识别会在本机上完成。否则，你的音频可能会发送给 Apple 进行语音识别。";
-"NSFaceIDUsageDescription" = "解锁此手机上的 AI Twin 私密聊天。";

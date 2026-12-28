@@ -45,7 +45,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   if (identity !== applicationId && (identity !== 0 || version !== 0 || db.prepare("SELECT 1 FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1").get())) {
     throw new Error("Invalid Twin memory database");
   }
-  if (identity === applicationId && version !== 1) throw new Error("Unsupported Twin memory version");
+  if (identity === applicationId && version !== 1 && version !== 2) throw new Error("Unsupported Twin memory version");
   const schema = `
     CREATE TABLE IF NOT EXISTS twin_memory_profile (
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -270,15 +270,30 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       return shared.length >= 2 && shared.some(twinSearchTopicToken) && twinSearchSafetySignature(candidate) === signature && twinSearchCandidateCompatible(question, candidate);
     });
   }
+  function* matchingRows(key: string) {
+    if (!key) return;
+    const seen = new Set<string>();
+    const rows = db.prepare(`SELECT k.key,l.id,l.source_thread,l.updated_at,l.payload
+      FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id
+      WHERE k.key>=:key AND k.key<(:key || char(1114111))
+      AND (k.key=:key OR (substr(k.key,-1)='؟' AND substr(k.key,length(:key)+1) NOT GLOB '*[^ ?.!？。！؟]*'))
+      AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)`).iterate({ key });
+    for (const row of rows) {
+      const id = String(row.id);
+      if (seen.has(id)) continue;
+      if ((row.key !== key || key.endsWith("؟")) && !twinLessonKeys(parseStoredRow(row)).includes(key)) continue;
+      seen.add(id);
+      yield row;
+    }
+  }
   function insertLesson(input: SqliteTwinLesson, legacy = false) {
     const lesson = validatedLesson(input);
     const keys = twinLessonKeys(lesson);
     if (!legacy && (!keys.length || keys.some(key => !/[\p{L}\p{N}]/u.test(key)) || keys.length !== 1 + (lesson.aliases?.length ?? 0))) {
       throw new TwinMemoryDuplicateQuestion("Invalid or duplicate question");
     }
-    const existing = db.prepare("SELECT 1 FROM twin_memory_keys k WHERE k.key=? AND k.lesson_id<>? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=k.lesson_id) LIMIT 1");
-    if (!legacy && keys.some(key => existing.get(key, lesson.id))) {
-      throw new TwinMemoryDuplicateQuestion("Question already belongs to a lesson");
+    if (!legacy) for (const key of keys) {
+      for (const row of matchingRows(key)) if (row.id !== lesson.id) throw new TwinMemoryDuplicateQuestion("Question already belongs to a lesson");
     }
     const source = typeof lesson.origin === "object" ? lesson.origin.thread : null;
     db.prepare("INSERT INTO twin_memory_lessons(id,source_thread,updated_at,payload) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET source_thread=excluded.source_thread, updated_at=excluded.updated_at, payload=excluded.payload")
@@ -354,7 +369,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     memoryId(workspace: string) {
       return readSnapshot(workspace, () => db.prepare("SELECT memory_id FROM twin_memory_profile WHERE workspace=?").get(workspace)?.memory_id);
     },
-    hostState(workspace: string, includeLessons = true) {
+    hostState(workspace: string, includeLessons: boolean | { id: string } = true) {
       return readSnapshot(workspace, () => {
         const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE workspace=?").get(workspace);
         if (typeof row?.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
@@ -364,7 +379,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twin.id);
         const scope = sourceContext(workspace, twin.id, "");
         const enabled = db.prepare("SELECT all_personal FROM twin_memory_scope WHERE singleton=1").get()?.all_personal === 1;
-        const stored = includeLessons ? db.prepare("SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY rowid").all().map(parseStoredRow) : undefined;
+        const select = "SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)";
+        const stored = !includeLessons ? undefined : (includeLessons === true
+          ? db.prepare(select + " ORDER BY rowid").all()
+          : db.prepare(select + " AND l.id=?").all(includeLessons.id)).map(parseStoredRow);
         const lessons = stored && (guard.visibleLessons?.(twin.id, stored) ?? stored.filter(lesson => lessonAllowed(twin.id, lesson)));
         return { ...state, twin: { ...twin, lessons }, allPersonal: enabled, scopeEpoch: scope.automaticEpoch };
       });
@@ -387,7 +405,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twinId);
         const ctx = sourceContext(workspace, twinId, "");
         if (ctx.paused || ctx.revision !== expected) throw new TwinMemoryRevisionConflict("Twin changed");
-        const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)").all(key);
+        const rows = [...matchingRows(key)];
         return rows.map(parseStoredRow).filter(lesson => !sensitiveTwinLesson(lesson) && twinLessonKeys(lesson).includes(key) && lessonAllowed(twinId, lesson));
       });
     },
@@ -777,10 +795,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (sourceContext(workspace, twinId, "").paused) throw new TwinMemoryRevoked("Twin paused");
       const key = twinLessonKey(question);
       if (!key || !/[\p{L}\p{N}]/u.test(key)) return;
-      const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) LIMIT 2").all(key);
-      if (rows.length > 1) throw new TwinMemoryAmbiguous("Twin knowledge is ambiguous");
-      if (!rows[0]) return;
-      const lesson = decodeLessonRow(rows[0]);
+      const [row, another] = matchingRows(key);
+      if (another) throw new TwinMemoryAmbiguous("Twin knowledge is ambiguous");
+      if (!row) return;
+      const lesson = decodeLessonRow(row);
       if (!twinLessonKeys(lesson).includes(key)) throw new Error("Invalid Twin lesson index");
       if (!guard.allows(twinId, lesson.id)) return;
       if (typeof lesson.origin === "object") {

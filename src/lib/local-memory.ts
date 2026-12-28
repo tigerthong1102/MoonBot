@@ -1,12 +1,14 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, MEMORY_CONTEXT_BYTES,
+  byteSize, checkSource, lastPriceHeading, lastSheetCurrency, pricePassage, memoryAllowance, memoryKeywords, memoryRate, priceEvidence, matchesSchedule, offerSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
+import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
 import { randomUuid } from "./random-uuid";
 import { sha256Hex } from "./sha256";
 import { pageIsThisComputer } from "./companion-bridge";
 import { browserStorageOwner, serverFetch } from "./relay-server";
 import { readReferencePermission } from "./browser-reference-permission";
+import { ApiError } from "@/state/api";
 
 export async function memoryOwner(onAccountChange?: () => void) {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return browserStorageOwner();
@@ -34,7 +36,8 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-type Part = MemoryExcerpt & { id: string; part: number; terms: string[] };
+const SHEET_CONTEXT_VERSION=3;
+type Part = MemoryExcerpt & { id: string; part: number; sheetHeading?:string; sheetCurrency?:string; scopedHeading?:number|boolean; terms: string[] };
 type Info = MemoryItem & { hash: string };
 
 async function access<T>(owner: string, write: boolean, work: (files: IDBObjectStore, parts: IDBObjectStore, state: IDBObjectStore) => Promise<T>) {
@@ -49,7 +52,9 @@ async function access<T>(owner: string, write: boolean, work: (files: IDBObjectS
       parts.createIndex("guidance",keys);
       return;
     }
-    db.createObjectStore("state");
+    const state=db.createObjectStore("state");
+    state.put(false,"legacyTerms");
+    state.put(false,"scriptPairs");
     const files = db.createObjectStore("files",{keyPath:"id"});
     files.createIndex("scope","scope");
     files.createIndex("unique",["scope","kind","hash"],{unique:true});
@@ -78,20 +83,47 @@ async function access<T>(owner: string, write: boolean, work: (files: IDBObjectS
 
 const range = (id: string) => IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]);
 
+export class MemoryUnavailable extends Error {}
+
 // Profile deletion and IndexedDB cannot share a transaction. Quarantine old
 // Twin sources until local removal is committed, including across restarts.
 export async function deleteWithTwinSources<T extends {twin?:unknown}>(
-  expectedOwner:string|undefined, request:()=>Promise<T>
+  expectedOwner:string|undefined, request:()=>Promise<T>, checkRevision:()=>Promise<void>
 ):Promise<T> {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1" && !pageIsThisComputer()) return request();
   const owner=await memoryOwner();
+  if (owner && !expectedOwner) throw new MemoryUnavailable();
   if (!owner || owner!==expectedOwner) throw Error("changed");
-  const marker=randomUuid();
-  await access(owner,true,async (_files,_,state)=>{
-    await result(state.put(marker,"deletingTwin"));
-  });
+  // A stale confirmation must not quarantine existing files. Once the delete is
+  // sent, a lost response cannot establish whether it is safe to restore them.
+  await checkRevision();
   if (owner!==await memoryOwner()) throw Error("changed");
-  const response=await request();
+  const marker=randomUuid();
+  let previous: string|undefined;
+  try {
+    await access(owner,true,async (_files,_,state)=>{
+      previous=await result(state.get("deletingTwin"));
+      await result(state.put(marker,"deletingTwin"));
+    });
+  } catch (cause) {
+    throw new MemoryUnavailable("storage", {cause});
+  }
+  let sent=false;
+  let response:T;
+  try {
+    if (owner!==await memoryOwner()) throw Error("changed");
+    sent=true;
+    response=await request();
+  } catch (error) {
+    if (!sent || (error instanceof ApiError && error.status===409 && error.body?.error==="twin_changed")) {
+      await access(owner,true,async (_files,_,state)=>{
+        if (await result(state.get("deletingTwin"))!==marker) return;
+        if (previous) await result(state.put(previous,"deletingTwin"));
+        else await result(state.delete("deletingTwin"));
+      });
+    }
+    throw error;
+  }
   if (response.twin) throw Error("changed");
   await removeMemory(owner,"twin",undefined,marker);
   return response;
@@ -102,12 +134,11 @@ export function listMemory(owner: string, scope: MemoryScope) {
     const rows: Info[] = await result(files.index("scope").getAll(scope));
     const used: number = (await result(state.get("bytes"))) ?? 0;
     const deleting=scope==="twin" ? await result(state.get("deletingTwin")) as string|undefined : undefined;
-    return { items: rows.reverse(), used, limit: memoryAllowance(), deleting };
+    const epoch = scope==="twin" ? (await result(state.get("twinEpoch")) as string|undefined) ?? "" : undefined;
+    return { items: rows.reverse(), used, limit: memoryAllowance(), deleting, epoch };
   });
 }
 
-// Index only complete UTF-8 passages that fit in the per-turn budget. A character
-// count would index the end of a multibyte passage but then hide it from the model.
 export function memoryPassages(data: Uint8Array) {
   const decoder = new TextDecoder("utf-8", {fatal:true,ignoreBOM:true});
   const passages:string[]=[];
@@ -116,9 +147,12 @@ export function memoryPassages(data: Uint8Array) {
     if (end<data.length) {
       while (end>start && (data[end] & 0xc0)===0x80) end--;
       if (end===start) throw Error("invalid");
+      let boundary:number|undefined;
       for (let i=end-1; i>=start+960; i--) {
-        if ([9,10,12,13,32].includes(data[i])) { end=i+1; break; }
+        if ([10,12,13].includes(data[i])) { boundary=i+1; break; }
+        if (boundary===undefined && (data[i]===9 || data[i]===32)) boundary=i+1;
       }
+      end=boundary ?? end;
     }
     passages.push(decoder.decode(data.subarray(start,end)));
     start=end;
@@ -126,26 +160,76 @@ export function memoryPassages(data: Uint8Array) {
   return passages;
 }
 
-export async function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance()) {
-  const error = checkSource(source);
-  if (error) throw Error(error);
-  const {text,scope,kind,name} = source;
-  const data = new TextEncoder().encode(text);
-  const hash = await sha256Hex(data);
-  const id = String(Date.now()).padStart(15,"0")+"-"+randomUuid();
-  const chunks:Part[]=memoryPassages(data).map((section,part)=>({
-    id,scope,kind,name,part,text:section,terms:memoryKeywords(section).map(word=>scope+"/"+word),
-  }));
+export function addMemory(owner: string, source: MemoryExcerpt, limit = memoryAllowance(), epoch?:string) {
+  return storeSources(owner, source.scope, [source], false, limit, epoch);
+}
+
+export function mergeMemory(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], epoch?:string) {
+  return storeSources(owner, scope, sources, true, memoryAllowance(), epoch);
+}
+
+async function storeSources(owner: string, scope: MemoryScope, sources: MemoryExcerpt[], merging: boolean, limit: number, epoch?:string) {
+  if (!sources.length || sources.length > MAX_BUNDLE_COUNT) throw Error("size");
+  const entries: {data:Uint8Array;hash:string;kind:MemoryExcerpt["kind"];name:string}[] = [];
+  let total = 0;
+  for (const source of sources) {
+    const error = checkSource(source);
+    if (error) throw Error(error);
+    if (source.scope !== scope) throw Error("scope");
+    const data = new TextEncoder().encode(source.text);
+    total += data.length;
+    if (total > MAX_BUNDLE_BYTES) throw Error("size");
+    entries.push({ data, hash: await sha256Hex(data), kind: source.kind, name: source.name });
+  }
+  if (merging && owner !== await memoryOwner()) throw Error("changed");
   await access(owner,true,async (files,parts,state)=>{
-    const used: number = (await result(state.get("bytes"))) ?? 0;
+    let used: number = (await result(state.get("bytes"))) ?? 0;
     if (scope==="twin" && await result(state.get("deletingTwin"))) throw Error("changed");
-    if (await result(files.index("unique").getKey([scope,kind,hash]))) throw Error("duplicate");
-    if (used+data.length>limit) throw Error("full");
-    await result(files.add({id,scope,kind,name,hash,created:Date.now(),bytes:data.length}));
-    for (const item of chunks) parts.add(item);
-    await result(state.put(used+data.length,"bytes"));
+    if (scope==="twin" && epoch!==undefined && epoch!==((await result(state.get("twinEpoch"))) ?? "")) throw Error("erased");
+    const created = Date.now();
+    // IndexedDB serializes writes across tabs even when wall clocks disagree.
+    const lastKey = (await result(files.openKeyCursor(null,"prev")))?.primaryKey;
+    const lastTime = typeof lastKey==="string" ? Number(lastKey.slice(0,15)) : 0;
+    const position = String(Math.max(created,lastTime+1)).padStart(15,"0");
+    for (const [index,{data,hash,kind,name}] of entries.entries()) {
+      if (await result(files.index("unique").getKey([scope,kind,hash]))) {
+        if (merging) continue;
+        throw Error("duplicate");
+      }
+      used += data.length;
+      if (used>limit) throw Error("full");
+      const id = position+"-"+String(index).padStart(3,"0")+"-"+randomUuid();
+      await result(files.add({id,scope,kind,name,hash,created,bytes:data.length}));
+      let sheetHeading="", sheetCurrency="";
+      const pages=memoryPassages(data);
+      for (const [part,text] of pages.entries()) {
+        parts.add({id,scope,kind,name,part,text,sheetHeading,sheetCurrency,scopedHeading:SHEET_CONTEXT_VERSION,terms:memoryKeywords(text).map(word=>scope+"/"+word)});
+        if (!part || text.includes(":") || text.includes("=") || /\bin\s|bằng\s/iu.test(text)) {
+          const following=pages.slice(part+1,part+3).join("");
+          sheetHeading=lastPriceHeading(text,following,sheetCurrency,sheetHeading,!part) ?? sheetHeading;
+          sheetCurrency=lastSheetCurrency(text,!part,following) ?? sheetCurrency;
+        }
+      }
+    }
+    await result(state.put(used,"bytes"));
   });
   try { localStorage.setItem("startupbot.hasLocalReferences","1"); } catch { /* Storage may be disabled. */ }
+}
+
+export function exportMemoryBundle(owner: string, scope: MemoryScope, items: readonly MemoryItem[]) {
+  if (items.length > MAX_BUNDLE_COUNT || items.reduce((sum,item) => sum + item.bytes,0) > MAX_BUNDLE_BYTES) throw Error("size");
+  return access(owner,false,async (files,parts)=>{
+    const ids = await result(files.index("scope").getAllKeys(scope,MAX_BUNDLE_COUNT+1));
+    if (ids.length !== items.length || ids.reverse().some((id,i)=>id!==items[i].id)) throw Error("changed");
+    const sources: MemoryExcerpt[] = [];
+    for (const item of [...items].reverse()) {
+      const chunks: Part[] = await result(parts.getAll(range(item.id)));
+      const text = chunks.map(part=>part.text).join("");
+      if (byteSize(text)!==item.bytes || item.scope!==scope) throw Error("changed");
+      sources.push({scope,kind:item.kind,name:item.name,text});
+    }
+    return encodeMemoryBundle(scope,sources);
+  });
 }
 
 export function memoryText(owner: string, item: MemoryItem) {
@@ -169,9 +253,69 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
       files.delete(row.id);
       used -= row.bytes;
     }
-    if (scope==="twin" && !id) await result(state.delete("deletingTwin"));
+    if (scope==="twin" && !id) {
+      await result(state.put(marker ?? randomUuid(),"twinEpoch"));
+      await result(state.delete("deletingTwin"));
+    }
     await result(state.put(used,"bytes"));
   });
+}
+
+type SheetContext = {heading?:string; currency?:string};
+type SheetPart = Pick<Part,"id"|"scope"|"part"|"text"|"sheetHeading"|"sheetCurrency"|"scopedHeading">;
+
+export function sheetContextReader(read:(id:string,first:number,last:number)=>Promise<SheetPart[]>,
+    hasDeclaration?:(row:SheetPart)=>Promise<boolean>,
+    onlyInitialCurrency?:(row:SheetPart,code:string)=>Promise<boolean>) {
+  const sources=new Map<string,SheetContext[]>();
+  const initial=new Map<string,string|undefined>();
+  return async (row:SheetPart,needCurrency=false):Promise<SheetContext>=>{
+    const {sheetHeading:heading,sheetCurrency:currency}=row;
+    if (!row.part || row.scopedHeading===SHEET_CONTEXT_VERSION || (currency==="" && (heading==="" ||
+        heading && !lastSheetCurrency(heading,true) && lastPriceHeading(heading)))) return {heading,currency};
+    const key=row.scope+"/"+row.id;
+    // The token index stores pages, not occurrences. Verify the original
+    // header once per file before trusting a legacy currency + rate pair.
+    if (row.scopedHeading && heading && currency && heading.startsWith(currency+"\n")) {
+      const rate=heading.slice(currency.length+1);
+      const code=/\b([a-z]{3})[.:]?$/iu.exec(currency)?.[1];
+      if (code && !rate.includes("\n") && lastSheetCurrency(currency,false)===currency &&
+          lastPriceHeading(rate)===rate && !lastSheetCurrency(rate,true) &&
+          await onlyInitialCurrency?.(row,code.toLowerCase())) {
+        if (!initial.has(key)) {
+          const [first]=await read(row.id,0,0);
+          const valid=first?.id===row.id && first.scope===row.scope && first.part===0 &&
+            first.text.toLowerCase().split(code.toLowerCase()).length===2 &&
+            memoryQueryTerms(first.text).some(word=>word.includes(" "));
+          initial.set(key,valid ? lastPriceHeading(first.text) : undefined);
+        }
+        if (initial.get(key)===heading) return {heading,currency};
+      }
+    }
+    if (heading==="" && !currency && !lastPriceHeading(row.text,"",undefined,undefined,!row.part) &&
+        (hasDeclaration ? !await hasDeclaration(row) : !needCurrency)) return {heading,currency};
+    const contexts:SheetContext[]=sources.get(key) ?? [{}];
+    sources.set(key,contexts);
+    while (contexts.length<=row.part) {
+      const first=contexts.length-1;
+      const page=await read(row.id,first,first+17);
+      if (!page.length || page.some((item,i)=>item.scope!==row.scope || item.id!==row.id || item.part!==first+i)) return {};
+      for (let i=0;i<Math.min(16,page.length);i++) {
+        const {text,part}=page[i];
+        const previous=contexts[part];
+        const following=page.slice(i+1,i+3).map(item=>item.text).join("");
+        contexts.push({
+          heading:lastPriceHeading(text,following,previous.currency,previous.heading,!part) ?? previous.heading,
+          currency:lastSheetCurrency(text,!part,following) ?? previous.currency,
+        });
+      }
+    }
+    const prior=contexts[row.part];
+    // A newer currency may supersede the declaration on an older rate title.
+    const lines=prior.heading?.split("\n");
+    const bareTitle=heading && lines?.length===2 && lines.includes(heading) && lines.some(line=>line!==heading && lastSheetCurrency(line,true));
+    return {heading:bareTitle ? heading : prior.heading ?? (heading==="" ? "" : undefined),currency:currency ?? prior.currency};
+  };
 }
 
 function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) {
@@ -188,36 +332,406 @@ function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number) 
   });
 }
 
-export function recallMemory(owner: string, scope: MemoryScope, query: string) {
+const selectedFiles = new WeakMap<MemoryExcerpt[], Set<string>>();
+
+export async function referencesStillSaved(owner: string, excerpts: MemoryExcerpt[]) {
+  const ids = selectedFiles.get(excerpts);
+  if (!ids?.size) return false;
+  return access(owner,false,async (files,_,state)=>{
+    if (excerpts.some(item=>item.scope==="twin") && await result(state.get("deletingTwin"))) return false;
+    const keys = await Promise.all([...ids].map(id=>result(files.getKey(id))));
+    return keys.every(key=>key!==undefined);
+  });
+}
+
+function updateTerms(parts: IDBObjectStore, row: Part) {
+  const terms=memoryKeywords(row.text).map(word=>row.scope+"/"+word);
+  if (terms.some(term=>!row.terms.includes(term))) parts.put({...row,terms});
+}
+
+function indexPage(owner:string) {
+  return access(owner,true,async (_,parts,state)=>{
+    const last=await result(state.get("legacyTerms"));
+    const checkpoint=last===false ? await result(state.get("scriptPairs")) : last;
+    if (checkpoint===false) return false;
+    if (await result(state.get("deletingTwin"))) return null;
+    const rows:Part[]=await result(parts.getAll(checkpoint ? IDBKeyRange.lowerBound(checkpoint,true) : undefined,32));
+    for (const row of rows) updateTerms(parts,row);
+    const end=rows.at(-1);
+    const more=rows.length===32 && !!end;
+    if (last===undefined) await result(state.put(false,"scriptPairs"));
+    await result(state.put(more ? [end.id,end.part] : false,last===false ? "scriptPairs" : "legacyTerms"));
+    return more;
+  });
+}
+
+const scheduled = new Set<string>();
+function continueIndexing(owner:string) {
+  if (scheduled.has(owner)) return;
+  scheduled.add(owner);
+  let stopped=false;
+  let checkAt=Date.now()+60000;
+  const off=window.ogb?.personalAccount?.onChange?.(()=>{stopped=true;});
+  const advance=async()=>{
+    try {
+      if (!stopped && !document.hidden && Date.now()>=checkAt) {
+        if (await memoryOwner()!==owner) stopped=true;
+        checkAt=Date.now()+60000;
+      }
+      if (!stopped && !document.hidden && await indexPage(owner)) {
+        window.setTimeout(advance,150);
+        return;
+      }
+    } catch {}
+    off?.();
+    scheduled.delete(owner);
+  };
+  window.setTimeout(advance,150);
+}
+
+async function prepareLabels(owner:string, scope:MemoryScope, labels:string[]) {
+  const groups = new Map<string,string[]>();
+  for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
+    for (const label of labels) {
+      const prefix=audience+"/"+label.split(" ")[0];
+      const group=groups.get(prefix) ?? [];
+      group.push(audience+"/"+label);
+      groups.set(prefix,group);
+    }
+  }
+  const incomplete=new Set(groups.keys());
+  const budget=Math.floor(96/groups.size);
+  for (const [prefix,terms] of groups) {
+    let remaining=budget;
+    const marker="legacyLabel/"+prefix;
+    let more=true;
+    while (more && remaining>0) {
+      const pageSize=Math.min(32,remaining);
+      more=await access(owner,true,async (_,parts,state)=>{
+        if (await result(state.get("legacyTerms"))===false) return false;
+        if (scope==="twin" && await result(state.get("deletingTwin"))) return false;
+        const boundary=await result(state.get(marker));
+        if (boundary===false) return false;
+        const index=parts.index("tokens");
+        if (terms.length===1 && / \d{2,48}$/.test(terms[0])) {
+          const key=prefix.split("/")[0]+"/"+terms[0].split(" ")[1];
+          const rows:Part[]=await result(index.getAll(key,pageSize+1));
+          if (rows.length<=pageSize) {
+            for (const row of rows) updateTerms(parts,row);
+            return false;
+          }
+        }
+        remaining-=pageSize;
+        const request=index.openCursor(prefix,"prev");
+        let cursor=await result(request);
+        if (cursor && boundary && indexedDB.cmp(cursor.primaryKey,boundary)>0) {
+          cursor.continuePrimaryKey(prefix,boundary);
+          cursor=await result(request);
+        }
+        if (cursor && boundary && indexedDB.cmp(cursor.primaryKey,boundary)===0) {
+          cursor.continue();
+          cursor=await result(request);
+        }
+        for (let n=1;cursor;n++) {
+          updateTerms(parts,cursor.value);
+          if (n===pageSize) {
+            await result(state.put(cursor.primaryKey,marker));
+            return true;
+          }
+          cursor.continue();
+          cursor=await result(request);
+        }
+        await result(state.put(false,marker));
+        return false;
+      });
+    }
+    if (!more) incomplete.delete(prefix);
+  }
+  return incomplete;
+}
+
+export async function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
+  const raw = memoryQueryTerms(query);
+  const labels=raw.filter(word=>word.includes(" "));
+  const period=memoryRate(query.slice(0,2048));
+  const cleaned=period ? memoryQueryTerms(period.rest,true) : raw;
+  const topics=[...new Set([...labels,...cleaned.filter(word=>!word.includes(" "))])].slice(0,12);
+  const generic=period && !topics.length && /price|cost|how much|giá|bao nhiêu/iu.test(query.slice(0,2048));
+  const aliases=generic ? ["price","pricing","cost","costs","gia",...(period.unit==="month" ? ["monthly","month","mo","thang"] : ["annual","year","yearly","yr","nam"])] : [];
+  const words=[...new Set([...topics,...raw,...aliases])].slice(0,12);
+  const seats=seatsByPlan(query.slice(0,2048),labels);
+  const counts=new Set([...seats.values()].flatMap(values=>[...values]));
+  const pairs=/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
+  const unsegmented=/[\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
+  const subjects=pairs && !labels.length ? thaiSubjects(period?.rest ?? query.slice(0,2048)) : undefined;
+  const names=subjects?.size ? topics.filter(word=>/^[a-z]{2,}$/u.test(word) &&
+    !["vs","versus","compare","or","and","price","cost"].includes(word) && !requestedCurrencies(word.toUpperCase()).length) : [];
+  let readOnlyFallback=false;
+  let incomplete:Set<string>|undefined;
+  try {
+    const pending=await indexPage(owner);
+    if (pending) continueIndexing(owner);
+    if (labels.length && pending!==false && (pending || scope!=="twin")) incomplete=await prepareLabels(owner,scope,labels);
+  } catch {
+    // IndexedDB can deny writes at quota while still allowing reads.
+    readOnlyFallback=true;
+  }
   return access(owner,false,async (_,parts,state)=>{
     if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
-    const scores = new Map<string,{row:Part; score:number}>();
-    const words = memoryKeywords(query.slice(0,2048)).slice(0,12);
+    // An unseen revision may supersede an older price.
+    const floors=new Map<string,IDBValidKey|undefined>();
+    const through=incomplete?.size || readOnlyFallback ? await result(state.get("legacyTerms")) : false;
+    async function covered(floor:IDBValidKey|undefined) {
+      if (through===false) return true;
+      if (!through || !floor) return false;
+      if (indexedDB.cmp(through,floor)>=0) return true;
+      return await result(parts.getKey(IDBKeyRange.bound(through,floor,true,true)))===undefined;
+    }
+    for (const prefix of incomplete ?? []) {
+      const key=await result(state.get("legacyLabel/"+prefix));
+      if (key!==false && !await covered(key)) floors.set(prefix,key);
+    }
+    // Earlier builds stored an empty title without a currency field.
+    // Check indexed declaration words before loading any preceding pages.
+    const declaredFiles=new Map<string,Map<string,number>|null>();
+    const currencyKeys=new Map<string,[string,number][]>();
+    const previousHeading=sheetContextReader((id,first,last)=>
+      result(parts.getAll(IDBKeyRange.bound([id,first],[id,last]))),async row=>{
+        if (!declaredFiles.has(row.scope)) {
+          const tokens=parts.index("tokens");
+          const candidates=async (words:string[])=>{
+            const lists=await Promise.all(words.map(word=>result(tokens.getAllKeys(row.scope+"/"+word,128))));
+            return lists.some(list=>list.length===128) ? null : lists.flat() as [string,number][];
+          };
+          // "in" is common in ordinary prose. A declaration also needs a
+          // currency code on that same page. A capped list cannot exclude a page.
+          const markers=await candidates(["in","bang","currency"]);
+          const codes=markers?.length===0 ? [] : await candidates(Intl.supportedValuesOf("currency").map(code=>code.toLowerCase()));
+          const pages=markers && new Set(markers.map(([id,part])=>id+"/"+part));
+          const first=new Map<string,number>();
+          for (const [id,part] of codes ?? markers ?? []) {
+            if (pages && !pages.has(id+"/"+part)) continue;
+            first.set(id,Math.min(first.get(id) ?? part,part));
+          }
+          declaredFiles.set(row.scope,markers || codes ? first : null);
+        }
+        const first=declaredFiles.get(row.scope);
+        return !first || (first.get(row.id) ?? Infinity)<row.part;
+      },async (row,code)=>{
+        const key=row.scope+"/"+code;
+        let hits=currencyKeys.get(key);
+        if (!hits) {
+          hits=await result(parts.index("tokens").getAllKeys(key,128)) as [string,number][];
+          currencyKeys.set(key,hits);
+        }
+        if (hits.length===128) return false;
+        const prior=hits.filter(([id,part])=>id===row.id && part<row.part);
+        return prior.length===1 && prior[0][1]===0;
+      });
+    const scores = new Map<string,{row:Part; score:number; matches:number}>();
+    const currency=labels.length ? requestedCurrencies(query) : [];
     function add(row: Part, score: number) {
       const key = row.id+"/"+row.part;
-      scores.set(key,{row,score:score+(scores.get(key)?.score??0)});
+      scores.set(key,{row,score:score+(scores.get(key)?.score??0),matches:0});
     }
     for (const audience of scope==="ken" ? ["ken","personal"] : [scope]) {
-      for (const kind of ["skill","text"]) {
+      let voice: Part | undefined;
+      if (!lookupOnly) for (const kind of ["skill","text"]) {
         const range=IDBKeyRange.bound([audience,kind,0,""],[audience,kind,0,"\uffff"]);
-        const heads=await recent(parts.index("guidance"),range,3);
+        const heads=await recent(parts.index("guidance"),range,kind==="skill" && scope==="twin" ? 1 : 3);
+        if (kind==="skill" && scope==="twin") voice=heads[0];
         heads.forEach((row,index)=>add(row,kind==="skill" ? (index===0 ? 100 : 5) : 3));
       }
-      for (const word of words) {
-        for (const row of await recent(parts.index("tokens"),audience+"/"+word,8)) add(row,6);
+      const terms=words.map(word=>audience+"/"+word);
+      for (const term of terms) {
+        const qualified=term.includes(" ") && (period || currency.length || seats.size);
+        const indexed=await recent(parts.index("tokens"),term,qualified ? 32 : 8);
+        for (const row of indexed) add(row,0);
+        if (readOnlyFallback && term.includes(" ")) {
+          const [prefix,number]=term.split(" ");
+          const key=/^\d{2,48}$/.test(number) ? audience+"/"+number : prefix;
+          const page=await recent(parts.index("tokens"),key,32);
+          if (page.length===32) {
+            const floor=[page[31].id,page[31].part];
+            const boundary=await result(state.get("legacyLabel/"+prefix));
+            if (boundary!==false) {
+              const inspected=boundary && indexedDB.cmp(boundary,floor)<0 ? boundary : floor;
+              if (!await covered(inspected)) floors.set(term,inspected);
+            }
+          }
+          for (const row of page) {
+            if (memoryKeywords(row.text).some(word=>audience+"/"+word===term)) {
+              if (!row.terms.includes(term)) row.terms.push(term);
+              add(row,0);
+            }
+          }
+        }
+      }
+      for (const label of labels) {
+        const [prefix,code]=label.split(" ");
+        const fromPrefix=code.length===1;
+        const rows=await recent(parts.index("tokens"),audience+"/"+(fromPrefix ? prefix : code),8);
+        for (const part of rows) {
+          if (part.scope!==audience || part.sheetHeading==="" && !part.sheetCurrency && !currency.length && !fromPrefix) continue;
+          const index=part.part+(fromPrefix ? 1 : 0);
+          if (!index) continue;
+          const row:Part|undefined=fromPrefix ? await result(parts.get([part.id,index])) : part;
+          if (row?.scope!==audience || !row.text.toLowerCase().startsWith(code)) continue;
+          const prior:Part|undefined=fromPrefix ? part : await result(parts.get([part.id,index-1]));
+          if (prior?.scope!==audience) continue;
+          const tail=prior.text.split(/[\n\r\f]/u).at(-1)?.trimStart();
+          if (!tail || !/^[\p{L}\p{M}]+[ \t]+$/u.test(tail) || !memoryKeywords(tail+code).includes(label)) continue;
+          const context=await previousHeading(row,!!currency.length);
+          if (!context.heading && !context.currency) continue;
+          const text=tail+row.text;
+          const terms=memoryKeywords(text).map(word=>audience+"/"+word);
+          if (terms.includes(audience+"/"+label)) add({...row,text,terms},0);
+        }
+      }
+      if (labels.length) for (const {row} of scores.values()) {
+        if (row.scope!==audience) continue;
+        if (!labels.some(label=>row.terms.includes(audience+"/"+label)) &&
+            !(readOnlyFallback && memoryKeywords(row.text).some(term=>labels.includes(term)))) continue;
+        const {heading:title,currency:declared}=await previousHeading(row,!!currency.length);
+        if (!title && !declared && !/[\n\r\f \t]$/u.test(row.text) && !lastPriceHeading(row.text,"",undefined,undefined,!row.part) &&
+            !lastSheetCurrency(row.text,!row.part) && !lastSheetCurrency(row.text.split(/[\n\r\f]/u,1)[0],true)) continue;
+        const key=IDBKeyRange.bound([row.id,row.part+1],[row.id,row.part+2]);
+        const next:Part[]=await result(parts.getAll(key));
+        if (!row.part && !next.length) continue;
+        const following=next.filter(item=>item.scope===audience).map(item=>item.text).join("");
+        const excerpt=pricePassage(row.text,title,labels,following,declared || undefined,!row.part);
+        if (!excerpt) {
+          scores.delete(row.id+"/"+row.part);
+          continue;
+        }
+        if (excerpt!==row.text) {
+          row.text=excerpt;
+          row.terms=memoryKeywords(excerpt).map(word=>audience+"/"+word);
+        }
+      }
+      const normalized=new Map<Part,Set<string>>();
+      const sized=new Map<Part,Set<string>>();
+      const rated=new Set<Part>();
+      const possessive=new Set<Part>();
+      const matched=[...scores.values()].filter(hit=>{
+        const {row}=hit;
+        if (row.scope!==audience) return false;
+        const discard=()=>{ scores.delete(row.id+"/"+row.part); return false; };
+        if (pairs) {
+          const context=new Set(memoryKeywords(row.text));
+          if (row.kind==="document" && subjects?.size) {
+            const found=thaiSubjects(row.text);
+            if (![...subjects].some(word=>found.has(word)) && !names.some(word=>context.has(word))) {
+              if (![...subjects].some(word=>word.startsWith("ของ") && found.has(word.slice("ของ".length)))) return discard();
+              possessive.add(row);
+            }
+          }
+          normalized.set(row,context);
+        }
+        if (period && (row.kind!=="skill" || labels.length)) {
+          if (generic && !priceEvidence(row.text)) return discard();
+          const rate=memoryRate(row.text,period.unit);
+          if (rate ? rate.unit!==period.unit : labels.length || !topics.length) return discard();
+          const context=new Set(memoryKeywords(rate?.rest ?? row.text));
+          if (topics.length && !topics.some(word=>context.has(word))) return discard();
+          normalized.set(row,context);
+          if (rate) { rated.add(row); hit.matches++; hit.score+=6; }
+        }
+        if (!labels.length) return row.kind==="skill" || matchesSchedule(row.text,query.slice(0,2048)) || discard();
+        const ids=memoryKeywords(row.text).filter(word=>word.includes(" "));
+        const present=labels.filter(label=>ids.includes(label));
+        if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();
+        if (!present.length) return discard();
+        if (!offerSupports(row.text,period?.unit,present,seats,currency,query.slice(0,2048))) return discard();
+        const offered=seats.size ? seatsByPlan(row.text,ids,false,seats) : undefined;
+        for (const label of present) {
+          const token=audience+"/"+label;
+          if (!row.terms.includes(token)) row.terms.push(token);
+          const key=readOnlyFallback ? token : audience+"/"+label.split(" ")[0];
+          if (floors.has(key)) {
+            const floor=floors.get(key);
+            if (!floor || indexedDB.cmp([row.id,row.part],floor)<0) return discard();
+          }
+          const requested=seats.get(label);
+          const offeredCounts=offered?.get(label);
+          if (requested && offeredCounts?.size) {
+            if (![...offeredCounts].some(count=>requested.has(count))) return discard();
+            if (!sized.has(row)) sized.set(row,new Set());
+            sized.get(row)!.add(label);
+          }
+        }
+        return true;
+      });
+      const preferCompound=possessive.size && matched.some(({row})=>row.kind==="document" && !possessive.has(row));
+      const candidates=preferCompound ? matched.filter(({row})=>{
+        if (!possessive.has(row)) return true;
+        scores.delete(row.id+"/"+row.part);
+        return false;
+      }) : matched;
+      for (const word of topics) {
+        if (seats.size && (counts.has(word) || /^(?:seats?|users?|nguoi|dung)$/.test(word))) continue;
+        const hits=candidates.filter(({row})=>normalized.get(row)?.has(word) ?? row.terms.includes(audience+"/"+word));
+        for (const hit of hits) {
+          hit.score+=6+12/hits.length;
+          hit.matches++;
+        }
+      }
+      const best=Math.max(0,...candidates.map(hit=>hit.matches));
+      if (voice && labels.length && best && !/\p{N}/u.test(voice.text.replace(/[0-9]{1,4}\s*(?:sentences?|words?|lines?|paragraphs?|bullets?|characters?|câu|từ|dòng|đoạn|ký tự)(?![\p{L}\p{N}])/giu,"")) &&
+          !memoryKeywords(voice.text).some(word=>word.includes(" "))) add(voice,100);
+      if (labels.length) {
+        const winners=new Set<Part>();
+        for (const label of labels) {
+          const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
+          const unquoted=matching.filter(hit=>!/(?:^|[\n“"]\s*)(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu.test(hit.row.text));
+          const pool=unquoted.length!==matching.length && unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text)) ? unquoted : matching;
+          const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;
+          const top=Math.max(0,...pool.map(strength));
+          const group=pool.filter(hit=>strength(hit)===top);
+          const exact=group.filter(hit=>sized.get(hit.row)?.has(label));
+          for (const hit of exact.length ? exact : group) winners.add(hit.row);
+        }
+        for (const {row} of candidates) if (!winners.has(row)) scores.delete(row.id+"/"+row.part);
+      } else if (unsegmented && best>=2) {
+        for (const {row,matches} of candidates) if (row.kind==="document" && matches<best) scores.delete(row.id+"/"+row.part);
+      } else if (best>=3 || best===2 && (words.length===2 || rated.size)) {
+        for (const {row,matches} of candidates) if (row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
       }
     }
     const output: MemoryExcerpt[] = [];
+    const ids = new Set<string>();
+    const sent = new Set<string>();
     let available=MEMORY_CONTEXT_BYTES;
+    let wire=MEMORY_WIRE_BYTES-2;
+    const templates: {kind:Part["kind"]; terms:Set<string>}[] = [];
+    const first: Part[] = [], repeats: Part[] = [];
     for (const {row} of [...scores.values()].sort((a,b)=>b.score-a.score || b.row.id.localeCompare(a.row.id))) {
+      const similar = row.terms.length >= 5 && templates.some(({kind,terms}) =>
+        kind===row.kind && row.terms.filter(term=>terms.has(term)).length * 5 >= Math.max(terms.size,row.terms.length)*4 &&
+        row.terms.every(term=>!/\d/.test(term) || terms.has(term)));
+      (similar ? repeats : first).push(row);
+      if (!similar && templates.length<5) templates.push({kind:row.kind,terms:new Set(row.terms)});
+    }
+    const priority=new Set<Part>();
+    if (labels.length>1) for (const label of labels) {
+      const match=first.find(row=>row.terms.includes(row.scope+"/"+label)) ?? repeats.find(row=>row.terms.includes(row.scope+"/"+label));
+      if (match) priority.add(match);
+    }
+    for (const row of new Set([...priority,...first,...repeats])) {
       if (available<160 || output.length===5) break;
       const text=row.text;
       if (byteSize(text)>available) continue;
       const item={scope:row.scope,name:row.name,kind:row.kind,text};
-      if (checkSource(item)) continue;
+      const identity=JSON.stringify(item);
+      const bytes=byteSize(identity)+(sent.size ? 1 : 0);
+      if (bytes>wire || sent.has(identity) || checkSource(item)) continue;
+      wire-=bytes;
+      sent.add(identity);
       output.push(item);
+      ids.add(row.id);
       available-=byteSize(text);
     }
+    selectedFiles.set(output,ids);
     return output;
   });
 }
@@ -231,15 +745,15 @@ export async function privateTurnOwner(onAccountChange?: () => void) {
   } catch { /* The account may be offline. */ }
 }
 
-export async function currentReferences(owner: string, scope: MemoryScope, question: string) {
-  const excerpts = await recallMemory(owner, scope, question);
+export async function currentReferences(owner: string, scope: MemoryScope, question: string, lookupOnly=false) {
+  const excerpts = await recallMemory(owner, scope, question, lookupOnly);
   if (excerpts.length && import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") {
     if (!await readReferencePermission()) return [];
   }
   return excerpts;
 }
 
-export async function forPrivateTurn(scope: MemoryScope, question: string, onAccountChange?: () => void) {
+export async function forPrivateTurn(scope: MemoryScope, question: string, onAccountChange?: () => void, lookupOnly=false) {
   let changed = false;
   const invalidate = () => {
     if (!changed) onAccountChange?.();
@@ -249,10 +763,11 @@ export async function forPrivateTurn(scope: MemoryScope, question: string, onAcc
   try {
     const owner = await privateTurnOwner(invalidate);
     if (!owner || changed) return;
-    const excerpts = await currentReferences(owner,scope,question).catch(() => []);
+    const excerpts = await currentReferences(owner,scope,question,lookupOnly).catch(() => []);
     const active = await memoryOwner(invalidate).catch(() => undefined);
     if (active !== owner) invalidate();
-    if (excerpts.length && !changed) return excerpts;
+    if (!excerpts.length || changed || !await referencesStillSaved(owner,excerpts)) return;
+    if (!changed) return excerpts;
   } catch { /* Local storage may be unavailable in private browsing. */ }
   finally { off?.(); }
 }

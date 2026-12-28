@@ -39,7 +39,7 @@ function explicitNegation(text: string): string {
     ? (englishNo.match(/\bno\s+(?:\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)?(?:%|[- ]\p{L}+)?(?:\s+\p{L}+)?|\p{L}+)/gu) ?? [])
     : (englishNo.match(/\bno\s+(?:\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)?(?:%|[- ]\p{L}+)?(?:\s+\p{L}+)?|(?:refunds?|returns?|payments?|deliver(?:y|ies)|discounts?|credits?|guarantees?)\b)/gu) ?? []))
     .map(value => value.replace(/(\d)-(?=\p{L})/gu, "$1 ").replace(/\s+/gu, " ").replace(/\b(refunds?|returns?|payments?|discounts?|credits?|guarantees?|deliver(?:y|ies))\s+(?:available|offered|allowed|for|to|from|in|on|this|last|next|left|remaining|today|yesterday|tomorrow|yet|currently)$/u, "$1").replace(/\b(refund|return|payment|discount|credit|guarantee)s$/u, "$1").replace(/\bdeliveries$/u, "delivery")).join("|");
-  const vietnamese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?!(?:(?:ạ|vậy|nhỉ|nhé|nha|anh|chị|em|bạn|shop|ad|admin|mình|ơi)\s*)+[?.!？。！]*\s*$)(?=\p{L})/gu)?.length ?? 0;
+  const vietnamese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?!(?:(?:ạ|vậy|nhỉ|nhé|nha|anh|chị|em|bạn|shop|ad|admin|mình|ơi)\s*)+[?.!？。！؟]*\s*$)(?=\p{L})/gu)?.length ?? 0;
   const portuguese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:não|nunca|jamais)(?![\p{L}\p{N}])/gu)?.length ?? 0;
   const without = normalized.match(/\bwithout\b/gu)?.length ?? 0;
   return `${english + vietnamese + portuguese}:${noNouns}:${without}`;
@@ -107,13 +107,13 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   b = b.replace(/\s+/gu, " ");
   if (quantityContext(a) !== quantityContext(b)) return false;
   const cancellationPolarity = (text: string) => {
-    const normalized = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    const normalized = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！؟]+$/u, "").trim();
     return { negative: /\bno\s+cancellations?\b/u.test(normalized), text: normalized.replace(/\bno\s+(cancellations?)\b/gu, "$1").replace(/\bcancellations\b/gu, "cancellation") };
   };
   const firstCancellationPolarity = cancellationPolarity(a), secondCancellationPolarity = cancellationPolarity(b);
   if (firstCancellationPolarity.negative !== secondCancellationPolarity.negative && firstCancellationPolarity.text === secondCancellationPolarity.text) return false;
   const simpleCancellationPolicy = (text: string) => {
-    const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    const question = text.toLowerCase().trim().replace(/[?.!？。！؟]+$/u, "").trim();
     if (/^(?:(?:is|are)\s+)?cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "allowed";
     if (/^(?:(?:is|are)\s+)?cancellations?\s+(?:(?:is|are)\s+)?(?:prohibited|forbidden)$/u.test(question)) return "prohibited";
     if (/^(?:(?:is|are)\s+(?:there\s+)?)?no\s+cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "prohibited";
@@ -124,7 +124,7 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   if (firstCancellation && secondCancellation && firstCancellation !== secondCancellation) return false;
   if (firstCancellationPolarity.negative !== secondCancellationPolarity.negative && !(firstCancellation && firstCancellation === secondCancellation)) return false;
   const simpleCurrencyQuestion = (text: string) => {
-    const question = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    const question = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！؟]+$/u, "").trim();
     const match = /^(is the (?:price|amount)|giá là|số tiền là)\s+(?:([a-z]{3}|[$€£₫])\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*([a-z]{3}|[$€£₫]))$/u.exec(question);
     const code = match?.[2] ?? match?.[5];
     if (!match || !code || !(currencyCodes.has(code) || /^[$€£₫]$/u.test(code))) return undefined;
@@ -133,13 +133,13 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   const firstCurrency = simpleCurrencyQuestion(a);
   if (firstCurrency && firstCurrency === simpleCurrencyQuestion(b)) return true;
   const simpleUnavailablePolicy = (text: string) => {
-    const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    const question = text.toLowerCase().trim().replace(/[?.!？。！؟]+$/u, "").trim();
     const match = /^(?:is|are)\s+(?:there\s+no\s+(refunds?|returns?|payments?|discounts?|credits?|guarantees?)|(refunds?|returns?|payments?|discounts?|credits?|guarantees?)\s+unavailable)$/u.exec(question);
     return (match?.[1] ?? match?.[2])?.replace(/s$/u, "");
   };
   const firstPolicy = simpleUnavailablePolicy(a);
   if (firstPolicy && firstPolicy === simpleUnavailablePolicy(b)) return true;
-  const comparisonText = (text: string) => text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+  const comparisonText = (text: string) => text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！؟]+$/u, "").trim();
   if ((/\bwithout\b/iu.test(a) || /\bwithout\b/iu.test(b)) && comparisonText(a) !== comparisonText(b)) {
     const condition = (text: string) => /^(?:(?!\b(?:with|without)\b).)*\bwithout\s+(?:(?:a|an|the)\s+)?([\p{L}]+(?:\s+[\p{L}]+)*)[?.!]*$/iu.exec(text.trim())?.[1]?.toLowerCase();
     const first = condition(a);

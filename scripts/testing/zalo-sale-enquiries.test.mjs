@@ -42,6 +42,24 @@ it.each(["Xin báo giá 6 cuốn Sổ tay, chưa đặt hàng","xin bao gia 6 cu
   },
 );
 
+it.each([
+  ["Áo thun","Vàng nhé"],
+  ["Trà tắc","Đá nhé!"],
+  ["Trà tắc","Đá nhé!".normalize("NFD")],
+  ["Áo thun","vang nhe"],
+  ["Trà tắc","da nhe"],
+])("holds a possible change after confirmation · %s · %s",async(name,note)=>{
+  const {hook,event,command,f}=await setup(true,[{name,price:20000,limit:3}]);
+  for(const text of ["1 "+name+" tự lấy","Chốt DH001-1","Dạ nhé!","Vâng ạ."])
+    expect((await hook(event("buyer",text))).status).toBe(200);
+  expect((await command("sync")).orders).toMatchObject([{phase:"kitchen",hold:""}]);
+  expect((await hook(event("buyer",note))).status).toBe(200);
+  const row=await command("sync"),order=row.orders[0];
+  expect(order.hold).toBeTruthy();
+  await expect(command("step",{step:"ready",id:order.id,authority:row.authority,orderAt:order.at,orderRevision:order.revision},row)).rejects.toThrow();
+  expect(f.generations).toHaveLength(0);
+});
+
 it("accepts stems on a florist price list, separately from bunches",async()=>{
   const {bot,hook,event,command}=await setup(true,[{name:"Hoa hồng",unit:"cành",price:12000,limit:10}]);
   await hook(event("buyer","3 canh hoa hong tu lay"));

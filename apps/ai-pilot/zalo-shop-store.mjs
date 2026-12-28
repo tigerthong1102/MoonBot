@@ -108,8 +108,6 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
     db.prepare("INSERT INTO zalo_shop_outbox(endpoint,id,orderId,role,content,status,created,expires,contact) VALUES(?,?,?,?,?,'pending',?,?,?)")
       .run(row.endpoint,id,orderId,role,content,clock(),expires,contactKey(row,chat));
   }
-  // Only coalesce consecutive, identical informational replies for this bot and buyer.
-  // Compare the newly computed answer so changes in price or availability always get through.
   function recentAnswer(row,chat,text) {
     const now=clock();
     const last=db.prepare("SELECT id,content,status FROM zalo_shop_outbox WHERE endpoint=? AND contact=? "+
@@ -189,7 +187,6 @@ export function shopStore(ledger,key,clock,slot,books,dedicated=false) {
   }
   function cancelPending(row,orderId,affected) {
     if(affected){
-      // A ticket can have multiple unsent replies to different questions.
       const replies=db.prepare("SELECT id,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
         "AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint,orderId);
       let count=0;

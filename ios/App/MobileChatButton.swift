@@ -390,7 +390,6 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     @State private var formHeight: CGFloat?
 
     private var page: some View {
-        // Keep the first tap independent of the form settling or scrolling as the keyboard opens.
         VStack(spacing: 0) {
             if let onClose {
                 HStack {

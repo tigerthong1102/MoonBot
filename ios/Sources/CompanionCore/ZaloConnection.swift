@@ -55,7 +55,7 @@ public struct ZaloConnection: Decodable, Sendable {
         public let messages: [Message]
         public let draftVersions: [String: Int]?
         public func allowsAirPrint(_ snapshot: Order, authority expected: Int) -> Bool {
-            active && authority == expected && printing != "auto" && snapshot.printState == nil &&
+            active && authority == expected && printing != "auto" && snapshot.unsentToCounter &&
                 snapshot.canShareSlip && snapshot.phase != "quote" && orders.first { $0.id == snapshot.id } == snapshot
         }
         public func retainedReplies(from previous: Desk?, drafts: [String: String]) -> [String: String] {
@@ -87,6 +87,9 @@ public struct ZaloConnection: Decodable, Sendable {
         public let printState: String?
         public let customerDelivery, customerRef: String?
         public let items: [Item]
+        public var unsentToCounter: Bool {
+            printState == nil || printState == "skipped" || printState == "missed"
+        }
         public var hasPricedItems: Bool {
             total > 0 && !items.isEmpty && items.allSatisfy { $0.count > 0 } &&
                 ["quote", "kitchen", "shipping", "done"].contains(phase)

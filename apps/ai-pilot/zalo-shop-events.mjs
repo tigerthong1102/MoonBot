@@ -107,7 +107,7 @@ export function shopEvents(store,clock,desk=false) {
     text=normalizeOrderText(admitted);
     const latest=book.orders.find(o=>o.sender===customer);
     const active=latest && !["done","cancelled"].includes(latest.phase);
-    if((!active || latest.phase==="kitchen" || latest.phase==="shipping") && isAcknowledgement(text)){store.save(row);return true;}
+    if((!active || latest.phase==="kitchen" || latest.phase==="shipping") && isAcknowledgement(admitted)){store.save(row);return true;}
     const hello=/^(?:chao|alo|xin chao|hi|hello|chao shop|shop oi)[!. ]*$/.test(text);
     const simultaneousQuestion=latest?.phase==="quote" && e.timestamp===latest.at && (hello || serviceAnswer(book,e.text,latest));
     if (latest && e.timestamp<=latest.at && !simultaneousQuestion) {
@@ -144,7 +144,6 @@ export function shopEvents(store,clock,desk=false) {
         if(desk && store.atLimit(row)){
           captureTicket(store,row,customer,e,admitted,clock(),false);return true;
         }
-        // Sending a menu must not change the delivery status of a quote.
         const ref=latest && asksOrderStatus(e.text)?"status-"+latest.id:"-";
         store.enqueue(row,ref,"customer",e.conversationId,info,undefined,contactDeadline(row,customer));
         store.publish(row,"Khách hỏi thông tin","Đã xếp gửi phản hồi.");

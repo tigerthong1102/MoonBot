@@ -1,7 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// A local manual print never acknowledges a job at the paired counter.
+enum AirPrintOutcome: Equatable {
+    case submitted, cancelled, failed
+
+    init(completed: Bool, error: Error?) {
+        self = error != nil ? .failed : (completed ? .submitted : .cancelled)
+    }
+}
+
 @MainActor @Observable
 final class AirPrintSession {
     private var printer: UIPrinter?
@@ -38,8 +45,8 @@ final class AirPrintSession {
         }
     }
 
-    func printSlip(_ text: String, order: String, completed: @escaping @MainActor (Bool) -> Void) {
-        guard picker == nil, active == nil, UIPrintInteractionController.isPrintingAvailable else { completed(false); return }
+    func printSlip(_ text: String, order: String, completed: @escaping @MainActor (AirPrintOutcome) -> Void) {
+        guard picker == nil, active == nil, UIPrintInteractionController.isPrintingAvailable else { completed(.failed); return }
         let job = UIPrintInteractionController.shared
         active = job
         let info = UIPrintInfo(dictionary: nil)
@@ -51,19 +58,18 @@ final class AirPrintSession {
         formatter.font = .systemFont(ofSize: 12)
         formatter.color = .black
         job.printFormatter = formatter
-        // The system sheet lets the user check the destination and cancel before submitting.
-        let completion: UIPrintInteractionController.CompletionHandler = { [weak self] current, _, error in
+        let completion: UIPrintInteractionController.CompletionHandler = { [weak self] current, submitted, error in
             guard let self, self.active === current else { return }
             current.printFormatter = nil
             self.active = nil
-            completed(error == nil)
+            completed(AirPrintOutcome(completed: submitted, error: error))
         }
         let opened = anchor.map { job.present(from: rect($0), in: $0, animated: true, completionHandler: completion) }
             ?? job.present(animated: true, completionHandler: completion)
         if !opened {
             job.printFormatter = nil
             active = nil
-            completed(false)
+            completed(.failed)
         }
     }
 

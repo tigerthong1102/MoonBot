@@ -68,8 +68,6 @@ export function createShop(options) {
   const now=options.clock??Date.now;
   const nameKey=name=>(name??"").normalize("NFC").replace(/[\p{Z}\p{Cc}\p{Cf}]+/gu," ").trim().toLowerCase();
   const paperCode=thread=>digest(thread).slice(0,10).toUpperCase();
-  // A direct alert can open a desk without ever rendering the overview.
-  // Shop thread titles are read-only. Avoid decrypting other shops' order books.
   function identify(owner,view){
     if(!view?.thread || typeof view.name!=="string")return view;
     const key=nameKey(view.name);
@@ -105,8 +103,6 @@ export function createShop(options) {
       return {...base,...(picker?{messages}:{}),phase:row.phase,inboxOnly:!book.shop.automatic,...(row.data.printer?.until>now()?{printing:true}:{}),thread:row.thread,bot:row.bot,name,assistant,revision:row.revision,summary,queue,last,
         open:book.orders.filter(o=>!["done","cancelled"].includes(o.phase)).length,review:book.orders.filter(o=>o.hold).length};
     });
-    // Match the counter receipt for names that cannot identify a single account.
-    // Compute over the entire list, before the client filters or pages it.
     const names=new Set(),duplicates=new Set();
     for(const account of accounts){
       const name=nameKey(account.name);

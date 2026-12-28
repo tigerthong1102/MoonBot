@@ -9,8 +9,6 @@ export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 const historicalPurchase=/\b(?:da dat|da mua|hom (?:qua|kia|truoc)|(?:don|lan|tuan|thang) truoc|don cu|yesterday|last (?:week|month)|previous order)\b/;
 
 function newOrderClause(text,products){
-  // “DH001 cho 2 cơm” describes the old order. Split at an unpunctuated
-  // reference only when the next words can start a new request.
   const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|(?<=\bdh\d+) (?!cho (?!minh |em |toi |them |xin ))/);
   return clauses.some(part=>{
     if(historicalPurchase.test(part) || /\bdh\d+\b/.test(part))return false;
@@ -48,13 +46,9 @@ export function afterSaleFollowUp(raw,products,activeId){
   // A customer-supplied reference never identifies an order to update.
   if(refs && activeId){
     if(refs.length!==1 || refs[0]===activeId.toLowerCase())return false;
-    // Only a standalone payment note may bypass the active order. A reference
-    // to a previous order must never hide a cancellation, allergy or edit.
     return /^(?:(?:minh|em|toi|da|i|already) )*(?:ck|chuyen khoan|chuyen|thanh toan|tra|paid|payment|transfer) (?:(?:cho|don|for|order) )*dh\d+(?: roi)?(?: a| nhe)?[.!]*$/.test(text);
   }
   if(activeId || /\b(?:dat(?! coc\b)|mua|tu lay|den lay|buy|pick[ -]?up|(?:huy|doi|them|bot) \d+|(?:giao|ship|deliver)(?: den| toi| to)? (?:so )?\d[\d/-]* [a-z]{2,})\b/.test(text))return false;
-  // A product name or a shipping fee can describe a payment. Keep a quantity
-  // with its product on the order-review path, without treating a price as one.
   return !products.some(p=>{
     const index=text.indexOf(normalizeOrderText(p.name));
     if(index<=0)return false;
@@ -175,8 +169,6 @@ function continuation(item,text,category,now,at){
   if(!reply.includes("?"))return reply;
 }
 
-// Keep only order references and two flags with the encrypted reply. A later
-// question from the same buyer must not change what this reply referred to.
 function replyScope(question="",reply="",order){
   const text=normalizeOrderText(question+" "+reply);
   const orders=[...new Set(text.match(/\bdh\d+\b/g)??[])];
@@ -188,15 +180,11 @@ function replyScope(question="",reply="",order){
 }
 
 function previousScope(item,text){
-  // Earlier queues did not include a scope. Match the original exchange,
-  // never a question that arrived after the reply was queued.
   const i=item.messages.findLastIndex(m=>m.from!=="customer" && (m.text===text || m.text+automaticLabel===text));
   const question=i<0?undefined:item.messages.slice(0,i).findLast(m=>m.from==="customer");
   return replyScope(question?.text,text,question?.order);
 }
 
-// A sale can change the conversation without taking the inbox route.
-// Keep the owner's draft bound to exactly what they read, across devices.
 export function syncOrderTicket(store,row,order,notes,now){
   if(!order.sender || order.contactExpired)return;
   const item=store.inbox.find(row,order.sender);

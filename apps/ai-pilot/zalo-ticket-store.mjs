@@ -36,7 +36,6 @@ export function ticketStore(db,key,clock){
     const now=clock();
     const {n,closed}=db.prepare("SELECT count(*) n,coalesce(sum(done),0) closed FROM zalo_tickets WHERE endpoint=? AND expires>?").get(row.endpoint,now);
     const pages=Math.max(1,Math.ceil(n/size));
-    // Alerts can move beyond the first page while the owner opens the app.
     if(pages>1 && typeof focusTicket==="string" && /^YC-[a-z0-9-]{1,64}$/i.test(focusTicket)){
       const pos=db.prepare("SELECT rank FROM (SELECT t.id,row_number() OVER(ORDER BY t.done,a.id IS NULL,t.updated DESC,t.id) AS rank "+
         "FROM zalo_tickets t LEFT JOIN zalo_ticket_alerts a ON t.endpoint=a.endpoint AND t.id=a.id "+

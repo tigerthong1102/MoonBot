@@ -1,12 +1,9 @@
 // Drafts for the owner. Do not send, learn, or copy customer text into a reply.
 const fold=text=>text.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim();
-// "Cần" folds to "can". Prefer the local intent over that ambiguous first word.
 const english=text=>!/\b(dat ban|dat cho|dat lich|bao gia|khong|ko|giao hang|phi ship|dung chu|cho dau xe|gui xe|mau gi|kich co|ghe (cho )?(em be|tre em))\b/.test(text) &&
   (/^(?:(?:can|do) (?:i|you|we|he|she|they)|hi|hello|could|is|are|where|does|would|what|will)\b/.test(text) ||
    /\b(please|available|your|you|correct|right|parking|delivery|deliver|shipping|high ?chair|baby seat|appointment|reservation|how much|price|quote|colou?rs?|in stock)\b/.test(text));
 
-// Keep only a short burst from the same customer. A detail can suppress a
-// redundant question, never authorize sending a reply, a booking or a charge.
 function recentDetails(turns){
   const parts=[];
   for(const turn of turns.slice(-3).reverse()){

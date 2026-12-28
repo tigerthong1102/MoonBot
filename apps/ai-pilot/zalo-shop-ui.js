@@ -537,7 +537,6 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       const send=async body=>(await api("zalo-shop",body,task.signal)).json();
       const cursor=background && deferred?deferred:state;
       const {showInbox,...fields}=extra;
-      // The rolling send window can reopen without a new order revision.
       if(action==="sync" && focusItem?.id?.startsWith("YC-") && !fields.changePage)fields.focusTicket=focusItem.id;
       const limited=action==="sync" && !cursor?.providerPlan && cursor?.used>=cursor?.limit;
       let next=await send({action,slot:cursor?.slot,thread:cursor?.thread,revision:limited?undefined:cursor?.revision,ticketPage:cursor?.ticketPage,...fields});

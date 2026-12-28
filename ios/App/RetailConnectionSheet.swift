@@ -125,7 +125,6 @@ struct RetailConnectionSheet: View {
             }
         }
         .privacySensitive()
-        // Keep UIKit's navigation bar mounted while the keyboard is dismissing.
         .overlay {
             if scene != .active { Color(uiColor: .systemBackground).ignoresSafeArea() }
         }
@@ -143,7 +142,6 @@ struct RetailConnectionSheet: View {
             if phase == .background {
                 hiddenAt = .now
                 proof = nil; generation += 1
-                // Allow a brief switch to copy the second key without persisting the first.
                 clearCredentials?.cancel()
                 clearCredentials = Task { @MainActor in
                     do { try await Task.sleep(for: .seconds(60)) } catch { return }
@@ -152,9 +150,9 @@ struct RetailConnectionSheet: View {
             }
         }
         .sheet(isPresented: $reviewingTransfers, onDismiss: {
-            if session.clientRevision == revision { start { try await refresh() } }
+            if session.clientRevision == revision && session.isMobileAccount { start { try await refresh() } }
         }) {
-            if session.clientRevision == revision, let url = ConnectorDirectory.retailURL(for: "pos") {
+            if session.clientRevision == revision, let url = ConnectorDirectory.retailURL(for: kind == "printer" ? "printer" : "pos") {
                 CloudDesktopBrowser(url: url).ignoresSafeArea()
             }
         }
@@ -171,6 +169,9 @@ struct RetailConnectionSheet: View {
             } label: {
                 Label(air.name ?? tr("Chọn máy in AirPrint", "Choose an AirPrint printer"), systemImage: "printer")
             }.accessibilityIdentifier("retail-airprint")
+            Button { reviewingTransfers = true } label: {
+                Label(tr("Quản lý máy in tại quầy", "Manage counter printer"), systemImage: "printer.fill")
+            }.accessibilityIdentifier("retail-counter-printer")
         } footer: {
             Text(tr("Dùng chung Wi-Fi với máy in AirPrint. Mở đơn đã chốt bên dưới để in ngay trên điện thoại.",
                     "Use the same Wi-Fi as your AirPrint printer. Open a confirmed order below to print from your phone."))

@@ -144,7 +144,6 @@
 @container zalo-phone (width < 19.5rem){
   #zaloPanel .zalo-dock:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-/* At large text sizes a long shop name must yield the viewport to the order. */
 @container zalo-phone (width < 16rem){
   #zaloPanel #zaloBar{position:static}
 }

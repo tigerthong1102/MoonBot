@@ -139,7 +139,6 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
         const check=verified.ok && await verified.json();
         if(check.verified===true && Number.isSafeInteger(check.revision)){
           // A cancellation can arrive while the verification response is in flight.
-          // The normal path returns only {unchanged:true}, never a second catalog.
           const status=await rpc("sync",{revision:check.revision});
           const live=status.ok && await status.json();
           const latest=live.orders?.find(o=>o.id===order.id);

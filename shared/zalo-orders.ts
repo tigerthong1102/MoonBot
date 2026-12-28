@@ -79,8 +79,6 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
   const hasCode=sorted.some(m=>/\d/.test(m.key) && main.includes(m.key));
   const expanded=hasCode?main:compactCounts(main);
   let parts=expanded.replace(/\b(?:va|kem them)\b/g,"+").split(/[+;]|(?<!\d),|,(?!\d)/);
-  // A catalog entry can itself be "Cơm gà và 1 trà tắc". If the same text
-  // can name a bundle or separate lines, never choose a price or reserve stock.
   if(parts.length>1){
     const title=main.replace(/\s+(?:tu lay|den lay|toi lay|mang ve)[.!]*$/,"").trim();
     const bundle=sorted.some(({key,p})=>title===key ||
@@ -140,8 +138,6 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
 export function catalogPurchase(text:string,products:Product[],mode:"exact"|"review"="exact") {
   const normalized=normalizeOrderText(text);
   const draft=parse(inlinePickup(normalized,products) ?? text,products);
-  // Timing and preparation notes can require review even for a clearly
-  // identified purchase. The order parser still enforces every quote check.
   return (mode==="review" || !draft.conflict) && draft.items.length>0 &&
     draft.items.every(i=>i.count>0 && normalized.includes(normalizeOrderText(i.name)));
 }
@@ -279,7 +275,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   const isConfirm=/^chot dh\d+-\d+$/.test(text);
   const cancel=/^huy(?: don)?[.!]?$/.test(text);
   const ended=latest && ["done","cancelled"].includes(latest.phase);
-  if ((!latest || ended) && (isConfirm || cancel || isAcknowledgement(text))) return;
+  if ((!latest || ended) && (isConfirm || cancel || isAcknowledgement(e.text))) return;
   let o=latest;
   if (!o || ended) {
     b.sequence=(b.sequence ?? b.orders.length)+1;
@@ -316,7 +312,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
       note(b,o,"customer","Đã đổi địa chỉ giao của "+o.id+" thành "+o.address+".");
       return o;
     }
-    if (!isConfirm && !isAcknowledgement(text)) hold(b,o,"Khách nhắn sau khi đã chuyển việc. Kiểm tra trước khi tiếp tục.");
+    if (!isConfirm && !isAcknowledgement(e.text)) hold(b,o,"Khách nhắn sau khi đã chuyển việc. Kiểm tra trước khi tiếp tục.");
     return o;
   }
   if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer",cancelledMessage(o));return o; }
@@ -535,7 +531,6 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order) {
     if(["gia bao nhieu mot "+unit,"bao nhieu tien mot "+unit,"bao nhieu mot "+unit].includes(rest))
       return p.price?p.name+" "+money(p.price)+"/"+(p.unit ?? "phần")+(stock>0?".":" · Đã hết hàng."):"Cửa hàng cần xác nhận lại giá "+p.name+".";
   }
-  // Strip the no-purchase qualifier only in a price enquiry, never in an order.
   const question=q.replace(/^xin bao gia /,"bao gia ").replace(/^((?:bao gia|xin gia|gia) .+?)(?:, ?| )chua dat(?: hang)?$/,"$1");
   const service=servicePriceQuestion(question,b.shop.products);
   const intent=service ?? question.replace(/ la bao nhieu\b/," bao nhieu");

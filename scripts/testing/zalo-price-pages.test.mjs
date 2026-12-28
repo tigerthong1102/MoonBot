@@ -1,6 +1,7 @@
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {serviceAnswer} from "../../shared/zalo-orders.ts";
+import {catalogPage} from "../../shared/zalo-spoken.ts";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 
 let fixture;
@@ -13,6 +14,15 @@ beforeEach(()=>{
 });
 afterEach(async()=>{
   try {await fixture?.f.close();} finally {fixture=undefined;vi.unstubAllEnvs();vi.restoreAllMocks();}
+});
+
+it.each([false,true])("keeps whole price lines on either side of the page limit, English %s",english=>{
+  const first="A".repeat(1700),last="B".repeat(47);
+  const exact=catalogPage([first,last],1,english);
+  expect(exact.startsWith(first+" · "+last+". ")).toBe(true);
+  const lines=[first,last+"₫"];
+  expect(catalogPage(lines,1,english)).toContain("1/2\n"+first+". ");
+  expect(catalogPage(lines,2,english)).toContain("2/2\n"+last+"₫. ");
 });
 
 it("holds an oversized answer without sending an automatic message in manual mode",async()=>{

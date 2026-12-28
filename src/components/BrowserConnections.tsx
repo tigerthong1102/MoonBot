@@ -21,8 +21,6 @@ const field = "w-full min-w-0 rounded-lg border border-hairline bg-menu px-3 py-
 type Review = {ticket:string;operation:{tool:string;arguments:Record<string,unknown>}};
 type Account = {slug:string;id:string;title:string};
 
-// Web chat resolves an @mention to a single account in this browser session.
-// Only prepare a draft here. Opening the link never sends a question or grants access.
 function LinkedChat({slug,label}:{slug:string;label:string}) {
   const bots=useStoreSelector(s=>s.bots);
   const selected=useStoreSelector(s=>s.selectedId);

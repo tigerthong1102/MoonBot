@@ -105,6 +105,13 @@ final class ZaloConnectionTests: XCTestCase {
         let order = try XCTUnwrap(desk.orders.first)
         XCTAssertTrue(desk.allowsAirPrint(order, authority: 9))
         XCTAssertFalse(desk.allowsAirPrint(order, authority: 10))
+        for state in ["skipped", "missed", "queued", "claimed", "submitted", "changed", "unknown", "checked", "other"] {
+            let updated = try XCTUnwrap(decode(json.replacingOccurrences(of: #""printing":"manual","#, with: "")
+                .replacingOccurrences(of: #""hold":false"#, with: #""hold":false,"printState":"\#(state)""#)).desk)
+            let current = try XCTUnwrap(updated.orders.first)
+            XCTAssertEqual(updated.allowsAirPrint(current, authority: 9), ["skipped", "missed"].contains(state), state)
+            XCTAssertFalse(updated.allowsAirPrint(order, authority: 9))
+        }
         for (old, new) in [("kitchen", "cancelled"), ("manual", "auto"), ("81000", "80000"),
                            ("21000", "11000"), ("Tea", "Coffee"), (#""hold":false"#, #""hold":true"#),
                            (#""hold":false"#, #""hold":false,"printState":"queued""#)] {

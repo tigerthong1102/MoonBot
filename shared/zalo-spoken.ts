@@ -2,8 +2,8 @@ import {normalizeOrderText,quantity,scaled,validQuantity} from "./zalo-units.ts"
 import type { Product } from "./zalo-orders.ts";
 
 export function isAcknowledgement(text:string){
-  const words=text.replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
-  return /^(?:(?:da|vang|ok|okay) )?(?:ok|okay|cam on|cam on nhieu|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|ban|anh|chi|em|ken))?(?: (?:a|nha|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
+  const words=text.normalize("NFC").toLowerCase().replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
+  return /^(?:(?:dạ|vâng|ok|okay|da|vang) )?(?:ok|okay|c(?:ả|a)m (?:ơ|o)n(?: (?:nhiều|nhieu))?|dạ|vâng|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|bạn|ban|anh|chị|chi|em|ken))?(?: (?:ạ|a|nha|nhé|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
 }
 
 // Only explicit replacements of a bare number in the same message can be
@@ -163,8 +163,6 @@ export function possibleItem(text:string,products:Product[]){
   if(chatLine(text,menu,false,true))return true;
   return !/^(?:duong|hem|ngo|ngach)$/.test(first) && menu.some(({key})=>(" "+key+" ").includes(" "+first+" "));
 }
-// Only translate the exact format shown on the English menu. A catalog name
-// ending in "Pickup" takes priority over the shorter item's pickup option.
 export function inlinePickup(text:string,products:Product[]) {
   const match=/^([1-9]\d{0,4}) (.+?)(?:, ?| )pick[ -]?up(?:,? please)?[.!]*$/.exec(text);
   if(!match)return;
@@ -175,17 +173,18 @@ export function inlinePickup(text:string,products:Product[]) {
   if(item && validQuantity(Number(match[1]),item.unit))return match[1]+" "+item.name+" tự lấy";
 }
 
-// Keep full price lines together. Reserve room for the greeting, navigation and signature.
+const catalogContentLimit = 1750;
+const catalogSeparator = " · ";
 export function catalogPage(lines: string[], requested: number, english: boolean) {
   if (!lines.length) return english ? "No items are available right now." : "Hiện chưa có mặt hàng sẵn bán.";
   const pages: string[] = [];
   let page = "";
   for (const line of lines) {
-    if (page && page.length + 3 + line.length > 1750) {
+    if (page && page.length + catalogSeparator.length + line.length > catalogContentLimit) {
       pages.push(page);
       page = "";
     }
-    page += (page ? " · " : "") + line;
+    page += (page ? catalogSeparator : "") + line;
   }
   pages.push(page);
   const current = Math.min(pages.length, Math.max(1, requested));

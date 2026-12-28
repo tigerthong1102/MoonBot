@@ -38,7 +38,6 @@ export type ConnectWhom = "me" | "team";
 
 export interface AppTileProps {
   card: ToolkitCard;
-  /** A phone link opens just one card. An existing pending login is checked, never restarted. */
   checkStatus?: () => void;
   resumePolling?: () => void;
   serviceStatus: ConnectorStatus | undefined;

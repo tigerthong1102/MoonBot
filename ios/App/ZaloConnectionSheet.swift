@@ -118,7 +118,6 @@ struct ZaloConnectionSheet: View {
             }
         }
         .privacySensitive()
-        // Keep UIKit's navigation bar mounted while the keyboard is dismissing.
         .overlay {
             if scene != .active { Color(uiColor: .systemBackground).ignoresSafeArea() }
         }

@@ -58,8 +58,6 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
       .then(data=>{if(!c.signal.aborted)setInventory(data);}).catch(()=>{if(!c.signal.aborted)setInventory(blank);});
     return ()=>{c.abort();off?.();};
   },[available,version,web]);
-  // POS is a transfer workflow. A linked catalog is not a second connection
-  // and doesn't prove that order creation was authorized.
   const linked=(key:AppKey)=>key==="printer"?inventory.sources.some(s=>s.printing):
     key!=="pos" && inventory.links.some(s=>s.provider===key);
   const shown=available && (!category || ["sales and crm","productivity","business","finance"].includes(category.toLowerCase()))?
@@ -87,8 +85,6 @@ type DialogProps={web:boolean;initial:AppKey;close:()=>void};
 export function BusinessDialog(props:DialogProps){
   const [back,setBack]=useState<AppKey>();
   const [inZalo,setInZalo]=useState(false);
-  // Unmount the counter form, including credentials and approval previews.
-  // On return re-read the authenticated account and its current sources.
   if(inZalo)return <ZaloShopPanel web={props.web} intent="" close={()=>setInZalo(false)}/>;
   return <CounterDialog {...props} initial={back??props.initial} openZalo={panel=>{setBack(panel);setInZalo(true);}}/>;
 }

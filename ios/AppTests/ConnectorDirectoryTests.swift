@@ -4,6 +4,12 @@ import UIKit
 import CompanionCore
 
 final class ConnectorDirectoryTests: XCTestCase {
+    func testAirPrintSubmissionIsDistinctFromCancellationAndFailure() {
+        XCTAssertEqual(AirPrintOutcome(completed: true, error: nil), .submitted)
+        XCTAssertEqual(AirPrintOutcome(completed: false, error: nil), .cancelled)
+        XCTAssertEqual(AirPrintOutcome(completed: false, error: URLError(.cannotConnectToHost)), .failed)
+    }
+
     func testRetailLinksOnlySelectAnApp() {
         for id in ["printer", "pos", "kiotviet", "sapo"] {
             XCTAssertEqual(ConnectorDirectory.retailURL(for: id)?.absoluteString, "https://app.startupbot.ai/#counter-" + id)

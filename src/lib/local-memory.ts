@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, mixedRateSupports, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -411,10 +411,14 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
   // the unit (Atlas月額) or fold to the same spelling as a unit (Nam/năm).
   const cleaned=period ? memoryQueryTerms(period.rest,true) : raw;
   const topics=[...new Set([...labels,...cleaned.filter(word=>!word.includes(" "))])].slice(0,12);
-  const words=[...new Set([...topics,...raw])].slice(0,12);
+  // Discovery can use rate aliases without making "price" a required subject.
+  const generic=period && !topics.length && /price|cost|how much|giá|bao nhiêu/iu.test(query.slice(0,2048));
+  const aliases=generic ? ["price","pricing","cost","costs","gia",...(period.unit==="month" ? ["monthly","month","mo","thang"] : ["annual","year","yearly","yr","nam"])] : [];
+  const words=[...new Set([...topics,...raw,...aliases])].slice(0,12);
   const seats=seatsByPlan(query.slice(0,2048),labels);
   const counts=new Set([...seats.values()].flatMap(values=>[...values]));
   const pairs=/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
+  const unsegmented=/[\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
   const subjects=pairs && !labels.length ? thaiSubjects(period?.rest ?? query.slice(0,2048)) : undefined;
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
@@ -505,14 +509,18 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           const context=new Set(memoryKeywords(row.text));
           if (row.kind==="document" && subjects?.size) {
             const found=thaiSubjects(row.text);
-            if (![...subjects].some(word=>found.has(word)) &&
-                !topics.some(word=>/^[a-z]{2,}$/u.test(word) && context.has(word))) return discard();
+            if (![...subjects].some(word=>found.has(word))) return discard();
           }
           normalized.set(row,context);
         }
         if (period && (row.kind!=="skill" || labels.length)) {
+          if (generic && !/[\p{N}\p{Sc}]/u.test(row.text)) return discard();
           const rate=memoryRate(row.text,period.unit);
           if (rate ? rate.unit!==period.unit : labels.length || !topics.length) return discard();
+          if (rate?.mixed && labels.length) {
+            const present=labels.filter(label=>memoryKeywords(row.text).includes(label));
+            if (!mixedRateSupports(row.text,period.unit,present,seats)) return discard();
+          }
           const context=new Set(memoryKeywords(rate?.rest ?? row.text));
           if (topics.length && !topics.some(word=>context.has(word))) return discard();
           normalized.set(row,context);
@@ -574,6 +582,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           for (const hit of exact.length ? exact : group) winners.add(hit.row);
         }
         for (const {row} of candidates) if (!winners.has(row)) scores.delete(row.id+"/"+row.part);
+      } else if (unsegmented && best>=2) {
+        for (const {row,matches} of candidates) if (row.kind==="document" && matches<best) scores.delete(row.id+"/"+row.part);
       } else if (best>=3 || best===2 && (words.length===2 || rated.size)) {
         for (const {row,matches} of candidates) if (row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
       }

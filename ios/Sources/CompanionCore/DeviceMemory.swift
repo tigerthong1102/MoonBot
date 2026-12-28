@@ -231,9 +231,9 @@ extension PhoneTwinChat {
 
     private enum Period { case month, year }
     // Keep the billing expressions aligned with shared/account-memory.ts.
-    private static let monthlyRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|(?<=[0-9]\s)lunar|lunar(?=\s+[0-9])|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))"#)
-    private static let annualRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))"#)
-    private static func period(_ text: String, desired:Period? = nil) -> (unit:Period, rest:String)? {
+    private static let monthlyRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))"#)
+    private static let annualRate = try? NSRegularExpression(pattern:#"(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))"#)
+    private static func period(_ text: String, desired:Period? = nil) -> (unit:Period, rest:String, mixed:Bool)? {
         guard let monthlyRate, let annualRate else { return nil }
         let value = text.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of:"_",with:" ")
             .replacingOccurrences(of:#"tháng\s+1\s+năm"#,with:"tháng năm",options:.regularExpression)
@@ -241,10 +241,10 @@ extension PhoneTwinChat {
         let monthly = monthlyRate.stringByReplacingMatches(in:value,range:range,withTemplate:" ")
         let annual = annualRate.stringByReplacingMatches(in:value,range:range,withTemplate:" ")
         if let desired, monthly != value && annual != value {
-            return (desired, annualRate.stringByReplacingMatches(in:monthly,range:NSRange(monthly.startIndex...,in:monthly),withTemplate:" "))
+            return (desired, annualRate.stringByReplacingMatches(in:monthly,range:NSRange(monthly.startIndex...,in:monthly),withTemplate:" "),true)
         }
-        if monthly != value && annual == value { return (.month,monthly) }
-        if annual != value && monthly == value { return (.year,annual) }
+        if monthly != value && annual == value { return (.month,monthly,false) }
+        if annual != value && monthly == value { return (.year,annual,false) }
         return nil
     }
 
@@ -267,6 +267,22 @@ extension PhoneTwinChat {
         return result
     }
 
+    private static func mixedRateSupports(_ text:String, unit:Period, plans:Set<String>, requested:[String:Set<String>]) -> Bool {
+        var pending = plans, counts = Set<String>()
+        var plan:String?
+        let clauses = text.precomposedStringWithCanonicalMapping.lowercased()
+            .replacingOccurrences(of:#"[;\r\n]|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|hoặc)\s+|(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"#,with:"\0",options:.regularExpression).components(separatedBy:"\0")
+        for clause in clauses {
+            if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) { plan = id; counts.removeAll() }
+            let seats = seatCounts(clause)
+            if !seats.isEmpty { counts = seats }
+            guard let plan, pending.contains(plan) else { continue }
+            if let wanted = requested[plan], !counts.isEmpty && counts.isDisjoint(with:wanted) { continue }
+            if period(clause,desired:unit)?.unit == unit { pending.remove(plan) }
+        }
+        return pending.isEmpty
+    }
+
     private static func seatsByPlan(_ text:String, _ labels:[String], question:Bool = true) -> [String:Set<String>] {
         let all = seatCounts(text), ids = Set(labels)
         if all.isEmpty || ids.isEmpty { return [:] }
@@ -285,11 +301,17 @@ extension PhoneTwinChat {
             }
             return result
         }
-        let separator = #"[,;]|\s+(?:vs\.?|versus|and|và|so với)\s+|\s+(?:or|hoặc)\s+(?=(?:plan|tier|series|sku|model|gói|goi)\b)"#
+        let separator = #"[,;!?\r\n]|\s+(?:vs\.?|versus|and|và|so với)\s+|\s+(?:or|hoặc)\s+(?=(?:plan|tier|series|sku|model|gói|goi)\b)"#
+        if ids.count == 1, let id = ids.first {
+            let parts = split(#"(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))"#)
+            let scoped = question && parts.count > 1 && parts[0].contains(where:{ ",;!?".contains($0) }) ? seatCounts(parts[1]) : []
+            return [id:scoped.isEmpty ? all : scoped]
+        }
+        let rows = assign(split(#"[;\r\n!?]"#))
+        if rows.count == ids.count { return rows }
         let direct = assign(split(separator))
         if direct.count == ids.count { return direct }
-        if ids.count == 1, let id = ids.first { return [id:all] }
-        if question && all.count == 1 && (direct.isEmpty || value.range(of:#"\b(?:both|each)\b|cả hai"#,options:.regularExpression) != nil) {
+        if question && all.count == 1 && (value.range(of:#"\b(?:both|each)\b|cả hai|^\s*(?:for|cho)\s+[0-9]+"#,options:.regularExpression) != nil) {
             return Dictionary(uniqueKeysWithValues:ids.map { ($0,all) })
         }
         let paired = assign(split(separator + #"|\s+với\s+"#))
@@ -327,7 +349,7 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let raw = Self.queryTerms(search)
         let period = Self.period(search)
         let labels = raw.prefix(12).filter { $0.contains(" ") }
@@ -335,7 +357,12 @@ extension PhoneTwinChat {
         let counts = Set(seats.values.flatMap { $0 })
         let cleaned = period.map { Self.queryTerms($0.rest).filter { !Self.priceTerms.contains($0) && !Self.fillerTerms.contains($0) } } ?? raw
         let topics = Array((labels + cleaned.filter { !$0.contains(" ") }).prefix(12))
-        let terms = topics + raw.filter { !topics.contains($0) }
+        var terms = topics + raw.filter { !topics.contains($0) }
+        let generic = period != nil && topics.isEmpty && search.lowercased().range(of:"price|cost|how much|giá|bao nhiêu",options:.regularExpression) != nil
+        if generic {
+            let aliases = ["price","pricing","cost","costs","gia"] + (period?.unit == .month ? ["monthly","month","mo","thang"] : ["annual","year","yearly","yr","nam"])
+            terms += aliases.filter { !terms.contains($0) }
+        }
         var topic = Set(topics)
         if !seats.isEmpty {
             topic = topic.filter { !counts.contains($0) && !["seat","seats","user","users","nguoi","dung"].contains($0) }
@@ -371,12 +398,13 @@ extension PhoneTwinChat {
                         let rate = period == nil ? nil : Self.period(row.text,desired:period?.unit)
                         let body = rate?.rest ?? row.text
                         var context = Set(Self.lookupTerms(body))
-                        if row.kind == "document" && !subjects.isEmpty && subjects.isDisjoint(with:Self.thaiSubjects(body)) &&
-                            !topic.contains(where:{ context.contains($0) && $0.range(of:#"^[a-z]{2,}$"#,options:.regularExpression) != nil }) { continue }
+                        if row.kind == "document" && !subjects.isEmpty && subjects.isDisjoint(with:Self.thaiSubjects(body)) { continue }
+                        if generic && row.kind != "skill" && row.text.range(of:#"[\p{N}\p{Sc}]"#,options:.regularExpression) == nil { continue }
                         if !labels.isEmpty {
                             let ids = Self.queryTerms(body).filter { $0.contains(" ") }
                             context.formUnion(ids)
                             if context.isDisjoint(with:labels) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                            if let rate, rate.mixed && !Self.mixedRateSupports(row.text,unit:rate.unit,plans:Set(ids).intersection(labels),requested:seats) { continue }
                             if !seats.isEmpty {
                                 let offered = Self.seatsByPlan(row.text,ids,question:false)
                                 var mismatch = false
@@ -412,6 +440,8 @@ extension PhoneTwinChat {
             }
         }
         let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) || ($0.count >= 2 && $0.contains("@rate")) }
+        let unsegmented = search.range(of:#"[\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]"#,options:.regularExpression) != nil
+        let bestMatch = scores.values.map(\.count).max() ?? 0
         let ranked = scores.keys.sorted { a,b in
             let left = scores[a,default:[]].count, right = scores[b,default:[]].count
             return left == right ? recency[a,default:0] > recency[b,default:0] : left > right
@@ -421,6 +451,7 @@ extension PhoneTwinChat {
         if labels.isEmpty {
             eligible = ranked.filter {
                 let score = scores[$0,default:[]].count
+                if unsegmented && bestMatch >= 2 && $0.kind == "document" { return score == bestMatch }
                 return !specific || $0.kind != "document" || score > 1
             }
         } else {

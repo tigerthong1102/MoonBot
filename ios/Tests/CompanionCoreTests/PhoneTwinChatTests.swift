@@ -96,6 +96,31 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(Set(try hits("So sánh 10 người dùng gói A với 5 người dùng gói B")),Set(records[7...8]))
     }
 
+    func testPricesAreScopedToOneOfferAndSubject() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let records = ["Plan A $9/mo per user","Plan A 5 seats $100/yr; Plan B $20/mo",
+                "Plan C, 5 seats $90\nPlan D, 10 seats $150","Plan E 5 seats $49, 10 seats $89",
+                "Plan F costs $15 every month","ขนมปัง 10 USD","ขนมปลา 15 USD","ລາຄາກາເຟ 20000","ລາຄາຊາ 10000"]
+        for (i,text) in records.enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"quote\(i)",kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        XCTAssertEqual(try hits("Plan A for 5 seats monthly?"),[records[0]])
+        XCTAssertEqual(try hits("Plan B monthly?"),[records[1]])
+        XCTAssertEqual(try hits("Plan D for 10 seats?"),[records[2]])
+        XCTAssertEqual(try hits("Plan E for 10 seats?"),[records[3]])
+        XCTAssertEqual(try hits("Plan F monthly?"),[records[4]])
+        XCTAssertEqual(try hits("ราคาขนมปัง USD?"),[records[5]])
+        XCTAssertEqual(try hits("ราคาขนมปลา USD?"),[records[6]])
+        XCTAssertEqual(try hits("ລາຄາກາເຟ"),[records[7]])
+        XCTAssertTrue(try hits("Plan D for 5 seats?").isEmpty)
+        let generic = try PhoneTwinChat(path:":memory:")
+        for text in ["Price $15/mo","Monthly planning meeting"] {
+            try generic.saveDeviceSource(DeviceSource(scope:"twin",name:"test",kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try generic.references(for:"What is the monthly price?",scope:"twin").map(\.text),["Price $15/mo"])
+    }
+
     func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         let items = (1...9).map { i in

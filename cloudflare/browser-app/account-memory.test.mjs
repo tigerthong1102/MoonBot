@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryRate,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryRate,mixedRateSupports,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
@@ -28,6 +28,13 @@ test("recognizes seat counts without converting ranges or unit prices to fixed t
   assert.deepEqual([...seatsByPlan("We have 10 users, how much is Plan A for 5 users?",["plan a"]).get("plan a")],["5"]);
   assert.deepEqual(seatsByPlan("For 5 users, compare Plan A and Plan B",["plan a","plan b"]),
     new Map([["plan a",new Set(["5"])],["plan b",new Set(["5"])]]));
+  const both=new Set(["5","10"]);
+  assert.deepEqual(seatsByPlan("Plan A for 5 seats and 10 seats?",["plan a"]).get("plan a"),both);
+  assert.deepEqual(seatsByPlan("Plan A 5 seats $49, 10 seats $89",["plan a"],false).get("plan a"),both);
+  assert.deepEqual(seatsByPlan("Plan A, 5 seats $90\nPlan B, 10 seats $150",["plan a","plan b"],false),
+    new Map([["plan a",new Set(["5"])],["plan b",new Set(["10"])]]));
+  assert.deepEqual(seatsByPlan("What does Plan A include? What does Plan B cost for 10 seats?",["plan a","plan b"]),
+    new Map([["plan b",new Set(["10"])]]));
   for (const text of ["Plan A $5 per user", "up to 10 users", "2–5 seats", "3 - 10 seats", "10 - 25 seats", "2 to 5 users", "tối đa 10 người"]) {
     assert.equal(memorySeats(text).size,0);
   }
@@ -48,6 +55,15 @@ test("keeps local period recognition aligned in browser and both native stores",
     assert.equal(memoryRate("Plan A 180 USD "+year)?.unit,"year");
   }
   assert.equal(memoryRate("Gói A 100 USD/tháng từ tháng 1 năm nay")?.unit,"month");
+  assert.equal(memoryRate("2026 Lunar New Year discounts for Plan A?"),undefined);
+  assert.equal(memoryRate("Plan A costs $15 every month")?.unit,"month");
+  assert.equal(memoryRate("Plan A costs $150 every year")?.unit,"year");
+  assert.ok(!memoryQueryTerms("How do I plan a renewal for existing customers?").includes("plan a"));
+  const sheet="Plan A 5 seats $100/yr; Plan B $20/mo";
+  assert.ok(!mixedRateSupports(sheet,"month",["plan a"],new Map()));
+  assert.ok(mixedRateSupports(sheet,"month",["plan b"],new Map()));
+  assert.ok(mixedRateSupports("Plan A $10/mo or $100/yr","year",["plan a"],new Map()));
+  assert.ok(!mixedRateSupports("Plan A 5 seats $100/yr, 10 seats $20/mo","month",["plan a"],new Map([["plan a",new Set(["5"])]])));
   assert.equal(memoryRate("Plan A 年間料金 15000円")?.unit,"year");
   assert.equal(memoryRate("Plan A costă 30 RON lunar")?.unit,"month");
   assert.equal(memoryRate("Lunar Plan A annually")?.unit,"year");

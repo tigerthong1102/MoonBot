@@ -109,6 +109,30 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun pricesAreScopedToOneOfferAndSubject() {
+        PhoneTwinChat(File(temp.root,"sheet.db")).use { chat ->
+            val records=listOf("Plan A $9/mo per user","Plan A 5 seats $100/yr; Plan B $20/mo",
+                "Plan C, 5 seats $90\nPlan D, 10 seats $150","Plan E 5 seats $49, 10 seats $89",
+                "Plan F costs $15 every month","ขนมปัง 10 USD","ขนมปลา 15 USD","ລາຄາກາເຟ 20000","ລາຄາຊາ 10000")
+            for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","quote$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertEquals(listOf(records[0]),hits("Plan A for 5 seats monthly?"))
+            assertEquals(listOf(records[1]),hits("Plan B monthly?"))
+            assertEquals(listOf(records[2]),hits("Plan D for 10 seats?"))
+            assertEquals(listOf(records[3]),hits("Plan E for 10 seats?"))
+            assertEquals(listOf(records[4]),hits("Plan F monthly?"))
+            assertEquals(listOf(records[5]),hits("ราคาขนมปัง USD?"))
+            assertEquals(listOf(records[6]),hits("ราคาขนมปลา USD?"))
+            assertEquals(listOf(records[7]),hits("ລາຄາກາເຟ"))
+            assertTrue(hits("Plan D for 5 seats?").isEmpty())
+        }
+        PhoneTwinChat(File(temp.root,"generic.db")).use { chat ->
+            for (text in listOf("Price $15/mo","Monthly planning meeting")) chat.memory.add("twin",
+                com.openmausbot.companion.core.DeviceSource("twin","test","document",text))
+            assertEquals(listOf("Price $15/mo"),chat.memory.recall("twin","What is the monthly price?").map { it.text })
+        }
+    }
+
     @Test fun selectsExactlyOnePlanWithoutSendingUnrelatedDocuments() {
         PhoneTwinChat(File(temp.root,"label.db")).use { chat ->
             for (i in 1..9) chat.memory.add("twin",

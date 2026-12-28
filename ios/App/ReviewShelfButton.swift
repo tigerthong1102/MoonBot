@@ -87,6 +87,7 @@ private struct ReviewShelf: View {
                     HStack {
                         if let chat = destination(pin) {
                             Button { open(chat) } label: { Text(verbatim: pin.label) }
+                                .disabled(edited)
                         } else { Text(verbatim: pin.label) }
                         Spacer()
                         Menu {

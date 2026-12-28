@@ -78,10 +78,11 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
 
     LaunchedEffect(id) { sync() }
     val ready = !busy && !failed
+    val edited = draft != editing?.text.orEmpty()
     var confirming by remember { mutableStateOf(false) }
     fun requestClose() {
         if (busy) return
-        if (draft != editing?.text.orEmpty()) confirming = true else close()
+        if (edited) confirming = true else close()
     }
     Dialog(onDismissRequest = ::requestClose) {
         Surface(shape = MaterialTheme.shapes.large) {
@@ -123,7 +124,7 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                             var menu by remember { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) {
-                                    if (chat != null) TextButton(onClick = { open(chat) }, enabled = ready) { Text(pin.label) }
+                                    if (chat != null) TextButton(onClick = { open(chat) }, enabled = ready && !edited) { Text(pin.label) }
                                     else Text(pin.label)
                                 }
                                 Box {

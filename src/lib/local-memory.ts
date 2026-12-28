@@ -1,5 +1,5 @@
 import {
-  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
+  byteSize, checkSource, memoryAllowance, memoryKeywords, memoryRate, thaiSubjects, memoryQueryTerms, seatsByPlan, requestedCurrencies, MEMORY_CONTEXT_BYTES, MEMORY_WIRE_BYTES,
   type MemoryExcerpt, type MemoryItem, type MemoryScope,
 } from "../../shared/account-memory";
 import { encodeMemoryBundle, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES } from "../../shared/memory-transfer";
@@ -409,12 +409,13 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
   const period=memoryRate(query.slice(0,2048));
   // Re-tokenize after stripping every rate phrase. A name can be joined to
   // the unit (Atlas月額) or fold to the same spelling as a unit (Nam/năm).
-  const cleaned=period ? memoryQueryTerms(period.rest) : raw;
+  const cleaned=period ? memoryQueryTerms(period.rest,true) : raw;
   const topics=[...new Set([...labels,...cleaned.filter(word=>!word.includes(" "))])].slice(0,12);
   const words=[...new Set([...topics,...raw])].slice(0,12);
   const seats=seatsByPlan(query.slice(0,2048),labels);
   const counts=new Set([...seats.values()].flatMap(values=>[...values]));
   const pairs=/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/u.test(query.slice(0,2048));
+  const subjects=pairs && !labels.length ? thaiSubjects(period?.rest ?? query.slice(0,2048)) : undefined;
   let readOnlyFallback=false;
   let incomplete:Set<string>|undefined;
   try {
@@ -500,10 +501,18 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         const {row}=hit;
         if (row.scope!==audience) return false;
         const discard=()=>{ scores.delete(row.id+"/"+row.part); return false; };
-        if (pairs) normalized.set(row,new Set(memoryKeywords(row.text)));
+        if (pairs) {
+          const context=new Set(memoryKeywords(row.text));
+          if (row.kind==="document" && subjects?.size) {
+            const found=thaiSubjects(row.text);
+            if (![...subjects].some(word=>found.has(word)) &&
+                !topics.some(word=>/^[a-z]{2,}$/u.test(word) && context.has(word))) return discard();
+          }
+          normalized.set(row,context);
+        }
         if (period && (row.kind!=="skill" || labels.length)) {
-          const rate=memoryRate(row.text);
-          if (rate && rate.unit!==period.unit) return discard();
+          const rate=memoryRate(row.text,period.unit);
+          if (rate ? rate.unit!==period.unit : labels.length || !topics.length) return discard();
           const context=new Set(memoryKeywords(rate?.rest ?? row.text));
           if (topics.length && !topics.some(word=>context.has(word))) return discard();
           normalized.set(row,context);
@@ -516,7 +525,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         // for a second product mentioned in the same passage.
         if (readOnlyFallback && through!==false && ids.some(id=>!labels.includes(id))) return discard();
         if (!present.length || currency.length && !currency.some(code=>row.terms.includes(audience+"/"+code))) return discard();
-        const offered=seats.size ? seatsByPlan(row.text,ids) : undefined;
+        const offered=seats.size ? seatsByPlan(row.text,ids,false) : undefined;
         // A mixed passage cannot be redacted per label, so every requested
         // identifier it mentions must be inside the inspected range.
         for (const label of present) {
@@ -555,9 +564,7 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       if (labels.length) {
         const winners=new Set<Part>();
         for (const label of labels) {
-          const matching=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
-          const priced=matching.filter(hit=>rated.has(hit.row));
-          const pool=priced.length ? priced : matching;
+          const pool=candidates.filter(hit=>hit.row.terms.includes(audience+"/"+label));
           // An exact quantity must not override a different business or year.
           // Count the current identifier only once in a multi-plan passage.
           const strength=(hit:typeof pool[number])=>hit.matches-labels.filter(id=>hit.row.terms.includes(audience+"/"+id)).length;
@@ -567,8 +574,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           for (const hit of exact.length ? exact : group) winners.add(hit.row);
         }
         for (const {row} of candidates) if (!winners.has(row)) scores.delete(row.id+"/"+row.part);
-      } else if (pairs && best>=2) {
-        for (const {row,matches} of candidates) if (row.kind==="document" && matches<best) scores.delete(row.id+"/"+row.part);
       } else if (best>=3 || best===2 && (words.length===2 || rated.size)) {
         for (const {row,matches} of candidates) if (row.kind==="document" && matches===1) scores.delete(row.id+"/"+row.part);
       }

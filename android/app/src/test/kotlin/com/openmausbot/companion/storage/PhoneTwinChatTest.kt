@@ -83,10 +83,29 @@ class PhoneTwinChatTest {
             for ((i,text) in rates.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","item$i","document",text))
             fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
             assertEquals(rates.take(2).toSet(),hits("Plan A for 10 users vs Plan B for 5 seats monthly?").toSet())
+            assertEquals(rates.take(2).toSet(),hits("Price for 10 users on Plan A vs 5 users on Plan B?").toSet())
             assertEquals(listOf(rates[3]),hits("Plan C per month for 5 seats?"))
             assertEquals(listOf(rates[5]),hits("Atlas月額?"))
             assertTrue(hits("Gói D giá mỗi năm?").isEmpty())
             assertTrue(hits("How much is plan a monthly in aud?").isEmpty())
+        }
+    }
+
+    @Test fun qualifiedQuotesAndCompleteThaiSubjects() {
+        PhoneTwinChat(File(temp.root,"qualified.db")).use { chat ->
+            val records=listOf("Plan C activation fee for 5 seats 90 USD","Acme 2026 Plan A $10/mo or $100/yr","Nova 2024 Plan A $20/mo",
+                "Plan D\n5 seats $90\nPlan E\n10 seats $150","ขนมปลา 50","เชียงใหม่ $80","ภูเก็ต $99",
+                "Gói A cho 10 người dùng","Gói B cho 5 người dùng","Gói B cho 10 người dùng","Gói A cho 5 người dùng")
+            for ((i,text) in records.withIndex()) chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","quote$i","document",text))
+            fun hits(q:String)=chat.memory.recall("twin",q).map { it.text }
+            assertTrue(hits("How much is Plan C monthly for 5 users?").isEmpty())
+            assertEquals(listOf(records[1]),hits("Acme 2026 Plan A monthly?"))
+            assertTrue(hits("Plan D for 10 users?").isEmpty())
+            assertEquals(listOf(records[3]),hits("Plan E for 10 users?"))
+            assertTrue(hits("ราคาขนมปังเท่าไร?").isEmpty())
+            assertEquals(listOf(records[4]),hits("ราคาขนมปลาเท่าไร?"))
+            assertEquals(records.slice(5..6).toSet(),hits("เชียงใหม่ vs ภูเก็ต").toSet())
+            assertEquals(records.slice(7..8).toSet(),hits("So sánh 10 người dùng gói A với 5 người dùng gói B").toSet())
         }
     }
 

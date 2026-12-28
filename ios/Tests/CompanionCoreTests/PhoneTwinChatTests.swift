@@ -70,10 +70,30 @@ final class PhoneTwinChatTests: XCTestCase {
         }
         func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
         XCTAssertEqual(Set(try hits("Plan A for 10 users vs Plan B for 5 seats monthly?")),Set(rates.prefix(2)))
+        XCTAssertEqual(Set(try hits("Price for 10 users on Plan A vs 5 users on Plan B?")),Set(rates.prefix(2)))
         XCTAssertEqual(try hits("Plan C per month for 5 seats?"),[rates[3]])
         XCTAssertEqual(try hits("Atlas月額?"),[rates[5]])
         XCTAssertTrue(try hits("Gói D giá mỗi năm?").isEmpty)
         XCTAssertTrue(try hits("How much is plan a monthly in aud?").isEmpty)
+    }
+
+    func testQualifiedQuotesAndCompleteThaiSubjects() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let records = ["Plan C activation fee for 5 seats 90 USD","Acme 2026 Plan A $10/mo or $100/yr","Nova 2024 Plan A $20/mo",
+                       "Plan D\n5 seats $90\nPlan E\n10 seats $150","ขนมปลา 50","เชียงใหม่ $80","ภูเก็ต $99",
+                       "Gói A cho 10 người dùng","Gói B cho 5 người dùng","Gói B cho 10 người dùng","Gói A cho 5 người dùng"]
+        for (i,text) in records.enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"quote\(i)",kind:"document",text:text),scope:"twin")
+        }
+        func hits(_ question:String) throws -> [String] { try chat.references(for:question,scope:"twin").map(\.text) }
+        XCTAssertTrue(try hits("How much is Plan C monthly for 5 users?").isEmpty)
+        XCTAssertEqual(try hits("Acme 2026 Plan A monthly?"),[records[1]])
+        XCTAssertTrue(try hits("Plan D for 10 users?").isEmpty)
+        XCTAssertEqual(try hits("Plan E for 10 users?"),[records[3]])
+        XCTAssertTrue(try hits("ราคาขนมปังเท่าไร?").isEmpty)
+        XCTAssertEqual(try hits("ราคาขนมปลาเท่าไร?"),[records[4]])
+        XCTAssertEqual(Set(try hits("เชียงใหม่ vs ภูเก็ต")),Set(records[5...6]))
+        XCTAssertEqual(Set(try hits("So sánh 10 người dùng gói A với 5 người dùng gói B")),Set(records[7...8]))
     }
 
     func testPlanLabelsAndNamesWithJoinersSurviveTransfer() throws {

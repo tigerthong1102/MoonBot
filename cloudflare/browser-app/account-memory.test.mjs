@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryRate,memoryQueryTerms,memorySeats,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory,checkSource,memoryKeywords,memoryRate,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
@@ -19,6 +19,15 @@ test("recognizes seat counts without converting ranges or unit prices to fixed t
     new Map([["goi a",new Set(["5"])],["goi b",new Set(["10"])]]));
   assert.deepEqual(seatsByPlan("Plan A for 5 users or 10 seats",["plan a"]).get("plan a"),new Set(["5","10"]));
   assert.deepEqual(seatsByPlan("Plan A for 10 users, Plan B per user",["plan a","plan b"]),new Map([["plan a",new Set(["10"])]]));
+  for (const text of ["Price for 10 users on Plan A vs 5 users on Plan B?", "10 seats for Plan A, 5 users for Plan B",
+    "Plan A\n10 seats $80\nPlan B\n5 seats $50"]) {
+    assert.deepEqual(seatsByPlan(text,["plan a","plan b"]),new Map([["plan a",new Set(["10"])],["plan b",new Set(["5"])]]));
+  }
+  assert.deepEqual(seatsByPlan("So sánh 10 người dùng gói A với 5 người dùng gói B",["goi a","goi b"]),
+    new Map([["goi a",new Set(["10"])],["goi b",new Set(["5"])]]));
+  assert.deepEqual([...seatsByPlan("We have 10 users, how much is Plan A for 5 users?",["plan a"]).get("plan a")],["5"]);
+  assert.deepEqual(seatsByPlan("For 5 users, compare Plan A and Plan B",["plan a","plan b"]),
+    new Map([["plan a",new Set(["5"])],["plan b",new Set(["5"])]]));
   for (const text of ["Plan A $5 per user", "up to 10 users", "2–5 seats", "3 - 10 seats", "10 - 25 seats", "2 to 5 users", "tối đa 10 người"]) {
     assert.equal(memorySeats(text).size,0);
   }
@@ -39,8 +48,24 @@ test("keeps local period recognition aligned in browser and both native stores",
     assert.equal(memoryRate("Plan A 180 USD "+year)?.unit,"year");
   }
   assert.equal(memoryRate("Gói A 100 USD/tháng từ tháng 1 năm nay")?.unit,"month");
+  assert.equal(memoryRate("Plan A 年間料金 15000円")?.unit,"year");
+  assert.equal(memoryRate("Plan A costă 30 RON lunar")?.unit,"month");
+  assert.equal(memoryRate("Lunar Plan A annually")?.unit,"year");
+  assert.equal(memoryRate("Acme 2026 Plan A $10/mo or $100/yr","month")?.unit,"month");
+  assert.deepEqual(memoryQueryTerms(memoryRate("What is the monthly price?").rest,true),[]);
+  assert.deepEqual(requestedCurrencies("Plan A in all countries?"),[]);
+  assert.deepEqual(requestedCurrencies("Plan A in ALL?"),["all"]);
+  assert.equal(memoryQueryTerms("How much is plan a monthly for kim?")[0],"plan a");
   assert.equal(memoryRate("Atlas per month if billed monthly")?.rest.trim().endsWith("billed"),true);
   assert.deepEqual(memoryKeywords(memoryRate("Gói A giá mỗi năm cho Nam?").rest).filter(w=>w==="nam"),["nam"]);
+});
+
+test("separates complete Thai words from similar prefixes",()=>{
+  for (const [wanted,other] of [["ขนมปัง","ขนมปลา"],["ขนมปลา","ขนมปัง"]]) {
+    const terms=thaiSubjects("ราคา"+wanted+"เท่าไร?");
+    assert.ok([...thaiSubjects(wanted)].some(term=>terms.has(term)));
+    assert.ok(![...thaiSubjects(other)].some(term=>terms.has(term)));
+  }
 });
 
 test("distinguishes explicit price periods without treating dates as rates",()=>{

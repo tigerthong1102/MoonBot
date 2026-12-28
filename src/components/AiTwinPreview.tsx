@@ -37,7 +37,7 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
   const [draft, setDraft] = useState("");
   const [lesson, setLesson] = useState<AiTwinLesson | null | undefined>(undefined);
   const [verification, setVerification] = useState<TwinLookupVerification>();
-  const [error, setError] = useState<"retry" | "changed" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "review" | null>(null);
   const [pending, setPending] = useState<"lookup" | "semantic" | "generate" | "grounded" | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -103,7 +103,7 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
       }
     } catch (problem) {
       if (!request.signal.aborted) {
-        if (problem instanceof ApiError && problem.body?.error === "twin_review_declined") return;
+        if (problem instanceof ApiError && problem.body?.error === "twin_review_declined") { setError("review"); return; }
         if (problem instanceof ApiError && problem.body?.error === "twin_source_verifying") {
           setVerification(problem.body.verification === "workspace_changed" || problem.body.verification === "incomplete" ? problem.body.verification : "scanning");
           return;
@@ -170,7 +170,7 @@ export function AiTwinPreview({ twin, editingSource, userInput, provider, allowS
           )}
           {error && (
             <p role="alert" className="text-[12px] text-danger">
-              {t(error === "changed" ? "settings.aiTwin.previewChanged" : "settings.aiTwin.previewError")}{" "}
+              {t(error === "review" ? "settings.aiTwin.reviewDeclined" : error === "changed" ? "settings.aiTwin.previewChanged" : "settings.aiTwin.previewError")}{" "}
               {error === "changed" && <button type="button" className="underline" onClick={() => { setError(null); refresh(); }}>{t("settings.profile.retry")}</button>}
             </p>
           )}

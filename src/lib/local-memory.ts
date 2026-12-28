@@ -251,12 +251,13 @@ export function removeMemory(owner: string, scope: MemoryScope, id?: string, mar
 
 function recent(index: IDBIndex, key: IDBValidKey | IDBKeyRange, count: number, accept?:(row:Part)=>boolean) {
   return new Promise<Part[]>((resolve,reject)=>{
+    let inspected=0;
     const found: Part[] = [];
     const request = index.openCursor(key,"prev");
     request.onsuccess=()=>{
       const cursor = request.result;
       if (cursor && (!accept || accept(cursor.value))) found.push(cursor.value);
-      if (!cursor || found.length===count) resolve(found);
+      if (!cursor || found.length===count || ++inspected>=64) resolve(found);
       else cursor.continue();
     };
     request.onerror=()=>reject(request.error);
@@ -276,12 +277,29 @@ export async function referencesStillSaved(owner: string, excerpts: MemoryExcerp
   });
 }
 
+// Upgrade old stores a page at a time. The cursor and the new terms commit
+// together, so interruption or another tab cannot skip an unfinished page.
+async function indexLegacyPage(parts:IDBObjectStore,state:IDBObjectStore) {
+  const last=await result(state.get("legacyTerms"));
+  if (last===false) return false;
+  const page:Part[]=await result(parts.getAll(last ? IDBKeyRange.lowerBound(last,true) : undefined,32));
+  for (const row of page) {
+    const terms=memoryKeywords(row.text).map(word=>row.scope+"/"+word);
+    if (terms.some(term=>!row.terms.includes(term))) parts.put({...row,terms});
+  }
+  const end=page.at(-1);
+  const more=page.length===32 && !!end;
+  await result(state.put(more ? [end.id,end.part] : false,"legacyTerms"));
+  return more;
+}
+
 export function recallMemory(owner: string, scope: MemoryScope, query: string, lookupOnly = false) {
-  return access(owner,false,async (_,parts,state)=>{
+  const words = memoryQueryTerms(query);
+  const labels=words.filter(word=>word.includes(" "));
+  return access(owner,labels.length>0,async (_,parts,state)=>{
     if (scope==="twin" && await result(state.get("deletingTwin"))) return [];
     const scores = new Map<string,{row:Part; score:number; matches:number}>();
-    const words = memoryQueryTerms(query);
-    const labels=words.filter(word=>word.includes(" "));
+    const legacyTerms=labels.length>0 && await indexLegacyPage(parts,state);
     const currency=labels.length ? requestedCurrencies(query) : [];
     function add(row: Part, score: number) {
       const key = row.id+"/"+row.part;
@@ -301,7 +319,7 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string, l
         for (const row of indexed) add(row,0);
         // Older stores indexed "series" but not "series A". Verify the original
         // passage before considering any of those candidates.
-        if (term.includes(" ") && indexed.length<8 && await result(state.get("legacyTerms"))!==false) {
+        if (legacyTerms && term.includes(" ") && indexed.length<8) {
           const legacy=await recent(parts.index("tokens"),term.split(" ")[0],8-indexed.length,
             row=>!row.terms.includes(term) && memoryKeywords(row.text).some(word=>audience+"/"+word===term));
           for (const row of legacy) {

@@ -60,6 +60,7 @@ final class PhoneTwinChatTests: XCTestCase {
         func hits(_ query:String) throws -> [String] { try chat.references(for:query,scope:"twin",drafting:true).map(\.text) }
         XCTAssertEqual(try hits("Gói A của Mộc Lan giá bao nhiêu?"),["Gói A của Mộc Lan 125.000"])
         XCTAssertEqual(try hits("How much is Plan A in USD?"),["Plan A USD 19"])
+        XCTAssertEqual(try hits("How much is plan a in USD?"),["Plan A USD 19"])
         XCTAssertTrue(try hits("How much is Plan A in CHF?").isEmpty)
         XCTAssertEqual(try hits("SKU 1234"),["SKU-1234 paid"])
         for text in ["Always sign formally","Use a warm greeting"] {
@@ -68,6 +69,10 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try hits("Plan A in USD?"),["Use a warm greeting","Plan A USD 19"])
         XCTAssertEqual(try hits("Draft a reply"),["Use a warm greeting"])
         XCTAssertTrue(try hits("Plan A in CHF?").isEmpty)
+        for text in ["Plan A Đông 300"] + (1...9).map({ "Plan A Other \($0)" }) {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:text,kind:"document",text:text),scope:"twin")
+        }
+        XCTAssertEqual(try hits("Plan A Dong"),["Use a warm greeting","Plan A Đông 300"])
     }
 
     func testSpecificTermsOutrankGenericHitsAndFoldedTermsReachASCII() throws {

@@ -258,7 +258,7 @@ extension PhoneTwinChat {
             }
         }
         if knownLesson { return [] }
-        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let search = String(question.prefix(2048)).replacingOccurrences(of:#"\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|monthly|annual(?:ly)?|renewal|usd|eur|vnd)\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
         let terms = Self.queryTerms(search)
         let labels = Set(terms.filter { $0.contains(" ") })
         let currency = Set(search.split { !$0.isLetter }.filter {
@@ -270,9 +270,7 @@ extension PhoneTwinChat {
         var found = [DeviceSource]()
         var scores = [DeviceSource:Set<String>]()
         var order = [DeviceSource]()
-        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false, allTerms: Bool = false) throws {
-            let hit = (match ?? "").decomposedStringWithCompatibilityMapping.lowercased()
-                .replacingOccurrences(of:#"\p{M}"#,with:"",options:.regularExpression).replacingOccurrences(of:"đ",with:"d")
+        func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false) throws {
             try statement(query+condition) { q in
                 try bind(scope,to:q,at:1)
                 try bind(scope=="ken" ? "personal" : scope,to:q,at:2)
@@ -281,21 +279,22 @@ extension PhoneTwinChat {
                 while found.count<4, try step(q) {
                     let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:text(q,3) ?? "")
                     guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
-                    if !labels.isEmpty {
-                        let context = Self.queryTerms(row.text)
-                        if labels.isDisjoint(with:context) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
-                    }
                     if ranked {
-                        if scores[row] == nil { order.append(row) }
-                        if allTerms { scores[row,default:[]].formUnion(words) }
-                        scores[row,default:[]].insert(hit)
+                        if scores[row] != nil { continue }
+                        var context = Set(Self.lookupTerms(row.text))
+                        if !labels.isEmpty {
+                            context.formUnion(Self.queryTerms(row.text).filter { $0.contains(" ") })
+                            if labels.isDisjoint(with:context) || (!currency.isEmpty && currency.isDisjoint(with:context)) { continue }
+                        }
+                        order.append(row)
+                        scores[row] = context.intersection(terms.prefix(12))
                     } else { found.append(row) }
                 }
             }
         }
         let guidance = labels.isEmpty && (scope != "twin" || drafting)
         if guidance { try collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") }
-        if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joined(separator:" AND "),ranked:true,allTerms:true) }
+        if words.count > 1 { try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joined(separator:" AND "),ranked:true) }
         for word in words where found.count < 4 {
             try collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,ranked:true)
             if !word.contains(" ") {

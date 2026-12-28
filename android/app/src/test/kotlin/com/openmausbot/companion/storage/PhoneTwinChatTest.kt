@@ -69,6 +69,7 @@ class PhoneTwinChatTest {
             fun hits(query:String)=chat.memory.recall("twin",query,true).map { it.text }
             assertEquals(listOf(entries[0]),hits("Gói A của Mộc Lan giá bao nhiêu?"))
             assertEquals(listOf(entries[1]),hits("How much is Plan A in USD?"))
+            assertEquals(listOf(entries[1]),hits("How much is plan a in USD?"))
             assertTrue(hits("How much is Plan A in CHF?").isEmpty())
             assertEquals(listOf(entries[3]),hits("SKU 1234"))
             for (text in listOf("Always sign formally","Use a warm greeting"))
@@ -76,6 +77,9 @@ class PhoneTwinChatTest {
             assertEquals(listOf("Use a warm greeting",entries[1]),hits("Plan A in USD?"))
             assertEquals(listOf("Use a warm greeting"),hits("Draft a reply"))
             assertTrue(hits("Plan A in CHF?").isEmpty())
+            for (text in listOf("Plan A Đông 300") + (1..9).map { "Plan A Other $it" })
+                chat.memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin",text,"document",text))
+            assertEquals(listOf("Use a warm greeting","Plan A Đông 300"),hits("Plan A Dong"))
         }
     }
 

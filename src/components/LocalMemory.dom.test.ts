@@ -52,7 +52,7 @@ it("offers a private draft for editing without saving or calling the provider ag
     await act(async()=>root.render(createElement(BrowserTwin)));
     const input=host.querySelector("textarea")!;
     await act(async()=>{
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"When do we open?");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"When do\nwe open?");
       input.dispatchEvent(new Event("input",{bubbles:true}));
     });
     await act(async()=>button(host,t("settings.aiTwin.generateDraft")).click());

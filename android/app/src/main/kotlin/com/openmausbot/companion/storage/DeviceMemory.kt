@@ -12,7 +12,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         private val fillerTerms = "the an it my our your its me we this that these those is are of for in to at on do does how can could would what when where which who why with and please la cua cho toi xin hoi thi nhu nao co khong".split(" ").toSet()
         private val priceTerms = setOf("price","pricing","cost","costs","plan","package","much","gia","goi","bao","nhieu")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
-        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?)\b)(?=\s+\p{L})""")
+        private val article = Regex("""\b(?:[Pp]lan|[Mm]odel)\s+a(?!\s+(?:costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|monthly|annual(?:ly)?|renewal|usd|eur|vnd)\b)(?=\s+\p{L})""")
         const val BUNDLE = "startupbot-memory-bundle-v1"
         const val MAX_COUNT = 128
         const val MAX_EXPORT_TEXT = 1024 * 1024
@@ -177,31 +177,29 @@ internal class DeviceMemory(private val db: SQLiteDatabase) {
         val words=terms.take(12).sortedByDescending { it.length }.map { "\"$it\"" }
         val query="SELECT s.scope,s.name,s.kind,t.body FROM device_sources s JOIN device_parts p ON s.id=p.source JOIN device_text t ON p.id=t.docid WHERE s.scope IN (?,?) AND "
         val found=linkedSetOf<DeviceSource>()
-        val scores=linkedMapOf<DeviceSource,MutableSet<String>>()
-        fun collect(condition: String, value: String? = null, ranked: Boolean = false, allTerms: Boolean = false) {
-            val hit = if (ranked) java.text.Normalizer.normalize(requireNotNull(value),java.text.Normalizer.Form.NFKD)
-                .lowercase().replace(Regex("\\p{M}"),"").replace('đ','d') else ""
+        val scores=linkedMapOf<DeviceSource,Set<String>>()
+        fun collect(condition: String, value: String? = null, ranked: Boolean = false) {
             val params = listOfNotNull(value).toTypedArray()
             val seen=mutableSetOf<DeviceSource>()
             db.rawQuery(query+condition,arrayOf(scope,if (scope=="ken") "personal" else scope,*params)).use { c ->
                 while (found.size<4 && c.moveToNext()) {
                     val row=DeviceSource(c.getString(0),c.getString(1),c.getString(2),c.getString(3))
                     if (row in found || !seen.add(row) || PhoneTwinSensitive.blocks(row.text)) continue
-                    if (ids.isNotEmpty()) {
-                        val context=queryTerms(row.text)
-                        if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
-                    }
                     if (ranked) {
-                        val matches=scores.getOrPut(row) { mutableSetOf() }
-                        if (allTerms) matches.addAll(words)
-                        matches.add(hit)
+                        if (row in scores) continue
+                        val context=lookupTerms(row.text).toMutableSet()
+                        if (ids.isNotEmpty()) {
+                            context.addAll(queryTerms(row.text).filter { ' ' in it })
+                            if (ids.none { it in context } || (currency.isNotEmpty() && currency.none { it in context })) continue
+                        }
+                        scores[row]=context.intersect(terms.take(12).toSet())
                     } else found.add(row)
                 }
             }
         }
         val guidance = ids.isEmpty() && (scope!="twin" || drafting)
         if (guidance) collect("p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1")
-        if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joinToString(" AND "),ranked=true,allTerms=true)
+        if (words.size>1) collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",words.joinToString(" AND "),ranked=true)
         for (word in words) {
             if (found.size>=4) break
             collect("device_text MATCH ? ORDER BY t.docid DESC LIMIT 8",word,true)

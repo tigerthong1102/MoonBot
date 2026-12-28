@@ -23,7 +23,7 @@ export function inboxProof(proc, path, body) {
 export function twinSettingsProof(proc, path, method, upload) {
   const key = sessions.get(proc);
   if (!key) return {};
-  if (method === "GET" && (path === "/api/ai-twin" || path === "/api/ai-twin/learning"))
+  if (method === "GET" && path === "/api/ai-twin")
     return proof(key, method, path, null);
   if (!(path === "/api/ai-twin" && (method === "PATCH" || method === "POST")) &&
       !(method === "POST" && (path === "/api/ai-twin/lessons" || path === "/api/ai-twin/lookup"))) return {};

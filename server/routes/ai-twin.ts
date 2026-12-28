@@ -204,7 +204,7 @@ export function createAiTwinRoutes(deps: {
         if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
         const before = store.reviewContext();
         await review({ operation: "read-learning-suggestions", twinId: before.twin?.id ?? null,
-          revision: before.twin?.revision ?? null, allPersonal: before.allPersonal, sourceIds: before.sourceIds }, { body: null });
+          revision: before.twin?.revision ?? null, allPersonal: before.allPersonal, sourceIds: before.sourceIds });
         assertLive();
         const view = store.reviewContext();
         if (view.twin?.id !== before.twin?.id || view.twin?.revision !== before.twin?.revision ||

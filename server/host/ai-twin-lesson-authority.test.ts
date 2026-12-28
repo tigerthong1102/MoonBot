@@ -1743,7 +1743,6 @@ it("accepts owner settings in the local app without asking again and keeps separ
     return f.call(path, body, method, twinSettingsProof(proc, AI_TWIN_PATH + path, method, bytes));
   }
   expect((await form()).data.twin?.name).toBe("Fixture");
-  expect((await form("/learning")).status).toBe(200);
   expect((await form("", { ...f.version(), name: "My Twin", style: "Short replies", paused: false }, "PATCH")).status).toBe(200);
   const question = "When do we open?";
   expect((await form("/lessons", { ...f.version(), question, answer: "At nine.", saveAsLesson: true })).status).toBe(200);
@@ -1752,6 +1751,7 @@ it("accepts owner settings in the local app without asking again and keeps separ
   const version = f.version();
   const key = (await form()).data.preview!.key;
   for (const result of [
+    await form("/learning"),
     await form("/phone", { ...version, enabled: true }, "PATCH"),
     await form("/lessons", { ...version, saveAsLesson: true, allowProvider: true, question: "Close?", answer: "Later" }),
     await form("/preview", { ...version, key, question, useProvider: true }),

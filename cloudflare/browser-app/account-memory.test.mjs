@@ -22,6 +22,7 @@ test("distinguishes short business identifiers and drops filler-only matches",()
   assert.deepEqual(memoryQueryTerms("How much does plan a cost?"),["plan a"]);
   assert.deepEqual(memoryQueryTerms("Gói A của Mộc Lan giá bao nhiêu?"),["goi a","moc","lan"]);
   assert.deepEqual(memoryQueryTerms("How much is Plan A in USD?"),["plan a","usd"]);
+  assert.deepEqual(memoryQueryTerms("How much is plan a in USD?"),["plan a","usd"]);
   assert.ok(memoryQueryTerms("How much does it cost?").includes("cost"));
   assert.ok(memoryQueryTerms("How much does my plan cost?").includes("cost"));
   assert.ok(memoryKeywords("SKU-1234").includes("sku 1234"));

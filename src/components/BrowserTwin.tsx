@@ -101,7 +101,13 @@ export function BrowserTwin() {
   const memoryProps = {
     beforeTwinWrite:async()=>{
       const status=await twinStatus();
-      if (status.paused || status.version!==view?.version) throw Error("changed");
+      if (status.paused) throw Error("changed");
+      if (status.version!==view?.version) {
+        const fresh=await api<View>(path,{cache:"no-store"});
+        if (!twin?.id || fresh.twin?.id!==twin.id || fresh.twin.paused) throw Error("changed");
+        remove(false); forgetId(""); find(false); show("");
+        if (!editing && !lessonDirty && !lesson) setView(fresh);
+      }
     },
     allowReferences: view?.allowReferences, paused: twin?.paused,
     onEditingChange: setSourceEditing, onUnavailable: clearStorageError,
@@ -174,7 +180,7 @@ export function BrowserTwin() {
           ? fresh?.twin?.name===twin.name && fresh.twin.style===twin.style
           : !lesson || (prior?.question===lesson.question && prior.answer===lesson.answer);
         if (fresh && same && !fresh.twin?.paused && unchanged) {
-          setView(fresh);
+          remove(false); forgetId(""); setView(fresh);
         }
       }
       setError(t(reason==="twin_changed"?"settings.aiTwin.conflict":e instanceof MemoryUnavailable?"localMemory.unavailable":
@@ -233,7 +239,7 @@ export function BrowserTwin() {
                 const q=lessonForm.current?.querySelector<HTMLInputElement>("[name=question]");
                 const a=lessonForm.current?.querySelector<HTMLTextAreaElement>("[name=answer]");
                 if (!q || !a || a.value || q.value) return;
-                q.value=sample.trim(); a.value=draft;
+                q.value=sample.trim().replace(/\s+/gu," "); a.value=draft;
                 markLessonDirty(true); a.focus();
               }}>{t("settings.aiTwin.addLesson")}</button>}
           </div>}
@@ -270,7 +276,7 @@ export function BrowserTwin() {
               select(undefined); markLessonDirty(false); resetLesson(n=>n+1);
             }}>{t("common.cancel")}</button>}</div>
         </form>}
-        <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>
+        <LocalMemory {...memoryProps} ownerRef={owner} key={(twin?.id??view.version)+":"+cleanupRevision}/>
         {!confirm ? <button disabled={sourceEditing || lessonDirty} className="settings-quiet min-h-10 justify-self-start text-danger!" onClick={()=>remove(true)}>{t("settings.aiTwin.delete")}</button> :
         <div role="alert" className="grid gap-2 border-t border-hairline pt-3">
           <p>{t("settings.aiTwin.deleteBody")} {t("localMemory.delete")}</p>

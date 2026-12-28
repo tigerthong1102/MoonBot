@@ -41,24 +41,68 @@ struct ScopedAccountUsage {
     }
 }
 
+@MainActor
+final class PlanVerification: ObservableObject {
+    @Published private(set) var snapshot: ScopedAccountUsage?
+    @Published private(set) var permit: UUID?
+
+    func accept(_ value: ScopedAccountUsage) {
+        if permit == nil || snapshot?.conversationID != value.conversationID { permit = UUID() }
+        snapshot = value
+    }
+
+    func invalidate(clear: Bool = false) {
+        permit = nil
+        if clear { snapshot = nil }
+    }
+
+    func permits(_ approval: UUID?) -> Bool { approval != nil && approval == permit }
+
+    func check(_ approval: UUID?, read: () async throws -> CompanionClient.MobileHistoryScope) async throws -> Int {
+        guard permits(approval), let id = snapshot?.conversationID else { throw CancellationError() }
+        let scope = try await read()
+        try Task.checkCancellation()
+        guard permits(approval) else { throw CancellationError() }
+        guard scope.account == id.account, scope.historyGeneration == id.historyGeneration else {
+            invalidate(clear: true)
+            throw CancellationError()
+        }
+        return id.historyGeneration
+    }
+}
+
+extension Session {
+    func verifiedPlanRequest<T>(connectionID: String, revision: UUID, verification: PlanVerification, permit: UUID?,
+                                operation: (CompanionClient, Int) async throws -> T) async throws -> T {
+        try await mobileAccountRequest(connectionID: connectionID) { client in
+            guard revision == clientRevision else { throw CancellationError() }
+            let generation = try await verification.check(permit, read: client.mobileHistoryScope)
+            guard revision == clientRevision, connection?.id == connectionID,
+                  verification.permits(permit) else { throw CancellationError() }
+            return try await operation(client, generation)
+        }
+    }
+}
+
 private struct UsageSnapshot: View {
     @Environment(\.scenePhase) private var phase
-    @State private var verified = false
+    @StateObject private var verification = PlanVerification()
+    private var verified: Bool { verification.permit != nil }
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
     let connectionID: String
     let revision: UUID
-    @State private var snapshot: ScopedAccountUsage?
     @State private var loading = true
     @State private var refresh = UUID()
     @State private var loaded: UUID?
 
     var body: some View {
         List {
-            if let snapshot {
+            if let snapshot = verification.snapshot {
                 let usage = snapshot.usage
                 if let plan = usage.commercial {
-                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
+                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan,
+                              loaded: loaded, verification: verification, permit: verification.permit)
                         .id(snapshot.conversationID)
                 }
                 if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
@@ -127,8 +171,9 @@ private struct UsageSnapshot: View {
                 }
             }
         }
+        .onDisappear { verification.invalidate() }
         .onChange(of: phase) { _, _ in
-            verified = false
+            verification.invalidate()
             loading = true
             refresh = UUID()
         }
@@ -139,16 +184,14 @@ private struct UsageSnapshot: View {
                 do {
                     let result = try await session.accountUsage(connectionID: connectionID, revision: revision)
                     guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                    snapshot = result
+                    verification.accept(result)
                     loaded = ticket
-                    verified = true
                 } catch {
                     guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                    verified = false
-                    if let api = error as? APIError, api.isUnauthorized { snapshot = nil }
+                    verification.invalidate(clear: (error as? APIError)?.isUnauthorized == true)
                 }
                 loading = false
-                try? await Task.sleep(for: .seconds((snapshot?.usage.commercial?.pending ?? 0) > 0 ? 10 : 60))
+                try? await Task.sleep(for: .seconds((verification.snapshot?.usage.commercial?.pending ?? 0) > 0 ? 10 : 60))
             }
         }
     }
@@ -162,6 +205,8 @@ private struct PlanDraft: View {
     let account: String
     let plan: CompanionClient.PlanUsage
     let loaded: UUID?
+    let verification: PlanVerification
+    let permit: UUID?
     @State private var selected = ""
     @State private var message = ""
     @State private var reply = ""
@@ -229,7 +274,8 @@ private struct PlanDraft: View {
             }
             if team != nil || (prior == nil && current.active) {
                 PlanTeamView(connectionID: connectionID, revision: revision, account: account, plan: current,
-                             model: model, brief: message, blocked: sending || failed, review: $team, latest: $latest, archiveBusy: $archiveBusy)
+                             model: model, brief: message, blocked: sending || failed || permit == nil,
+                             verification: verification, permit: permit, review: $team, latest: $latest, archiveBusy: $archiveBusy)
                     .id(current.period)
             }
             if sending { ProgressView() }
@@ -252,8 +298,11 @@ private struct PlanDraft: View {
             do {
                 try Task.checkCancellation()
                 if chatting {
-                    let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        try await client.planChat(account: account, plan: current, model: model, text: message, prior: prior)
+                    let result = try await session.verifiedPlanRequest(
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                    ) { client, generation in
+                        return try await client.planChat(account: account, plan: current, model: model, text: message,
+                                                         prior: prior, historyGeneration: generation)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     latest = result.commercial
@@ -262,8 +311,11 @@ private struct PlanDraft: View {
                     message = ""
                     return
                 }
-                let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.planReply(account: account, plan: current, model: model, text: message, id: id)
+                let result = try await session.verifiedPlanRequest(
+                    connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                ) { client, generation in
+                    return try await client.planReply(account: account, plan: current, model: model, text: message,
+                                                      id: id, historyGeneration: generation)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 latest = result.commercial

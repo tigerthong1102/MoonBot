@@ -81,11 +81,11 @@ internal fun PlanTeamPanel(
                     if (!isOpen() || guard?.invoke() != true) throw CancellationException()
                     if (!sameOwner(identity) || (item != null && identity != owner)) throw TeamAccountChanged()
                     if (item != null && !remove) {
-                        val reply = client.openTeam(identity.account, plan.period, item)
+                        val reply = client.openTeam(identity.account, plan.period, item, identity.historyGeneration)
                         Triple(identity, null, reply)
                     } else {
-                        if (item != null) client.deleteTeam(identity.account, plan.period, item)
-                        Triple(identity, client.savedTeams(identity.account, plan.period), null)
+                        if (item != null) client.deleteTeam(identity.account, plan.period, item, identity.historyGeneration)
+                        Triple(identity, client.savedTeams(identity.account, plan.period, identity.historyGeneration), null)
                     }
                 } ?: throw IllegalStateException()
                 currentCoroutineContext().ensureActive()
@@ -138,7 +138,7 @@ internal fun PlanTeamPanel(
                         if (active.steps == 0) question else null, active.continuation, active.adaptive, correction,
                         saveProgress = save && active.adaptive && active.steps == 0,
                     ) else PlanTeamRequest(account, active.period, task, operation, adaptive = active.adaptive)
-                    client.planTeam(request)
+                    client.planTeam(request, identity.historyGeneration)
                 }
                 currentCoroutineContext().ensureActive()
                 if (!isOpen() || guard?.invoke() != true) return@launch

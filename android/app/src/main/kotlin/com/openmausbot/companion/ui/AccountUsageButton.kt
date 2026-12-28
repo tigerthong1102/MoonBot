@@ -296,7 +296,7 @@ private fun PlanDraft(
                         val identity = client.mobileHistoryScope()
                         currentCoroutineContext().ensureActive()
                         if (!verifyOwner(identity)) throw CancellationException()
-                        client.planChat(identity.account, current, selected, question, prior)
+                        client.planChat(identity.account, current, selected, question, prior, identity.historyGeneration)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {
@@ -327,7 +327,7 @@ private fun PlanDraft(
                         val identity = client.mobileHistoryScope()
                         currentCoroutineContext().ensureActive()
                         if (!verifyOwner(identity)) throw CancellationException()
-                        client.planReply(identity.account, current, selected, text, id)
+                        client.planReply(identity.account, current, selected, text, id, identity.historyGeneration)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {

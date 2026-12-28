@@ -45,8 +45,10 @@ class BotModelClientTest {
             server.enqueue(receipt(step + 1))
             val request = PlanTeamRequest("alice", "p", task, "step", step, adaptive = true,
                 text = if (step == 0) "Compare the reports" else null, continuation = token)
-            val result = client.planTeam(request)
-            val sent = CompanionJson.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            val result = client.planTeam(request, 7L)
+            val outgoing = server.takeRequest()
+            assertEquals("7", outgoing.getHeader("X-StartupBot-History-Generation"))
+            val sent = CompanionJson.parseToJsonElement(outgoing.body.readUtf8()).jsonObject
             assertEquals(token, sent["continuation"]?.jsonPrimitive?.content)
             assertEquals("Report ${step + 1}", result.reply)
             assertEquals(step + 1 == MAX_KEN_TEAM_STEPS, result.done)
@@ -55,9 +57,9 @@ class BotModelClientTest {
         for ((adaptive, limit) in listOf(true to MAX_KEN_TEAM_STEPS, false to 6)) {
             val status = PlanTeamRequest("alice", "p", task, "status", adaptive = adaptive)
             server.enqueue(receipt(limit))
-            assertEquals(limit, client.planTeam(status).steps)
+            assertEquals(limit, client.planTeam(status, 7L).steps)
             server.enqueue(receipt(limit + 1))
-            assertFailsWith<IllegalArgumentException> { client.planTeam(status) }
+            assertFailsWith<IllegalArgumentException> { client.planTeam(status, 7L) }
         }
     }
 
@@ -67,14 +69,15 @@ class BotModelClientTest {
         val prior = CompanionClient.PlanTurn("alice","t",1,false,"Hi",grant,"sealed")
         val answer = """{"task":"t","account":"alice","steps":2,"done":false,"continuation":"next","reply":"OK","commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}}"""
         server.enqueue(json(answer))
-        assertEquals("next",client.planChat("alice",grant,"small","Hello",prior).continuation)
+        assertEquals("next",client.planChat("alice",grant,"small","Hello",prior, 7L).continuation)
         val request = server.takeRequest()
         assertEquals("/api/commercial-work",request.path)
+        assertEquals("7", request.getHeader("X-StartupBot-History-Generation"))
         val sent = CompanionJson.parseToJsonElement(request.body.readUtf8()).jsonObject
         assertEquals("1",sent["step"].toString())
         assertEquals("\"sealed\"",sent["continuation"].toString())
         server.enqueue(json(answer.replace("alice","bob")))
-        assertFailsWith<Exception> { client.planChat("alice",grant,"small","Hello",prior) }
+        assertFailsWith<Exception> { client.planChat("alice",grant,"small","Hello",prior, 7L) }
         Unit
     }
 
@@ -100,10 +103,12 @@ class BotModelClientTest {
         server.takeRequest()
         val reply = """{"id":"r","account":"alice","reply":"OK","commercial":$plan}"""
         server.enqueue(json(reply))
-        assertEquals("OK", client.planReply("alice", grant, "small", "Hello", "r").reply)
-        assertEquals("/api/commercial-draft", server.takeRequest().path)
+        assertEquals("OK", client.planReply("alice", grant, "small", "Hello", "r", 7L).reply)
+        val request = server.takeRequest()
+        assertEquals("/api/commercial-draft", request.path)
+        assertEquals("7", request.getHeader("X-StartupBot-History-Generation"))
         server.enqueue(json(reply.replace("alice", "bob")))
-        assertFailsWith<Exception> { client.planReply("alice", grant, "small", "Hello", "r") }
+        assertFailsWith<Exception> { client.planReply("alice", grant, "small", "Hello", "r", 7L) }
         Unit
     }
 
@@ -116,7 +121,7 @@ class BotModelClientTest {
         assertEquals(65L, grant.remaining)
         assertEquals(false, grant.active)
         assertEquals(emptyList(), grant.models)
-        assertFailsWith<IllegalArgumentException> { client.planReply("alice", grant, "small", "Hello", "r") }
+        assertFailsWith<IllegalArgumentException> { client.planReply("alice", grant, "small", "Hello", "r", 7L) }
         assertEquals(1, server.requestCount)
         server.enqueue(json(body.replace("false", "true")))
         assertFailsWith<Exception> { client.accountUsage("alice") }

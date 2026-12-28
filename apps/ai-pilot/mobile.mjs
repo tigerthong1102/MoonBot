@@ -593,9 +593,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
         };
-        // A browser that has never synchronized can only speak for the initial history.
         const { historyGeneration: generation = 0, ...draft } = body;
-        if (!companion && generation !== initialGeneration) throw new Fault(409, "history_changed");
+        if (companion && (req.headers["x-startupbot-history-generation"] ?? "0") !== String(initialGeneration))
+          throw new Fault(409, "history_changed");
+        if ((!companion || Object.hasOwn(body, "historyGeneration")) && generation !== initialGeneration)
+          throw new Fault(409, "history_changed");
         if (commercialWork) return json(200,await settings.commercial.work(owner,body,authorize));
         requireDraft(companion ? body : draft, true);
         return json(200,await settings.commercial.draft(owner,draft,authorize));

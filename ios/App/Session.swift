@@ -1050,7 +1050,15 @@ final class Session: ObservableObject {
         guard revision == clientRevision else { throw CancellationError() }
         let result = try await client.accountUsage(scope.account)
         try Task.checkCancellation()
-        guard revision == clientRevision else { throw CancellationError() }
+        guard revision == clientRevision, scope.historyGeneration >= 0 else { throw CancellationError() }
+        if result.commercial != nil {
+            let current = try await client.mobileHistoryScope()
+            try Task.checkCancellation()
+            guard revision == clientRevision, connection?.id == connectionID,
+                  current.account == scope.account, current.historyGeneration == scope.historyGeneration else {
+                throw CancellationError()
+            }
+        }
         return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
     }
 

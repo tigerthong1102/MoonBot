@@ -10,6 +10,8 @@ struct PlanTeamView: View {
     let plan: CompanionClient.PlanUsage
     let model, brief: String
     let blocked: Bool
+    let verification: PlanVerification
+    let permit: UUID?
     @Binding var review: PlanTeamReview?
     @Binding var latest: CompanionClient.PlanUsage?
     @Binding var archiveBusy: Bool
@@ -157,7 +159,7 @@ struct PlanTeamView: View {
                     }
                 }
                 Button { run(team, .step) } label: { Text("Next step", tableName: "StartupBotMobile") }
-                    .disabled(running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
+                    .disabled(blocked || running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
                     .accessibilityIdentifier("managed-team-next")
                 if let approval = team.approveRemaining(account: account, using: plan), correction == nil {
                     Button("business.continueAll") {
@@ -190,6 +192,7 @@ struct PlanTeamView: View {
             .onDisappear { automatic = false; confirming = false }
             .onChange(of: phase) { if phase != .active { automatic = false; confirming = false } }
             .onChange(of: blocked) { if blocked { automatic = false; confirming = false } }
+            .onChange(of: permit) { automatic = false; confirming = false }
             .onChange(of: plan.models) { automatic = false; confirming = false }
             .onChange(of: plan.active) { if !plan.active { automatic = false; confirming = false } }
         if team.stopped || team.completed || team.uncertain || team.saveProgress {
@@ -234,16 +237,21 @@ struct PlanTeamView: View {
             defer { archiveBusy = false }
             do {
                 if let item, !remove {
-                    let job = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        try await client.openTeam(item, account: account, period: plan.period)
+                    let job = try await session.verifiedPlanRequest(
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                    ) { client, generation in
+                        return try await client.openTeam(item, account: account, period: plan.period, historyGeneration: generation)
                     }
                     latest = job.plan
                     review = job
                     amendment = ""
                 } else {
-                    saved = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        if let item { try await client.deleteTeam(item, account: account, period: plan.period) }
-                        return try await client.savedTeams(account: account, period: plan.period)
+                    saved = try await session.verifiedPlanRequest(
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                    ) { client, generation in
+                        if let item { try await client.deleteTeam(item, account: account, period: plan.period, historyGeneration: generation) }
+                        guard verification.permits(permit) else { throw CancellationError() }
+                        return try await client.savedTeams(account: account, period: plan.period, historyGeneration: generation)
                     }
                 }
             } catch { archiveError = true }
@@ -253,6 +261,7 @@ struct PlanTeamView: View {
     @MainActor private func run(_ team: PlanTeamReview, _ operation: PlanTeamReview.Operation,
                                 approval: PlanTeamReview.Approval? = nil) {
         guard running == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
+        guard operation != .step || (!blocked && verification.permits(permit)) else { return }
         let update = operation == .step && team.canCorrect ? correction : nil
         running = operation
         automatic = approval != nil
@@ -264,21 +273,32 @@ struct PlanTeamView: View {
             defer { automatic = false; if running == operation { running = nil } }
             while session.clientRevision == revision && session.connection?.id == connectionID {
                 if let approval {
-                    guard automatic, !stopRequested, UIApplication.shared.applicationState == .active,
+                    guard automatic, verification.permits(permit), !stopRequested, UIApplication.shared.applicationState == .active,
                           approval.allows(updated, account: account, using: current) else { break }
                 }
                 let job = updated, usage = current
+                var dispatched = false
                 do {
-                    updated = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        try await client.teamReview(job, operation: operation, account: account, plan: usage, correction: update)
+                    updated = try await session.verifiedPlanRequest(
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                    ) { client, generation in
+                        if operation == .step {
+                            guard !stopRequested, approval == nil || automatic, UIApplication.shared.applicationState == .active else {
+                                throw CancellationError()
+                            }
+                        }
+                        dispatched = true
+                        return try await client.teamReview(job, operation: operation, account: account, plan: usage,
+                                                           correction: update, historyGeneration: generation)
                     }
                 } catch {
-                    if operation == .step { updated.markUnconfirmed() }
-                    failed = true
+                    if operation == .step && dispatched { updated.markUnconfirmed() }
+                    failed = dispatched || !(error is CancellationError)
+                    automatic = false
                 }
                 guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
                 review = updated
-                if failed { break }
+                if failed || !dispatched { break }
                 if operation == .step { amendment = "" }
                 current = updated.plan
                 latest = current

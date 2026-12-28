@@ -1,6 +1,15 @@
 import CompanionCore
 import SwiftUI
 
+enum PlanTeamFailure {
+    case notSent, unconfirmed
+
+    static func classify(_ error: Error, operation: PlanTeamReview.Operation, dispatched: Bool) -> Self? {
+        guard operation == .step, !dispatched else { return .unconfirmed }
+        return error is CancellationError ? nil : .notSent
+    }
+}
+
 struct PlanTeamView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
@@ -24,7 +33,8 @@ struct PlanTeamView: View {
     @State private var confirming = false
     @State private var automatic = false
     @Environment(\.scenePhase) private var phase
-    @State private var failed = false
+    @State private var failure: PlanTeamFailure?
+    private var failed: Bool { failure == .unconfirmed }
     @State private var business = ""
     @State private var custom = ""
     @State private var area = ""
@@ -84,6 +94,7 @@ struct PlanTeamView: View {
                 }
             }
             let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty, saveProgress: remember)
+            retryNotice
             Button { run(start, .step) } label: {
                 VStack(alignment: .leading) {
                     if start.adaptive {
@@ -147,6 +158,12 @@ struct PlanTeamView: View {
         }
     }
 
+    @ViewBuilder private var retryNotice: some View {
+        if failure == .notSent {
+            Text("Couldn't send this message. Try again.").foregroundStyle(.red)
+        }
+    }
+
     @ViewBuilder private func actions(_ team: PlanTeamReview) -> some View {
         if !team.completed && !team.stopped {
             if !team.uncertain {
@@ -158,6 +175,7 @@ struct PlanTeamView: View {
                         Text("Shorten your question or remove an attachment.").foregroundStyle(.red)
                     }
                 }
+                retryNotice
                 Button { run(team, .step) } label: { Text("Next step", tableName: "StartupBotMobile") }
                     .disabled(blocked || running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
                     .accessibilityIdentifier("managed-team-next")
@@ -196,7 +214,7 @@ struct PlanTeamView: View {
             .onChange(of: plan.models) { automatic = false; confirming = false }
             .onChange(of: plan.active) { if !plan.active { automatic = false; confirming = false } }
         if team.stopped || team.completed || team.uncertain || team.saveProgress {
-            Button { review = nil; failed = false; business = ""; custom = ""; competitors = ""; area = ""; suggest = false; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
+            Button { review = nil; failure = nil; business = ""; custom = ""; competitors = ""; area = ""; suggest = false; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
                 .disabled(running != nil)
         }
     }
@@ -244,6 +262,7 @@ struct PlanTeamView: View {
                                                   historyGeneration: generation, beforeDispatch: authorize)
                     }
                     latest = job.plan
+                    failure = nil
                     review = job
                     amendment = ""
                 } else {
@@ -272,7 +291,7 @@ struct PlanTeamView: View {
         running = operation
         automatic = approval != nil
         review = team
-        failed = false
+        failure = nil
         Task { @MainActor in
             var updated = team
             var current = plan
@@ -299,7 +318,7 @@ struct PlanTeamView: View {
                     }
                 } catch {
                     if operation == .step && dispatched { updated.markUnconfirmed() }
-                    failed = operation != .step || dispatched
+                    failure = PlanTeamFailure.classify(error, operation: operation, dispatched: dispatched)
                     automatic = false
                 }
                 guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
@@ -320,7 +339,7 @@ struct PlanTeamView: View {
                 stopRequested = false
                 if !updated.stopped && !updated.completed {
                     guard let currentPermit = verification.stopPermit(for: conversation) else {
-                        failed = true
+                        failure = .unconfirmed
                         return
                     }
                     running = nil

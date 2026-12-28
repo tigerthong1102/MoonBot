@@ -98,6 +98,43 @@ final class PlanConversationTests: XCTestCase {
     }
 
     @MainActor
+    func testAUsagePollCannotReopenRevokedAccessOrInvalidateANewerPoll() throws {
+        let verification = PlanVerification()
+        let original = try snapshot()
+        let initial = verification.beginPoll()
+        XCTAssertTrue(verification.finishPoll(initial, with: .success(original)))
+        let approval = try XCTUnwrap(verification.permit)
+        let stale = verification.beginPoll()
+        let unauthorized = APIError.status(code: 401, message: nil)
+        verification.rejectUnauthorized(unauthorized, approval: approval)
+        XCTAssertFalse(verification.finishPoll(stale, with: .success(original)))
+        XCTAssertNil(verification.snapshot)
+        XCTAssertNil(verification.permit)
+
+        let superseded = verification.beginPoll()
+        let fresh = verification.beginPoll()
+        XCTAssertFalse(verification.finishPoll(superseded, with: .failure(unauthorized)))
+        XCTAssertTrue(verification.finishPoll(fresh, with: .success(original)))
+        let renewed = try XCTUnwrap(verification.permit)
+        XCTAssertNotEqual(renewed, approval)
+        XCTAssertFalse(verification.finishPoll(fresh, with: .failure(unauthorized)))
+        XCTAssertTrue(verification.permits(renewed))
+        let expired = verification.beginPoll()
+        XCTAssertFalse(verification.finishPoll(expired, with: .failure(unauthorized)))
+        XCTAssertNil(verification.snapshot)
+        XCTAssertNil(verification.permit)
+    }
+
+    func testUnsentTeamStepIsRetryableUnlessIntentionallyCancelled() {
+        let timeout = URLError(.timedOut)
+        XCTAssertEqual(PlanTeamFailure.classify(timeout, operation: .step, dispatched: false), .notSent)
+        XCTAssertNil(PlanTeamFailure.classify(CancellationError(), operation: .step, dispatched: false))
+        XCTAssertEqual(PlanTeamFailure.classify(timeout, operation: .step, dispatched: true), .unconfirmed)
+        XCTAssertEqual(PlanTeamFailure.classify(CancellationError(), operation: .step, dispatched: true), .unconfirmed)
+        XCTAssertEqual(PlanTeamFailure.classify(CancellationError(), operation: .stop, dispatched: false), .unconfirmed)
+    }
+
+    @MainActor
     func testQueuedStopCanOnlyUseTheRenewedPermitOfTheSameConversation() throws {
         let verification = PlanVerification()
         let initial = try snapshot()

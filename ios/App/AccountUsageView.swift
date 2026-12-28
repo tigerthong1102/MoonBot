@@ -45,13 +45,35 @@ struct ScopedAccountUsage {
 final class PlanVerification: ObservableObject {
     @Published private(set) var snapshot: ScopedAccountUsage?
     @Published private(set) var permit: UUID?
+    private var pendingPoll: UUID?
+
+    func beginPoll() -> UUID {
+        let token = UUID()
+        pendingPoll = token
+        return token
+    }
+
+    @discardableResult
+    func finishPoll(_ token: UUID, with result: Result<ScopedAccountUsage, Error>) -> Bool {
+        guard pendingPoll == token else { return false }
+        switch result {
+        case .success(let value):
+            accept(value)
+            return true
+        case .failure(let error):
+            invalidate(clear: (error as? APIError)?.isUnauthorized == true)
+            return false
+        }
+    }
 
     func accept(_ value: ScopedAccountUsage) {
+        pendingPoll = nil
         if permit == nil || snapshot?.conversationID != value.conversationID { permit = UUID() }
         snapshot = value
     }
 
     func invalidate(clear: Bool = false) {
+        pendingPoll = nil
         permit = nil
         if clear { snapshot = nil }
     }
@@ -88,7 +110,7 @@ final class PlanVerification: ObservableObject {
 
 extension Session {
     func verifiedPlanRequest<T>(connectionID: String, revision: UUID, verification: PlanVerification, permit: UUID?,
-                                beforeDispatch: @MainActor () throws -> Void = {},
+                                beforeDispatch: @escaping @MainActor () throws -> Void = {},
                                 operation: (CompanionClient, Int, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
         do {
             return try await mobileAccountRequest(connectionID: connectionID) { client in
@@ -208,14 +230,14 @@ private struct UsageSnapshot: View {
             guard phase == .active else { return }
             let ticket = refresh
             while !Task.isCancelled {
+                let poll = verification.beginPoll()
                 do {
                     let result = try await session.accountUsage(connectionID: connectionID, revision: revision)
                     guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                    verification.accept(result)
-                    loaded = ticket
+                    if verification.finishPoll(poll, with: .success(result)) { loaded = ticket }
                 } catch {
                     guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                    verification.invalidate(clear: (error as? APIError)?.isUnauthorized == true)
+                    verification.finishPoll(poll, with: .failure(error))
                 }
                 loading = false
                 try? await Task.sleep(for: .seconds((verification.snapshot?.usage.commercial?.pending ?? 0) > 0 ? 10 : 60))

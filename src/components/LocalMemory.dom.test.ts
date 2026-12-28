@@ -4,8 +4,13 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { LocalMemory, type MemoryNote } from "./LocalMemory";
+import { BrowserTwin } from "./BrowserTwin";
+import { api } from "@/state/api";
+import { watchReferencePermission } from "@/lib/browser-reference-permission";
 
 const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
+vi.mock("@/lib/browser-reference-permission", () => ({ watchReferencePermission: vi.fn() }));
 vi.mock("@/lib/local-memory", () => ({
   memoryOwner: async () => "test-owner",
   listMemory: async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9 }),
@@ -28,6 +33,34 @@ async function withMemory(check: (host:HTMLElement, editing:ReturnType<typeof vi
   }
 }
 const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("button")].find(element => element.textContent === label)!;
+
+it.each([true, false])("keeps the sharing notice current in the profile form (existing: %s)", async existing => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  vi.mocked(api).mockResolvedValueOnce({
+    version: "v1", temporary: false, allowReferences: false,
+    selection: { instanceId: "example", model: "model" },
+    twin: existing ? { name: "Twin", style: "", paused: false, lessons: [] } : null,
+  });
+  try {
+    await act(async () => root.render(createElement(BrowserTwin)));
+    const update = vi.mocked(watchReferencePermission).mock.calls[0]![0];
+    await act(async () => button(host, t(existing ? "settings.aiTwin.edit" : "settings.aiTwin.create")).click());
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(t("localMemory.twinSharing"));
+    const style = host.querySelector<HTMLTextAreaElement>("textarea[name=style]")!;
+    style.value = "Keep my style";
+    await act(async () => update(true));
+    expect(host.textContent).toContain(t("localMemory.twinSharing"));
+    await act(async () => update(false));
+    expect(host.textContent).toContain(t("localMemory.disabled"));
+    expect(host.textContent).not.toContain(t("localMemory.twinSharing"));
+    expect(host.querySelector<HTMLTextAreaElement>("textarea[name=style]")!.value).toBe("Keep my style");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 it("updates the sharing disclosure without closing the editor or losing the unsaved note", async () => {
   const host = document.body.appendChild(document.createElement("div"));

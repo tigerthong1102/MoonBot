@@ -56,6 +56,10 @@ export function BrowserTwin() {
     });
   }, [version]);
   const twin=view?.twin;
+  const memoryProps = {
+    allowReferences: view?.allowReferences, paused: twin?.paused,
+    onEditingChange: setSourceEditing, onChange: () => show(""),
+  };
   const match=twin?.lessons.find(l=>normalize(l.question)===normalize(sample));
   async function submit(action:string,fields:Record<string,unknown>={}) {
     if(!view||busy||sourceEditing)return;
@@ -102,7 +106,7 @@ export function BrowserTwin() {
         <label className={field}>{t("settings.aiTwin.style")}
           <textarea name="style" className={area} dir="auto" maxLength={AI_TWIN_STYLE_MAX} defaultValue={twin?.style}/>
         </label>
-        <LocalMemory onEditingChange={setSourceEditing} expanded paused={twin?.paused} onChange={()=>show("")}/>
+        <LocalMemory {...memoryProps} expanded/>
         <div className={row}><button disabled={sourceEditing} className={primary}>{t("common.save")}</button>
           <button type="button" disabled={sourceEditing} className={secondary} onClick={()=>{edit(false);setError("");}}>{t("common.cancel")}</button></div>
       </form> : !twin ? <button className={primary+" justify-self-start"} disabled={sourceEditing} onClick={()=>edit(true)}>{t("settings.aiTwin.create")}</button> :
@@ -166,7 +170,7 @@ export function BrowserTwin() {
           </div>
         </div>}
       </>)}
-      {view && !editing && <LocalMemory allowReferences={view.allowReferences} onEditingChange={setSourceEditing} ownerRef={owner} key={view.version+":"+cleanupRevision} paused={twin?.paused} onChange={()=>show("")}/>}
+      {view && !editing && <LocalMemory {...memoryProps} ownerRef={owner} key={view.version+":"+cleanupRevision}/>}
       {busy && <span role="status">…</span>}
       {error && <div role="alert" className={row}><span className="text-danger">{error}</span>
         <button disabled={sourceEditing} className={secondary} onClick={()=>{setView(undefined);remove(false);forgetId("");edit(false);select(undefined);ask("");show("");find(false);setError("");refresh(n=>n+1);}}>{t("planUsage.refresh")}</button>

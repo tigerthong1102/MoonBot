@@ -246,7 +246,7 @@ export function BusinessDialog({web,initial,close}:{web:boolean;initial:AppKey;c
       {items.map(o=><option key={o.id} value={o.id}>{o.id} · {money(o.total)}</option>)}</Select></label>;
   return createPortal(<div ref={ref} role="dialog" aria-modal="true" aria-labelledby="counter-title" tabIndex={-1}
     className="ui-scrim pointer-events-auto fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6">
-    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-base text-ink [overflow-wrap:anywhere]">
+    <div className="ui-modal @container flex max-h-[90dvh] w-full min-w-0 max-w-lg flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-base text-ink [overflow-wrap:anywhere] [&_.ui-button]:text-base [&_select]:text-base">
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         <h2 id="counter-title" className="min-w-0 grow basis-[10rem] font-semibold">{title(panel)} <span className="font-normal text-ink-secondary">{t("business.beta")}</span></h2>
         <div className="flex shrink-0 gap-2">

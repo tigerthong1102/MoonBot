@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Model này không còn trong danh sách. Hãy chọn model khác.</string>
     <string name="ui_discard_changes">Bỏ các thay đổi chưa lưu?</string>
     <string name="ui_discard_edits">Bỏ thay đổi</string>
+    <string name="phone_connect_ai">Kết nối AI</string>
+    <string name="phone_subscriptions">Gói thuê bao</string>
+    <string name="phone_home_hint">Kết nối AI để bắt đầu</string>
+    <string name="provider_subscription_hint">Dùng gói thuê bao? Kết nối trên máy tính trước, rồi ghép với điện thoại.</string>
+    <string name="updates_empty_title">Không có việc nào cần bạn xử lý</string>
+    <string name="updates_empty_description">Bot sẽ xuất hiện ở đây khi đang chờ bạn trả lời, đang xử lý tác vụ hoặc vừa hoàn thành công việc.</string>
 </resources>

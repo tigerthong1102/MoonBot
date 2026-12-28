@@ -5,7 +5,7 @@ import providers from "../../shared/browser-providers.json";
 import { DEFAULT_BOT_NAME } from "../../shared/default-bot";
 import { BrowserDownloads } from "./BrowserDownloads";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Paperclip, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
@@ -202,9 +202,9 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
           <p className="mt-1 text-[17px] font-semibold text-ink-secondary">{t("brand.slogan")}</p>
         </div>
         <div className="mx-auto flex w-full max-w-[992px] items-end gap-2 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:pb-4">
-          {action(t("common.add"),<Plus size={21}/>,"size-11 border border-hairline bg-card md:hidden")}
+          {action(t("common.add"),<Paperclip size={21} aria-hidden/>,"size-11 border border-hairline bg-card md:hidden")}
           <div className="flex min-w-0 flex-1 items-end gap-1.5 rounded-[23px] border border-ink/15 bg-card p-2 shadow-sm">
-            {action(t("composer.attachFiles"),<Plus size={16}/>,"hidden size-7 bg-ink/[0.06] md:grid")}
+            {action(t("composer.attachFiles"),<Paperclip size={16} aria-hidden/>,"hidden size-7 bg-ink/[0.06] md:grid")}
             <textarea dir="auto" rows={1} placeholder={message} aria-label={message} value={text}
               className="block max-h-36 min-h-8 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-base leading-6 placeholder:text-ink-tertiary focus:outline-none md:min-h-7 md:text-sm md:leading-5"
               onChange={e=>{

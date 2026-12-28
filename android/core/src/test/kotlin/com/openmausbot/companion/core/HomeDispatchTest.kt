@@ -26,6 +26,7 @@ class HomeDispatchTest {
     private val chat = Chat.BotChat(bot)
     private val requests = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val writes = AtomicInteger()
+    private val marked = AtomicReference<String?>(null)
     private val onEnvironment = AtomicReference<(() -> Unit)?>(null)
     private val reply = AtomicReference("""{"ok":true,"threadId":"thread"}""")
     private val transport = OkHttpClient.Builder().addInterceptor { chain ->
@@ -40,13 +41,19 @@ class HomeDispatchTest {
                 writes.incrementAndGet()
                 reply.get()
             }
+            "/api/bots/chief/read" -> {
+                val buffer = okio.Buffer()
+                checkNotNull(req.body).writeTo(buffer)
+                marked.set(buffer.readUtf8())
+                """{"ok":true}"""
+            }
             else -> error("Unexpected synthetic request " + req.url.encodedPath)
         }
         Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
             .body(body.toResponseBody("application/json".toMediaType())).build()
     }.build()
 
-    private suspend fun live(scope: CoroutineScope, drop: CompletableDeferred<Unit>? = null): Session {
+    private suspend fun live(scope: CoroutineScope, drop: CompletableDeferred<Unit>? = null, shown: Bot = bot): Session {
         var first = true
         val store = object : ConnectionStore {
             private var registry = ConnectionRegistry(listOf(connection), connection.id)
@@ -65,7 +72,7 @@ class HomeDispatchTest {
             httpClient = transport, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false)))
                 if (first && drop != null) { first = false; drop.await() } else awaitCancellation()
-            } }, hydrateFn = { _, _ -> Fleet(listOf(bot), emptyList()) })
+            } }, hydrateFn = { _, _ -> Fleet(listOf(shown), emptyList()) })
         session.awaitRestored()
         assertNull(session.captureHomeDispatch { true })
         session.connect()
@@ -74,6 +81,37 @@ class HomeDispatchTest {
         assertNull(session.captureHomeDispatch { true })
         assertTrue(sharing.set(requireNotNull(sharing.choice.value), true))
         return session
+    }
+
+    @Test fun standaloneHomeNeverUploadsBinaryAttachments() = runTest {
+        val session = live(backgroundScope)
+        val tap = requireNotNull(session.captureHomeDispatch { true })
+        val before = requests.toList()
+        for ((name, type) in listOf("voice.mp3" to "audio/mpeg", "plan.pdf" to "application/pdf")) {
+            val file = PendingMessageAttachment(data = byteArrayOf(1), name = name, mime = type, kind = PendingMessageAttachment.Kind.FILE)
+            assertFalse(session.send("Question", listOf(file), chat, connection.id, tap))
+        }
+        assertEquals(before, requests.toList())
+        session.disconnect()
+    }
+
+    @Test fun standaloneReadPinsTheVisibleReplyAndPreservesLegacyPayloads() = runTest {
+        val boundary = "9c3c0fd1-749f-4a0b-93d7-5c4bc515d59c-answer"
+        val task = BotTask("thread", "Ken", 1.0, unread = true, unreadCount = 1, unreadThroughId = boundary)
+        val message = Message(boundary, Message.Role.BOT, Message.Kind.TEXT, 1.0, text = "Visible")
+        val shown = bot.copy(unread = true, tasks = listOf(task), messages = listOf(message))
+        val session = live(backgroundScope, shown = shown)
+        assertFalse(session.markRead(Chat.BotChat(shown.copy(tasks = listOf(task.copy(unreadThroughId = "late-answer"))))))
+        assertFalse(session.markRead(chat))
+        assertNull(marked.get())
+        assertTrue(session.markRead(Chat.BotChat(shown)))
+        assertEquals("POST /api/bots/chief/read", requests.last())
+        assertEquals("""{"threadId":"thread","throughId":"$boundary"}""", marked.get())
+        session.disconnect()
+        val legacy = live(backgroundScope)
+        assertTrue(legacy.markRead(chat))
+        assertEquals("""{"threadId":"thread"}""", marked.get())
+        legacy.disconnect()
     }
 
     @Test fun revokeAndRegrantWhileCheckingEnvironmentCannotDispatchTheOldTap() = runTest {

@@ -91,7 +91,7 @@ const FILE_MIMES: Readonly<Record<string, string>> = {
   "audio/wave": ".wav",
   "audio/flac": ".flac",
   "audio/x-flac": ".flac",
-  "audio/webm": ".webm",
+  "audio/webm": ".weba",
   "text/plain": ".txt",
   "text/markdown": ".md",
   "text/csv": ".csv",

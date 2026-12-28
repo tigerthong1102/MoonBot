@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import com.openmausbot.companion.ui.renderFixture
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasClickAction
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -393,7 +395,7 @@ class LocalizationLayoutTest {
                             requestDevice = { error("This fixture only requests a local email code") },
                         )
                     } else {
-                        WelcomeScreen({}, {})
+                        com.openmausbot.companion.ui.CompanionTheme(darkTheme = false) { WelcomeScreen({}, {}) }
                     }
                 }
             }
@@ -411,11 +413,21 @@ class LocalizationLayoutTest {
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
         if (mobile) {
             listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_login_signup_email,
-                R.string.ui_login_your_email, R.string.mobile_device_login, R.string.ui_login_connect_with,
-                R.string.ui_login_see_more, R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
-            val tiles = listOf("ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
+                R.string.ui_login_your_email, R.string.mobile_device_login,
+                R.string.ui_login_see_more, R.string.provider_subscription_hint,
+                R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
+            checkText(tag, "API")
+            listOf("ChatGPT", "SuperGrok").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+            val tiles = listOf("OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
                 val button = compose.onNodeWithText(name)
                 button.assertHasClickAction()
+                val icon = compose.onNode(hasTestTag("provider-vector-$name"), useUnmergedTree = true)
+                    .assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertEquals(14f, (icon.right - icon.left).value, 1f, "$tag $name")
+                assertEquals(14f, (icon.bottom - icon.top).value, 1f, "$tag $name")
+                val label = compose.onNodeWithText(name, useUnmergedTree = true).getUnclippedBoundsInRoot()
+                assertTrue(icon.bottom > label.top && icon.top < label.bottom &&
+                    (icon.right <= label.left || label.right <= icon.left), "$tag $name $icon $label")
                 val lines = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithText(name, useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
@@ -431,10 +443,11 @@ class LocalizationLayoutTest {
                 }
             }
             val rows = tiles.groupBy { it.top }.values
-            assertTrue(rows.size in 2..3 && rows.map { it.size }.distinct().size == 1, "$tag unbalanced provider rows $rows")
+            assertTrue(rows.size in setOf(2, 3, 6) && rows.map { it.size }.distinct().size == 1, "$tag unbalanced provider rows $rows")
             for (row in rows) {
                 assertTrue(row.sortedBy { it.left }.zipWithNext().all { (a, b) -> a.right <= b.left }, "$tag $row")
             }
+            if (tag == "vi") compose.runOnIdle { compose.activity.renderFixture("welcome-vi-narrow-large") }
             for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_unpaired_home_connect)) {
                 val button = compose.onNodeWithText(localized.getString(id))
                 button.performScrollTo().assertIsDisplayed()
@@ -442,12 +455,21 @@ class LocalizationLayoutTest {
                 val bounds = button.getUnclippedBoundsInRoot()
                 assertEquals(29f, bounds.left.value, 1f, tag)
                 assertEquals(291f, bounds.right.value, 1f, tag)
-                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
+                val minimum = if (id == R.string.mobile_device_login) 55.dp else 56.dp
+                assertTrue(bounds.bottom - bounds.top >= minimum, "$tag touch target $bounds")
+                val labels = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithText(localized.getString(id), useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(labels) }
+                val style = labels.single().layoutInput.style
+                assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, style.fontWeight)
+                assertEquals(com.openmausbot.companion.ui.CompanionType.title, style.fontSize)
             }
+            if (tag == "vi") compose.runOnIdle { compose.activity.renderFixture("welcome-vi-narrow-large-actions") }
             compose.onNodeWithText(localized.getString(R.string.ui_login_see_more)).performScrollTo().performClick()
-            compose.onNodeWithText("OpenAI").assertIsDisplayed().assertHasClickAction()
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("MiniMax"))
-            compose.onNodeWithText("MiniMax").performScrollTo().assertIsDisplayed().assertHasClickAction()
+            for ((tag, name) in listOf("api-openai" to "OpenAI", "api-minimax" to "MiniMax")) {
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+                compose.onNode(hasTestTag(tag) and hasText(name)).performScrollTo().assertIsDisplayed().assertHasClickAction()
+            }
         } else {
             if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
                 actions += R.string.ui_messages

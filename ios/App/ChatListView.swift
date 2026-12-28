@@ -29,11 +29,13 @@ struct ChatListView: View {
     @State private var query = ""
     private var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var findingBot: Bool { searchTerm.hasPrefix("@") }
-    @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
+    @StateObject private var homeSpeech = SpeechDictation()
     @State private var homeDraft = ""
+    @State private var homeImport: HomeChatStarter.ImportTarget?
     @State private var homeDraftContext: HomeChatLaunch.Context?
-    @State private var searchHits: [SearchHit] = []
+    @State private var searchResults: [SearchHit] = []
+    private var searchHits: [SearchHit] { searchResults.filter { session.state.allowsSearchTarget($0) } }
     @State private var searching = false
     @State private var tab = RosterTab.home
     @State private var searchOrigin: RosterTab?
@@ -60,7 +62,10 @@ struct ChatListView: View {
         NavigationStack(path: $path) {
             presentedRoster
         }
+        .environmentObject(homeSpeech)
+        .onChange(of: path.count) { _, _ in homeSpeech.stop() }
         .onChange(of: providerHome.opening) { _, _ in
+            homeSpeech.stop()
             guard providerHome.active?.scope == session.providerHomeScope, providerHome.active != nil else { return }
             closeSearch()
             path = NavigationPath()
@@ -106,14 +111,11 @@ struct ChatListView: View {
                     .tag(RosterTab.messages)
             }
             searchablePage(.connect) {
-                VStack(spacing: 0) {
-                    sectionHeader(Text("Connect"))
-                    ConnectionHub {
-                        Haptics.selection()
-                        showingUpdates = true
-                    }
-                    .id(session.connection?.id)
+                ConnectionHub(search: searchButton) {
+                    Haptics.selection()
+                    showingUpdates = true
                 }
+                .id(session.connection?.id)
             }
             .tabItem {
                 Label { Text("Connect") } icon: {
@@ -125,6 +127,7 @@ struct ChatListView: View {
             }
             .tag(RosterTab.connect)
         }
+        .tint(.primary)
     }
 
     private var rosterWithShopNotices: some View {
@@ -158,11 +161,15 @@ struct ChatListView: View {
                 accountAgentSheet = nil; accountGroupSheet = nil
             }
             .onChange(of: tab) { _, _ in
+                homeSpeech.stop()
                 homeComposerFocused = false
                 closeSearch()
             }
             .onChange(of: searchOrigin) { _, next in
-                if next != nil { homeComposerFocused = false }
+                if next != nil {
+                    homeSpeech.stop()
+                    homeComposerFocused = false
+                }
             }
             .onChange(of: session.connection?.id) { _, _ in closeSearch() }
     }
@@ -181,6 +188,7 @@ struct ChatListView: View {
             .onChange(of: currentScope) { _, _ in
                 closeSearch()
                 homeDraft = ""
+                homeImport = nil
                 homeDraftContext = nil
             }
             .onChange(of: session.connection?.id) { _, _ in homeDraft = ""; homeDraftContext = nil }
@@ -250,7 +258,7 @@ struct ChatListView: View {
                 }
             }
             .task(id: SearchRequest(query: query, clearRevisions: session.state.clearRevisions)) {
-                searchHits = []
+                searchResults = []
                 let expected = query
                 guard let scope = searchScope, scope == currentScope, !findingBot, searchTerm.count >= 2 else {
                     searching = false
@@ -264,7 +272,7 @@ struct ChatListView: View {
                 guard !Task.isCancelled, scope == currentScope, searchScope == scope, query == expected else { return }
                 let hits = await session.search(searchTerm)
                 guard !Task.isCancelled, scope == currentScope, searchScope == scope, query == expected else { return }
-                searchHits = hits
+                searchResults = hits
             }
     }
 
@@ -345,17 +353,16 @@ struct ChatListView: View {
                                         Button {
                                             guard let scope = searchScope, scope == currentScope else { return }
                                             Task {
-                                                guard scope == currentScope, searchScope == scope else { return }
-                                                if let chat = await session.open(hit), scope == currentScope, searchScope == scope {
+                                                guard scope == currentScope, searchScope == scope,
+                                                      session.state.allowsSearchTarget(hit) else { return }
+                                                if let chat = await session.open(hit), scope == currentScope, searchScope == scope,
+                                                   session.state.allowsSearchTarget(hit) {
                                                     Haptics.selection()
                                                     path.append(chat)
                                                 }
                                             }
                                         } label: {
-                                            SearchHitRow(
-                                                hit: hit,
-                                                knownMessage: session.state.messages[hit.threadId]?.first { $0.id == hit.messageId }
-                                            )
+                                            SearchHitRow(hit: hit, snippet: session.state.searchPreview(for: hit))
                                         }
                                         .buttonStyle(.plain)
                                         .padding(.horizontal, 16)
@@ -413,10 +420,19 @@ struct ChatListView: View {
         }
     }
 
+    private var canSwitchFromHome: Bool {
+        tab == .home && path.isEmpty && searchOrigin == nil && !homeComposerFocused
+            && homeDraft.isEmpty && homeImport == nil && !homeSpeech.isListening && !homeSpeech.isStarting
+            && !session.pairingRequested && providerHome.active == nil && !showingUpdates
+            && accountAgentSheet == nil && accountGroupSheet == nil && !creatingBot && !showingNewGroup && !showingNewSection
+    }
+
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                HomeChats(store: ThreadShortcuts(connection), activity: activity)
+                HomeChats(store: ThreadShortcuts(connection)) {
+                    canSwitchFromHome
+                }
             } else {
                 GeometryReader { geometry in
                     ScrollView {
@@ -438,7 +454,8 @@ struct ChatListView: View {
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { homeComposerFocused = false })
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeChatStarter(focused: $homeComposerFocused, draft: $homeDraft, draftContext: $homeDraftContext) { path.append($0) }
+            HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
+                            draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
         }
     }
 
@@ -453,11 +470,15 @@ struct ChatListView: View {
                         .lineLimit(1)
                 }
                 if page != .home && !session.isMobileAccount {
-                    headerSubtitle
-                        .font(CompanionType.detail)
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("paired-computer-status")
+                    ViewThatFits(in: .horizontal) {
+                        headerSubtitle.fixedSize(horizontal: true, vertical: false)
+                        session.status.settingsText
+                    }
+                    .font(CompanionType.detail)
+                    .foregroundStyle(Color.primary.opacity(0.68))
+                    .lineLimit(2)
+                    .accessibilityLabel(headerSubtitle)
+                    .accessibilityIdentifier("paired-computer-status")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -492,6 +513,7 @@ struct ChatListView: View {
                     .onAppear { searchFocused = true }
             }
         }
+        .tint(.accentColor)
     }
 
     private var searchButton: some View {
@@ -509,7 +531,7 @@ struct ChatListView: View {
         searchOrigin = nil
         searchScope = nil
         query = ""
-        searchHits = []
+        searchResults = []
         searching = false
     }
 
@@ -563,22 +585,33 @@ struct ChatListView: View {
             ForEach([ChatUpdate.Kind.needsYou, .working], id: \.rawValue) { kind in
                 let items = (expandWork ? work : overview).filter { $0.kind == kind }
                 if !items.isEmpty {
-                    sectionLabel(kind == .needsYou ? Text("Needs you") : Text("Working"))
-                        .padding(.vertical, 6)
+                    HStack(spacing: 0) {
+                        sectionLabel(kind == .needsYou ? Text("Needs you") : Text("Working"))
+                        if kind == .working && overview.count < work.count {
+                            Spacer(minLength: 0)
+                            Button { expandWork.toggle() } label: {
+                                Label("More", systemImage: expandWork ? "chevron.up" : "chevron.down")
+                                    .font(CompanionType.content.weight(.medium))
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("work-expand")
+                            .padding(.trailing, CompanionLayout.listInset)
+                        }
+                    }
+                    .frame(minHeight: CompanionSpacing.compactControl)
                     ForEach(items) { update in
+                        let line = session.state.messageLine(for: update.chat)
                         NavigationLink(value: update.chat) {
                             HStack(spacing: CompanionSpacing.row) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     let title = update.chat.threadTitle
-                                    Text(verbatim: title.isEmpty ? update.chat.name : title)
-                                        .font(CompanionType.content.weight(.medium))
-                                        .lineLimit(2)
-                                    if !title.isEmpty && title != update.chat.name {
-                                        Text(verbatim: update.chat.name)
-                                            .font(CompanionType.content)
-                                            .foregroundStyle(Color.primary.opacity(0.68))
-                                            .lineLimit(1)
-                                    }
+                                    let shortcut = threadShowsPreview(update.chat) || repeatsRosterPreview(update, line: line)
+                                    ConversationHeading(title: title.isEmpty ? update.chat.name : title, line: line,
+                                                        subtitle: title.isEmpty || title == update.chat.name ? "" : update.chat.name,
+                                                        showsMetadata: !shortcut)
+                                    if !shortcut { ConversationExcerpt(line: line) }
                                 }
                                 .multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
@@ -596,11 +629,6 @@ struct ChatListView: View {
                     }
                 }
             }
-            if overview.count < work.count {
-                Button { expandWork.toggle() } label: {
-                    Label("More", systemImage: expandWork ? "chevron.up" : "chevron.down")
-                }.padding(.horizontal, CompanionSpacing.section)
-            }
         }
         if let chief = session.state.unsectionedChief {
             botRows(summaries(for: [chief]))
@@ -615,11 +643,9 @@ struct ChatListView: View {
         }
 
         if !session.isMobileAccount {
-            channelsStrip(
-                title: "Groups",
-                rooms: session.state.unsectionedChannels,
-                showsCreate: true
-            )
+            if !session.state.unsectionedChannels.isEmpty {
+                channelsStrip(title: "Groups", rooms: session.state.unsectionedChannels)
+            }
         }
         else if let certified = accountDirectory.current(session), let groups = certified.groups?.groups, !groups.isEmpty {
             VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
@@ -651,15 +677,15 @@ struct ChatListView: View {
         }
 
         if !session.state.botChats.isEmpty {
-            channelsStrip(title: "Bot threads", rooms: session.state.botChats, showsCreate: false)
+            channelsStrip(title: "Bot threads", rooms: session.state.botChats)
         }
 
         let unsectioned = summaries(for: session.state.unsectionedBots)
         if !unsectioned.isEmpty {
             if !session.state.pinnedBots.isEmpty || !session.state.botChats.isEmpty || !session.isMobileAccount {
                 sectionLabel(Text("Bots"))
-                    .padding(.top, CompanionSpacing.section)
-                    .padding(.bottom, 4)
+                    .padding(.top, CompanionSpacing.small)
+                    .padding(.bottom, 2)
             }
             botRows(unsectioned)
         }
@@ -667,13 +693,13 @@ struct ChatListView: View {
         ForEach(session.state.sidebarSections) { section in
             VStack(alignment: .leading, spacing: 0) {
                 sectionLabel(Text(verbatim: section.name))
-                    .padding(.top, CompanionSpacing.section)
+                    .padding(.top, CompanionSpacing.row)
                     .padding(.bottom, section.chiefs.isEmpty && !section.channels.isEmpty ? 10 : 4)
                 if !section.chiefs.isEmpty {
                     botRows(summaries(for: section.chiefs))
                 }
                 if !section.channels.isEmpty {
-                    channelTiles(section.channels, showsCreate: false)
+                    channelTiles(section.channels)
                         .padding(.top, section.chiefs.isEmpty ? 0 : 8)
                         .padding(.bottom, section.bots.isEmpty ? 4 : 8)
                 }
@@ -682,15 +708,15 @@ struct ChatListView: View {
         }
     }
 
-    private func channelsStrip(title: LocalizedStringKey, rooms: [Room], showsCreate: Bool) -> some View {
+    private func channelsStrip(title: LocalizedStringKey, rooms: [Room]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionLabel(Text(title))
-            channelTiles(rooms, showsCreate: showsCreate)
+            channelTiles(rooms)
         }
         .padding(.top, 2)
     }
 
-    private func channelTiles(_ rooms: [Room], showsCreate: Bool) -> some View {
+    private func channelTiles(_ rooms: [Room]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(rooms) { room in
@@ -699,39 +725,34 @@ struct ChatListView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                if showsCreate {
-                    Button {
-                        Haptics.selection()
-                        showingNewGroup = true
-                    } label: {
-                        GroupTile(room: nil)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("New group")
-                }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, CompanionLayout.listInset)
+        }
+    }
+
+    private func repeatsRosterPreview(_ update: ChatUpdate, line: MessageLine) -> Bool {
+        guard update.kind == .working, query.isEmpty, !line.text.isEmpty,
+              case let .bot(bot) = update.chat, let source = session.state.bot(bot.id),
+              let summary = summaries(for: [source]).first else { return false }
+        return summary.chat.threadId == bot.threadId && summary.line == line
+    }
+
+    private func threadShowsPreview(_ chat: Chat) -> Bool {
+        guard query.isEmpty, case let .bot(bot) = chat, expandedBots.contains(bot.id),
+              let source = session.state.bot(bot.id), source.tasks != nil else { return false }
+        return source.threadGroups().contains { group in
+            if let folder = group.project, collapsedFolders.contains("\(bot.id):\(folder.id)") { return false }
+            return group.tasks.contains { $0.threadId == bot.threadId }
         }
     }
 
     @ViewBuilder
     private func botRows(_ rows: [ChatSummary]) -> some View {
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, summary in
+        ForEach(rows) { summary in
             VStack(spacing: 0) {
-                NavigationLink(value: summary.chat) {
-                    ChatRow(
-                        chat: summary.chat,
-                        preview: summary.preview,
-                        at: summary.lastActivity,
-                        state: MausState.forChat(summary.chat, in: session.state),
-                        waiting: waitingChats.contains(summary.chat.id),
-                        last: index == rows.count - 1
-                    )
-                }
-                .buttonStyle(.plain)
                 if !findingBot, case let .bot(bot) = summary.chat {
                     BotThreadTree(
-                        botID: bot.id, query: $query,
+                        selectedThread: bot.threadId, botID: bot.id, query: $query,
                         expanded: Binding(
                             get: { expandedBots.contains(bot.id) },
                             set: { value in
@@ -749,12 +770,31 @@ struct ChatListView: View {
                         path.append(chat)
                     } manage: { chat in
                         managingThreads = chat
+                    } header: { inline in
+                        botLink(summary, inline: inline)
                     }
+                } else {
+                    botLink(summary, inline: false)
                 }
             }
         }
     }
 
+    private func botLink(_ summary: ChatSummary, inline: Bool) -> some View {
+        NavigationLink(value: summary.chat) {
+            ChatRow(
+                chat: summary.chat,
+                line: summary.line,
+                notice: summary.notice,
+                expandedPreview: threadShowsPreview(summary.chat),
+                state: MausState.forChat(summary.chat, in: session.state),
+                waiting: waitingChats.contains(summary.chat.id),
+                inlineControls: inline
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("roster-bot." + summary.id)
+    }
 
     private var searchBar: some View {
         HStack(spacing: 8) {
@@ -795,39 +835,31 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var createButton: some View {
-        if (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) {
+        if !session.isMobileAccount || !session.state.planOnly {
             Menu {
                 if session.isMobileAccount {
-                    Button("New thread", systemImage: "square.and.pencil", action: createBot)
-                        .disabled(creatingBot)
-                    if let certified = accountDirectory.current(session) {
-                        if certified.agents.separateAgentCreation {
-                            Button { accountAgentSheet = certified.scope } label: {
-                                Label { Text("New AI Agent", tableName: "AccountWorkspace") } icon: { Image(systemName: "person.crop.circle.badge.plus") }
-                            }
-                            .accessibilityIdentifier("account-agent-new")
-                        }
-                        if certified.groups?.supported == true {
-                            Button("New group", systemImage: "person.2") { accountGroupSheet = certified.scope }
-                                .disabled(certified.agents.bots.filter { $0.hidden != true }.count < 2 && accountDirectory.pendingGroup == nil)
-                                .accessibilityIdentifier("account-group-new")
-                        }
+                    let certified = accountDirectory.current(session)
+                    Button("New group", systemImage: "person.2") {
+                        accountGroupSheet = accountDirectory.current(session)?.scope
                     }
+                    .disabled(certified?.groups?.supported != true ||
+                        ((certified?.agents.bots.filter { $0.hidden != true }.count ?? 0) < 2 && accountDirectory.pendingGroup == nil))
+                    .accessibilityIdentifier("account-group-new")
+                    Button("New bot", systemImage: "person.crop.circle.badge.plus") {
+                        accountAgentSheet = accountDirectory.current(session)?.scope
+                    }
+                    .disabled(certified?.agents.separateAgentCreation != true)
+                    .accessibilityIdentifier("account-agent-new")
                 } else {
-                    Button("New bot", systemImage: "person.crop.circle.badge.plus", action: createBot)
-                        .disabled(creatingBot)
                     Button("New group", systemImage: "person.2") { showingNewGroup = true }
-                    Menu {
-                        ForEach(session.state.bots.filter { $0.hidden != true }) { bot in
-                            Button(bot.name) { createConversation(for: bot) }
-                                .disabled(creatingThreads.contains(bot.id))
+                    if session.canAdminister {
+                        Button("New bot", systemImage: "person.crop.circle.badge.plus", action: createBot)
+                            .disabled(creatingBot)
+                        if !session.state.unsectionedBots.isEmpty {
+                            Button("New section", systemImage: "folder.badge.plus") { showingNewSection = true }
+                                .accessibilityIdentifier("agents-organize-section")
                         }
-                    } label: {
-                        Label("New thread", systemImage: "bubble.left")
                     }
-                    .disabled(!hasVisibleBots)
-                    Button("New section", systemImage: "folder.badge.plus", action: openNewSection)
-                        .disabled(!hasVisibleBots)
                 }
             } label: {
                 Image(systemName: "plus")
@@ -843,27 +875,6 @@ struct ChatListView: View {
         }
     }
 
-    private var hasVisibleBots: Bool {
-        session.state.bots.contains { $0.hidden != true }
-    }
-
-    private func createConversation(for bot: Bot) {
-        guard !creatingThreads.contains(bot.id) else { return }
-        creatingThreads.insert(bot.id)
-        Task {
-            defer { creatingThreads.remove(bot.id) }
-            if let created = await session.createTask(for: bot, title: nil) {
-                Haptics.success()
-                path.append(Chat.bot(created))
-            }
-        }
-    }
-
-    private func openNewSection() {
-        Haptics.selection()
-        showingNewSection = true
-    }
-
     private func createBot() {
         guard !creatingBot else { return }
         creatingBot = true
@@ -876,10 +887,9 @@ struct ChatListView: View {
         }
     }
 
-    private var activity: ActivityDetail { ActivityDetail(rawValue: activityDetail) ?? .full }
 
     private var chats: [ChatSummary] {
-        let all = session.state.chatSummaries(activity: activity)
+        let all = session.state.chatSummaries()
         guard !query.isEmpty else {
             return all.filter { if case .bot = $0.chat { return true } else { return false } }
         }
@@ -908,11 +918,7 @@ struct ChatListView: View {
     }
 
     private func summaries(for bots: [Bot]) -> [ChatSummary] {
-        let ids = Set(bots.map(\.id))
-        return session.state.chatSummaries(activity: activity).filter { summary in
-            if case let .bot(bot) = summary.chat { return ids.contains(bot.id) }
-            return false
-        }
+        session.state.chatSummaries(for: bots)
     }
 
     private var waitingChats: Set<String> {
@@ -931,54 +937,46 @@ struct ChatListView: View {
             .textCase(.uppercase)
             .font(CompanionType.detail.weight(.semibold))
             .tracking(0.4)
-            .foregroundStyle(Color.secondary)
-            .padding(.horizontal, CompanionSpacing.section)
+            .foregroundStyle(Color.primary.opacity(0.68))
+            .padding(.horizontal, CompanionLayout.listInset)
     }
 }
 
 struct GroupTile: View {
-    let room: Room?
+    let room: Room
     @EnvironmentObject private var session: Session
 
     var body: some View {
         VStack(spacing: 7) {
             ZStack {
-                if let room {
-                    Circle().fill(Color.secondary.opacity(0.14))
-                    let bots = memberBots(room)
-                    if let first = bots.first {
-                        BotAvatarView(bot: first, size: 34, state: .happy, animated: false)
-                            .offset(x: -9, y: -6)
-                    }
-                    if bots.count > 1 {
-                        BotAvatarView(bot: bots[1], size: 30, state: .happy, animated: false)
-                            .padding(2)
-                            .background(Circle().fill(Color(uiColor: .systemBackground)))
-                            .offset(x: 11, y: 9)
-                    }
-                    if room.unread {
-                        Circle()
-                            .fill(MausPalette.color("blue"))
-                            .frame(width: 10, height: 10)
-                            .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            .padding(3)
-                    }
-                } else {
-                    Circle()
-                        .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                        .foregroundStyle(Color.secondary.opacity(0.6))
-                    Image(systemName: "plus")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Color.secondary)
+                Circle().fill(Color.secondary.opacity(0.14))
+                let bots = memberBots(room)
+                if let first = bots.first {
+                    BotAvatarView(bot: first, size: 34, state: .happy, animated: false)
+                        .offset(x: -9, y: -6)
+                }
+                if bots.count > 1 {
+                    BotAvatarView(bot: bots[1], size: 30, state: .happy, animated: false)
+                        .padding(2)
+                        .background(Circle().fill(Color(uiColor: .systemBackground)))
+                        .offset(x: 11, y: 9)
+                }
+                let notice = session.state.notices(tasks: room.tasks, threadID: room.threadId,
+                                                  unread: room.unread, roomCursor: room.lastReadMessageId)
+                if notice.count != nil {
+                    UnreadMessageCount(notice: notice)
+                        .padding(3)
+                        .background(.background, in: Capsule())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(3)
                 }
             }
             .frame(width: 64, height: 64)
 
-            (room.map { Text(verbatim: $0.name) } ?? Text("New group"))
-                .font(CompanionType.detail.weight(.medium))
-                .foregroundStyle(room == nil ? Color.secondary : Color.primary)
-                .lineLimit(1)
+            Text(verbatim: room.name)
+                .font(CompanionType.detail.weight(room.unread ? .bold : .regular))
+                .foregroundStyle(Color.primary.opacity(room.unread ? 1 : 0.72))
+                .lineLimit(2)
         }
         .frame(width: 76)
         .contentShape(Rectangle())
@@ -991,89 +989,52 @@ struct GroupTile: View {
 
 struct ChatRow: View {
     let chat: Chat
-    let preview: String
-    let at: Double
+    let line: MessageLine
+    let notice: MessageNotice
+    var expandedPreview = false
     var state: MausState = .idle
     var waiting = false
-    var last = false
+    var inlineControls = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            ZStack {
-                if chat.unread && !chat.busy {
-                    Circle()
-                        .fill(MausPalette.color(chat.color))
-                        .frame(width: 10, height: 10)
-                }
-            }
-            .frame(width: 22)
-            .frame(maxHeight: .infinity)
+            HStack(alignment: .top, spacing: CompanionLayout.rowGap) {
+                ChatAvatarView(chat: chat, size: 44, state: state, animated: state.showsActivity)
+                    .padding(.top, CompanionSpacing.small)
 
-            HStack(alignment: .top, spacing: CompanionSpacing.row) {
-                ChatAvatarView(chat: chat, size: 52, state: state, animated: state.showsActivity)
-                    .padding(.top, 12)
-
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(chat.name)
-                            .font(CompanionType.title)
-                            .foregroundStyle(Color.primary)
-                            .lineLimit(1)
-                            .layoutPriority(1)
-
-                        if !chat.subtitle.isEmpty {
-                            Text(chat.subtitle)
-                                .font(CompanionType.detail)
-                                .foregroundStyle(Color.secondary)
-                                .lineLimit(1)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        ConversationHeading(title: chat.name, line: line, aggregate: notice, subtitle: chat.subtitle, showsMetadata: !expandedPreview)
+                        if !inlineControls {
+                            Image(systemName: "chevron.forward")
+                                .font(CompanionType.detail.weight(.semibold))
+                                .foregroundStyle(Color.secondary.opacity(0.5))
                         }
-
-                        Spacer(minLength: 4)
-
-                        Text(RelativeStamp.list(at))
-                            .font(CompanionType.content)
-                            .foregroundStyle(Color.secondary)
-                            .fixedSize()
-                        Image(systemName: "chevron.right")
-                            .font(CompanionType.detail.weight(.semibold))
-                            .foregroundStyle(Color.secondary.opacity(0.5))
                     }
 
-                    HStack(alignment: .top, spacing: 8) {
-                        Text(preview.isEmpty ? " " : preview)
-                            .font(CompanionType.content)
-                            .foregroundStyle(Color.secondary)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 0)
-
-                        if chat.busy {
-                            ProgressView().controlSize(.mini).padding(.top, 3)
+                    if !expandedPreview {
+                        HStack(alignment: .top, spacing: 8) {
+                            ConversationExcerpt(line: line)
+                            if chat.busy { ProgressView().controlSize(.mini).padding(.top, 3) }
                         }
                     }
 
                     if waiting {
                         Label("Waiting on you", systemImage: "hand.raised.fill")
                             .font(CompanionType.detail.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.primary)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
-                            .background(Capsule().fill(MausPalette.color(chat.color)))
+                            .background(Capsule().fill(Color.secondary.opacity(0.13)))
                             .padding(.top, 4)
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, CompanionSpacing.small)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .bottom) {
-                    if !last { Divider() }
-                }
             }
-            .padding(.trailing, 16)
+            .padding(.leading, CompanionLayout.listInset)
+            .padding(.trailing, inlineControls ? 0 : CompanionLayout.listInset)
         }
-        .padding(.leading, 6)
         .contentShape(Rectangle())
     }
 }
@@ -1110,7 +1071,7 @@ struct StatusBanner: View {
 
 struct SearchHitRow: View {
     let hit: SearchHit
-    var knownMessage: Message? = nil
+    let snippet: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -1130,11 +1091,13 @@ struct SearchHitRow: View {
                         .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                 }
-                Text(verbatim: hit.displayedPublishedPageSnippet(knownMessage: knownMessage))
-                    .font(CompanionType.content)
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                if !snippet.isEmpty {
+                    Text(verbatim: snippet)
+                        .font(CompanionType.content)
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
             }
         }
         .padding(.vertical, 10)

@@ -431,6 +431,10 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         : !store.groupTaskByThread(room.id, threadId))) {
         return json(res, 404, { error: "no such channel task" });
       }
+      if (body?.throughId !== undefined && (typeof body.throughId !== "string" ||
+          body.throughId !== readCursor(threadId).lastReadMessageId)) {
+        return json(res, 409, { error: "The conversation has changed" });
+      }
       sawThread(threadId);
       deps.threadRead?.(auth, threadId);
       const personal = deps.personMarkRoom?.(auth, room, false, threadId);

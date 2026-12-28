@@ -52,7 +52,7 @@ struct UpdatesSheet: View {
     private func section(_ title: LocalizedStringKey, tint: Color?, kind: ChatUpdate.Kind) -> some View {
         let items = updates.filter { $0.kind == kind }
         if !items.isEmpty {
-            let color = kind == .needsYou ? MausPalette.color(items[0].chat.color) : Color.secondary
+            let color = Color.primary.opacity(0.68)
             Text(title)
                 .textCase(.uppercase)
                 .font(CompanionType.detail.weight(.bold))
@@ -81,18 +81,18 @@ private struct UpdateRow: View {
                 ChatAvatarView(chat: update.chat, size: 40, state: MausState.forChat(update.chat, in: session.state))
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(update.chat.name)
-                        .font(CompanionType.content.weight(.semibold))
-                        .foregroundStyle(Color.primary)
+                    let line = session.state.messageLine(for: update.chat)
+                    ConversationHeading(title: update.chat.name, line: line)
                     Text(update.chat.threadTitle)
                         .font(CompanionType.detail.weight(.medium))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
-                    Text(update.line.isEmpty ? " " : update.line)
-                        .font(CompanionType.content)
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(update.kind == .needsYou ? 3 : 1)
-                        .multilineTextAlignment(.leading)
+                    if update.kind == .needsYou {
+                        Text(verbatim: update.line).font(CompanionType.content)
+                            .foregroundStyle(Color.primary).lineLimit(3).multilineTextAlignment(.leading)
+                    } else {
+                        ConversationExcerpt(line: line)
+                    }
 
                     if update.kind == .needsYou, let card = update.card, card.isPending {
                         if card.transferSource != nil || card.questionRequest != nil || (!card.isPermission && !session.allowsAI) {
@@ -144,7 +144,6 @@ private struct UpdateRow: View {
                     ProgressView().controlSize(.small).padding(.top, 10)
                 case .toReview:
                     HStack(spacing: 6) {
-                        Circle().fill(MausPalette.color(update.chat.color)).frame(width: 10, height: 10)
                         Image(systemName: "chevron.right")
                             .font(CompanionType.detail.weight(.semibold))
                             .foregroundStyle(Color.secondary.opacity(0.5))

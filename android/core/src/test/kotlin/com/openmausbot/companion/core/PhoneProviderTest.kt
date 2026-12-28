@@ -203,6 +203,167 @@ class PhoneProviderTest {
     }
 
     @Test
+    fun allProvidersPreferTheirBundledOrderWithoutDatesAndRespectASelection() = kotlinx.coroutines.runBlocking<Unit> {
+        val bundled = Json.decodeFromString<Map<String, List<String>>>(File("../../shared/direct-models.json").readText())
+        for (api in PhoneProvider.entries) {
+            val catalog = bundled.getValue(api.catalog).filter(api::supportsChat)
+            val newest = catalog.first()
+            val second = catalog[1]
+            val listing = api.collectListing(fake, catalog) {
+                """{"data":[{"id":"unknown-model"},{"id":"$second"},{"id":"$newest","created_at":"invalid"}]}"""
+            }
+            assertEquals(newest, listing.recommended)
+            assertEquals(newest, listing.selection(second, explicit = false, saved = false))
+            assertEquals(second, listing.selection(second, explicit = true, saved = false))
+            assertEquals("not-listed", listing.selection("not-listed", explicit = false, saved = true))
+            assertEquals("", listing.selection("", explicit = true, saved = false))
+            val unavailable = api.collectListing(fake, catalog) {
+                """{"data":[{"id":"unknown-model"},{"id":"$second"},{"id":"$newest","active":false}]}"""
+            }
+            assertEquals(second, unavailable.recommended)
+        }
+    }
+
+    @Test
+    fun recommendationComparesSecondsMillisAndIsoOverEveryPageAfterFiltering() = kotlinx.coroutines.runBlocking<Unit> {
+        val calls = mutableListOf<String?>()
+        val listing = PhoneProvider.OPENAI.collectListing(fake, listOf("older", "oldest")) { request ->
+            assertEquals("GET", request.method)
+            calls.add(request.url.queryParameter("after"))
+            if (calls.size == 1) """{"data":[
+                {"id":"older","created":1735689600000},{"id":"oldest","created":1704067200},
+                {"id":"ignored-pro","created":1893456000}],"has_more":true,"last_id":"ignored-pro"}"""
+            else """{"data":[
+                {"id":"retired","created":1988150400,"status":"retired"},
+                {"id":"dall-e-3","created":1988150401},
+                {"id":"image-only","created":1988150400,"output_modalities":["image"]},
+                {"id":"wrong-route","created":1988150400,"supported_endpoints":["/v1/responses"]},
+                {"id":"chat-main","created":null,"created_at":"2026-01-01T08:00:00.130+08:00"},
+                {"id":"slightly-earlier","created":"1767225600129"}]}"""
+        }
+        assertEquals(listOf(null, "ignored-pro"), calls)
+        assertEquals(listOf("chat-main", "older", "oldest", "slightly-earlier"), listing.ids)
+        assertEquals("chat-main", listing.recommended)
+        val newer = PhoneProvider.CLAUDE.collectListing(fake, emptyList()) {
+            """{"data":[{"id":"first","created_at":"2026-01-01T00:00:00Z"},{"id":"new","created":1767225601}]}"""
+        }
+        assertEquals("new", newer.recommended)
+    }
+
+    @Test
+    fun aliasesAndTiesUseAvailableBundledModelsAndNeverPickAmbiguousAliases() = kotlinx.coroutines.runBlocking<Unit> {
+        val service = PhoneProvider.MISTRAL
+        val data = """[{"id":"old","aliases":["conflict"],"created":100},
+            {"id":"canonical","aliases":["conflict","latest"],"created_at":200},
+            {"id":"other","created":200}]"""
+        val best = service.collectListing(fake, listOf("conflict", "latest")) { data }
+        assertFalse("conflict" in best.ids)
+        assertEquals("latest", best.recommended)
+        assertEquals("canonical", service.collectListing(fake, emptyList()) { data }.recommended)
+        val empty = service.collectListing(fake, listOf("old")) { "[]" }
+        assertNull(empty.recommended)
+        assertEquals("old", empty.selection("old", explicit = false, saved = false))
+    }
+
+    @Test
+    fun rejectedCanonicalIdsAndTheirAliasesStayExcludedAcrossPages() = kotlinx.coroutines.runBlocking<Unit> {
+        val api = PhoneProvider.MISTRAL
+        val listing = api.collectListing(fake, listOf("revoked", "old-alias", "latest")) { request ->
+            if (request.url.queryParameter("after") == null)
+                """{"data":[{"id":"ok","created":8},{"id":"revoked","created":20,"aliases":["old-alias"]},
+                    {"id":"blocked","status":"Forbidden"},{"id":"denied","status":" unauthorized "},
+                    {"id":"disabled-one","created":100,"aliases":["blocked-alias"]},
+                    {"id":"disabled-two","status":" Not_Authorized ","aliases":["denied-alias"]},
+                    {"id":"revived","status":"retired"}],"has_more":true,"last_id":"revived"}"""
+            else """{"data":[{"id":"ok","created":8,"aliases":["latest"]},{"id":"revoked","status":"retired"},
+                    {"id":"disabled-one","status":" ACCESS_DENIED "},
+                    {"id":"disabled-two","created":101,"aliases":["unavailable-alias"]},
+                    {"id":"revived","created":99,"aliases":["new-alias"]}]}"""
+        }
+        assertEquals(listOf("latest", "ok"), listing.ids)
+        assertEquals("latest", listing.recommended)
+    }
+
+    @Test
+    fun saveVerifiesAnUnrefreshedKeyOnceAndPreservesExplicitOrSavedModels() = kotlinx.coroutines.runBlocking<Unit> {
+        val api = PhoneProvider.OPENAI
+        val cache = PhoneModelVerification()
+        var calls = 0
+        var now = 100L
+        suspend fun discover(force: Boolean = false) = cache.resolve(api, force, { now }, { true }) {
+            api.collectListing(fake, listOf("bundled")) { request ->
+                calls++
+                assertEquals("GET", request.method)
+                assertEquals("api.openai.com", request.url.host)
+                """{"data":[{"id":"bundled","created":1},{"id":"newest","created":2},{"id":"custom"}]}"""
+            }
+        }
+        val first = assertNotNull(discover())
+        assertEquals("newest", first.modelForSave("bundled", automatic = true))
+        assertEquals("bundled", first.modelForSave("bundled", automatic = false))
+        assertEquals("custom", first.modelForSave("custom", automatic = false))
+        assertNull(first.modelForSave("unlisted-custom", automatic = false))
+        assertEquals(first, discover())
+        assertEquals(1, calls)
+        assertEquals(first, discover(force = true))
+        assertEquals(first, discover())
+        assertEquals(2, calls)
+        now += 900_000L
+        assertEquals(first, discover())
+        assertEquals(3, calls)
+        cache.invalidate()
+        assertEquals(first, discover())
+        assertEquals(4, calls)
+        cache.invalidate()
+        val replacement = assertNotNull(cache.resolve(api, false, { now }, { true }) {
+            api.collectListing("new-fixture-key", listOf("bundled")) { request ->
+                assertEquals("Bearer new-fixture-key", request.header("Authorization"))
+                """{"data":[{"id":"newest","created":2}]}"""
+            }
+        })
+        assertNull(replacement.modelForSave("custom", automatic = false))
+        assertNull(replacement.modelForSave("bundled", automatic = false))
+        assertEquals("newest", replacement.modelForSave("newest", automatic = false))
+        val other = cache.resolve(PhoneProvider.CLAUDE, false, { now }, { true }) {
+            PhoneProvider.Listing(listOf("sonnet"), "sonnet")
+        }
+        assertEquals("sonnet", other?.recommended)
+    }
+
+    @Test
+    fun modelOnlyChangeUsesFreshPermissionsAndFailsClosedAfterARefreshError() = kotlinx.coroutines.runBlocking<Unit> {
+        val api = PhoneProvider.DEEPSEEK
+        val cache = PhoneModelVerification()
+        var now = 50L
+        suspend fun checkModel(load: suspend () -> PhoneProvider.Listing) =
+            cache.resolve(api, false, { now }, { true }, load)?.modelForSave("custom", automatic = false)
+        val before = PhoneProvider.Listing(listOf("saved", "custom"), "saved")
+        assertEquals("custom", checkModel { before })
+        assertEquals("custom", checkModel { error("Do not repeat a fresh lookup") })
+        now += 900_000L
+        assertFailsWith<java.io.IOException> { checkModel { throw java.io.IOException() } }
+        assertNull(checkModel { PhoneProvider.Listing(listOf("saved"), "saved") })
+    }
+
+    @Test
+    fun cancelledChangedOrRejectedKeyCannotProvideAStaleSaveResult() = kotlinx.coroutines.runBlocking<Unit> {
+        val api = PhoneProvider.CLAUDE
+        val cache = PhoneModelVerification()
+        val listing = PhoneProvider.Listing(listOf("chat"), "chat")
+        var active = true
+        suspend fun resolve(load: suspend () -> PhoneProvider.Listing) =
+            cache.resolve(api, false, { 1L }, { active }, load)
+        assertNull(resolve { cache.invalidate(); listing })
+        assertNull(resolve { active = false; listing })
+        assertNull(resolve { error("A closed session must not make a request") })
+        active = true
+        assertNull(resolve { PhoneProvider.Listing(emptyList(), null) }?.modelForSave("old", true))
+        assertFailsWith<PhoneProvider.Rejected> { resolve { throw PhoneProvider.Rejected() } }
+        assertFailsWith<java.io.IOException> { resolve { throw java.io.IOException() } }
+        assertEquals(listing, resolve { listing })
+    }
+
+    @Test
     fun joinsPagesWithoutAnArbitraryModelLimitAndRejectsCyclicCursors() = kotlinx.coroutines.runBlocking<Unit> {
         val source = PhoneProvider.OPENAI
         val pages = mutableListOf<String?>()

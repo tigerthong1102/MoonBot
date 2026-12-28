@@ -373,6 +373,9 @@ class ConnectedAppsForegroundWiringTest {
             }
         }
         compose.waitForIdle()
+        compose.onNodeWithText("Connect AI").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_connect_a_computer)).assertDoesNotExist()
+        compose.onNodeWithText("OpenRouter").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.mobile_connect_computer_only)).assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertIsDisplayed()
         compose.onAllNodesWithText("Composio · app.startupbot.ai")[0].assertIsDisplayed()
@@ -382,6 +385,7 @@ class ConnectedAppsForegroundWiringTest {
         compose.onNode(hasSetTextAction()).performTextInput("Zalo")
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
         compose.onNodeWithText("Composio · app.startupbot.ai").assertDoesNotExist()
+        compose.onNodeWithText("Connect AI").assertDoesNotExist()
         compose.onNodeWithTag("shop-open-zalo").assertIsDisplayed().performClick()
         val guide = compose.onNodeWithTag("zalo-token-guide")
         val firstStep = compose.onNodeWithText("Zalo Bot Manager", substring = true)

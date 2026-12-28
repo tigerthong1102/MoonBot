@@ -57,9 +57,21 @@ private val appVersionCode = run {
     parts[0] * 10_000 + parts[1] * 100 + parts[2]
 }
 
+val mobileAiAssets = layout.buildDirectory.dir("generated/assets/mobile-ai")
+val stageMobileAi by tasks.registering(Sync::class) {
+    from(layout.projectDirectory.file("../../shared/mobile-ai-providers.json"))
+    from(layout.projectDirectory.dir("../../shared/mobile-provider-logos")) {
+        include("*.png")
+        into("mobile-provider-logos")
+    }
+    into(mobileAiAssets)
+}
+tasks.named("preBuild") { dependsOn(stageMobileAi) }
+
 android {
     sourceSets.getByName("main").assets.directories.add("../../public/animals")
     sourceSets.getByName("main").assets.directories.add("../../shared/animal-library")
+    sourceSets.getByName("main").assets.directories.add(mobileAiAssets.get().asFile.absolutePath)
     namespace = "com.openmausbot.companion"
     compileSdk = 37
 

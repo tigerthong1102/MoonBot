@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">با ادامه، شرایط StartupBot را می‌پذیرید.</string>
     <string name="startupbot_sign_in_with_ai">اجازه به هوش مصنوعی و ورود</string>
     <string name="startupbot_sign_in_without_ai">ورود بدون هوش مصنوعی</string>
-    <string name="startupbot_chat_disclosure">برای پاسخ، StartupBot پیام‌ها و سابقهٔ اخیر گفت‌وگوی شما را به ارائه‌دهندگان هوش مصنوعی شخص ثالث می‌فرستد. استفاده از هوش مصنوعی ممکن است اعتبار مصرف کند. این انتخاب در حریم خصوصی قابل تغییر است.</string>
+    <string name="startupbot_chat_disclosure">هوش مصنوعی شما (مثل ChatGPT، Claude یا Grok) پیام‌ها و گاهی اطلاعات زمینه‌ای ذخیره‌شده را دریافت می‌کند. StartupBot گفت‌وگوها را برای همگام‌سازی ذخیره می‌کند. ممکن است اعتبار مصرف شود. اشتراک‌گذاری تا خروج از حساب یا خاموش کردن آن در «حریم خصوصی» ادامه دارد.</string>
     <string name="startupbot_sharing">اجازهٔ اشتراک‌گذاری داده‌ها با ارائه‌دهندگان هوش مصنوعی و ابزارها</string>
     <string name="startupbot_allow_and_send">اجازه و ارسال</string>
+    <string name="startupbot_chat_recipient">%1$s پیام‌ها و گاهی اطلاعات زمینه‌ای ذخیره‌شده را دریافت می‌کند. StartupBot گفت‌وگوها را برای همگام‌سازی ذخیره می‌کند. ممکن است اعتبار مصرف شود. اشتراک‌گذاری تا خروج از حساب یا خاموش کردن آن در «حریم خصوصی» ادامه دارد.</string>
+    <string name="startupbot_message_dot">نقطهٔ پیام‌های خوانده‌نشده</string>
+    <string name="startupbot_message_sound">صدای پیام جدید</string>
+    <string name="startupbot_paired_disclosure">آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟</string>
+    <string name="startupbot_paired_examples">آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟ (برای نمونه ChatGPT، Claude یا Grok)</string>
 </resources>

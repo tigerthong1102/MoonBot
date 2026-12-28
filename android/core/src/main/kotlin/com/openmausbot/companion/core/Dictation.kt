@@ -16,6 +16,12 @@ data class VolatileDraft(
 object Dictation {
     private const val MAXIMUM_PREFERRED_LANGUAGES = 3
 
+    /** App locale overrides can reorder LocaleList.getDefault(). Keep the phone's primary choice first. */
+    fun phoneLanguageTags(phone: List<String>, app: String): List<String> =
+        (phone.take(1) + app + phone.drop(1)).map(::localeFromTag)
+            .filter { it.language.isNotBlank() && it.language != "und" }
+            .distinctBy(::canonicalIdentifier).take(MAXIMUM_PREFERRED_LANGUAGES).map { it.toLanguageTag() }
+
     fun draft(base: String, transcript: String): String {
         val typed = base.trim()
         val spoken = transcript.trim()

@@ -19,15 +19,16 @@ export function deviceCalendar() {
 
 const formats = new Map();
 let calendar;
-export function roomTime(date, language, localCalendar = deviceCalendar()) {
+export function roomTime(date, language, localCalendar = deviceCalendar(), includeClock = false) {
   if (calendar !== localCalendar) {
     formats.clear();
     calendar = localCalendar;
   }
   const today = sameDate(date, new Date());
-  const key = language + (today ? "-time" : "-date");
+  const key = language + (today ? "-time" : includeClock ? "-datetime" : "-date");
   if (!formats.has(key)) {
-    const options = today ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" };
+    const options = today ? {} : { month: "short", day: "numeric" };
+    if (today || includeClock) Object.assign(options, { hour: "2-digit", minute: "2-digit" });
     formats.set(key, new Intl.DateTimeFormat(language, options));
   }
   return formats.get(key).format(date);

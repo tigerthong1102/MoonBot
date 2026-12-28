@@ -48,6 +48,23 @@ final class ModelSearchTests: XCTestCase {
         XCTAssertNotNil(verified.displayTokenRates(verified.models.options.first))
     }
 
+    func testDesktopCatalogAndDirectAPIChoicesRemainSeparate() throws {
+        let catalog = AIProviderCatalog.current
+        XCTAssertEqual(catalog.registrationKeys.compactMap(\.api),
+                       [.openAI, .claude, .gemini, .openRouter, .grok, .deepSeek])
+        for item in catalog.registrationKeys {
+            let logo = try XCTUnwrap(item.logo)
+            XCTAssertNotNil(Bundle.main.url(forResource: logo, withExtension: nil, subdirectory: "mobile-provider-logos"))
+        }
+        XCTAssertEqual(catalog.shortcuts.map(\.name), ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"])
+        XCTAssertEqual(Set(catalog.providers.map(\.id)).count, catalog.providers.count)
+        XCTAssertEqual(Set(catalog.keys.compactMap(\.api)), Set(DirectProvider.allCases))
+        XCTAssertEqual(catalog.keys.count, DirectProvider.allCases.count)
+        XCTAssertNil(try XCTUnwrap(catalog.providers.first { $0.id == "chatgpt" }).api)
+        XCTAssertEqual(catalog.providers.first { $0.id == "openai" }?.api, .openAI)
+        XCTAssertEqual(catalog.keys.first { $0.matches("Z.ai") }?.api, .glm)
+    }
+
     func testFullProviderCatalogSearch() {
         let models = (1...512).map { ModelChoice(id: "provider/route-\($0)", label: "Model \($0)") }
         XCTAssertEqual(models.filter { $0.matches(" ") }.count, 512)

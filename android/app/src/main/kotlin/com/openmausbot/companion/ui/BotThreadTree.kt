@@ -65,6 +65,7 @@ internal fun BotThreadTree(
     onManage: () -> Unit,
     onOpen: (Chat) -> Unit,
     queuedThreadIds: Set<String> = emptySet(),
+    inlineControls: Boolean = false,
 ) {
     val searching = query.isNotBlank()
     val isExpanded = searching || expanded
@@ -76,20 +77,21 @@ internal fun BotThreadTree(
         untitled = stringResource(R.string.ui_thread_untitled),
     )
     val count = bot.threadGroups(queuedThreadIds = queuedThreadIds).sumOf { it.tasks.size }
-
+    val description = stringResource(R.string.ui_s_threads, bot.name)
+    val disclosure = stringResource(if (isExpanded) R.string.ui_expanded else R.string.ui_collapsed)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 88.dp, end = 18.dp, bottom = if (isExpanded) 12.dp else 0.dp),
+            .padding(start = CompanionSpacing.section, end = 16.dp, bottom = if (isExpanded) 6.dp else 0.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!inlineControls) Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("threads-toggle.${bot.id}")
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "${bot.name}'s threads"
-                        stateDescription = "${if (isExpanded) "Expanded" else "Collapsed"}, $count threads"
+                        contentDescription = description
+                        stateDescription = "$disclosure · $count"
                     }
                     .clickable(enabled = !searching, role = Role.Button, onClick = onToggle)
                     .heightIn(min = 48.dp),
@@ -100,23 +102,7 @@ internal fun BotThreadTree(
                 Text(stringResource(R.string.ui_threads), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = secondaryTint)
                 Text(count.toString(), fontSize = 13.sp, color = secondaryTint)
             }
-            if (isExpanded) {
-                TouchTarget(
-                    onClick = onCreate,
-                    enabled = !creating,
-                    size = 48.dp,
-                    contentDescription = stringResource(R.string.ui_new_thread_with, bot.name),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, tint = secondaryTint)
-                }
-                TouchTarget(
-                    onClick = onManage,
-                    size = 48.dp,
-                    contentDescription = stringResource(R.string.ui_manage_s_threads, bot.name),
-                ) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = null, tint = secondaryTint)
-                }
-            }
+            if (isExpanded) ThreadActions(bot, creating, onCreate, onManage)
         }
         if (isExpanded) {
             groups.forEach { group ->
@@ -126,13 +112,14 @@ internal fun BotThreadTree(
                 } else {
                     val key = "${bot.id}:${folder.id}"
                     val folderExpanded = searching || key !in collapsedFolders
+                    val folderState = stringResource(if (folderExpanded) R.string.ui_expanded else R.string.ui_collapsed)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("thread-folder.$key")
                             .semantics(mergeDescendants = true) {
-                                contentDescription = "${folder.name} folder"
-                                stateDescription = if (folderExpanded) "Expanded" else "Collapsed"
+                                contentDescription = folder.name
+                                stateDescription = folderState
                             }
                             .clickable(enabled = !searching, role = Role.Button) { onToggleFolder(key) }
                             .heightIn(min = 48.dp),
@@ -178,7 +165,7 @@ private fun ThreadLinks(
                     .testTag("thread.${task.threadId}")
                     .clickable(role = Role.Button) { onOpen(Chat.BotChat(projected)) }
                     .heightIn(min = 48.dp)
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 3.dp),
             )
         }
     }
@@ -192,4 +179,23 @@ private fun DisclosureIcon(expanded: Boolean) {
         tint = secondaryTint,
         modifier = Modifier.size(16.dp),
     )
+}
+
+@Composable
+internal fun ThreadActions(bot: Bot, creating: Boolean, onCreate: () -> Unit, onManage: () -> Unit) {
+    TouchTarget(
+        onClick = onCreate,
+        enabled = !creating,
+        size = 48.dp,
+        contentDescription = stringResource(R.string.ui_new_thread_with, bot.name),
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = null, tint = secondaryTint)
+    }
+    TouchTarget(
+        onClick = onManage,
+        size = 48.dp,
+        contentDescription = stringResource(R.string.ui_manage_s_threads, bot.name),
+    ) {
+        Icon(Icons.Filled.MoreVert, contentDescription = null, tint = secondaryTint)
+    }
 }

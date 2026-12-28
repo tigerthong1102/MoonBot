@@ -9,6 +9,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
@@ -64,11 +67,28 @@ import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.storage.ThreadShortcuts
 import com.openmausbot.companion.core.Fleet
+import com.openmausbot.companion.core.AskQuestion
+import com.openmausbot.companion.core.AskQuestionOption
+import com.openmausbot.companion.core.QuestionRequestCardData
+import com.openmausbot.companion.core.OptionCard
+import com.openmausbot.companion.core.QuestionSelections
+import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.ActivityDetail
+import com.openmausbot.companion.core.transcriptRows
+import com.openmausbot.companion.core.ModelSelection
+import com.openmausbot.companion.core.PendingMessageAttachment
+import com.openmausbot.companion.core.hasReadBoundary
+import com.openmausbot.companion.core.threadDigests
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.QueuedSend
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.StreamFrame
 import com.openmausbot.companion.core.target
+import com.openmausbot.companion.dictation.DictationAudioFocus
+import com.openmausbot.companion.dictation.EngineOpener
+import com.openmausbot.companion.dictation.RecognitionRequest
+import com.openmausbot.companion.dictation.SpeechDictation
+import com.openmausbot.companion.dictation.SpeechEngine
 import java.util.Calendar
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -179,6 +199,7 @@ class AndroidThreadNavigationTest {
                            "pins":[{"key":"bot:${fixture.id}","label":"Review fixture"}]}""",
                     )
                     request.path == "/api/account-usage" -> answerAction(request)
+                    request.path?.startsWith("/api/account-history") == true -> answerAction(request)
                     request.path == "/api/reminders" -> json(reminderListing)
                     request.path == "/api/instances" -> json(instanceCatalog)
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
@@ -931,6 +952,43 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun webChatsRouteOpensOnlyFromQuickSwitchAndPreservesDetailLink() {
+        val id = "48c6698d-83eb-4ae4-9cd6-74bd014a16c0"
+        answerAction = { request ->
+            when (request.path) {
+                "/api/account-history" -> json("""{"threads":[{"id":"$id","title":"Stored web chat","updated":1000}]}""")
+                "/api/account-history?thread=$id" -> json("""{"messages":[{"id":"reply","at":1000,"role":"bot","text":"Local fixture reply"}]}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        mount(mobile = true, startStream = true) { RosterShortcuts {} }
+        compose.onNodeWithText("Web chats").assertDoesNotExist()
+        compose.onNodeWithTag("roster-shortcuts").performClick()
+        compose.onNodeWithText("Web chats").assertIsDisplayed()
+        assertTrue(requests.none { it.path?.startsWith("/api/account-history") == true })
+        compose.onNodeWithText("Web chats").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Stored web chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Stored web chat").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Local fixture reply").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_continue) + " ↗").assertIsDisplayed()
+        assertTrue(requests.none { it.method != "GET" })
+    }
+
+    @Test
+    fun webChatsAreHiddenForPairedComputers() {
+        mount { RosterShortcuts {} }
+        compose.onNodeWithTag("roster-shortcuts").performClick()
+        compose.onNodeWithText("Web chats").assertDoesNotExist()
+    }
+
+    @Test
+    fun webChatsAreHiddenForPlanOnlyAccounts() {
+        mount(mobile = true, startStream = true, planOnly = true) { RosterShortcuts {} }
+        compose.onNodeWithTag("roster-shortcuts").performClick()
+        compose.onNodeWithText("Web chats").assertDoesNotExist()
+    }
+
+    @Test
     fun offlineMessagesAndSchedulesHaveIndependentCloseButtons() {
         mount(mobile = true) {
             androidx.compose.foundation.layout.Column {
@@ -938,7 +996,7 @@ class AndroidThreadNavigationTest {
                 ManagedAiScheduleButton(scene.session, "thread-fixture")
             }
         }
-        for (label in listOf("Messages · app.startupbot.ai", "Scheduled AI")) {
+        for (label in listOf("Web chats", "Scheduled AI")) {
             compose.onNodeWithText(label).performClick()
             val close = compose.onNodeWithContentDescription("Close")
             close.assertIsDisplayed().performClick()
@@ -1452,36 +1510,942 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun messageAlertPreferencesAreIndependentAndOffMeansSilentRegistration() {
+        val prefs = com.openmausbot.companion.storage.ChatPreferences(compose.activity)
+        var sync = 0
+        compose.setContent { androidx.compose.foundation.layout.Column { MessageAlertSettings(prefs) { sync++ } } }
+        val sound = compose.onNodeWithText("New message sound")
+        val dot = compose.onNodeWithText("Unread message dot")
+        fun registration() = com.openmausbot.companion.InboxDelivery.soundHeader(compose.activity)
+        assertEquals("0", registration())
+        dot.assertIsOn().performClick()
+        sound.assertIsOff().performClick()
+        val restored = com.openmausbot.companion.storage.ChatPreferences(compose.activity)
+        assertFalse(restored.messageDot.value)
+        assertTrue(restored.messageSound.value)
+        assertEquals("1", registration())
+        sound.assertIsOn().performClick()
+        assertEquals("0", registration())
+        assertEquals(2, sync)
+        dot.assertIsOff()
+    }
+
+    @Test
+    fun messageAlertQuickSwitchShowsCountWithoutDuplicatingTheHomeDot() {
+        val recent = fixture.copy(unread = true, tasks = fixture.tasks!!.map {
+            if (it.threadId == "first") it.copy(unread = true, unreadCount = 5) else it
+        })
+        mount(bot = recent) {
+            val state by scene.session.state.collectAsState()
+            CompositionLocalProvider(LocalThreadRows provides state.threadDigests()) { RosterShortcuts {} }
+        }
+        compose.runOnIdle {
+            val current = checkNotNull(scene.session.connection.value)
+            scene.environment.chatPreferences.shortcuts(current).visited(Chat.BotChat(recent))
+        }
+        compose.onNodeWithTag("roster-shortcuts").performClick()
+        compose.onNodeWithTag("home.recent.unread", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("5").assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h844dp")
-    fun `account privacy is user opened and enabling sharing never sends the draft`() {
-        val destination = Destination.Chat(ChatTarget.Bot(fixture.id, "first"))
-        mount(mobile = true) {
+    fun messageAlertHomeRecentShowsOnlyIncomingCountAndOpensTheExactThread() {
+        val first = BotTask("first", "First thread", 1.0, unread = false, busy = true)
+        val next = BotTask("second", "Newest thread", 10.0, unread = true, unreadCount = 5)
+        val tasks = listOf(first, next, next.copy(threadId = "shop", title = "Private shop", shopReadOnly = true),
+            next.copy(threadId = "old", title = "Archived", archivedAt = 1.0),
+            next.copy(threadId = "frozen", title = "Snoozed", snoozedUntil = 0.0))
+        val chief = fixture.copy(chiefOfStaff = true, unread = true, tasks = tasks)
+        var opened: Chat? = null
+        mount(bot = chief, mobile = true, startStream = true) {
+            HomeRecentChats(chief, onOpen = { opened = it }) {}
+        }
+        compose.onNodeWithText("Recent chats").assertIsDisplayed()
+        compose.onNodeWithText("Private shop").assertDoesNotExist()
+        compose.onNodeWithText("Archived").assertDoesNotExist()
+        compose.onNodeWithText("Snoozed").assertDoesNotExist()
+        compose.onNodeWithTag("home.recent.unread", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("5").assertIsDisplayed()
+        val newest = compose.onNodeWithTag("home-thread.second")
+        val older = compose.onNodeWithTag("home-thread.first")
+        assertTrue(newest.getUnclippedBoundsInRoot().top < older.getUnclippedBoundsInRoot().top)
+        compose.runOnIdle { scene.environment.chatPreferences.setMessageDot(false) }
+        compose.onNodeWithTag("home.recent.unread", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("5").assertIsDisplayed()
+        newest.performClick()
+        assertEquals(ChatTarget.Bot(fixture.id, "second"), opened?.target)
+        assertTrue(requests.none { it.path?.startsWith("/api/threads/") == true || it.method != "GET" })
+    }
+
+    @Test @Config(qualifiers = "vi-w390dp-h844dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun messageAlertReturningHomeKeepsTheLinkedDesktopWithRecentChatsAndSavedModel() {
+        val chief = fixture.copy(name = "Ken", chiefOfStaff = true, tasks = listOf(
+            BotTask("first", "Kế hoạch tuần", 1.0, unread = false),
+            BotTask("second", "Báo cáo", 2.0, unread = true, unreadCount = 5)))
+        var opened = 0
+        val ready = androidx.compose.runtime.mutableStateOf(false)
+        mount(bot = chief, mobile = true, startStream = true) {
+            androidx.compose.material3.Surface {
+                val model = PhoneModelSummary(com.openmausbot.companion.core.PhoneProvider.OPENAI, "gpt-fixture")
+                HomeWelcome(chief, model, choices = null, onProvider = {}, onSearch = {}, onOpen = {},
+                    onOpenChat = {}, onSettings = {}, desktop = HomeDesktopAction("Studio", ready.value, false) { opened++ })
+            }
+        }
+        compose.onNodeWithText("gpt-fixture").assertIsDisplayed()
+        compose.onNodeWithTag("home-thread.second").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.phone_home_hint)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.provider_subscription_hint)).assertDoesNotExist()
+        val computer = compose.onNodeWithText(compose.activity.getString(R.string.ui_computer) + " · Studio")
+        computer.assertIsDisplayed().assertIsNotEnabled()
+        compose.runOnIdle { ready.value = true }
+        compose.mainClock.advanceTimeBy(61_000)
+        computer.assertIsDisplayed()
+        compose.runOnIdle { compose.activity.renderFixture("returning-home-vi") }
+        assertEquals(0, opened)
+        computer.performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun messageAlertSystemChannelsAreSeparateAndSilentModeCannotPlay() {
+        val context = compose.activity
+        com.openmausbot.companion.notifications.LocalNotificationPoster(context)
+        val manager = requireNotNull(context.getSystemService(android.app.NotificationManager::class.java))
+        val quiet = manager.getNotificationChannel("inbox_messages_silent")
+        assertNull(quiet.sound)
+        assertFalse(quiet.shouldVibrate())
+        assertEquals(android.app.NotificationManager.IMPORTANCE_DEFAULT,
+            manager.getNotificationChannel("inbox_messages_sound").importance)
+        val normal = android.media.AudioManager.RINGER_MODE_NORMAL
+        val all = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+        assertTrue(soundPermitted(normal, 1, all))
+        assertFalse(soundPermitted(android.media.AudioManager.RINGER_MODE_SILENT, 1, all))
+        assertFalse(soundPermitted(android.media.AudioManager.RINGER_MODE_VIBRATE, 1, all))
+        assertFalse(soundPermitted(normal, 0, all))
+        assertFalse(soundPermitted(normal, 5, android.app.NotificationManager.INTERRUPTION_FILTER_NONE))
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingStagesTheSelectedCommandBeforeFirstApprovalAndAfterRevocation() {
+        answerAction = { json("""{"ok":true,"threadId":"first"}""") }
+        mount {
+            ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+        }
+        val sharing = scene.session.mobileSharing
+        val commands = listOf("/diff" to R.string.ui_diff_prompt, "/steer" to R.string.ui_steer_prompt,
+            "/retry" to R.string.ui_retry_prompt)
+        commands.forEachIndexed { index, (name, resource) ->
+            if (index == 2) {
+                setPlanSharing(false)
+                compose.onNode(hasSetTextAction()).performTextInput("Other text")
+                compose.onNodeWithText("Not now").performClick()
+            }
+            val prompt = compose.activity.getString(resource)
+            compose.onNode(hasSetTextAction()).performTextReplacement("/")
+            compose.onNodeWithText("Allow and send").assertDoesNotExist()
+            val item = compose.onNodeWithText(name).performScrollTo()
+            if (index == 1) {
+                val select = item.fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+                compose.runOnIdle {
+                    assertTrue(sharing.set(checkNotNull(sharing.choice.value), false))
+                    select()
+                }
+            } else {
+                item.performClick()
+            }
+            compose.onNode(hasSetTextAction()).assertTextEquals(prompt)
+            assertFalse(checkNotNull(sharing.choice.value).allowed)
+            assertEquals(index, requests.count { it.method == "POST" })
+            compose.onNodeWithText("Allow and send").assertIsEnabled().performClick()
+            compose.waitUntil(5_000) {
+                compose.waitForIdle()
+                requests.count { it.method == "POST" } == index + 1 && scene.httpIdle &&
+                    scene.environment.chatDrafts.get("first")?.text.isNullOrEmpty()
+            }
+            val body = org.json.JSONObject(requests.last { it.method == "POST" }.body.readUtf8())
+            assertEquals(prompt, body.getString("text"))
+            assertEquals("first", body.getString("threadId"))
+        }
+        compose.onNodeWithContentDescription("Slash commands").performClick()
+        compose.onNodeWithText("/retry").performScrollTo().performClick()
+        compose.waitUntil(5_000) { requests.count { it.method == "POST" } == 4 && scene.httpIdle }
+        val retry = org.json.JSONObject(requests.last { it.method == "POST" }.body.readUtf8())
+        assertEquals(compose.activity.getString(R.string.ui_retry_prompt), retry.getString("text"))
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingSlashMenuPreservesOrdinaryDraftsAndAttachmentsWithOrWithoutPermission() {
+        var opened = 0
+        mount {
+            ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = { opened++ }, onOpenOverview = {})
+        }
+        val file = PendingMessageAttachment(data = byteArrayOf(1), name = "private.txt",
+            mime = "text/plain", kind = PendingMessageAttachment.Kind.FILE)
+        val files = scene.environment.chatDrafts.attachments("first").items
+        fun checkShortcuts() {
+            for (command in listOf("/diff", "/retry", "/steer")) compose.onNodeWithText(command).assertDoesNotExist()
+            compose.onNodeWithText("/threads").assertIsEnabled()
+            compose.onNodeWithText("/computer").performScrollTo().performClick()
+        }
+        for (allowed in listOf(false, true)) {
+            setPlanSharing(allowed)
+            val editor = compose.onNode(hasSetTextAction())
+            val menu = compose.onNodeWithContentDescription("Slash commands")
+            editor.performTextReplacement("Keep this draft")
+            menu.performClick()
+            checkShortcuts()
+            editor.assertTextEquals("Keep this draft")
+            editor.performTextReplacement("")
+            menu.performClick()
+            val stale = compose.onNodeWithText("/diff").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            compose.runOnIdle {
+                files.add(file)
+                stale()
+            }
+            checkShortcuts()
+            editor.assertTextEquals("")
+            editor.performTextReplacement("Keep both")
+            menu.performClick()
+            checkShortcuts()
+            editor.assertTextEquals("Keep both")
+            compose.runOnIdle {
+                assertEquals(file, files.single())
+                files.clear()
+            }
+            assertEquals(allowed, checkNotNull(scene.session.mobileSharing.choice.value).allowed)
+            assertTrue(requests.none { it.method == "POST" })
+        }
+        assertEquals(6, opened)
+    }
+
+    private fun mountCallChat(
+        listeners: MutableList<SpeechEngine.Listener>,
+        other: Connection? = null,
+    ): SpeechDictation {
+        val engine = object : SpeechEngine {
+            override val isOnDevice = true
+            override fun start(request: RecognitionRequest, listener: SpeechEngine.Listener) { listeners += listener }
+            override fun cancel() = Unit
+            override fun destroy() = Unit
+        }
+        val microphone = SpeechDictation(
+            engineFactory = { listOf(EngineOpener(true) { engine }) },
+            hasRecordAudio = { true },
+            requestRecordAudio = { it(true) },
+            focus = object : DictationAudioFocus {
+                override fun request(onInterrupted: () -> Unit) = true
+                override fun abandon() = Unit
+            },
+            preferredLanguages = { listOf("en-US") },
+            currentLocale = { java.util.Locale.US },
+            postMain = { it() },
+            postDelayed = { _, _ -> },
+        )
+        mount(dictation = microphone, additionalConnections = other?.let { mapOf(it to "second-fixture") }.orEmpty()) {
+            ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+        }
+        return microphone
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingKeepsQuestionSelectionUntilTheAnswerIsAccepted() {
+        val request = QuestionRequestCardData(questions = listOf(
+            AskQuestion("Which version?", options = listOf(AskQuestionOption("Draft A"), AskQuestionOption("Draft B")), custom = false),
+            AskQuestion("When?", options = listOf(AskQuestionOption("This week"), AskQuestionOption("Next week")), custom = false),
+        ))
+        val expected = mapOf(0 to setOf("Draft B"), 1 to setOf("Next week"))
+        val card = OptionCard("Version", "", emptyList(), requestId = "question-choice", questionRequest = request)
+        val message = Message("version", Message.Role.BOT, Message.Kind.OPTIONS, 1.0, card = card)
+        mount { QuestionCardView(Chat.BotChat(fixture), message, rememberHaptics()) }
+        val key = QuestionSelections.Key(scene.session.clientEpoch.value, "first", message.id, message.at)
+        fun saved() = scene.session.questionSelections.restore(key, card.requestId, request)
+        val send = compose.onNodeWithText(compose.activity.getString(R.string.ui_submit_answers))
+        compose.onNodeWithText("Draft B").performClick()
+        compose.onNodeWithText("Next week").performClick()
+        send.assertIsEnabled().performClick()
+        val sharing = compose.onNodeWithText(compose.activity.getString(R.string.startupbot_sharing))
+        sharing.assertIsDisplayed()
+        assertEquals(expected, saved())
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_done)).performClick()
+        assertTrue(requests.none { it.method == "POST" })
+        send.performClick()
+        sharing.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_done)).performClick()
+        assertTrue(requests.none { it.method == "POST" })
+        send.performClick()
+        compose.waitUntil(5_000) { requests.any { it.method == "POST" } && scene.httpIdle }
+        compose.waitForIdle()
+        assertEquals(expected, saved())
+        answerAction = { json("{}") }
+        send.assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { requests.count { it.method == "POST" } == 2 && saved().isEmpty() }
+        assertTrue(requests.filter { it.method == "POST" }.all {
+            val body = it.body.clone().readUtf8()
+            "Draft B" in body && "Next week" in body
+        })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingCallOpensPrivacyBeforeListeningAndStopsOnRevocation() {
+        val listeners = mutableListOf<SpeechEngine.Listener>()
+        val microphone = mountCallChat(listeners)
+        val call = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_call, fixture.name))
+        val end = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_end_call))
+        val toggle = compose.onNodeWithText(compose.activity.getString(R.string.startupbot_sharing))
+        val sharing = scene.session.mobileSharing
+        compose.onNode(hasSetTextAction()).performTextInput("Keep my draft")
+        call.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_paired_examples)).assertIsDisplayed()
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        toggle.assertIsOff()
+        compose.onNodeWithText("Done").performClick()
+        assertFalse(checkNotNull(sharing.choice.value).allowed)
+        call.performClick()
+        toggle.performClick().assertIsOn()
+        compose.onNodeWithText("Done").performClick()
+        end.assertDoesNotExist()
+        assertTrue(listeners.isEmpty())
+        call.performClick()
+        end.assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(microphone.isListening.value)
+            listeners.single().onPartial("Private call")
+            assertTrue(sharing.set(checkNotNull(sharing.choice.value), false))
+        }
+        end.assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(microphone.locksComposer())
+            listeners.single().onFinal("Late words")
+        }
+        compose.onNode(hasSetTextAction()).assertTextEquals("Keep my draft")
+        call.performClick()
+        toggle.assertIsOff()
+        assertEquals(1, listeners.size)
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingCallRejectsReplacedApprovalAndComputer() {
+        val listeners = mutableListOf<SpeechEngine.Listener>()
+        val other = Connection(id = "second-computer", name = "Other", host = "127.0.0.1", port = server.port)
+        val microphone = mountCallChat(listeners, other)
+        val call = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_call, fixture.name))
+        val end = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_end_call))
+        setPlanSharing(true)
+        call.performClick()
+        end.assertIsDisplayed()
+        compose.runOnIdle {
+            val sharing = scene.session.mobileSharing
+            assertTrue(sharing.set(checkNotNull(sharing.choice.value), false))
+            assertTrue(sharing.set(checkNotNull(sharing.choice.value), true))
+            listeners.single().onFinal("Old approval")
+        }
+        end.assertDoesNotExist()
+        call.performClick()
+        end.assertIsDisplayed()
+        compose.runOnIdle { scene.session.switchComputer(other.id) }
+        compose.waitUntil(5_000) { scene.session.connection.value?.id == other.id && !microphone.locksComposer() }
+        end.assertDoesNotExist()
+        compose.runOnIdle { listeners[1].onFinal("Previous computer") }
+        compose.waitForIdle()
+        assertEquals(2, listeners.size)
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingCallTranscriptNeverReplacesTheComposerDraft() {
+        val listeners = mutableListOf<SpeechEngine.Listener>()
+        val microphone = mountCallChat(listeners)
+        setPlanSharing(true)
+        val typed = "Keep this private draft"
+        compose.onNode(hasSetTextAction()).performTextInput(typed)
+        val composer = scene.environment.chatDrafts.composer("first")
+        val revision = composer.editRevision
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_call, fixture.name)).performClick()
+        compose.runOnIdle { listeners.single().onPartial("Only for the call") }
+        compose.runOnIdle {
+            assertEquals("Only for the call", microphone.transcript.value)
+            assertEquals(typed, composer.text)
+            assertEquals(revision, composer.editRevision)
+        }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_end_call)).performClick()
+        compose.runOnIdle { listeners.single().onFinal("Late call result") }
+        compose.onNode(hasSetTextAction()).assertTextEquals(typed)
+        assertEquals(revision, composer.editRevision)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_start_dictation)).performClick()
+        compose.runOnIdle { listeners[1].onFinal("in the composer") }
+        compose.onNode(hasSetTextAction()).assertTextEquals("$typed in the composer")
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingPairedComputerAsksOnceAndPreservesDraftThroughDeferralAndRevocation() {
+        answerAction = { json("""{"ok":true,"threadId":"first"}""") }
+        mount(mobile = false, startStream = true) {
+            val state by scene.session.state.collectAsState()
+            if (state.bot(fixture.id) != null) ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+        }
+        val sharing = scene.session.mobileSharing
+        compose.onNode(hasSetTextAction()).performTextInput("Before approval")
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_paired_examples)).assertIsDisplayed()
+        compose.onNodeWithText("Not now").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains("Before approval")
+        assertTrue(requests.none { it.method == "POST" })
+        compose.onNodeWithContentDescription("Privacy").performClick()
+        compose.onNodeWithText("Allow and send").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { requests.any { it.method == "POST" } && scene.httpIdle }
+        assertTrue(checkNotNull(sharing.choice.value).allowed)
+        compose.onNode(hasSetTextAction()).performTextInput("After approval")
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(sharing.set(checkNotNull(sharing.choice.value), false)) }
+        compose.onNodeWithText("Allow and send").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertTextContains("After approval")
+        assertEquals(1, requests.count { it.method == "POST" })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingPairedUsesGenericCopyForRoutedOrUnknownModels() {
+        fun chosen(model: String) = fixture.copy(tasks = fixture.tasks!!.map {
+            if (it.threadId == "first") it.copy(modelSelection = ModelSelection("current", model)) else it
+        })
+        instanceCatalog = """{"instances":[{"instanceId":"current","driverKind":"grokAgent",
+            "snapshot":{"state":"available","authenticated":true},"models":{"default":"grok-4.7","options":[
+            {"id":"grok-4.7","label":"Official"},{"id":"ollama::other","label":"Local"},
+            {"id":"configured","label":"Private","custom":true}]}}]}"""
+        val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 8)
+        mount(bot = chosen("grok-4.7"), events = {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                emitAll(frames)
+            }
+        }) {
+            val state by scene.session.state.collectAsState()
+            if (state.bot(fixture.id) != null) ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+        }
+        val known = "Grok\n" + compose.activity.getString(R.string.startupbot_paired_disclosure)
+        val unknown = compose.activity.getString(R.string.startupbot_paired_examples)
+        compose.onNode(hasSetTextAction()).performTextInput("Local draft")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(known).fetchSemanticsNodes().isNotEmpty() }
+        val prior = compose.onNodeWithText("Allow and send").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        for ((i, model) in listOf("ollama::other", "configured", "missing").withIndex()) {
+            compose.runOnIdle { frames.tryEmit(StreamFrame(Frame.Bot(chosen(model)), seq = i + 2)) }
+            compose.waitUntil(5_000) {
+                scene.session.state.value.bot(fixture.id)?.tasks?.firstOrNull()?.modelSelection?.model == model
+            }
+            compose.onNodeWithText(unknown).assertIsDisplayed()
+            compose.onNodeWithText(known).assertDoesNotExist()
+        }
+        compose.runOnIdle { prior() }
+        compose.onNode(hasSetTextAction()).assertTextContains("Local draft")
+        assertFalse(checkNotNull(scene.session.mobileSharing.choice.value).allowed)
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingPinsTheNamedModelInTheFirstSend() {
+        val model = ModelSelection("startupbot-text", "anthropic/claude-sonnet")
+        val bot = fixture.copy(tasks = fixture.tasks!!.map {
+            if (it.threadId == "first") it.copy(modelSelection = model) else it
+        })
+        answerAction = { json("""{"ok":true,"threadId":"first"}""") }
+        mount(bot = bot, mobile = true, startStream = true, events = {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }) {
+            val state by scene.session.state.collectAsState()
+            if (state.bot(bot.id) != null) ChatScreen(Destination.Chat(ChatTarget.Bot(bot.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("Approved model")
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_chat_recipient, "Claude · OpenRouter")).assertIsDisplayed()
+        compose.onNodeWithText("Allow and send").performClick()
+        compose.waitUntil(5_000) { requests.any { it.method == "POST" } && scene.httpIdle }
+        val body = org.json.JSONObject(requests.single { it.method == "POST" }.body.readUtf8())
+        assertEquals("first", body.getString("threadId"))
+        assertEquals(model.model, body.getString("model"))
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingRecipientUsesOnlyConfirmedSelectedTaskAndDiscardsStaleModelTap() {
+        fun chosen(instance: String, model: String) = fixture.copy(tasks = fixture.tasks!!.map {
+            if (it.threadId == "first") it.copy(modelSelection = ModelSelection(instance, model)) else it
+        })
+        assertNull(confirmedRecipient(Chat.BotChat(fixture).consentModel()))
+        assertNull(confirmedRecipient(ModelSelection("unverified", "deepseek/fake")))
+        assertEquals("OpenAI", confirmedRecipient(ModelSelection("openai-direct", "gpt")))
+        assertEquals("OpenAI", confirmedRecipient(ModelSelection("openai-personal", "gpt")))
+        assertEquals("OpenAI · OpenRouter", confirmedRecipient(ModelSelection("startupbot-text", "openai/gpt")))
+        assertEquals("Claude · OpenRouter", confirmedRecipient(ModelSelection("startupbot-text", "anthropic/claude-sonnet")))
+        assertEquals("Gemini · OpenRouter", confirmedRecipient(ModelSelection("startupbot-text", "google/gemini-test")))
+        assertEquals("Grok · OpenRouter", confirmedRecipient(ModelSelection("startupbot-text", "x-ai/grok-test")))
+        assertNull(confirmedRecipient(ModelSelection("current", "test")))
+        assertEquals("OpenRouter", confirmedRecipient(ModelSelection("startupbot-text", "untrusted/raw")))
+        val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 8)
+        mount(bot = chosen("startupbot-text", "deepseek/deepseek-v3"), mobile = true, startStream = true, events = {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                emitAll(frames)
+            }
+        }) {
+            val state by scene.session.state.collectAsState()
+            if (state.bot(fixture.id) != null) ChatScreen(Destination.Chat(ChatTarget.Bot(fixture.id, "first")),
+                onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("Review this")
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_chat_recipient, "DeepSeek · OpenRouter")).assertIsDisplayed()
+        val old = compose.onNodeWithText("Allow and send").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnIdle { frames.tryEmit(StreamFrame(Frame.Bot(chosen("openai-direct", "gpt")), seq = 2)) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(compose.activity.getString(R.string.startupbot_chat_recipient, "OpenAI")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle { old() }
+        assertFalse(checkNotNull(scene.session.mobileSharing.choice.value).allowed)
+        assertTrue(requests.none { it.method == "POST" })
+        val sharing = scene.session.mobileSharing
+        compose.runOnIdle {
+            assertTrue(sharing.set(checkNotNull(sharing.choice.value), true))
+            frames.tryEmit(StreamFrame(Frame.Bot(chosen("startupbot-text", "anthropic/claude-sonnet")), seq = 3))
+        }
+        compose.waitUntil(5_000) {
+            scene.session.state.value.bot(fixture.id)?.tasks?.singleOrNull { it.threadId == "first" }
+                ?.modelSelection?.model == "anthropic/claude-sonnet"
+        }
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextInput(" too")
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(sharing.set(checkNotNull(sharing.choice.value), false)) }
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_chat_recipient, "Claude · OpenRouter")).assertIsDisplayed()
+        compose.onNodeWithText("Allow and send").assertIsDisplayed()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun inlineSharingRequiresExplicitConsentAndSendsOnlyTheVisibleDraft() {
+        answerAction = { json("""{"ok":true,"threadId":"first"}""") }
+        mountSharingChat()
+        val disclosure = compose.activity.getString(R.string.startupbot_chat_disclosure)
+        compose.onNodeWithText(disclosure).assertDoesNotExist()
+        val text = "Unsent until I send"
+        compose.onNode(hasSetTextAction()).performTextInput(text)
+        compose.onNodeWithText(disclosure).assertIsDisplayed()
+        compose.onNodeWithText("Allow sharing with AI providers and tools").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        val stale = compose.onNodeWithText("Allow and send").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.onNodeWithText("Not now").performClick()
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.runOnIdle { stale() }
+        compose.onNode(hasSetTextAction()).assertTextContains(text)
+        compose.onNodeWithContentDescription("Privacy").performClick()
+        compose.onNodeWithText(disclosure).assertIsDisplayed()
+        assertFalse(checkNotNull(scene.session.mobileSharing.choice.value).allowed)
+        assertTrue(requests.none { it.method == "POST" })
+        compose.onNodeWithText("Allow and send").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            requests.any { it.method == "POST" } && scene.httpIdle
+        }
+        val request = requests.single { it.method == "POST" }
+        assertEquals("/api/bots/${fixture.id}/messages", request.path)
+        val body = org.json.JSONObject(request.body.readUtf8())
+        assertEquals(text, body.getString("text"))
+        assertEquals("first", body.getString("threadId"))
+        assertTrue(checkNotNull(scene.session.mobileSharing.choice.value).allowed)
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextInput("A second message")
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        assertEquals(1, requests.count { it.method == "POST" })
+    }
+
+    @Test
+    fun inlineSharingRejectsStaleEditsThreadsAndPermissionSnapshots() {
+        val thread = androidx.compose.runtime.mutableStateOf("first")
+        mountSharingChat { thread.value }
+        val text = "Keep this draft"
+        fun action() = compose.onNodeWithText("Allow and send").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.onNode(hasSetTextAction()).performTextInput(text)
+        val oldRevision = action()
+        compose.runOnIdle {
+            val draft = scene.environment.chatDrafts.composer("first")
+            draft.onTypedChange("Temporarily changed")
+            draft.onTypedChange(text)
+            oldRevision()
+        }
+        val oldThread = action()
+        compose.runOnIdle { thread.value = "second" }
+        compose.onNode(hasSetTextAction()).performTextInput(text)
+        compose.runOnIdle { oldThread() }
+        val oldPermission = action()
+        compose.runOnIdle {
+            val sharing = scene.session.mobileSharing
+            assertFalse(checkNotNull(sharing.choice.value).allowed)
+            assertTrue(sharing.set(checkNotNull(sharing.choice.value), false))
+            oldPermission()
+        }
+        assertFalse(checkNotNull(scene.session.mobileSharing.choice.value).allowed)
+        compose.onNode(hasSetTextAction()).assertTextContains(text)
+        setPlanSharing(true)
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        setPlanSharing(false)
+        compose.onNodeWithText("Allow and send").assertIsEnabled()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    private fun mountSharingChat(thread: () -> String = { "first" }) {
+        mount(mobile = true, startStream = true) {
             val state by scene.session.state.collectAsState()
             if (state.bot(fixture.id) != null) {
+                val destination = Destination.Chat(ChatTarget.Bot(fixture.id, thread()))
                 ChatScreen(destination, onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
             }
         }
-        compose.runOnIdle { scene.session.connect() }
-        compose.waitUntil(5_000) {
-            compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test @Config(qualifiers = "fr-w320dp-h640dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun pairedNewGroupUsesTheMenuOnceAndFitsLocalizedTextAtLargeScale() {
+        val navigator = CompanionNavigator()
+        mount {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                RosterScreen(navigator)
+            }
         }
-        val text = "Unsent until I send"
-        compose.onNode(hasSetTextAction()).performTextInput(text)
-        compose.onNodeWithText("Allow and send").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
-        val settings = compose.onNodeWithContentDescription("Privacy")
-        settings.performClick()
-        compose.onNodeWithText("Allow and send").assertIsEnabled()
-        val allow = compose.onNodeWithText("Allow sharing with AI providers and tools")
-        allow.assertExists()
-        compose.onNodeWithText("Done").performClick()
-        compose.onNode(hasSetTextAction()).assertTextContains(text)
-        settings.performClick()
-        allow.performClick()
-        compose.onNodeWithText("Done").performClick()
-        compose.onNodeWithContentDescription("Send").assertIsEnabled()
-        compose.onNode(hasSetTextAction()).assertTextContains(text)
-        assertTrue(requests.none { it.method == "POST" })
+        val label = compose.activity.getString(R.string.ui_new_group)
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_groups).uppercase()).assertDoesNotExist()
+        compose.onNodeWithText(label).assertDoesNotExist()
+        val create = compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_create))
+        val target = create.assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(target.right - target.left >= 48.dp && target.bottom - target.top >= 48.dp)
+        create.performClick()
+        val tile = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(tile.bottom - tile.top >= 48.dp)
+        val layout = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        val result = layout.single()
+        assertFalse(result.hasVisualOverflow, "tile=$tile size=${result.size} lines=${result.lineCount} width=${result.didOverflowWidth} height=${result.didOverflowHeight}")
+        assertTrue(tile.right <= 320.dp)
+    }
+
+    @Test @Config(qualifiers = "vi-w390dp-h844dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun pairedNewGroupKeepsRealGroupsAndReadableAgentPreviewsAtBothScales() {
+        val navigator = CompanionNavigator()
+        val scale = androidx.compose.runtime.mutableFloatStateOf(1f)
+        val preview = "Đã cập nhật kế hoạch tuần và tổng hợp các việc cần làm trước cuộc họp ngày mai."
+        fun agent(id: String, name: String, title: String, body: String, text: String, count: Int? = null): Bot {
+            val reply = Message("reply-$id", Message.Role.BOT, Message.Kind.TEXT, 1_740_991_800_000.0, text)
+            return bot(id, name, title).copy(mascotBody = body, unread = count != null, messages = listOf(reply),
+                tasks = listOf(BotTask("thread-$id", "Kế hoạch", 0.0, unread = count != null, unreadCount = count)))
+        }
+        val ken = agent("bot-1", "Ken", "CEO", "animal-owl", preview, 5).copy(chiefOfStaff = true)
+        val others = listOf(
+            agent("bot-2", "An", "Thiết kế", "animal-fox", "Bản thiết kế đã sẵn sàng để bạn xem."),
+            agent("bot-3", "Minh", "Tiếp thị", "animal-dog", "Đã chuẩn bị nội dung cho tuần tới.", 2),
+            agent("bot-4", "Lan", "Tài chính", "animal-panda", "Báo cáo tháng này đã hoàn tất."),
+        )
+        mount(bot = ken, others = others, rooms = listOf(room().copy(name = "Dự án"))) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.floatValue)) {
+                androidx.compose.material3.Surface { RosterScreen(navigator, agentsTab = true) }
+            }
+        }
+        for (value in listOf(1f, 1.5f)) {
+            compose.runOnIdle { scale.floatValue = value }
+            compose.onNodeWithText("Tạo nhóm").assertDoesNotExist()
+            compose.onNodeWithText("NHÓM").assertIsDisplayed()
+            compose.onNodeWithText("AI Agents").assertIsDisplayed()
+            compose.onNodeWithText("Dự án").assertIsDisplayed()
+            val size = if (value == 1f) "normal" else "large"
+            compose.runOnIdle { compose.activity.renderFixture("ai-agents-vi-$size") }
+            compose.onNode(hasText("Ken") and hasText("5") and hasText(preview)).assertIsDisplayed()
+            val layout = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(preview, useUnmergedTree = true).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            assertEquals(2, layout.single().lineCount)
+            assertTrue(layout.single().size.width >= 150)
+            val toggle = compose.onNodeWithTag("threads-toggle.bot-1").getUnclippedBoundsInRoot()
+            assertTrue(toggle.bottom - toggle.top >= 48.dp)
+            if (value == 1f) {
+                compose.onNodeWithText("1", useUnmergedTree = true).assertDoesNotExist()
+                compose.onNodeWithContentDescription("Các luồng của Ken").assertIsDisplayed()
+                val title = compose.onNodeWithText("Ken", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                val role = compose.onNodeWithText("CEO", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                assertTrue(role.left > title.right && role.top < title.bottom && role.bottom > title.top)
+                assertTrue(toggle.top <= title.top && toggle.bottom >= title.bottom)
+                compose.onNodeWithTag("threads-toggle.bot-1").performClick()
+                compose.onNodeWithTag("thread.thread-bot-1").assertIsDisplayed()
+                compose.onNodeWithText(preview, useUnmergedTree = true).assertIsDisplayed()
+                compose.onNodeWithTag("threads-toggle.bot-1").performClick()
+            }
+        }
+        compose.onNodeWithTag("threads-toggle.bot-1").performClick()
+        compose.onNodeWithTag("thread.thread-bot-1").assertIsDisplayed()
+        compose.onNodeWithText(preview, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Bản cập nhật").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sắp xếp các bot thành một phần").assertDoesNotExist()
+        compose.onNodeWithText("Luồng trò chuyện", useUnmergedTree = true).assertDoesNotExist()
+        val expanded = compose.onNodeWithTag("threads-toggle.bot-1").getUnclippedBoundsInRoot()
+        val heading = compose.onNodeWithText("Ken", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(expanded.top <= heading.top && expanded.bottom >= heading.bottom)
+        assertTrue(expanded.right - expanded.left >= 48.dp && expanded.bottom - expanded.top >= 48.dp)
+        compose.runOnIdle { compose.activity.renderFixture("ai-agents-vi-expanded") }
+        compose.onNodeWithContentDescription("Tạo").performClick()
+        compose.onNodeWithText("Sắp xếp bot").assertIsDisplayed()
+        compose.onNodeWithText("Tạo nhóm").assertIsDisplayed()
+        compose.onNodeWithText("Tạo bot").assertIsDisplayed()
+        assertTrue(requests.none { it.method != "GET" || it.path?.startsWith("/api/threads/") == true })
+    }
+
+    @Test @Config(qualifiers = "vi-w320dp-h640dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun pairedNewGroupSingleConversationOpensDirectlyFromTheBot() {
+        val navigator = CompanionNavigator()
+        val source = fixture.copy(name = "Ken", title = "Thiết kế",
+            tasks = listOf(fixture.tasks!!.first().copy(title = "Kế hoạch")))
+        mount(bot = source) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                androidx.compose.material3.Surface { RosterScreen(navigator, agentsTab = true) }
+            }
+        }
+        val toggle = compose.onNodeWithTag("threads-toggle.${source.id}")
+        compose.onNodeWithText("Luồng trò chuyện", useUnmergedTree = true).assertDoesNotExist()
+        toggle.assertIsDisplayed().performClick()
+        compose.onNodeWithTag("thread.first").assertIsDisplayed()
+        val buttons = listOf(toggle) + listOf(R.string.ui_new_thread_with, R.string.ui_manage_s_threads).map {
+            compose.onNodeWithContentDescription(compose.activity.getString(it, "Ken"))
+        }
+        for (button in buttons) {
+            val bounds = button.assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
+        }
+        compose.runOnIdle { compose.activity.renderFixture("ai-agents-vi-narrow") }
+        val lines = listOf(source.name, source.title).map { label ->
+            val layout = mutableListOf<TextLayoutResult>()
+            val node = compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            val result = layout.single()
+            assertEquals(1, result.lineCount)
+            assertFalse(result.hasVisualOverflow || result.isLineEllipsized(0),
+                "$label: size=${result.size} width=${result.didOverflowWidth} height=${result.didOverflowHeight} end=${result.getLineRight(0)}")
+            node.getUnclippedBoundsInRoot()
+        }
+        assertTrue(lines.first().bottom <= lines.last().top)
+        compose.onNodeWithText("Kế hoạch").assertIsDisplayed()
+        assertEquals(Destination.Roster, navigator.current)
+        toggle.performClick()
+        compose.onNodeWithTag("thread.first").assertDoesNotExist()
+        compose.onNodeWithText("Ken").performClick()
+        compose.waitUntil(5_000) { navigator.current == Destination.Chat(ChatTarget.Bot(source.id, "first")) }
+        assertTrue(requests.none { it.method != "GET" })
+    }
+
+    @Test
+    fun groupHistoryAcknowledgesOnlyTheVisibleLoadedPageOfTheChosenThread() {
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+        val window = object : androidx.compose.ui.platform.WindowInfo {
+            override val isWindowFocused: Boolean get() = true
+        }
+        val line = Message("reply-b", Message.Role.BOT, Message.Kind.TEXT, 100.0, text = "Reply in B")
+        val steps = listOf("one", "two").mapIndexed { i, id ->
+            Message(id, Message.Role.BOT, Message.Kind.ACTIVITY, 101.0 + i, text = "Activity in B")
+        }
+        val group = room().copy(threadId = "a", tasks = listOf(
+            BotTask("a", "Active", 1.0), BotTask("b", "History", 2.0, unread = true)))
+        val page = androidx.compose.runtime.mutableStateOf(false)
+        val nav = CompanionNavigator()
+        nav.openRecent(Chat.RoomChat(group.copy(threadId = "b")))
+        fun reads() = requests.filter { it.path == "/api/groups/${group.id}/read" }
+        answerAction = { json("""{"ok":true}""") }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(rooms = listOf(group)) {
+            val source by scene.session.state.collectAsState()
+            val epoch by scene.session.clientEpoch.collectAsState()
+            val state = if (page.value) source.copy(hasMore = source.hasMore + ("b" to false),
+                messages = source.messages + ("b" to (listOf(line) + steps))) else source
+            val result = ThreadResolution.resolve(state, nav.current as Destination.Chat)
+            val chat = (result as ThreadResolution.Result.Open).chat
+            CompositionLocalProvider(LocalLifecycleOwner provides owner, androidx.compose.ui.platform.LocalWindowInfo provides window) {
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                val rows = state.visibleTranscript(chat.threadId)
+                val rendered = transcriptRows(rows, ActivityDetail.REDUCED)
+                ChatReadReceipt(chat, state, list, epoch, desktopControls = true, covered = false,
+                    roomTail = rows.lastOrNull()?.id, roomRowKey = rendered.lastOrNull()?.id)
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(160.dp).testTag("group-page"), state = list) {
+                    item { androidx.compose.foundation.layout.Spacer(Modifier.height(350.dp)) }
+                    for (row in rendered) item(key = row.id) { Text(row.head.text.orEmpty(), Modifier.height(64.dp)) }
+                }
+            }
+        }
+        compose.runOnIdle {
+            assertTrue(reads().isEmpty())
+            page.value = true
+        }
+        compose.runOnIdle { assertTrue(reads().isEmpty()) }
+        compose.onNodeWithTag("group-page").performScrollToIndex(1)
+        compose.onNodeWithText("Reply in B").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.waitForIdle(); reads().isNotEmpty() }
+        assertEquals("""{"threadId":"b","throughId":"two"}""", reads().single().body.readUtf8())
+    }
+
+    @Test
+    fun readReceiptRequiresForegroundFocusUncoveredVisibleRowAndTracksChangedBoundary() {
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+        val covered = androidx.compose.runtime.mutableStateOf(false)
+        val focus = androidx.compose.runtime.mutableStateOf(true)
+        val window = object : androidx.compose.ui.platform.WindowInfo {
+            override val isWindowFocused: Boolean get() = focus.value
+        }
+        val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 8)
+        val line = Message("initial-answer", Message.Role.BOT, Message.Kind.TEXT, 100.0, text = "First")
+        val later = line.copy(id = "later-answer", at = 200.0, text = "Second")
+        fun snapshot(message: Message) = fixture.copy(unread = true,
+            tasks = listOf(fixture.tasks!!.first().copy(unread = true, unreadThroughId = message.id)),
+            messages = listOf(line, later))
+        fun reads() = requests.filter { it.path == "/api/bots/${fixture.id}/read" }
+        val release = CountDownLatch(1)
+        panelLoad = "/api/bots/${fixture.id}/read" to release
+        answerAction = { json("""{"ok":true}""") }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(bot = snapshot(line), mobile = true, startStream = true, events = {
+            flow {
+                emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                emitAll(frames)
+            }
+        }) {
+            val state by scene.session.state.collectAsState()
+            val epoch by scene.session.clientEpoch.collectAsState()
+            val bot = state.bot(fixture.id) ?: return@mount
+            CompositionLocalProvider(LocalLifecycleOwner provides owner, androidx.compose.ui.platform.LocalWindowInfo provides window) {
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                ChatReadReceipt(Chat.BotChat(bot), state, list, epoch, desktopControls = false, covered = covered.value)
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(180.dp).testTag("receipt-list"), state = list) {
+                    item { androidx.compose.foundation.layout.Spacer(Modifier.height(360.dp)) }
+                    item(key = line.id) { Text("First", Modifier.height(64.dp)) }
+                    item(key = later.id) { Text("Second", Modifier.height(64.dp)) }
+                }
+            }
+        }
+        compose.waitUntil(5_000) { frames.subscriptionCount.value > 0 }
+        compose.runOnIdle {
+            val snapshot = scene.session.state.value
+            assertTrue(snapshot.hasReadBoundary(Chat.BotChat(checkNotNull(snapshot.bot(fixture.id)))))
+            assertTrue(reads().isEmpty())
+            covered.value = true
+        }
+        compose.onNodeWithTag("receipt-list").performScrollToIndex(1)
+        compose.onNodeWithText("First").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(reads().isEmpty())
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+            covered.value = false
+        }
+        compose.runOnIdle {
+            assertTrue(reads().isEmpty())
+            focus.value = false
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        compose.runOnIdle {
+            assertTrue(reads().isEmpty())
+            focus.value = true
+        }
+        try {
+            compose.waitUntil(5_000) { compose.waitForIdle(); reads().size == 1 }
+            assertEquals("""{"threadId":"first","throughId":"initial-answer"}""", reads().single().body.readUtf8())
+            compose.runOnIdle { covered.value = true }
+            compose.waitForIdle()
+        } finally {
+            panelLoad = null
+            release.countDown()
+        }
+        compose.runOnIdle {
+            assertEquals(1, reads().size)
+            covered.value = false
+        }
+        compose.waitUntil(5_000) { compose.waitForIdle(); reads().size == 2 }
+        assertEquals("""{"threadId":"first","throughId":"initial-answer"}""", reads().last().body.readUtf8())
+        compose.runOnIdle { frames.tryEmit(StreamFrame(Frame.Bot(snapshot(later)), seq = 2)) }
+        compose.waitUntil(5_000) { compose.waitForIdle(); reads().size == 3 }
+        assertEquals("""{"threadId":"first","throughId":"later-answer"}""", reads().last().body.readUtf8())
+    }
+
+    @Test
+    fun agentCreateMenuOnlyOffersPermittedGroupsAndBots() {
+        val mode = androidx.compose.runtime.mutableIntStateOf(0)
+        var groups = 0
+        var bots = 0
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                AgentCreateMenu(standalone = mode.intValue != 0, canCreateGroup = mode.intValue == 0,
+                    canCreateBot = mode.intValue < 2, onGroup = { groups++ }, onBot = { bots++ })
+            }
+        }
+        val open = compose.onNodeWithContentDescription("Create")
+        open.performClick()
+        compose.onNodeWithText("New thread").assertDoesNotExist()
+        compose.onNodeWithText("New bot").assertIsEnabled()
+        compose.onNodeWithText("New group").performClick()
+        compose.runOnIdle { mode.intValue = 1 }
+        open.performClick()
+        compose.onNodeWithText("New group").assertDoesNotExist()
+        compose.onNodeWithText("New thread").assertDoesNotExist()
+        compose.onNodeWithText("New AI Agent").performClick()
+        compose.runOnIdle { mode.intValue = 2 }
+        open.assertDoesNotExist()
+        assertEquals(1, groups)
+        assertEquals(1, bots)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun messagePreviewSingleUpdateKeepsTheAggregateAndOpensTheRealDetails() {
+        val latest = "Fixture reply"
+        val task = fixture.tasks!!.first().copy(unread = true, unreadCount = 5)
+        val message = Message("message", Message.Role.BOT, Message.Kind.TEXT, 1_740_991_800_000.0, latest)
+        val source = fixture.copy(name = "Ken", unread = true, messages = listOf(message), tasks = listOf(task))
+        val navigator = CompanionNavigator()
+        mount(bot = source) { RosterScreen(navigator, agentsTab = true) }
+        compose.onNodeWithText(latest, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText("Updates") and hasText("Ken") and hasText("5")).assertIsDisplayed().performClick()
+        compose.onNodeWithText("First thread").assertIsDisplayed()
+        compose.onNode(hasText("First thread") and hasText(latest)).assertIsDisplayed()
+        assertEquals(Destination.Roster, navigator.current)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun messagePreviewUsesDeviceTimeTwoLinesAndRealUnreadNumber() {
+        val unread = androidx.compose.runtime.mutableStateOf(true)
+        val at = 1_740_991_800_000L
+        val text = "Latest reply ".repeat(30)
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                ThreadPreview(com.openmausbot.companion.core.ThreadDigest(text, at, unread.value, if (unread.value) 5 else null))
+            }
+        }
+        fun checkStyle(expected: androidx.compose.ui.text.font.FontWeight) {
+            val layout = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            assertEquals(expected, layout.single().layoutInput.style.fontWeight)
+            assertEquals(2, layout.single().lineCount)
+        }
+        compose.onNodeWithText("5").assertIsDisplayed()
+        val time = android.text.format.DateFormat.getTimeFormat(compose.activity).format(java.util.Date(at))
+        val date = android.text.format.DateUtils.formatDateTime(compose.activity, at,
+            android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NUMERIC_DATE)
+        compose.onNodeWithText("$date · $time").assertIsDisplayed()
+        checkStyle(androidx.compose.ui.text.font.FontWeight.Bold)
+        compose.runOnIdle { unread.value = false }
+        compose.onNodeWithText("5").assertDoesNotExist()
+        checkStyle(androidx.compose.ui.text.font.FontWeight.Normal)
     }
 
     @Test
@@ -1756,10 +2720,15 @@ class AndroidThreadNavigationTest {
 
     private fun mount(
         bot: Bot = fixture,
+        others: List<Bot> = emptyList(),
+        rooms: List<com.openmausbot.companion.core.Room> = emptyList(),
         mobile: Boolean = false,
         startStream: Boolean = !mobile,
+        planOnly: Boolean = false,
         queues: Map<String, List<QueuedSend>>? = null,
         beforeConnectionSave: suspend () -> Unit = {},
+        dictation: SpeechDictation? = null,
+        additionalConnections: Map<Connection, String> = emptyMap(),
         events: (Int) -> Flow<StreamFrame> = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -1769,11 +2738,13 @@ class AndroidThreadNavigationTest {
         content: @Composable () -> Unit,
     ) {
         scene = WiringScene(
-            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
+            connection = Connection(id = "thread-fixture", name = "Studio", host = "127.0.0.1", port = server.port,
                 activeEndpoint = if (mobile && startStream) requireNotNull(CompanionEndpoint.direct("127.0.0.1", server.port, priority = 0)) else null,
                 serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
             beforeConnectionSave = beforeConnectionSave,
-            fleet = Fleet(listOf(bot), emptyList(), botQueuedMessages = queues),
+            dictation = dictation,
+            additionalConnections = additionalConnections,
+            fleet = Fleet(listOf(bot) + others, rooms, botQueuedMessages = queues, planOnly = planOnly),
             events = events,
         )
         compose.setContent {

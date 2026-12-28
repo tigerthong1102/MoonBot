@@ -1,12 +1,11 @@
 // Modified for StartupBot.
 // @vitest-environment happy-dom
-// Simple mode's composer: one pill with a round + (attach, Work until done or Finish together, Teach a task), a chip for a
-// mode only while this conversation turns it on, and one round button in the bot's tone that calls, sends or stops.
 import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, Group } from "@/state/store";
+import { setLocale } from "@/lib/i18n";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { setCallMode } from "@/lib/call-mode";
 import { userBubbleTone } from "@/lib/user-bubble-tone";
@@ -27,7 +26,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
     state: { ...original.initialState, config: fixture.config ?? original.initialState.config, bots: [bot, peer], liveCall: fixture.liveCall, instances: [{
-      instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", capabilities: { agentsMcp: fixture.agentsMcp },
+      instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", models: { options: [{ id: "fake" }] }, capabilities: { agentsMcp: fixture.agentsMcp },
     }] },
     dispatch: fixture.dispatch,
   }) };
@@ -87,6 +86,7 @@ function openPlus() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json({}));
   fixture.advanced = false;
   fixture.admin = true;
   fixture.agentsMcp = true;
@@ -109,10 +109,12 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  setLocale("en");
 });
 
 describe("the Simple composer in a bot chat", () => {
-  it("is one pill: a round + with three rows, the field, and one round button in the bot's tone", () => {
+  it("is one pill: a round paperclip with three rows, the field, and one round button in the bot's tone", () => {
     render({ bot });
     expect(plus()?.getAttribute("aria-label")).toBe("Add");
     const pill = container.querySelector('[data-tour="composer"]')!.className.split(" ");
@@ -195,7 +197,7 @@ describe("the Simple composer in a bot chat", () => {
     expect(container.querySelector("textarea")!.value).toBe("/learn how I file expenses");
   });
 
-  it("opens the file picker straight from the + when attaching is its only row", () => {
+  it("opens the file picker straight from the paperclip when attaching is its only row", () => {
     fixture.config = { features: { skillAuthoring: false } };
     const picker = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     render({ group: { ...room, dm: true }, members: [bot, peer] });
@@ -313,7 +315,7 @@ describe("the composer after Set me up", () => {
 });
 
 describe("the Simple composer in a group chat", () => {
-  it("offers Finish together in the + menu and keeps its chip in view while it is on", () => {
+  it("offers Finish together in the tools menu and keeps its chip in view while it is on", () => {
     render({ group: room, members: [bot, peer] });
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("textarea")!.getAttribute("placeholder")).toBe("Message Launch planning");
@@ -345,7 +347,7 @@ describe("the Simple composer in a group chat", () => {
 });
 
 describe("the Simple composer beside Advanced", () => {
-  it("keeps Advanced's footer and its quiet + out of the pill, and the call button's own mode menu", () => {
+  it("keeps Advanced's footer and its quiet paperclip out of the pill, and the call button's own mode menu", () => {
     render({ bot });
     expect(container.querySelector("[data-composer-tools]")).toBeNull();
     expect(container.querySelector(".mention-editor")!.className.split(" ")).not.toContain("basis-full");
@@ -413,7 +415,42 @@ it("opens a simulated lunch shift directly from a Vietnamese command",async ()=>
   click(document.querySelector('[aria-labelledby="zalo-connect-title"] button'));
 });
 
-it.each(["plus", "Vietnamese command"])("opens the local Zalo dialog via %s without sending a model request", async entry => {
+it.each(["desktop", "web"])("opens the full Apps catalog from the %s paperclip and keeps the draft", platform => {
+  if (platform === "web") {
+    vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+    setLocale("vi");
+  } else vi.stubGlobal("ogb", { remoteClient: { active: false } });
+  restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "For later", attachments: [] });
+  render({ bot });
+  expect(plus()?.querySelector(".lucide-paperclip")).toBeTruthy();
+  openPlus();
+  expect(item("attach")).toBeTruthy();
+  expect(item("zalo")).toBeNull();
+  if (platform === "web") {
+    for (const key of ["image", "video", "dictation"]) expect(item(key)).toBeTruthy();
+  }
+  expect(item("apps")?.textContent).toBe(platform === "web" ? "Kết nối ứng dụng" : "Connect Apps");
+  click(item("apps"));
+  expect(fixture.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: true, surface: "apps" });
+  expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
+  expect(container.querySelector("textarea")?.value).toBe("For later");
+  expect(plus()?.getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector("#zalo-connect-title")).toBeNull();
+});
+
+it.each(["remote", "cloud", "team", "placed", "room"])("keeps personal app connections out of %s chat", context => {
+  vi.stubGlobal("ogb", { remoteClient: { active: context === "remote" } });
+  if (context === "cloud") fixture.config = { cloudHome: true };
+  if (context === "team") fixture.config = { team: true };
+  render(context === "room" ? { group: room, members: [bot, peer] } :
+    { bot: context === "placed" ? { ...bot, id: "cloud:atlas", threadId: "cloud:atlas-thread" } : bot });
+  openPlus();
+  expect(item("attach")).toBeTruthy();
+  expect(item("apps")).toBeNull();
+  expect(item("zalo")).toBeNull();
+});
+
+it("opens the local Zalo dialog via a Vietnamese command without sending a model request", async () => {
   vi.stubGlobal("ogb", { remoteClient: { active: false } });
   const requests: string[] = [];
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
@@ -426,10 +463,9 @@ it.each(["plus", "Vietnamese command"])("opens the local Zalo dialog via %s with
       loginUrl: "https://zalo.me/s/fixture", expires: Date.now() + 90_000 });
     return Response.json({ state: "cancelled" });
   });
-  if (entry !== "plus") restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "Hãy cài đặt StartupBot vào Zalo", attachments: [] });
+  restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "Hãy cài đặt StartupBot vào Zalo", attachments: [] });
   render({ bot });
-  if (entry === "plus") { openPlus(); click(item("zalo")); }
-  else click(sendButton());
+  click(sendButton());
   await vi.waitFor(() => expect(document.querySelector("#zalo-connect-title")?.textContent).toBe("Connect Zalo"), { timeout: 5000 });
   expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
   expect(container.querySelector("textarea")?.value).toBe("");

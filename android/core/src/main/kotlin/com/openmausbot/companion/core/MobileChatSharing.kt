@@ -4,7 +4,7 @@ import java.security.MessageDigest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** A choice belongs to one authenticated account session on this device. */
+/** A choice belongs to one authenticated session on this device. */
 class MobileChatSharing(
     private val read: (String) -> String? = { null },
     private val write: (String, String?) -> Unit = { _, _ -> },
@@ -12,25 +12,32 @@ class MobileChatSharing(
     class Choice internal constructor(val connectionId: String, val allowed: Boolean)
     private val current = MutableStateFlow<Choice?>(null)
     val choice = current.asStateFlow()
+    private var environment: String? = null
     private var fingerprint: String? = null
 
     private fun digest(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
         .joinToString("") { "%02x".format(it.toInt() and 255) }
 
-    private fun sessionKey(account: Connection, token: String) =
-        digest("mobile-ai-v1\u0000${account.serverEnvironmentId}\u0000$token")
+    private fun sessionKey(connection: Connection, token: String): String {
+        val scope = if (connection.isMobileAccount) "mobile-ai-v1" else "paired-chat-v1"
+        return digest("$scope\u0000${connection.serverEnvironmentId}\u0000$token")
+    }
 
+    internal fun activateComposer(connection: Connection, token: String) = activate(connection, token)
+
+    @Synchronized
     internal fun permitsSaved(account: Connection, token: String): Boolean =
-        !account.isMobileAccount || (token.isNotBlank() && read(digest(account.id)) == sessionKey(account, token))
+        token.isNotBlank() && read(digest(account.id)) == sessionKey(account, token)
 
     @Synchronized
     internal fun activate(account: Connection, token: String, explicitChoice: Boolean? = null) {
         clear()
-        if (!account.isMobileAccount || token.isBlank()) return
+        if (token.isBlank()) return
         val key = digest(account.id)
         val session = sessionKey(account, token)
         val allowed = explicitChoice ?: (read(key) == session)
         if (explicitChoice != null) write(key, if (allowed) session else null)
+        environment = account.serverEnvironmentId
         fingerprint = session
         current.value = Choice(account.id, allowed)
     }
@@ -47,17 +54,22 @@ class MobileChatSharing(
     fun permitsStep(connectionId: String, expected: Choice?): Boolean =
         expected != null && expected === current.value && expected.connectionId == connectionId && expected.allowed
 
+    @Synchronized
     internal fun permits(connection: Connection): Boolean {
-        if (!connection.isMobileAccount) return true
         val active = current.value ?: return false
-        return active.connectionId == connection.id && active.allowed
+        return active.connectionId == connection.id && environment == connection.serverEnvironmentId && active.allowed
     }
 
-    internal fun forget(id: String) = write(digest(id), null)
+    @Synchronized
+    internal fun forget(id: String) {
+        if (current.value?.connectionId == id) clear()
+        write(digest(id), null)
+    }
 
     @Synchronized
     internal fun clear() {
         current.value = null
+        environment = null
         fingerprint = null
     }
 }

@@ -43,6 +43,7 @@ internal class WiringScene(
     voiceNotes: VoiceNotePlayer? = null,
     additionalConnections: Map<Connection, String> = emptyMap(),
     beforeConnectionSave: suspend () -> Unit = {},
+    dictation: SpeechDictation? = null,
     private val events: (Int) -> Flow<StreamFrame> = { flow { awaitCancellation() } },
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
@@ -92,7 +93,7 @@ internal class WiringScene(
         avatars = AvatarImageStore(fetch = { null }),
         voicePreview = VoicePreviewPlayer(context),
         voiceNotes = voiceNotes ?: VoiceNotePlayer(context),
-        dictation = SpeechDictation(
+        dictation = dictation ?: SpeechDictation(
             context = context,
             hasRecordAudio = { false },
             requestRecordAudio = { it(false) },

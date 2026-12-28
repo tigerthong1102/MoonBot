@@ -1,4 +1,5 @@
 import SwiftUI
+import CompanionCore
 
 struct DirectChatButton<Content: View>: View {
     let content: Content
@@ -61,9 +62,12 @@ struct DirectChatView: View {
     @State private var discovery: Task<Void, Never>?
     @State private var catalogError: DirectChatError?
     @FocusState private var composing: Bool
+    private enum SetupInput { case key, model }
+    @FocusState private var setupInput: SetupInput?
     @State private var savedID: UUID?
     @State private var editing = true
     @State private var modelOnly = false
+    @State private var choosingModel = false
     @State private var draft = ""
     @State private var transcript = DirectTranscript()
     private var messages: [DirectMessage] { transcript.visible }
@@ -79,9 +83,21 @@ struct DirectChatView: View {
     let store: DirectKeychain
     var inHome: ProviderHome.Source? = nil
     var initialProvider: DirectProvider? = nil
+    var detectOnEntry = false
+    @State private var chosenProvider: DirectProvider?
+    @State private var replacingDetectedKey = false
+    private var confirmProvider: Bool { detectOnEntry || replacingDetectedKey }
+    private var keyProvider: DirectProvider? {
+        DirectProvider.detected(in: newKey) ?? chosenProvider
+    }
+    private var providerReady: Bool {
+        !editing || modelOnly || !confirmProvider || keyProvider == provider
+    }
     @EnvironmentObject private var home: ProviderHome
     @EnvironmentObject private var session: Session
     @State private var showPrivacy = false
+    @StateObject private var speech = SpeechDictation()
+    private var capturing: Bool { speech.isStarting || speech.isListening }
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
     private var sharingAllowed: Bool { session.connection == nil || session.allowsAI }
@@ -98,17 +114,38 @@ struct DirectChatView: View {
     private var destination: Text { Text(verbatim: "\(provider.rawValue) · \(model)") }
 
     var body: some View {
-        Group {
-            if inHome != nil {
-                page
-            } else {
-                NavigationStack {
-                    page
-                        .navigationTitle(Text("API key", tableName: "DirectChat"))
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { exitButton } }
+        page
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if inHome == nil {
+                ZStack {
+                    Text("API key", tableName: "DirectChat")
+                        .font(CompanionType.title)
+                        .padding(.horizontal, CompanionSpacing.primaryControl)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack {
+                        exitButton
+                        Spacer()
+                    }
                 }
+                .padding(.horizontal, CompanionSpacing.small)
+                .frame(minHeight: CompanionSpacing.primaryControl)
+                .background(.bar)
             }
+        }
+        .sheet(isPresented: $choosingModel) {
+            let options = catalog.options(provider)
+            let custom = String(localized: "Model ID", table: "DirectChat", locale: locale)
+            NavigationStack {
+                ModelSearchList(choices: [ModelChoice(id: "", label: custom)] + options.map { ModelChoice(id: $0, label: $0) },
+                                offered: Set(options + [""]),
+                                selected: Binding(get: { selection.preset }, set: { selection.select($0) }), showRates: false)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            SheetCloseButton { choosingModel = false }
+                        }
+                    }
+            }
+            .privacySensitive()
         }
         .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmClose, titleVisibility: .visible) {
             Button(role: .destructive, action: exit) { Text("Discard changes", tableName: "StartupBotMobile") }
@@ -121,11 +158,13 @@ struct DirectChatView: View {
             if savedID == nil && newKey.isEmpty { load() }
             else { updateSavedModels() }
         }
-        .onChange(of: newKey) { _, input in
+        .onChange(of: newKey) { previous, input in
+            guard editing, !modelOnly else { return }
+            chosenProvider = nil
+            if DirectProvider.detected(in: previous) != nil { replacingDetectedKey = true }
             resetCatalog()
-            if input.isEmpty && !editing { catalog = savedCatalog }
             error = nil
-            guard !modelOnly, let detected = DirectProvider.detected(in: input), detected != provider else { return }
+            guard let detected = DirectProvider.detected(in: input), detected != provider else { return }
             provider = detected
             selection = DirectModelSelection(detected)
         }
@@ -137,13 +176,24 @@ struct DirectChatView: View {
             }
         }
         .onChange(of: phase) { _, phase in
-            if phase != .active { confirmSend = false; cancelRefresh() }
+            if phase != .active {
+                confirmSend = false
+                cancelRefresh()
+                if phase == .background || speech.isListening { speech.stop() }
+            }
             else { updateSavedModels() }
         }
         .onChange(of: sharingAllowed) { _, allowed in
-            if !allowed { cancelSend(); confirmSend = false }
+            if !allowed { cancelSend(); confirmSend = false; speech.stop() }
+        }
+        .onChange(of: editing) { _, value in if value { speech.stop() } }
+        .onReceive(speech.$transcript.dropFirst()) { text in
+            guard !text.isEmpty, phase == .active, !editing, let inHome, inHome == home.active,
+                  inHome.scope == session.providerHomeScope, operation == nil else { return }
+            draft = Dictation.draft(base: speech.base, transcript: text)
         }
         .onDisappear {
+            speech.stop()
             cancelRefresh()
             cancelSend()
             if inHome == nil { resetCatalog(); newKey = "" }
@@ -152,7 +202,7 @@ struct DirectChatView: View {
 
     @ViewBuilder private var exitButton: some View {
         if inHome == nil {
-            SheetCloseButton(close: requestExit).accessibilityIdentifier("Close")
+            SheetCloseButton(close: requestExit).accessibilityIdentifier("direct-chat-close")
         } else {
             Button(action: requestExit) {
                 if session.connection == nil { Text("Sign up or sign in", tableName: "StartupBotMobile") }
@@ -163,6 +213,7 @@ struct DirectChatView: View {
     }
 
     private func requestExit() {
+        cancelRefresh()
         if dirty { confirmClose = true } else { exit() }
     }
 
@@ -213,8 +264,7 @@ struct DirectChatView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if !editing && inHome != nil {
-                    if sharingAllowed { composer }
-                    else { Button { showPrivacy = true } label: { ProductPrivacyCopy.sharing }.padding() }
+                    composer
                 }
             }
             .sheet(isPresented: $showPrivacy) {
@@ -223,6 +273,46 @@ struct DirectChatView: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showPrivacy = false } } }
                 }
             }
+    }
+
+    @ViewBuilder private var keyField: some View {
+        if !modelOnly {
+            SecureField(text: $newKey) {
+                if savedID == nil { Text("API key", tableName: "DirectChat") }
+                else { Text("New API key", tableName: "DirectChat") }
+            }
+            .accessibilityIdentifier("direct-chat-key")
+            .focused($setupInput, equals: .key)
+            .privacySensitive()
+        }
+    }
+
+    @ViewBuilder private var modelField: some View {
+        let custom = String(localized: "Model ID", table: "DirectChat", locale: locale)
+        Button { choosingModel = true } label: {
+            HStack {
+                LabeledContent("Model") {
+                    Text(verbatim: selection.preset.isEmpty ? custom : selection.preset)
+                        .foregroundStyle(Color.primary.opacity(0.78))
+                }
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: CompanionSpacing.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(verbatim: selection.preset.isEmpty ? custom : selection.preset))
+        .accessibilityIdentifier("direct-chat-model-picker")
+        .onChange(of: selection.preset) { _, _ in error = nil }
+        if !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && unavailableModel && error == nil && catalogError == nil {
+            Text("This model is no longer listed. Choose another model.", tableName: "StartupBotMobile").foregroundStyle(Color.primary.opacity(0.82))
+        }
+        if selection.preset.isEmpty {
+            TextField(text: $selection.custom, prompt: Text(verbatim: provider.example)) {
+                Text("Model ID", tableName: "DirectChat")
+            }.accessibilityIdentifier("direct-chat-model")
+                .focused($setupInput, equals: .model)
+        }
     }
 
     private var setup: some View {
@@ -237,7 +327,34 @@ struct DirectChatView: View {
                     Button("Cancel", role: .cancel) {}
                 }
             }
-            if !modelOnly {
+            keyField
+            if confirmProvider && !modelOnly {
+                if DirectProvider.detected(in: newKey) == nil && !newKey.isEmpty {
+                    Menu {
+                        ForEach(DirectProvider.allCases, id: \.self) { source in
+                            Button {
+                                if provider != source {
+                                    resetCatalog()
+                                    provider = source
+                                    selection = DirectModelSelection(source)
+                                }
+                                chosenProvider = source
+                                error = nil
+                            } label: { Text(verbatim: source.rawValue) }
+                        }
+                    } label: {
+                        HStack {
+                            Text("Provider", tableName: "DirectChat")
+                            Spacer()
+                            if let chosenProvider { Text(verbatim: chosenProvider.rawValue) }
+                            Image(systemName: "chevron.down")
+                        }
+                        .frame(minHeight: CompanionSpacing.tapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("direct-chat-choose-provider")
+                }
+            } else if !modelOnly {
                 Picker(selection: Binding(get: { provider }, set: { value in
                     guard value != provider else { return }
                     resetCatalog()
@@ -248,34 +365,11 @@ struct DirectChatView: View {
                 })) {
                     ForEach(DirectProvider.allCases, id: \.self) { value in Text(verbatim: value.rawValue).tag(value) }
                 } label: { Text("Provider", tableName: "DirectChat") }
+                .pickerStyle(.menu)
             } else { Text(verbatim: provider.rawValue) }
-            let options = catalog.options(provider)
-            let custom = String(localized: "Model ID", table: "DirectChat", locale: locale)
-            NavigationLink {
-                ModelSearchList(choices: [ModelChoice(id: "", label: custom)] + options.map { ModelChoice(id: $0, label: $0) },
-                                offered: Set(options + [""]), selected: $selection.preset, showRates: false)
-            } label: {
-                LabeledContent("Model", value: selection.preset.isEmpty ? custom : selection.preset)
-            }
-            .accessibilityValue(Text(verbatim: selection.preset.isEmpty ? custom : selection.preset))
-            .accessibilityIdentifier("direct-chat-model-picker")
-            .onChange(of: selection.preset) { _, _ in error = nil }
-            if !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && unavailableModel && error == nil && catalogError == nil {
-                Text("This model is no longer listed. Choose another model.", tableName: "StartupBotMobile").foregroundStyle(Color.primary.opacity(0.82))
-            }
-            if selection.preset.isEmpty {
-                TextField(text: $selection.custom, prompt: Text(verbatim: provider.example)) {
-                    Text("Model ID", tableName: "DirectChat")
-                }.accessibilityIdentifier("direct-chat-model")
-            }
-            if !modelOnly {
-                SecureField(text: $newKey) {
-                    if savedID == nil { Text("API key", tableName: "DirectChat") }
-                    else { Text("New API key", tableName: "DirectChat") }
-                }
-                .accessibilityIdentifier("direct-chat-key")
-                .privacySensitive()
-                if !newKey.isEmpty {
+            if providerReady { modelField }
+            if providerReady && (modelOnly || !newKey.isEmpty) {
+                if !modelOnly {
                     Label {
                         HStack {
                             if DirectProvider.detected(in: newKey) == nil { Text("Provider", tableName: "DirectChat") }
@@ -286,8 +380,6 @@ struct DirectChatView: View {
                     .font(CompanionType.detail)
                     .accessibilityIdentifier("direct-chat-provider-destination")
                 }
-            }
-            if modelOnly || !newKey.isEmpty {
                 Button { refreshModels() } label: {
                     HStack {
                         Label("Refresh", systemImage: "arrow.clockwise")
@@ -310,16 +402,18 @@ struct DirectChatView: View {
                 Button("Save", role: .destructive) { save(confirmed: true) }
                 Button("Cancel", role: .cancel) {}
             } message: { storage }
-            .disabled(brokenID != nil || discovery != nil || unavailableModel || (!modelOnly && newKey.isEmpty) || model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!providerReady || brokenID != nil || discovery != nil || unavailableModel || (!modelOnly && newKey.isEmpty) || model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if savedID != nil { Button("Cancel") { if inHome == nil { dismiss() } else { load() } } }
         } header: {
             Text("No StartupBot account or computer needed.", tableName: "DirectChat").textCase(nil)
+                .foregroundStyle(Color.primary.opacity(0.78))
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 storage
                 disclosure
                 if savedID != nil { Text("Changing the key or model clears the conversation.", tableName: "DirectChat") }
             }
+            .foregroundStyle(Color.primary.opacity(0.78))
         }
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
@@ -351,7 +445,10 @@ struct DirectChatView: View {
                         }
                 }
                 storage.font(CompanionType.detail).foregroundStyle(Color.primary.opacity(0.82))
-            } label: { destination.accessibilityIdentifier("home-api-details") }
+            } label: {
+                Text("API key", tableName: "DirectChat")
+                    .accessibilityIdentifier("home-api-details")
+            }
             if discovery != nil { ProgressView() }
             if unavailableModel && catalog.list?.isEmpty != true {
                 Button { editModel() } label: {
@@ -368,12 +465,17 @@ struct DirectChatView: View {
 
     private var composer: some View {
         let oversized = draft.utf8.count > 128_000
-        let canSend = !oversized && discovery == nil && !unavailableModel && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let canSend = !capturing && !oversized && discovery == nil && !unavailableModel && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(spacing: CompanionSpacing.tight) {
             destination.font(CompanionType.detail).foregroundStyle(Color.primary.opacity(0.82))
                 .lineLimit(1).truncationMode(.middle)
                 .accessibilityLabel(destination)
                 .accessibilityIdentifier("home-api-recipient")
+            if let error = speech.error { Text(error).font(CompanionType.detail) }
+            if !sharingAllowed && canSend {
+                Button { showPrivacy = true } label: { ProductPrivacyCopy.sharing }
+                    .accessibilityIdentifier("direct-chat-privacy")
+            }
             if oversized {
                 (Text("Message") + Text(verbatim: " · \(draft.utf8.count.formatted()) B > 128 000 B")).foregroundStyle(.red)
             }
@@ -389,14 +491,24 @@ struct DirectChatView: View {
                 TextField("Message", text: $draft, prompt: Text("Message").foregroundStyle(Color.primary.opacity(0.72)), axis: .vertical)
                 .lineLimit(1...5).font(.body)
                 .frame(minHeight: CompanionSpacing.tapTarget)
-                .disabled(operation != nil)
+                .disabled(operation != nil || capturing)
                 .focused($composing)
                 .accessibilityIdentifier("direct-chat-draft")
             if operation != nil {
                 ProgressView()
                 Button("Cancel") { cancelSend() }.frame(minHeight: 44)
             } else {
-                Button { confirmSend = true } label: {
+                Button {
+                    composing = false
+                    if capturing { speech.finish() } else { speech.toggle(capturing: draft) }
+                } label: {
+                    Image(systemName: capturing ? "stop.fill" : "mic")
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(capturing ? "Stop dictation" : "Start dictation")
+                .accessibilityIdentifier("direct-chat-mic")
+                Button { if sharingAllowed { confirmSend = true } else { showPrivacy = true } } label: {
                     Image(systemName: "arrow.up")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(canSend ? Color.white : Color.secondary)
@@ -488,14 +600,20 @@ struct DirectChatView: View {
         refreshModels(automatic: true)
     }
 
-    private func refreshModels(automatic: Bool = false) {
-        guard discovery == nil, phase == .active else { return }
+    private func refreshModels(automatic: Bool = false, saveAfterRefresh: Bool = false) {
+        guard providerReady, discovery == nil, phase == .active, let scope = session.providerHomeScope else { return }
         if !automatic { error = nil; catalogError = nil }
         let fromStore = modelOnly || !editing
+        let source = provider
+        let input = newKey
+        let requested = model
+        let original = savedID
         discovery = Task { @MainActor in
             defer { if !Task.isCancelled { discovery = nil } }
+            guard !Task.isCancelled, scope == session.providerHomeScope, provider == source, savedID == original,
+                  input == newKey, providerReady else { return }
             do {
-                var key = newKey
+                var key = input
                 if fromStore {
                     guard let saved = try store.read(), saved.id == savedID, saved.provider == provider
                     else { throw DirectChatError.unavailable }
@@ -503,19 +621,25 @@ struct DirectChatView: View {
                 }
                 let credential = try DirectCredential(provider: provider, model: provider.example, key: key)
                 let result = try await DirectModelCatalog.read(credential)
-                guard !Task.isCancelled, phase == .active, credential.provider == provider else { return }
+                guard !Task.isCancelled, phase == .active, credential.provider == provider, input == newKey,
+                      scope == session.providerHomeScope, savedID == original, providerReady else { return }
                 if fromStore {
                     guard let inHome, inHome == home.active, inHome.scope == session.providerHomeScope,
                           try store.read()?.id == savedID else { return }
                 }
-                catalog.replace(result)
+                catalog.replace(result.models)
                 if fromStore { savedCatalog = catalog }
-                if result.contains(model), selection.preset.isEmpty {
-                    selection.preset = model
+                let unchanged = model == requested
+                selection.apply(result)
+                catalogError = result.models.isEmpty ? .invalid : nil
+                if saveAfterRefresh, unchanged, editing, modelOnly == fromStore, !confirmClose,
+                   result.models.contains(model.trimmingCharacters(in: .whitespacesAndNewlines)), provider.supportsChat(model) {
+                    persist(confirmed: false)
                 }
-                catalogError = result.isEmpty ? .invalid : nil
             } catch {
                 if !Task.isCancelled {
+                    catalog.invalidate()
+                    if fromStore { savedCatalog.invalidate() }
                     if error as? DirectChatError == .invalid {
                         catalog.replace([])
                         if fromStore { savedCatalog = catalog }
@@ -542,6 +666,8 @@ struct DirectChatView: View {
     private func load() {
         cancelRefresh()
         if inHome == nil || !newKey.isEmpty { resetCatalog() }
+        replacingDetectedKey = false
+        chosenProvider = nil
         newKey = ""
         modelOnly = false
         error = nil
@@ -567,7 +693,7 @@ struct DirectChatView: View {
             provider = initialProvider ?? credential?.provider ?? .openAI
             selection = DirectModelSelection(provider, saved: credential?.provider == provider ? credential?.model : nil)
             editing = credential == nil || initialProvider != nil
-            if catalog.list?.contains(model) == true { selection.preset = model }
+            if catalog.list?.contains(model) == true { selection.select(model) }
             updateSavedModels()
         } catch { self.error = .unavailable }
     }
@@ -581,7 +707,22 @@ struct DirectChatView: View {
     }
 
     private func save(confirmed: Bool = false) {
-        guard discovery == nil, !unavailableModel else { return }
+        guard providerReady, discovery == nil, !unavailableModel, phase == .active else { return }
+        setupInput = nil
+        if catalog.needsRefresh() {
+            guard modelOnly || (try? DirectCredential(provider: provider, model: model, key: newKey)) != nil else {
+                error = .invalid
+                return
+            }
+            refreshModels(saveAfterRefresh: true)
+            return
+        }
+        persist(confirmed: confirmed)
+    }
+
+    private func persist(confirmed: Bool) {
+        guard editing, providerReady, !unavailableModel, phase == .active, !catalog.needsRefresh(),
+              catalog.list?.contains(model.trimmingCharacters(in: .whitespacesAndNewlines)) == true else { return }
         do {
             var key = newKey
             if modelOnly {

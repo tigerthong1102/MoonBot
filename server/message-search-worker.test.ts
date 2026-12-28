@@ -23,6 +23,24 @@ it("preserves literal search, tool names, snippets, order, limits and thread sco
   }
 });
 
+it("retains navigation without exposing a clipped attachment path or routed text", async () => {
+  const path = "directory/".repeat(15) + "receipt.pdf";
+  const rows = [
+    { text: '<ATTACHED-file path="' + path + '"/>' },
+    { text: path + " ".repeat(120) + '<file-ref id="fixture"/>' },
+    { text: path, automated: true as const },
+    { text: path, turnId: "busy" },
+  ];
+  rows.forEach((row, index) => insertMessage("a", { id: "held-" + index, at: 3 + index, role: "bot", kind: "text", ...row }));
+  const hits = await searchMessagesAsync("receipt.pdf");
+  expect(hits).toEqual(searchMessages("receipt.pdf"));
+  expect(hits.map(hit => hit.messageId)).toEqual(["held-3", "held-2", "held-1", "held-0"]);
+  for (const hit of hits) {
+    expect(hit).toMatchObject({threadId:"a", previewSafe:false, snippet:"", matchStart:0, matchLength:0});
+  }
+  expect(await searchMessagesAsync("needle")).toMatchObject([{messageId:"m1", previewSafe:true, matchLength:6}]);
+});
+
 it("sees committed writes and deletions without restarting the worker", async () => {
   expect(await searchMessagesAsync("newly committed")).toEqual([]);
   insertMessage("a", { id: "new", at: 3, role: "user", kind: "text", text: "newly committed" });

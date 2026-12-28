@@ -563,8 +563,8 @@ public struct CompanionClient: Sendable {
         try Self.check(response, data)
     }
 
-    private func sendForReceipt(_ request: URLRequest) async throws -> SendReceipt {
-        let (data, response) = try await perform(request)
+    private func sendForReceipt(_ request: URLRequest, beforeDispatch: @Sendable () async throws -> Void) async throws -> SendReceipt {
+        let (data, response) = try await perform(request, beforeDispatch: beforeDispatch)
         try Self.check(response, data)
         guard let body = try? JSONDecoder().decode(SendReceiptBody.self, from: data) else {
             return .sent(threadId: nil, steered: false)
@@ -1904,7 +1904,8 @@ public struct CompanionClient: Sendable {
     public func uploadImage(
         data: Data,
         mime: String,
-        uploadId: String? = nil
+        uploadId: String? = nil,
+        beforeDispatch: @Sendable () async throws -> Void = {}
     ) async throws -> String {
         let normalizedMime = mime.lowercased()
         guard Self.validUploadID(uploadId) else { throw APIError.badURL }
@@ -1920,7 +1921,7 @@ public struct CompanionClient: Sendable {
         )
         request.setValue(normalizedMime, forHTTPHeaderField: "Content-Type")
         request.httpBody = data
-        let saved = try await send(request, as: AttachmentResponse.self)
+        let saved = try await send(request, as: AttachmentResponse.self, beforeDispatch: beforeDispatch)
         guard Self.validUploadedPath(saved.path) else {
             throw APIError.transport("The uploaded image could not be used.")
         }
@@ -1938,7 +1939,8 @@ public struct CompanionClient: Sendable {
         data: Data,
         name: String,
         mime: String,
-        uploadId: String? = nil
+        uploadId: String? = nil,
+        beforeDispatch: @Sendable () async throws -> Void = {}
     ) async throws -> UploadedFile {
         let displayName = URL(fileURLWithPath: name).lastPathComponent
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1959,7 +1961,7 @@ public struct CompanionClient: Sendable {
         )
         request.setValue(normalizedMime, forHTTPHeaderField: "Content-Type")
         request.httpBody = data
-        let saved = try await send(request, as: FileUploadResponse.self)
+        let saved = try await send(request, as: FileUploadResponse.self, beforeDispatch: beforeDispatch)
         let returnedName = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Self.validUploadedPath(saved.path), Self.validUploadedName(returnedName) else {
             throw APIError.transport("The uploaded file could not be used.")
@@ -2239,17 +2241,19 @@ public struct CompanionClient: Sendable {
     }
 
     @discardableResult
-    public func send(text: String, toBot botId: String, threadId: String? = nil) async throws -> SendReceipt {
+    public func send(text: String, toBot botId: String, threadId: String? = nil,
+                     beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> SendReceipt {
         var body = ["text": text]
         if let threadId { body["threadId"] = threadId }
-        return try await sendForReceipt(try makeRequest("POST", "/api/bots/\(botId)/messages", body: body))
+        return try await sendForReceipt(try makeRequest("POST", "/api/bots/\(botId)/messages", body: body), beforeDispatch: beforeDispatch)
     }
 
     @discardableResult
-    public func send(text: String, toRoom groupId: String, threadId: String? = nil) async throws -> SendReceipt {
+    public func send(text: String, toRoom groupId: String, threadId: String? = nil,
+                     beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> SendReceipt {
         var body = ["text": text]
         if let threadId { body["threadId"] = threadId }
-        return try await sendForReceipt(try makeRequest("POST", "/api/groups/\(groupId)/messages", body: body))
+        return try await sendForReceipt(try makeRequest("POST", "/api/groups/\(groupId)/messages", body: body), beforeDispatch: beforeDispatch)
     }
 
     static let alreadyDrained = "no such queued message"
@@ -2300,6 +2304,7 @@ public struct CompanionClient: Sendable {
         sendId: String,
         draftScope: DraftScope? = nil,
         requireAcknowledgement: Bool = false,
+        approvedModel: String? = nil,
         localMemory: [DeviceSource] = [],
         beforeDispatch: @Sendable () async throws -> Void = {}
     ) async throws -> SendReceipt {
@@ -2318,6 +2323,12 @@ public struct CompanionClient: Sendable {
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
         var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if let approvedModel {
+            guard case .bot = destination, requireAcknowledgement,
+                  connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true,
+                  !approvedModel.isEmpty else { throw APIError.badURL }
+            body["model"] = approvedModel
+        }
         if case .bot = destination, requireAcknowledgement, !localMemory.isEmpty,
            connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true, DeviceSource.allowsChatMemory(text) {
             body["localMemory"] = localMemory.filter { $0.scope == "ken" || $0.scope == "personal" }.map(\.wire)
@@ -2328,7 +2339,9 @@ public struct CompanionClient: Sendable {
             body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
         }
         let request = try makeRequest("POST", route, body: body)
-        guard draftScope != nil || requireAcknowledgement else { return try await sendForReceipt(request) }
+        guard draftScope != nil || requireAcknowledgement else {
+            return try await sendForReceipt(request, beforeDispatch: beforeDispatch)
+        }
         struct Acknowledgement: Decodable {
             let ok: Bool
             let threadId: String
@@ -2359,6 +2372,12 @@ public struct CompanionClient: Sendable {
         return .sent(threadId: threadId, steered: false)
     }
 
+    public struct PersonalSendNotDispatched: Error {
+        public let cause: APIError?
+
+        fileprivate init(_ cause: APIError? = nil) { self.cause = cause }
+    }
+
     /// This endpoint only accepts a server-bound credential. The phone never receives the key.
     public func sendPersonalText(_ text: String, bot: String, thread: String, id: String,
                                  scope: DraftScope?, retry: Bool, authorize: @MainActor @Sendable () -> Bool) async throws -> SendReceipt {
@@ -2367,7 +2386,12 @@ public struct CompanionClient: Sendable {
             throw APIError.badURL
         }
         let target: DraftScope
-        if let scope { target = scope } else { target = try await draftScope(threadId: thread) }
+        if let scope { target = scope } else {
+            do { target = try await draftScope(threadId: thread) }
+            catch let error as APIError where !retry && !error.isUnauthorized {
+                throw PersonalSendNotDispatched(error)
+            }
+        }
         if retry {
             let query = [URLQueryItem(name: "around", value: id.lowercased()), URLQueryItem(name: "limit", value: "1")]
             let lookup = try makeRequest("GET", "/api/threads/\(thread)/messages", query: query)
@@ -2389,14 +2413,24 @@ public struct CompanionClient: Sendable {
             "historyGeneration": target.historyGeneration, "id": id.lowercased(), "prompt": text,
             "model": model, "provider": "openai-direct", "payer": "personal", "storedKey": true
         ]
-        let quote = try await send(makeRequest("POST", path + "quote", body: body), as: PersonalQuote.self)
-        guard quote.matches(model), await authorize(), quote.matches(model) else { throw CancellationError() }
-        try Task.checkCancellation()
-        body["approval"] = try PersonalApproval.proof(quote.confirmation)
-        guard await authorize(), quote.matches(model) else { throw CancellationError() }
-        try Task.checkCancellation()
-        body["confirmation"] = quote.confirmation
-        let receipt = try await send(makeRequest("POST", path + "messages", body: body), as: PersonalReceipt.self)
+        let request: URLRequest
+        let expiry: Int64
+        do {
+            let quote = try await send(makeRequest("POST", path + "quote", body: body), as: PersonalQuote.self, beforeDispatch: {
+                guard await authorize() else { throw PersonalSendNotDispatched() }
+            })
+            guard await authorize(), !Task.isCancelled, quote.matches(model) else { throw PersonalSendNotDispatched() }
+            body["approval"] = try PersonalApproval.proof(quote.confirmation)
+            guard await authorize(), !Task.isCancelled, quote.matches(model) else { throw PersonalSendNotDispatched() }
+            body["confirmation"] = quote.confirmation
+            expiry = quote.tariff.expiresAt
+            request = try makeRequest("POST", path + "messages", body: body)
+        } catch let error as APIError where !retry && !error.isUnauthorized {
+            throw PersonalSendNotDispatched(error)
+        }
+        let receipt = try await send(request, as: PersonalReceipt.self, beforeDispatch: {
+            guard await authorize(), expiry > Int64(Date().timeIntervalSince1970 * 1000) else { throw PersonalSendNotDispatched() }
+        })
         guard receipt.ok, receipt.threadId == thread, receipt.id == id.lowercased(),
               receipt.payer == "personal", receipt.provider == "openai-direct", receipt.model == model else {
             throw APIError.transport("Check chat history before sending again.")
@@ -2620,12 +2654,16 @@ public struct CompanionClient: Sendable {
         )
     }
 
-    public func markRead(botId: String, threadId: String? = nil) async throws {
-        try await send(try makeRequest("POST", "/api/bots/\(botId)/read", body: threadId.map { ["threadId": $0] }))
+    public func markRead(botId: String, threadId: String? = nil, throughId: String? = nil) async throws {
+        var body = threadId.map { ["threadId": $0] }
+        body?["throughId"] = throughId
+        try await send(try makeRequest("POST", "/api/bots/\(botId)/read", body: body))
     }
 
-    public func markRead(roomId: String, threadId: String? = nil) async throws {
-        try await send(try makeRequest("POST", "/api/groups/\(roomId)/read", body: threadId.map { ["threadId": $0] }))
+    public func markRead(roomId: String, threadId: String? = nil, throughId: String? = nil) async throws {
+        var body = threadId.map { ["threadId": $0] }
+        body?["throughId"] = throughId
+        try await send(try makeRequest("POST", "/api/groups/\(roomId)/read", body: body))
     }
 
 

@@ -1,12 +1,14 @@
-import { messages, languageNames } from "./inbox-messages.js";
+import * as catalog from "./inbox-messages.js";
 import { catalogDirection, catalogLanguage, catalogTranslator } from "./catalog-i18n.js";
 
+const { messages, languageNames } = catalog;
 export { languageNames };
 const url = new URL(location.href);
 export let language = catalogLanguage(new URLSearchParams(url.hash.slice(1)).get("lang") || url.searchParams.get("lang") || navigator.language, messages);
 let translate = catalogTranslator(messages[language], messages.en);
 
 export function t(key, values = {}) {
+  if (key === "browserVoice.online") return catalog.browserSpeechNotices?.[language] || catalog.browserSpeechNotices?.en;
   return translate(key, values);
 }
 

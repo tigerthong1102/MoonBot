@@ -1,7 +1,11 @@
 package com.openmausbot.companion.core
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ensureActive
@@ -37,6 +41,32 @@ class PhoneTranscript private constructor(
     }
 }
 
+class PhoneModelVerification {
+    private data class Result(val api: PhoneProvider, val checked: Long, val listing: PhoneProvider.Listing)
+    @Volatile var revision = Any()
+        private set
+    private var cached: Result? = null
+
+    fun invalidate() {
+        revision = Any()
+        cached = null
+    }
+
+    suspend fun resolve(api: PhoneProvider, force: Boolean, now: () -> Long, current: () -> Boolean,
+                        load: suspend () -> PhoneProvider.Listing): PhoneProvider.Listing? {
+        if (!current()) return null
+        val ticket = revision
+        val previous = cached
+        if (!force && previous?.api == api && !PhoneProvider.needsRefresh(previous.checked, now())) return previous.listing
+        cached = null
+        val listing = load()
+        currentCoroutineContext().ensureActive()
+        if (ticket !== revision || !current()) return null
+        if (listing.recommended != null && listing.recommended in listing.ids) cached = Result(api, now(), listing)
+        return listing
+    }
+}
+
 enum class PhoneProvider(val title: String, val catalog: String, private val base: String, vararg val prefixes: String) {
     OPENAI("OpenAI","openai","https://api.openai.com/v1/", "sk-proj-", "sk-svcacct-"),
     CLAUDE("Claude","anthropic","https://api.anthropic.com/v1/", "sk-ant-"),
@@ -63,9 +93,10 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
                 .readTimeout(90, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS).build()
         }
-        private val unavailable = setOf("inactive", "retired", "disabled", "discontinued", "removed", "unavailable", "archived", "decommissioned")
+        private val unavailable = setOf("inactive", "retired", "disabled", "discontinued", "removed", "unavailable",
+            "archived", "decommissioned", "unauthorized", "forbidden", "access_denied", "not_authorized")
         private val syntax = Regex("[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*")
-        private val excluded = Regex("""(?:^|[.:/_-])(?:audio|speech|images?|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)""")
+        private val excluded = Regex("""(?:^|[.:/_-])(?:audio|speech|images?|dall-e|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)""")
         private val unsupportedOpenAI = Regex("""(?:-pro\b|-(?:turbo-instruct|search-preview|preview-search)(?:-|$))""")
     }
 
@@ -157,17 +188,32 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
         })
     }
 
-    suspend fun models(key: String): List<String> = withContext(Dispatchers.IO) {
-        withTimeout(30_000) { collectModels(key) { ensureActive(); fetch(it, 6_000_000) } }
+    data class Listing(val ids: List<String>, val recommended: String?) {
+        fun selection(current: String, explicit: Boolean, saved: Boolean): String =
+            if (explicit || saved) current else recommended ?: current
+
+        fun modelForSave(selected: String, automatic: Boolean): String? =
+            (if (automatic) recommended else selected)?.takeIf { it in ids }
     }
 
-    internal suspend fun collectModels(key: String, get: suspend (Request) -> String): List<String> {
+    suspend fun models(key: String): List<String> = listing(key, emptyList()).ids
+
+    suspend fun listing(key: String, bundled: List<String>): Listing = withContext(Dispatchers.IO) {
+        withTimeout(30_000) { collectListing(key, bundled) { ensureActive(); fetch(it, 6_000_000) } }
+    }
+
+    internal suspend fun collectModels(key: String, get: suspend (Request) -> String): List<String> =
+        collectListing(key, emptyList(), get).ids
+
+    internal suspend fun collectListing(key: String, bundled: List<String>, get: suspend (Request) -> String): Listing {
         val path = when (this) { GROK -> "language-models"; OPENROUTER -> "models/user"; else -> "models" }
         val initial = request(key, path).build()
         val seen = mutableSetOf<String>()
         val models = mutableSetOf<String>()
         val owners = mutableMapOf<String, String>()
+        val created = mutableMapOf<String, Long>()
         val ambiguous = mutableSetOf<String>()
+        val blocked = mutableSetOf<String>()
         var url = initial.url
         var size = 0
         while (true) {
@@ -187,6 +233,10 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
                 if (!accepts(key, source)) continue
                 hasValidID = true
                 val available = chats(row) && supportsChat(source)
+                if (!available) blocked += source
+                if (available) (row["created"].timestamp() ?: row["created_at"].timestamp())?.let { at ->
+                    created[source] = maxOf(created[source] ?: 0L, at)
+                }
                 val aliases = if (this == GROK || this == MISTRAL) row.array("aliases")?.map { it.jsonPrimitive.content }.orEmpty() else emptyList()
                 for (id in listOf(source) + aliases) {
                     if (!accepts(key, id)) continue
@@ -204,7 +254,27 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
             val param = if (!more) "pageToken" else if (this == CLAUDE) "after_id" else "after"
             url = initial.url.newBuilder().addQueryParameter(param, cursor).build()
         }
-        return (models - ambiguous).sorted()
+        val available = models.filterNot { it in ambiguous || owners.getValue(it) in blocked }.toSet()
+        fun date(id: String) = created[owners.getValue(id)] ?: 0L
+        val latest = available.maxOfOrNull(::date)
+        val preferred = bundled.firstOrNull { it in available && date(it) == latest }
+            ?: available.firstOrNull { owners[it] == it && date(it) == latest }
+            ?: available.firstOrNull { date(it) == latest }
+        return Listing(available.sorted(), preferred)
+    }
+
+    private fun JsonElement?.timestamp(): Long? {
+        val value = (this as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.length in 1..64 } ?: return null
+        val number = value.toDoubleOrNull()
+        if (number != null) {
+            val millis = if (number >= 100_000_000_000.0) number else number * 1_000
+            return millis.takeIf { it in 1.0..253_402_300_799_999.0 }?.toLong()
+        }
+        return runCatching {
+            val instant = if (value.length == 10) LocalDate.parse(value).atStartOfDay().toInstant(ZoneOffset.UTC)
+                else Instant.parse(value)
+            instant.toEpochMilli().takeIf { it > 0 }
+        }.getOrNull()
     }
 
     private fun JsonObject.flag(field: String): Boolean? {
@@ -227,7 +297,7 @@ enum class PhoneProvider(val title: String, val catalog: String, private val bas
 
     private fun chats(row: JsonObject): Boolean {
         if (row.flag("active") == false || row.flag("archived") == true ||
-            row.string("status")?.lowercase() in unavailable ||
+            row.string("status")?.trim()?.lowercase() in unavailable ||
             row["capabilities"]?.takeUnless { it is JsonNull }?.jsonObject?.flag("completion_chat") == false) return false
         val arch = row["architecture"]?.takeUnless { it is JsonNull }?.jsonObject
         fun supportsText(field: String, grokMode: String): Boolean =

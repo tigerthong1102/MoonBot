@@ -4,7 +4,7 @@
 # and the output lines and stdin commands are the same.
 # Exit code 3, with nothing written, means this script cannot listen here (no newer speech, the language is not
 # installed, or Windows' online speech recognition setting is off): the caller goes on without it.
-param([int]$EndpointMs = 0)
+param([int]$EndpointMs = 0, [string]$Language = [System.Globalization.CultureInfo]::CurrentUICulture.Name)
 
 $ErrorActionPreference = 'Stop'
 $cannotListen = 3
@@ -48,7 +48,7 @@ function Exit-CannotListen {
 }
 try {
   $tags = @([Windows.Media.SpeechRecognition.SpeechRecognizer]::SupportedTopicLanguages | ForEach-Object { $_.LanguageTag })
-  $tag = Select-SpeechLanguage $tags ([System.Globalization.CultureInfo]::CurrentUICulture.Name)
+  $tag = Select-SpeechLanguage $tags $Language
   if (-not $tag) { Exit-CannotListen }
   $recognizer = [Windows.Media.SpeechRecognition.SpeechRecognizer]::new([Windows.Globalization.Language]::new($tag))
   # No constraint added: the recognizer compiles its own dictation grammar.

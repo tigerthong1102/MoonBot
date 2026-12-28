@@ -290,6 +290,19 @@ public struct CompanionState: Sendable {
         hasMore[threadId] = page.hasMore ?? false
     }
 
+    private func roomTail(_ initial: String, in thread: String, excluding incoming: Set<String> = []) -> String {
+        let rows = messages[thread] ?? []
+        guard rows.contains(where: { $0.parentId == initial && !incoming.contains($0.id) }) else { return initial }
+        let children = Dictionary(grouping: rows.filter { !incoming.contains($0.id) }, by: \.parentId)
+        var visited = Set<String>()
+        var leaf = initial
+        while visited.insert(leaf).inserted {
+            guard let next = children[leaf], next.count == 1 else { return leaf }
+            leaf = next[0].id
+        }
+        return initial
+    }
+
     public mutating func merge(_ page: ThreadPage, intoThread threadId: String) {
         var byId = Dictionary(
             uniqueKeysWithValues: (messages[threadId] ?? []).map { ($0.id, $0) }
@@ -301,7 +314,12 @@ public struct CompanionState: Sendable {
             $0.at == $1.at ? $0.id < $1.id : $0.at < $1.at
         }
         hasMore[threadId] = page.hasMore ?? hasMore[threadId] ?? false
-        if let leaf = page.activeLeafId { activeLeafIds[threadId] = leaf }
+        if var leaf = page.activeLeafId {
+            if room(forThread: threadId) != nil {
+                leaf = roomTail(leaf, in: threadId, excluding: Set(page.messages.map(\.id)))
+            }
+            activeLeafIds[threadId] = leaf
+        }
         reconcileQueued(inThread: threadId)
     }
 
@@ -354,6 +372,9 @@ public struct CompanionState: Sendable {
                 if let index = bots.firstIndex(where: { $0.threadId == threadId }) {
                     bots[index].activeLeafId = message.id
                 }
+            } else if room(forThread: threadId) != nil,
+                      let leaf = activeLeafIds[threadId], message.parentId == leaf {
+                activeLeafIds[threadId] = roomTail(message.id, in: threadId)
             }
             if message.role == .bot, message.kind == .text {
                 clearStream(threadId)

@@ -91,8 +91,8 @@ internal fun openLanguageSettings(context: Context) {
 @Composable
 internal fun PrivacyDialog(
     fromComposer: Boolean = false,
-    allowAndSend: (() -> Unit)? = null,
     canChangeSharing: () -> Boolean = { true },
+    directDisclosure: String? = null,
     close: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -119,7 +119,13 @@ internal fun PrivacyDialog(
                         Text(stringResource(R.string.startupbot_sharing), modifier = Modifier.weight(1f))
                         androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
                     }
-                    Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                    if (directDisclosure != null) {
+                        Footnote(directDisclosure)
+                        Footnote(stringResource(R.string.startupbot_paired_disclosure))
+                    } else {
+                        Footnote(stringResource(if (connection?.isMobileAccount == true)
+                            R.string.startupbot_chat_disclosure else R.string.startupbot_paired_examples))
+                    }
                 }
                 if (fromComposer) return@Column
                 connection?.takeIf { it.isMobileAccount }?.let { account ->
@@ -143,17 +149,8 @@ internal fun PrivacyDialog(
                 Footnote(stringResource(R.string.google_analytics_details))
             }
         },
-        dismissButton = {
-            if (allowAndSend != null) TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
-        },
         confirmButton = {
-            if (allowAndSend != null) {
-                TextButton(enabled = canChangeSharing(), onClick = { if (canChangeSharing()) allowAndSend() }) {
-                    Text(stringResource(R.string.startupbot_allow_and_send))
-                }
-            } else {
-                TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
-            }
+            TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
         },
     )
 }
@@ -176,11 +173,11 @@ internal fun SettingsScreen(
     val status by session.status.collectAsState()
     val epoch by session.clientEpoch.collectAsState()
     val accountState by session.state.collectAsState()
-    val accountKey = connection?.takeIf { it.isMobileAccount && status != Session.Status.Unauthorized }?.id
+    val accountKey = connection?.takeIf { status != Session.Status.Unauthorized }?.id
     val retainedPlan = accountDraft ?: connection?.takeIf { it.isMobileAccount }?.let { rememberPlanDraft(session, it.id) }
     var showingProvider by rememberSaveable(accountKey, epoch) { mutableStateOf(false) }
     if (showingProvider && accountKey != null) {
-        PhoneProviderHome(null, accountKey, onExit = { showingProvider = false })
+        ConnectAI(accountKey, epoch) { showingProvider = false }
         return
     }
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
@@ -255,14 +252,13 @@ internal fun SettingsScreen(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.row),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
         ) {
             connection?.takeIf { it.isMobileAccount }?.let { account ->
                 key(account.id) {
                     SettingsSection(stringResource(R.string.usage_account)) {
+                        if (accountKey != null) ConnectAIRow { showingProvider = true }
                         if (status != Session.Status.Unauthorized) AiPlansButton()
-                        if (accountKey != null) SettingsButton(stringResource(R.string.phone_provider_key)) { showingProvider = true }
-                        if (!accountState.planOnly) AccountTranscriptButton(session, account.id)
                         if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
                         MobileSecurityButton(account)
                     }
@@ -270,6 +266,7 @@ internal fun SettingsScreen(
             }
 
             SettingsSection(null) {
+                if (!mobileAccount && accountKey != null) ConnectAIRow { showingProvider = true }
                 val context = LocalContext.current
                 val origin = mobileChatOrigin()?.toString()?.trimEnd('/')
                 InviteFriendsButton(session, connection?.takeIf {
@@ -308,6 +305,11 @@ internal fun SettingsScreen(
                     }
                 } else if (onConnect != null) {
                     SettingsButton(stringResource(R.string.ui_connect_a_computer), onClick = onConnect)
+                } else if (mobileAccount && accountKey != null) {
+                    SettingsButton(stringResource(R.string.ui_connect_a_computer)) {
+                        if (session.connection.value?.id == accountKey && session.clientEpoch.value == epoch &&
+                            session.status.value != Session.Status.Unauthorized) session.beginPairing()
+                    }
                 }
                 SettingsRow(stringResource(R.string.ui_connection), SettingsPolicy.statusText(resources, status))
                 if (bound != null) {
@@ -388,7 +390,11 @@ internal fun SettingsScreen(
             }
 
             SettingsSection(stringResource(R.string.ui_chat)) {
+                val context = LocalContext.current
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
+                MessageAlertSettings(environment.chatPreferences) {
+                    com.openmausbot.companion.InboxDelivery.refresh(context)
+                }
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
                 SettingsButton(stringResource(R.string.phone_twin_title)+" · "+stringResource(R.string.workspace_resource_memory)) { showingLocalTwin = true }
@@ -399,7 +405,6 @@ internal fun SettingsScreen(
                     key(account.id) {
                         NativeTodayButton(session, account.id)
                         ManagedAiScheduleButton(session, account.id)
-                        EraseMobileHistoryButton(session)
                     }
                 }
             }
@@ -489,6 +494,11 @@ internal fun SettingsScreen(
 
             if (!mobileAccount) SettingsSection(stringResource(R.string.ui_not_here)) {
                 Footnote(stringResource(R.string.ui_settingspolicy_not_here))
+            }
+            connection?.takeIf { it.isMobileAccount && !accountState.planOnly }?.let { account ->
+                key(account.id) {
+                    SettingsSection(null) { EraseMobileHistoryButton(session) }
+                }
             }
         }
     }
@@ -648,7 +658,7 @@ internal fun SettingsScreen(
 
 @Composable
 private fun SettingsSection(title: String?, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CompanionSpacing.tight)) {
         title?.let {
             Text(
                 text = it.uppercase(),
@@ -822,13 +832,13 @@ private fun EraseMobileHistoryButton(session: Session) {
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var busy by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
-    Text(stringResource(R.string.mobile_save_history), style = MaterialTheme.typography.bodySmall)
-    TextButton(enabled = !busy, onClick = {
+    Footnote(stringResource(R.string.mobile_save_history))
+    SettingsButton(stringResource(R.string.mobile_erase_history), enabled = !busy) {
         busy = true
         scope.launch {
             try { erase = session.prepareMobileHistoryErasure(language) } finally { busy = false }
         }
-    }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
+    }
     erase?.let { confirmed ->
         AlertDialog(
             onDismissRequest = { erase = null },

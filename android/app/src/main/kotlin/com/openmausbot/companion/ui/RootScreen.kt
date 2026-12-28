@@ -233,6 +233,7 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.CHATS -> key(connection?.id) {
+                            if (connection?.isMobileAccount == true) MobileReplySound()
                             val epoch by session.clientEpoch.collectAsState()
                             val links = remember(session, epoch) { Channel<String>(Channel.CONFLATED) }
                             Column(Modifier.fillMaxSize()) {

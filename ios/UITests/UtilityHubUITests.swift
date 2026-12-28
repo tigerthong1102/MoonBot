@@ -157,7 +157,12 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(add.frame.width, 44)
         XCTAssertGreaterThanOrEqual(add.frame.height, 44)
         XCTAssertFalse(app.textFields["connector-catalog-search"].exists)
+        XCTAssertTrue(app.buttons["hub-start-zalo"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog-card-googlesheets").firstMatch.exists)
+        XCTAssertFalse(app.buttons["connect-ai"].exists)
+        XCTAssertFalse(app.buttons["direct-chat-open"].exists)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        capture("Apps only", app)
         XCTAssertFalse(app.staticTexts["Connected"].exists, "Discovery does not prove a connected account")
         add.tap()
         let catalog = app.textFields["connector-catalog-search"]
@@ -193,7 +198,7 @@ final class UtilityHubUITests: XCTestCase {
         let field = app.textFields["roster-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("@pep")
-        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Pepper").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["roster-bot.preview-pepper"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertFalse(catalog.exists)
@@ -275,7 +280,7 @@ final class UtilityHubUITests: XCTestCase {
         add.tap()
         let search = app.textFields["connector-catalog-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["direct-chat-open"].exists)
+        XCTAssertFalse(app.buttons["direct-chat-open"].exists)
         XCTAssertFalse(app.secureTextFields["misa-code"].exists)
         search.tap()
         search.typeText("MISA")
@@ -332,21 +337,80 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(add.frame.width, 44)
         XCTAssertGreaterThanOrEqual(add.frame.height, 44)
         add.tap()
-        XCTAssertTrue(standalone.buttons["New thread"].waitForExistence(timeout: 5))
-        XCTAssertFalse(standalone.buttons["New bot"].exists)
-        XCTAssertFalse(standalone.buttons["New group"].exists)
+        XCTAssertTrue(standalone.buttons["account-agent-new"].waitForExistence(timeout: 5))
+        XCTAssertFalse(standalone.buttons["account-agent-new"].isEnabled)
+        XCTAssertTrue(standalone.buttons["account-group-new"].exists)
+        XCTAssertFalse(standalone.buttons["account-group-new"].isEnabled)
+        XCTAssertFalse(standalone.buttons["New thread"].exists)
         standalone.terminate()
 
         let paired = launch(standalone: false)
         paired.tabBars.buttons["AI Agents"].tap()
         let pairedAdd = paired.buttons["agents-create-menu"]
         XCTAssertTrue(pairedAdd.waitForExistence(timeout: 5))
+        XCTAssertFalse(paired.buttons["New group"].exists)
         pairedAdd.tap()
         XCTAssertTrue(paired.buttons["New bot"].waitForExistence(timeout: 5))
-        XCTAssertTrue(paired.buttons["New group"].exists)
-        XCTAssertTrue(paired.buttons["New thread"].exists)
-        paired.buttons["New thread"].tap()
-        XCTAssertTrue(paired.buttons["Pepper"].waitForExistence(timeout: 5))
+        let group = paired.buttons["New group"]
+        XCTAssertTrue(group.isHittable)
+        XCTAssertGreaterThanOrEqual(group.frame.height, 44)
+        XCTAssertFalse(paired.buttons["New thread"].exists)
+        XCTAssertFalse(paired.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier != %@", "New section", "agents-organize-section"
+        )).firstMatch.exists)
+        let snapshot = XCTAttachment(screenshot: paired.screenshot())
+        snapshot.name = "Agents creation menu"
+        snapshot.lifetime = .keepAlways
+        self.add(snapshot)
+    }
+
+    func testAIConnectionsUseDesktopShortcutsAndCorrectAPIForm() {
+        let app = launch(standalone: true)
+        let tab = app.tabBars.buttons["Connect"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        XCTAssertTrue(app.buttons["hub-utilities"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["connect-ai"].exists)
+        XCTAssertFalse(app.buttons["hub-apps-choose-computer"].exists)
+        app.buttons["hub-utilities"].tap()
+        app.buttons["hub-ai"].tap()
+        let more = app.buttons["ai-see-more"]
+        let plan = app.buttons["desktop-provider-chatgpt"]
+        let apiKey = app.buttons["mobile-provider-OpenAI"]
+        XCTAssertTrue(apiKey.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let hadToScroll = !plan.isHittable
+        if !hadToScroll { XCTAssertLessThan(apiKey.frame.maxY, plan.frame.minY) }
+        capture("Phone providers", app)
+        for _ in 0..<4 where !more.isHittable { app.swipeUp() }
+        XCTAssertTrue(plan.isHittable && more.isHittable)
+        XCTAssertGreaterThanOrEqual(plan.frame.height, 44)
+        XCTAssertFalse(app.buttons["desktop-provider-grokBuild"].exists)
+        capture("Connect providers", app)
+        plan.tap()
+        XCTAssertTrue(app.buttons["provider-pair"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["provider-pair"].isHittable)
+        let download = app.descendants(matching: .any)["desktop-download"]
+        XCTAssertTrue(download.isHittable)
+        XCTAssertLessThan(download.frame.height, 140)
+        capture("Subscription connection", app)
+        XCTAssertFalse(app.secureTextFields["direct-chat-key"].exists)
+        app.buttons["provider-setup-close"].tap()
+        more.tap()
+        XCTAssertTrue(app.buttons["desktop-provider-grokBuild"].waitForExistence(timeout: 5))
+        capture("Desktop choices", app)
+        let search = app.searchFields.firstMatch
+        for _ in 0..<4 where !search.isHittable { app.swipeDown() }
+        search.tap()
+        search.typeText("Claude")
+        let api = app.buttons["mobile-provider-Claude"]
+        XCTAssertTrue(api.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["desktop-provider-claudeApi"].exists)
+        capture("Search Claude", app)
+        api.tap()
+        XCTAssertTrue(app.secureTextFields["direct-chat-key"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["direct-chat-model-picker"].value as? String, "claude-opus-5-6")
+        XCTAssertFalse(app.buttons["direct-chat-save"].isEnabled)
+        capture("Claude model selection", app)
     }
 
     func testPhoneUtilitiesOpenTheRealDestinationsWithoutChangingTheAccount() {
@@ -355,11 +419,38 @@ final class UtilityHubUITests: XCTestCase {
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         app.buttons["hub-utilities"].tap()
+        app.buttons["hub-ai"].tap()
+        let router = app.buttons["mobile-provider-OpenRouter"]
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("OpenRouter")
+        XCTAssertTrue(router.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["desktop-provider-openrouter"].exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "mobile-provider-OpenRouter").count, 1)
+        capture("Unique OpenRouter", app)
+        router.tap()
+        let account = app.buttons["hub-openrouter"]
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        account.tap()
+        XCTAssertTrue(account.waitForNonExistence(timeout: 5))
+        let back = app.navigationBars["OpenRouter"].buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.buttons["direct-chat-open"].waitForExistence(timeout: 5))
         app.buttons["direct-chat-open"].tap()
         XCTAssertTrue(app.buttons["direct-chat-save"].waitForExistence(timeout: 5))
-        app.buttons["Close"].tap()
+        app.buttons["direct-chat-close"].tap()
+        XCTAssertTrue(app.buttons["direct-chat-close"].waitForNonExistence(timeout: 5))
+        app.buttons["provider-setup-close"].tap()
+        XCTAssertTrue(app.buttons["provider-setup-close"].waitForNonExistence(timeout: 5))
+        let directory = app.navigationBars["Connect AI"]
+        let closeSearch = directory.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
+        if closeSearch.isHittable { closeSearch.tap() }
+        let returnToUtilities = directory.buttons["BackButton"].firstMatch
+        XCTAssertTrue(returnToUtilities.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        returnToUtilities.tap()
         let destinations = [
-            ("hub-openrouter", "OpenRouter"), ("hub-today", "Today and reminders"),
+            ("hub-today", "Today and reminders"),
             ("hub-schedules", "Scheduled AI"), ("hub-local-twin", "AI Twin"),
             ("hub-computers", "Computers"), ("hub-usage", "Balance and usage"), ("hub-settings", "Settings")
         ]

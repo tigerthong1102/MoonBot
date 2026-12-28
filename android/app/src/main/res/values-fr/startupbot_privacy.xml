@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">En continuant, vous acceptez les conditions de StartupBot.</string>
     <string name="startupbot_sign_in_with_ai">Autoriser l’IA et se connecter</string>
     <string name="startupbot_sign_in_without_ai">Se connecter sans IA</string>
-    <string name="startupbot_chat_disclosure">Pour répondre, StartupBot envoie vos messages et les échanges récents à des fournisseurs d’IA tiers. L’IA peut consommer des crédits. Vous pouvez modifier ce choix dans Confidentialité.</string>
+    <string name="startupbot_chat_disclosure">Votre IA (ChatGPT, Claude ou Grok, par exemple) reçoit vos messages et parfois du contexte enregistré. StartupBot garde les chats pour les synchroniser. Des crédits peuvent être débités. Le partage cesse à la déconnexion ou si vous le coupez dans Confidentialité.</string>
     <string name="startupbot_sharing">Autoriser le partage avec les fournisseurs d’IA et les outils</string>
     <string name="startupbot_allow_and_send">Autoriser et envoyer</string>
+    <string name="startupbot_chat_recipient">%1$s reçoit vos messages et parfois du contexte enregistré. StartupBot garde les chats pour les synchroniser. Des crédits peuvent être débités. Le partage cesse à la déconnexion ou si vous le coupez dans Confidentialité.</string>
+    <string name="startupbot_message_dot">Point pour les messages non lus</string>
+    <string name="startupbot_message_sound">Son des nouveaux messages</string>
+    <string name="startupbot_paired_disclosure">Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?</string>
+    <string name="startupbot_paired_examples">Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ? (par exemple ChatGPT, Claude ou Grok)</string>
 </resources>

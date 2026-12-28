@@ -534,7 +534,11 @@ describe("private document intake", () => {
     ["Voice note.opus", "audio/ogg; codecs=opus", "audio/ogg"],
     ["Recording.M4A", "application/octet-stream", "audio/mp4"],
     ["recording.wav", "audio/x-wav", "audio/x-wav"],
-  ])("uploads %s as audio without a local path", async (name, type, mime) => {
+    ["startupbot-voice.weba", "audio/webm", "audio/webm"],
+    ["recording.weba", "", "audio/webm"],
+    ["audio.webm", "audio/webm; codecs=opus", "audio/webm"],
+    ["movie.webm", "video/webm", "video/webm"],
+  ])("uploads %s as media without a local path", async (name, type, mime) => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
       path: "/private/attachments/recording.opus", name, bytes: 3,
     }), { status: 201, headers: { "content-type": "application/json" } }));

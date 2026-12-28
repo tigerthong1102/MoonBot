@@ -15,6 +15,23 @@ class InboxDeliveryTest {
     private val origin = Uri.parse("https://inbox.example.test")
     private val id = "915c0993-3365-48a3-aed6-39b8dcb8ae70"
 
+    @Test fun coldSoundRefreshKeepsOnlyTheLastSenderForTheConfiguredOrigin() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        fun coldStart() = InboxPushSender(app, origin.toString())
+        assertNull(coldStart().resolve())
+        assertNull(coldStart().resolve("bad\nheader"))
+        assertEquals("sender-1", coldStart().resolve("sender-1"))
+        assertNull(InboxPushSender(app, "https://other.example.test").resolve())
+        coldStart().received(503, "sender-1")
+        assertEquals("sender-1", coldStart().resolve())
+        assertEquals("0", InboxDelivery.soundHeader(app))
+        assertEquals("sender-2", coldStart().resolve("sender-2"))
+        coldStart().received(401, "sender-1")
+        assertEquals("sender-2", coldStart().resolve())
+        coldStart().received(403, "sender-2")
+        assertNull(coldStart().resolve())
+    }
+
     @Test fun acceptsOnlyScopedRoomLinksOrPush() {
         val push = Intent().putExtra("startupbotInboxRoom", id)
         for (intent in listOf(push, Intent(Intent.ACTION_VIEW, Uri.parse("$origin/conversation/$id?lang=en")),

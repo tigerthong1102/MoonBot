@@ -62,6 +62,8 @@ class InMemoryOnboardingStore(initial: Boolean = false) : OnboardingStore {
 
 interface NotificationSink {
     fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String = "")
+    fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String, live: Boolean) =
+        deliver(notification, sequence, connectionId, computerName)
     fun setBadge(count: Int)
 }
 

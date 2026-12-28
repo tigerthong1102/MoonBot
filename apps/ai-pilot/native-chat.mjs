@@ -1,6 +1,7 @@
 import { MOBILE_ASSISTANT, MOBILE_TITLE, mobileBotName } from "./mobile-identity.mjs";
 import { freshLook } from "../../server/bot-look.ts";
 import { randomUUID } from "node:crypto";
+import { nativeUnread } from "./native-unread.mjs";
 import { nativeLive } from "./native-live.mjs";
 import { choiceRequestId, nativeHistory } from "./native-history.mjs";
 import { Fault } from "./ledger.mjs";
@@ -218,6 +219,12 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   }
   const readLook = db.prepare("SELECT color,mascotBody FROM mobile_agent_looks WHERE owner=? AND agent=?");
   const look = (owner,id) => readLook.get(owner,id) ?? {color:"cyan"};
+  const replies = nativeUnread(db);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS mobile_wake_on_reply AFTER INSERT ON mobile_unread_replies
+    BEGIN
+      UPDATE mobile_native_task_preferences SET value=json_remove(value,'$.snoozedUntil')
+      WHERE owner=NEW.owner AND thread=NEW.thread AND json_extract(value,'$.snoozedUntil')=0;
+    END;`);
   const { threadPage, search, exportTranscript } = nativeHistory(db,look);
   function create(owner, title = MOBILE_ASSISTANT) {
     if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
@@ -330,15 +337,16 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const config = models.readCatalog();
     const saved = profile(owner,id);
     const authoritativeChief = isChief(owner,id,threads,singleGroup,saved);
+    const notices = new Map(threads.filter(t => !t.shopReadOnly).map(t => [t.id,replies.status(owner,t.id)]));
     return { id, threadId:thread.id, name:saved?.name ?? (authoritativeChief ? mobileBotName(root.title) : root.title), title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
-      notifications:false, unread:false, ...look(owner,id), createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
+      notifications:false, unread:Array.from(notices.values()).some(n=>n.unread), ...look(owner,id), createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
         const selection = personalBinding?.selection(owner,t.id) ?? (t.provider === "openai-direct"
           ? {provider:t.provider,payer:"personal",modelReadOnly:true,
               modelSelection:{instanceId:t.provider,model:latestDirect.get(owner,t.id)?.model ?? ""}}
           : {modelSelection:models.selection(owner,t.id,config)});
-        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,...selection,...(t.shopReadOnly ? {shopReadOnly:true} : {}),busy:Boolean(turn),mobileTurnId:turn?.id};
+        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,...selection,...notices.get(t.id),...(t.shopReadOnly ? {shopReadOnly:true} : {}),busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
       modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
       ...threadPage(owner,thread.id,session,limit) };
@@ -618,7 +626,13 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       return;
     }
     if (taskId) throw new Fault(404,"not_found");
-    if (action === "read") { json(200,{ok:true}); return; }
+    if (action === "read") {
+      const target = threads.find(t=>!t.shopReadOnly && t.id===body?.threadId);
+      if (!target) throw new Fault(404,"not_found");
+      if (replies.read(owner,target.id,body.throughId)) changed(owner);
+      json(200,{ok:true});
+      return;
+    }
     const thread = threads.find(t => t.id === body.threadId);
     if (thread && action === "interrupt") {
       const turn = live.turn(owner,thread.id);

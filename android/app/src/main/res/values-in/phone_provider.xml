@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Model ini sudah tidak ada dalam daftar. Pilih model lain.</string>
     <string name="ui_discard_changes">Buang perubahan yang belum disimpan?</string>
     <string name="ui_discard_edits">Buang perubahan</string>
+    <string name="phone_connect_ai">Hubungkan AI</string>
+    <string name="phone_subscriptions">Langganan</string>
+    <string name="phone_home_hint">Hubungkan AI untuk memulai</string>
+    <string name="provider_subscription_hint">Pakai langganan? Hubungkan dulu di komputer, lalu pasangkan ponsel Anda.</string>
+    <string name="updates_empty_title">Tidak ada yang perlu Anda tangani</string>
+    <string name="updates_empty_description">Bot muncul di sini saat menunggu jawaban, sedang mengerjakan tugas, atau baru menyelesaikan pekerjaan.</string>
 </resources>

@@ -109,6 +109,27 @@ final class LocalChatDraftTests: XCTestCase {
     }
 
     @MainActor
+    func testChiefWithoutARootTaskUsesItsNameAndPreservesAssignedTitles() throws {
+        let data = """
+        {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,
+         "color":"blue","unread":false,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0}
+        """
+        var bot = try JSONDecoder().decode(Bot.self, from: Data(data.utf8))
+        bot.chiefOfStaff = true
+        let untitled = AppLanguage.message("Untitled thread")
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), "Ken")
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: false), untitled)
+        XCTAssertEqual(HomeChatLaunch.displayThreadTitle("Project", threadID: "root", bot: bot, mobile: true), "Project")
+        var task = try XCTUnwrap(bot.threadGroups().first?.tasks.first)
+        task.title = untitled
+        bot.tasks = [task]
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), untitled)
+        bot.tasks = nil
+        bot.threadId = "other"
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), untitled)
+    }
+
+    @MainActor
     func testShopReadOnlyFollowsOnlyTheSelectedTask() throws {
         let json = """
         {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,
@@ -170,6 +191,23 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertEqual(accepted.commandQuery, "/s")
         XCTAssertNil(Approval.take(&pending, id: original.id, context: context))
         XCTAssertNil(pending)
+    }
+
+    @MainActor
+    func testPersonalSendWaitsForFreshApprovalAfterOfflineDraft() throws {
+        typealias Approval = ChatView.SendApproval
+        let request = ChatView.DraftRequest(store: nil, revision: UUID(), thread: "thread", active: true, retry: 0)
+        var context = Approval.Context(request: request, scope: nil, conversation: "bot:one:thread",
+                                       draft: Data("draft".utf8), attachments: [], council: .off)
+        XCTAssertNil(Approval.personal(context: context, explicitText: nil, commandQuery: nil))
+        context.liveRevision = UUID()
+        let first = try XCTUnwrap(Approval.personal(context: context, explicitText: nil, commandQuery: nil))
+        var pending: Approval? = first
+        context.liveRevision = UUID()
+        XCTAssertNil(Approval.take(&pending, id: first.id, context: context))
+        let fresh = try XCTUnwrap(Approval.personal(context: context, explicitText: nil, commandQuery: nil))
+        XCTAssertEqual(fresh.context.draft, Data("draft".utf8))
+        XCTAssertNotEqual(first.id, fresh.id)
     }
 
     @MainActor
@@ -372,6 +410,22 @@ final class LocalChatDraftTests: XCTestCase {
         try store.setEnabled(true)
         try recover("stale", fourth, 2)
         XCTAssertNil(try read(2))
+    }
+
+    func testRevokedUnsentMessagesWithoutDraftStorageDoNotConsumeRetrySlots() throws {
+        var ids = MobileSendIDs<String>()
+        let revision = UUID()
+        for i in 0..<25 {
+            let attempt = UUID(), text = "draft-\(i)"
+            XCTAssertNotNil(ids.reserve(text, scope: nil, revision: revision, attempt: attempt))
+            XCTAssertTrue(ids.confirmUnadmitted(text, scope: nil, revision: revision, attempt: attempt))
+            XCTAssertFalse(ids.needsModeConfirmation)
+        }
+        let first = UUID()
+        let id = try XCTUnwrap(ids.reserve("uncertain", scope: nil, revision: revision, attempt: first))
+        XCTAssertEqual(ids.reserve("uncertain", scope: nil, revision: revision), id)
+        XCTAssertFalse(ids.confirmUnadmitted("uncertain", scope: nil, revision: revision, attempt: first))
+        XCTAssertTrue(ids.needsModeConfirmation)
     }
 
     func testUnadmittedAttemptsKeepTheirIDAndNeverCertifyAnOverlappingOrUnknownAttempt() throws {

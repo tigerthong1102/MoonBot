@@ -118,7 +118,7 @@ fun rosterPreview(messages: List<Message>, detail: ActivityDetail): String {
 }
 
 internal fun previewText(message: Message): String = message.publishedPage?.title ?: when (message.kind) {
-    Message.Kind.TEXT -> message.webhookContent?.task ?: message.text.orEmpty()
+    Message.Kind.TEXT -> (message.webhookContent?.task ?: message.text.orEmpty()).takeUnless(::containsOwnerPageAddress).orEmpty()
     Message.Kind.OPTIONS -> {
         val card = message.card
         when {
@@ -139,7 +139,7 @@ fun isActivityReceipt(message: Message): Boolean = when (message.kind) {
     else -> false
 }
 
-fun transcriptRows(messages: List<Message>, detail: ActivityDetail): List<TranscriptRow> {
+fun transcriptRows(messages: List<Message>, detail: ActivityDetail, revealing: String? = null): List<TranscriptRow> {
     val narration = mutableMapOf<String, MutableList<Message>>()
     val startedAt = mutableMapOf<String, Double>()
     var lastUserAt: Double? = null
@@ -178,6 +178,9 @@ fun transcriptRows(messages: List<Message>, detail: ActivityDetail): List<Transc
             if (turn != null) {
                 flush()
                 add(turn)
+            } else if (message.kind == Message.Kind.ACTIVITY && message.id == revealing) {
+                flush()
+                add(TranscriptRow.Single(message))
             } else if (message.id in hiddenIds || (detail == ActivityDetail.HIDDEN && isActivityReceipt(message))) {
             } else if (detail != ActivityDetail.REDUCED || message.kind != Message.Kind.ACTIVITY) {
                 flush()

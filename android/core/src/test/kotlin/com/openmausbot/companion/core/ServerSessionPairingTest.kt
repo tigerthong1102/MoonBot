@@ -223,6 +223,7 @@ class ServerSessionPairingTest {
         val invite = assertNotNull(PairingInvite.parse("https://mini.example/pair#code=ABCD-EFGH-JKLM"))
         val session = Session(
             scope, store, tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            mobileSharing = extraSaved?.let { approvedPairedSharing(it, "omb_sess_fixture") } ?: MobileChatSharing(),
             eventsFn = { _, _, _ -> flow { streamStarts++; awaitCancellation() } },
         )
         override fun close() { session.disconnect(); scope.cancel() }

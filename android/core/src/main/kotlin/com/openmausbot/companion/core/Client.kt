@@ -919,6 +919,7 @@ class CompanionClient(
     suspend fun send(
         text: String, to: MessageDestination, sendId: String, beforeDispatch: (suspend () -> Unit)? = null,
         localMemory: List<DeviceSource> = emptyList(),
+        selectedModel: ModelSelection? = null,
     ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
@@ -932,6 +933,12 @@ class CompanionClient(
                 put("text", text)
                 put("threadId", to.threadId)
                 put("sendId", sendId)
+                if (connection.isMobileAccount && to is MessageDestination.Bot && selectedModel?.instanceId == "startupbot-text") {
+                    if (!selectedModel.model.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.:-]*(/[A-Za-z0-9][A-Za-z0-9_.:-]*)*"))) {
+                        throw APIError.BadUrl
+                    }
+                    put("model", selectedModel.model)
+                }
                 if (connection.isMobileAccount && to is MessageDestination.Bot && localMemory.isNotEmpty() && ChatMemory.allowed(text)) {
                     put("localMemory", kotlinx.serialization.json.JsonArray(localMemory.filter { it.scope=="ken" || it.scope=="personal" }.map {
                         jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
@@ -1155,12 +1162,14 @@ class CompanionClient(
         makeRequest("POST", "/api/bots/${segment(botId)}/computer/join"),
     )
 
-    suspend fun markBotRead(botId: String, threadId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/read", body = jsonBody("threadId" to threadId)))
+    suspend fun markBotRead(botId: String, threadId: String? = null, throughId: String? = null) {
+        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/read", body = jsonBody(
+            "threadId" to threadId, "throughId" to throughId?.takeIf { connection.isMobileAccount },
+        )))
     }
 
-    suspend fun markRoomRead(roomId: String, threadId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId)))
+    suspend fun markRoomRead(roomId: String, threadId: String? = null, throughId: String? = null) {
+        sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId, "throughId" to throughId)))
     }
 
     @Serializable data class AiSchedule(val id: String, val prompt: String, val time: String, val timeZone: String,

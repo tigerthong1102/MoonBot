@@ -125,6 +125,7 @@ fun Room.forTask(selectedThreadId: String): Room? {
     return copy(
         threadId = selectedThreadId,
         unread = task?.unread ?: (tasks == null && selectedThreadId == threadId && unread),
+        lastReadMessageId = task?.lastReadMessageId ?: lastReadMessageId.takeIf { tasks == null && selectedThreadId == threadId },
         busyBotId = busyBotId.takeIf { selectedThreadId == threadId },
         messages = messages.takeIf { selectedThreadId == threadId },
         hasMore = hasMore.takeIf { selectedThreadId == threadId },

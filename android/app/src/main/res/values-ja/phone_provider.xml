@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">このモデルは一覧にありません。別のモデルを選択してください。</string>
     <string name="ui_discard_changes">保存していない変更を破棄しますか？</string>
     <string name="ui_discard_edits">変更を破棄</string>
+    <string name="phone_connect_ai">AI に接続</string>
+    <string name="phone_subscriptions">サブスクリプション</string>
+    <string name="phone_home_hint">AI に接続して始めましょう</string>
+    <string name="provider_subscription_hint">サブスクリプションを使うには、まずパソコンで接続し、次にスマートフォンをペアリングしてください。</string>
+    <string name="updates_empty_title">対応が必要な項目はありません</string>
+    <string name="updates_empty_description">ボットが回答を待っているとき、タスクを実行中のとき、作業を完了したときに、ここに表示されます。</string>
 </resources>

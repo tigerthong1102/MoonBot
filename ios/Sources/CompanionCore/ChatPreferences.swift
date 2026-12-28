@@ -134,7 +134,9 @@ public func rosterPreview(_ messages: [Message], detail: ActivityDetail) -> Stri
 func previewText(of message: Message) -> String {
     if let receipt = message.publishedPage { return receipt.title }
     switch message.kind {
-    case .text: return message.text ?? ""
+    case .text:
+        let text = message.text ?? ""
+        return PublishedPagePreview.containsOwnerAddress(text) ? "" : text
     case .options:
         guard let card = message.card else { return "" }
         return card.isPending && !card.subtitle.isEmpty ? card.subtitle : card.title
@@ -147,13 +149,13 @@ func previewText(of message: Message) -> String {
     }
 }
 
-public func transcriptRows(_ input: [Message], detail: ActivityDetail) -> [TranscriptRow] {
+public func transcriptRows(_ input: [Message], detail: ActivityDetail, revealing: String? = nil) -> [TranscriptRow] {
     let messages = input.filter { $0.kind != .digest || (detail != .hidden && $0.digest?.isVisible == true) }
     switch detail {
     case .full:
         return messages.map(TranscriptRow.message)
     case .hidden:
-        return messages.filter { $0.kind != .activity }.map(TranscriptRow.message)
+        return messages.filter { $0.kind != .activity || $0.id == revealing }.map(TranscriptRow.message)
     case .reduced:
         var rows: [TranscriptRow] = []
         var run: [Message] = []
@@ -168,7 +170,7 @@ public func transcriptRows(_ input: [Message], detail: ActivityDetail) -> [Trans
         }
 
         for message in messages {
-            guard message.kind == .activity else {
+            guard message.kind == .activity, message.id != revealing else {
                 flush()
                 rows.append(.message(message))
                 continue
@@ -182,5 +184,211 @@ public func transcriptRows(_ input: [Message], detail: ActivityDetail) -> [Trans
         }
         flush()
         return rows
+    }
+}
+
+public enum MessageNotice: Hashable, Sendable {
+    case read
+    case unread(Int?)
+
+    public var isUnread: Bool { self != .read }
+
+    public var count: Int? {
+        if case let .unread(value) = self { return value }
+        return nil
+    }
+
+    public mutating func include(_ notice: MessageNotice) {
+        guard notice.isUnread else { return }
+        if !isUnread { self = notice }
+        else if let total = count, let extra = notice.count { self = .unread(total + extra) }
+        else { self = .unread(nil) }
+    }
+}
+
+extension Message {
+    private var conversationText: String? {
+        guard kind == .text, role != .unknown, at.isFinite, at > 0,
+              draftBlock == nil, threadRef == nil, comm == nil, inbox == nil, relay == nil,
+              peerAsk == nil, peerPost == nil, reaction == nil, webhookContent == nil,
+              automated != true, relayed != true, aside != true, webhookPost != true,
+              role != .bot || turnId == nil || turnTerminal == true,
+              let text, !text.isEmpty else { return nil }
+        return text
+    }
+
+    public var canAcknowledgeReply: Bool {
+        role == .bot && conversationText != nil
+    }
+
+    public var canPreviewInList: Bool {
+        guard let text = conversationText else { return false }
+        return !text.localizedCaseInsensitiveContains("<attached-") && !text.localizedCaseInsensitiveContains("<file-ref")
+    }
+}
+
+public struct LiveReplyNotices {
+    private struct Snapshot {
+        let bot: String
+        let reply: String?
+        let snoozedUntil: Double?
+    }
+    private var previous: [String: Snapshot] = [:]
+    private var started: Double?
+    private var delivered: [String] = []
+
+    public init() {}
+
+    public mutating func refresh(_ state: CompanionState, now: Double) -> Bool {
+        if started == nil { started = now }
+        var next: [String: Snapshot] = [:]
+        var arrived = false
+        for bot in state.bots where bot.hidden != true {
+            let tasks = Dictionary(grouping: bot.visibleTasks, by: \.threadId)
+            for (thread, matches) in tasks {
+                guard matches.count == 1, !thread.isEmpty, let task = matches.first,
+                      task.archivedAt == nil, task.heldUnread == nil, task.private != true, task.shopReadOnly != true else { continue }
+                let until = task.snoozedUntil
+                next[thread] = Snapshot(bot: bot.id, reply: task.unreadThroughId, snoozedUntil: until)
+                guard let prior = previous[thread], prior.bot == bot.id,
+                      task.unread == true, (task.unreadCount ?? 0) > 0,
+                      let id = task.unreadThroughId, id.hasSuffix("-answer"), id.count > 7,
+                      prior.reply != id, !delivered.contains(id), until != 0 else { continue }
+                let at: Double
+                if thread == bot.threadId || state.messages[thread] != nil || state.hasLoadedPage(forThread: thread) ||
+                    state.activeLeafIds[thread] != nil {
+                    let rows = state.visibleTranscript(forThread: thread)
+                    let leaf = state.activeLeafIds[thread] ?? (thread == bot.threadId ? bot.activeLeafId : nil)
+                    guard leaf == nil || rows.last?.id == leaf,
+                          let reply = rows.last(where: { $0.id == id }), reply.canAcknowledgeReply,
+                          task.unreadThroughAt.map({ $0 == reply.at }) ?? true else { continue }
+                    at = reply.at
+                } else {
+                    guard let timestamp = task.unreadThroughAt else { continue }
+                    at = timestamp
+                }
+                guard at.isFinite, at >= (started ?? now), at <= now,
+                      (until ?? 0) <= at, (prior.snoozedUntil ?? 0) <= at else { continue }
+                delivered.append(id)
+                if delivered.count > 128 { delivered.removeFirst() }
+                arrived = true
+            }
+        }
+        previous = next
+        return arrived
+    }
+
+    public static func isLive(sequence: Int?, after snapshot: Int?) -> Bool {
+        guard let snapshot, let sequence else { return false }
+        return sequence > snapshot
+    }
+}
+
+public struct MessageLine: Hashable, Sendable {
+    public let text: String
+    public let at: Double
+    public let notice: MessageNotice
+
+    public init(messages: [Message], unread: Bool, lastReadID: String?, held: Bool = false, reported: Int? = nil) {
+        let last = messages.last(where: \.canPreviewInList)
+        let body = last.map { message in
+            if let receipt = message.publishedPage { return receipt.title }
+            return PublishedPagePreview.containsOwnerAddress(message.text ?? "") ? "" : message.selectableText
+        } ?? ""
+        text = body.prefix(320).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        at = last?.at ?? 0
+        guard unread else { notice = .read; return }
+        if !held, let reported, (1...Int(Int32.max)).contains(reported) {
+            notice = .unread(reported)
+            return
+        }
+        guard !held, let lastReadID, !lastReadID.isEmpty,
+              let boundary = messages.lastIndex(where: { $0.id == lastReadID }) else {
+            notice = .unread(nil)
+            return
+        }
+        let total = messages[(boundary + 1)...].reduce(0) {
+            $0 + ($1.role == .bot && $1.canPreviewInList ? 1 : 0)
+        }
+        notice = .unread(total > 0 ? total : nil)
+    }
+}
+
+extension CompanionState {
+    public func allowsSearchTarget(_ hit: SearchHit) -> Bool {
+        guard hit.kind != .digest, !hit.threadId.isEmpty, !hit.messageId.isEmpty else { return false }
+        let tasks: [BotTask]?
+        switch (hit.botId, hit.groupId) {
+        case let (.some(id), nil):
+            guard let owner = bot(forThread: hit.threadId), owner.id == id, owner.hidden != true else { return false }
+            tasks = owner.tasks
+        case let (nil, .some(id)):
+            guard let room = room(forThread: hit.threadId), room.id == id else { return false }
+            tasks = room.tasks
+        default: return false
+        }
+        guard let tasks, !tasks.isEmpty else { return true }
+        let matches = tasks.filter { $0.threadId == hit.threadId }
+        guard matches.count == 1, let task = matches.first else { return false }
+        return task.private != true && task.shopReadOnly != true && task.routineRunId == nil
+    }
+
+    public func searchPreview(for hit: SearchHit) -> String {
+        guard allowsSearchTarget(hit), hit.previewSafe != false, hit.role != .unknown else { return "" }
+        let matches = messages[hit.threadId]?.filter { $0.id == hit.messageId } ?? []
+        guard matches.count <= 1, hit.previewSafe == true || !matches.isEmpty else { return "" }
+        let known = matches.first
+        if let known {
+            guard known.role == hit.role, known.kind == hit.kind else { return "" }
+            if hit.kind == .text && !known.canPreviewInList { return "" }
+        }
+        let text = hit.displayedPublishedPageSnippet(knownMessage: known)
+        return text.localizedCaseInsensitiveContains("<attached-") || text.localizedCaseInsensitiveContains("<file-ref") ? "" : text
+    }
+
+    public func messageLine(threadID: String, task: BotTask?, unread: Bool, roomCursor: String? = nil) -> MessageLine {
+        let task = task?.threadId == threadID ? task : nil
+        guard task?.shopReadOnly != true, task?.private != true, task?.routineRunId == nil else {
+            return MessageLine(messages: [], unread: false, lastReadID: nil)
+        }
+        let visible = visibleTranscript(forThread: threadID)
+        let leaf = activeLeafIds[threadID] ?? bot(forThread: threadID)?.activeLeafId
+        var previous: String?
+        var seen = Set<String>()
+        let resolved = (leaf == nil || visible.last?.id == leaf) && visible.allSatisfy { message in
+            defer { previous = message.id }
+            return !message.id.isEmpty && seen.insert(message.id).inserted &&
+                (previous == nil || message.parentId == nil || message.parentId == previous)
+        }
+        let boundary = (task?.updatedAt ?? 0) <= (visible.last?.at ?? 0) ? task?.lastReadMessageId ?? roomCursor : nil
+        return MessageLine(messages: resolved ? visible : [], unread: task?.unread ?? unread,
+                           lastReadID: boundary, held: task?.heldUnread != nil, reported: task?.unreadCount)
+    }
+
+    public func notices(tasks: [BotTask]?, threadID: String, unread: Bool, roomCursor: String? = nil,
+                        excluding: String? = nil) -> MessageNotice {
+        var result = MessageNotice.read
+        if let tasks, tasks.contains(where: { $0.unread != nil }) {
+            for task in tasks where task.unread == true && task.routineRunId == nil && task.threadId != excluding {
+                let line = messageLine(threadID: task.threadId, task: task, unread: true,
+                                       roomCursor: task.threadId == threadID ? roomCursor : nil)
+                result.include(line.notice)
+            }
+        } else if unread && threadID != excluding && (tasks?.contains { $0.routineRunId == nil } ?? true) {
+            result = messageLine(threadID: threadID, task: nil, unread: true, roomCursor: roomCursor).notice
+        }
+        return result
+    }
+
+    public func messageNotices(excluding: String? = nil) -> MessageNotice {
+        var result = MessageNotice.read
+        for bot in bots where bot.hidden != true {
+            result.include(notices(tasks: bot.tasks, threadID: bot.threadId, unread: bot.unread, excluding: excluding))
+        }
+        for room in rooms {
+            result.include(notices(tasks: room.tasks, threadID: room.threadId, unread: room.unread,
+                                   roomCursor: room.lastReadMessageId, excluding: excluding))
+        }
+        return result
     }
 }

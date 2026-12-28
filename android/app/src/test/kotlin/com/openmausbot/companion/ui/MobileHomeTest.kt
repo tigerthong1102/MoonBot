@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.CompanionState
 import com.openmausbot.companion.core.ModelSelection
+import com.openmausbot.companion.core.PhoneProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,6 +21,32 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MobileHomeTest {
+    @Test fun welcomeResumesOnlyTheMatchingGuestProviderAndSettingsStillOpensSetup() {
+        val saved = PhoneProvider.OPENAI
+        assertFalse(shouldEditPhoneProvider(account = null, requested = saved, saved = saved))
+        assertTrue(shouldEditPhoneProvider(account = null, requested = PhoneProvider.CLAUDE, saved = saved))
+        assertTrue(shouldEditPhoneProvider(account = null, requested = saved, saved = null))
+        assertTrue(shouldEditPhoneProvider(account = "account", requested = saved, saved = saved))
+        assertFalse(shouldEditPhoneProvider(account = "account", requested = null, saved = saved))
+        assertFalse(shouldEditPhoneProvider(account = null, requested = null, saved = saved))
+    }
+
+    @Test fun inboxVoiceOnlyAcceptsTheVisibleTrustedPageAndMicrophoneAlone() {
+        val valid = "https://inbox.example.invalid"
+        val other = "https://other.example.invalid"
+        val origin = checkNotNull(personalInboxOrigin(valid))
+        val microphone = android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE
+        fun allowed(document: String?, requester: String, vararg resources: String, visible: Boolean = true) =
+            canRequestInboxMicrophone(origin, document, android.net.Uri.parse(requester), resources, visible)
+        assertTrue(allowed("$valid/path", valid, microphone))
+        assertFalse(allowed(valid, valid, microphone, visible = false))
+        assertFalse(allowed(null, valid, microphone))
+        assertFalse(allowed(other, valid, microphone))
+        assertFalse(allowed(valid, other, microphone))
+        assertFalse(allowed(valid, "$valid:3000", microphone))
+        assertFalse(allowed(valid, valid, microphone, android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        assertFalse(allowed(valid, valid))
+    }
     private val chief = Bot("bot", "thread", "My chief", "CEO", "", false, "", false,
         ModelSelection("startupbot-text", "fixture"), 0.0, chiefOfStaff = true)
 

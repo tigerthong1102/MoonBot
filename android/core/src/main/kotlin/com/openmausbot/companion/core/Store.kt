@@ -245,14 +245,27 @@ data class CompanionState(
         )
     }
 
+    private fun roomTail(initial: String, rows: List<Message>, incoming: Set<String> = emptySet()): String {
+        if (rows.none { it.parentId == initial && it.id !in incoming }) return initial
+        val children = rows.filterNot { it.id in incoming }.groupBy(Message::parentId)
+        val visited = hashSetOf<String>()
+        var leaf = initial
+        while (visited.add(leaf)) leaf = children[leaf]?.singleOrNull()?.id ?: return leaf
+        return initial
+    }
+
     fun merge(page: ThreadPage, threadId: String): CompanionState {
         val byId = transcript(threadId).associateByTo(linkedMapOf(), Message::id)
         page.messages.forEach { byId[it.id] = updatedRow(it, byId[it.id]) }
         val merged = byId.values.sortedWith(compareBy<Message> { it.at }.thenBy { it.id })
+        val resolvedLeaf = page.activeLeafId?.let { initial ->
+            if (roomOwningTask(threadId) == null) return@let initial
+            roomTail(initial, merged, page.messages.mapTo(hashSetOf(), Message::id))
+        }
         return copy(
             messages = messages + (threadId to merged),
             hasMore = hasMore + (threadId to (page.hasMore ?: hasMore[threadId] ?: false)),
-            activeLeafIds = page.activeLeafId?.let { activeLeafIds + (threadId to it) } ?: activeLeafIds,
+            activeLeafIds = resolvedLeaf?.let { activeLeafIds + (threadId to it) } ?: activeLeafIds,
         ).reconcileQueued(threadId)
     }
 
@@ -273,10 +286,15 @@ data class CompanionState(
         is Frame.Message -> {
             val leaf = if (activeLeafIds.containsKey(frame.threadId)) activeLeafIds[frame.threadId]
                 else botForThread(frame.threadId)?.activeLeafId
+            val updated = append(messages, frame.threadId, frame.message)
+            val leaves = if (frame.message.parentId == leaf) {
+                val tail = if (roomOwningTask(frame.threadId) == null) frame.message.id
+                    else roomTail(frame.message.id, updated[frame.threadId].orEmpty())
+                activeLeafIds + (frame.threadId to tail)
+            } else activeLeafIds
             var result = copy(
-                messages = append(messages, frame.threadId, frame.message),
-                activeLeafIds = if (frame.message.parentId == leaf)
-                    activeLeafIds + (frame.threadId to frame.message.id) else activeLeafIds,
+                messages = updated,
+                activeLeafIds = leaves,
                 bots = bots.map {
                     if (
                         it.threadId == frame.threadId &&

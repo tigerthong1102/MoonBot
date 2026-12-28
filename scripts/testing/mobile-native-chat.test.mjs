@@ -717,7 +717,7 @@ it("finds Vietnamese text and literal punctuation only in the owner's saved hist
   const {hits} = await (await request(token,search)).json();
   expect(hits.map(h=>h.messageId)).toEqual([target+"-answer",target]);
   for (const hit of hits) {
-    expect(hit).toMatchObject({botId:bot.id,threadId:bot.threadId,onActivePath:true,kind:"text"});
+    expect(hit).toMatchObject({botId:bot.id,threadId:bot.threadId,onActivePath:true,kind:"text",previewSafe:true});
     expect(hit.snippet.slice(hit.matchStart,hit.matchStart+hit.matchLength).toLowerCase()).toBe("báo cáo (*)");
     const page = await (await request(token,"/api/threads/"+bot.threadId+"/messages?around="+hit.messageId)).json();
     expect(page.messages.at(-1).id).toBe(hit.messageId);
@@ -725,6 +725,24 @@ it("finds Vietnamese text and literal punctuation only in the owner's saved hist
   }
   expect((await (await request(token,search+"&limit=1")).json()).hits).toHaveLength(1);
   expect((await (await request(await signIn("bob"),search)).json()).hits).toEqual([]);
+});
+
+it("opens a mobile search result without returning private file details in its preview", async () => {
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const id = randomUUID();
+  const path = "directory/".repeat(16) + "invoice.pdf";
+  const prompt = '<attached-file path="' + path + '"/>';
+  const answer = path + " ".repeat(120) + "<FILE-REF/>";
+  fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)")
+    .run("alice",bot.threadId,id,prompt,answer,1);
+  const {hits} = await (await request(token,"/api/search?q=invoice.pdf")).json();
+  expect(hits.map(hit=>hit.messageId)).toEqual([id+"-answer",id]);
+  for (const hit of hits) {
+    expect(hit).toMatchObject({botId:bot.id,threadId:bot.threadId,previewSafe:false,snippet:"",matchStart:0,matchLength:0});
+    const page = await (await request(token,"/api/threads/"+bot.threadId+"/messages?around="+hit.messageId)).json();
+    expect(page.messages.at(-1).id).toBe(hit.messageId);
+  }
 });
 
 it("exports a whole private mobile conversation in the formats the original share sheets consume", async () => {

@@ -284,7 +284,7 @@ struct MobileSendIDs<Message: Hashable> {
         return entry.id
     }
 
-    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID,
+    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
                                     attempt: UUID) -> Bool {
         let key = Key(revision: revision, scope: scope, message: message)
         guard pending[key]?.state == .attempting(attempt) else { return false }

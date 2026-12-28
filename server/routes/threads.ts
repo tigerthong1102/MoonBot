@@ -643,7 +643,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
           const active = onActivePath(hit.threadId, hit.messageId);
           if (bot) {
             const task = store.taskByThread(bot.id, hit.threadId);
-            return { ...hit, botId: bot.id, name: bot.name, task: task?.title, onActivePath: active };
+            const result = bot.hidden || task?.private || task?.routineRunId != null
+              ? { ...hit, previewSafe: false, snippet: "", matchStart: 0, matchLength: 0 }
+              : hit;
+            return { ...result, botId: bot.id, name: bot.name, task: task?.title, onActivePath: active };
           }
           if (group) {
             const task = store.groupTaskByThread(group.id, hit.threadId);

@@ -4,6 +4,53 @@ import XCTest
 #if MOBILE_CHAT_FIXTURE
 final class LocalizationLayoutTests: XCTestCase {
     @MainActor
+    func testFirstHomeOffersAIInTheSelectedLanguage() {
+        continueAfterFailure = false
+        for (tag, caption, appearance, size) in [
+            ("en", "Connect AI to get started", "light", "L"),
+            ("en", "Connect AI to get started", "dark", "AccessibilityL"),
+            ("vi", "Kết nối AI để bắt đầu", "light", "L"),
+            ("vi", "Kết nối AI để bắt đầu", "dark", "XXXL"),
+            ("fa", "برای شروع، به هوش مصنوعی متصل شوید", "light", "L")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-startupbot.ga4.optIn", "NO", "-store-preview", "-computer-help-preview",
+                "-standalone-threads-preview", "-chief-empty-home-preview", "-AppleLanguages", "(\(tag))",
+                "-companion.prefs.language", tag, "-companion.prefs.appearance", appearance,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+                "-companion.prefs.islandIntro", "never", "-companion.onboarding.welcomeSeen", "YES",
+                "-companion.onboarding.notificationsSeen", "YES"
+            ]
+            app.launch()
+            defer { app.terminate() }
+            XCTAssertTrue(app.staticTexts[caption].waitForExistence(timeout: 12), tag)
+            let key = app.buttons["home-api-key"]
+            XCTAssertFalse(app.buttons["connect-ai"].exists)
+            for name in ["OpenAI", "Claude", "DeepSeek"] {
+                XCTAssertFalse(app.buttons["mobile-provider-" + name].exists)
+            }
+            for id in ["chatgpt", "antigravity", "grok"] { XCTAssertFalse(app.buttons["desktop-provider-" + id].exists) }
+            let hint = app.buttons["home-subscription-help"]
+            XCTAssertTrue(hint.exists)
+            XCTAssertGreaterThanOrEqual(hint.frame.height, 44)
+            if tag == "vi" { XCTAssertTrue(hint.label.contains("Dùng gói thuê bao?")) }
+            snapshot(app, "FirstHome-" + tag + "-" + appearance)
+            let rect = key.frame
+            XCTAssertGreaterThanOrEqual(rect.height, 44, tag)
+            XCTAssertLessThanOrEqual(rect.maxY, hint.frame.minY, tag)
+            XCTAssertGreaterThanOrEqual(rect.width, 44, tag)
+            XCTAssertEqual(rect.width, hint.frame.width, accuracy: 1, tag)
+            XCTAssertGreaterThanOrEqual(rect.minX, 0, tag)
+            XCTAssertLessThanOrEqual(rect.maxX, app.frame.maxX + 1, tag)
+            if size == "L", app.frame.width >= 375 {
+                XCTAssertTrue(hint.isHittable)
+                XCTAssertTrue(key.isHittable)
+            }
+        }
+    }
+
+    @MainActor
     func testWelcomeAndEmailAtLargeType() async throws {
         executionTimeAllowance = 2400
         let samples = [
@@ -70,7 +117,12 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(terms.exists, tag)
             XCTAssertFalse(terms.label.isEmpty, tag)
             XCTAssertNotEqual(terms.label, "account_terms", tag)
-            XCTAssertTrue(app.buttons["mobile-connect-computer"].exists, tag)
+            let computer = app.buttons["mobile-connect-computer"]
+            XCTAssertTrue(computer.exists, tag)
+            XCTAssertGreaterThanOrEqual(computer.frame.height, 55, tag)
+            XCTAssertEqual(computer.frame.width, entryFrame.width, accuracy: 1, tag)
+            XCTAssertEqual(computer.frame.midX, screen.midX, accuracy: 2, tag)
+            XCTAssertGreaterThanOrEqual(terms.frame.minY, computer.frame.maxY, tag)
             if ["en", "tr", "fa"].contains(tag) {
                 let language = app.buttons["welcome-language"]
                 XCTAssertTrue(language.isHittable, tag)
@@ -78,11 +130,11 @@ final class LocalizationLayoutTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(languageFrame.height, 44, tag)
                 XCTAssertGreaterThanOrEqual(languageFrame.width, 44, tag)
                 XCTAssertFalse(skipFrame.intersects(languageFrame), tag)
-                let tiles = ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"].map {
-                    app.buttons[$0].frame
+                let tiles = ["OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"].map {
+                    app.buttons["mobile-provider-" + $0].frame
                 }
                 let rows = Dictionary(grouping: tiles) { Int($0.midY.rounded()) }
-                XCTAssertTrue((2...3).contains(rows.count), tag)
+                XCTAssertTrue([2, 3, 6].contains(rows.count), tag)
                 XCTAssertEqual(Set(rows.values.map(\.count)).count, 1, tag)
                 for (index, tile) in tiles.enumerated() {
                     XCTAssertGreaterThanOrEqual(tile.height, 44, tag)
@@ -215,6 +267,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let action = app.buttons["mobile-login-send"]
         let keyboard = app.keyboards.firstMatch
         let usesScreenKeyboard = keyboard.exists
+        XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5))
         action.tap()
         let code = app.buttons["login-use-email-code"]
         let password = app.buttons["login-use-password"]
@@ -252,6 +305,59 @@ final class LocalizationLayoutTests: XCTestCase {
         XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
     }
 
+    #if DEBUG && MOBILE_CHAT_FIXTURE
+    @MainActor
+    func testEmailCodeProgressKeepsFormStable() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(vi)", "-companion.prefs.language", "vi",
+            "--startupbot-test-fresh-welcome", "--startupbot-test-email-progress"
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 12))
+        guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
+        try await typeEmail("layout@example.invalid", into: email, in: app)
+        let action = app.buttons["mobile-login-send"]
+        XCTAssertTrue(action.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        action.tap()
+        let code = app.buttons["login-use-email-code"]
+        let password = app.buttons["login-use-password"]
+        let terms = app.descendants(matching: .any)["mobile-login-terms"].firstMatch
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10), "Email keyboard stayed open")
+        XCTAssertTrue(code.isSelected)
+        let controls = [code, password, action, terms]
+        for control in controls {
+            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+        XCTAssertTrue(action.isEnabled)
+        let before = controls.map { $0.frame }
+        let progress = app.descendants(matching: .any)["login-progress"].firstMatch
+        XCTAssertFalse(progress.exists)
+        action.tap()
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        snapshot(app, "Stable email code progress")
+        XCTAssertFalse(keyboard.exists)
+        XCTAssertTrue(code.isSelected)
+        XCTAssertFalse(app.secureTextFields["mobile-login-code"].exists)
+        for button in [code, password, action] { XCTAssertFalse(button.isEnabled) }
+        for (control, frame) in zip(controls, before) {
+            XCTAssertTrue(control.exists)
+            let current = control.frame
+            XCTAssertEqual(current.midX, frame.midX, accuracy: 1, control.identifier)
+            XCTAssertEqual(current.midY, frame.midY, accuracy: 1, control.identifier)
+            XCTAssertEqual(current.width, frame.width, accuracy: 1, control.identifier)
+            XCTAssertEqual(current.height, frame.height, accuracy: 1, control.identifier)
+        }
+        XCTAssertEqual(progress.frame.midX, action.frame.midX, accuracy: 1)
+        XCTAssertEqual(progress.frame.midY, action.frame.midY, accuracy: 1)
+    }
+    #endif
+
     @MainActor
     func testExplicitSignInStaysAboveNumberPad() async throws {
         continueAfterFailure = false
@@ -267,6 +373,7 @@ final class LocalizationLayoutTests: XCTestCase {
         guard focusEmptyField(email, in: app) else { return XCTFail("Email field is not ready") }
         try await typeEmail("layout@example.invalid", into: email, in: app)
         let signIn = app.buttons["mobile-login-send"]
+        XCTAssertTrue(signIn.wait(for: \.isHittable, toEqual: true, timeout: 5))
         signIn.tap()
         let code = app.secureTextFields["mobile-login-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))

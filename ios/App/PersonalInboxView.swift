@@ -280,8 +280,11 @@ struct InboxWebPage: UIViewRepresentable {
                         self?.update(id: id, text: text, active: starting || listening, failed: error != nil)
                     }
             case "finish" where token == id:
-                stop()
-                send(["id": id, "status": "done"])
+                if dictation.isListening { dictation.finish() }
+                else {
+                    stop()
+                    send(["id": id, "status": "done"])
+                }
             case "cancel" where token == id:
                 stop()
             default: break

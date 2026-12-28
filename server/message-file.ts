@@ -370,6 +370,7 @@ export function mimeFor(path: string): string {
     case ".mp4": return "video/mp4";
     case ".m4v": return "video/x-m4v";
     case ".webm": return "video/webm";
+    case ".weba": return "audio/webm";
     case ".mov": return "video/quicktime";
     case ".mp3": return "audio/mpeg";
     case ".m4a": return "audio/mp4";

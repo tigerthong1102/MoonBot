@@ -16,6 +16,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -89,6 +91,8 @@ class Session(
 
     private val _steeringInstanceIds = MutableStateFlow<Set<String>>(emptySet())
     val steeringInstanceIds: StateFlow<Set<String>> = _steeringInstanceIds.asStateFlow()
+    private val _providerRecipients = MutableStateFlow<Map<Pair<String, String>, String>>(emptyMap())
+    val providerRecipients = _providerRecipients.asStateFlow()
 
     private val _connection = MutableStateFlow<Connection?>(null)
     val connection: StateFlow<Connection?> = _connection.asStateFlow()
@@ -100,6 +104,8 @@ class Session(
     val status: StateFlow<Status> = _status.asStateFlow()
     private val _workspaceLiveEpoch = MutableStateFlow(0L)
     val workspaceLiveEpoch = _workspaceLiveEpoch.asStateFlow()
+    private val _mobileReplies = MutableSharedFlow<MobileReplySignal>(extraBufferCapacity = 1)
+    val mobileReplies = _mobileReplies.asSharedFlow()
 
     private val _restoreState = MutableStateFlow<RestoreState>(RestoreState.Pending)
     val restoreState: StateFlow<RestoreState> = _restoreState.asStateFlow()
@@ -215,7 +221,10 @@ class Session(
         nativeReviewAttempts.value = emptyMap()
         _routineRunStreamEpoch.value = null
         _pairedReadStreamLive.value = false
-        if (endAttempt || activeStreamAttempt?.revoked == true) _steeringInstanceIds.value = emptySet()
+        if (endAttempt || activeStreamAttempt?.revoked == true) {
+            _steeringInstanceIds.value = emptySet()
+            _providerRecipients.value = emptyMap()
+        }
     }
 
     @Volatile private var client: CompanionClient? = null
@@ -300,6 +309,14 @@ class Session(
                     val revoked = origin?.connection?.id?.let(::capturedMobileSession)
                     val version = revoked?.let { credentialVersions[it.connection.id] }
                     _status.value = Status.Unauthorized
+                    origin?.connection?.let { connection ->
+                        val credential = credentialVersions[connection.id]
+                        scope.launch {
+                            gate.withLock {
+                                if (credentialVersions[connection.id] === credential) forgetDesktopLinkLocked(connection)
+                            }
+                        }
+                    }
                     if (revoked != null) scope.launch { clearRevokedPortraits(revoked, version) }
                     if (origin?.connection?.isMobileAccount == true &&
                         client === origin && streamJob === job && streamGeneration == generation) {
@@ -369,6 +386,7 @@ class Session(
         credential: String,
         pairRequestId: String = UUID.randomUUID().toString(),
     ) {
+        val pairingOwner = phoneTwinScope?.takeIf { _status.value == Status.Live }
         awaitRestored()
         gate.withLock {
             if (pairingInFlight) throw PairingInProgressException()
@@ -400,7 +418,8 @@ class Session(
                     throw error
                 }
                 if (qr) burnQrCredential(credential)
-                commitConnectionLocked(pairedConnection, pairedToken, qr)
+                val owner = pairingOwner?.takeIf { _status.value == Status.Live && phoneTwinScope == it }
+                commitConnectionLocked(pairedConnection, pairedToken, qr, owner)
             } finally {
                 settlePairingAttempt()
             }
@@ -437,23 +456,33 @@ class Session(
         connect()
     }
 
-    private suspend fun commitConnectionLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean) {
+    private suspend fun commitConnectionLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean,
+                                               pairingOwner: PhoneTwinScope? = null) {
         var stored = pairedConnection.forNewPairing()
         val winner = stored.activeEndpoint
             ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
         if (!pairedToken.startsWith("sb_mobile_")) {
-            registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
+            registry.matchingConnection(stored)?.takeUnless { it.isMobileAccount }?.let { existing -> stored = stored.copy(id = existing.id) }
+            val old = registry.connection(stored.id)
+            require(old?.isMobileAccount != true)
+            if (old != null) forgetDesktopLinkLocked(old, requireSave = true)
         }
         try {
-            persistConnectionLocked(stored, pairedToken, qr, winner)
+            persistConnectionLocked(stored, pairedToken, qr, winner, pairingOwner)
         } finally {
             credentialVersions[stored.id] = Any()
         }
     }
 
-    private suspend fun persistConnectionLocked(stored: Connection, pairedToken: String, qr: Boolean, winner: CompanionEndpoint?) {
+    private suspend fun persistConnectionLocked(stored: Connection, pairedToken: String, qr: Boolean, winner: CompanionEndpoint?,
+                                                pairingOwner: PhoneTwinScope?) {
         val firstPairing = registry.connections.isEmpty()
-        val updatedRegistry = registry.upsert(stored)
+        val updated = registry.upsert(stored)
+        val link = if (pairingOwner != null && pairingOwner == phoneTwinScope && _status.value == Status.Live &&
+            stored.acceptsDesktopCredential(pairedToken)) {
+            AccountDesktopLink.create(pairingOwner.owner.directoryKey, stored)
+        } else null
+        val updatedRegistry = if (link != null) updated.copy(accountDesktops = updated.accountDesktops + link) else updated
 
         try {
             tokenStore.save(stored.id, pairedToken)
@@ -475,6 +504,7 @@ class Session(
         _connections.value = registry.connections
         _connection.value = stored
         token = pairedToken
+        if (!stored.isMobileAccount) mobileSharing.activateComposer(stored, pairedToken)
         // The route that just redeemed leads this session; later launches return to the
         // desktop's security-prioritized typed order.
         rotation = CandidateRotation(liveRoutes(stored, winner))
@@ -658,6 +688,99 @@ class Session(
         removeConnection(id, id?.let(::capturedMobileSession), version, signOut = true, invite)
     }
 
+    private suspend fun forgetDesktopLinkLocked(connection: Connection, requireSave: Boolean = false) {
+        if (registry.accountDesktops.isEmpty()) return
+        val cleaned = registry.removingLinksFor(connection)
+        if (cleaned == registry) return
+        try {
+            connectionStore.saveRegistry(cleaned)
+        } catch (error: Exception) {
+            if (requireSave || error is CancellationException) throw error
+        }
+        registry = cleaned
+    }
+
+    private fun linkedComputerLocked(account: PhoneTwinScope): Connection? {
+        if (_status.value != Status.Live || phoneTwinScope != account || pairingInFlight ||
+            registry.activeConnectionId != _connection.value?.id) return null
+        return registry.linkedComputer(account.owner)
+    }
+
+    suspend fun accountDesktop(account: PhoneTwinScope, presented: () -> Boolean): AccountDesktop? =
+        withTimeoutOrNull(3_500L) {
+            val candidate = gate.withLock {
+                val saved = linkedComputerLocked(account) ?: return@withTimeoutOrNull null
+                if (!presented()) return@withTimeoutOrNull null
+                AccountDesktop(account, saved, credentialVersions[saved.id], pairedReadLock)
+            }
+            val saved = candidate.computer
+            fun current() = presented() && linkedComputerLocked(account) == saved && credentialVersions[saved.id] === candidate.version
+            var dispatched = false
+            try {
+                val single = httpClient.newBuilder().followRedirects(false).followSslRedirects(false)
+                    .retryOnConnectionFailure(false).build()
+                if (saved.serverEnvironmentId?.isBlank() == true) return@withTimeoutOrNull null
+                val desktop = gate.withLock {
+                    if (!current()) return@withTimeoutOrNull null
+                    val credential = tokenStore.read(saved.id) as? TokenStore.ReadResult.Found ?: return@withTimeoutOrNull null
+                    if (!current() || !saved.acceptsDesktopCredential(credential.token)) return@withTimeoutOrNull null
+                    CompanionClient(saved, credential.token, single)
+                }
+                val health = desktop.providerDiagnostics {
+                    // The client verifies server identity without a bearer before dispatch.
+                    gate.withLock {
+                        check(current())
+                        dispatched = true
+                    }
+                }
+                if (!health.hasHealthyProvider()) return@withTimeoutOrNull null
+                gate.withLock { candidate.takeIf { current() } }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (dispatched && (error as? APIError)?.isUnauthorized == true) gate.withLock {
+                    if (current()) forgetDesktopLinkLocked(saved)
+                }
+                null
+            }
+        }
+
+    private fun isLinkedLocked(candidate: AccountDesktop): Boolean =
+        candidate.runtime === pairedReadLock && linkedComputerLocked(candidate.account) == candidate.computer &&
+            credentialVersions[candidate.computer.id] === candidate.version
+
+    suspend fun isAccountDesktopSaved(candidate: AccountDesktop): Boolean = gate.withLock { isLinkedLocked(candidate) }
+
+    suspend fun selectAccountDesktop(candidate: AccountDesktop, presented: () -> Boolean): Boolean {
+        val saved = candidate.computer
+        fun current() = presented() && isLinkedLocked(candidate)
+        if (!gate.withLock { current() }) return false
+        val verified = accountDesktop(candidate.account, presented) ?: return false
+        if (verified.computer != saved || verified.version !== candidate.version) return false
+        gate.withLock {
+            if (!current()) return false
+            val credential = tokenStore.read(saved.id) as? TokenStore.ReadResult.Found ?: return false
+            if (!current() || !saved.acceptsDesktopCredential(credential.token)) return false
+            val selected = registry.select(saved.id) ?: return false
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                connectionStore.saveRegistry(selected)
+                if (!current()) {
+                    connectionStore.saveRegistry(registry)
+                    return@withContext
+                }
+                accountIntents.clear()
+                stopActiveRuntimeLocked()
+                registry = selected
+                _connections.value = registry.connections
+                configureActiveConnectionLocked(saved, credential.token)
+            }
+            if (registry.activeConnectionId != saved.id) return false
+        }
+        connect()
+        return true
+    }
+
     // A runtime cannot switch to a computer whose credential is unreadable.
     fun switchComputer(id: String) {
         scope.launch {
@@ -787,9 +910,7 @@ class Session(
                 removedBearer?.let { tokenStore.save(saved.id, it) }
                 throw error
             }
-            if (saved.isMobileAccount) {
-                mobileSharing.forget(saved.id)
-            }
+            mobileSharing.forget(saved.id)
             registry = updated
             _connections.value = updated.connections
             if (wasActive) {
@@ -963,7 +1084,7 @@ class Session(
         // computer still decides which protected route leads.
         rotation = CandidateRotation(saved.orderedEndpoints)
         val first = rotation.currentEndpoint?.let(saved::dialing) ?: saved
-        mobileSharing.activate(saved, storedToken)
+        mobileSharing.activateComposer(saved, storedToken)
         client = clientFactory(first, storedToken)
         _restoreState.value = RestoreState.Ready
         _status.value = Status.Connecting
@@ -1608,6 +1729,8 @@ class Session(
                 }
             }
             var receivedHello = false
+            var newestSequence: Int? = null
+            val replyWatch = if (account) MobileReplyWatch() else null
             var liveSince: kotlin.time.TimeMark? = null
             val failure = try {
                 activeClient.connection.serverEnvironmentId?.let { expected ->
@@ -1628,7 +1751,10 @@ class Session(
 
                     when (val payload = frame.frame) {
                         is Frame.Hello -> {
+                            val prior = _state.value.takeIf { receivedHello && replyWatch != null }
                             receivedHello = true
+                            newestSequence = payload.cursor.takeIf { it.indexOf(':') > 0 }
+                                ?.substringAfter(':')?.toIntOrNull()?.takeIf { it >= 0 }
                             if (!payload.resumed) {
                                 hydrate(payload.cursor, activeClient)
                             } else if (since != null) {
@@ -1637,6 +1763,11 @@ class Session(
                             fresh = false
                             if (liveSince == null) liveSince = kotlin.time.TimeSource.Monotonic.markNow()
                             available(fromHello = true)
+                            if (prior != null && replyWatch != null) {
+                                replyWatch.changed(prior, _state.value)?.let { at ->
+                                    _mobileReplies.tryEmit(MobileReplySignal(at, attempt.clientEpoch, _workspaceLiveEpoch.value))
+                                }
+                            }
                             // Offline snapshots confer no company access.
                             currentCoroutineContext().ensureActive()
                             if (account && activeClient.hasAccountExportSession) markCompanyGreeted(companyRuntime, accountAttempt, activeClient)
@@ -1645,8 +1776,12 @@ class Session(
                         }
                         else -> {
                             _state.update { it.apply(frame) }
+                            val previous = newestSequence
+                            val live = previous != null && frame.seq != null && frame.seq > previous
+                            if (live) newestSequence = frame.seq
                             if (payload is Frame.Notify) {
-                                notificationSink.deliver(payload.notification, frame.seq, activeClient.connection.id, activeClient.connection.name)
+                                notificationSink.deliver(payload.notification, frame.seq, activeClient.connection.id,
+                                    activeClient.connection.name, live = live)
                             }
                             notificationSink.setBadge(_state.value.unreadCount)
                             _state.update { it.advance(frame.seq) }
@@ -1757,19 +1892,21 @@ class Session(
         fun currentReadLocked() = attemptIsCurrentLocked(source) && source.latestSteeringRead === read
         scope.launch(owner) {
             if (!synchronized(pairedReadLock) { currentReadLocked() }) return@launch
-            val ids = try {
+            val snapshot = try {
                 instancesFn(activeClient)
-                    .filter { it.capabilities?.queueing == true }
-                    .map { it.instanceId }
-                    .toSet()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                emptySet()
+                emptyList()
             }
+            val ids = snapshot.filter { it.capabilities?.queueing == true }.map { it.instanceId }.toSet()
+            val recipients = snapshot.confirmedRecipients()
             currentCoroutineContext().ensureActive()
             synchronized(pairedReadLock) {
-                if (currentReadLocked()) _steeringInstanceIds.value = ids
+                if (currentReadLocked()) {
+                    _steeringInstanceIds.value = ids
+                    _providerRecipients.value = recipients
+                }
             }
         }
     }
@@ -1976,6 +2113,7 @@ class Session(
     suspend fun send(
         text: String, attachments: List<PendingMessageAttachment>, to: Chat,
         originConnectionId: String? = _connection.value?.id, home: HomeDispatch? = null,
+        composerApproval: MobileChatSharing.Choice? = null,
     ): Boolean {
         if (to.shopReadOnly) return false
         val activeClient = client ?: run {
@@ -1984,11 +2122,13 @@ class Session(
         }
         val connectionId = _connection.value?.id
         if (originConnectionId == null || connectionId != originConnectionId || activeClient.connection.id != originConnectionId) return false
-        if (!mobileSharing.permits(activeClient.connection) || home?.current?.invoke() == false) return false
-        val confirm: (suspend () -> Unit)? = if (home == null) null else {
+        if (activeClient.connection.isMobileAccount && attachments.isNotEmpty()) return false
+        fun approved() = composerApproval == null || mobileSharing.permitsStep(connectionId, composerApproval)
+        if (!approved() || !mobileSharing.permits(activeClient.connection) || home?.current?.invoke() == false) return false
+        val confirm: (suspend () -> Unit)? = if (home == null && composerApproval == null) null else {
             {
                 currentCoroutineContext().ensureActive()
-                if (client !== activeClient || !home.current()) {
+                if (client !== activeClient || home?.current?.invoke() == false || !approved()) {
                     throw CancellationException("The Home destination or sharing authority changed")
                 }
             }
@@ -2068,7 +2208,8 @@ class Session(
                     }
                 }
             }
-            val receipt = activeClient.send(message, destination, sendId, verifyReferences, references)
+            val selected = (to as? Chat.BotChat)?.bot?.tasks?.singleOrNull { it.threadId == to.threadId }?.modelSelection
+            val receipt = activeClient.send(message, destination, sendId, verifyReferences, references, selected)
             currentCoroutineContext().ensureActive()
             if (home != null) {
                 val reportedThread = when (receipt) {
@@ -2480,14 +2621,18 @@ class Session(
         }
     }
 
-    suspend fun markRead(chat: Chat) {
-        perform(quietly = true) {
+    suspend fun markRead(chat: Chat, roomTail: String? = null): Boolean =
+        requestCurrent(quietly = true) {
             when (chat) {
-                is Chat.BotChat -> it.markBotRead(chat.bot.id, chat.threadId)
-                is Chat.RoomChat -> it.markRoomRead(chat.room.id, chat.threadId)
+                is Chat.BotChat -> {
+                    val through = if (it.connection.isMobileAccount) chat.readBoundary else null
+                    if (it.connection.isMobileAccount && !_state.value.hasReadBoundary(chat)) return@requestCurrent false
+                    it.markBotRead(chat.bot.id, chat.threadId, through)
+                }
+                is Chat.RoomChat -> it.markRoomRead(chat.room.id, chat.threadId, roomTail)
             }
-        }
-    }
+            true
+        } == true
 
     suspend fun loadThread(threadId: String) {
         val revision = _state.value.clearRevisions[threadId]
@@ -2611,28 +2756,21 @@ class Session(
                 }
                 connectSearchHistory(hit, activeClient)
                 return gate.withLock {
-                    if (client !== activeClient) null else {
-                        _focusedMessageId.value = hit.messageId
-                        _state.value.chat(ChatTarget.Bot(bot.id, hit.threadId))
-                    }
+                    val snapshot = _state.value
+                    if (client !== activeClient || !snapshot.allowsSearchTarget(hit)) null
+                    else snapshot.chat(ChatTarget.Bot(bot.id, hit.threadId))?.also { _focusedMessageId.value = hit.messageId }
                 }
             }
             val groupId = hit.groupId
             if (groupId != null) {
-                var room = _state.value.rooms.firstOrNull { it.id == groupId } ?: return null
-                if (room.threadId != hit.threadId) {
-                    room = activeClient.switchRoomTask(room.id, hit.threadId)
-                    gate.withLock {
-                        if (client !== activeClient) throw CancellationException("The originating computer changed")
-                        _state.update { it.apply(Frame.Room(room)) }
-                    }
-                }
+                val target = ChatTarget.Room(groupId, hit.threadId)
+                if (_state.value.chat(target) == null && !refreshNavigationState(activeClient)) return null
+                if (_state.value.chat(target) == null) throw APIError.Status(404, THREAD_GONE_MESSAGE)
                 connectSearchHistory(hit, activeClient)
                 return gate.withLock {
-                    if (client !== activeClient) null else {
-                        _focusedMessageId.value = hit.messageId
-                        _state.value.chat(ChatTarget.Room(groupId, hit.threadId))
-                    }
+                    val snapshot = _state.value
+                    if (client !== activeClient || !snapshot.allowsSearchTarget(hit)) null
+                    else snapshot.chat(target)?.also { _focusedMessageId.value = hit.messageId }
                 }
             }
             null
@@ -2651,6 +2789,20 @@ class Session(
             _state.update {
                 if (it.clearRevisions[hit.threadId] != revision) throw CancellationException("The conversation was cleared")
                 landing.merge(page, it, leafAtRequest)
+            }
+        }
+        if (hit.botId == null && hit.groupId != null) {
+            val target = ChatTarget.Room(hit.groupId, hit.threadId)
+            val previousLeaf = landing.leaf(_state.value)
+            val latest = activeClient.messages(hit.threadId)
+            currentCoroutineContext().ensureActive()
+            gate.withLock {
+                if (client !== activeClient) throw CancellationException("The originating computer changed")
+                _state.update {
+                    if (it.clearRevisions[hit.threadId] != revision || it.chat(target) == null || latest.messages.isEmpty())
+                        throw APIError.Status(404, THREAD_GONE_MESSAGE)
+                    landing.mergeSnapshot(latest, it, previousLeaf)
+                }
             }
         }
         val initialLeaf = gate.withLock {
@@ -2954,17 +3106,27 @@ class Session(
     suspend fun previewVoice(voiceId: String, forBot: Bot): ByteArray? =
         requestCurrent { it.previewVoice("Hello, I'm ${forBot.name}.", voiceId) }
 
-    suspend fun prepareSpeech(text: String, voiceId: String?): PreparedSpeech {
-        val activeClient = client ?: throw APIError.Transport("This computer is offline.")
-        val result = activeClient.prepareSpeech(text, voiceId)
-        return acceptCurrent(activeClient) { result }
+    private suspend fun <T> approvedCallSpeech(request: suspend (CompanionClient) -> T): T {
+        val origin = client ?: throw APIError.Transport("This computer is offline.")
+        val choice = mobileSharing.choice.value
+        fun requireApproval() {
+            if (!mobileSharing.permitsStep(origin.connection.id, choice) || !mobileSharing.permits(origin.connection)) {
+                throw CancellationException("AI sharing unavailable")
+            }
+        }
+        acceptCurrent(origin) { requireApproval() }
+        val result = request(origin)
+        return acceptCurrent(origin) {
+            requireApproval()
+            result
+        }
     }
 
-    suspend fun speak(text: String, voiceId: String?): ByteArray {
-        val activeClient = client ?: throw APIError.Transport("This computer is offline.")
-        val result = activeClient.speak(text, voiceId)
-        return acceptCurrent(activeClient) { result }
-    }
+    suspend fun prepareSpeech(text: String, voiceId: String?): PreparedSpeech =
+        approvedCallSpeech { it.prepareSpeech(text, voiceId) }
+
+    suspend fun speak(text: String, voiceId: String?): ByteArray =
+        approvedCallSpeech { it.speak(text, voiceId) }
 
     suspend fun updateVoiceKey(key: String): String? {
         val activeClient = client ?: return "This computer is offline."

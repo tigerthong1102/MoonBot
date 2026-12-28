@@ -264,6 +264,44 @@ class StoreTest {
     }
 
     @Test
+    fun aRoomPageKeepsLiveDescendantsInEitherArrivalOrder() {
+        val state = hydrated()
+        val id = state.rooms.first().threadId
+        val page = ThreadPage(listOf(message("parent", 2.0)), true, "parent")
+        val second = Frame.Message(id, message("child", 3.0).copy(parentId = "parent"))
+        val third = Frame.Message(id, message("last", 4.0).copy(parentId = "child"))
+        for (result in listOf(state.merge(page, id).apply(second).apply(third),
+            state.merge(page, id).apply(third).apply(second), state.apply(second).apply(third).merge(page, id))) {
+            assertEquals("last", result.activeLeafIds[id])
+            assertEquals(listOf("parent", "child", "last"), result.visibleTranscript(id).map(Message::id))
+        }
+    }
+
+    @Test
+    fun roomSearchAcceptsALaterDescendantButKeepsANewerLiveReply() {
+        val state = hydrated()
+        val id = state.rooms.first().threadId
+        val root = message("parent", 2.0)
+        val child = message("child", 3.0).copy(parentId = root.id)
+        val last = message("last", 4.0).copy(parentId = child.id)
+        val landing = SearchLanding(id, root.id)
+        val live = state.apply(Frame.Message(id, root)).apply(Frame.Message(id, child))
+        val page = ThreadPage(listOf(root, child, last), false, last.id)
+        val result = landing.mergeSnapshot(page, live, root.id)
+        assertEquals(last.id, result.activeLeafIds[id])
+        assertEquals(listOf(root.id, child.id, last.id), result.visibleTranscript(id).map(Message::id))
+        val stale = ThreadPage(listOf(root, child), false, child.id)
+        assertEquals(last.id, landing.merge(stale, live.apply(Frame.Message(id, last)), root.id).activeLeafIds[id])
+        assertEquals(last.id, landing.merge(page, live, root.id).activeLeafIds[id])
+        val partial = landing.merge(ThreadPage(listOf(root), true, last.id), live, root.id)
+        assertFalse(landing.isRendered(partial))
+        assertEquals(SearchHistoryCursor.Latest, landing.next(partial))
+        val refreshed = landing.merge(page, partial, last.id)
+        assertTrue(landing.isRendered(refreshed))
+        assertEquals(last.id, refreshed.activeLeafIds[id])
+    }
+
+    @Test
     fun roomTaskSwitchReplacesTheActiveTranscript() {
         var state = hydrated()
         val room = state.rooms.first()

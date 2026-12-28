@@ -21,24 +21,14 @@ struct ConnectedAppsView: View {
         return linkedShops.1
     }
     @State private var selectedShop: ShopShortcut?
-    @State private var direct: ConnectorChatOwner?
-
-    private var owner: ConnectorChatOwner? {
-        ConnectorChatOwner(connectionID: session.connection?.id, revision: session.clientRevision, status: session.status)
-    }
-
-    private func openDirect(_ scope: Session.ConnectorScope) {
-        guard session.apiEntryScope == scope else { return }
-        direct = owner
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             if let scope = session.connectorScope {
-                ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, shopOwner: shopOwner, openDirect: openDirect).id(scope)
+                ScopedConnectedAppsView(scope: scope, linkedOnly: embedded, shopOwner: shopOwner).id(scope)
             } else {
                 ConnectorDiscoveryView(linkedOnly: embedded, shopOwner: shopOwner,
-                    retail: linkedStores?.0 == shopRevision ? linkedStores?.1 ?? [] : [], openDirect: openDirect)
+                    retail: linkedStores?.0 == shopRevision ? linkedStores?.1 ?? [] : [])
             }
         }
         .modifier(ConnectorNavigation(embedded: embedded))
@@ -77,14 +67,6 @@ struct ConnectedAppsView: View {
                 _ = try session.reviewClient(revision)
                 linkedStores = (revision, snapshot.links ?? [])
             } catch { if !Task.isCancelled { linkedStores = nil } }
-        }
-        .sheet(item: $direct) { presented in
-            if presented == owner {
-                DirectChatView(store: DirectKeychain(connectionID: presented.connectionID))
-            }
-        }
-        .onChange(of: owner) { _, current in
-            if direct != current { direct = nil }
         }
     }
 }
@@ -354,7 +336,6 @@ private struct ConnectorDiscoveryView: View {
     let shopOwner: ZaloConnection?
     let retail: [RetailConnection.Link]
     @Environment(\.shopSelection) private var selection
-    let openDirect: (Session.ConnectorScope) -> Void
     @EnvironmentObject private var session: Session
     @State private var query = ""
     @State private var reconnecting = false
@@ -438,7 +419,6 @@ private struct ConnectorDiscoveryView: View {
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
             if localZalo { ShopShortcuts(services: shortcuts.filter { $0.id == "zalo" }) }
-            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
             ShopShortcuts(services: localZalo ? shortcuts.filter { $0.id != "zalo" } : shortcuts)
             let accounting = ConnectorAPIMatches(query).accounting ? session.apiEntryScope : nil
             let accountingFirst = ConnectorDirectory.accountingFirst()
@@ -498,7 +478,7 @@ private struct ConnectorDiscoveryView: View {
                 }
             }
             if groups.isEmpty, shortcuts.isEmpty,
-               session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
+               session.apiEntryScope == nil || !ConnectorAPIMatches(query).accounting {
                 Text("No matches", tableName: "ThreadShortcuts")
             }
             }
@@ -579,7 +559,6 @@ private struct ScopedConnectedAppsView: View {
     let scope: Session.ConnectorScope
     let linkedOnly: Bool
     let shopOwner: ZaloConnection?
-    let openDirect: (Session.ConnectorScope) -> Void
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scenePhase
     @State private var catalog: ConnectorCatalog?
@@ -648,7 +627,6 @@ private struct ScopedConnectedAppsView: View {
             let shortcuts = linkedOnly ? [] : ShopShortcut.matches(query)
             let localZalo = ConnectorDirectory.accountingFirst() || AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
             if localZalo { ShopShortcuts(services: shortcuts.filter { $0.id == "zalo" }) }
-            if !linkedOnly { ConnectorAPIRows(query: query, openDirect: openDirect) }
             ShopShortcuts(services: localZalo ? shortcuts.filter { $0.id != "zalo" } : shortcuts)
             let candidates = catalog?.cards ?? ConnectorDirectory.featured
             let cards = linkedOnly ? candidates.filter { card in
@@ -716,7 +694,7 @@ private struct ScopedConnectedAppsView: View {
                     AccountingConnectorRow(scope: accounting).listRowInsets(ConnectorListStyle.rowInsets)
                 }
             }
-            if groups.isEmpty, shortcuts.isEmpty, !loading, linkedOnly || session.apiEntryScope == nil || !ConnectorAPIMatches(query).any {
+            if groups.isEmpty, shortcuts.isEmpty, !loading, linkedOnly || session.apiEntryScope == nil || !ConnectorAPIMatches(query).accounting {
                 if linkedOnly && query.isEmpty {
                     if !confirmedInventory { Label("Connection unknown", systemImage: "questionmark.circle") }
                 } else {

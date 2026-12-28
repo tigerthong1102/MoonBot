@@ -1059,6 +1059,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
     val scope = rememberCoroutineScope()
     var answering by remember(message.id) { mutableStateOf(false) }
     val skillRequest = card.skillRequest
+    val mayAnswer = requireChatSharing(session, message.id, chat)
 
     Column(
         modifier = Modifier
@@ -1169,7 +1170,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
 
         if (card.isPending && card.transferSource != null) {
             TransferOptions(card.options, !answering) { option ->
-                if (!answering) {
+                if (!answering && (card.isPermission || mayAnswer())) {
                     haptics.play(TactileAction.CHOOSE_APPROVAL)
                     answering = true
                     scope.launch {
@@ -1184,6 +1185,7 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
                     val refusal = ApprovalChoices.emphasis(option) == OptionEmphasis.SECONDARY
                     Button(
                         onClick = {
+                            if (!card.isPermission && !mayAnswer()) return@Button
                             haptics.play(TactileAction.CHOOSE_APPROVAL)
                             answering = true
                             scope.launch {

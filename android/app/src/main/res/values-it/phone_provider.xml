@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Questo modello non è più in elenco. Scegli un altro modello.</string>
     <string name="ui_discard_changes">Vuoi scartare le modifiche non salvate?</string>
     <string name="ui_discard_edits">Scarta modifiche</string>
+    <string name="phone_connect_ai">Connetti un’IA</string>
+    <string name="phone_subscriptions">Abbonamenti</string>
+    <string name="phone_home_hint">Collega un’IA per iniziare</string>
+    <string name="provider_subscription_hint">Hai un abbonamento? Collegalo prima sul computer, poi abbina il telefono.</string>
+    <string name="updates_empty_title">Nessuna richiesta in attesa</string>
+    <string name="updates_empty_description">Qui vedi i bot che attendono una risposta, stanno lavorando o hanno appena terminato un’attività.</string>
 </resources>

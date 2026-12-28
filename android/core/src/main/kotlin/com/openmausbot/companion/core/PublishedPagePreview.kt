@@ -94,10 +94,11 @@ fun Session.livePublishedPageUrl(receipt: PublishedPagePreview, threadId: String
 
 fun SearchHit.displayedPublishedPageSnippet(knownMessage: Message?): String {
     if (knownMessage != null && knownMessage.id == messageId) knownMessage.publishedPage?.let { return it.title }
+    if (knownMessage?.id == messageId && containsOwnerPageAddress(knownMessage.text.orEmpty())) return ""
     return if (containsOwnerPageAddress(snippet)) "" else snippet
 }
 
 
-private fun containsOwnerPageAddress(text: String): Boolean = listOf("/api/published-pages/", "/api/owner-page-files/", "omb_page_code=").any {
+internal fun containsOwnerPageAddress(text: String): Boolean = listOf("/api/published-pages/", "/api/owner-page-files/", "omb_page_code=").any {
     text.contains(it, ignoreCase = true)
 }

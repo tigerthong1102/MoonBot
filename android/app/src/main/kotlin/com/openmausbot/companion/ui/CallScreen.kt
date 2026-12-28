@@ -44,16 +44,44 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.audio.CallSpeaker
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.Message
+import com.openmausbot.companion.core.MobileChatSharing
+import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+internal class CallLifetime(
+    private val lifecycle: Lifecycle,
+    private val dismiss: () -> Unit,
+    private val stop: () -> Unit,
+) : LifecycleEventObserver {
+    private var finished = false
+    val active: Boolean get() = !finished && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+        if (!finished && (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY)) {
+            finish()
+            dismiss()
+        }
+    }
+
+    fun finish() {
+        if (finished) return
+        finished = true
+        stop()
+    }
+}
+
 @Composable
-internal fun CallScreen(bot: Bot, onDismiss: () -> Unit) {
+internal fun CallScreen(bot: Bot, approval: MobileChatSharing.Choice, originEpoch: Long, onDismiss: () -> Unit) {
     val environment = LocalCompanion.current
     val session = environment.session
     val microphone = environment.dictation
@@ -62,11 +90,21 @@ internal fun CallScreen(bot: Bot, onDismiss: () -> Unit) {
     val speaker = remember { CallSpeaker(context) }
     val state by session.state.collectAsState()
     val connection by session.connection.collectAsState()
-    val originConnectionId = remember { connection?.id }
-    val liveBot by rememberUpdatedState(
-        if (originConnectionId != null && connection?.id == originConnectionId) CallRules.botForCall(state, bot) else null,
-    )
-    val current = liveBot ?: bot
+    val sharing by session.mobileSharing.choice.collectAsState()
+    val status by session.status.collectAsState()
+    val epoch by session.clientEpoch.collectAsState()
+    fun authorized(id: String?, clientEpoch: Long, live: Session.Status, choice: MobileChatSharing.Choice?) =
+        id == approval.connectionId && clientEpoch == originEpoch && live == Session.Status.Live &&
+            choice === approval && approval.allowed
+    val current = CallRules.botForCall(state, bot)
+    if (current == null || !authorized(connection?.id, epoch, status, sharing)) {
+        LaunchedEffect(Unit) {
+            microphone.stop()
+            speaker.stop()
+            onDismiss()
+        }
+        return
+    }
     val messages = remember(state, current.threadId) { state.visibleTranscript(current.threadId) }
     val transcript by microphone.transcript.collectAsState()
     val microphoneError by microphone.error.collectAsState()
@@ -77,21 +115,26 @@ internal fun CallScreen(bot: Bot, onDismiss: () -> Unit) {
     val spokenIds = remember { mutableSetOf<String>() }
     val announcedRequests = remember { mutableSetOf<String>() }
     var started by remember { mutableStateOf(false) }
-    var ended by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val dismiss by rememberUpdatedState(onDismiss)
+    val lifetime = remember(lifecycle) {
+        CallLifetime(lifecycle, { dismiss() }) {
+            microphone.stop()
+            speaker.stop()
+        }
+    }
     var sayGeneration by remember { mutableStateOf(0) }
 
-    LaunchedEffect(liveBot == null) {
-        if (liveBot == null) { microphone.stop(); speaker.stop(); onDismiss() }
-    }
-
-    fun activeCallBot(): Bot? = if (!ended && originConnectionId != null && session.connection.value?.id == originConnectionId)
-        CallRules.botForCall(session.state.value, bot) else null
+    fun activeCallBot(): Bot? = if (lifetime.active && authorized(
+            session.connection.value?.id, session.clientEpoch.value, session.status.value, session.mobileSharing.choice.value,
+        )) CallRules.botForCall(session.state.value, bot) else null
 
     fun listen() {
         if (activeCallBot() == null) return
         phase = CallPhase.LISTENING
         note = null
         microphone.listenForTurn(CallRules.ENDPOINT_GAP_MILLIS) { heard ->
+            if (activeCallBot() == null) return@listenForTurn
             val said = heard.trim()
             if (said.isEmpty()) {
                 listen()
@@ -99,7 +142,10 @@ internal fun CallScreen(bot: Bot, onDismiss: () -> Unit) {
                 phase = CallPhase.SENDING
                 scope.launch {
                     val destination = activeCallBot() ?: return@launch
-                    val sent = session.send(said, Chat.BotChat(destination))
+                    val sent = session.send(
+                        said, emptyList(), Chat.BotChat(destination), originConnectionId = approval.connectionId,
+                        composerApproval = approval,
+                    )
                     if (!sent && phase == CallPhase.SENDING) {
                         val live = activeCallBot()
                         when (CallRules.failedSendAction(live != null, live?.busy == true, speaker.isSpeaking.value)) {
@@ -196,10 +242,8 @@ internal fun CallScreen(bot: Bot, onDismiss: () -> Unit) {
     LaunchedEffect(microphoneError) { microphoneError?.let { note = it } }
 
     fun hangUp() {
-        ended = true
+        lifetime.finish()
         sayGeneration += 1
-        microphone.stop()
-        speaker.stop()
         onDismiss()
     }
 
@@ -210,11 +254,11 @@ internal fun CallScreen(bot: Bot, onDismiss: () -> Unit) {
         listen()
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(lifetime) {
+        lifecycle.addObserver(lifetime)
         onDispose {
-            ended = true
-            microphone.stop()
-            speaker.stop()
+            lifecycle.removeObserver(lifetime)
+            lifetime.finish()
         }
     }
 

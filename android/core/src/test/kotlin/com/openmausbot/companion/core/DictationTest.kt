@@ -9,6 +9,21 @@ import kotlin.test.assertTrue
 
 class DictationTest {
     @Test
+    fun phoneLanguageLeadsAndTheAppIsTheFirstFallbackWithoutAStaticLocaleList() {
+        val languages = listOf("en-US", "vi-VN", "ja-JP", "ko-KR", "zh-Hans", "zh-Hant", "id-ID",
+            "de-DE", "es-ES", "fr-FR", "it-IT", "pt-BR", "ru-RU", "pl-PL", "uk-UA",
+            "tr-TR", "fa-IR", "hi-IN", "th-TH", "cy-GB", "ar-EG", "te-IN")
+        for (phone in languages) {
+            val app = if (phone == "vi-VN") "ja-JP" else "vi-VN"
+            val order = Dictation.phoneLanguageTags(listOf(phone, "fr-CA", "en-US"), app)
+            val locales = Dictation.localeCandidates(order, Locale.forLanguageTag(app))
+            assertEquals(listOf(phone, app), locales.take(2).map { it.toLanguageTag() })
+        }
+        assertEquals(listOf("ja-JP"), Dictation.phoneLanguageTags(emptyList(), "ja_JP"))
+        assertEquals(listOf("vi-VN", "en-US"), Dictation.phoneLanguageTags(listOf("vi-VN", "en-US"), "vi_VN"))
+    }
+
+    @Test
     fun emptyComposerTakesTheTranscript() {
         assertEquals("hello", Dictation.draft(base = "", transcript = "hello"))
     }

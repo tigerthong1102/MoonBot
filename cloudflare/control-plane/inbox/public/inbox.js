@@ -29,12 +29,19 @@ import { messagePreferences } from "./inbox-preferences.js";
 import { isVoiceMessage, voiceComposer } from "./inbox-voice.js";
 import { registerMobileInbox } from "./mobile-inbox-voice.js";
 import { messageAlerts } from "./inbox-alerts.js";
+import { inboxReads } from "./inbox-reads.js";
 installInboxSelects();
 let questionTimer;
 const drafts = new Map();
 const el = (id) => document.getElementById(id);
 el("desktop-back").hidden = new URLSearchParams(location.search).get("desktop") !== "1";
 function showRoomList() {
+  if (mobile && current && !viewingSaved && !activeBatch) {
+    saveDraft();
+    clearRoom();
+    renderRooms();
+    return;
+  }
   actionsMenu.reset();
   tools.close();
   expressions.close();
@@ -49,7 +56,10 @@ const hostAuth = !el("desktop-back").hidden && new URLSearchParams(location.sear
 const accountOnly = !el("desktop-back").hidden && new URLSearchParams(location.search).get("account") === "1";
 const desktopBots = !el("desktop-back").hidden && new URLSearchParams(location.search).has("bots");
 const device = new URLSearchParams(location.search);
-if (device.has("mobile")) {
+const mobile = device.has("mobile");
+let reads;
+if (mobile) {
+  document.documentElement.dataset.inboxMobile = "true";
   for (const key of ["readingSize", "readingWidth", "readingPaper"]) {
     const setting = device.get(key);
     if (setting && /^[a-z]{1,10}$/.test(setting)) document.documentElement.dataset[key] = setting;
@@ -270,13 +280,13 @@ function errorText(error) {
 function fail(error) {
   status(errorText(error), true);
 }
-async function api(path, data, signal) {
+async function api(path, data, signal, readHeader) {
   const account = me?.id;
   const sender = me && (path.startsWith("rooms") || path === "saved" || path.startsWith("saved?") || path === "twin-direct" || path === "twin-mission") ? { "x-inbox-sender": me.id } : {};
   const res = await fetch(
     "/api/" + path,
     data === undefined
-      ? { signal, headers: sender }
+      ? { signal, headers: readHeader ? { ...sender, "x-inbox-read": readHeader } : sender }
       : {
           method: "POST", signal,
           headers: { ...sender, "Content-Type": data instanceof Blob ? data.type : "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
@@ -359,6 +369,7 @@ function releaseAttachment(item) {
 }
 
 function saveDraft() {
+  voice.discard();
   const room = rooms.find(r => r.id === current);
   if (!room || el("compose").hidden || el("conversation").hidden || activeBatch) return;
   const body = el("draft").value;
@@ -455,6 +466,7 @@ function placeAccount(inbox) {
   header.hidden = inbox;
 }
 function signedOut() {
+  voice.resetAccount();
   notices.restored();
   transfers.pause();
   retainRooms([], releaseAttachment);
@@ -469,6 +481,7 @@ function signedOut() {
   el("twin-exact").hidden=true;
   registerMobileInbox(null);
   alerts.identify(null);
+  reads = undefined;
   me = null;
   void preferences.identify(null);
   rooms = [];
@@ -606,6 +619,7 @@ el("twin-username-form").onsubmit = run(async () => {
 async function start(profile) {
   const next = profile ?? await readInboxProfile(signal => api("me", undefined, signal));
   if (me && me.id !== next.id) {
+    voice.resetAccount();
     void transfers.clear(me.id);
     retainRooms([]);
     clearRoom();
@@ -615,6 +629,7 @@ async function start(profile) {
   if (me?.id !== next.id) {
     roomsLoaded = false;
     rooms = [];
+    if (mobile) reads = inboxReads(next.id);
     el("rooms").replaceChildren();
   }
   me = next;
@@ -751,14 +766,14 @@ function icon(name) {
 function roomSnippet(r) {
   const queued = outbox.entries(r.id);
   const draft = drafts.get(r.id);
-  if (r.state === "active" && preferences.hidePreview(r)) return node("small", t(r.kind === "group" ? "personalInbox.group" : "personalInbox.direct"));
+  if (r.state === "active" && (preferences.hidePreview(r) || (mobile && r.encrypted))) return node("small", t(r.kind === "group" ? "personalInbox.group" : "personalInbox.direct"));
   const snippet = node("small", r.state === "pending" ? t("personalInbox.invitation") :
     r.snippet || (r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct")));
   if (queued.some(item => item.state === "failed")) {
     snippet.textContent = t("personalInbox.notSent");
     snippet.className = "error-text";
   } else if (queued.some(item => item.state !== "sent")) snippet.textContent = t("personalInbox.sending");
-  else if (draft) snippet.textContent = t("chat.draftBlock.title") + " · " + (draft.body || draft.attachments[0].file.name);
+  else if (draft && !mobile) snippet.textContent = t("chat.draftBlock.title") + " · " + (draft.body || draft.attachments[0].file.name);
   else if (r.snippetKind === "skill" && r.snippet) snippet.textContent = t("personalInbox.skill") + " · " + skillTitle(r.snippet);
   else if (stickerName(r.snippet)) snippet.textContent = t("personalInbox.stickers");
   return snippet;
@@ -813,12 +828,30 @@ const inboxSearch = messageSearch({
 });
 const rowViews = new WeakMap();
 const lastSeen = new Map();
+function markLatestRead() {
+  if (!reads || !current || viewingSaved || document.hidden || document.body.dataset.thread !== "open" ||
+      el("conversation").hidden || !el("verify-chat").hidden || document.querySelector("dialog[open]")) return;
+  const room = rooms.find(r => r.id === current);
+  const latest = posts.at(-1);
+  if (!latest || latest.seq !== room?.lastSeq || (latest.sealed && !latest.verified) ||
+      el("posts").lastElementChild?.dataset.seq !== String(latest.seq)) return;
+  const history = el("history");
+  if (!history.clientHeight || history.scrollHeight - history.scrollTop - history.clientHeight >= 18) return;
+  if (reads.mark(room) && room.unreadCount) renderRooms();
+}
+if (mobile) {
+  el("history").addEventListener("scroll", markLatestRead, { passive: true });
+  document.addEventListener("visibilitychange", markLatestRead);
+  window.addEventListener("storage", event => {
+    if (event.newValue && reads?.changed(event.key)) void pollRooms(true);
+  });
+}
 function renderRooms() {
   const list = el("rooms");
   const focusedRoom = list.contains(document.activeElement) ? document.activeElement.closest("button")?.dataset.room : null;
   const query = el("filter").value.trim();
   const scope = searchScope();
-  for (const room of rooms) {
+  if (!mobile) for (const room of rooms) {
     const key = [me.id,room.id,room.afterSeq].join("/");
     if ((room.id === current && !viewingSaved) || !lastSeen.has(key) || room.silenced || !room.lastSeq)
       lastSeen.set(key,room.lastSeq || 0);
@@ -832,9 +865,9 @@ function renderRooms() {
     const selected = String(r.id === current && !viewingSaved);
     const snippet = roomSnippet(r);
     if (query.startsWith("@") && r.chatHandle) snippet.textContent = r.chatHandle;
-    const time = r.lastAt && roomTime(new Date(r.lastAt), language, localCalendar);
+    const time = r.lastAt && roomTime(new Date(r.lastAt), language, localCalendar, mobile);
     const seenKey = [me.id,r.id,r.afterSeq].join("/");
-    const unread = r.lastSeq > lastSeen.get(seenKey);
+    const unread = mobile ? reads?.count(r) : r.lastSeq > lastSeen.get(seenKey);
     const view = JSON.stringify([language, title, r.kind, selected, time, r.silenced, unread, snippet.textContent, snippet.className]);
     const cached = existing.get(r.id);
     if (rowViews.get(cached) === view) return cached;
@@ -849,15 +882,20 @@ function renderRooms() {
     const head = node("span", "");
     head.className = "room-line";
     head.append(node("strong", name));
-    if (r.silenced) head.append(icon("mute"));
+    if (r.silenced && !mobile) head.append(icon("mute"));
     if (time) head.append(node("time", time));
     text.append(head, snippet);
     if (unread) row.classList.add("has-new-message");
     row.dataset.room = r.id;
-    row.setAttribute("aria-label", title);
+    row.setAttribute("aria-label", mobile && unread ? title + " · " + t("chat.newMessagesAria") + " " + unread : title);
     row.title = title;
     row.setAttribute("aria-current", selected);
     row.replaceChildren(avatar, text);
+    if (mobile && unread) {
+      const count = node("span", String(unread));
+      count.className = "room-unread";
+      text.append(count);
+    }
     return row;
   });
   twinDirect.missions.update(rooms,current);
@@ -896,12 +934,13 @@ async function refreshRoom(poll) {
     if (poll && !confirmed.size && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < (privacy.locked() ? 60000 : 5000))
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
-  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000));
+  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000), reads?.header());
   if (version !== revision || !me) return;
   notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
   roomsLoaded = true;
   rooms = result.rooms;
+  reads?.retain(rooms);
   alerts.update(rooms, viewingSaved ? null : current);
   retainRooms(rooms);
   void transfers.restore(() => rooms, outbox, filePreview);
@@ -920,7 +959,11 @@ async function refreshRoom(poll) {
   preferences.select(r.state === "active" ? r : null);
   if (!r.encrypted && me.generatedAnswer && r.state === "active") void generatedNotice.refresh();
   else generatedNotice.reset();
-  if (r.state === "active" && result.unchanged) { if (r.encrypted!==previousRoom?.encrypted || r.twinState !== previousRoom?.twinState) await refresh(); return; }
+  if (r.state === "active" && result.unchanged) {
+    if (r.encrypted!==previousRoom?.encrypted || r.twinState !== previousRoom?.twinState) await refresh();
+    else markLatestRead();
+    return;
+  }
   if (r.state === "active" && result.detail === null) {
     clearRoom();
     return;
@@ -1109,6 +1152,7 @@ async function refreshRoom(poll) {
   if (waiting && r.introduction !== "sent")
     el("posts").replaceChildren(node("li", t(first ? "personalInbox.firstMessage" : "personalInbox.waitingDirect")));
   if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
+  if (!gated) markLatestRead();
 }
 function showRoomHeading(r, opening) {
   const heading = document.querySelector(".room-heading");
@@ -2168,7 +2212,7 @@ function refreshLocalTimes() {
   displayedCalendar = calendar;
   renderRooms();
   for (const time of el("rooms").querySelectorAll("[data-match] time[datetime]"))
-    time.textContent = roomTime(new Date(time.dateTime), language, calendar);
+    time.textContent = roomTime(new Date(time.dateTime), language, calendar, mobile);
   if (current && el("posts").querySelector("li[data-seq]")) renderPosts();
 }
 window.addEventListener("focus", refreshLocalTimes);

@@ -2738,6 +2738,245 @@
         }
       }
     },
+    "Subscriptions": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Subscriptions"}}, "vi": {"stringUnit": {"state": "translated", "value": "Gói thuê bao"}}, "de": {"stringUnit": {"state": "translated", "value": "Abonnements"}}, "es": {"stringUnit": {"state": "translated", "value": "Suscripciones"}}, "fr": {"stringUnit": {"state": "translated", "value": "Abonnements"}}, "hi": {"stringUnit": {"state": "translated", "value": "सदस्यताएँ"}}, "ja": {"stringUnit": {"state": "translated", "value": "サブスクリプション"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Assinaturas"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "订阅"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "訂閱"}}, "uk": {"stringUnit": {"state": "translated", "value": "Підписки"}}, "tr": {"stringUnit": {"state": "translated", "value": "Abonelikler"}}, "pl": {"stringUnit": {"state": "translated", "value": "Subskrypcje"}}, "ru": {"stringUnit": {"state": "translated", "value": "Подписки"}}, "it": {"stringUnit": {"state": "translated", "value": "Abbonamenti"}}, "ko": {"stringUnit": {"state": "translated", "value": "구독"}}, "id": {"stringUnit": {"state": "translated", "value": "Langganan"}}, "th": {"stringUnit": {"state": "translated", "value": "การสมัครใช้บริการ"}}, "fa": {"stringUnit": {"state": "translated", "value": "اشتراک‌ها"}}}},
+    "Using a subscription? Connect on your computer first, then pair your phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using a subscription? Connect on your computer first, then pair your phone."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng gói thuê bao? Kết nối trên máy tính trước, rồi ghép với điện thoại."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du nutzt ein Abo? Verbinde es zuerst am Computer und kopple dann dein Smartphone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Usas una suscripción? Conéctala primero en el ordenador y luego vincula el teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez un abonnement ? Connectez-le sur votre ordinateur, puis associez votre téléphone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai un abbonamento? Collegalo prima sul computer, poi abbina il telefono."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa uma assinatura? Conecte-a primeiro no computador e depois pareie o celular."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz subskrypcję? Połącz ją na komputerze, a potem sparuj telefon."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Есть подписка? Подключите её на компьютере, затем привяжите телефон."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маєте підписку? Підключіть її на комп’ютері, а потім прив’яжіть телефон."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aboneliğiniz mi var? Önce bilgisayarda bağlayın, sonra telefonunuzu eşleyin."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakai langganan? Hubungkan dulu di komputer, lalu pasangkan ponsel Anda."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सदस्यता है? पहले कंप्यूटर पर कनेक्ट करें, फिर फ़ोन को उससे जोड़ें।"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اشتراک دارید؟ ابتدا در رایانه متصل شوید، سپس گوشی را با آن جفت کنید."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มีแพ็กเกจอยู่แล้วใช่ไหม เชื่อมต่อบนคอมพิวเตอร์ก่อน แล้วจับคู่กับโทรศัพท์"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブスクリプションを使うには、まずパソコンで接続し、次にスマートフォンをペアリングしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구독을 사용하시나요? 컴퓨터에서 먼저 연결한 다음 휴대폰을 페어링하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用订阅？请先在电脑上连接订阅，再与手机配对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用訂閱？請先在電腦上連結訂閱，再與手機配對。"
+          }
+        }
+      }
+    },
+    "Connect AI to get started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect AI to get started"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết nối AI để bắt đầu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Starten KI verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecta una IA para empezar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez une IA pour commencer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega un’IA per iniziare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecte uma IA para começar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połącz się z AI, aby zacząć"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите ИИ, чтобы начать"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підключіть ШІ, щоб почати"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlamak için bir yapay zekâ bağlayın"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hubungkan AI untuk memulai"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "शुरू करने के लिए AI कनेक्ट करें"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای شروع، به هوش مصنوعی متصل شوید"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เชื่อมต่อ AI เพื่อเริ่มต้น"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI に接続して始めましょう"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI를 연결하고 시작하세요"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接 AI 即可开始"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接 AI 即可開始"
+          }
+        }
+      }
+    },
     "Connect AI": {
       "extractionState": "manual",
       "localizations": {

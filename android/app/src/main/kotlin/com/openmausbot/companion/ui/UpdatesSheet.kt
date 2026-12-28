@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.openmausbot.companion.core.ThreadDigest
+import com.openmausbot.companion.core.threadDigests
+import com.openmausbot.companion.core.unreadMessages
+import com.openmausbot.companion.core.allowsListPreview
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,19 +56,23 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun UpdatesBar(updates: List<ChatUpdate>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val first = updates.firstOrNull()
-    val stack = remember(updates) { updates.take(UpdatesSummary.MASCOTS).map { it.chat.color } }
+    val label = stringResource(R.string.ui_updates)
+    val rows = LocalThreadRows.current
+    val count = rows.unreadMessages()
+    val stack = remember(updates) { updates.map { it.chat }.distinctBy { it.id }.take(UpdatesSummary.MASCOTS) }
     Row(
         modifier = modifier
             .chromeCapsule()
             .clip(CircleShape)
-            .clickable(onClickLabel = "Open updates", role = Role.Button, onClick = onOpen)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onOpen)
+            .unreadState(count != 0)
             .heightIn(min = 52.dp)
             .padding(start = if (first == null) 16.dp else 7.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (first != null) {
-            MascotStack(colors = stack)
+            MascotStack(chats = stack)
         }
 
         Column(
@@ -76,30 +83,23 @@ internal fun UpdatesBar(updates: List<ChatUpdate>, onOpen: () -> Unit, modifier:
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (first?.kind == UpdateKind.NEEDS_YOU) {
-                    Icon(
-                        imageVector = Icons.Filled.Notifications,
-                        contentDescription = null,
-                        tint = Color(MausPalette.argb(first.chat.color)),
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
+                UnreadCount(count)
                 Text(
-                    text = UpdatesSummary.headline(updates),
+                    text = when (first?.kind) {
+                        UpdateKind.NEEDS_YOU -> stringResource(R.string.ui_waiting_on_you)
+                        UpdateKind.WORKING -> stringResource(R.string.ui_attention_working)
+                        else -> label
+                    },
                     fontSize = CompanionType.content,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (first == null) secondaryTint else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = listWeight(count != 0),
+                    color = listColor(count != 0),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = UpdatesSummary.subline(updates),
-                fontSize = CompanionType.detail,
-                color = secondaryTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (first != null && stack.size == 1) Text(first.chat.name,
+                fontSize = CompanionType.detail, color = secondaryTint,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         Icon(
@@ -112,15 +112,15 @@ internal fun UpdatesBar(updates: List<ChatUpdate>, onOpen: () -> Unit, modifier:
 }
 
 @Composable
-internal fun MascotStack(colors: List<String>, size: Dp = 28.dp, overlap: Dp = 12.dp) {
+private fun MascotStack(chats: List<Chat>, size: Dp = 28.dp, overlap: Dp = 12.dp) {
     Row(horizontalArrangement = Arrangement.spacedBy(-overlap)) {
-        colors.forEach { color ->
+        chats.forEach { chat ->
             Box(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.surface, CircleShape)
                     .padding(2.dp),
             ) {
-                MausAvatar(color = color, size = size, state = MausState.IDLE, animated = false)
+                ChatAvatar(chat = chat, size = size, animated = false)
             }
         }
     }
@@ -133,6 +133,7 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
     val state by session.state.collectAsState()
 
     val updates = remember(state) { state.updates }
+    val rows = remember(state) { state.threadDigests() }
     val sections = remember(updates) {
         UpdateKind.entries.mapNotNull { kind ->
             val items = updates.filter { it.kind == kind }
@@ -154,7 +155,8 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.ui_updates), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
-                        Text(UpdatesSummary.count(updates), fontSize = CompanionType.detail, color = secondaryTint)
+                        if (updates.isNotEmpty()) Text(stringResource(R.string.ui_threads) + " · " + updates.size,
+                            fontSize = CompanionType.detail, color = secondaryTint)
                     }
                     SheetCloseButton(onDismiss)
                 }
@@ -163,8 +165,8 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
             if (sections.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
-                        title = UpdatesSummary.EMPTY_TITLE,
-                        description = UpdatesSummary.EMPTY_DESCRIPTION,
+                        title = stringResource(R.string.updates_empty_title),
+                        description = stringResource(R.string.updates_empty_description),
                         modifier = Modifier.padding(top = 24.dp),
                     )
                 }
@@ -173,21 +175,22 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
             sections.forEach { (kind, items) ->
                 item(key = "section-$kind") {
                     Text(
-                        text = UpdatesSummary.sectionLabel(kind),
+                        text = stringResource(when (kind) {
+                            UpdateKind.NEEDS_YOU -> R.string.ui_waiting_on_you
+                            UpdateKind.WORKING -> R.string.ui_attention_working
+                            UpdateKind.TO_REVIEW -> R.string.ui_needs_attention
+                        }).uppercase(),
                         fontSize = CompanionType.detail,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp,
-                        color = if (kind == UpdateKind.NEEDS_YOU) {
-                            Color(MausPalette.argb(items.first().chat.color))
-                        } else {
-                            secondaryTint
-                        },
+                        color = secondaryTint,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 2.dp),
                     )
                 }
                 items(items, key = { it.id }) { update ->
                     UpdateRow(
                         update = update,
+                        preview = rows[update.chat.threadId],
                         face = faces[update.id] ?: MausState.IDLE,
                         onOpen = { onOpen(update.chat) },
                     )
@@ -198,12 +201,13 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
+private fun UpdateRow(update: ChatUpdate, preview: ThreadDigest?, face: MausState, onOpen: () -> Unit) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     var answering by remember(update.id) { mutableStateOf(false) }
-    val card = update.card
+    val card = update.card.takeIf { update.chat.allowsListPreview }
+    val mayAnswer = requireChatSharing(session, update.id, update.chat)
 
     Row(
         modifier = Modifier
@@ -219,7 +223,8 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(update.chat.name, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
+            Text(update.chat.name, fontSize = CompanionType.content, color = listColor(preview?.unread == true),
+                fontWeight = listWeight(preview?.unread == true))
             Text(
                 text = update.chat.localizedThreadTitle(),
                 fontSize = CompanionType.detail,
@@ -228,13 +233,11 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = update.line.ifEmpty { " " },
-                fontSize = CompanionType.content,
-                color = secondaryTint,
-                maxLines = if (update.kind == UpdateKind.NEEDS_YOU) 3 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            ThreadPreview(preview)
+            if (card != null && update.line.isNotBlank()) {
+                Text(update.line, fontSize = CompanionType.detail, color = secondaryTint,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
 
             if (update.kind == UpdateKind.NEEDS_YOU && card != null && card.isPending && card.transferSource == null) {
                 if (card.skillRequest != null) {
@@ -254,6 +257,7 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
                             val refusal = ApprovalChoices.emphasis(option) == OptionEmphasis.SECONDARY
                             Button(
                                 onClick = {
+                                    if (!card.isPermission && !mayAnswer()) return@Button
                                     haptics.play(TactileAction.CHOOSE_APPROVAL)
                                     answering = true
                                     scope.launch {
@@ -283,17 +287,13 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
                     .padding(top = 10.dp)
                     .size(16.dp),
                 strokeWidth = 2.dp,
+                color = secondaryTint,
             )
             UpdateKind.TO_REVIEW -> Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 10.dp),
             ) {
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .background(Color(MausPalette.argb(update.chat.color)), CircleShape),
-                )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,

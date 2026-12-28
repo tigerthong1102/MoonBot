@@ -1,6 +1,6 @@
 import { groupContacts } from "./inbox-contacts";
 import { inspectSkill } from "./inbox-scanner";
-import { exportHistory, searchHistory, visiblePost } from "./inbox-history";
+import { exportHistory, roomUnreadCount, searchHistory, visiblePost } from "./inbox-history";
 import { checkOutreach, day, limit, unsafeIntroduction, requestBanner, spamReport } from "./inbox-safety";
 import { actOnSkill, skillAction } from "./inbox-skill";
 import { conversationSteps } from "./inbox-discussion";
@@ -338,6 +338,14 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   }
   if (url.pathname === "/api/rooms") {
     if (req.method === "GET") {
+      const reads = url.searchParams.get("alerts") !== "1" && req.headers.get("x-inbox-sender") === user
+        ? req.headers.get("x-inbox-read") : null;
+      if (reads !== null) {
+        if (reads.length > 16384) throw new HTTPError(400, "invalid_request");
+        try {
+          z.record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}:\d{1,16}$/), z.int().nonnegative()).parse(JSON.parse(reads));
+        } catch { throw new HTTPError(400, "invalid_request"); }
+      }
       const rooms = await db
         .prepare(
           `SELECT r.id,r.kind,r.title,r.encrypted,${missionSummary} AS mission,
@@ -353,6 +361,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
         last.seq AS lastSeq,last.author=m.person AS lastMine,CASE WHEN last.sealed IS NULL THEN substr(last.body,1,100) END AS snippet,
         CASE WHEN last.sealed IS NULL THEN last.kind END AS snippetKind,last.created AS lastAt,
+        ${reads === null ? "" : roomUnreadCount + " AS unreadCount,"}
         CASE WHEN r.contact_peer IS NOT NULL OR r.handles_only=1 OR m.join_as!='person' THEN '@'||h.handle ELSE u.email END AS inviter,
         CASE WHEN r.contact_peer IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_members waiting WHERE waiting.room=r.id AND waiting.person=r.contact_peer AND waiting.state='pending')
           THEN CASE WHEN r.intro_nonce IS NULL THEN 'open' ELSE 'sent' END END AS introduction,
@@ -367,7 +376,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         AND (m.state='active' OR r.contact_peer IS NULL OR r.intro_nonce IS NOT NULL OR r.contact_requested=1)
         ORDER BY coalesce(last.created,r.created) DESC,r.id`,
         )
-        .bind(user, Date.now() - inboxRetention, Date.now())
+        .bind(user, Date.now() - inboxRetention, Date.now(), ...(reads === null ? [] : [reads]))
         .all<Row>();
       if (url.searchParams.get("alerts") === "1") return json({ alerts: rooms.results.map(room => ({
         id:room.id, seq:room.lastSeq, mine:!!room.lastMine, pending:room.state==="pending",

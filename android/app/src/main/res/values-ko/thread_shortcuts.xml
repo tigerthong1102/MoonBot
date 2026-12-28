@@ -8,4 +8,6 @@
     <string name="switch_empty">아직 대화가 없습니다</string>
     <string name="switch_no_match">검색 결과가 없습니다</string>
     <string name="switch_more">다른 대화</string>
+    <string name="switch_web_chats">웹 채팅</string>
+    <string name="home_recent_chats">최근 채팅</string>
 </resources>

@@ -2,14 +2,15 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AttachmentGallery } from "./AttachmentGallery";
+import { AttachmentGallery, MessageAttachmentGallery } from "./AttachmentGallery";
+import { t } from "@/lib/i18n";
 import { forgetVideos } from "./media-pane/media-element";
 
 const message = { threadId: "thread-one", messageId: "message-two" };
 const file = { path: "/workspace/trip.mov", name: "trip.mov", linked: true };
 const url = `/api/threads/thread-one/messages/message-two/file?media=${"a".repeat(43)}`;
 
-describe("a chat video the player cannot decode", () => {
+describe("chat media playback", () => {
   let root: Root, host: HTMLElement;
   beforeEach(() => {
     host = document.createElement("div");
@@ -24,6 +25,26 @@ describe("a chat video the player cannot decode", () => {
     forgetVideos();
     host.remove();
     vi.unstubAllGlobals();
+  });
+
+  it("plays a sent WebM voice note through the message's audio player and keeps WebM video separate", async () => {
+    const name = "startupbot-voice.weba";
+    const attachments = [
+      { kind: "file", path: "/store/recording.weba", name },
+      { kind: "file", path: "/store/movie.webm", name: "movie.webm" },
+    ];
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ url, mime: "audio/webm", bytes: 2048 }), {
+      headers: { "content-type": "application/json", "x-openmausbot-media": "1" },
+    }));
+    await act(async () => root.render(createElement(MessageAttachmentGallery, { text: "", attachments, message })));
+    const play = host.querySelector<HTMLButtonElement>(`button[aria-label="${t("attach.previewAudio", { name })}"]`);
+    expect(play).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Play movie.webm here in the chat"]')).not.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => play!.click());
+    await vi.waitFor(() => expect(host.querySelector("audio")?.getAttribute("src")).toBe(url));
+    expect(host.querySelector("audio")?.controls).toBe(true);
+    expect(host.querySelector("video")).toBeNull();
   });
 
   it("streams a large file, and when it will not play offers a download of the same link instead of a dead player", async () => {

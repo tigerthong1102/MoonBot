@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Этой модели больше нет в списке. Выберите другую модель.</string>
     <string name="ui_discard_changes">Отменить несохранённые изменения?</string>
     <string name="ui_discard_edits">Отменить изменения</string>
+    <string name="phone_connect_ai">Подключить ИИ</string>
+    <string name="phone_subscriptions">Подписки</string>
+    <string name="phone_home_hint">Подключите ИИ, чтобы начать</string>
+    <string name="provider_subscription_hint">Есть подписка? Подключите её на компьютере, затем привяжите телефон.</string>
+    <string name="updates_empty_title">Ваше участие пока не требуется</string>
+    <string name="updates_empty_description">Здесь появятся боты, которые ждут ответа, выполняют задачу или только что закончили работу.</string>
 </resources>

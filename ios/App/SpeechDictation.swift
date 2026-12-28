@@ -4,6 +4,7 @@ import Combine
 import Speech
 import CompanionCore
 import SwiftUI
+import UIKit
 
 @MainActor
 final class SpeechDictation: ObservableObject {
@@ -32,6 +33,7 @@ final class SpeechDictation: ObservableObject {
     /// the user already cancelled cannot open the mic.
     private var generation = 0
     private var startTask: Task<Void, Never>?
+    private var finalResultTimeout: Task<Void, Never>?
     private let deactivateAudio: () -> Void
     private var audioSessionActive = false
 
@@ -60,7 +62,21 @@ final class SpeechDictation: ObservableObject {
         startTask = Task { await actuallyStart(generation: gen) }
     }
 
+    func finish() {
+        guard isListening else { stop(); return }
+        guard finalResultTimeout == nil else { return }
+        stopInput()
+        recognitionRequest?.endAudio()
+        let gen = generation
+        finalResultTimeout = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            if self?.generation == gen { self?.stop() }
+        }
+    }
+
     func stop() {
+        finalResultTimeout?.cancel()
+        finalResultTimeout = nil
         startTask?.cancel()
         startTask = nil
         generation += 1
@@ -92,6 +108,10 @@ final class SpeechDictation: ObservableObject {
             return
         }
 
+        guard UIApplication.shared.applicationState == .active else {
+            stop()
+            return
+        }
         do {
             try beginCapture(generation: gen)
             isStarting = false
@@ -116,9 +136,14 @@ final class SpeechDictation: ObservableObject {
 
 
     private func beginCapture(generation gen: Int) throws {
-        let recognizer = Dictation.localeCandidates()
-            .compactMap { SFSpeechRecognizer(locale: $0) }
-            .first { $0.isAvailable }
+        let candidates = Dictation.speechLocales(device: Locale.preferredLanguages.first,
+                                               app: AppLanguage.currentLocale, supported: SFSpeechRecognizer.supportedLocales())
+        let recognizer = candidates.lazy.compactMap { locale -> SFSpeechRecognizer? in
+            guard let service = SFSpeechRecognizer(locale: locale), service.isAvailable,
+                  service.locale.language.languageCode == locale.language.languageCode,
+                  service.locale.language.script == locale.language.script else { return nil }
+            return service
+        }.first
         guard let recognizer else {
             throw CaptureError.noRecognizer
         }
@@ -174,7 +199,7 @@ final class SpeechDictation: ObservableObject {
     ) {
         guard gen == generation, !stopping, isListening else { return }
         if let result {
-            transcript = Dictation.updateTranscript(transcript, new: result.bestTranscription.formattedString)
+            transcript = Dictation.revisedTranscript(transcript, hypothesis: result.bestTranscription.formattedString)
             if result.isFinal {
                 stop()
                 return
@@ -190,7 +215,7 @@ final class SpeechDictation: ObservableObject {
         stop()
     }
 
-    private func teardown() {
+    private func stopInput() {
         if let engine = audioEngine {
             if tapInstalled {
                 engine.inputNode.removeTap(onBus: 0)
@@ -198,16 +223,20 @@ final class SpeechDictation: ObservableObject {
             }
             if engine.isRunning { engine.stop() }
         }
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        recognitionRequest?.endAudio()
-        recognitionRequest = nil
         audioEngine = nil
-        recognizer = nil
         if audioSessionActive {
             audioSessionActive = false
             deactivateAudio()
         }
+    }
+
+    private func teardown() {
+        stopInput()
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
+        recognizer = nil
     }
 
     private enum CaptureError: Error {

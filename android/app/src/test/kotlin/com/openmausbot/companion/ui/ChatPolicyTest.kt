@@ -197,6 +197,26 @@ class ConversationResolutionTest {
     }
 
     @Test
+    fun recentGroupKeepsTheSelectedThreadAndItsOwnReadStateAfterRestoration() {
+        val history = BotTask("other", "Another", 1.0, unread = true, lastReadMessageId = "seen")
+        val active = room().copy(tasks = listOf(BotTask("thread-room-1", "First", 0.0), history), unread = false)
+        val state = CompanionState(rooms = listOf(active), cursor = hydrated)
+        val chat = requireNotNull(state.chat(ChatTarget.Room(active.id, "other")))
+        val nav = CompanionNavigator()
+        nav.openRecent(chat)
+        val restored = CompanionNavigator.decode(CompanionNavigator.encode(nav.stack)).last() as Destination.Chat
+        val selected = (ThreadResolution.resolve(state, restored) as ThreadResolution.Result.Open).chat as Chat.RoomChat
+        assertEquals("other", selected.threadId)
+        assertEquals("seen", selected.room.lastReadMessageId)
+        assertTrue(selected.unread)
+        assertFalse(active.unread)
+        for (tasks in listOf(emptyList(), listOf(history.copy(privateConversation = true)))) {
+            val changed = state.copy(rooms = listOf(active.copy(tasks = tasks)))
+            assertEquals(ThreadResolution.Result.Gone, ThreadResolution.resolve(changed, restored))
+        }
+    }
+
+    @Test
     fun `a room destination follows its shared task while explicit history targets stay pinned`() {
         val original = room().copy(tasks = listOf(
             BotTask("thread-room-1", "First", 0.0), BotTask("next", "Next", 1.0),

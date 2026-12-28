@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">This model is no longer listed. Choose another model.</string>
     <string name="ui_discard_changes">Discard unsaved changes?</string>
     <string name="ui_discard_edits">Discard changes</string>
+    <string name="phone_connect_ai">Connect AI</string>
+    <string name="phone_subscriptions">Subscriptions</string>
+    <string name="phone_home_hint">Connect AI to get started</string>
+    <string name="provider_subscription_hint">Using a subscription? Connect on your computer first, then pair your phone.</string>
+    <string name="updates_empty_title">Nothing needs you</string>
+    <string name="updates_empty_description">When a bot stops for an answer, is mid-task, or finishes something, it shows up here.</string>
 </resources>

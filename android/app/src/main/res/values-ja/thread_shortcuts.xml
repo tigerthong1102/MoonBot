@@ -8,4 +8,6 @@
     <string name="switch_empty">スレッドはまだありません</string>
     <string name="switch_no_match">該当する項目はありません</string>
     <string name="switch_more">ほかのスレッド</string>
+    <string name="switch_web_chats">ウェブ版のチャット</string>
+    <string name="home_recent_chats">最近のチャット</string>
 </resources>

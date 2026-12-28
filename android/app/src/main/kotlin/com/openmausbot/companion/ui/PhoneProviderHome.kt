@@ -8,13 +8,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.PhoneProvider
+import com.openmausbot.companion.core.PhoneModelVerification
 import com.openmausbot.companion.core.PhoneTranscript
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.storage.KeystoreTokenStore
@@ -34,6 +35,33 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 internal val LocalPhoneSetup = staticCompositionLocalOf<((PhoneProvider) -> Unit)?> { null }
+
+internal data class PhoneModelSummary(val provider: PhoneProvider, val model: String)
+internal data class PhoneModelStatus(val saved: PhoneModelSummary?)
+
+@Composable
+internal fun rememberSavedPhoneModel(account: String, epoch: Long): PhoneModelStatus? {
+    val context = LocalContext.current.applicationContext
+    val session = LocalCompanion.current.session
+    var summary by remember(session, account, epoch) { mutableStateOf<PhoneModelStatus?>(null) }
+    LaunchedEffect(session, account, epoch) {
+        val current = {
+            session.connection.value?.let { it.isMobileAccount && it.id == account } == true &&
+                session.clientEpoch.value == epoch && session.status.value != Session.Status.Unauthorized
+        }
+        if (!current()) return@LaunchedEffect
+        val saved = withContext(Dispatchers.IO) {
+            try {
+                val stored = KeystoreTokenStore.openPrefs(context).getString("personal-ai.account.$account", null)
+                    ?.let(LocalSource::decode)
+                PhoneModelStatus(stored?.let { PhoneModelSummary(it.provider, it.model) })
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { null }
+        }
+        if (current()) summary = saved
+    }
+    return summary
+}
 
 private class LocalSource(
     val provider: PhoneProvider, val model: String, val credential: String,
@@ -91,6 +119,9 @@ internal class PhoneDraftModel : ViewModel() {
 
 private enum class Action { SEND, CHANGE, REMOVE, EXIT, CLEAR }
 
+internal fun shouldEditPhoneProvider(account: String?, requested: PhoneProvider?, saved: PhoneProvider?): Boolean =
+    saved == null || (requested != null && (account != null || requested != saved))
+
 @Composable
 internal fun PhoneProviderHome(requested: PhoneProvider?, account: String?, onExit: () -> Unit, onEntered: () -> Unit = {}) {
     val session = LocalCompanion.current.session
@@ -121,10 +152,13 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     val storage = if (account == null) "personal-ai.local" else "personal-ai.account.$account"
     var catalog by remember { mutableStateOf<Map<String,List<String>>>(emptyMap()) }
     var saved by remember { mutableStateOf<LocalSource?>(null) }
-    var provider by remember { mutableStateOf(requested ?: PhoneProvider.OPENAI) }
+    var provider by remember { mutableStateOf(requested) }
     var typed by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
+    var modelSelected by remember { mutableStateOf(false) }
+    val verification = remember { PhoneModelVerification() }
     var editing by remember { mutableStateOf(true) }
+    var fromDirectory by rememberSaveable(account, epoch, requested) { mutableStateOf(requested != null) }
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -143,6 +177,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         foreground = true
         onPauseOrDispose {
             foreground = false
+            verification.invalidate()
             if (confirmation == Action.SEND) confirmation = null
         }
     }
@@ -161,10 +196,13 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     fun current() = session.clientEpoch.value == epoch && session.connection.value?.id == account &&
         session.status.value != Session.Status.Unauthorized
     fun credential() = typed.trim().ifEmpty { saved?.takeIf { it.provider == provider }?.credential.orEmpty() }
-    fun select(next: PhoneProvider, input: String = "") {
+    fun select(next: PhoneProvider?, input: String = "") {
+        verification.invalidate()
         provider = next
-        model = saved?.takeIf { it.provider == next }?.model ?: catalog[next.catalog]?.firstOrNull().orEmpty()
-        manual = model.isNotEmpty() && model !in catalog[next.catalog].orEmpty()
+        modelSelected = false
+        val choices = next?.let { catalog[it.catalog] }.orEmpty()
+        model = saved?.takeIf { it.provider == next }?.model ?: choices.firstOrNull().orEmpty()
+        manual = model.isNotEmpty() && model !in choices
         typed = input
         error = null
         catalogError = null
@@ -179,7 +217,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         if (model in list) manual = false
         catalogError = R.string.phone_provider_invalid.takeIf { list.isEmpty() }
     }
-    val bound = saved?.takeIf { typed.isEmpty() && it.provider == provider }
+    val bound = saved?.takeIf { !editing && typed.isEmpty() && it.provider == provider }
     LaunchedEffect(foreground, bound) {
         if (foreground && bound != null) {
             while (isActive) {
@@ -191,12 +229,14 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     LaunchedEffect(foreground, bound, editing, ready, refreshTick) {
         if (!foreground || !ready || bound == null || !current() || busy || confirmation == Action.SEND) return@LaunchedEffect
         if (verified == null) verified = savedModels
-        if (!editing && !PhoneProvider.needsRefresh(checkedAt, SystemClock.elapsedRealtime())) return@LaunchedEffect
+        if (!PhoneProvider.needsRefresh(checkedAt, SystemClock.elapsedRealtime())) return@LaunchedEffect
         refreshing = true
         try {
-            val list = bound.provider.models(bound.credential)
-            ensureActive()
-            if (current() && saved === bound && provider == bound.provider && typed.isEmpty()) acceptModels(list)
+            val listing = verification.resolve(bound.provider, true, SystemClock::elapsedRealtime,
+                { current() && foreground && !editing && saved === bound && provider == bound.provider && typed.isEmpty() }) {
+                bound.provider.listing(bound.credential, catalog[bound.provider.catalog].orEmpty())
+            } ?: return@LaunchedEffect
+            acceptModels(listing.ids)
         } catch (_: PhoneProvider.Rejected) {
             if (current() && saved === bound && provider == bound.provider && typed.isEmpty()) acceptModels(emptyList())
         } catch (_: TimeoutCancellationException) {
@@ -209,7 +249,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             refreshing = false
         }
     }
-    val unavailableModel = !provider.supportsChat(model) || verified?.contains(model.trim()) == false
+    val unavailableModel = provider?.supportsChat(model) != true || verified?.contains(model.trim()) == false
     fun run(cancellable: Boolean = false, block: suspend () -> Unit) {
         if (busy || refreshing || !current()) return
         busy = true
@@ -234,10 +274,11 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             finally { busy = false; operation = null }
         }.takeIf { cancellable }
     }
-    suspend fun store(value: LocalSource?) = withContext(Dispatchers.IO) {
+    suspend fun store(value: LocalSource?, valid: () -> Boolean = ::current) = withContext(Dispatchers.IO) {
         val prefs = KeystoreTokenStore.openPrefs(context)
         val expected = saved?.encode()
-        check(current() && prefs.getString(storage,null) == expected)
+        ensureActive()
+        check(prefs.getString(storage,null) == expected && valid())
         check(prefs.edit().putString(storage, value?.encode()).commit())
     }
     LaunchedEffect(Unit) {
@@ -254,10 +295,12 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
                 catalog = entries
                 conversation.bind(existing?.provider, existing?.revision, existing?.model)
                 saved = existing
-                select(requested ?: existing?.provider ?: provider)
-                editing = existing?.provider != provider
+                val initial = requested.takeIf { account == null || fromDirectory }
+                select(initial ?: existing?.provider)
+                editing = shouldEditPhoneProvider(account, initial, existing?.provider)
                 ready = true
                 if (!editing) {
+                    fromDirectory = false
                     if (conversation.sending) {
                         conversation.sending = false
                         error = R.string.ui_run_cancelled
@@ -270,31 +313,57 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     }
     fun leave() {
         if (busy) { operation?.cancel(); return }
-        if (editing && saved != null) {
+        if (editing && saved != null && !fromDirectory) {
             select(requireNotNull(saved).provider)
             editing = false
         } else if (messages.isNotEmpty() || draft.isNotEmpty() || typed.isNotEmpty()) confirmation = Action.EXIT
         else onExit()
     }
     BackHandler { leave() }
-    fun save() {
+    fun save(confirmed: Boolean = false) {
+        val api = provider ?: return
         val input = credential()
         val previous = saved
-        val next = if (previous != null && previous.provider == provider && previous.credential == input)
-            LocalSource(provider, model, input, previous.revision)
-        else LocalSource(provider, model, input)
-        if (verified?.isEmpty() == true || !provider.accepts(next.credential, model) || unavailableModel) {
+        val selected = model
+        val automatic = !modelSelected && !manual && previous?.provider != api
+        val changingSelection = previous == null || previous.provider != api ||
+            previous.credential != input || previous.model != selected
+        val ticket = verification.revision
+        fun valid() = current() && foreground && editing && previous === saved && provider == api &&
+            verification.revision === ticket && credential() == input
+        if (!valid() || !api.accepts(input, selected) || verified?.isEmpty() == true || unavailableModel) {
             error = R.string.phone_provider_invalid
             return
         }
-        run {
-            if (saved?.matches(next) != true) {
-                store(next)
+        run(cancellable = changingSelection) {
+            if (changingSelection) {
+                val listing = verification.resolve(api, false, SystemClock::elapsedRealtime, ::valid) {
+                    api.listing(input, catalog[api.catalog].orEmpty())
+                } ?: return@run
+                acceptModels(listing.ids)
+                val preferred = listing.modelForSave(selected, automatic)
+                if (preferred == null || !api.accepts(input, preferred) || !api.supportsChat(preferred)) {
+                    error = R.string.phone_provider_invalid
+                    return@run
+                }
+                model = preferred
+            }
+            if (!valid()) return@run
+            val next = if (previous != null && previous.provider == api && previous.credential == input)
+                LocalSource(api, model, input, previous.revision)
+            else LocalSource(api, model, input)
+            if (previous != null && !previous.matches(next) && (!confirmed || selected != model)) {
+                confirmation = Action.CHANGE
+                return@run
+            }
+            if (previous?.matches(next) != true) {
+                store(next, ::valid)
                 conversation.bind(next.provider, next.revision, next.model)
                 savedModels = verified
                 saved = next
             }
             typed = ""
+            fromDirectory = false
             editing = false
             if (current()) onEntered()
         }
@@ -333,10 +402,14 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     }
     val cost = stringResource(R.string.phone_provider_cost) +
         if (provider == PhoneProvider.OPENROUTER) " " + stringResource(R.string.phone_provider_routing) else ""
-    val title = provider.title + " · " + model
+    val title = provider?.let { it.title + " · " + model }.orEmpty()
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(if (editing) R.string.phone_provider_key else R.string.hub_home_title),
+            Text(stringResource(when {
+                !editing -> R.string.hub_home_title
+                account != null -> R.string.phone_connect_ai
+                else -> R.string.phone_provider_key
+            }),
                 Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = ::leave, enabled = !busy) {
                 Text(stringResource(if (account == null && !editing) R.string.mobile_device_login else R.string.ui_cancel))
@@ -352,48 +425,46 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
         }
         if (!ready) return@Column
         if (editing) {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SourceMenu(stringResource(R.string.ui_provider), provider.title,PhoneProvider.entries.map { it.title },!busy) {
-                    val next = PhoneProvider.entries.first { candidate -> candidate.title == it }
-                    if (provider != next) select(next)
-                }
-                OutlinedTextField(typed, { input ->
-                    val found = PhoneProvider.detect(input)
-                    if (found != null && found != provider) select(found, input)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) editor@ {
+                PhoneKeyEntry(typed, provider, automatic = account != null && requested == null && saved == null,
+                    replacing = saved != null && saved?.provider == provider, enabled = !busy) { next, input ->
+                    if (next != provider) select(next, input)
                     else {
+                        if (typed != input) verification.invalidate()
                         typed = input
                         catalogError = null
                         verified = savedModels.takeIf { input.isEmpty() && saved?.provider == provider }
+                        if (!modelSelected && next != null && saved?.provider != next) model = catalog[next.catalog]?.firstOrNull().orEmpty()
                         checkedAt = null
                         error = null
                     }
-                }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    visualTransformation = PasswordVisualTransformation(),
-                    label = { Text(stringResource(if (saved?.provider == provider) R.string.phone_provider_replace else R.string.phone_provider_key)) })
-                val origin = stringResource(if (PhoneProvider.detect(typed) != null) R.string.share_automatic else R.string.ui_provider)
-                Text(origin + " · " + provider.host, style = MaterialTheme.typography.bodySmall)
-                val options = verified ?: catalog[provider.catalog].orEmpty()
-                val custom = stringResource(R.string.phone_provider_manual)
-                SourceMenu(stringResource(R.string.ui_model), if (manual) custom else model, options + custom, !busy) {
-                    if (it != custom) model = it else if (!manual) model = ""
-                    manual = it == custom
                 }
-                if (manual) OutlinedTextField(model,{ model = it.trim() },label = { Text(custom) }, enabled = !busy, singleLine = true)
+                val api = provider ?: return@editor
+                val options = verified ?: catalog[api.catalog].orEmpty()
+                PhoneModelMenu(model, manual, options, enabled = !busy) { next, isManual ->
+                    model = next
+                    modelSelected = true
+                    manual = isManual
+                }
                 if (model.isNotBlank() && options.isNotEmpty() && unavailableModel) Text(stringResource(R.string.phone_provider_not_listed),color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = {
-                    val api = provider
                     val input = credential()
+                    if (provider != api || !api.accepts(input, "m")) return@TextButton
                     run(cancellable = true) {
-                        val list = api.models(input)
-                        if (current()) acceptModels(list)
+                        val listing = verification.resolve(api, true, SystemClock::elapsedRealtime,
+                            { current() && provider == api && credential() == input }) {
+                            api.listing(input, catalog[api.catalog].orEmpty())
+                        } ?: return@run
+                        if (current() && provider == api && credential() == input) {
+                            model = listing.selection(model, explicit = modelSelected, saved = saved?.provider == api)
+                            acceptModels(listing.ids)
+                        }
                     }
-                }, enabled = !busy && !refreshing && credential().length >= 8) { Text(stringResource(R.string.ui_refresh) + " · " + options.size) }
+                }, enabled = !busy && !refreshing && api.accepts(credential(), "m")) { Text(stringResource(R.string.ui_refresh) + " · " + options.size) }
                 Text(cost,style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = {
-                    if (saved != null && saved?.matches(LocalSource(provider,model,credential())) == false) confirmation = Action.CHANGE
-                    else save()
-                }, Modifier.fillMaxWidth(), enabled = !busy && !refreshing && verified?.isEmpty() != true && provider.accepts(credential(),model) && !unavailableModel && (manual || model in options)) { Text(stringResource(R.string.ui_save)) }
+                Button(onClick = { save() }, Modifier.fillMaxWidth(),
+                    enabled = !busy && !refreshing && verified?.isEmpty() != true && api.accepts(credential(),model) &&
+                        !unavailableModel && (manual || model in options)) { Text(stringResource(R.string.ui_save)) }
                 if (saved?.provider == provider && typed.isEmpty()) TextButton(onClick = { confirmation = Action.REMOVE },enabled = !busy && !refreshing) {
                     Text(stringResource(R.string.phone_provider_delete))
                 }
@@ -406,14 +477,14 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
                 Text(stringResource(R.string.phone_provider_not_listed))
             }
             LaunchedEffect(messages.size) { scroll.scrollTo(scroll.maxValue) }
-            Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(cost,style = MaterialTheme.typography.bodyMedium)
                 messages.forEachIndexed { index, text ->
                     if (index in transcript.boundaries) {
                         HorizontalDivider()
                         Text(stringResource(R.string.ui_new_thread), style = MaterialTheme.typography.titleSmall)
                     }
-                    Text(if (index % 2 == 0) stringResource(R.string.phone_provider_you) else provider.title,
+                    Text(if (index % 2 == 0) stringResource(R.string.phone_provider_you) else saved?.provider?.title.orEmpty(),
                         style = MaterialTheme.typography.labelLarge)
                     if (index % 2 == 0) Text(text) else MarkdownText(text,preserveLineBreaks = true)
                 }
@@ -434,7 +505,8 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
             }
         }
     }
-    if (privacy) PrivacyDialog(fromComposer = true, canChangeSharing = ::current) { privacy = false }
+    if (privacy) PrivacyDialog(fromComposer = true, canChangeSharing = ::current,
+        directDisclosure = "$title\n$cost") { privacy = false }
     confirmation?.let { decision ->
         val copy = when (decision) {
             Action.SEND -> R.string.phone_provider_confirm
@@ -471,7 +543,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
                     confirmation = null
                     when (decision) {
                         Action.SEND -> submit()
-                        Action.CHANGE -> save()
+                        Action.CHANGE -> save(confirmed = true)
                         Action.EXIT -> onExit()
                         Action.CLEAR -> { transcript = PhoneTranscript(); error = null }
                         Action.REMOVE -> run { store(null); onExit() }
@@ -487,24 +559,71 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
 }
 
 @Composable
+internal fun PhoneKeyEntry(typed: String, provider: PhoneProvider?, automatic: Boolean, replacing: Boolean,
+                           enabled: Boolean, change: (PhoneProvider?, String) -> Unit) {
+    val detected = PhoneProvider.detect(typed)
+    var boundChoice by remember { mutableStateOf(false) }
+    fun choose(next: PhoneProvider) {
+        boundChoice = typed.isNotBlank() && detected == null
+        change(next, if (boundChoice) typed else "")
+    }
+    if (!automatic) PhoneProviderMenu(provider, enabled, ::choose)
+    OutlinedTextField(typed, { input ->
+        val found = PhoneProvider.detect(input)
+        val chosen = when {
+            found != null -> found
+            input != typed && (detected != null || automatic || boundChoice) -> null
+            else -> provider
+        }
+        if (input != typed) boundChoice = false
+        change(chosen, input)
+    }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        visualTransformation = PasswordVisualTransformation(),
+        label = { Text(stringResource(if (replacing) R.string.phone_provider_replace else R.string.phone_provider_key)) })
+    if (automatic && detected == null && typed.isNotBlank()) {
+        PhoneProviderMenu(provider, enabled, ::choose)
+    }
+    if (provider != null) {
+        val label = if (automatic && detected != null) provider.title
+            else stringResource(if (detected != null) R.string.share_automatic else R.string.ui_provider)
+        Text(label + " · " + provider.host, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+internal fun PhoneProviderMenu(provider: PhoneProvider?, enabled: Boolean, select: (PhoneProvider) -> Unit) {
+    SourceMenu(stringResource(R.string.ui_provider), provider?.title.orEmpty(), PhoneProvider.entries.map { it.title }, enabled) { title ->
+        val next = PhoneProvider.entries.first { it.title == title }
+        if (provider != next) select(next)
+    }
+}
+
+@Composable
+internal fun PhoneModelMenu(model: String, manual: Boolean, options: List<String>, enabled: Boolean,
+                            change: (String, Boolean) -> Unit) {
+    val custom = stringResource(R.string.phone_provider_manual)
+    SourceMenu(stringResource(R.string.ui_model), if (manual) custom else model, options + custom, enabled) {
+        if (it != custom) change(it, false) else if (!manual) change("", true)
+    }
+    if (manual) OutlinedTextField(model, { change(it.trim(), true) }, label = { Text(custom) },
+        enabled = enabled, singleLine = true)
+}
+
+@Composable
 private fun SourceMenu(label: String, value: String, choices: List<String>, enabled: Boolean, choose: (String) -> Unit) {
     var picker by remember { mutableStateOf(false) }
-    OutlinedButton({ picker = true },Modifier.fillMaxWidth(),enabled = enabled && choices.isNotEmpty()) { Text("$label · $value") }
-    if (picker) {
-        var query by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { picker = false },title = { Text(label) },text = {
-            Column {
-                OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.ui_search)) },singleLine = true)
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    val filtered = choices.filter { it.contains(query.trim(),true) }
-                    if (filtered.isEmpty()) item { Text(stringResource(R.string.switch_no_match)) }
-                    items(filtered,key = { it }) { name ->
-                        TextButton(onClick = { choose(name); picker = false }, modifier = Modifier.fillMaxWidth().semantics { selected = value == name }) {
-                            Text(if (value == name) "✓ " + name else name)
-                        }
-                    }
-                }
+    OutlinedButton({ picker = true },Modifier.fillMaxWidth(),enabled = enabled && choices.isNotEmpty()) {
+        Text(if (value.isEmpty()) label else "$label · $value")
+    }
+    if (picker && enabled) SearchChoices(label, { picker = false }) { query ->
+        val filtered = choices.filter { it.contains(query, true) }
+        if (filtered.isEmpty()) item { Text(stringResource(R.string.switch_no_match)) }
+        items(filtered, key = { it }) { name ->
+            TextButton(onClick = { choose(name); picker = false },
+                modifier = Modifier.fillMaxWidth().semantics { selected = value == name }) {
+                Text(if (value == name) "✓ " + name else name)
             }
-        },confirmButton = { TextButton(onClick = { picker = false }) { Text(stringResource(R.string.ui_cancel)) } })
+        }
     }
 }

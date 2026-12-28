@@ -65,7 +65,7 @@ describe("MessageMediaLinks", () => {
   });
 
   it("links audio as well as video, and nothing else", () => {
-    for (const mime of ["video/mp4", "video/quicktime", "audio/mpeg", "audio/mp4", "audio/flac"]) expect(STREAMABLE_MEDIA_MIMES.has(mime), mime).toBe(true);
+    for (const mime of ["video/mp4", "video/quicktime", "video/webm", "audio/webm", "audio/mpeg", "audio/mp4", "audio/flac"]) expect(STREAMABLE_MEDIA_MIMES.has(mime), mime).toBe(true);
     for (const mime of ["text/html", "image/png", "application/pdf"]) expect(STREAMABLE_MEDIA_MIMES.has(mime), mime).toBe(false);
   });
 });

@@ -73,6 +73,11 @@ private fun Uri.matchesInbox(candidate: Uri): Boolean =
     candidate.scheme == scheme && candidate.host == host && candidate.userInfo == null &&
         (if (candidate.port == -1) 443 else candidate.port) == (if (port == -1) 443 else port)
 
+internal fun canRequestInboxMicrophone(origin: Uri, document: String?, requester: Uri,
+                                        resources: Array<out String>, visible: Boolean): Boolean =
+    visible && origin.scheme == "https" && document != null && origin.matchesInbox(Uri.parse(document)) &&
+        origin.matchesInbox(requester) && resources.singleOrNull() == PermissionRequest.RESOURCE_AUDIO_CAPTURE
+
 @Composable
 internal fun ResumeInboxTransfers() {
     val origin = personalInboxOrigin(stringResource(R.string.startupbot_inbox_origin)) ?: return
@@ -179,8 +184,11 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     val context = LocalContext.current
     val language = LocalConfiguration.current.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
     val skin = AppearanceChoice.inboxSkin(appearanceDarkTheme())
-    val controller = remember(origin) {
-        InboxWebView(origin, environment.dictation) { callback -> environment.mic.ensure(callback) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val controller = remember(origin, lifecycle) {
+        InboxWebView(origin, environment.dictation, {
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        }) { callback -> environment.mic.ensure(callback) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         controller.receiveFiles(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
@@ -232,6 +240,7 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
 private class InboxWebView(
     private val origin: Uri,
     private val dictation: SpeechDictation,
+    private val foreground: () -> Boolean,
     private val askMicrophone: ((Boolean) -> Unit) -> Unit,
 ) {
     private var page: WebView? = null
@@ -294,8 +303,9 @@ private class InboxWebView(
         }
         webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                if (!trusted(page?.url) || !origin.matchesInbox(request.origin) ||
-                    !request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))) {
+                fun allowed() = canRequestInboxMicrophone(origin, page?.url, request.origin, request.resources,
+                    visible = page?.isShown == true && foreground() && token == null)
+                if (!allowed()) {
                     request.deny()
                     return
                 }
@@ -304,7 +314,7 @@ private class InboxWebView(
                 askMicrophone { granted ->
                     if (permission != request) return@askMicrophone
                     permission = null
-                    if (granted && trusted(page?.url) && page?.isShown == true) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    if (granted && allowed()) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     else request.deny()
                 }
             }

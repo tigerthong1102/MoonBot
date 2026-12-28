@@ -39,6 +39,11 @@ targets:
     sources:
       - path: App
         excludes: ["GoogleService-Info.plist"]
+      - path: ../shared/mobile-provider-logos
+        type: folder
+        buildPhase: resources
+      - path: ../shared/mobile-ai-providers.json
+        buildPhase: resources
       - path: ../shared/direct-models.json
         buildPhase: resources
       - path: ../shared/localization/ken-investment.json

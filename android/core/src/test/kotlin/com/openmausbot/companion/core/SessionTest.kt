@@ -78,6 +78,7 @@ class SessionTest {
             val tokens = FakeTokenStore().apply { saved[connection.id] = "fixture-token" }
             val session = session(connectionStore = FakeConnectionStore(connection), tokenStore = tokens)
             session.awaitRestored()
+            assertTrue(session.mobileSharing.set(requireNotNull(session.mobileSharing.choice.value), true))
             val bot = decodeFixture<Fleet>("bots-paged").bots.first()
             val chat = Chat.BotChat(bot)
             var firstSendId: String? = null
@@ -105,6 +106,7 @@ class SessionTest {
             val tokens = FakeTokenStore().apply { saved[connection.id] = "fixture-token" }
             val session = session(connectionStore = FakeConnectionStore(connection), tokenStore = tokens)
             session.awaitRestored()
+            assertTrue(session.mobileSharing.set(requireNotNull(session.mobileSharing.choice.value), true))
             val card = OptionCard(title = "Question", subtitle = "", options = emptyList(), requestId = "ask",
                 tool = "AskUserQuestion", questionRequest = QuestionRequestCardData(questions = listOf(AskQuestion("Notes?"))))
             for (status in listOf(500, 200, 401)) {
@@ -1898,6 +1900,12 @@ class SessionTest {
             val file = assertNotNull(NativeFileReviewSnapshot.create(target, "First line".toByteArray(), "article.md", "text/markdown"))
             val review = assertNotNull(file.stage(0, 5, "Edit", "0123456789abcdef"))
             val source = assertNotNull(session.nativeFileReviewScope(target))
+            if (operation == ScopedOperation.COMMENT) {
+                assertFalse(session.sendNativeFileReview(review, source))
+                assertEquals(0, session.nativeFileReviewAttempts(review, source))
+                assertTrue(calls.isEmpty())
+                assertTrue(session.mobileSharing.set(requireNotNull(session.mobileSharing.choice.value), true))
+            }
             val skills = assertNotNull(session.installedSkillsScope("writer"))
             val pending = jobs.async {
                 when (operation) {
@@ -2510,6 +2518,40 @@ class SessionTest {
     }
 
     @Test
+    fun notifyFramesOnlySoundAfterTheGreetingCursorAndNeverDuringReplay() = runTest {
+        val notifications = RecordingNotifications()
+        val stream = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 16)
+        val session = session(
+            connectionStore = FakeConnectionStore(Connection(id = "c1", name = "Mac", host = "127.0.0.1", port = 8810)),
+            tokenStore = FakeTokenStore().apply { saved["c1"] = "tok" },
+            notifications = notifications,
+            events = { _, _ -> stream },
+        )
+        session.awaitRestored()
+        session.connect()
+        runCurrent()
+        val done = Frame.Notify(NotificationFrame("done", "b1", "Scout", "t1", "Ready", ""))
+        fun notify(seq: Int?) = assertTrue(stream.tryEmit(StreamFrame(done, seq)))
+        notify(7) // No greeting yet.
+        stream.emit(StreamFrame(Frame.Hello(cursor = "s:9", resumed = true)))
+        notify(8)
+        notify(9)
+        notify(10)
+        notify(null)
+        notify(10)
+        stream.emit(StreamFrame(Frame.Config, seq = 12))
+        notify(11)
+        notify(13)
+        stream.emit(StreamFrame(Frame.Hello(cursor = "s:invalid", resumed = true)))
+        notify(14)
+        stream.emit(StreamFrame(Frame.Hello(cursor = "new:0", resumed = true)))
+        notify(1)
+        runCurrent()
+        assertEquals(listOf(7, 8, 9, 10, null, 10, 11, 13, 14, 1), notifications.delivered.map { it.second })
+        assertEquals(listOf(false, false, false, true, false, false, false, true, false, true), notifications.live)
+    }
+
+    @Test
     fun addressFailureWalksCandidates() {
         val failure = ConnectionAdvice.classify(ConnectException("refused"))
         assertEquals(ConnectionFailure.CANNOT_CONNECT_TO_HOST, failure)
@@ -2739,8 +2781,13 @@ private object EagerDispatcher : CoroutineDispatcher() {
 private class RecordingNotifications : NotificationSink {
     var lastComputerName: String? = null
     val delivered = mutableListOf<Pair<NotificationFrame, Int?>>()
+    val live = mutableListOf<Boolean>()
     var lastBadge = 0
         private set
+    override fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String, live: Boolean) {
+        this.live += live
+        deliver(notification, sequence, connectionId, computerName)
+    }
     override fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String) {
         lastComputerName = computerName
         delivered += notification to sequence

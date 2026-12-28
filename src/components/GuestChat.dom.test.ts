@@ -340,6 +340,22 @@ it("opens Ken after login and preserves the unsent message until the user reques
   expect(host.querySelector("dialog input[type=email]")).toBeNull();
 });
 
+it("keeps the guest paperclips behind sign-in on both layouts", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat)));
+  const clips = host.querySelectorAll("button .lucide-paperclip");
+  expect(clips).toHaveLength(2);
+  for (const clip of clips) {
+    await act(async () => clip.closest("button")!.click());
+    expect(host.querySelector("dialog input[type=email]")).toBeTruthy();
+    await act(async () => host.querySelector<HTMLButtonElement>("dialog button[aria-label]")!.click());
+  }
+});
+
 it("keeps sign-in closed for verified accounts visiting the sign-in link", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");

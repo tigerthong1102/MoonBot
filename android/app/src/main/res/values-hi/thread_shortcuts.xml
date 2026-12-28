@@ -8,4 +8,6 @@
     <string name="switch_empty">अभी कोई बातचीत नहीं है</string>
     <string name="switch_no_match">कोई परिणाम नहीं</string>
     <string name="switch_more">अन्य चैट</string>
+    <string name="switch_web_chats">वेब पर चैट</string>
+    <string name="home_recent_chats">हाल की चैट</string>
 </resources>

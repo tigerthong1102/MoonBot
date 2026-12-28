@@ -1,4 +1,5 @@
 import { SignOutConfirm } from "./settings/SignOutConfirm";
+import { AccountAppearance } from "./AccountAppearance";
 import { scopePictures } from "@/lib/browser-sent-pictures";
 import { DesktopInstallers } from "./BrowserDownloads";
 import { useEffect, useRef, useState } from "react";
@@ -9,10 +10,10 @@ import { ProviderMark } from "./ProviderIcons";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
-import { EmailCodeForm } from "./EmailCodeForm";
+import { BrowserEmail, type WebAccount } from "./BrowserEmail";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
-const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev";
+
 const post = (path: string, data: object) => serverFetch(path, {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
 });
@@ -66,8 +67,8 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
 }
 
 export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false }: {
-  offline: boolean; emailOnly?: boolean; account?: {id: string; email?: string};
-  onSignedIn(): Promise<void>; beforeOpen(id: string): void;
+  offline: boolean; emailOnly?: boolean; account?: WebAccount;
+  onSignedIn(account: WebAccount): void; beforeOpen(id: string): void;
 }) {
   const [choice,setChoice] = useState<Provider>();
 
@@ -77,28 +78,14 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, email
       <h1 className="text-[28px] font-normal leading-[34px] tracking-tight">{productName()}</h1>
       <p className="mt-1 text-[17px] font-semibold leading-6">{t("brand.slogan")}</p>
     </header>
-    {choice ? <ConnectModel key={choice.id} choice={choice} account={account}
+    {choice && !emailOnly ? <ConnectModel key={choice.id} choice={choice} account={account}
       beforeOpen={beforeOpen} cancel={()=>setChoice(undefined)} /> : <>
     {!account ? <div className="w-full min-w-0 text-start">
     {offline && <p role="alert" className="mb-4 text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
-    <EmailCodeForm inlineSignup browserOnly
-      browser={{
-        open: async code => {
-          if (code && /^[0-9A-F]{10}$/.test(code)) window.open(issuer + "/account#code=" + code, "_blank", "noopener,noreferrer");
-        },
-        device: async (email, code) => {
-          const response = await post(code ? "/api/web/poll" : "/api/web/start", code ? { code } : { email });
-          if (response.status === 202) return "pending";
-          if (response.status === 429) return "limited";
-          if (response.status === 410 || response.status === 400) return "invalid";
-          if (!response.ok) return "unavailable";
-          if (code) { await onSignedIn(); return "ok"; }
-          return { code: (await response.json()).code };
-        },
-      }}
-      sendCode={async () => "unavailable"} verifyCode={async () => "unavailable"} complete={() => {}} />
+    <BrowserEmail onSignedIn={onSignedIn} />
       {!emailOnly && <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>}
     </div> : <>
+      {account.email && <AccountAppearance />}
       {account.email && <p className="break-all text-sm text-ink-secondary">{account.email}</p>}
       <h2 className="mt-2 text-base font-medium">{t("cloudSetup.engine.title")}</h2>
     </>}

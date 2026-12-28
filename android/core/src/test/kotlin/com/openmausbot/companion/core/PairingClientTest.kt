@@ -52,6 +52,17 @@ class PairingClientTest {
     }
 
     @Test
+    fun deviceStartNeverBlamesACodeThatWasNotIssued() = runBlocking {
+        val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
+        for (status in listOf(401, 403, 404, 429, 503)) {
+            val stub = PairingStub { StubAction.reply(status, "{}") }
+            val client = CompanionClient(connection, null, stub.client)
+            val error = assertFailsWith<MobileAuthError> { client.startMobileDevice("user@example.invalid") }
+            assertEquals(if (status == 429) MobileAuthFailure.RATE_LIMITED else MobileAuthFailure.UNAVAILABLE, error.reason)
+        }
+    }
+
+    @Test
     fun mobileDeviceNeverPutsSecretsInTheBrowser() = runBlocking {
         val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
         val secret = "b".repeat(64)

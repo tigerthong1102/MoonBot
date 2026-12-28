@@ -10,10 +10,11 @@ it("edits a bot's draft through a paired client and reads the new wire record", 
   const gates = mkdtempSync(join(tmpdir(), "omb-draft-block-test-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
-  const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
+  const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string, revision?: number) => {
     const response = await fetch(fixture.info.url + path, {
       method,
       headers: { "content-type": "application/json", origin: fixture.info.url,
+        ...(revision === undefined ? {} : { "If-Match": `"draft-${revision}"` }),
         ...(token ? { authorization: `Bearer ${token}` } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -35,7 +36,8 @@ it("edits a bot's draft through a paired client and reads the new wire record", 
     const { token } = await api("POST", "/api/pair", { credential, deviceName: "Fixture native phone" });
     expect(typeof token).toBe("string");
     const body = { threadId: bot.threadId, messageId, text: "Bản nháp mới.\nسلام" };
-    const receipt = await api("POST", "/api/draft-block", body, 200, token);
+    const receipt = await api("POST", "/api/draft-block", body, 200, token, 0);
+    await api("POST", "/api/draft-block", { ...body, text: "Stale mobile edit" }, 412, token, 0);
     expect(receipt).toMatchObject({ ok: true, draftBlock: { botId: bot.id, text: body.text, editedAt: expect.any(Number) } });
     const { messages } = await api("GET", `/api/threads/${bot.threadId}/messages`, undefined, 200, token);
     const saved = messages.find((row: { id: string }) => row.id === messageId);
@@ -48,7 +50,7 @@ it("edits a bot's draft through a paired client and reads the new wire record", 
     expect(again.messages.find((row: { id: string }) => row.id === messageId)).toEqual(saved);
 
     const syntheticKey = "ghp_" + "x".repeat(36);
-    const reply = await api("POST", "/api/draft-block", { ...body, text: "Fixture credential " + syntheticKey }, 200, token);
+    const reply = await api("POST", "/api/draft-block", { ...body, text: "Fixture credential " + syntheticKey }, 200, token, receipt.draftBlock.editedAt);
     expect(reply.draftBlock.text).not.toContain(syntheticKey);
     expect(JSON.stringify(reply)).not.toContain(syntheticKey);
     const redacted = await api("GET", `/api/threads/${bot.threadId}/messages`, undefined, 200, token);

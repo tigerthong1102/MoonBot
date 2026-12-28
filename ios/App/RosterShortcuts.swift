@@ -201,6 +201,14 @@ private struct ThreadSwitchSheet: View {
             .sorted { $0.created > $1.created } : []
         NavigationStack {
             List {
+                if current && term.isEmpty && (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) {
+                    ReviewShelfButton(connectionID: connection.id) { chat in
+                        guard current else { return }
+                        open(chat)
+                    }
+                    .id(revision)
+                    .accessibilityIdentifier("review-shelf")
+                }
                 if !visited.isEmpty {
                     Section {
                         rows(visited, saved: false)

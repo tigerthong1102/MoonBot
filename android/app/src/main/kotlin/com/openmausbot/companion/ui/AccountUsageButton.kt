@@ -43,14 +43,31 @@ internal fun usageAmount(micros: Long, locale: Locale): String {
     return "USD " + format.format(BigDecimal.valueOf(micros, 6))
 }
 
+private fun CompanionClient.MobileHistoryScope.sameHistory(other: CompanionClient.MobileHistoryScope) =
+    historyGeneration >= 0 && account == other.account && historyGeneration == other.historyGeneration
+
+private class PlanConversation(private val owner: CompanionClient.MobileHistoryScope, val period: String) {
+    val text = mutableStateOf("")
+    val reply = mutableStateOf("")
+    val prior = mutableStateOf<CompanionClient.PlanTurn?>(null)
+
+    fun matches(identity: CompanionClient.MobileHistoryScope) = owner.sameHistory(identity)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AccountUsageButton(session: Session, connectionId: String) {
+internal fun AccountUsageButton(session: Session, connectionId: String, label: String = stringResource(R.string.usage_title)) {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var open by remember(connectionId, epoch) { mutableStateOf(false) }
-    SettingsButton(stringResource(R.string.usage_title)) { open = true }
+    val revoked = status == Session.Status.Unauthorized
+    val retained = remember(session, connectionId, epoch, revoked) { mutableStateOf<PlanConversation?>(null) }
+    var open by remember(session, connectionId, epoch, revoked) { mutableStateOf(false) }
+    fun dismiss() {
+        open = false
+        retained.value = null
+    }
+    SettingsButton(label) { open = true }
     if (!open) return
     DisposableEffect(lifecycle, epoch, connectionId) {
         val observer = LifecycleEventObserver { _, event ->
@@ -60,21 +77,28 @@ internal fun AccountUsageButton(session: Session, connectionId: String) {
         if (lifecycle.currentState != Lifecycle.State.RESUMED) open = false
         onDispose { lifecycle.removeObserver(observer) }
     }
-    ModalBottomSheet(onDismissRequest = { open = false }) {
+    ModalBottomSheet(onDismissRequest = ::dismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.usage_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            if (status == Session.Status.Unauthorized) Text(stringResource(R.string.usage_failed))
-            else key(connectionId, epoch) { UsageSnapshot(session, connectionId, lifecycle) { open } }
-            TextButton(onClick = { open = false }) { Text(stringResource(R.string.usage_close)) }
+            if (revoked) Text(stringResource(R.string.usage_failed))
+            else key(session, connectionId, epoch) {
+                UsageSnapshot(session, connectionId, lifecycle, retained) {
+                    open && session.clientEpoch.value == epoch && session.status.value != Session.Status.Unauthorized
+                }
+            }
+            TextButton(onClick = ::dismiss) { Text(stringResource(R.string.usage_close)) }
         }
     }
 }
 
 @Composable
-private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lifecycle, isOpen: () -> Boolean) {
+private fun UsageSnapshot(
+    session: Session, connectionId: String, lifecycle: Lifecycle,
+    retained: MutableState<PlanConversation?>, isOpen: () -> Boolean,
+) {
     var refresh by remember { mutableIntStateOf(0) }
     var usage by remember { mutableStateOf<CompanionClient.AccountUsage?>(null) }
     var loaded by remember { mutableIntStateOf(0) }
@@ -83,24 +107,45 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive && isOpen()) {
                 val result = try {
-                    session.mobileAccountRequest(connectionId) { it.accountUsage(it.mobileHistoryScope().account) }
+                    session.mobileAccountRequest(connectionId) { client ->
+                        val owner = client.mobileHistoryScope()
+                        val snapshot = client.accountUsage(owner.account)
+                        val verified = snapshot.commercial == null || owner.sameHistory(client.mobileHistoryScope())
+                        owner to snapshot.takeIf { verified }
+                    }
                 } catch (error: CancellationException) {
                     currentCoroutineContext().ensureActive()
                     null
                 }
                 currentCoroutineContext().ensureActive()
-                usage = result
-                if (result != null) loaded = refresh
+                if (!isOpen()) break
+                usage = result?.second
+                if (result != null) {
+                    val (owner, snapshot) = result
+                    retained.value = snapshot?.commercial?.let { plan ->
+                        retained.value?.takeIf { it.matches(owner) && it.period == plan.period }
+                            ?: PlanConversation(owner, plan.period)
+                    }
+                    loaded = refresh
+                }
                 loading = false
-                delay(if ((result?.commercial?.pending ?: 0L) > 0L) 10_000L else 60_000L)
+                delay(if ((usage?.commercial?.pending ?: 0L) > 0L) 10_000L else 60_000L)
             }
         }
     }
     val locale = LocalConfiguration.current.locales[0]
     val current = usage
     if (current != null) {
-        current.commercial?.let { plan ->
-            key(connectionId, plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen, loaded) }
+        val chat = retained.value
+        if (chat != null) current.commercial?.let { plan ->
+            key(chat) {
+                PlanDraft(session, connectionId, plan, locale, chat, loaded, onOwnerChanged = {
+                    usage = null
+                    retained.value = null
+                }) {
+                    isOpen() && usage != null && retained.value === chat
+                }
+            }
         }
         if (current.commercial == null || current.available != 0L || current.expires != null) {
             Text(if (current.commercial == null) "StartupBot" else "StartupBot · Pilot", Modifier.semantics { heading() })
@@ -188,17 +233,24 @@ private fun ModelTokens(tokens: Long?, input: Long?, output: Long?, locale: Loca
 
 @Composable
 private fun PlanDraft(
-    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean, loaded: Int,
+    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale,
+    chat: PlanConversation, loaded: Int, onOwnerChanged: () -> Unit, isOpen: () -> Boolean,
 ) {
+    fun verifyOwner(identity: CompanionClient.MobileHistoryScope): Boolean {
+        if (!isOpen()) return false
+        if (chat.matches(identity)) return true
+        onOwnerChanged()
+        return false
+    }
     val scope = rememberCoroutineScope()
     var model by remember { mutableStateOf("") }
-    var prior by remember { mutableStateOf<CompanionClient.PlanTurn?>(null) }
-    var text by remember { mutableStateOf("") }
+    var prior by chat.prior
+    var text by chat.text
     var sending by remember { mutableStateOf(false) }
     var teamActive by remember { mutableStateOf(false) }
     var teamBusy by remember { mutableStateOf(false) }
     var failed by remember(loaded) { mutableStateOf(false) }
-    var reply by remember { mutableStateOf("") }
+    var reply by chat.reply
     var current by remember(plan, loaded) { mutableStateOf(plan) }
     LaunchedEffect(current.models, current.active) {
         if (!current.active || model !in current.models) model = ""
@@ -243,10 +295,10 @@ private fun PlanDraft(
             scope.launch {
                 try {
                     val result = session.mobileAccountRequest(connectionId) { client ->
-                        val account = client.mobileHistoryScope().account
+                        val identity = client.mobileHistoryScope()
                         currentCoroutineContext().ensureActive()
-                        if (!isOpen()) throw CancellationException()
-                        client.planChat(account, current, selected, question, prior)
+                        if (!verifyOwner(identity)) throw CancellationException()
+                        client.planChat(identity.account, current, selected, question, prior, identity.historyGeneration)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {
@@ -274,10 +326,10 @@ private fun PlanDraft(
             scope.launch {
                 try {
                     val result = session.mobileAccountRequest(connectionId) { client ->
-                        val account = client.mobileHistoryScope().account
+                        val identity = client.mobileHistoryScope()
                         currentCoroutineContext().ensureActive()
-                        if (!isOpen()) throw CancellationException()
-                        client.planReply(account, current, selected, text, id)
+                        if (!verifyOwner(identity)) throw CancellationException()
+                        client.planReply(identity.account, current, selected, text, id, identity.historyGeneration)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {
@@ -292,7 +344,7 @@ private fun PlanDraft(
         }) { Text(stringResource(R.string.usage_plan_draft)) }
     }
     PlanTeamPanel(
-        session, connectionId, current, locale, isOpen, model, text,
+        session, connectionId, current, locale, isOpen, model, text, ::verifyOwner,
         canLoad = prior == null && !sending && !failed,
         canStart = prior == null && !sending && !failed && current.pending == 0L,
         onUsage = { current = it },

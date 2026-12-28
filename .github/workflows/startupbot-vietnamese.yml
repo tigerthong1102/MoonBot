@@ -96,10 +96,9 @@ jobs:
   ios:
     needs: scope
     if: needs.scope.outputs.required == 'true'
-    runs-on: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26-intel' || 'macos-26' }}
-    env:
+    runs-on: macos-26
+    env: &ios-toolchain
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-      EXPECTED_ARCH: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'x86_64' || 'arm64' }}
     timeout-minutes: 130
     outputs:
       artifact: ${{ steps.plan.outputs.artifact }}
@@ -111,8 +110,7 @@ jobs:
         name: Verify hosted iOS toolchain
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          arch=$(uname -m)
-          test "$arch" = "$EXPECTED_ARCH"
+          test "$(uname -m)" = arm64
           version=$(xcodebuild -version)
           printf '%s\n' "$version"
           test "$version" = $'Xcode 26.2\nBuild version 17C52'
@@ -165,9 +163,7 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
           echo "::notice::iOS project preparation: $((SECONDS - phase_started)) seconds"
           phase_started=$SECONDS
-          if [[ "$EXPECTED_ARCH" == x86_64 ]]; then
-            settings+=(-jobs 4)
-          fi
+          settings+=(-jobs 4)
           python3 -u -B build_for_testing.py "${settings[@]}" -showBuildTimingSummary
           echo "::notice::iOS build-for-testing: $((SECONDS - phase_started)) seconds"
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
@@ -188,7 +184,6 @@ jobs:
         working-directory: ios
         run: |
           build="$RUNNER_TEMP/DerivedData/Build"
-          # Xcode 26.2 records continuous video on Intel, even for the large-type locale loop.
           plutil -replace StartupBotUITests.PreferredScreenCaptureFormat -string screenshots "$build"/Products/*.xctestrun
           python3 -B run_simulator.py plan "$build" "$SIMULATOR_ID"
           set -o pipefail
@@ -215,11 +210,9 @@ jobs:
   swift:
     needs: scope
     if: needs.scope.outputs.required == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 130
-    env: &intel-ios
-      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-      EXPECTED_ARCH: x86_64
+    env: *ios-toolchain
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - *verify-ios
@@ -230,9 +223,9 @@ jobs:
     name: iOS tests (${{ matrix.shard }})
     needs: [scope, ios]
     if: needs.scope.outputs.required == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 130
-    env: *intel-ios
+    env: *ios-toolchain
     strategy:
       fail-fast: false
       max-parallel: 5

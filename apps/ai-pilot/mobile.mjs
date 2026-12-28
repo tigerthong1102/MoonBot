@@ -581,7 +581,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       if (settings.commercialOnly && method === "GET") {
         // This endpoint has no paired computers, wallet, or personal providers.
-        if (path === "/api/bots") return json(200, { bots: [], groups: [], ...shop?.capability(owner) });
+        if (path === "/api/bots") return json(200, { bots: [], groups: [], planOnly: true, ...shop?.capability(owner) });
         if (path === "/api/instances") return json(200, { instances: [] });
         if (path === "/api/account-usage") return json(200, {
           account: owner, unit: "microUSD", ...planUsage(owner,req.headers["x-startupbot-usage"] === "models-v1"),
@@ -598,9 +598,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
         };
-        // A browser that has never synchronized can only speak for the initial history.
         const { historyGeneration: generation = 0, ...draft } = body;
-        if (!companion && generation !== initialGeneration) throw new Fault(409, "history_changed");
+        if (companion && (req.headers["x-startupbot-history-generation"] ?? "0") !== String(initialGeneration))
+          throw new Fault(409, "history_changed");
+        if ((!companion || Object.hasOwn(body, "historyGeneration")) && generation !== initialGeneration)
+          throw new Fault(409, "history_changed");
         if (commercialWork) return json(200,await settings.commercial.work(owner,body,authorize));
         requireDraft(companion ? body : draft, true);
         return json(200,await settings.commercial.draft(owner,draft,authorize));

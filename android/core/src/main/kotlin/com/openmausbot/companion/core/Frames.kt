@@ -42,6 +42,7 @@ data class RuntimeEvent(
     val delta: String? = null,
     val streamKind: String? = null,
     val mobileTurnId: String? = null,
+    val turnId: String? = null,
 )
 
 @Serializable(with = FrameSerializer::class)

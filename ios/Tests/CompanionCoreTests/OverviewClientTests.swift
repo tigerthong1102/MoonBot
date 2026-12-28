@@ -53,6 +53,22 @@ final class OverviewClientTests: XCTestCase {
         super.tearDown()
     }
 
+    func testAccountIconUsesDiscoveryAndKeepsRevisionsIndependent() async throws {
+        OverviewRequestStub.responseBody = Data(#"{"owner":"one","home":"JP:gassho","mascot":"animal-cat","homeRevision":"h1","mascotRevision":"m1"}"#.utf8)
+        let snapshot = try await client.readAppearance()
+        XCTAssertEqual(snapshot.home, "JP:gassho")
+        let read = try XCTUnwrap(OverviewRequestStub.capturedRequest)
+        XCTAssertEqual(read.url?.path, "/api/discovery")
+        XCTAssertEqual(read.httpMethod, "POST")
+        OverviewRequestStub.responseBody = Data(#"{"owner":"one","home":"JP:gassho","mascot":"animal-dog","homeRevision":"h1","mascotRevision":"m2"}"#.utf8)
+        let saved = try await client.saveAppearance(snapshot, home: false, value: "animal-dog")
+        XCTAssertEqual(saved.owner, snapshot.owner)
+        XCTAssertEqual(saved.homeRevision, snapshot.homeRevision)
+        XCTAssertEqual(saved.mascot, "animal-dog")
+        XCTAssertEqual(saved.mascotRevision, "m2")
+        XCTAssertEqual(OverviewRequestStub.capturedRequest?.url?.path, "/api/discovery")
+    }
+
     func testQuestionOptInSyncsWithoutAlertSubscription() async throws {
         OverviewRequestStub.responseBody = Data(#"{"subscribed":false,"profile":{"owner":"acct","revision":"v1","settings":{"questions":true,"enabled":true,"follow":[],"mute":[],"learn":false,"measure":false,"alerts":false}}}"#.utf8)
         let alert = try await client.nextArticle(language: "vi")

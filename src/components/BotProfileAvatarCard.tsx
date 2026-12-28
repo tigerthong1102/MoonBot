@@ -1,4 +1,6 @@
 // Modified for StartupBot.
+import { AccountChiefPicker } from "./AccountChiefPicker";
+import { accountChief, useAccountIcons } from "@/lib/account-icons";
 import { useState } from "react";
 import { BrowserMediaDialog } from "./BrowserMedia";
 import { AnimalGallery } from "./AnimalGallery";
@@ -36,9 +38,12 @@ export function BotProfileAvatarCard({
   mascotMotion: { kind: Exclude<MausMotion, "none">; nonce: number } | null;
   onPatch: (patch: AvatarPatch) => void;
 }) {
+  const sync = useAccountIcons();
+  const syncedChief = accountChief(bot) && (sync?.icons || sync?.resolving || sync?.failed);
   const [media,showMedia]=useState(false);
   const { fileRef, crop, uploading, generating, busy, error, upload, removeImage, generate } = useAvatarImage(bot, onPatch);
 
+  if (syncedChief) return <AccountChiefPicker bot={bot} />;
   return (
     <div className="overflow-hidden rounded-xl border border-hairline/40 bg-card">
       <div className="flex items-center justify-between border-b border-hairline/40 px-3 py-2.5">

@@ -27,6 +27,23 @@ class OverviewClientTest {
     }
 
     @Test
+    fun accountIconUpdatesOnlyTheSelectedField() = runBlocking {
+        server.enqueue(json("""{"owner":"one","home":"JP:gassho","mascot":"animal-cat","homeRevision":"h1","mascotRevision":"m1"}"""))
+        val snapshot = client.accountAppearance(null, "", "")
+        assertEquals("JP:gassho", snapshot.home)
+        val read = server.takeRequest()
+        assertEquals("/api/discovery", read.path)
+        assertEquals(true, read.body.readUtf8().contains("appearance.read"))
+        server.enqueue(json("""{"owner":"one","home":"JP:gassho","mascot":"animal-dog","homeRevision":"h1","mascotRevision":"m2"}"""))
+        val updated = client.accountAppearance(snapshot, "mascot", "animal-dog")
+        assertEquals("animal-dog", updated.mascot)
+        val request = server.takeRequest().body.readUtf8()
+        assertEquals(true, request.contains(""""action":"appearance.save""""))
+        assertEquals(true, request.contains(""""revision":"m1""""))
+        assertEquals(false, request.contains("home"))
+    }
+
+    @Test
     fun followedTopicsAndAlertsUseTheAccountConnection() = runBlocking {
         server.enqueue(json("""{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"edition":"en","stories":[{"title":"Meet the new feature","href":"https://blog.startupbot.ai/en/blog/release/","topic":"coding","pinned":true},{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding"}],"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"""))
         val snapshot = client.updates("en-US")

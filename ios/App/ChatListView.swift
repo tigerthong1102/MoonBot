@@ -21,6 +21,7 @@ struct ChatListView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(RegionalHomeCatalog.regionKey) private var homeIconRegion = RegionalHomeCatalog.automatic
     @AppStorage(RegionalHomeCatalog.variantKey) private var homeIconVariant = RegionalHomeCatalog.automatic
+    @Environment(\.scenePhase) private var iconPhase
     @State private var deviceRegion = Locale.current.region?.identifier
     @ObservedObject private var chiefAvatarPreferences = ChiefAvatarPreferences.shared
     @State private var chiefTabAvatar: ChiefTabAvatarSnapshot?
@@ -124,6 +125,13 @@ struct ChatListView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                 deviceRegion = Locale.current.region?.identifier
+            }
+            .task(id: iconPhase == .active && session.status == .live && session.isMobileAccount ? session.clientRevision : nil) {
+                guard iconPhase == .active, session.status == .live, session.isMobileAccount else { return }
+                while !Task.isCancelled {
+                    await session.refreshIcons()
+                    do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                }
             }
             .task(id: chiefTabScope) { [scope = chiefTabScope] in await loadChiefTabAvatar(scope) }
             .task(id: session.accountWorkspaceScope) { [scope = session.accountWorkspaceScope] in
@@ -246,8 +254,10 @@ struct ChatListView: View {
 
     private var regionalHomeTabImage: UIImage {
         let catalog = RegionalHomeCatalog.bundled
-        return RegionalHomeIconRenderer.home(catalog.design(override: homeIconRegion, deviceRegion: deviceRegion,
-                                                              variant: homeIconVariant),
+        let variant = session.accountHome ?? homeIconVariant
+        let region = session.accountHomeRegion ?? homeIconRegion
+        return RegionalHomeIconRenderer.home(catalog.design(override: region, deviceRegion: deviceRegion,
+                                                              variant: variant),
                                              dark: colorScheme == .dark)
     }
 
@@ -259,6 +269,9 @@ struct ChatListView: View {
     }
 
     private var chiefTabImage: UIImage? {
+        if session.homeChief == nil, let body = session.accountMascot {
+            return ChiefTabAvatarRenderer.mascot(.init(crop: .mascot, url: nil, body: body, color: "chrome"))
+        }
         if let scope = chiefTabScope, chiefTabAvatar?.scope == scope { return chiefTabAvatar?.image }
         return ChiefTabAvatarRenderer.brand
     }
@@ -352,7 +365,10 @@ struct ChatListView: View {
                         if session.isMobileAccount { await accountDirectory.refresh(session, scope: session.accountWorkspaceScope) }
                     }
                     .overlay {
-                        if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
+                        if page != .home && query.isEmpty && session.isMobileAccount && session.state.planOnly,
+                           let id = session.connection?.id {
+                            PlanChatLink(connectionID: id).buttonStyle(.borderedProminent)
+                        } else if page != .home && rosterIsEmpty && (!query.isEmpty || session.status == .live) {
                             ContentUnavailableView(
                                 query.isEmpty ? "No bots yet" : "Nothing matches",
                                 systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
@@ -382,13 +398,7 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                VStack(alignment: .leading, spacing: 0) {
-                    if (session.isMobileAccount || session.canAdminister) && session.status != .unauthorized {
-                        ReviewShelfButton(connectionID: connection.id) { path.append($0) }
-                            .id(session.clientRevision)
-                    }
-                    HomeChats(store: ThreadShortcuts(connection), activity: activity)
-                }
+                HomeChats(store: ThreadShortcuts(connection), activity: activity)
             } else {
                 GeometryReader { geometry in
                     ScrollView {
@@ -766,7 +776,7 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var createButton: some View {
-        if session.isMobileAccount || session.canAdminister {
+        if (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) {
             Menu {
                 if session.isMobileAccount {
                     Button("New thread", systemImage: "square.and.pencil", action: createBot)

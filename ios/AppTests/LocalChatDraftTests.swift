@@ -195,6 +195,20 @@ final class LocalChatDraftTests: XCTestCase {
         }
     }
 
+    func testExportCleanupIsScopedAndExpiresAbandonedShares() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try ChatExportFiles.write(Data(), name: "one.txt", in: root)
+        let second = try ChatExportFiles.write(Data(), name: "two.json", in: root)
+        XCTAssertThrowsError(try ChatExportFiles.write(Data(), name: "../file", in: root))
+        ChatExportFiles.remove(first, in: root)
+        ChatExportFiles.purgeExpired(in: root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        ChatExportFiles.purgeExpired(in: root, now: Date().addingTimeInterval(90_000))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: second.path))
+    }
+
     @MainActor
     func testComposerPersistsEachVerifiedEditBeforeReturning() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -215,6 +229,7 @@ final class LocalChatDraftTests: XCTestCase {
             text: Binding(get: { text }, set: { text = $0 }),
             lineBreak: Binding(get: { lineBreak }, set: { lineBreak = $0 }),
             isCurrent: { current },
+            byteLimit: LocalChatDrafts.maxBytes,
             save: { value in
                 do { try store.save(value, thread: "qa", scope: scope) }
                 catch { XCTFail("Could not save the test draft: \(error)") }
@@ -222,6 +237,8 @@ final class LocalChatDraftTests: XCTestCase {
             submit: { submits += 1 })
         input.wrappedValue = "ab"
         input.wrappedValue = "abc"
+        input.wrappedValue = String(repeating: "🙂", count: 8193)
+        XCTAssertEqual(text, "abc")
         XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
 
         current = false
@@ -518,6 +535,12 @@ final class LocalChatDraftTests: XCTestCase {
         let a = TemporaryChatText.Key(store: store, revision: revision, thread: "a")
         let b = TemporaryChatText.Key(store: store, revision: revision, thread: "b")
         var temporary = TemporaryChatText()
+        let limit = String(repeating: "🙂", count: 8192)
+        temporary.edit(limit + "a", key: a, original: original)
+        XCTAssertNil(temporary.take(key: a, verified: original, composer: ""))
+        XCTAssertEqual(temporary.text(for: a), limit + "a")
+        temporary.edit(limit, key: a, original: original)
+        XCTAssertEqual(temporary.take(key: a, verified: original, composer: ""), limit)
         temporary.edit("offline", key: a, original: original)
         temporary.edit("other", key: b, original: nil)
         XCTAssertNil(temporary.take(key: a, verified: nil, composer: ""))
@@ -605,8 +628,13 @@ final class LocalChatDraftTests: XCTestCase {
         try store().clear("a", scope: a)
         XCTAssertNil(try store().restore("a", scope: a))
         try store().save(text, thread: "a", scope: a)
-        XCTAssertThrowsError(try store().save(String(repeating: "x", count: 32769), thread: "a", scope: a))
-        XCTAssertNil(try store().restore("a", scope: a))
+        let full = String(repeating: "🙂", count: 8192)
+        try store().save(full, thread: "a", scope: a)
+        let tooLong = Dictation.draft(base: full, transcript: "hello")
+        XCTAssertFalse(LocalChatDrafts.accepts(tooLong))
+        XCTAssertTrue(LocalChatDrafts.accepts(tooLong, limit: nil))
+        XCTAssertThrowsError(try store().save(tooLong, thread: "a", scope: a))
+        XCTAssertEqual(try store().restore("a", scope: a), full)
         try store().save(text, thread: "a", scope: a)
         try store().setEnabled(false)
         try store().setEnabled(true)

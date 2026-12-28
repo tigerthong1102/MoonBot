@@ -14,6 +14,8 @@ it("keeps the original owner pinned across the desktop session probe even withou
     account = "second";
     return Response.json({kind:"loopback",environmentId:"workspace"});
   });
-  expect(await memoryOwner()).toBeUndefined();
-  expect(await memoryOwner()).toBe("second/workspace");
+  const changed = vi.fn();
+  expect(await memoryOwner(changed)).toBeUndefined();
+  expect(await memoryOwner(changed)).toBe("second/workspace");
+  expect(changed).toHaveBeenCalledOnce();
 });

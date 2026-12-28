@@ -7,7 +7,7 @@ import { sha256Hex } from "./sha256";
 import { pageIsThisComputer } from "./companion-bridge";
 import { browserStorageOwner, serverFetch } from "./relay-server";
 
-export async function memoryOwner() {
+export async function memoryOwner(onAccountChange?: () => void) {
   if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") return browserStorageOwner();
   if (!pageIsThisComputer()) return;
   const localOwner = window.ogb?.personalAccount?.localOwner;
@@ -17,7 +17,10 @@ export async function memoryOwner() {
   if (!response.ok) return;
   const session = await response.json();
   if (session.kind !== "loopback" || session.trust === "service" || !session.environmentId) return;
-  if (localOwner && user !== await localOwner()) return;
+  if (localOwner && user !== await localOwner()) {
+    onAccountChange?.();
+    return;
+  }
   return user + "/" + session.environmentId;
 }
 
@@ -216,13 +219,13 @@ export function recallMemory(owner: string, scope: MemoryScope, query: string) {
   });
 }
 
-export async function privateTurnOwner() {
+export async function privateTurnOwner(onAccountChange?: () => void) {
   try {
     // Avoid an extra desktop identity check on ordinary sends before first use.
     if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP!=="1") {
       try { if (!localStorage.getItem("startupbot.hasLocalReferences")) return; } catch { /* Check IndexedDB. */ }
     }
-    return await memoryOwner();
+    return await memoryOwner(onAccountChange);
   } catch { /* The account may be offline. */ }
 }
 

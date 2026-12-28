@@ -23,8 +23,9 @@ function audience(action: Send, bot: Bot | undefined, config: Settings | null) {
 export function forDirectSend(action: Send, bot: Bot | undefined, current: () => {config: Settings | null; bots: Bot[]}) {
   const scope = audience(action, bot, current().config);
   const controller = new AbortController();
-  const close = scope && window.ogb?.personalAccount?.onChange?.(() => controller.abort());
-  const initial = scope && privateTurnOwner();
+  const cancel = () => controller.abort();
+  const close = scope && window.ogb?.personalAccount?.onChange?.(cancel);
+  const initial = scope && privateTurnOwner(cancel);
   let original: string | undefined;
   let disabled = !scope;
   const allowed = () => scope === audience(action, current().bots.find(item => item.id === action.botId), current().config);
@@ -37,7 +38,7 @@ export function forDirectSend(action: Send, bot: Bot | undefined, current: () =>
       let sources: MemoryExcerpt[] | undefined;
       if (owner && scope && !disabled && allowed()) {
         const found = await currentReferences(owner, scope, action.text).catch(() => []);
-        const active = await memoryOwner().catch(() => undefined);
+        const active = await memoryOwner(cancel).catch(() => undefined);
         if (active && active !== owner) controller.abort();
         signal.throwIfAborted();
         // A network retry may lose sources but must never pick up new or edited ones.

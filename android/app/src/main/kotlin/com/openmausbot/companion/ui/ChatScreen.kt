@@ -1223,7 +1223,7 @@ private fun ChatHeader(
                 chat = chat,
                 size = 60.dp,
                 state = face,
-                modifier = if (chat is Chat.BotChat && desktopControls) {
+                modifier = if (chat is Chat.BotChat && (desktopControls || phoneBotLookOwner(chat.bot) != null)) {
                     Modifier
                         .clickable(role = Role.Button, onClick = onOpenProfile)
                         .semantics { contentDescription = settingsLabel }

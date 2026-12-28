@@ -14,6 +14,6 @@ export async function guestArtwork(ip,language,secret) {
   return animalArt(freshLook([],pick,language).mascotBody).src;
 }
 
-export function newLook(agents,language) {
-  return freshLook(agents,Math.random,language);
+export function newLook(agents,language,reserved) {
+  return freshLook(agents,Math.random,language,reserved);
 }

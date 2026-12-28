@@ -41,6 +41,7 @@ internal fun BotAvatar(
     val selected = LocalAccountIcons.current?.mascot?.takeIf {
         bot.chiefOfStaff == true && bot.hidden != true && bot.section.isNullOrBlank()
     }
+    val custom = phoneBotLook(phoneBotLookOwner(bot))
     val crop = if (selected != null) AvatarCrop.MASCOT else bot.avatarCrop ?: AvatarCrop.MASCOT
     val path = bot.avatarUrl
     val store = LocalCompanion.current.avatars
@@ -72,7 +73,10 @@ internal fun BotAvatar(
     }
 
     val painted = image?.takeIf { identity != null && session.avatarCacheKey(bot) == identity }
-    if (painted != null && AvatarImageRules.usesImage(crop, path, failed)) {
+    if (custom?.image != null) {
+        Image(bitmap = custom.image.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = named.size(size).clip(androidx.compose.foundation.shape.CircleShape))
+    } else if (custom?.mascot == null && painted != null && AvatarImageRules.usesImage(crop, path, failed)) {
         val bitmap = remember(painted) { painted.asImageBitmap() }
         Image(
             bitmap = bitmap,
@@ -83,7 +87,7 @@ internal fun BotAvatar(
     } else {
         MausAvatar(
             color = bot.color,
-            bodyId = selected ?: bot.mascotBody,
+            bodyId = selected ?: custom?.mascot ?: bot.mascotBody,
             size = size,
             state = state,
             animated = animated,

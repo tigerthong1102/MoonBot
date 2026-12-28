@@ -130,7 +130,7 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(tr("Kết nối Zalo", "Connect Zalo"), style = MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(tr("Kết nối Zalo", "Connect Zalo"), close, closeModifier = Modifier.testTag("zalo-close"))
             val user = owner
             val reply = result
             when {
@@ -224,7 +224,6 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                     }          }
             }
             if (!busy) issue?.let { Text(it, modifier = Modifier.testTag("zalo-error")) }
-            TextButton(onClick = close, modifier = Modifier.testTag("zalo-close")) { Text(tr("Đóng", "Close")) }
         }
     }
 }

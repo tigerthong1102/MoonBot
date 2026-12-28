@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">Неполный ответ</string>
+    <string name="phone_provider_too_long">Сообщение слишком длинное. Сократите его или очистите чат.</string>
+    <string name="phone_provider_key">Ключ API</string>
+    <string name="phone_provider_cost">Поставщик получит эту переписку и может взимать плату. Кредиты StartupBot не расходуются.</string>
+    <string name="phone_provider_routing">OpenRouter также передаёт эту переписку поставщику модели.</string>
+    <string name="phone_provider_failed">Не удалось получить ответ. Проверьте подключение и свой аккаунт у поставщика, затем повторите попытку.</string>
+    <string name="phone_provider_confirm">Отправить эту переписку?</string>
+    <string name="phone_provider_clear">Очистить чат</string>
+    <string name="phone_provider_change">При смене ключа или модели переписка удаляется.</string>
+    <string name="phone_provider_delete">Удалить этот ключ с устройства?</string>
+    <string name="phone_provider_replace">Заменить ключ</string>
+    <string name="phone_provider_invalid">Проверьте ключ API и идентификатор модели.</string>
+    <string name="phone_provider_manual">Идентификатор модели</string>
+    <string name="phone_provider_you">Вы</string>
+    <string name="phone_provider_exit">При закрытии этот разговор и несохранённые изменения будут удалены.</string>
+    <string name="phone_provider_not_listed">Этой модели больше нет в списке. Выберите другую модель.</string>
+    <string name="ui_discard_changes">Отменить несохранённые изменения?</string>
+    <string name="ui_discard_edits">Отменить изменения</string>
+</resources>

@@ -10,7 +10,7 @@ export function choiceRequestId(choice) {
   return "offer-" + createHash("sha256").update(scope).update(choice.prompt).digest("hex");
 }
 
-export function nativeHistory(db) {
+export function nativeHistory(db,look = () => ({color:"cyan"})) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
   const groupTurns = db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('mobile_account_group_turns','mobile_account_group_threads')").get()?.n===2;
@@ -29,7 +29,7 @@ export function nativeHistory(db) {
       JOIN mobile_account_agents a ON a.owner=g.owner AND a.id=g.bot WHERE g.owner=? AND g.thread=?`) : null;
   function threadPage(owner, thread, session, limit, before, around, groupId) {
     const sender = profileSender?.get(owner,thread);
-    const from = sender ? {from:{...sender,color:"cyan"}} : {};
+    const from = sender ? {from:{...sender,...look(owner,sender.botId)}} : {};
     const latest = latestTurn.get(owner,thread);
     let choice = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?").get(session.hash,owner,thread,Date.now());
     const options = choice && JSON.parse(choice.devices);
@@ -60,7 +60,7 @@ export function nativeHistory(db) {
       parentId = user.id;
       if (turn.answer) {
         parentId = turn.id + "-answer";
-        const speaker=turn.responder_id?{from:{botId:turn.responder_id,name:turn.responder_name,color:"cyan"}}:from;
+        const speaker=turn.responder_id?{from:{botId:turn.responder_id,name:turn.responder_name,...look(owner,turn.responder_id)}}:from;
         messages.push({ ...source,...speaker,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created, computerNeeded:Boolean(turn.computerNeeded) });
       }
     }

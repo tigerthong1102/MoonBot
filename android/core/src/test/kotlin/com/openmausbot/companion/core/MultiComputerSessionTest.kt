@@ -1195,6 +1195,110 @@ class MultiComputerSessionTest {
     }.build()
 
     @Test
+    fun revocationClearsOnlyTheRevokedAccountsPortraitsWhenSwitchingComputers() = checkRevokedPortraits(switch = true)
+
+    @Test
+    fun revocationClearsTheCurrentAccountsPortraits() = checkRevokedPortraits(switch = false)
+
+    private fun checkRevokedPortraits(switch: Boolean) = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val started = CompletableDeferred<Unit>()
+        val expire = CompletableDeferred<Unit>()
+        val erased = mutableListOf<String>()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile, air), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture", air.id to "desktop")), InMemoryOnboardingStore(), { "Pixel" },
+            forgetBotLooks = { erased.add(it) },
+            httpClient = accountEnvironment(identity), instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                if (started.isCompleted) awaitCancellation()
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                started.complete(Unit)
+                expire.await()
+                throw APIError.Status(401)
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        started.await()
+        assertEquals(Session.Status.Live, session.status.value)
+        expire.complete(Unit)
+        val statusBeforeSwitch = backgroundScope.async { session.status.value }
+        if (switch) session.switchComputer(air.id)
+        runCurrent()
+        assertEquals(Session.Status.Unauthorized, statusBeforeSwitch.await())
+        assertEquals(if (switch) air.id else mobile.id, session.connection.value?.id)
+        assertEquals(listOf(mobile.id), erased)
+        session.disconnect()
+    }
+
+    @Test
+    fun queuedRevocationCannotClearPortraitsAfterSigningInAgain() = checkReplacementPortraits(failSave = false)
+
+    @Test
+    fun failedSignInDoesNotRetainRevokedPortraits() = checkReplacementPortraits(failSave = true)
+
+    private fun checkReplacementPortraits(failSave: Boolean) = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val base = requireNotNull(Connection.parse(origin))
+        val mobile = base.copy(id = "standalone", serverEnvironmentId = identity)
+        val started = CompletableDeferred<Unit>()
+        val expire = CompletableDeferred<Unit>()
+        val saving = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val saved = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        val tokens = object : TokenStore by saved {
+            override suspend fun save(connectionId: String, token: String) {
+                saving.complete(Unit)
+                resume.await()
+                if (failSave) throw java.io.IOException("fixture write failed")
+                saved.save(connectionId, token)
+            }
+        }
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val json = when (request.url.encodedPath) {
+                "/mobile/login" -> """{"token":"sb_mobile_new","connectionId":"${mobile.id}","environment":{"environmentId":"$identity","label":"Fixture"}}"""
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                else -> error("Unexpected fixture request")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val erased = mutableListOf<String>()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            forgetBotLooks = { erased.add(it) }, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                if (started.isCompleted) awaitCancellation()
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                started.complete(Unit)
+                expire.await()
+                throw APIError.Status(401)
+            } }, hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        started.await()
+        val login = async { runCatching { session.signInToMobile(base, "user@example.invalid", "123456", false) } }
+        saving.await()
+        expire.complete(Unit)
+        runCurrent()
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        resume.complete(Unit)
+        val result = login.await()
+        runCurrent()
+        if (failSave) {
+            assertTrue(result.exceptionOrNull() is java.io.IOException)
+            assertEquals("sb_mobile_old", saved.tokens[mobile.id])
+            assertEquals(listOf(mobile.id), erased)
+        } else {
+            result.getOrThrow()
+            assertEquals("sb_mobile_new", saved.tokens[mobile.id])
+            assertTrue(erased.isEmpty())
+        }
+        session.disconnect()
+    }
+
+    @Test
     fun accountRotationKeepsThreadsStableUntilRevocation() = checkAccountRenewal(true)
 
     @Test

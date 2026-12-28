@@ -18,6 +18,18 @@ final class PlanConversationTests: XCTestCase {
         return ScopedAccountUsage(usage: usage, historyGeneration: generation)
     }
 
+    func testUnconfirmedPlanSubmissionKeepsItsIdentityOnlyForTheSameIntent() {
+        let first = PlanSubmission(message: "Hello", model: "small", chatting: true, retry: nil)
+        func retry(_ text: String = "Hello", _ name: String = "small", _ chat: Bool = true) -> PlanSubmission {
+            PlanSubmission(message: text, model: name, chatting: chat, retry: first)
+        }
+        XCTAssertEqual(retry().id, first.id)
+        XCTAssertNotEqual(retry("Hello!").id, first.id)
+        XCTAssertNotEqual(retry("Hello", "large").id, first.id)
+        XCTAssertNotEqual(retry("Hello", "small", false).id, first.id)
+        XCTAssertNotEqual(PlanSubmission(message: "Hello", model: "small", chatting: true, retry: nil).id, first.id)
+    }
+
     func testDraftOnlySurvivesRefreshWithinTheSameHistoryAndPeriod() throws {
         let beforePause = try XCTUnwrap(snapshot().conversationID)
         XCTAssertEqual(beforePause, try snapshot(available: 8).conversationID)

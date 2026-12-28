@@ -65,11 +65,11 @@ struct CompanyWorkspaceView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if editing {
-                        Button("Back") {
+                        SheetBackButton {
                             if preview { preview = false } else { editing = false }
                         }.disabled(busy)
                     } else if record != nil {
-                        Button("Back") { run(nil) }.disabled(busy)
+                        SheetBackButton { run(nil) }.disabled(busy)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {

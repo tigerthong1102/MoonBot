@@ -207,10 +207,16 @@ struct MobileChiefAvatarSection: View {
                 }
             } header: {
                 Text(verbatim: AnimalCatalog.title(AppLanguage.currentLocale))
-                if session.iconSync.failed { Label("Offline", systemImage: "icloud.slash") }
+                if session.iconSync.failed { AccountIconSaveWarning() }
             }
             .onChange(of: session.clientRevision) { _, _ in target = nil }
         }
+    }
+}
+
+struct AccountIconSaveWarning: View {
+    var body: some View {
+        Label("Could not confirm the change. Review the current list before trying again.", systemImage: "exclamationmark.icloud")
     }
 }
 

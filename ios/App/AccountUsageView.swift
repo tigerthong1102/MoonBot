@@ -109,19 +109,26 @@ final class PlanVerification: ObservableObject {
 }
 
 extension Session {
+    func requirePlanPermission(requiresAI: Bool) throws {
+        if requiresAI && !allowsAI { throw CancellationError() }
+    }
+
     func verifiedPlanRequest<T>(connectionID: String, revision: UUID, verification: PlanVerification, permit: UUID?,
-                                beforeDispatch: @escaping @MainActor () throws -> Void = {},
+                                requiresAI: Bool, beforeDispatch: @escaping @MainActor () throws -> Void = {},
                                 operation: (CompanionClient, Int, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
         do {
             return try await mobileAccountRequest(connectionID: connectionID) { client in
                 guard revision == clientRevision else { throw CancellationError() }
+                try requirePlanPermission(requiresAI: requiresAI)
                 let generation = try await verification.check(permit, read: client.mobileHistoryScope)
+                try requirePlanPermission(requiresAI: requiresAI)
                 return try await operation(client, generation) {
                     try await MainActor.run {
                         try Task.checkCancellation()
                         guard revision == self.clientRevision, self.connection?.id == connectionID,
                               self.isMobileAccount, self.status != .unauthorized, verification.permits(permit),
                               UIApplication.shared.applicationState == .active else { throw CancellationError() }
+                        try self.requirePlanPermission(requiresAI: requiresAI)
                         try beforeDispatch()
                     }
                 }
@@ -246,6 +253,24 @@ private struct UsageSnapshot: View {
     }
 }
 
+struct PlanSubmission: Equatable {
+    let message: String
+    let model: String
+    let chatting: Bool
+    let id: UUID
+
+    init(message: String, model: String, chatting: Bool, retry: PlanSubmission?) {
+        self.message = message
+        self.model = model
+        self.chatting = chatting
+        if let retry, retry.message.utf8.elementsEqual(message.utf8), retry.model == model, retry.chatting == chatting {
+            id = retry.id
+        } else {
+            id = UUID()
+        }
+    }
+}
+
 private struct PlanDraft: View {
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
@@ -259,12 +284,12 @@ private struct PlanDraft: View {
     @State private var selected = ""
     @State private var message = ""
     @State private var reply = ""
-    @State private var chatting = false
+    @State private var unconfirmed: PlanSubmission?
     @State private var prior: CompanionClient.PlanTurn?
     @State private var team: PlanTeamReview?
-    @State private var requestID: String?
+    @State private var request: PlanSubmission?
     @State private var archiveBusy = false
-    private var sending: Bool { requestID != nil || archiveBusy }
+    private var sending: Bool { request != nil || archiveBusy }
     @State private var failed = false
     @State private var latest: CompanionClient.PlanUsage?
 
@@ -297,28 +322,31 @@ private struct PlanDraft: View {
                 }
             }
             PlanWindowRows(windows: current.windows ?? [])
+            if !session.allowsAI && current.active {
+                NavigationLink { PrivacySettingsView() } label: {
+                    Text("Allow AI sharing in Privacy first.", tableName: "NativeFileReview")
+                }
+            }
             if team == nil && current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
                     Text(verbatim: "—").tag("")
                     ForEach(current.models, id: \.self) { Text(verbatim: $0).tag($0) }
                 }.accessibilityIdentifier("managed-account-model").disabled(sending)
                 TextField("Message", text: $message, axis: .vertical).lineLimit(2...6).disabled(sending)
-                let blocked = model.isEmpty || sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let blocked = !session.allowsAI || model.isEmpty || sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button {
-                    chatting = true
-                    requestID = UUID().uuidString
+                    request = PlanSubmission(message: message, model: model, chatting: true, retry: unconfirmed)
                 } label: {
                     HStack { Text("Chat"); Text(verbatim: "· " + plan.name + " · ≤ " + usageAmount(50000, locale: locale)) }
                 }.disabled(blocked || prior?.done == true || message.utf8.count > 6000)
                 if prior == nil {
                     Button {
-                        chatting = false
-                        requestID = UUID().uuidString
+                        request = PlanSubmission(message: message, model: model, chatting: false, retry: unconfirmed)
                     } label: {
                         Text("Draft a reply using plan allowance", tableName: "StartupBotMobile")
                     }.disabled(blocked || message.utf8.count > 12000)
                 } else {
-                    Button("New thread") { prior = nil; reply = ""; message = ""; failed = false }.disabled(sending)
+                    Button("New thread") { prior = nil; unconfirmed = nil; reply = ""; message = ""; failed = false }.disabled(sending)
                 }
             }
             if team != nil || (prior == nil && current.active) {
@@ -328,6 +356,9 @@ private struct PlanDraft: View {
                     .id(current.period)
             }
             if sending { ProgressView() }
+            if unconfirmed != nil && !sending {
+                Text("Delivery unconfirmed. Check usage before starting again.", tableName: "StartupBotMobile")
+            }
             if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
             if !reply.isEmpty { KenReading(source: reply) }
         } header: { Text(verbatim: plan.name) }
@@ -339,35 +370,40 @@ private struct PlanDraft: View {
         .onChange(of: plan.pending) { latest = nil }
         .onChange(of: plan.spendable) { latest = nil }
         .onChange(of: plan.active) { latest = nil }
-        .task(id: requestID) {
-            guard let id = requestID, revision == session.clientRevision else { return }
-            defer { if id == requestID { requestID = nil } }
-            guard !model.isEmpty else { return }
+        .task(id: request?.id) {
+            guard let submission = request else { return }
+            defer { if submission == request { request = nil } }
+            guard revision == session.clientRevision, session.allowsAI, model == submission.model, !model.isEmpty else { return }
             if prior == nil { reply = "" }
             do {
                 try Task.checkCancellation()
-                if chatting {
+                if submission.chatting {
                     let result = try await session.verifiedPlanRequest(
-                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit,
+                        requiresAI: true, beforeDispatch: { unconfirmed = submission }
                     ) { client, generation, authorize in
-                        return try await client.planChat(account: account, plan: current, model: model, text: message,
-                                                         prior: prior, historyGeneration: generation, beforeDispatch: authorize)
+                        return try await client.planChat(account: account, plan: current, model: submission.model, text: submission.message,
+                                                         prior: prior, historyGeneration: generation, initialTask: submission.id,
+                                                         beforeDispatch: authorize)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     latest = result.commercial
+                    unconfirmed = nil
                     prior = result
                     reply += message + "\n" + result.reply + "\n\n"
                     message = ""
                     return
                 }
                 let result = try await session.verifiedPlanRequest(
-                    connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                    connectionID: connectionID, revision: revision, verification: verification, permit: permit,
+                    requiresAI: true, beforeDispatch: { unconfirmed = submission }
                 ) { client, generation, authorize in
-                    return try await client.planReply(account: account, plan: current, model: model, text: message,
-                                                      id: id, historyGeneration: generation, beforeDispatch: authorize)
+                    return try await client.planReply(account: account, plan: current, model: submission.model, text: submission.message,
+                                                      id: submission.id.uuidString, historyGeneration: generation, beforeDispatch: authorize)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 latest = result.commercial
+                unconfirmed = nil
                 reply = result.reply
             } catch { failed = true }
         }

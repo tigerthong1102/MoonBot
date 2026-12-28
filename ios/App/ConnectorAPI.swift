@@ -149,7 +149,7 @@ struct ConnectorAPIRows: View {
             Section {
                 Button { openDirect(scope) } label: {
                     Label {
-                        Text("Chat with your API key", tableName: "DirectChat")
+                        Text("API key", tableName: "DirectChat")
                     } icon: { Image(systemName: "plus.circle") }
                         .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget, alignment: .leading)
                         .contentShape(Rectangle())

@@ -64,6 +64,7 @@ class Session(
         client.connectionMetadata()
     },
     val mobileSharing: MobileChatSharing = MobileChatSharing(),
+    private val forgetBotLooks: suspend (String) -> Unit = {},
     private val afterAttachmentDownload: suspend () -> Unit = {},
     private val deviceReferences: suspend (PhoneTwinOwner, Boolean, String) -> List<DeviceSource> = { _,_,_ -> emptyList() },
 ) {
@@ -296,7 +297,10 @@ class Session(
                 if (client !== origin || streamJob !== job || streamGeneration != generation) return
                 invalidatePairedReadLocked()
                 if (client === origin && streamJob === job && streamGeneration == generation) {
+                    val revoked = origin?.connection?.id?.let(::capturedMobileSession)
+                    val version = revoked?.let { credentialVersions[it.connection.id] }
                     _status.value = Status.Unauthorized
+                    if (revoked != null) scope.launch { clearRevokedPortraits(revoked, version) }
                     if (origin?.connection?.isMobileAccount == true &&
                         client === origin && streamJob === job && streamGeneration == generation) {
                         // A cancelled finally block cannot reliably reacquire gate.
@@ -698,6 +702,16 @@ class Session(
         return if (active.id == id && active.isMobileAccount) MobileSession(active, bearer) else null
     }
 
+    private suspend fun clearRevokedPortraits(revoked: MobileSession, version: Any?) = gate.withLock {
+        val id = revoked.connection.id
+        if (registry.connection(id)?.isMobileAccount != true) return@withLock
+        if (credentialVersions[id] !== version) {
+            val saved = tokenStore.read(id) as? TokenStore.ReadResult.Found ?: return@withLock
+            if (saved.token != revoked.bearer) return@withLock
+        }
+        forgetBotLooks(id)
+    }
+
     fun forgetConnection(id: String) = prepareRemoval(id, signOut = false).invoke()
 
     private suspend fun removeConnection(id: String?, captured: MobileSession?, version: Any?, signOut: Boolean, invite: Long) {
@@ -773,7 +787,9 @@ class Session(
                 removedBearer?.let { tokenStore.save(saved.id, it) }
                 throw error
             }
-            if (saved.isMobileAccount) mobileSharing.forget(saved.id)
+            if (saved.isMobileAccount) {
+                mobileSharing.forget(saved.id)
+            }
             registry = updated
             _connections.value = updated.connections
             if (wasActive) {
@@ -786,8 +802,9 @@ class Session(
                 _connection.value = null
                 _status.value = Status.Unpaired
                 _restoreState.value = RestoreState.Unpaired
-                restoreSelectedConnectionLocked()
             }
+            if (saved.isMobileAccount) forgetBotLooks(saved.id)
+            if (wasActive) restoreSelectedConnectionLocked()
             if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
             if (updated.connections.isEmpty()) {
                 try {
@@ -923,6 +940,7 @@ class Session(
                     return
                 }
                 TokenStore.ReadResult.Missing -> {
+                    if (saved.isMobileAccount) forgetBotLooks(saved.id)
                     registry = registry.remove(saved.id)
                     _connections.value = registry.connections
                     connectionStore.saveRegistry(registry)

@@ -71,6 +71,10 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
         tokens.set(bearer, user);
         return Response.json({ user }, { headers:{ "set-auth-token":bearer } });
       }
+      if (url.pathname === "/v1/discovery" && tokens.has(token) && body.action === "appearance.read") {
+        if (behavior.appearance) return behavior.appearance(tokens.get(token).id);
+        return Response.json({ owner:tokens.get(token).id, mascot:"", mascotRevision:"", home:"", homeRevision:"" });
+      }
       if (url.pathname === "/v1/me" && tokens.has(token)) {
         const user = tokens.get(token);
         if (behavior.beforeMe) await behavior.beforeMe();

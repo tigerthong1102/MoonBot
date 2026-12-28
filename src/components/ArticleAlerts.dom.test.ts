@@ -294,3 +294,24 @@ it("uses the relay client for an anonymous browser edition only after a signed-o
     redirect: "error",
   });
 });
+
+it("rechecks the account and bypasses the guest cache when the reader requests fresh headlines", async () => {
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+  const client = await import("@/lib/relay-server");
+  const make = (day: number) => Response.json({ stories: Array.from({ length: 5 }, (_, i) => ({
+    title: `News ${day} item ${i}`, href: `https://news.startupbot.ai/en/news/day-${day}-item-${i}/`,
+  })) });
+  const signedOut = () => new Response(null, { status: 428 });
+  const request = vi.spyOn(client, "serverFetch")
+    .mockResolvedValueOnce(signedOut()).mockResolvedValueOnce(make(1))
+    .mockResolvedValueOnce(signedOut())
+    .mockResolvedValueOnce(signedOut()).mockResolvedValueOnce(make(2))
+    .mockResolvedValueOnce(signedOut());
+  const { getBulletin } = await import("@/lib/browser-whats-new");
+  const read = async (refresh = false) => (await getBulletin("en", "US", new AbortController().signal, refresh)).stories[0].title;
+  expect(await read()).toBe("News 1 item 0");
+  expect(await read()).toBe("News 1 item 0");
+  expect(await read(true)).toBe("News 2 item 0");
+  expect(await read()).toBe("News 2 item 0");
+  expect(request).toHaveBeenCalledTimes(6);
+});

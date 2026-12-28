@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.ContextWrapper
@@ -166,7 +167,7 @@ class SettingsReconnectWiringTest {
             billing.assertDoesNotExist()
         }
         usage.performScrollTo().performClick()
-        compose.onNodeWithText(compose.activity.getString(R.string.usage_close)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performScrollTo().performClick()
     }
 
     @Test

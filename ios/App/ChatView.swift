@@ -333,9 +333,12 @@ struct ChatView: View {
                                 Color.clear
                             }
                         }
-                        ChatAvatarView(chat: current, size: faceSize, state: MausState.forChat(current, in: session.state), animated: MausState.forChat(current, in: session.state).showsActivity || islandExpanded, comets: islandExpanded)
-                            .offset(y: faceCentre - faceSize / 2)
-                            .allowsHitTesting(false)
+                        if !inlineBotFace {
+                            chatFace(size: faceSize)
+                                .offset(y: faceCentre - faceSize / 2)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
                     .ignoresSafeArea(edges: .top)
@@ -686,20 +689,34 @@ struct ChatView: View {
         )
     }
 
+    private var inlineBotFace: Bool {
+        guard !islandVisible, case let .bot(bot) = current else { return false }
+        return session.botLookFile(bot) != nil
+    }
+
+    private func chatFace(size: CGFloat) -> some View {
+        let state = MausState.forChat(current, in: session.state)
+        return ChatAvatarView(chat: current, size: size, state: state, animated: state.showsActivity || islandExpanded, comets: islandExpanded)
+    }
+
     private var headerFace: some View {
         VStack(spacing: session.isMobileAccount ? 2 : 6) {
-            if case .bot = current {
+            if case let .bot(bot) = current {
                 Button { showingProfile = true } label: {
-                    Color.clear
-                        .frame(width: headerAvatarSize, height: headerAvatarSize)
-                        .contentShape(Circle())
+                    Group {
+                        if inlineBotFace { chatFace(size: headerAvatarSize) }
+                        else { Color.clear }
+                    }
+                    .frame(width: headerAvatarSize, height: headerAvatarSize)
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(session.isMobileAccount)
+                .disabled(session.isMobileAccount && session.botLookFile(bot) == nil)
+                .accessibilityIdentifier("chat-bot-profile")
                 .allowsHitTesting(!islandVisible)
                 .accessibilityHidden(islandVisible)
                 .accessibilityLabel("Open \(current.name) settings")
-                .accessibilityHint("Changes this bot's model, profile, notifications, and voice")
+                .accessibilityHint(session.isMobileAccount ? Text("Bot settings") : Text("Changes this bot's model, profile, notifications, and voice"))
             } else {
                 Color.clear.frame(width: headerAvatarSize, height: headerAvatarSize)
             }

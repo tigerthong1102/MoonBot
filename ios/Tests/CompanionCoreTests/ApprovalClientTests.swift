@@ -589,6 +589,26 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.paths.count, 3)
     }
 
+    func testFirstPlanStepUsesSameTaskAfterMissingReply() async throws {
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
+        let json = #"{"task":"example","steps":1,"done":false,"continuation":"sealed","account":"alice","reply":"OK","commercial":"# + plan + "}"
+        let usage = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(plan.utf8))
+        let id = UUID()
+        ApprovalRequestStub.responseBody = Data()
+        do {
+            _ = try await client.planChat(account: "alice", plan: usage, model: "small", text: "One", prior: nil,
+                                          historyGeneration: 7, initialTask: id)
+            XCTFail("Empty response cannot confirm a plan request")
+        } catch {}
+        let first = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: first) as? [String: Any])
+        XCTAssertEqual(body["task"] as? String, id.uuidString.lowercased())
+        ApprovalRequestStub.responseBody = Data(json.replacingOccurrences(of: "example", with: id.uuidString.lowercased()).utf8)
+        let turn = try await client.planChat(account: "alice", plan: usage, model: "small", text: "One", prior: nil,
+                                             historyGeneration: 7, initialTask: id)
+        XCTAssertEqual(turn.task, id.uuidString.lowercased())
+    }
+
     func testPaidChatContinuationIsBoundToAccountPlanAndTask() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
         let json = #"{"task":"example","steps":1,"done":false,"continuation":"sealed","account":"alice","reply":"OK","commercial":"# + plan + "}"

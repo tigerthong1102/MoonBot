@@ -9,13 +9,77 @@ enum DirectProvider: String, CaseIterable, Codable {
     case deepSeek = "DeepSeek"
     case openRouter = "OpenRouter"
 
+    case grok = "Grok"
+    case mistral = "Mistral"
+    case qwen = "Qwen"
+    case kimi = "Kimi"
+    case minimax = "MiniMax"
+    case groq = "Groq"
+    case glm = "GLM"
+
+    static func detected(in input: String) -> DirectProvider? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let formats: [(String, DirectProvider)] = [
+            ("sk-or-", .openRouter), ("sk-ant-", .claude), ("sk-proj-", .openAI), ("sk-svcacct-", .openAI),
+            ("sk-api-", .minimax), ("xai-", .grok), ("AIza", .gemini), ("gsk_", .groq)
+        ]
+        return formats.first(where: { value.hasPrefix($0.0) })?.1
+    }
+
     var endpoint: String {
         switch self {
         case .openAI: "https://api.openai.com/v1/chat/completions"
         case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         case .claude: "https://api.anthropic.com/v1/messages"
         case .deepSeek: "https://api.deepseek.com/chat/completions"
+        case .grok: "https://api.x.ai/v1/chat/completions"
+        case .mistral: "https://api.mistral.ai/v1/chat/completions"
+        case .qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
+        case .kimi: "https://api.moonshot.ai/v1/chat/completions"
+        case .minimax: "https://api.minimax.io/v1/chat/completions"
+        case .groq: "https://api.groq.com/openai/v1/chat/completions"
+        case .glm: "https://api.z.ai/api/paas/v4/chat/completions"
         case .openRouter: "https://openrouter.ai/api/v1/chat/completions"
+        }
+    }
+
+    private static let catalog: [String: [String]] = {
+        guard let url = Bundle.main.url(forResource: "direct-models", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let entries = try? JSONDecoder().decode([String: [String]].self, from: data)
+        else { return [:] }
+        return Dictionary(uniqueKeysWithValues: allCases.map { provider in
+            let id = provider == .claude ? "anthropic" : provider.rawValue.lowercased()
+            return (id, (entries[id] ?? [provider.example]).filter(provider.supportsChat))
+        })
+    }()
+
+    var models: [String] {
+        Self.catalog[self == .claude ? "anthropic" : rawValue.lowercased()] ?? [example]
+    }
+
+    private static let notChat = try! NSRegularExpression(pattern: #"(?:^|[.:/_-])(?:audio|speech|images?|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)"#)
+    private static let unsupportedOpenAI = try! NSRegularExpression(pattern: #"(?:-pro\b|-(?:turbo-instruct|search-preview|preview-search)(?:-|$))"#)
+
+    func supportsChat(_ model: String) -> Bool {
+        let name = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let id = self == .openAI && name.hasPrefix("ft:") ? String(name.dropFirst(3).prefix { $0 != ":" }) : name
+        let range = NSRange(id.startIndex..., in: id)
+        guard !id.isEmpty, Self.notChat.firstMatch(in: id, range: range) == nil else { return false }
+        switch self {
+        case .openAI: return Self.unsupportedOpenAI.firstMatch(in: id, range: range) == nil
+        case .gemini:
+            return !["imagen-", "veo-", "lyria-", "gemini-omni-"].contains(where: id.hasPrefix)
+                && id != "aqa" && id != "gemini-2.5-flash"
+        case .openRouter: return !id.hasPrefix("google/gemini-omni-")
+        case .grok: return !id.hasPrefix("grok-imagine")
+        case .deepSeek: return id != "deepseek-v4-flash" && id != "deepseek-v4-flash-vision-exp"
+        case .groq: return !id.hasPrefix("canopylabs/orpheus")
+        case .kimi: return id != "kimi-k2.5"
+        case .minimax: return !id.hasPrefix("music-") && !id.hasPrefix("hailuo-")
+        case .qwen: return !id.hasPrefix("wan2.") && !id.hasPrefix("wanx-")
+        case .glm: return !["cogview", "cogvideo", "vidu"].contains(where: id.hasPrefix)
+        case .claude, .mistral: return true
         }
     }
 
@@ -25,13 +89,33 @@ enum DirectProvider: String, CaseIterable, Codable {
         case .gemini: "gemini-4-hydrogen"
         case .claude: "claude-haiku-4-5"
         case .deepSeek: "deepseek-flash"
+        case .grok: "grok-4.7"
+        case .mistral: "mistral-small-latest"
+        case .qwen: "qwen-plus"
+        case .kimi: "kimi-k3"
+        case .minimax: "MiniMax-M3.1-Flash"
+        case .groq: "openai/gpt-oss-120b"
+        case .glm: "glm-5.4"
         case .openRouter: "openai/gpt-5.4-mini"
         }
     }
 }
 
+struct DirectModelSelection {
+    var preset: String
+    var custom: String
+    var value: String { preset.isEmpty ? custom : preset }
+
+    init(_ provider: DirectProvider, saved: String? = nil) {
+        let models = provider.models
+        let initial = saved ?? models.first ?? provider.example
+        preset = models.contains(initial) ? initial : ""
+        custom = preset.isEmpty ? initial : ""
+    }
+}
+
 enum DirectChatError: Error {
-    case invalid, unavailable, tooLong, failed, incomplete
+    case invalid, unavailable, tooLong, failed, incomplete, cancelled, refreshModels, rejected
 }
 
 struct DirectCredential: Codable {
@@ -48,12 +132,17 @@ struct DirectCredential: Codable {
         try validate()
     }
 
+    func matches(_ other: DirectCredential) -> Bool {
+        provider == other.provider && model == other.model && key == other.key
+    }
+
     func validate() throws {
-        guard (8...2048).contains(key.utf8.count), key.utf8.allSatisfy({ (33...126).contains($0) }),
+        guard DirectProvider.detected(in: key).map({ $0 == provider }) != false,
+              (8...2048).contains(key.utf8.count), key.utf8.allSatisfy({ (33...126).contains($0) }),
               (1...160).contains(model.utf8.count), !model.contains(key),
               !model.split(separator: "/").contains(where: { $0.hasPrefix("sk-") || $0.hasPrefix("AIza") }),
               model.range(of: #"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*\z"#, options: .regularExpression) != nil,
-              provider == .openRouter || !model.contains("/"),
+              provider == .openRouter || provider == .groq || !model.contains("/"),
               provider != .gemini || !model.contains(":") else { throw DirectChatError.invalid }
     }
 }
@@ -63,6 +152,12 @@ struct DirectKeychain {
     init(service: String = "ai.startupbot.ios.direct-chat") { self.service = service }
 
     init(connectionID: String?) {
+        #if DEBUG && MOBILE_CHAT_FIXTURE
+        if ProcessInfo.processInfo.arguments.contains("--isolated-api-home-test"), connectionID == nil {
+            self.init(service: "ai.startupbot.ios.test.provider-home")
+            return
+        }
+        #endif
         if let connectionID {
             let hash = SHA256.hash(data: Data(connectionID.utf8))
             self.init(service: "ai.startupbot.ios.direct-chat." + Data(hash).base64EncodedString())
@@ -79,6 +174,17 @@ struct DirectKeychain {
     }
 
     func read() throws -> DirectCredential? {
+        let value = try record()
+        try value?.validate()
+        return value
+    }
+
+    func invalidID() throws -> UUID? {
+        guard let value = try record() else { return nil }
+        do { try value.validate(); return nil } catch { return value.id }
+    }
+
+    private func record() throws -> DirectCredential? {
         var lookup = query
         lookup[kSecReturnData as String] = true
         var item: CFTypeRef?
@@ -87,7 +193,6 @@ struct DirectKeychain {
         guard status == errSecSuccess, let data = item as? Data,
               let credential = try? JSONDecoder().decode(DirectCredential.self, from: data)
         else { throw DirectChatError.unavailable }
-        try credential.validate()
         return credential
     }
 
@@ -116,6 +221,38 @@ struct DirectMessage: Identifiable {
     let text: String
 }
 
+struct DirectTranscript {
+    private(set) var visible: [DirectMessage] = []
+    private(set) var boundaries: Set<UUID> = []
+    private var start = 0
+
+    private(set) var pendingNewThread = false
+    var nextCount: Int { pendingNewThread ? 1 : visible.count - start + 1 }
+    var historyBytes: Int { pendingNewThread ? 0 : visible[start...].reduce(0) { $0 + $1.text.utf8.count } }
+
+    mutating func begin(newThread: Bool) {
+        if newThread && !visible.isEmpty { pendingNewThread = true }
+    }
+
+    func canIncludeHistory(_ text: String) -> Bool {
+        !pendingNewThread && nextCount <= 101 && historyBytes + text.utf8.count <= 128_000
+    }
+
+    func request(_ turn: DirectMessage, newThread: Bool) -> [DirectMessage] {
+        newThread || pendingNewThread ? [turn] : Array(visible[start...]) + [turn]
+    }
+
+    mutating func accept(_ turn: DirectMessage, reply: String, newThread: Bool) {
+        if (newThread || pendingNewThread) && !visible.isEmpty {
+            boundaries.insert(turn.id)
+            start = visible.count
+        }
+        pendingNewThread = false
+        visible.append(turn)
+        visible.append(DirectMessage(fromUser: false, text: reply))
+    }
+}
+
 final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
@@ -124,7 +261,8 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
 
     func request(_ credential: DirectCredential, messages: [DirectMessage]) throws -> URLRequest {
         try credential.validate()
-        guard let url = URL(string: credential.provider.endpoint),
+        guard credential.provider.supportsChat(credential.model),
+              let url = URL(string: credential.provider.endpoint),
               messages.last?.fromUser == true,
               !messages.contains(where: { $0.text.contains(credential.key) }) else { throw DirectChatError.invalid }
         guard messages.count <= 101, messages.reduce(0, { $0 + $1.text.utf8.count }) <= 128_000
@@ -149,7 +287,8 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
     }
 
     func reply(_ data: Data, status: Int, credential: DirectCredential) throws -> (text: String, incomplete: Bool) {
-        if [400, 401, 403, 404, 422].contains(status) { throw DirectChatError.invalid }
+        if [400, 403, 404, 410, 422].contains(status) { throw DirectChatError.refreshModels }
+        if status == 401 { throw DirectChatError.rejected }
         guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               body["error"] == nil else { throw DirectChatError.failed }
         let answer: String
@@ -164,10 +303,15 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
         } else {
             guard let choices = body["choices"] as? [[String: Any]], let first = choices.first,
                   let stop = first["finish_reason"] as? String, ["stop", "length"].contains(stop),
-                  let message = first["message"] as? [String: Any],
-                  let text = message["content"] as? String else { throw DirectChatError.incomplete }
+                  let message = first["message"] as? [String: Any] else { throw DirectChatError.incomplete }
             incomplete = stop == "length"
-            answer = text
+            if let text = message["content"] as? String {
+                answer = text
+            } else if credential.provider == .mistral, let blocks = message["content"] as? [[String: Any]] {
+                answer = blocks.compactMap {
+                    ($0["type"] as? String) == "text" ? $0["text"] as? String : nil
+                }.joined(separator: "\n")
+            } else { throw DirectChatError.incomplete }
         }
         guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !answer.contains(credential.key) else { throw DirectChatError.failed }
@@ -180,6 +324,7 @@ final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
+        config.timeoutIntervalForRequest = 120
         config.timeoutIntervalForResource = 120
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         defer { session.invalidateAndCancel() }

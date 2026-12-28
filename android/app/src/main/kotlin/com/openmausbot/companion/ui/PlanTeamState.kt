@@ -81,6 +81,7 @@ internal data class PlanTeamState(
         )
     }
 
+    val needsResume: Boolean get() = uncertain || pending > 0 || (!done && !stopped)
     val canContinue: Boolean get() = !done && !uncertain && pending == 0L && cost < limit && steps in 1 until total && !continuation.isNullOrBlank()
 }
 

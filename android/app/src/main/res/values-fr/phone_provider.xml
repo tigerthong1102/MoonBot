@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">Réponse incomplète</string>
+    <string name="phone_provider_too_long">Le message est trop long. Raccourcissez-le ou effacez la discussion.</string>
+    <string name="phone_provider_key">Clé API</string>
+    <string name="phone_provider_cost">Votre fournisseur reçoit cette conversation et peut vous facturer son traitement. Aucun crédit StartupBot n’est utilisé.</string>
+    <string name="phone_provider_routing">OpenRouter transmet également cette conversation au fournisseur du modèle.</string>
+    <string name="phone_provider_failed">Impossible d’obtenir une réponse. Vérifiez votre connexion et votre compte auprès du fournisseur avant de réessayer.</string>
+    <string name="phone_provider_confirm">Envoyer cette conversation ?</string>
+    <string name="phone_provider_clear">Effacer la discussion</string>
+    <string name="phone_provider_change">Changer la clé ou le modèle efface la conversation.</string>
+    <string name="phone_provider_delete">Supprimer cette clé de l’appareil ?</string>
+    <string name="phone_provider_replace">Remplacer la clé</string>
+    <string name="phone_provider_invalid">Vérifiez votre clé API et l’identifiant du modèle.</string>
+    <string name="phone_provider_manual">ID du modèle</string>
+    <string name="phone_provider_you">Vous</string>
+    <string name="phone_provider_exit">La fermeture efface cette conversation et les modifications non enregistrées.</string>
+    <string name="phone_provider_not_listed">Ce modèle ne figure plus dans la liste. Choisissez un autre modèle.</string>
+    <string name="ui_discard_changes">Abandonner les modifications non enregistrées ?</string>
+    <string name="ui_discard_edits">Abandonner les modifications</string>
+</resources>

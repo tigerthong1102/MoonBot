@@ -152,7 +152,9 @@ it("retries the session read after approval without using the device code twice"
   await signIn();
   expect(paths).toEqual([start, approve, poll, poll, probe, probe]);
   expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
-  expect(host.querySelector("dialog")?.textContent).toContain(address);
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(location.pathname).toBe("/");
+  expect(host.querySelector("textarea")).toBeTruthy();
 });
 
 it.each([{email:"other@example.test"}, {personalBotControls:true}, {id:"other-session",email:address}])(
@@ -175,7 +177,8 @@ it.each([undefined, ""])("allows the exact approved session with email %j withou
   const {host, signIn} = await startSignIn(() => Response.json({...session, email}));
   await signIn();
   expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
-  expect(host.querySelector("dialog")?.textContent?.toLowerCase()).not.toContain(address);
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(host.textContent?.toLowerCase()).not.toContain(address);
 });
 
 it("ignores a session read completed after the sign-in dialog was dismissed", async () => {
@@ -246,6 +249,8 @@ it("keeps both Ken icons on the account choice when the signed-in setup dialog c
   const selected = () => Array.from(host.querySelectorAll('[data-web-guest] img[width="42"], [data-web-guest] img[width="28"]'))
     .map(image => image.getAttribute("src"));
   expect(selected()).toEqual([animalArt("animal-dog").src, animalArt("animal-dog").src]);
+  expect(host.querySelector("dialog")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-guest-model]")!.click());
   act(() => host.querySelector<HTMLButtonElement>('dialog button[aria-label]')!.click());
   expect(host.querySelector("dialog")).toBeNull();
   mascot = "animal-cat";
@@ -274,4 +279,68 @@ it("switches an open provider form to sign-in when a shop link arrives in the sa
   expect(host.querySelector('dialog [data-provider-grid]')).toBeNull();
   expect(host.querySelector('dialog input[name=apiKey]')).toBeNull();
   expect(location.hash).toBe("#counter-pos");
+});
+
+it("opens Ken after login and preserves the unsent message until the user requests AI", async () => {
+  const { host, signIn } = await startSignIn(() => Response.json({ ...session, email: address, webConnected: false }));
+  const type = (text: string) => {
+    const field = host.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  type("Unsent text");
+  await signIn();
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(host.querySelector("textarea")!.value).toBe("Unsent text");
+  type("Unsent text and more");
+  expect(host.querySelector("dialog")).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-composer-send]")!.click());
+  expect(host.querySelector("dialog [data-provider-grid]")).toBeTruthy();
+  expect(host.querySelector("dialog input[type=email]")).toBeNull();
+});
+
+it("keeps sign-in closed for verified accounts visiting the sign-in link", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  history.replaceState(null, "", "/sign-in");
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account: { id: session.id, email: address } })));
+  expect(host.querySelector("dialog")).toBeNull();
+});
+
+it("offers provider-specific models before entering an API key and resets on a provider switch", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fetch = vi.fn(async () => Response.json({}));
+  vi.stubGlobal("fetch", fetch);
+  setLocale("en");
+  enterGuestMode();
+  history.replaceState(null, "", "/sign-in");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat)));
+  const open = async (provider: string) => {
+    await act(async () => host.querySelector<HTMLButtonElement>('dialog button[data-provider="' + provider + '"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("dialog button[data-api-choice]")?.click());
+    return host.querySelector<HTMLSelectElement>("select[data-connect-model]")!;
+  };
+  const first = await open("openai");
+  expect(first.value).toBe("");
+  expect(Array.from(first.options, item => item.value)).toContain("gpt-5.4-mini");
+  act(() => {
+    first.value = "gpt-5.4-mini";
+    first.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+  expect(first.value).toBe("gpt-5.4-mini");
+  const cancel = Array.from(host.querySelectorAll<HTMLButtonElement>("dialog form button")).find(b => b.textContent === "Cancel");
+  await act(async () => cancel!.click());
+  const second = await open("anthropic");
+  const ids = Array.from(second.options, item => item.value);
+  expect(second.value).toBe("");
+  expect(ids).toContain("claude-sonnet-4-6");
+  expect(ids).not.toContain("gpt-5.4-mini");
+  expect(fetch.mock.calls.flat()).not.toContain("/api/web/provider");
 });

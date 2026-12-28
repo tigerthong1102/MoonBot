@@ -241,7 +241,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       // A bot moved in from another computer keeps its own look; a new one named no look starts in a fresh one, and one named no finish starts Matte.
       const language = req.headers["accept-language"]?.split(/[,;]/, 1)[0]?.trim();
       const look = kept.id || settings.mascotBody || settings.avatarUrl || settings.mascotBodyColor || settings.mascotFaceColor
-        ? undefined : personalLook(store.bots, deps.team ? creator ?? undefined : undefined, language && language !== "*" ? language : cfg.language);
+        ? undefined : personalLook(store.bots, deps.team ? reportsTo ?? creator : undefined, language && language !== "*" ? language : cfg.language, deps.team ? undefined : unmarked.reservedMascot);
       const bot = store.createBot({ ...profile.patch, soul: settings.soul, section, modelSelection: selection,
         toolScope: settings.toolScope ?? undefined, color: settings.color ?? look?.color, mascotBody: settings.mascotBody ?? look?.mascotBody,
         mascotMaterial: kept.id || settings.mascotMaterial !== undefined ? undefined : NEW_BOT_FINISH,

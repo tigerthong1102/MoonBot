@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
 import { shopLinkTarget } from "@/lib/business-link";
+import { scopePictures } from "@/lib/browser-sent-pictures";
 import { keepGuestDraft } from "@/lib/browser-guest";
 import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
 import type { WebAccount } from "./BrowserEmail";
@@ -72,7 +73,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     };
   }, [shop]);
   const [user,setUser] = useState(account);
-  const [dialog,setDialog] = useState(Boolean(shop) || location.pathname === "/connect" || location.pathname === "/sign-in");
+  const [dialog,setDialog] = useState(Boolean(shop) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
   useEffect(() => {
     const navigate = () => {
       const target = location.pathname === "/" && shopLinkTarget(location.hash);
@@ -89,8 +90,8 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   const requireAccount = useCallback(() => { prompted.current = true; setDrawer(false); setDialog(true); }, []);
   const edit = useCallback((next: string,composing: boolean) => {
     setText(next);
-    if (next.trim() && !composing && !prompted.current) requireAccount();
-  },[requireAccount]);
+    if (!user && next.trim() && !composing && !prompted.current) requireAccount();
+  },[user, requireAccount]);
   const dismiss = () => {
     if (location.pathname==="/connect" && user) { location.replace("/"); return; }
     if (shop) {
@@ -102,9 +103,19 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
   const complete = (session: WebAccount) => {
     bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);
+    scopePictures(session.id);
     if (location.pathname === "/" && shopLinkTarget(location.hash)) {
       location.reload();
       return;
+    }
+    if (location.pathname === "/sign-in") history.replaceState(null, "", "/" + location.hash);
+    if (location.pathname !== "/connect") {
+      if (session.webConnected) {
+        keepGuestDraft(session.id, text);
+        location.reload();
+        return;
+      }
+      setDialog(false);
     }
     setUser(session);
   };

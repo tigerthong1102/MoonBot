@@ -106,7 +106,10 @@ final class AccountRecoveryTests: XCTestCase {
         }
         let first = try make("sb_mobile_first")
         XCTAssertFalse(first.allowsAI)
+        XCTAssertThrowsError(try first.requirePlanPermission(requiresAI: true))
+        XCTAssertNoThrow(try first.requirePlanPermission(requiresAI: false))
         first.allowAI(true, for: first.clientRevision)
+        XCTAssertNoThrow(try first.requirePlanPermission(requiresAI: true))
         let destination = try XCTUnwrap(first.connection)
         XCTAssertTrue(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_first"))
         XCTAssertFalse(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_next"))

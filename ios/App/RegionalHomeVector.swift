@@ -33,6 +33,7 @@ struct RegionalHomeCatalog: Decodable {
     let viewBox: Int
     let defaultRegion: String
     let designs: [RegionalHomeDesign]
+    let featuredByLanguage: [String: [String]]?
 
     static let automatic = ""
     static let neutralRegion = "001"
@@ -81,7 +82,7 @@ struct RegionalHomeCatalog: Decodable {
         guard let url = Bundle.main.url(forResource: "RegionalHomeCatalog", withExtension: "json"),
               let data = try? Data(contentsOf: url), let catalog = decode(data) else {
             return Self(version: 2, viewBox: 32, defaultRegion: neutralRegion,
-                        designs: [fallbackDesign])
+                        designs: [fallbackDesign], featuredByLanguage: nil)
         }
         return catalog
     }()

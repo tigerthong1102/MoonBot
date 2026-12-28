@@ -3,9 +3,11 @@ import type { Product } from "./zalo-orders.ts";
 
 export function isAcknowledgement(text:string){
   const words=text.normalize("NFC").toLowerCase().replace(/[.,!…]+/gu," ").replace(/\s+/g," ").trim();
-  const possibleItemChange=/^(?:da|vang) (?:nha|nhé|nhe)(?: 👍[🏻-🏿]?)?$/u.test(words);
-  if(possibleItemChange)return false;
-  return /^(?:(?:dạ|vâng|ok|okay|da|vang) )?(?:ok|okay|c(?:ả|a)m (?:ơ|o)n(?: (?:nhiều|nhieu))?|dạ|vâng|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|bạn|ban|anh|chị|chi|em|ken))?(?: (?:ạ|a|nha|nhé|nhe))?(?: 👍[🏻-🏿]?)?$/u.test(words);
+  const match=/^(?:(dạ|vâng|ok|okay|da|vang) )?(ok|okay|c(?:ả|a)m (?:ơ|o)n(?: (?:nhiều|nhieu))?|dạ|vâng|da|vang|thanks|thank you|👍[🏻-🏿]?)(?: (?:shop|bạn|ban|anh|chị|chi|em|ken))?(?: (ạ|a|nha|nhé|nhe))?(?: 👍[🏻-🏿]?)?$/u.exec(words);
+  if(!match)return false;
+  const [,prefix,answer,ending]=match;
+  const possibleItemChange=!prefix && (answer==="da" || answer==="vang") && ["nha","nhé","nhe"].includes(ending);
+  return !possibleItemChange;
 }
 
 // Only explicit replacements of a bare number in the same message can be

@@ -48,6 +48,9 @@ it.each([
   ["Trà tắc","Đá nhé!".normalize("NFD")],
   ["Áo thun","vang nhe"],
   ["Trà tắc","da nhe"],
+  ["Áo thun","vang shop nhe"],
+  ["Trà tắc","da shop nhe"],
+  ["Trà tắc","da chị nha 👍"],
 ])("holds a possible change after confirmation · %s · %s",async(name,note)=>{
   const {hook,event,command,f}=await setup(true,[{name,price:20000,limit:3}]);
   for(const text of ["1 "+name+" tự lấy","Chốt DH001-1","Dạ nhé!","Vâng ạ."])
@@ -329,7 +332,7 @@ it("keeps a confirmed order active after thanks but stops on an English payment 
   const {command,event,hook,bot}=await setup();
   for(const text of ["1 cơm gà pickup","Confirm DH001-1"])await hook(event("buyer",text));
   const before=await command("sync"),n=bot.sent.length;
-  for(const text of ["da","vang","Thanks!","Dạ cảm ơn shop nhé 👍","👍🏽"])await hook(event("buyer",text));
+  for(const text of ["da","vang","Dạ shop nhé","Vâng chị nha","Thanks!","Dạ cảm ơn shop nhé 👍","👍🏽"])await hook(event("buyer",text));
   expect((await command("sync")).orders).toEqual(before.orders);
   expect(bot.sent).toHaveLength(n);
   await hook(event("buyer","Thanks, I already paid for DH001"));

@@ -1,5 +1,5 @@
 import { desktopEmailLogin } from "./desktop-email-login.mjs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { cleanEmail } from "./cloud-signin.mjs";
 import { personalInboxOrigin } from "./startupbot-identity.mjs";
@@ -15,7 +15,7 @@ export function sharedIssuer(value) {
 export function sharedAccount(issuer, partition) {
   const origin = sharedIssuer(issuer);
   if (!origin) throw Error("Missing StartupBot account origin");
-  let busy = false, pending;
+  let busy = false, pending, sessionRevision = 0;
   async function request(path, body, idempotencyKey, signal) {
     const timeout = AbortSignal.timeout(path === "/v1/connections/business" ? 60000 : 20000);
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
@@ -29,7 +29,7 @@ export function sharedAccount(issuer, partition) {
     });
   }
 
-  async function readSession() {
+  async function readSession(identity = false) {
     if (!(await partition().cookies.get({ url: origin })).length) return null;
     const response = await request("get-session");
     if (response.status === 401) return null;
@@ -39,7 +39,8 @@ export function sharedAccount(issuer, partition) {
     const user = data?.user;
     const email = cleanEmail(user?.email);
     if (!email || user.emailVerified !== true || typeof user.id !== "string" ||
-      !user.id || data.session?.userId !== user.id) return null;
+      !user.id || data.session?.userId !== user.id) return identity ? false : null;
+    if (identity) return createHash("sha256").update(JSON.stringify([origin,user.id])).digest("hex");
     return { email, username: null, usernameRequired: false };
   }
 
@@ -62,23 +63,31 @@ export function sharedAccount(issuer, partition) {
     if (!email || (code !== undefined && (!pending || pending.email !== email || pending.code !== code))) return "invalid";
     if (code !== undefined && !!pending.direct !== internal) return "invalid";
     if (busy) return "limited";
+    sessionRevision++;
     busy = true;
     try {
       if (code !== undefined && pending.issued) return await verifySession();
       const signedIn = await profile();
       if (signedIn) {
-        const resumed = code !== undefined && pending.attempted && signedIn.email === email;
+        const resumed = code !== undefined && pending?.attempted && signedIn.email === email;
         pending = undefined;
         return resumed ? "ok" : "invalid";
       }
       signal?.throwIfAborted();
+      const unresolvedPoll = pending?.attempted;
       if (code === undefined) pending = undefined;
       else pending.attempted = true;
       const response = code === undefined
         ? await request("/v1/device/start", { email }, undefined, signal)
         : await request("/v1/device/poll", { code, secret: pending.secret }, pending.key, signal);
-      if (response.status === 429) return "limited";
-      if (response.status === 202 && code !== undefined) return "pending";
+      if (response.status === 429 || (response.status === 202 && code !== undefined)) {
+        // Neither status issues a cookie. An earlier lost poll may still have issued one.
+        if (internal && code !== undefined && !unresolvedPoll) {
+          pending.attempted = false;
+          if (signal.aborted) pending = undefined;
+        }
+        return response.status === 429 ? "limited" : "pending";
+      }
       if (response.status === 401 || response.status === 410) {
         pending = undefined;
         return "invalid";
@@ -87,7 +96,13 @@ export function sharedAccount(issuer, partition) {
       if (code === undefined) {
         const grant = await response.json();
         if (!validDeviceGrant(grant)) return "unavailable";
-        pending = { code: grant.code, secret: grant.secret, email, key: randomUUID(), direct: internal };
+        signal?.throwIfAborted();
+        const entry = { code: grant.code, secret: grant.secret, email, key: randomUUID(), direct: internal };
+        pending = entry;
+        signal?.addEventListener("abort", () => {
+          // A poll can set a cookie even when its response is lost.
+          if (pending === entry && !entry.attempted) pending = undefined;
+        }, { once: true });
         return internal ? grant : { code: grant.code };
       }
       pending = { code, email, issued: true, direct: internal };
@@ -116,6 +131,7 @@ export function sharedAccount(issuer, partition) {
     const email = cleanEmail(raw);
     if (!email || (code !== undefined && (typeof code !== "string" || !/^\d{8}$/.test(code)))) return "invalid";
     if (busy) return "limited";
+    sessionRevision++;
     busy = true;
     try {
       if (code !== undefined && pending?.otp && pending.email === email) return await verifySession();
@@ -138,6 +154,7 @@ export function sharedAccount(issuer, partition) {
 
   async function signOut() {
     if (busy) throw Error("Account busy");
+    sessionRevision++;
     busy = true;
     try {
       pending = undefined;
@@ -188,9 +205,22 @@ export function sharedAccount(issuer, partition) {
     return { status:response.status, data:await response.json() };
   }
 
+  async function localOwner() {
+    if (busy || pending) return null;
+    const revision = sessionRevision;
+    const changed = () => revision !== sessionRevision || busy || pending;
+    try {
+      const key = await readSession(true);
+      return changed() || key === false ? null : key ?? "device";
+    } catch (error) {
+      if (changed()) return null;
+      throw error;
+    }
+  }
+
   const direct = desktopEmailLogin(origin, {
     begin: (email, signal) => device(email, undefined, true, signal),
     exchange: (email, code, signal) => device(email, code, true, signal),
   });
-  return { direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop, business };
+  return { localOwner, direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop, business };
 }

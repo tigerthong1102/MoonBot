@@ -1,3 +1,4 @@
+import { SignOutConfirm } from "./settings/SignOutConfirm";
 import { AccountAppearance } from "./AccountAppearance";
 import { scopePictures } from "@/lib/browser-sent-pictures";
 import { DesktopInstallers } from "./BrowserDownloads";
@@ -9,7 +10,7 @@ import { ProviderMark } from "./ProviderIcons";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { serverFetch } from "@/lib/relay-server";
-import { BrowserEmail } from "./BrowserEmail";
+import { BrowserEmail, type WebAccount } from "./BrowserEmail";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
 
@@ -65,8 +66,6 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
   </div>;
 }
 
-type WebAccount = {id: string; email?: string};
-
 export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false }: {
   offline: boolean; emailOnly?: boolean; account?: WebAccount;
   onSignedIn(account: WebAccount): void; beforeOpen(id: string): void;
@@ -98,6 +97,12 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, email
 
 function AccountActions() {
   const [error,setError] = useState(false);
+  const [confirm,setConfirm] = useState(false);
+  async function signOut() {
+    const response = await post("/api/auth/logout", {}).catch(()=>null);
+    if (response?.ok) { scopePictures(); localStorage.clear(); location.replace("/"); }
+    else setError(true);
+  }
   return <div className="mt-3 grid gap-2 text-sm">
     {location.pathname === "/connect" && <>
       <a href="/">{t("common.cancel")}</a>
@@ -107,11 +112,8 @@ function AccountActions() {
         else setError(true);
       }}>{t("keys.removeKey")}</button>
     </>}
-    <button className={LINK} type="button" onClick={async ()=>{
-      const response = await post("/api/auth/logout", {}).catch(()=>null);
-      if (response?.ok) { scopePictures(); localStorage.clear(); location.replace("/"); }
-      else setError(true);
-    }}>{t("settings.account.signOutShort")}</button>
+    <button className={LINK} type="button" onClick={()=>setConfirm(true)}>{t("settings.account.signOutShort")}</button>
+    {confirm && <SignOutConfirm browser here={location.host} onConfirm={signOut} onClose={()=>setConfirm(false)}/>}
     {error && <p role="alert">{t("settings.account.connectionFailed")}</p>}
   </div>;
 }

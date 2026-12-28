@@ -1,6 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, AI_TWIN_NAME_MAX, AI_TWIN_QUESTION_MAX, AI_TWIN_STYLE_MAX,
 } from "../../shared/ai-twin.ts";
+import {allowedMemory,withMemory} from "../../shared/account-memory.ts";
 import {sensitiveTwinLesson} from "../../shared/ai-twin-sensitive.ts";
 import {json, fail} from "./auth.mjs";
 
@@ -10,12 +11,13 @@ const conflict=()=>fail(409,"twin_changed");
 
 // Owner-scoped storage. Keep private lessons out of ordinary chat prompts,
 // config, workspace exports and the provider request for a style-only draft.
-export async function webTwin({sql,transaction,selection,temporary},method,data,generate) {
+export async function webTwin({sql,transaction,selection,temporary,privacy},method,data,generate) {
   sql("CREATE TABLE IF NOT EXISTS web_twin (id INTEGER PRIMARY KEY, version TEXT NOT NULL, profile TEXT)");
   const read=()=>sql("SELECT version,profile FROM web_twin WHERE id=1")[0]??{version:"initial",profile:null};
   const {version,profile}=read();
   const twin=profile?JSON.parse(profile):null;
-  const view=(version,twin)=>json({version,twin,selection,temporary});
+  const allowReferences=privacy?.includeNotes!==false && privacy?.includeProfile!==false;
+  const view=(version,twin)=>json({version,twin,selection,temporary,allowReferences});
   if(method==="GET")return view(version,twin);
   if(method!=="POST")return fail(405,"Invalid method");
   if(data.version!==version)return conflict();
@@ -55,7 +57,7 @@ export async function webTwin({sql,transaction,selection,temporary},method,data,
     if(data.provider!==selection.instanceId||data.model!==selection.model)return conflict();
     const prompt="Draft a reply in the language of the question, using the writing preferences below. Return only the draft. Do not claim to have taken actions.\n"+twin.style;
     let draft;
-    try {draft=await generate(prompt,[{role:"user",text:sample}],selection,()=>{});}
+    try {draft=await generate(prompt,[{role:"user",text:withMemory(sample,allowReferences?allowedMemory(data.localMemory,"twin"):[])}],selection,()=>{});}
     catch {return fail(502,"preview");}
     if(read().version!==version)return conflict();
     return draft?json({draft}):fail(502,"preview");

@@ -837,6 +837,19 @@ public struct CompanionClient: Sendable {
             self.prompt=prompt; self.time=time; self.timeZone=timeZone; self.runs=runs
         }
     }
+    public func deviceTwinDraft(id: UUID, question: String, sources: [DeviceSource],
+                                beforeDispatch: @Sendable () async throws -> Void) async throws -> String {
+        struct Reply: Decodable { let draft: String }
+        guard token?.hasPrefix("sb_mobile_") == true, !sources.isEmpty,
+              sources.allSatisfy({ $0.scope == "twin" }) else { throw APIError.badURL }
+        var request = try makeRequest("POST", "/api/device-twin/preview", body: [
+            "connection":connection.id, "consent":"one-managed-twin-draft",
+            "id":id.uuidString.lowercased(), "question":question, "localMemory":sources.map(\.wire)
+        ])
+        request.timeoutInterval = 120
+        return try await send(request, as:Reply.self, beforeDispatch:beforeDispatch).draft
+    }
+
     private func aiScheduleRequest<T: Decodable>(_ op: String, _ account: String, _ input: AiInstruction? = nil,
                                                  _ fields: [String: Any] = [:], as type: T.Type) async throws -> T {
         var body = fields
@@ -2277,7 +2290,9 @@ public struct CompanionClient: Sendable {
         to destination: MessageDestination,
         sendId: String,
         draftScope: DraftScope? = nil,
-        requireAcknowledgement: Bool = false
+        requireAcknowledgement: Bool = false,
+        localMemory: [DeviceSource] = [],
+        beforeDispatch: @Sendable () async throws -> Void = {}
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
@@ -2294,6 +2309,10 @@ public struct CompanionClient: Sendable {
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
         var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if case .bot = destination, requireAcknowledgement, !localMemory.isEmpty,
+           connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true, DeviceSource.allowsChatMemory(text) {
+            body["localMemory"] = localMemory.filter { $0.scope == "ken" || $0.scope == "personal" }.map(\.wire)
+        }
         if let draftScope {
             body["account"] = draftScope.account
             body["historyGeneration"] = draftScope.historyGeneration
@@ -2305,7 +2324,7 @@ public struct CompanionClient: Sendable {
             let ok: Bool
             let threadId: String
         }
-        let (data, response) = try await perform(request)
+        let (data, response) = try await perform(request, beforeDispatch:beforeDispatch)
         if let draftScope, let status = (response as? HTTPURLResponse)?.statusCode, status == 409 || status == 402 {
             struct Refusal: Decodable {
                 struct Evidence: Decodable {

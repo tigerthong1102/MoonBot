@@ -32,6 +32,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
             db.execSQL("CREATE TRIGGER IF NOT EXISTS withdraw_source AFTER DELETE ON chat BEGIN UPDATE chat SET question=NULL,answer=NULL,approved=0 WHERE parent=OLD.id; END")
         } catch (error: Exception) { db.close(); throw error }
     }
+    val memory by lazy { DeviceMemory(db) }
     override fun close() = db.close()
 
     private fun checkChatContent(body: String, parent: Long?) {
@@ -118,6 +119,8 @@ internal class PhoneTwinChat(file: File) : Closeable {
     fun deleteTwin() {
         db.beginTransaction()
         try {
+            memory
+            db.delete("device_sources","scope=?",arrayOf("twin"))
             for (table in listOf("import_lessons","import_draft","chat","draft","twin_profile")) db.delete(table, null, null)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }

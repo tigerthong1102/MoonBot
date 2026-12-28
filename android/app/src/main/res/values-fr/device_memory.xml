@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">Personnel</string>
+    <string name="device_memory_text">Coller du texte</string>
+    <string name="device_memory_save">Enregistrer</string>
+    <string name="device_memory_delete">Supprimer</string>
+    <string name="device_memory_more">Voir plus</string>
+    <string name="device_memory_export">Exporter</string>
+    <string name="device_memory_notice">Enregistrement sur cet appareil. AI Twin recherche le texte localement. Quand vous posez une question, Ken et les bots en discussion privée reçoivent les extraits pertinents. Pour changer d’appareil, exportez chaque source et importez-la dans la même rubrique. Toute personne ayant le fichier peut le lire. TXT, MD, DOCX, .sbmemory.json · 512 KiB de texte par source.</string>
+    <string name="device_memory_error">Enregistrement impossible. Vérifiez le format, la taille, les doublons et la destination de l’importation.</string>
+    <string name="device_online_draft">Rédiger avec l’IA en ligne</string>
+    <string name="device_draft_notice">Vérifiez avant l’envoi. Seuls la question ci-dessous, les noms des sources et les extraits affichés sont envoyés au modèle d’IA par défaut via StartupBot. Votre crédit IA sera utilisé. Le brouillon ne figure pas dans l’historique des discussions.</string>
+    <string name="device_draft_question">Exemple de question</string>
+    <string name="device_draft_review">Vérifier les extraits</string>
+    <string name="device_draft_send">Envoyer une fois et rédiger</string>
+    <string name="device_draft_error">Vérifiez les sources pertinentes, le partage avec l’IA, la connexion et le solde. Une demande déjà envoyée peut avoir consommé du crédit.</string>
+    <string name="device_memory_sharing">Ken utilise ses propres sources et les sources personnelles. Les autres bots utilisent uniquement les sources personnelles. À chaque échange privé, les noms des sources, les notes et les Skills peuvent être transmis à l’IA même sans correspondance. Supprimez une source pour ne plus l’utiliser.</string>
+    <string name="device_memory_deletion">Les fichiers, notes et Skills de Twin sur cet appareil seront aussi supprimés. Exportez chaque source au préalable. Les sources de Ken et les sources personnelles sont conservées.</string>
+</resources>

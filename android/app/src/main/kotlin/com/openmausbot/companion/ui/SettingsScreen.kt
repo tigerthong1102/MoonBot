@@ -189,7 +189,7 @@ fun SettingsScreen(
         val epoch by session.clientEpoch.collectAsState()
         val restoreState by session.restoreState.collectAsState()
         val twinScope = remember(connection, status, epoch, restoreState) { session.phoneTwinScope }
-        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope }) { showingLocalTwin = false }
+        PhoneTwinChatScreen(twinScope, { session.phoneTwinScope },session) { showingLocalTwin = false }
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
@@ -380,7 +380,7 @@ fun SettingsScreen(
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
-                SettingsButton(stringResource(R.string.phone_twin_title)) { showingLocalTwin = true }
+                SettingsButton(stringResource(R.string.phone_twin_title)+" · "+stringResource(R.string.workspace_resource_memory)) { showingLocalTwin = true }
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()

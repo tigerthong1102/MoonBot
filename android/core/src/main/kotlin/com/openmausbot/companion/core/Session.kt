@@ -65,6 +65,7 @@ class Session(
     },
     val mobileSharing: MobileChatSharing = MobileChatSharing(),
     private val afterAttachmentDownload: suspend () -> Unit = {},
+    private val deviceReferences: suspend (PhoneTwinOwner, Boolean, String) -> List<DeviceSource> = { _,_,_ -> emptyList() },
 ) {
     sealed interface Status {
         data object Unpaired : Status
@@ -974,6 +975,20 @@ class Session(
 
         suspend fun editMobileReminder(id: String, title: String, time: String, timeZone: String, updating: Boolean = false) =
             write(id, title, time, timeZone, updating)
+    }
+
+    suspend fun deviceTwinDraft(scope: PhoneTwinScope, id: String, question: String, sources: List<DeviceSource>,
+                                stillApproved: () -> Boolean): String {
+        val active = client ?: throw kotlinx.coroutines.CancellationException()
+        fun checkAccess() {
+            if (client !== active || phoneTwinScope != scope || _status.value != Status.Live ||
+                !mobileSharing.permits(active.connection) || !stillApproved()) throw kotlinx.coroutines.CancellationException()
+        }
+        checkAccess()
+        val result = active.deviceTwinDraft(id,question,sources) { checkAccess() }
+        currentCoroutineContext().ensureActive()
+        checkAccess()
+        return result
     }
 
     suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
@@ -2015,7 +2030,27 @@ class Session(
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val hintRevision = questionConsent?.profile?.revision
-            val receipt = activeClient.send(message, destination, sendId, confirm)
+            val memoryScope=phoneTwinScope
+            val references=if (memoryScope!=null && activeClient.connection.isMobileAccount && to is Chat.BotChat && attachments.isEmpty() &&
+                ChatMemory.allowed(message)) {
+                deviceReferences(memoryScope.owner,to.bot.chiefOfStaff==true,message)
+            } else emptyList()
+            currentCoroutineContext().ensureActive()
+            if (memoryScope!=phoneTwinScope || activeClient!==client || !mobileSharing.permits(activeClient.connection)) return false
+            val verifyReferences: (suspend () -> Unit)? = if (references.isEmpty() || memoryScope == null || to !is Chat.BotChat) confirm else {
+                {
+                    if (memoryScope != phoneTwinScope || activeClient !== client || !mobileSharing.permits(activeClient.connection) ||
+                        deviceReferences(memoryScope.owner, to.bot.chiefOfStaff == true, message) != references) {
+                        throw CancellationException("Local sources changed")
+                    }
+                    currentCoroutineContext().ensureActive()
+                    confirm?.invoke()
+                    if (memoryScope != phoneTwinScope || activeClient !== client || !mobileSharing.permits(activeClient.connection)) {
+                        throw CancellationException("Sharing permission changed")
+                    }
+                }
+            }
+            val receipt = activeClient.send(message, destination, sendId, verifyReferences, references)
             currentCoroutineContext().ensureActive()
             if (home != null) {
                 val reportedThread = when (receipt) {

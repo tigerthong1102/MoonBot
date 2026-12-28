@@ -6,7 +6,7 @@ import { readSessionState } from "@/lib/session";
 import { checkHuman } from "@/lib/account-human-check";
 import { AccountLoginForm, type AccountLogin } from "./AccountLoginForm";
 
-type WebAccount = { id: string; email?: string };
+export type WebAccount = { id: string; email?: string; environmentId?: string };
 type Approval = {
   attempt: string; email: string; code: string; method: "password" | "confirm";
   controller: AbortController; expectedId?: string; polling?: boolean; approved?: boolean; receipt?: { sessionId?: string };
@@ -109,7 +109,7 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
         (expected && session.id !== expected) ||
         ((!expected || session.email?.trim()) && session.email?.trim().toLowerCase() !== email)) return "deviceExpired";
     if (current.current !== flow) return "cancelled";
-    verified.current = { id: session.id, email: session.email?.trim() || undefined };
+    verified.current = { id: session.id, environmentId: session.environmentId, email: session.email?.trim() || undefined };
     return "ok";
   };
   return <div className="web-email-signin" data-account-entry="">

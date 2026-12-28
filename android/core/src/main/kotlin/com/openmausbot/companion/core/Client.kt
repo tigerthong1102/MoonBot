@@ -918,6 +918,7 @@ class CompanionClient(
 
     suspend fun send(
         text: String, to: MessageDestination, sendId: String, beforeDispatch: (suspend () -> Unit)? = null,
+        localMemory: List<DeviceSource> = emptyList(),
     ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
@@ -931,6 +932,11 @@ class CompanionClient(
                 put("text", text)
                 put("threadId", to.threadId)
                 put("sendId", sendId)
+                if (connection.isMobileAccount && to is MessageDestination.Bot && localMemory.isNotEmpty() && ChatMemory.allowed(text)) {
+                    put("localMemory", kotlinx.serialization.json.JsonArray(localMemory.filter { it.scope=="ken" || it.scope=="personal" }.map {
+                        jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
+                    }))
+                }
             },
         ), beforeDispatch)
     }
@@ -1173,6 +1179,24 @@ class CompanionClient(
         input?.let { put("prompt", it.prompt); put("time", it.time); put("timeZone", it.timeZone); put("runs", it.runs) }
         fields()
     })
+    @Serializable private data class DeviceDraft(val draft: String)
+    internal suspend fun deviceTwinDraft(id: String, question: String, sources: List<DeviceSource>, confirm: suspend () -> Unit): String {
+        require(connection.isMobileAccount && sources.isNotEmpty() && sources.all { it.scope=="twin" })
+        // This endpoint returns only after the model finishes, just like a mobile chat receipt.
+        val draftClient = nativeDataClient.newBuilder()
+            .callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
+        val request = makeRequest("POST","/api/device-twin/preview",body=buildJsonObject {
+            put("connection",connection.id)
+            put("id",id)
+            put("question",question)
+            put("consent","one-managed-twin-draft")
+            put("localMemory",kotlinx.serialization.json.JsonArray(sources.map {
+                jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
+            }))
+        }).newBuilder().header("Cache-Control", "no-cache, no-store").build()
+        return send<DeviceDraft>(request, draftClient, beforeDispatch=confirm).draft
+    }
+
     suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
     suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
     suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input) { put("afterLogout",true) })

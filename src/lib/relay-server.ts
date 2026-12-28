@@ -56,7 +56,9 @@ let guest = false;
 export function enterGuestMode() { guest = true; }
 let browserSession: string | undefined;
 let readingBrowserSession: Promise<Response> | undefined;
-export function bindBrowserSession(id: string) { browserSession = id; }
+let storageOwner: string | undefined;
+export function browserStorageOwner() { return storageOwner; }
+export function bindBrowserSession(id: string, owner?: string) { browserSession = id; storageOwner = owner; }
 
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page
  * and ends with it. */

@@ -1020,6 +1020,22 @@ final class Session: ObservableObject {
         state.apply(.bot(bot))
     }
 
+    func deviceTwinDraft(scope: PhoneTwinScope, id: UUID, question: String, sources: [DeviceSource],
+                         stillApproved: @escaping @MainActor @Sendable () -> Bool) async throws -> String {
+        guard let client, status == .live, allowsAI, phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
+        let generation = runtimeGeneration, revision = clientRevision
+        let draft = try await client.deviceTwinDraft(id:id,question:question,sources:sources) { [weak self] in
+            guard let self else { throw CancellationError() }
+            try await MainActor.run {
+                guard self.status == .live, self.runtimeGeneration == generation, self.clientRevision == revision,
+                      self.allowsAI, self.phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
+            }
+        }
+        guard !Task.isCancelled, status == .live, runtimeGeneration == generation, clientRevision == revision,
+              allowsAI, phoneTwinScope == scope, stillApproved() else { throw CancellationError() }
+        return draft
+    }
+
     func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration
@@ -1773,7 +1789,30 @@ final class Session: ObservableObject {
                     })
             } else {
                 guard !chat.personalOpenAI else { return false }
-                receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
+                if mobileSend, case let .bot(bot) = chat, let scope = phoneTwinScope, attachments.isEmpty,
+                   DeviceSource.allowsChatMemory(message) {
+                    let chief = bot.chiefOfStaff == true
+                    let references = await Task.detached {
+                        (try? scope.owner.chatReferences(message, chief: chief)) ?? []
+                    }.value
+                    guard phoneTwinScope == scope, allowsAI, clientRevision == revision else { return false }
+                    try requireCurrent(client, generation: generation)
+                    receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
+                        requireAcknowledgement: true, localMemory: references) { [weak self] in
+                        if !references.isEmpty {
+                            guard (try? scope.owner.chatReferences(message, chief: chief)) == references else { throw CancellationError() }
+                        }
+                        try Task.checkCancellation()
+                        guard let self else { throw CancellationError() }
+                        try await MainActor.run {
+                            guard self.phoneTwinScope == scope, self.allowsAI, self.clientRevision == revision,
+                                  self.isCurrent(client, generation: generation) else { throw CancellationError() }
+                        }
+                    }
+                } else {
+                    receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
+                                                    requireAcknowledgement: mobileSend)
+                }
             }
             try requireCurrent(client, generation: generation)
             if mobileSend, chat.isBot, attachments.isEmpty, let consent = questionConsent,

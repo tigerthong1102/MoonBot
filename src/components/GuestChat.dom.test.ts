@@ -127,7 +127,7 @@ it.each([session.id, "another-session"])("reconciles an unreadable successful po
     false, new Response('{"ok":'), false, session.id);
   await signIn();
   expect(paths).toEqual([start, approve, poll, probe]);
-  if (id === session.id) expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  if (id === session.id) expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
   else expect(bindBrowserSession).not.toHaveBeenCalled();
 });
 
@@ -151,7 +151,7 @@ it("retries the session read after approval without using the device code twice"
   expect(bindBrowserSession).not.toHaveBeenCalled();
   await signIn();
   expect(paths).toEqual([start, approve, poll, poll, probe, probe]);
-  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
   expect(host.querySelector("dialog")?.textContent).toContain(address);
 });
 
@@ -174,7 +174,7 @@ it.each([undefined, address])("requires a verified matching email with an older 
 it.each([undefined, ""])("allows the exact approved session with email %j without inventing its address", async email => {
   const {host, signIn} = await startSignIn(() => Response.json({...session, email}));
   await signIn();
-  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
   expect(host.querySelector("dialog")?.textContent?.toLowerCase()).not.toContain(address);
 });
 
@@ -206,7 +206,30 @@ it("rechecks a delayed approval exactly once after a lost web response",async ()
     await vi.waitFor(() => expect(bindBrowserSession).toHaveBeenCalledTimes(1), {timeout:3000});
   });
   expect(paths).toEqual([start,approve,poll,poll,probe]);
-  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id);
+  expect(bindBrowserSession).toHaveBeenCalledExactlyOnceWith(session.id, session.environmentId);
+});
+
+it("keeps the memory warning and its actions inside the active account dialog", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fetch = vi.fn(async () => Response.json({}));
+  vi.stubGlobal("fetch", fetch);
+  history.replaceState(null, "", "/connect");
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(createElement(GuestChat, { account:{id:"session-a",email:address} })));
+  const dialog = host.querySelector("dialog")!;
+  const signOut = Array.from(dialog.querySelectorAll("button")).find(b => b.textContent === t("settings.account.signOutShort"))!;
+  signOut.focus();
+  act(() => signOut.click());
+  const warning = dialog.querySelector("[data-settings-dialog]")!;
+  expect(warning.querySelector("[role=alert]")?.textContent).toContain(t("settings.aiTwin.title"));
+  expect(warning.querySelector("[data-sign-out-confirm]")).toBeTruthy();
+  const cancel = warning.querySelector<HTMLButtonElement>("[data-autofocus]")!;
+  expect(document.activeElement).toBe(cancel);
+  act(() => cancel.click());
+  expect(dialog.isConnected).toBe(true);
+  expect(document.activeElement).toBe(signOut);
+  expect(fetch.mock.calls.flat()).not.toContain("/api/auth/logout");
 });
 
 it("keeps both Ken icons on the account choice when the signed-in setup dialog closes", async () => {

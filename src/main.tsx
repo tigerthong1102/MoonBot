@@ -87,7 +87,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
       return <GuestChat offline={session.kind === "unreachable"} />;
     }
     const { watchSession } = await import("./components/BrowserAccount");
-    bindBrowserSession(session.id);
+    bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);
     scopePictures(session.id);
     // Older Workers require a second lookup. Never treat an outage as a lost key.

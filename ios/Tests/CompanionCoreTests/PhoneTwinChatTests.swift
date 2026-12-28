@@ -2,6 +2,70 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testDesktopRequestsExcludePrivateMemory() {
+        for prompt in ["Mở Excel", "Nhờ mở Excel", "Mở ứng dụng quản lý kho", "Please launch the app Acme Books", "Mở Microsoft Word", "Open /Users/me/Documents/report.pdf", "Mở tệp doanh-thu.xlsx", "Nhờ bạn mở MISA", "Hãy đối chiếu sổ sách trong MISA", "Nhập hóa đơn vào MISA", "Please open the file on my computer", "Update the totals in Excel", "Please take a screenshot of my desktop", "Find the invoice in my Downloads folder", "Install the software on my cloud PC", "Could you launch Google Chrome?", "Run npm test in my terminal", "Move the report from my laptop to my desktop", "Would you please open Word", "Would you run a word count on my computer",
+            "/search flowers", "Tìm kiếm trên mạng hoa lan", "Please search the web for orchids"] {
+            XCTAssertFalse(DeviceSource.allowsChatMemory(prompt), prompt)
+        }
+        for prompt in ["Hướng dẫn tôi mở MISA", "Nhờ bạn hướng dẫn tôi mở Excel", "Viết công thức Excel tính thuế", "Mở rộng bài viết về ứng dụng quản lý kho", "Explain how to open Microsoft Word", "Explain how QuickBooks works", "Run a word count on the following paragraph", "Run word count on this text", "How do I install Excel on my cloud PC?", "Please explain how to take a screenshot of my desktop", "Write a script to rename files on my laptop", "Compare cloud PCs with laptops", "Dịch tài liệu này sang tiếng Anh", "Lập kế hoạch chiến dịch"] {
+            XCTAssertTrue(DeviceSource.allowsChatMemory(prompt), prompt)
+        }
+    }
+
+    func testDraftIncludesGuidanceAndSpecificHitsBeforeCommonMatches() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        for index in 1...6 {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"calendar",kind:"document",text:"Lịch văn phòng "+String(index)),scope:"twin")
+        }
+        let skill=DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:"End with an apricot.")
+        try chat.saveDeviceSource(skill,scope:"twin")
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"rail",kind:"document",text:"Lịch họp Monorail là ngày mai"),scope:"twin")
+        let result=try chat.references(for:"Lịch họp Monorail",scope:"twin",drafting:true)
+        XCTAssertEqual(result.first,skill)
+        XCTAssertEqual(result.dropFirst().first?.name,"rail")
+        XCTAssertEqual(try chat.references(for:"Lịch họp Monorail",scope:"twin").first?.name,"rail")
+    }
+
+    func testUnspacedAndAccentInsensitiveDeviceReferences() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        let src=DeviceSource(scope:"twin",name:"schedule",kind:"document",text:"Hợp đồng\u{c}團隊的開會時間已確定 資料は来週公開されます")
+        try chat.saveDeviceSource(src,scope:"twin")
+        for word in ["hop","dong","開會","資料"] {
+            XCTAssertEqual(try chat.references(for:word,scope:"twin"),[src],word)
+            XCTAssertTrue(try chat.references(for:word,scope:"ken").isEmpty)
+        }
+        let item=try XCTUnwrap(chat.deviceSources("twin").first)
+        XCTAssertEqual(try chat.deviceSource(item),src)
+        try chat.forgetDeviceSource(item)
+        try chat.saveDeviceSource(src,scope:"twin")
+        XCTAssertEqual(try chat.references(for:"開會",scope:"twin"),[src])
+    }
+
+    func testScopedReferencesAndTransfer() throws {
+        let chat=try PhoneTwinChat(path:":memory:")
+        let body=String(repeating:"Áo xanh ",count:500)+"Horizon sales 43"
+        let source=DeviceSource(scope:"twin",name:"FAQ.md",kind:"document",text:body)
+        try chat.saveDeviceSource(source,scope:"twin")
+        XCTAssertThrowsError(try chat.saveDeviceSource(source,scope:"twin"))
+        XCTAssertThrowsError(try chat.saveDeviceSource(source,scope:"personal"))
+        XCTAssertThrowsError(try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"secret",kind:"text",text:"OTP 413523"),scope:"twin"))
+        XCTAssertEqual(try chat.deviceUsage(),body.utf8.count)
+        XCTAssertTrue(try chat.references(for:"Horizon",scope:"twin").first?.text.contains("43")==true)
+        XCTAssertTrue(try chat.references(for:"Horizon",scope:"ken").isEmpty)
+        let item=try XCTUnwrap(chat.deviceSources("twin").first)
+        XCTAssertEqual(try JSONDecoder().decode(DeviceSource.self,from:JSONEncoder().encode(chat.deviceSource(item))),source)
+        try chat.saveDeviceSource(DeviceSource(scope:"ken",name:"FAQ.md",kind:"document",text:body),scope:"ken")
+        XCTAssertTrue(try chat.references(for:"unrelated",scope:"ken").isEmpty)
+        XCTAssertFalse(try chat.references(for:"Horizon",scope:"ken").isEmpty)
+        try chat.saveDeviceSource(DeviceSource(scope:"ken",name:"SKILL.md",kind:"skill",text:"Short paragraphs"),scope:"ken")
+        try chat.saveDeviceSource(DeviceSource(scope:"personal",name:"Note",kind:"text",text:"Plain text"),scope:"personal")
+        XCTAssertEqual(try chat.references(for:"hello",scope:"ken").count,2)
+        XCTAssertEqual(try chat.references(for:"hello",scope:"personal").count,1)
+        try chat.deleteTwin()
+        XCTAssertTrue(try chat.references(for:"Horizon",scope:"twin").isEmpty)
+        XCTAssertEqual(try chat.references(for:"hello",scope:"ken").count,2)
+    }
+
     func testSensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: path) }

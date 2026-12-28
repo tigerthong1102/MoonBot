@@ -66,8 +66,33 @@ it("rejects a different account and scopes each attempt to the pinned issuer",as
   expect(storage.clearStorageData).toHaveBeenCalledOnce();
 });
 
+it.each(["email", "password"])("restores device memory only after cancelling the matching %s attempt", async action => {
+  const {login,reply,account} = fixture();
+  if (action === "email") reply({success:true});
+  expect(await account.localOwner()).toBe("device");
+  expect(await login(action,{email})).toBe(action);
+  await login("cancel",{attempt:"a".repeat(36)});
+  expect(await account.localOwner()).toBeNull();
+  await login("cancel");
+  expect(await account.localOwner()).toBe("device");
+});
+
+it("does not install a stale grant after cancellation while decoding the response", async () => {
+  const {account,login,storage} = fixture();
+  let release;
+  storage.fetch.mockReset().mockResolvedValueOnce({
+    status:200, json:()=>new Promise(resolve=>{release=resolve;}),
+  });
+  const pending = login("password",{email});
+  await vi.waitFor(()=>expect(release).toBeDefined());
+  await login("cancel");
+  release(grant);
+  expect(await pending).not.toBe("password");
+  expect(await account.localOwner()).toBe("device");
+});
+
 it("cancels before a delayed human check can post a code request",async () => {
-  const {login,check,http} = fixture();
+  const {login,check,http,account} = fixture();
   let release;
   check.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
   const pending=login("email",{email});
@@ -76,6 +101,7 @@ it("cancels before a delayed human check can post a code request",async () => {
   release("proof");
   expect(await pending).not.toBe("email");
   expect(http).not.toHaveBeenCalled();
+  expect(await account.localOwner()).toBe("device");
 });
 
 it("keeps the original grant when resending is limited", async () => {
@@ -103,8 +129,30 @@ it("lets the user re-enter a lost approval after an unapproved poll", async () =
   expect(await login("confirm",{value:"explicit retry"})).toBe("ok");
 });
 
+it.each([202, 429])("releases memory on cancellation after an unissued %i poll", async status => {
+  const {login,reply,storage,account} = fixture();
+  await login("password",{email});
+  reply({ok:true});
+  storage.fetch.mockResolvedValueOnce(new Response(null,{status}));
+  expect(await login("confirm",{value:"test"})).toBe("pending");
+  expect(await account.localOwner()).toBeNull();
+  await login("cancel");
+  expect(await account.localOwner()).toBe("device");
+});
+
+it.each([202, 429])("keeps memory locked if a lost poll preceded a %i retry", async status => {
+  const {login,reply,storage,account} = fixture();
+  await login("password",{email});
+  reply({ok:true});
+  storage.fetch.mockRejectedValueOnce(Error("connection lost")).mockResolvedValueOnce(new Response(null,{status}));
+  expect(await login("confirm",{value:"test"})).toBe("pending");
+  expect(await login("confirm")).toBe("pending");
+  await login("cancel");
+  expect(await account.localOwner()).toBeNull();
+});
+
 it("propagates a dismissal into an in-flight poll",async () => {
-  const {login,reply,storage} = fixture();
+  const {login,reply,storage,account} = fixture();
   await login("password",{email});
   reply({ok:true});
   let signal;
@@ -117,6 +165,7 @@ it("propagates a dismissal into an in-flight poll",async () => {
   await login("cancel");
   expect(signal.aborted).toBe(true);
   expect(await result).toBe("cancelled");
+  expect(await account.localOwner()).toBeNull();
 });
 
 it("rechecks a late approval without requesting the password twice", async () => {

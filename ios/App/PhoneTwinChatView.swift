@@ -55,6 +55,7 @@ private struct ScopedPhoneTwinChatView: View {
                     draft = ""; replyTo = nil; prompt = nil; self.store = nil; entries = []; cursors = []
                 })
                 if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
+                DeviceMemoryView(store: store, owner: scope, paused: paused, canAccess: { canAccess && self.store === store }) { load(cursors) }
                 PhoneTwinImportView(store: store, paused: paused, canAccess: { canAccess }) { load(cursors) }
                 if hasOlder, let first = entries.first {
                     Button { load(cursors + [first.id]) } label: { Text("Older messages", tableName: "PhoneTwin") }
@@ -77,6 +78,12 @@ private struct ScopedPhoneTwinChatView: View {
                             }.disabled(paused && !entry.approved)
                         } else if let answer = entry.recalled {
                             LabeledContent { Text(verbatim: answer) } label: { Text("AI Twin", tableName: "PhoneTwin") }
+                        }
+                        if !paused, entry.id == entries.last?.id, !entry.candidate, entry.recalled == nil, entry.prompt == nil {
+                            ForEach(Array(((try? store.references(for: entry.text, scope: "twin")) ?? []).enumerated()), id: \.offset) { _, source in
+                                Text(verbatim: source.name).font(.caption).foregroundStyle(.secondary)
+                                Text(verbatim: source.text)
+                            }
                         }
                         Button(role: .destructive) {
                             if mutate({ try $0.remove(entry.id) }), replyTo == entry.id { setDraft(draft, replyingTo: nil, prompt: nil) }

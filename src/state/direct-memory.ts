@@ -36,15 +36,15 @@ export function forDirectSend(action: Send, bot: Bot | undefined, current: () =>
       const { signal } = controller;
       signal.throwIfAborted();
       let sources: MemoryExcerpt[] | undefined;
-      if (owner && scope && !disabled && allowed()) {
-        const found = await currentReferences(owner, scope, action.text).catch(() => []);
+      if (owner && scope) {
+        const found = !disabled && allowed() ? await currentReferences(owner, scope, action.text).catch(() => []) : [];
         const active = await memoryOwner(cancel).catch(() => undefined);
-        if (active && active !== owner) controller.abort();
+        if (active !== owner) cancel();
         signal.throwIfAborted();
         // A network retry may lose sources but must never pick up new or edited ones.
         const content = JSON.stringify(found);
         original ??= content;
-        if (active === owner && allowed() && found.length && original === content) sources = found;
+        if (found.length && original === content && allowed()) sources = found;
       }
       if (!sources) disabled = true;
       return send(sources, signal);

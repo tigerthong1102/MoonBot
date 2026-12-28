@@ -37,6 +37,18 @@ it.each(["settings","read","retry","different owner"])("stops a private send on 
   expect(off).toHaveBeenCalledOnce();
 });
 
+it.each(["no match","disabled","unavailable"])("rechecks the owner before a plain retry with %s", async when => {
+  const send = prepare();
+  const post = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValue({});
+  if (when==="no match") memory.currentReferences.mockResolvedValueOnce([]);
+  await expect(send.post(post)).rejects.toThrow("offline");
+  if (when==="disabled") config.features.autoRecall=false;
+  memory.memoryOwner.mockResolvedValueOnce(when==="unavailable" ? undefined : "B");
+  await expect(send.post(post)).rejects.toMatchObject({name:"AbortError"});
+  expect(post).toHaveBeenCalledOnce();
+  send.close?.();
+});
+
 it.each(["deleted","replaced","disabled"])("never retries with %s sources", async when => {
   const send = prepare();
   const post = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValue({});

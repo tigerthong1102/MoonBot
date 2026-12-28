@@ -38,7 +38,10 @@ internal fun BotAvatar(
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val crop = bot.avatarCrop ?: AvatarCrop.MASCOT
+    val selected = LocalAccountIcons.current?.mascot?.takeIf {
+        bot.chiefOfStaff == true && bot.hidden != true && bot.section.isNullOrBlank()
+    }
+    val crop = if (selected != null) AvatarCrop.MASCOT else bot.avatarCrop ?: AvatarCrop.MASCOT
     val path = bot.avatarUrl
     val store = LocalCompanion.current.avatars
 
@@ -80,7 +83,7 @@ internal fun BotAvatar(
     } else {
         MausAvatar(
             color = bot.color,
-            bodyId = bot.mascotBody,
+            bodyId = selected ?: bot.mascotBody,
             size = size,
             state = state,
             animated = animated,

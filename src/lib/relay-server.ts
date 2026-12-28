@@ -91,8 +91,17 @@ async function routeRequest(input: string | Request | URL, init: RequestInit | u
     }
     const invitation = browserSession && url.pathname === "/api/web/friend-invites" &&
       ["GET", "POST"].includes(init?.method ?? (input instanceof Request ? input.method : "GET"));
-    if (url.origin === location.origin && url.pathname.startsWith("/api/") && !invitation &&
-        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
+    // A signed-in /connect page has an account before it has an AI provider.
+    // Permit only its appearance operations, not general discovery in guest mode.
+    let appearance = false;
+    if (browserSession && input === "/api/web/discovery" && init?.method === "POST" && typeof init.body === "string") {
+      try {
+        const action = JSON.parse(init.body)?.action;
+        appearance = action === "appearance.read" || action === "appearance.save";
+      } catch { /* malformed requests stay blocked */ }
+    }
+    if (url.origin === location.origin && url.pathname.startsWith("/api/") && !invitation && !appearance &&
+        !["/api/web/whats-new", "/api/web/openrouter/start", "/api/web/temporary", "/api/web/start", "/api/web/poll", "/api/web/approve", "/api/web/provider", "/api/auth/session", "/api/auth/logout", "/api/brand"].includes(url.pathname)) {
       return Response.json({ error: "Sign in to continue" }, { status: 428 });
     }
   }

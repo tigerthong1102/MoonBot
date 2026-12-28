@@ -1,3 +1,4 @@
+import { accountAppearance } from "./account-appearance.mjs";
 import { assist } from "./discovery-support.mjs";
 import { questionSuggestions, questionTopic, recordGuide, recordPulse, timely, validPulse } from "./timely.mjs";
 import regions from "../../shared/browser-regions.json" with { type: "json" };
@@ -303,6 +304,7 @@ export async function readPin(db, lang) {
 }
 
 export function accountDiscovery(env, owner, body, country) {
+  if (body?.action === "appearance.read" || body?.action === "appearance.save") return accountAppearance(env.DB, owner, body);
   if (body?.action === "assist") return assist(env, owner, body);
   function publicFeed(url, init) {
     const host = new URL(url).hostname;

@@ -43,4 +43,6 @@ artifacts from the merged commit. Signing, store and public distribution gates s
 
 ## MoonBot macOS runners for pull requests
 
-Use the standard GitHub-hosted `macos-26-intel` runner for macOS jobs on pull requests and merge groups, including every rerun and matrix entry. Keep the iOS toolchain check for `x86_64`. If Intel capacity is unavailable, report the blocked check and preserve every required test. Do not fall back to a hosted Apple Silicon runner. Local Apple Silicon testing and the Linux ARM64 installer test remain separate.
+Use standard GitHub-hosted Apple Silicon runners (`macos-26`, `arm64`) for macOS jobs on pull requests, merge groups and their reruns. Keep the architecture and Xcode checks, the full simulator plan, macOS smokes, Linux ARM64 tests and both release architectures. Do not register a personal Mac as a GitHub runner.
+
+Start native QA early on the owner's Apple Silicon MacBook in an isolated checkout with locked dependencies, synthetic data and analytics disabled. Record the exact head and base, toolchain, runtime, results and any differences. For an individually authorized merge, only the owner's existing hosted iOS exception may use complete matching MacBook iOS and macOS results. Investigate failures and require all other checks, reviews and queue approvals.

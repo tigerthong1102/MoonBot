@@ -162,6 +162,11 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        direct?(input: {
+          attempt: string; action: "email" | "password" | "confirm" | "cancel";
+          email?: string; value?: string; factor?: string;
+        }): Promise<"email" | "password" | "uncertain" | "reenter" | "factor" | "pending" | "ok" | "cancelled" |
+          "credentials" | "code" | "deviceExpired" | "signInLimited" | "invalid" | "verification">;
         friendCode?(sender: string, locale: string): Promise<string | null>;
         inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
         businessApi?(body: unknown): Promise<{status:number;data?:unknown}>;

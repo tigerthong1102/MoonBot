@@ -887,6 +887,16 @@ class CompanionClient(
             makeRequest("POST", "/api/groups/${segment(groupId)}/messages", body = jsonBody("text" to text, "threadId" to threadId)),
         )
 
+    @Serializable
+    private data class SteerReply(val steered: Boolean = false, val queued: Boolean = false)
+
+    suspend fun steerQueued(queueId: String, botId: String, threadId: String): Boolean {
+        if (!isSafeRouteId(queueId) || threadId.isBlank()) throw APIError.BadUrl
+        val reply = send<SteerReply>(makeRequest("POST", "/api/bots/${safeRouteId(botId)}/queue/$queueId/steer",
+            body = jsonBody("threadId" to threadId)))
+        return reply.steered && !reply.queued
+    }
+
     suspend fun cancelQueued(queueId: String, to: MessageDestination): Boolean {
         if (!isSafeRouteId(queueId)) throw APIError.BadUrl
         val route = when (to) {
@@ -991,11 +1001,11 @@ class CompanionClient(
             body = jsonBody("emoji" to emoji),
         )).message
 
-    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String, beforeDispatch: suspend () -> Unit = {}): DraftBlockSaveReceipt =
+    suspend fun saveDraftBlock(threadId: String, messageId: String, text: String, baseEditedAt: Double? = null, beforeDispatch: suspend () -> Unit = {}): DraftBlockSaveReceipt =
         DraftBlockSaveReceipt.decode(send(makeRequest(
             "POST", "/api/draft-block",
             body = jsonBody("threadId" to threadId, "messageId" to messageId, "text" to text),
-        ), beforeDispatch = beforeDispatch))
+        ).newBuilder().header("If-Match", "\"draft-${baseEditedAt?.toLong() ?: 0L}\"").build(), beforeDispatch = beforeDispatch))
 
     suspend fun edit(
         botId: String,
@@ -1252,13 +1262,19 @@ class CompanionClient(
         val commercial: PlanUsage, val continuation: String? = null,
     )
 
-    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?): PlanTurn {
+    private fun planRequest(route: String, generation: Long, body: JsonObject): Request {
+        require(generation >= 0)
+        return makeRequest("POST", "/api/commercial-$route", body = body).newBuilder()
+            .header("X-StartupBot-History-Generation", generation.toString()).build()
+    }
+
+    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?, historyGeneration: Long): PlanTurn {
         val step = prior?.steps ?: 0
         require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
         require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
         val task = prior?.task ?: java.util.UUID.randomUUID().toString()
-        val request = makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+        val request = planRequest("work", historyGeneration, buildJsonObject {
             put("account", account); put("period", plan.period); put("operation", "step"); put("kind", "chat")
             put("task", task); put("step", step); put("model", model); put("text", text); put("budget", 50000)
             prior?.continuation?.let { put("continuation", it) }
@@ -1270,8 +1286,8 @@ class CompanionClient(
         return result
     }
 
-    private fun archiveRequest(account: String, period: String, operation: String, item: SavedTeam?) =
-        makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+    private fun archiveRequest(account: String, period: String, operation: String, item: SavedTeam?, historyGeneration: Long) =
+        planRequest("work", historyGeneration, buildJsonObject {
             put("account", account)
             put("period", period)
             put("operation", operation)
@@ -1284,25 +1300,25 @@ class CompanionClient(
             }
         })
 
-    suspend fun savedTeams(account: String, period: String): List<SavedTeam> {
-        val r: SavedTeams = send(archiveRequest(account, period, "recent", null))
+    suspend fun savedTeams(account: String, period: String, historyGeneration: Long): List<SavedTeam> {
+        val r: SavedTeams = send(archiveRequest(account, period, "recent", null, historyGeneration))
         require(r.account == account && r.commercial.period == period)
         return requireNotNull(r.jobs).filter { it.valid }
     }
 
-    suspend fun openTeam(account: String, period: String, item: SavedTeam): PlanTeamReceipt {
-        val r: PlanTeamReceipt = send(archiveRequest(account, period, "restore", item))
+    suspend fun openTeam(account: String, period: String, item: SavedTeam, historyGeneration: Long): PlanTeamReceipt {
+        val r: PlanTeamReceipt = send(archiveRequest(account, period, "restore", item, historyGeneration))
         require(r.account == account && r.commercial?.period == period && r.task == item.task)
         return r
     }
 
-    suspend fun deleteTeam(account: String, period: String, item: SavedTeam) {
-        val r: SavedTeams = send(archiveRequest(account, period, "forget", item))
+    suspend fun deleteTeam(account: String, period: String, item: SavedTeam, historyGeneration: Long) {
+        val r: SavedTeams = send(archiveRequest(account, period, "forget", item, historyGeneration))
         require(r.account == account && r.commercial.period == period && r.task == item.task && r.stopped == true)
     }
 
-    suspend fun planTeam(input: PlanTeamRequest): PlanTeamReceipt {
-        val request = makeRequest("POST", "/api/commercial-work", body = input.toJson())
+    suspend fun planTeam(input: PlanTeamRequest, historyGeneration: Long): PlanTeamReceipt {
+        val request = planRequest("work", historyGeneration, input.toJson())
         val result: PlanTeamReceipt = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
         require(result.account == input.account && result.task == input.task && result.commercial?.period == input.period)
         require(result.cost >= 0 && result.pending >= 0 && result.steps in 0..input.maxSteps)
@@ -1317,10 +1333,10 @@ class CompanionClient(
     @Serializable
     data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
 
-    suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String): PlanReply {
+    suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String, historyGeneration: Long): PlanReply {
         require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(text.isNotBlank() && text.toByteArray().size <= 12000)
-        val result: PlanReply = send(makeRequest("POST", "/api/commercial-draft", body = jsonBody(
+        val result: PlanReply = send(planRequest("draft", historyGeneration, jsonBody(
             "account" to account, "id" to id, "period" to plan.period, "model" to model, "text" to text,
         )), twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
         require(result.account == account && result.id == id && result.commercial.period == plan.period && result.reply.isNotBlank())
@@ -1385,6 +1401,27 @@ class CompanionClient(
     ) {
         val headlines: List<UpdateItem>
             get() = (stories ?: (0..4).flatMap { listOfNotNull(news.getOrNull(it), blog.getOrNull(it)) }).take(5)
+    }
+
+    @Serializable
+    data class AccountAppearance(
+        val owner: String, val home: String, val mascot: String,
+        val homeRevision: String, val mascotRevision: String
+    )
+
+    suspend fun accountAppearance(snapshot: AccountAppearance?, field: String, value: String): AccountAppearance {
+        val body = buildJsonObject {
+            if (snapshot == null) put("action", "appearance.read")
+            else {
+                require(field == "home" || field == "mascot")
+                put("action", "appearance.save")
+                put("owner", snapshot.owner)
+                put("field", field)
+                put("value", value)
+                put("revision", if (field == "home") snapshot.homeRevision else snapshot.mascotRevision)
+            }
+        }
+        return send(makeRequest("POST", "/api/discovery", body = body))
     }
 
     suspend fun updates(language: String): Updates {
@@ -1530,11 +1567,11 @@ class CompanionClient(
     }
 
     suspend fun mobileSecurityURL(): String = send<MobileIssuer>(
-        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.START_DEVICE,
     ).accountURL()
 
     suspend fun startMobileDevice(email: String): MobileDevice = send<MobileDevice>(
-        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.START_DEVICE,
     ).also { it.browserURL() }
 
     suspend fun pollMobileDevice(device: MobileDevice, email: String, allowDrafts: Boolean): MobileLogin? {

@@ -129,7 +129,6 @@ import com.openmausbot.companion.core.target
 import com.openmausbot.companion.core.transcriptRows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -214,21 +213,19 @@ internal fun LoadedChat(
         ?.let { it in steeringInstanceIds }
         ?: false
     var steering by remember(threadId) { mutableStateOf(false) }
-    LaunchedEffect(queuedSends.size, chat.busy) {
-        if (queuedSends.isEmpty() || !chat.busy) steering = false
-    }
-    LaunchedEffect(steering) {
-        if (steering) {
-            delay(20_000)
-            steering = false
-        }
-    }
-    val steerNow: (() -> Unit)? = steerTarget?.let { target ->
-        {
-            haptics.play(HapticCue.SELECT)
-            dictation.stop()
-            steering = true
-            scope.launch { session.interrupt(target) }
+    val steerEpoch = session.clientEpoch.collectAsState().value
+    val queuedNotice = stringResource(R.string.ui_steer) + " · " + stringResource(R.string.ui_attention_queued)
+    val steerNow: ((String) -> Unit)? = steerTarget?.takeIf { engineCanSteer && chat.busy }?.let { target ->
+        { queueId ->
+            if (!steering) {
+                haptics.play(HapticCue.SELECT)
+                dictation.stop()
+                steering = true
+                scope.launch {
+                    try { session.steerQueued(queueId, target, steerEpoch, queuedNotice) }
+                    finally { steering = false }
+                }
+            }
         }
     }
     var showingTasks by remember { mutableStateOf(false) }
@@ -676,7 +673,7 @@ internal fun LoadedChat(
             ChatActionId.SETTINGS -> if (bot != null) showingProfile = true
             ChatActionId.SHARE_MARKDOWN -> share(scope, environment, threadId, ShareFormat.MARKDOWN)
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
-            ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
+            ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot, state.liveTurns[threadId]) }
         }
         Unit
     }
@@ -1061,10 +1058,12 @@ internal fun LoadedChat(
             )
         }
 
+        val canInterrupt = queuedSends.isEmpty() || state.liveTurns[threadId] != null ||
+            steerTarget?.tasks?.firstOrNull { it.threadId == threadId }?.mobileTurnId != null
         PlusSheet(
             open = showingPlus,
-            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText) {
-                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText)
+            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt) {
+                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, canInterrupt)
             },
             onDismiss = { showingPlus = false },
             onAction = {
@@ -1494,7 +1493,7 @@ private fun Composer(
     engineCanSteer: Boolean,
     queuedSends: List<QueuedSend>,
     steering: Boolean,
-    onSteer: (() -> Unit)?,
+    onSteer: ((String) -> Unit)?,
     onCancelQueued: (QueuedSend) -> Unit,
     onEditQueued: (QueuedSend) -> Unit,
     openingFileName: String?,
@@ -1562,10 +1561,11 @@ private fun Composer(
                 )
             }
         }
-        queuedSends.forEach { queued ->
+        queuedSends.forEachIndexed { index, queued ->
             QueuedSendRow(
                 send = queued,
-                onSteer = onSteer,
+                queueSize = queuedSends.size,
+                onSteer = if (index == 0 && onSteer != null) ({ onSteer(queued.queueId) }) else null,
                 steering = steering,
                 onEdit = { onEditQueued(queued) },
                 onCancel = { onCancelQueued(queued) },

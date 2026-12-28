@@ -324,9 +324,7 @@ export const SRC_OUTSIDE_RENDERER = [
   "src/locales/index.ts",
 ];
 
-/** Renderer files every test loads through vite.config.ts's setupFiles (src/testing/all-locales.ts), with English, which
- * the server's lines and many tests outside the renderer read. */
-export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts"];
+export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts", "public/animals/catalog.json"];
 
 export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 

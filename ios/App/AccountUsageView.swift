@@ -8,15 +8,13 @@ func usageAmount(_ micros: Int64, locale: Locale) -> String {
 
 struct AccountUsageView: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.scenePhase) private var phase
     let connectionID: String
 
     var body: some View {
         Group {
-            if phase == .active && session.isMobileAccount && session.connection?.id == connectionID && session.status != .unauthorized {
+            if session.isMobileAccount && session.connection?.id == connectionID && session.status != .unauthorized {
                 UsageSnapshot(connectionID: connectionID, revision: session.clientRevision)
                     .id(session.clientRevision)
-                    .id(session.credentialEntryResetGeneration)
             } else {
                 Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
             }
@@ -26,22 +24,135 @@ struct AccountUsageView: View {
     }
 }
 
+struct ScopedAccountUsage {
+    struct ConversationID: Hashable {
+        let account: String
+        let historyGeneration: Int
+        let period: String
+    }
+
+    let usage: CompanionClient.AccountUsage
+    let historyGeneration: Int
+
+    var conversationID: ConversationID? {
+        usage.commercial.map {
+            ConversationID(account: usage.account, historyGeneration: historyGeneration, period: $0.period)
+        }
+    }
+}
+
+@MainActor
+final class PlanVerification: ObservableObject {
+    @Published private(set) var snapshot: ScopedAccountUsage?
+    @Published private(set) var permit: UUID?
+    private var pendingPoll: UUID?
+
+    func beginPoll() -> UUID {
+        let token = UUID()
+        pendingPoll = token
+        return token
+    }
+
+    @discardableResult
+    func finishPoll(_ token: UUID, with result: Result<ScopedAccountUsage, Error>) -> Bool {
+        guard pendingPoll == token else { return false }
+        switch result {
+        case .success(let value):
+            accept(value)
+            return true
+        case .failure(let error):
+            invalidate(clear: (error as? APIError)?.isUnauthorized == true)
+            return false
+        }
+    }
+
+    func accept(_ value: ScopedAccountUsage) {
+        pendingPoll = nil
+        if permit == nil || snapshot?.conversationID != value.conversationID { permit = UUID() }
+        snapshot = value
+    }
+
+    func invalidate(clear: Bool = false) {
+        pendingPoll = nil
+        permit = nil
+        if clear { snapshot = nil }
+    }
+
+    func permits(_ approval: UUID?) -> Bool { approval != nil && approval == permit }
+
+    func stopPermit(for conversation: ScopedAccountUsage.ConversationID?) -> UUID? {
+        guard let conversation, conversation == snapshot?.conversationID else { return nil }
+        return permit
+    }
+
+    func rejectUnauthorized(_ error: Error, approval: UUID?) {
+        if permits(approval), (error as? APIError)?.isUnauthorized == true { invalidate(clear: true) }
+    }
+
+    func check(_ approval: UUID?, read: () async throws -> CompanionClient.MobileHistoryScope) async throws -> Int {
+        guard permits(approval), let id = snapshot?.conversationID else { throw CancellationError() }
+        let scope: CompanionClient.MobileHistoryScope
+        do {
+            scope = try await read()
+        } catch {
+            if permits(approval) { invalidate(clear: (error as? APIError)?.isUnauthorized == true) }
+            throw error
+        }
+        try Task.checkCancellation()
+        guard permits(approval) else { throw CancellationError() }
+        guard scope.account == id.account, scope.historyGeneration == id.historyGeneration else {
+            invalidate(clear: true)
+            throw CancellationError()
+        }
+        return id.historyGeneration
+    }
+}
+
+extension Session {
+    func verifiedPlanRequest<T>(connectionID: String, revision: UUID, verification: PlanVerification, permit: UUID?,
+                                beforeDispatch: @escaping @MainActor () throws -> Void = {},
+                                operation: (CompanionClient, Int, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
+        do {
+            return try await mobileAccountRequest(connectionID: connectionID) { client in
+                guard revision == clientRevision else { throw CancellationError() }
+                let generation = try await verification.check(permit, read: client.mobileHistoryScope)
+                return try await operation(client, generation) {
+                    try await MainActor.run {
+                        try Task.checkCancellation()
+                        guard revision == self.clientRevision, self.connection?.id == connectionID,
+                              self.isMobileAccount, self.status != .unauthorized, verification.permits(permit),
+                              UIApplication.shared.applicationState == .active else { throw CancellationError() }
+                        try beforeDispatch()
+                    }
+                }
+            }
+        } catch {
+            verification.rejectUnauthorized(error, approval: permit)
+            throw error
+        }
+    }
+}
+
 private struct UsageSnapshot: View {
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var verification = PlanVerification()
+    private var verified: Bool { verification.permit != nil }
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
     let connectionID: String
     let revision: UUID
-    @State private var usage: CompanionClient.AccountUsage?
     @State private var loading = true
     @State private var refresh = UUID()
     @State private var loaded: UUID?
 
     var body: some View {
         List {
-            if let usage {
+            if let snapshot = verification.snapshot {
+                let usage = snapshot.usage
                 if let plan = usage.commercial {
-                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
-                        .id([usage.account, plan.period])
+                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan,
+                              loaded: loaded, verification: verification, permit: verification.permit)
+                        .id(snapshot.conversationID)
                 }
                 if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
                     Section {
@@ -91,15 +202,45 @@ private struct UsageSnapshot: View {
             } label: { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
                 .disabled(loading)
         }
+        .privacySensitive()
+        .disabled(!verified || phase != .active)
+        .accessibilityHidden(!verified || phase != .active)
+        .opacity(verified && phase == .active ? 1 : 0)
+        .overlay {
+            if phase == .active && !verified {
+                if loading {
+                    ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
+                } else {
+                    VStack {
+                        Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
+                        Button { loading = true; refresh = UUID() } label: {
+                            Text("Refresh balance and usage", tableName: "StartupBotMobile")
+                        }
+                    }
+                }
+            }
+        }
+        .onDisappear { verification.invalidate() }
+        .onChange(of: phase) { _, _ in
+            verification.invalidate()
+            loading = true
+            refresh = UUID()
+        }
         .task(id: refresh) {
+            guard phase == .active else { return }
             let ticket = refresh
             while !Task.isCancelled {
-                let result = try? await session.accountUsage(connectionID: connectionID, revision: revision)
-                guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
-                usage = result
-                if result != nil { loaded = ticket }
+                let poll = verification.beginPoll()
+                do {
+                    let result = try await session.accountUsage(connectionID: connectionID, revision: revision)
+                    guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
+                    if verification.finishPoll(poll, with: .success(result)) { loaded = ticket }
+                } catch {
+                    guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
+                    verification.finishPoll(poll, with: .failure(error))
+                }
                 loading = false
-                try? await Task.sleep(for: .seconds((result?.commercial?.pending ?? 0) > 0 ? 10 : 60))
+                try? await Task.sleep(for: .seconds((verification.snapshot?.usage.commercial?.pending ?? 0) > 0 ? 10 : 60))
             }
         }
     }
@@ -113,6 +254,8 @@ private struct PlanDraft: View {
     let account: String
     let plan: CompanionClient.PlanUsage
     let loaded: UUID?
+    let verification: PlanVerification
+    let permit: UUID?
     @State private var selected = ""
     @State private var message = ""
     @State private var reply = ""
@@ -180,7 +323,8 @@ private struct PlanDraft: View {
             }
             if team != nil || (prior == nil && current.active) {
                 PlanTeamView(connectionID: connectionID, revision: revision, account: account, plan: current,
-                             model: model, brief: message, blocked: sending || failed, review: $team, latest: $latest, archiveBusy: $archiveBusy)
+                             model: model, brief: message, blocked: sending || failed || permit == nil,
+                             verification: verification, permit: permit, review: $team, latest: $latest, archiveBusy: $archiveBusy)
                     .id(current.period)
             }
             if sending { ProgressView() }
@@ -203,8 +347,11 @@ private struct PlanDraft: View {
             do {
                 try Task.checkCancellation()
                 if chatting {
-                    let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        try await client.planChat(account: account, plan: current, model: model, text: message, prior: prior)
+                    let result = try await session.verifiedPlanRequest(
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                    ) { client, generation, authorize in
+                        return try await client.planChat(account: account, plan: current, model: model, text: message,
+                                                         prior: prior, historyGeneration: generation, beforeDispatch: authorize)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     latest = result.commercial
@@ -213,8 +360,11 @@ private struct PlanDraft: View {
                     message = ""
                     return
                 }
-                let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.planReply(account: account, plan: current, model: model, text: message, id: id)
+                let result = try await session.verifiedPlanRequest(
+                    connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                ) { client, generation, authorize in
+                    return try await client.planReply(account: account, plan: current, model: model, text: message,
+                                                      id: id, historyGeneration: generation, beforeDispatch: authorize)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 latest = result.commercial

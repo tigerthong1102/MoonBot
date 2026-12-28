@@ -110,7 +110,7 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="new-group-title" tabIndex={-1}
         className="max-h-[90dvh] w-full max-w-[400px] overflow-auto rounded-2xl border border-hairline bg-card p-4 shadow-2xl">
         <h2 id="new-group-title" className="mb-3 text-[17px] font-semibold text-ink">{t(signIn ? "personalInbox.signInTitle" : "sidebar.newChannel.title")}</h2>
-        {signIn && account ? <EmailCodeForm sendCode={account.sendCode} verifyCode={account.verify} complete={() => {
+        {signIn && account ? <EmailCodeForm direct={account.direct} sendCode={account.sendCode} verifyCode={account.verify} complete={() => {
           setSignIn(false);
           void create(retryInvite.current);
         }} /> : <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void create(); }}>

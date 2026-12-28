@@ -123,6 +123,8 @@ class ChatActionsTest {
 
     @Test
     fun `a running bot can be interrupted, and cannot be given a second task`() {
+        val unpinned = ChatActions.sheet(Chat.BotChat(bot(busy = true)), false, true, canInterrupt = false)
+        assertFalse(unpinned.any { it.id == ChatActionId.INTERRUPT })
         val actions = sheet(Chat.BotChat(bot(busy = true)))
         val interrupt = actions.last()
         assertEquals(ChatActionId.INTERRUPT, interrupt.id)

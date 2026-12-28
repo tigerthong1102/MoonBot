@@ -160,6 +160,7 @@ final class Session: ObservableObject {
     private func restoreAccountSharing() {
         if savedSharing?.allowed == true { aiPermission = clientRevision }
     }
+    @Published var iconSync = AccountIconSync()
     var questionSelections = QuestionSelections()
     private var client: CompanionClient? {
         didSet {
@@ -174,6 +175,7 @@ final class Session: ObservableObject {
             mobileSendIDs = .init()
             nativeReviewAttempts.removeAll()
             routineRunStreamEpoch = nil
+            iconSync = AccountIconSync()
             clientRevision = UUID()
             questionSelections = QuestionSelections()
             aiPermission = nil
@@ -193,6 +195,26 @@ final class Session: ObservableObject {
             Keychain.remove(id)
         }
         status = .unauthorized
+    }
+
+    func requestIcons(_ revision: UUID, updating snapshot: CompanionClient.AccountAppearance? = nil,
+                      home: Bool = false, value: String = "") async throws -> CompanionClient.AccountAppearance {
+        let client = try reviewClient(revision)
+        guard status == .live else { throw CancellationError() }
+        do {
+            let result: CompanionClient.AccountAppearance
+            if let snapshot {
+                result = try await client.saveAppearance(snapshot, home: home, value: value)
+                guard result.owner == snapshot.owner else { throw CancellationError() }
+            } else {
+                result = try await client.readAppearance()
+            }
+            guard status == .live, revision == clientRevision else { throw CancellationError() }
+            return result
+        } catch let error as APIError where error.isUnauthorized {
+            rejectCurrentSession(revision)
+            throw error
+        }
     }
 
     func verifiedDraftScope(thread: String, revision: UUID) async throws -> CompanionClient.DraftScope {
@@ -448,6 +470,7 @@ final class Session: ObservableObject {
     }
 
     init() {
+        ChatExportFiles.purgeExpired()
         Self.removeStaleFilePreviews()
         _ = NotificationCoordinator.shared
         NotificationCoordinator.shared.responseHandler = { [weak self] target in
@@ -455,6 +478,9 @@ final class Session: ObservableObject {
         }
 #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+#if MOBILE_CHAT_FIXTURE
+        if arguments.contains("--startupbot-test-fresh-welcome") || arguments.contains("--startupbot-test-unpaired") { return }
+#endif
         let previewResource = arguments.contains("-structured-question-preview") ? "QuestionPreview"
             : arguments.contains("-computer-help-preview") ? "ComputerPreview"
             : arguments.contains("-threads-preview") ? "ThreadPreview" : "StorePreview"
@@ -538,6 +564,15 @@ final class Session: ObservableObject {
                 initialFleet.groups = []
             }
             state.hydrate(initialFleet)
+#if targetEnvironment(simulator)
+            if !standalone, arguments.contains("-queue-preview"), let bot = initialFleet.bots.first {
+                steeringInstanceIds = [bot.modelSelection.instanceId]
+                state.pendingQueued[bot.threadId] = [
+                    QueuedSend(queueId: "a", text: "First queued message"),
+                    QueuedSend(queueId: "b", text: "Second queued message")
+                ]
+            }
+#endif
             status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
             workspaceAccessSuspended = status != .live
             return
@@ -1006,17 +1041,25 @@ final class Session: ObservableObject {
         return result
     }
 
-    func accountUsage(connectionID: String, revision: UUID) async throws -> CompanionClient.AccountUsage {
+    func accountUsage(connectionID: String, revision: UUID) async throws -> ScopedAccountUsage {
         guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
             throw CancellationError()
         }
-        let account = try await client.mobileHistoryScope().account
+        let scope = try await client.mobileHistoryScope()
         try Task.checkCancellation()
         guard revision == clientRevision else { throw CancellationError() }
-        let result = try await client.accountUsage(account)
+        let result = try await client.accountUsage(scope.account)
         try Task.checkCancellation()
-        guard revision == clientRevision else { throw CancellationError() }
-        return result
+        guard revision == clientRevision, scope.historyGeneration >= 0 else { throw CancellationError() }
+        if result.commercial != nil {
+            let current = try await client.mobileHistoryScope()
+            try Task.checkCancellation()
+            guard revision == clientRevision, connection?.id == connectionID,
+                  current.account == scope.account, current.historyGeneration == scope.historyGeneration else {
+                throw CancellationError()
+            }
+        }
+        return ScopedAccountUsage(usage: result, historyGeneration: scope.historyGeneration)
     }
 
     func workspaceReview(connectionID: String, change: WorkspaceReview? = nil) async throws -> WorkspaceReview {
@@ -1410,7 +1453,7 @@ final class Session: ObservableObject {
                 continue
             }
             if recovery && status == .live && state.streaming.isEmpty &&
-                state.bots == fleet.bots && state.rooms == fleet.groups { return }
+                state.bots == fleet.bots && state.rooms == fleet.groups && state.planOnly == fleet.planOnly { return }
             guard state.hydrate(fleet, waitingThreads: waiting,
                                 ifCursorMatches: expectedCursor, retainingAccountHistory: isMobileAccount,
                                 preservingLiveDraftEdits: live) else { continue }
@@ -2305,11 +2348,28 @@ final class Session: ObservableObject {
         }
     }
 
-    func interrupt(bot: Bot) async {
-        let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId
+    private var lastInterrupt: (thread: String, revision: UUID, turn: String?, instant: ContinuousClock.Instant)?
+
+    func interrupt(bot: Bot, observedTurn: String? = nil) async {
+        let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId ?? observedTurn
+        guard turn != nil || (state.liveTurns[bot.threadId] == nil && state.pendingQueued[bot.threadId]?.isEmpty != false) else { return }
+        if let lastInterrupt, lastInterrupt.thread == bot.threadId, lastInterrupt.revision == clientRevision,
+           lastInterrupt.turn == turn, lastInterrupt.instant.duration(to: .now) < .seconds(1) { return }
+        lastInterrupt = (bot.threadId, clientRevision, turn, .now)
         let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? AppLanguage.system.rawValue
         let language = AppLanguage.resolved(preference).displayLocale().identifier
         await perform { try await $0.interrupt(botId: bot.id, threadId: bot.threadId, turnId: turn, language: language.replacingOccurrences(of: "_", with: "-")) }
+    }
+
+    func steerQueued(_ send: QueuedSend, bot: Bot, revision: UUID) async {
+        guard !isMobileAccount, revision == clientRevision,
+              state.pendingQueued[bot.threadId]?.contains(where: { $0.queueId == send.queueId }) == true else { return }
+        await perform { client in
+            let steered = try await client.steerQueued(send.queueId, botId: bot.id, threadId: bot.threadId)
+            if !steered, revision == self.clientRevision {
+                self.actionError = AppLanguage.message("Steer") + " · " + AppLanguage.message("Queued")
+            }
+        }
     }
 
     func cancelQueued(_ send: QueuedSend, in chat: Chat) async {
@@ -3171,14 +3231,14 @@ final class Session: ObservableObject {
         DraftBlockEditorIdentity(connectionID: connection?.id, generation: runtimeGeneration)
     }
 
-    func saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope) async throws -> DraftBlockSaveReceipt {
+    func saveDraftBlock(threadId: String, messageId: String, botId: String, text: String, scope: DraftBlockRequestScope, baseEditedAt: Double? = nil) async throws -> DraftBlockSaveReceipt {
         guard !Task.isCancelled, let id = scope.connectionID, let stream = scope.streamEpoch,
               isCurrentPairedReadScope(connectionID: id, revision: scope.revision, streamEpoch: stream),
               permitsDraftEdit(threadId: threadId, messageId: messageId, botId: botId),
               let client, DraftBlockCardData.accepts(text) else { throw CancellationError() }
         let generation = runtimeGeneration
         do {
-            let receipt = try await client.saveDraftBlock(threadId: threadId, messageId: messageId, text: text) { [weak self] in
+            let receipt = try await client.saveDraftBlock(threadId: threadId, messageId: messageId, text: text, baseEditedAt: baseEditedAt) { [weak self] in
                 guard let self else { throw CancellationError() }
                 try await self.requirePairedInventoryScope(connectionID: id, revision: scope.revision, streamEpoch: stream,
                     client: client, generation: generation, allows: { [weak self] _ in
@@ -3232,11 +3292,7 @@ final class Session: ObservableObject {
             guard !Task.isCancelled, allowed() else { return nil }
             let name = URL(fileURLWithPath: exported.filename).lastPathComponent
             guard !["", ".", "..", "/"].contains(name) else { throw URLError(.badURL) }
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            let url = folder.appendingPathComponent(name)
-            try exported.data.write(to: url, options: [.atomic, .completeFileProtection])
-            return url
+            return try ChatExportFiles.write(exported.data, name: name)
         } catch is CancellationError {
             return nil
         } catch let error as APIError where error.isUnauthorized && !standalone {

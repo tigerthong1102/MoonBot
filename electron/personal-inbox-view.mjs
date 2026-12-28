@@ -1,6 +1,7 @@
 import {stationMemory} from "./business-api/station-memory.mjs";
 import {businessCounter} from "./business-api/counter.mjs";
 import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
+import { humanCheck } from "./account-human-check.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
 import { registerPrivateTwin } from "./inbox-private-twin.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
@@ -699,6 +700,15 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       return "ok";
     }
     if (shared) {
+      if (shared.direct) handle("personal-account:direct", async (event, input) => {
+        const win = window();
+        const result = await shared.direct(input, {
+          language: locale(),
+          check: signal => humanCheck(win, signal, translate("native.accountChat.sign")),
+        });
+        if (result === "ok" && !event.sender.isDestroyed()) event.sender.send("personal-account:changed");
+        return result;
+      });
       handle("personal-account:browser", (_event, code) => shell.openExternal(shared.browserURL(code)));
       handle("personal-account:device", async (event, email, code) => {
         const result = await shared.device(email, code);
@@ -735,5 +745,5 @@ export function createPersonalInbox({ window, locale, isLocal, showLocal, previo
       void page.executeJavaScript('window.dispatchEvent(new CustomEvent("inbox-language", { detail: ' + tag + ' }))').catch(() => {});
     }
   }
-  return { sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
+  return { directAccountEnabled: !!shared?.direct, sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
 }

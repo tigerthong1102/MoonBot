@@ -294,11 +294,13 @@ data class DraftBlockEditState(
     val text: String = saved,
     val editedAt: Double? = null,
     val awaitingConfirmation: Boolean = false,
+    val hasConflict: Boolean = false,
 ) {
     fun observe(current: String, revision: Double? = null): DraftBlockEditState {
         if (editedAt != null && (revision ?: Double.NEGATIVE_INFINITY) < editedAt) return this
+        val conflict = text != saved && text != current && (hasConflict || revision != editedAt || current != saved)
         return copy(saved = current, text = if (text == saved) current else text, editedAt = revision,
-            awaitingConfirmation = awaitingConfirmation && text != current)
+            hasConflict = conflict, awaitingConfirmation = awaitingConfirmation && text != current)
     }
     fun beginSave(): DraftBlockEditState = copy(awaitingConfirmation = false)
     fun confirmLegacy(submitted: String): DraftBlockEditState =
@@ -308,9 +310,10 @@ data class DraftBlockEditState(
         if (!receipt.validReceipt) return this
         val next = if (receipt.editedAt != null && editedAt == receipt.editedAt && saved != receipt.text) this
             else observe(receipt.text, receipt.editedAt)
-        return next.copy(text = if (text == submitted) next.saved else next.text, awaitingConfirmation = false)
+        return next.copy(text = if (text == submitted) next.saved else next.text, awaitingConfirmation = false,
+            hasConflict = text != submitted && next.hasConflict)
     }
-    fun cancel(): DraftBlockEditState = copy(text = saved, awaitingConfirmation = false)
+    fun cancel(): DraftBlockEditState = copy(text = saved, awaitingConfirmation = false, hasConflict = false)
 }
 
 @Serializable
@@ -662,6 +665,7 @@ data class Fleet(
      * reads as absent, never as an empty queue.
      */
     val botQueuedMessages: Map<String, List<QueuedSend>>? = null,
+    val planOnly: Boolean = false,
 )
 
 object FleetSerializer : KSerializer<Fleet> {
@@ -683,6 +687,7 @@ object FleetSerializer : KSerializer<Fleet> {
         return Fleet(
             bots = lossyArray("bots") { input.json.decodeFromJsonElement(Bot.serializer(), it) },
             groups = lossyArray("groups") { input.json.decodeFromJsonElement(Room.serializer(), it) },
+            planOnly = objectValue["planOnly"] == JsonPrimitive(true),
             botQueuedMessages = runCatching {
                 objectValue["botQueuedMessages"]?.jsonObject?.mapValues { (_, entries) ->
                     entries.jsonArray.mapNotNull { element ->
@@ -699,6 +704,7 @@ object FleetSerializer : KSerializer<Fleet> {
         output.encodeJsonElement(buildJsonObject {
             put("bots", JsonArray(value.bots.map { output.json.encodeToJsonElement(Bot.serializer(), it) }))
             put("groups", JsonArray(value.groups.map { output.json.encodeToJsonElement(Room.serializer(), it) }))
+            if (value.planOnly) put("planOnly", JsonPrimitive(true))
             value.botQueuedMessages?.let { queues ->
                 put("botQueuedMessages", buildJsonObject {
                     queues.forEach { (threadId, sends) ->

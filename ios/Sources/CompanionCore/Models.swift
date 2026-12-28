@@ -271,12 +271,16 @@ public struct DraftBlockEditState: Equatable, Sendable {
     public private(set) var saved: String
     public private(set) var editedAt: Double?
     public var text: String {
-        didSet { if !oldValue.utf8.elementsEqual(text.utf8) { awaitingConfirmation = false } }
+        didSet {
+            if !oldValue.utf8.elementsEqual(text.utf8) { awaitingConfirmation = false }
+            if !isDirty { hasConflict = false }
+        }
     }
+    public private(set) var hasConflict = false
     public private(set) var awaitingConfirmation = false
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.editedAt == rhs.editedAt && lhs.awaitingConfirmation == rhs.awaitingConfirmation &&
+        lhs.editedAt == rhs.editedAt && lhs.hasConflict == rhs.hasConflict && lhs.awaitingConfirmation == rhs.awaitingConfirmation &&
             lhs.saved.utf8.elementsEqual(rhs.saved.utf8) && lhs.text.utf8.elementsEqual(rhs.text.utf8)
     }
 
@@ -289,8 +293,14 @@ public struct DraftBlockEditState: Equatable, Sendable {
 
     public mutating func observe(_ current: String, editedAt revision: Double? = nil) {
         if let editedAt, (revision ?? -.infinity) < editedAt { return }
+        let changed = revision != editedAt || !saved.utf8.elementsEqual(current.utf8)
         if !isDirty { text = current }
-        if text.utf8.elementsEqual(current.utf8) { awaitingConfirmation = false }
+        if text.utf8.elementsEqual(current.utf8) {
+            awaitingConfirmation = false
+            hasConflict = false
+        } else if changed {
+            hasConflict = true
+        }
         saved = current
         editedAt = revision
     }
@@ -687,7 +697,9 @@ public struct Fleet: Decodable, Sendable {
     public var groups: [Room]
     public var botQueuedMessages: [String: [QueuedSend]]?
 
-    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages }
+    public private(set) var planOnly = false
+
+    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages, planOnly }
 
     public init(bots: [Bot], groups: [Room], botQueuedMessages: [String: [QueuedSend]]? = nil) {
         self.bots = bots
@@ -699,6 +711,7 @@ public struct Fleet: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         bots = try container.decodeIfPresent([Lossy<Bot>].self, forKey: .bots)?.compactMap(\.value) ?? []
         groups = try container.decodeIfPresent([Lossy<Room>].self, forKey: .groups)?.compactMap(\.value) ?? []
+        planOnly = (try? container.decode(Bool.self, forKey: .planOnly)) == true
         botQueuedMessages = try? container.decodeIfPresent([String: [QueuedSend]].self, forKey: .botQueuedMessages)
     }
 }

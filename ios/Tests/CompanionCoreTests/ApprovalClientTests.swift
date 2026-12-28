@@ -467,6 +467,42 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
+    func testPlanRequestsHonorRevocationAfterCheckingServerIdentity() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let data = Data("""
+        {"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}
+        """.utf8)
+        let plan = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: data)
+        let team = PlanTeamReview(account: "alice", plan: plan, model: "small", brief: "Question")
+        let revoked: @Sendable () async throws -> Void = { throw CancellationError() }
+        do {
+            _ = try await mobile.planChat(account: "alice", plan: plan, model: "small", text: "Hello", prior: nil,
+                                          historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked chat reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await mobile.planReply(account: "alice", plan: plan, model: "small", text: "Hello", id: "r",
+                                           historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked draft reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await mobile.teamReview(team, operation: .step, account: "alice", plan: plan,
+                                            historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked step reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await mobile.savedTeams(account: "alice", period: "p", historyGeneration: 7, beforeDispatch: revoked)
+            XCTFail("Revoked archive request reached the server")
+        } catch is CancellationError {}
+        XCTAssertEqual(ApprovalRequestStub.paths, Array(repeating: "/.well-known/openmausbot/environment", count: 4))
+    }
+
     func testPaidTeamAdvancesOnlyByExplicitRequestAndStopsAtSummary() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
         let current = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(plan.utf8))
@@ -481,7 +517,8 @@ final class ApprovalClientTests: XCTestCase {
             {"task":"\(task)","steps":\(index + 1),"done":\(last),"account":"alice","reply":"Result \(index)",
              "role":"\(role)","commercial":\(plan),"cost":\(index + 1),"pending":0\(seal)}
             """.utf8)
-            review = try await client.teamReview(review, operation: .step, account: "alice", plan: current)
+            review = try await client.teamReview(review, operation: .step, account: "alice", plan: current, historyGeneration: 7)
+            XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
             let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
             let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
             XCTAssertEqual(body["account"] as? String, "alice")
@@ -511,7 +548,7 @@ final class ApprovalClientTests: XCTestCase {
         var review = PlanTeamReview(account: "alice", plan: current, model: "small", brief: "Private")
         ApprovalRequestStub.status = 503
         do {
-            _ = try await client.teamReview(review, operation: .step, account: "alice", plan: current)
+            _ = try await client.teamReview(review, operation: .step, account: "alice", plan: current, historyGeneration: 7)
             XCTFail("Missing result")
         } catch { review.markUnconfirmed() }
         ApprovalRequestStub.status = 200
@@ -520,7 +557,7 @@ final class ApprovalClientTests: XCTestCase {
             {"task":"\(review.task)","steps":1,"stopped":\(operation == .stop),"account":"alice",
              "commercial":\(plan),"cost":5,"pending":0}
             """.utf8)
-            review = try await client.teamReview(review, operation: operation, account: "alice", plan: current)
+            review = try await client.teamReview(review, operation: operation, account: "alice", plan: current, historyGeneration: 7)
             let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
             let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
             XCTAssertEqual(Set(body.keys), Set(["operation", "account", "period", "task", "kind", "budget"]))
@@ -539,7 +576,8 @@ final class ApprovalClientTests: XCTestCase {
         let prior = try JSONDecoder().decode(CompanionClient.PlanTurn.self, from: Data(json.utf8))
         let response = json.replacingOccurrences(of: #""steps":1"#, with: #""steps":2"#)
         ApprovalRequestStub.responseBody = Data(response.utf8)
-        let turn = try await client.planChat(account: "alice", plan: prior.commercial, model: "small", text: "More", prior: prior)
+        let turn = try await client.planChat(account: "alice", plan: prior.commercial, model: "small", text: "More", prior: prior, historyGeneration: 7)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
         XCTAssertEqual(turn.steps, 2)
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/commercial-work")
         let body = try JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any]
@@ -547,7 +585,7 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(body?["continuation"] as? String, "sealed")
         ApprovalRequestStub.responseBody = Data(response.replacingOccurrences(of:"example",with:"another").utf8)
         do {
-            _ = try await client.planChat(account: "alice", plan: prior.commercial, model: "small", text: "More", prior: prior)
+            _ = try await client.planChat(account: "alice", plan: prior.commercial, model: "small", text: "More", prior: prior, historyGeneration: 7)
             XCTFail("Wrong task")
         } catch is URLError {}
     }
@@ -595,13 +633,14 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertFalse(PlanWindow.valid([PlanWindow(hours: 5, limit: 50, remaining: 51, nextAt: nil)], available: 0))
         let reply = #"{"id":"r","account":"alice","reply":"OK","commercial":"# + plan + "}"
         ApprovalRequestStub.responseBody = Data(reply.utf8)
-        let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
+        let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r", historyGeneration: 7)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-History-Generation"), "7")
         XCTAssertEqual(result.reply, "OK")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/commercial-draft")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.timeoutInterval, 300)
         ApprovalRequestStub.responseBody = Data(reply.replacingOccurrences(of: "alice", with: "bob").utf8)
         do {
-            _ = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
+            _ = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r", historyGeneration: 7)
             XCTFail("Mismatched owner")
         } catch is URLError {}
     }
@@ -615,7 +654,7 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertFalse(plan.active)
         XCTAssertTrue(plan.models.isEmpty)
         do {
-            _ = try await client.planReply(account: "alice", plan: plan, model: "small", text: "Hello", id: "r")
+            _ = try await client.planReply(account: "alice", plan: plan, model: "small", text: "Hello", id: "r", historyGeneration: 7)
             XCTFail("Sent a paid request on an inactive plan")
         } catch let error as URLError {
             XCTAssertEqual(error.code, .badURL)
@@ -729,6 +768,19 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(card.transferSource, "שלום • Việt")
         XCTAssertEqual(card.sourceMessageId, "a")
         XCTAssertEqual(card.subtitle, "")
+    }
+
+    func testSteerAddressesQueueItemAndNeverPostsAnInterrupt() async throws {
+        for (body, expected) in [(#"{"ok":true,"queued":true,"blockedBy":"images"}"#, false),
+                                 (#"{"ok":true,"queued":true}"#, false),
+                                 (#"{"ok":true,"steered":true,"threadId":"thread-a"}"#, true)] {
+            ApprovalRequestStub.responseBody = Data(body.utf8)
+            let steered = try await client.steerQueued("queued-2", botId: "bot-1", threadId: "thread-a")
+            XCTAssertEqual(steered, expected)
+        }
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot-1/queue/queued-2/steer")
+        let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: data), ["threadId":"thread-a"])
     }
 
     func testMobileInterruptIncludesTheObservedTurn() async throws {

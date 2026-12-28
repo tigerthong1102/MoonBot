@@ -354,11 +354,18 @@ extension PhoneTwinChat {
         return clauses
     }
 
+    private static let rateHeading = try? NSRegularExpression(pattern:#"^\s*((?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:\s*"#)
     private static let currencyLine = try? NSRegularExpression(pattern:#"^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$"#)
     private static func sourceClauses(_ text:String) -> [String] {
         var parts = [String](), defaults = [Int:String]()
-        var heading:String?
-        for part in offerClauses(text) {
+        var rates = [Int:String]()
+        var heading:String?, rate:String?
+        for clause in offerClauses(text) {
+            var part = clause
+            if let title = field(rateHeading,clause), let colon = clause.firstIndex(of:":") {
+                rate = title
+                part = String(clause[clause.index(after:colon)...])
+            }
             let clean = part.trimmingCharacters(in:.whitespacesAndNewlines)
             if clean.isEmpty { continue }
             let code = field(currencyLine,part).flatMap { Locale.commonISOCurrencyCodes.contains($0.uppercased()) ? $0 : nil }
@@ -373,6 +380,7 @@ extension PhoneTwinChat {
                 continue
             }
             if let heading { defaults[parts.count] = heading }
+            if let rate { rates[parts.count] = rate }
             parts.append(part)
         }
         for (i,code) in defaults {
@@ -380,6 +388,9 @@ extension PhoneTwinChat {
             if priceEvidence(part), !hasCurrencyAmount(part), part.range(of:#"\b(?:in|bằng)\s+[a-z]{3}\b"#,options:.regularExpression) == nil {
                 parts[i] += " " + code
             }
+        }
+        for (i,title) in rates where priceEvidence(parts[i]) && period(parts[i]) == nil {
+            parts[i] += "; " + title
         }
         for i in parts.indices {
             let detail = parts[i]
@@ -405,7 +416,7 @@ extension PhoneTwinChat {
         return Array(parts.dropFirst(first))
     }
 
-    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:(?:only|exclusively)\b|costs?|price|at|is|giá|[0-9\p{Sc}])|\s*(?:[?!.;,]|$))"#)
+    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
               let range = Range(hit.range(at:1),in:text) else { return nil }
@@ -437,7 +448,6 @@ extension PhoneTwinChat {
         let priced = priceEvidence(text)
         let asksPrice = query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil
         let needsAmount = byIdentity && unit == nil && currency.isEmpty && asksPrice && priced
-        let common = unit != nil && text.lowercased().range(of:#"^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:"#,options:.regularExpression) != nil && period(text)?.unit == unit
         let offers = text.lowercased().replacingOccurrences(of:#"^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)"#,with:"$1$3;$2$3",options:.regularExpression)
         var pending = plans, counts = Set<String>()
         var provisional = false
@@ -482,7 +492,7 @@ extension PhoneTwinChat {
             let client = clients[plan] ?? introductory
             if let client, let activeClient, client != activeClient { continue }
             if !qualifiesPrice && !codes.isEmpty && codes.isDisjoint(with:lookupTerms(clause)) { continue }
-            if let billing, !common, !qualifiesPrice, period(clause,desired:billing,priced:priced || asksPrice)?.unit != billing { continue }
+            if let billing, !qualifiesPrice, period(clause,desired:billing,priced:priced || asksPrice)?.unit != billing { continue }
             if (!years.isEmpty && activeYears.isEmpty) || (client != nil && activeClient == nil) ||
                 (requested[plan] != nil && counts.isEmpty && limit == nil) { provisional = true }
             else { pending.remove(plan) }

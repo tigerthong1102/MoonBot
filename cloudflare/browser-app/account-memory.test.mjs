@@ -185,6 +185,24 @@ test("scopes currency lines, coordinated years and customer-only quotes to the a
   }
 });
 
+test("uses each price heading for mixed periods and distinguishes full customer names",()=>{
+  const compare=(text,plans)=>offerSupports(text,undefined,plans,new Map(),[],"Compare Plan A monthly vs Plan B yearly");
+  assert.ok(compare("Monthly prices:\nPlan A $10",["plan a"]));
+  assert.ok(compare("Annual fees: Plan B $100",["plan b"]));
+  assert.ok(!compare("Monthly prices:\nPlan B $10",["plan b"]));
+  assert.ok(!compare("Annual fees: Plan A $100",["plan a"]));
+  assert.ok(compare("Monthly prices:\nPlan A $10\nAnnual prices:\nPlan B $100",["plan a","plan b"]));
+  assert.ok(!compare("Monthly prices:\nPlan A $10 annually",["plan a"]));
+  for (const client of ["Acme Inc","Mộc Lan","North East Trading LLC","D'Angelo Ltd","Acme-Co"]) {
+    for (const quote of ["Plan A for "+client+" $10 monthly","Plan A $10 monthly; for "+client+" only"]) {
+      const applies=name=>offerSupports(quote,"month",["plan a"],new Map(),[],"Plan A monthly for "+name+"?");
+      assert.ok(applies(client),quote);
+      assert.ok(!applies("Beta"),quote);
+      assert.ok(!applies("Acme Ltd"),quote);
+    }
+  }
+});
+
 test("plan comparisons keep each currency, billing period and year with the requested plan",()=>{
   const compare=(query,text,plans=["plan a","plan b"])=>offerSupports(text,memoryRate(query)?.unit,plans,new Map(),requestedCurrencies(query),query);
   const q="Compare Plan A monthly in USD vs Plan B monthly in EUR";

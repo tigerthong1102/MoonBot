@@ -150,12 +150,17 @@ function offerClauses(text:string) {
   });
 }
 
+const rateHeading=/^\s*((?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:\s*/u;
 const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?|pricing)\s+(?:(?:are|is|shown|quoted|listed)\s+)*|(?:billed|charged|invoiced|payable|quoted)\s+)?in\s+|currency\s*[:=]\s*|(?:giá|thanh toán)\s+bằng\s+)([a-z]{3})\s*[:.]?\s*$/u;
 function sourceClauses(text:string) {
   let parts:string[]=[];
   const defaults=new Map<number,string>();
-  let heading:string|undefined;
-  for (const part of offerClauses(text)) {
+  const rates=new Map<number,string>();
+  let heading:string|undefined, rate:string|undefined;
+  for (const clause of offerClauses(text)) {
+    const title=rateHeading.exec(clause);
+    if (title) rate=title[1];
+    const part=title ? clause.slice(title[0].length) : clause;
     if (!part.trim()) continue;
     const previous=parts.at(-1);
     const candidate=currencyLine.exec(part)?.[1];
@@ -171,11 +176,15 @@ function sourceClauses(text:string) {
       continue;
     }
     if (heading) defaults.set(parts.length,heading);
+    if (rate) rates.set(parts.length,rate);
     parts.push(part);
   }
   for (const [i,code] of defaults) {
     const part=parts[i];
     if (priceEvidence(part) && !currencyAmount(part) && !/\b(?:in|bằng)\s+[a-z]{3}\b/u.test(part)) parts[i]=part+" "+code;
+  }
+  for (const [i,title] of rates) {
+    if (priceEvidence(parts[i]) && !memoryRate(parts[i])) parts[i]+="; "+title;
   }
   for (let i=0;i<parts.length;i++) {
     const detail=parts[i];
@@ -202,7 +211,7 @@ function sourceClauses(text:string) {
   return parts.slice(first);
 }
 
-const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+[0-9])([\p{L}]{2,})(?=\s+(?:(?:only|exclusively)\b|costs?|price|at|is|giá|[0-9\p{Sc}])|\s*(?:[?!.;,]|$)))/u;
+const customer=/(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))/u;
 const calendarYear=/(?<![\p{Sc}\p{L}\p{N}])(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?!for\b|per\b|and\b)[a-z]{3}\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))/gu;
 export function offerSupports(text:string, unit:string|undefined, plans:string[], requested:Map<string,Set<string>>, currency:string[]=[], query="") {
   const pending=new Set(plans);
@@ -227,7 +236,6 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const priced=priceEvidence(text);
   const asksPrice=/(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query);
   const needsAmount=byIdentity && !unit && !currency.length && asksPrice && priced;
-  const common=unit && /^\s*(?:(?:monthly|annual|yearly)\s+(?:prices?|pricing|rates?|fees?)|giá (?:hàng|mỗi) (?:tháng|năm))\s*:/iu.test(text) && memoryRate(text)?.unit===unit;
   const offers=text.toLowerCase().replace(/^\s*((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))\s+(?:and|or|và|hoặc)\s+((?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+))(\s+[^;!?\r\n]+)/u,"$1$3;$2$3");
   let offered:string | undefined, dates:readonly string[] | undefined;
   let provisional=false;
@@ -273,7 +281,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     const client=clients.get(plan) ?? introductory;
     if (client && activeClient && client!==activeClient) continue;
     if (!qualifiesPrice && codes.length && !codes.some(code=>memoryKeywords(part).includes(code))) continue;
-    if (billing && !common && !qualifiesPrice && memoryRate(part,billing,priced || asksPrice)?.unit!==billing) continue;
+    if (billing && !qualifiesPrice && memoryRate(part,billing,priced || asksPrice)?.unit!==billing) continue;
     if ((years && !activeYears) || (client && !activeClient) || (wanted && !counts.size && !limit)) provisional=true;
     else pending.delete(plan);
   }

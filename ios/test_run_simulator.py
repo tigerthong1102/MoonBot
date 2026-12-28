@@ -70,7 +70,7 @@ class SimulatorTest(unittest.TestCase):
                 "result": "Failed", "children": [{"nodeType": "Failure Message", "name": message}]}
         suite = {"nodeType": "Test Suite", "name": "System Failures", "children": [case]}
         bundle = {"name": UI, "nodeType": "UI test bundle", "children": [suite]}
-        device = {"architecture": "x86_64", "osVersion": "26.2", "platform": "iOS Simulator", "deviceId": "phone"}
+        device = {"architecture": "arm64", "osVersion": "26.2", "platform": "iOS Simulator", "deviceId": "phone"}
         return {"devices": [device], "testNodes": [{"nodeType": "Test Plan", "children": [bundle]}]}
 
     def test_ax_load_timeout_requires_an_isolated_system_failure(self):
@@ -85,12 +85,14 @@ class SimulatorTest(unittest.TestCase):
         self.assertFalse(boot_failed_before_tests(incident, "phone"))
 
     def test_never_restart_after_a_case_or_unknown_error(self):
-        for old in ["x86_64", "System Failures", "8299", "Test Plan", "signal kill", "Failure Message", "26.2"]:
+        for old in ["arm64", "System Failures", "8299", "Test Plan", "signal kill", "Failure Message", "26.2"]:
             with self.subTest(old=old):
                 incident = json.loads(json.dumps(self.startup_failure()).replace(old, "different"))
                 self.assertFalse(boot_failed_before_tests(incident, "phone"))
         incident = self.startup_failure()
         self.assertFalse(boot_failed_before_tests(incident, "other"))
+        incident["devices"][0]["architecture"] = "x86_64"
+        self.assertFalse(boot_failed_before_tests(incident, "phone"))
         self.assertFalse(boot_failed_before_tests({}, "phone"))
         incident["testNodes"][0]["children"][0]["children"].append({"name": "UserTests", "children": []})
         self.assertFalse(boot_failed_before_tests(incident, "phone"))

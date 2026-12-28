@@ -74,7 +74,7 @@ def boot_failed_before_tests(report, simulator):
         suite, = bundle["children"]
         case, = suite["children"]
         message, = case["children"]
-        return (device["architecture"] == "x86_64" and device["platform"] == "iOS Simulator" and
+        return (device["architecture"] == "arm64" and device["platform"] == "iOS Simulator" and
                 device["osVersion"] == "26.2" and device["deviceId"] == simulator and
                 plan["nodeType"] == "Test Plan" and bundle["nodeType"] == "UI test bundle" and
                 bundle["name"] == UI and suite["nodeType"] == "Test Suite" and suite["name"] == "System Failures" and

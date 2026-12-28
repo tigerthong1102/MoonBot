@@ -86,7 +86,7 @@ it("executes the native verdict including intentional and unexpected skips", () 
   expect(check("schedule", "true", { ios: { result: "skipped" } })).toBe(1);
 });
 
-it("runs Twin and Zalo macOS pull request checks on Intel", () => {
+it("runs Twin and Zalo macOS pull request checks on Apple Silicon", () => {
   for (const [file, name] of [["twin-review-window", "review-window"], ["zalo-qualification", "lab"]]) {
     const job = parse(readFileSync(new URL(`../.github/workflows/${file}.yml`, import.meta.url), "utf8")).jobs[name];
     const runners = event_name => job.strategy.matrix.os.map(entry => {
@@ -94,7 +94,7 @@ it("runs Twin and Zalo macOS pull request checks on Intel", () => {
       return interpolate(job["runs-on"], { github, matrix: { os: interpolate(entry, { github }) } });
     });
     const linux = name === "lab" ? "ubuntu-latest" : "ubuntu-24.04";
-    expect(runners("pull_request").sort()).toEqual(["macos-26-intel", linux, "windows-latest"]);
+    expect(runners("pull_request").sort()).toEqual(["macos-26", linux, "windows-latest"]);
     if (name === "lab") expect(runners("workflow_dispatch")).toContain("macos-15");
   }
 });
@@ -121,24 +121,22 @@ it("reuses only pinned Swift dependencies and limits cache writes to the main sc
   expect(simulator.steps.some(step => step.uses?.startsWith("actions/cache"))).toBe(false);
 });
 
-it("keeps every PR and merge group iOS attempt on Intel with the validated simulator", () => {
+it("keeps every PR and merge group iOS attempt on Apple Silicon with the validated simulator", () => {
   const { jobs: { ios, simulator, swift } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
   const fullSwift = ios.steps.find(step => step.run === "swift test");
   const plan = ios.steps.find(step => step.id === "plan");
   for (const event_name of ["pull_request", "merge_group", "schedule", "workflow_dispatch"]) {
-    const intel = event_name === "pull_request" || event_name === "merge_group";
+    const sharded = event_name === "pull_request" || event_name === "merge_group";
     for (const run_attempt of ["1", "2", "3"]) {
       const github = { event_name, run_attempt };
-      expect(interpolate(ios["runs-on"], { github })).toBe(intel ? "macos-26-intel" : "macos-26");
-      expect(interpolate(ios.env.EXPECTED_ARCH, { github })).toBe(intel ? "x86_64" : "arm64");
       for (const required of ["true", "false"]) {
         const needs = { scope: { outputs: { required } } };
         const enabled = job => interpolate("${{ " + job.if + " }}", { github, needs });
         expect(enabled(ios)).toBe(required === "true");
-        expect(enabled(simulator)).toBe(intel && required === "true");
-        expect(enabled(swift)).toBe(intel && required === "true");
-        expect(enabled(fullSwift)).toBe(!intel);
-        expect(enabled(plan)).toBe(intel);
+        expect(enabled(simulator)).toBe(sharded && required === "true");
+        expect(enabled(swift)).toBe(sharded && required === "true");
+        expect(enabled(fullSwift)).toBe(!sharded);
+        expect(enabled(plan)).toBe(sharded);
       }
     }
   }
@@ -149,11 +147,8 @@ it("keeps every PR and merge group iOS attempt on Intel with the validated simul
   expect(simulator.strategy).toEqual({
     "fail-fast": false, "max-parallel": 5, matrix: { shard: "${{ fromJSON(needs.ios.outputs.shards) }}" },
   });
-  for (const job of [swift, simulator]) {
-    expect(job["runs-on"]).toBe("macos-26-intel");
-    expect(job.env.EXPECTED_ARCH).toBe("x86_64");
-  }
   for (const job of [ios, swift, simulator]) {
+    expect(job["runs-on"]).toBe("macos-26");
     expect(job["timeout-minutes"]).toBe(130);
     expect(job.env.DEVELOPER_DIR).toBe("/Applications/Xcode_26.2.app/Contents/Developer");
     const toolchain = job.steps[job === simulator ? 0 : 1];
@@ -194,7 +189,7 @@ it("keeps every PR and merge group iOS attempt on Intel with the validated simul
 it.skipIf(process.platform === "win32")("rejects a missing or incompatible iOS toolchain before any build", () => {
   const { jobs: { ios } } = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
   const guard = ios.steps.find(step => step.name === "Verify hosted iOS toolchain").run;
-  const env = { RUNNER_ENVIRONMENT: "github-hosted", EXPECTED_ARCH: "x86_64", ARCH: "x86_64", XCODE: "Xcode 26.2\nBuild version 17C52", OS_SDK: "26.2", SIM_SDK: "26.2", XCRUN_RC: "0" };
+  const env = { RUNNER_ENVIRONMENT: "github-hosted", ARCH: "arm64", XCODE: "Xcode 26.2\nBuild version 17C52", OS_SDK: "26.2", SIM_SDK: "26.2", XCRUN_RC: "0" };
   const stubs = [
     'uname() { test "$*" = "-m" && echo "$ARCH"; }',
     'xcodebuild() { test "$*" = "-version" && printf "%s\\n" "$XCODE"; }',
@@ -202,8 +197,7 @@ it.skipIf(process.platform === "win32")("rejects a missing or incompatible iOS t
   ].join("\n");
   const exec = changes => spawnSync("/bin/bash", ["-euc", stubs + "\n" + guard], { env: { ...env, ...changes } }).status;
   expect(exec({})).toBe(0);
-  expect(exec({ EXPECTED_ARCH: "arm64", ARCH: "arm64" })).toBe(0);
-  for (const mismatch of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { ARCH: "arm64" }, { EXPECTED_ARCH: "arm64" },
+  for (const mismatch of [{ RUNNER_ENVIRONMENT: "self-hosted" }, { ARCH: "x86_64" }, { ARCH: "" },
     { XCODE: "Xcode 26.2\nBuild version 17C99" }, { XCODE: "Xcode 26.3\nBuild version 17C529" },
     { OS_SDK: "26.1" }, { SIM_SDK: "" }, { XCRUN_RC: "1" }]) expect(exec(mismatch)).toBe(1);
 });

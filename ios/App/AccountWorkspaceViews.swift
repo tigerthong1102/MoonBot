@@ -166,16 +166,9 @@ struct AccountGroupCreateSheet: View {
 }
 
 private struct ChangedGroupHistory: View {
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
-        VStack {
-            Text("Group history changed. Start a new message.", tableName: "AccountWorkspace")
-                .foregroundStyle(.secondary)
-            Button("Back") { dismiss() }
-                .frame(minHeight: CompanionSpacing.tapTarget)
-                .accessibilityIdentifier("changed-group-back")
-        }
+        Text("Group history changed. Start a new message.", tableName: "AccountWorkspace")
+            .foregroundStyle(.secondary)
     }
 }
 

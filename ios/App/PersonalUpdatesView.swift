@@ -23,7 +23,6 @@ struct UpdatesShortcut: View {
     let connectionID: String
     @Environment(\.locale) private var locale
     @State private var expanded = false
-    private var vietnamese: Bool { locale.language.languageCode?.identifier == "vi" }
 
     var body: some View {
         Button { expanded.toggle() } label: {
@@ -38,9 +37,7 @@ struct UpdatesShortcut: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button { expanded = false } label: {
-                                Image(systemName: "xmark")
-                            }.accessibilityLabel(vietnamese ? "Đóng" : "Close")
+                            SheetCloseButton { expanded = false }
                         }
                     }
             }
@@ -110,7 +107,20 @@ private struct UpdateList: View {
         List {
             if failed {
                 Button(copy("Refresh updates", "Tải lại bản tin")) { perform(nil) }
-            } else if let snapshot = data {
+                if let url = URL(string: "https://news.startupbot.ai/" + (language.hasPrefix("vi") ? "vi/" : "")) {
+                    Link("news.startupbot.ai", destination: url)
+                }
+            }
+            if let snapshot = data {
+                if !snapshot.headlines.contains(where: { item in
+                    guard let url = articleURL(item.href) else { return false }
+                    return snapshot.edition == nil || snapshot.edition == url.pathComponents[1]
+                }) {
+                    Text(copy("No articles to show.", "Chưa có bài viết để hiển thị."))
+                }
+                if !personalizing && !failed && edit == snapshot.settings {
+                    Button(copy("Refresh updates", "Tải lại bản tin")) { perform(nil) }
+                }
                 if let tip = snapshot.tip {
                     DisclosureGroup(copy("Tip for you","Mẹo cho bạn")) {
                         Text(tip).font(.subheadline).textSelection(.enabled)
@@ -125,7 +135,7 @@ private struct UpdateList: View {
                     if let url = articleURL(item.href), snapshot.edition == nil || snapshot.edition == url.pathComponents[1] {
                         Button {
                             let consent = snapshot.settings
-                            if consent.enabled && (consent.learn || consent.measure) && snapshot.topics[item.topic] != nil {
+                            if !failed && consent.enabled && (consent.learn || consent.measure) && snapshot.topics[item.topic] != nil {
                                 Task {
                                     try? await session.mobileAccountRequest(connectionID: connectionID) { client in
                                         try await client.changeUpdates(snapshot, action: "signal", topic: item.topic)
@@ -198,21 +208,27 @@ private struct UpdateList: View {
                         }
                     }
                 }
-            } else { ProgressView() }
+            } else if !failed { ProgressView() }
         }
         .disabled(busy)
+        .refreshable {
+            guard !personalizing, edit == data?.settings else { return }
+            await load(nil)
+        }
         .task { await load(nil) }
         .onDisappear { operation?.cancel() }
     }
 
     private func adjust(_ current: CompanionClient.UpdatePreferences, _ key: String, _ choice: Int) {
-        var next = current
-        next.follow = current.follow.filter { $0 != key } + (choice == 1 ? [key] : [])
-        next.less = (current.less ?? []).filter { $0 != key } + (choice == 3 ? [key] : [])
-        next.mute = current.mute.filter { $0 != key } + (choice == 2 ? [key] : [])
+        let editing = personalizing || edit != current
+        let preferences = edit ?? current
+        var next = preferences
+        next.follow = preferences.follow.filter { $0 != key } + (choice == 1 ? [key] : [])
+        next.less = (preferences.less ?? []).filter { $0 != key } + (choice == 3 ? [key] : [])
+        next.mute = preferences.mute.filter { $0 != key } + (choice == 2 ? [key] : [])
         if next.follow.isEmpty { next.alerts = false }
         edit = next
-        perform("save")
+        if editing { personalizing = true } else { perform("save") }
     }
 
     private func perform(_ action: String?) {
@@ -250,7 +266,13 @@ private struct UpdateList: View {
                 _ = await NotificationCoordinator.shared.requestAuthorization()
             }
         } catch {
-            if !Task.isCancelled { data = nil; edit = nil; failed = true }
+            guard !Task.isCancelled else { return }
+            let offline = (error as? URLError).map { [.notConnectedToInternet, .timedOut, .networkConnectionLost].contains($0.code) } == true
+            if !offline || action != nil || session.connection?.id != connectionID {
+                data = nil
+                edit = nil
+            }
+            failed = true
         }
     }
 }
@@ -274,9 +296,7 @@ struct ArticleAlertDelivery: ViewModifier {
             if phase == .active, let story, let url = articleURL(story.href) {
                 HStack {
                     Link(story.title, destination: url).lineLimit(2).font(.subheadline)
-                    Button { self.story = nil } label: {
-                        Image(systemName: "xmark").frame(width: 44, height: 44)
-                    }.accessibilityLabel(locale.language.languageCode?.identifier == "vi" ? "Đóng" : "Close")
+                    SheetCloseButton { self.story = nil }
                 }.padding(.horizontal, 12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                  .padding(12).task(id: story.href) {
                     try? await Task.sleep(for: .seconds(12))

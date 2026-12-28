@@ -84,13 +84,7 @@ struct AgentProfileView: View {
         }
         return choices
     }
-    private var effortLevels: [String] {
-        guard let instance = selectedInstance, instance.hasConfirmedModelCatalog else { return [] }
-        var seen = Set<String>()
-        return (instance.capabilities?.effortLevels ?? []).filter {
-            !$0.isEmpty && seen.insert($0).inserted
-        }
-    }
+    private var effortLevels: [String] { selectedInstance?.offeredEfforts(for: selectedModelID) ?? [] }
     private var modelDraft: ModelSelection {
         ModelSelection(instanceId: selectedInstanceID, model: selectedModelID, effort: selectedEffort)
     }
@@ -151,6 +145,10 @@ struct AgentProfileView: View {
                                 .disabled(choices.isEmpty)
                             }
                             .disabled(selectedInstance?.hasConfirmedModelCatalog != true)
+
+                            .onChange(of: selectedModelID) { _, _ in
+                                if let selectedEffort, !effortLevels.contains(selectedEffort) { self.selectedEffort = nil }
+                            }
 
                             if !effortLevels.isEmpty {
                                 Picker("Reasoning effort", selection: $selectedEffort) {
@@ -420,7 +418,7 @@ struct AgentProfileView: View {
         guard let instance = instances.first(where: { $0.instanceId == instanceID }) else { return }
         if instanceID == savedModel.instanceId {
             selectedModelID = savedModel.model
-            let supported = instance.capabilities?.effortLevels ?? []
+            let supported = instance.offeredEfforts(for: savedModel.model)
             selectedEffort = savedModel.effort.flatMap { supported.contains($0) ? $0 : nil }
         } else {
             selectedModelID = instance.models.default
@@ -568,10 +566,11 @@ struct ModelChoice: Identifiable {
     }
 }
 
-private struct ModelSearchList: View {
+struct ModelSearchList: View {
     let choices: [ModelChoice]
     let offered: Set<String>
     @Binding var selected: String
+    var showRates = true
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
@@ -586,7 +585,7 @@ private struct ModelSearchList: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(verbatim: option.label)
-                            if option.id != option.label {
+                            if !option.id.isEmpty && option.id != option.label {
                                 Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -595,7 +594,7 @@ private struct ModelSearchList: View {
                             .opacity(selected == option.id ? 1 : 0)
                             .accessibilityHidden(true)
                     }
-                    ModelPriceRows(rates: offered.contains(option.id) ? option.tokenRates : nil)
+                    if showRates { ModelPriceRows(rates: offered.contains(option.id) ? option.tokenRates : nil) }
                 }
                 .contentShape(Rectangle())
             }

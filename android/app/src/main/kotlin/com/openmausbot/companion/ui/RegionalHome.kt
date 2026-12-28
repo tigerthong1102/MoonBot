@@ -35,9 +35,18 @@ internal data class House(val region: String, val id: String, val name: String, 
 
 internal class HomeCatalog(source: String) {
     val regions: Map<String, List<House>>
+    private val featured: JSONObject?
+    fun orderedRegions(locale: Locale): List<Pair<String, String>> {
+        val codes = featured?.optJSONArray(locale.language)
+        val first = List(codes?.length() ?: 0) { codes?.optString(it).orEmpty() }
+        return regions.keys.filter { it != "001" }.map {
+            it to Locale.Builder().setRegion(it).build().getDisplayCountry(locale)
+        }.sortedWith(compareBy({ first.indexOf(it.first).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }, { it.second }))
+    }
     init {
         val root = JSONObject(source)
         require(root.getInt("version") == 2 && root.getInt("viewBox") == 32 && root.getString("defaultRegion") == "001")
+        featured = root.optJSONObject("featuredByLanguage")
         val designs = root.getJSONArray("designs")
         val houses = List(designs.length()) {
             val design = designs.getJSONObject(it)
@@ -182,11 +191,7 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
     }
     if (!open) return
     val device = prefs.deviceRegion()
-    val options = remember(catalog, locale) {
-        catalog.regions.keys.filter { it != "001" }.associateWith {
-            Locale.Builder().setRegion(it).build().getDisplayCountry(locale)
-        }.toList().sortedBy { it.second }
-    }
+    val options = remember(catalog, locale) { catalog.orderedRegions(locale) }
     var query by remember { mutableStateOf("") }
     AlertDialog(onDismissRequest = { open = false },
         title = { Text(stringResource(R.string.hub_home_icon)) },
@@ -226,10 +231,12 @@ internal fun HomeIconSettings(prefs: HomePreferences) {
                         region == "001") { choose("001") }
                 }
                 items(options.filter { (code, name) ->
-                    code.contains(query.trim(), true) || name.contains(query.trim(), true)
+                    code.contains(query.trim(), true) || name.contains(query.trim(), true) ||
+                        (code == "GB" && query.trim().equals("UK", true)) ||
+                        catalog.regions.getValue(code).any { it.name.contains(query.trim(), true) }
                 }, key = { it.first }) { (code, name) ->
-                    HouseOption(name, catalog.select(code, "", prefs.seed), region == code) {
-                        choose(code)
+                    HouseOption(name, if (code == selected.region) selected else catalog.select(code, "", prefs.seed), region == code) {
+                        if (region != code) choose(code)
                         query = ""
                     }
                 }

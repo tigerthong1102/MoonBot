@@ -1,0 +1,20 @@
+<resources>
+    <string name="phone_provider_incomplete">Balasan tidak lengkap</string>
+    <string name="phone_provider_too_long">Pesan terlalu panjang. Persingkat pesan atau kosongkan obrolan.</string>
+    <string name="phone_provider_key">Kunci API</string>
+    <string name="phone_provider_cost">Penyedia akan menerima percakapan ini dan mungkin mengenakan biaya. Kredit StartupBot tidak digunakan.</string>
+    <string name="phone_provider_routing">OpenRouter juga meneruskan percakapan ini kepada penyedia model.</string>
+    <string name="phone_provider_failed">Tidak dapat memperoleh balasan. Periksa koneksi dan akun Anda di penyedia sebelum mencoba lagi.</string>
+    <string name="phone_provider_confirm">Kirim percakapan ini?</string>
+    <string name="phone_provider_clear">Kosongkan obrolan</string>
+    <string name="phone_provider_change">Mengganti kunci atau model akan menghapus percakapan.</string>
+    <string name="phone_provider_delete">Hapus kunci ini dari perangkat?</string>
+    <string name="phone_provider_replace">Ganti kunci</string>
+    <string name="phone_provider_invalid">Periksa kunci API dan ID model Anda.</string>
+    <string name="phone_provider_manual">ID model</string>
+    <string name="phone_provider_you">Anda</string>
+    <string name="phone_provider_exit">Jika ditutup, percakapan ini dan perubahan yang belum disimpan akan dihapus.</string>
+    <string name="phone_provider_not_listed">Model ini sudah tidak ada dalam daftar. Pilih model lain.</string>
+    <string name="ui_discard_changes">Buang perubahan yang belum disimpan?</string>
+    <string name="ui_discard_edits">Buang perubahan</string>
+</resources>

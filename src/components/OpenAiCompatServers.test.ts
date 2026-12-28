@@ -2,6 +2,7 @@ import { Children, createElement, isValidElement, type ReactElement, type ReactN
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as store from "@/state/store";
+import { compatibleChoices } from "./OpenAiCompatServerList";
 import { BuiltInReplyWait, modelIds, originChanged, OtherOpenAiCompatServers, LmStudioServer, lmStudioBaseUrl } from "./OpenAiCompatServers";
 
 const fixture = vi.hoisted(() => ({ counting: false, values: [] as unknown[], index: 0, api: vi.fn(), track: vi.fn(), advanced: false }));
@@ -475,4 +476,21 @@ describe("originChanged", () => {
     expect(originChanged(undefined, "https://a.example/v1")).toBe(true);
     expect(originChanged("https://a.example/v1", "not a url")).toBe(false);
   });
+});
+
+it("uses the exact server catalog and never offers an unavailable or cross-server model", () => {
+  const url = "https://api.openai.com/v1";
+  const server = instance("openai-compat-1", "Test", {
+    url, models: {default:"small", options: [
+      {id:"small",label:"Small"}, {id:"hidden",label:"Hidden",orgBlocked:true},
+      {id:"no-chat",label:"No chat",unavailableInChat:true}
+    ]}
+  });
+  expect(compatibleChoices(url + "/", server)).toEqual(["small"]);
+  expect(compatibleChoices(url, {...server, modelsUnconfirmed: true})).toEqual([]);
+  expect(compatibleChoices(url, {...server, models: {...server.models, options:[]}})).toEqual([]);
+  expect(compatibleChoices(url + "/other", server)).toEqual([]);
+  expect(compatibleChoices("https://unknown.invalid/v1", server)).toEqual([]);
+  expect(compatibleChoices(url)).toContain("gpt-5.4-mini");
+  expect(compatibleChoices("https://api.deepseek.com/v1/", server)).toContain("deepseek-flash");
 });

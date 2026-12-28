@@ -91,48 +91,54 @@ struct SettingsView: View {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
                         MobileSecurityButton(connection: gateway)
                     }
-                    NavigationLink {
-                        AccountTranscriptView(connectionID: id, revision: session.clientRevision)
-                    } label: {
-                        Label { Text("Chats") + Text(verbatim: " · app.startupbot.ai") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                    if !session.state.planOnly {
+                        NavigationLink {
+                            AccountTranscriptView(connectionID: id, revision: session.clientRevision)
+                        } label: {
+                            Label { Text("Chats") + Text(verbatim: " · app.startupbot.ai") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                        }
                     }
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
-                    NavigationLink { PersonalRouterView(connectionID: id) } label: {
-                        Label { Text(verbatim: "OpenRouter") } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
-                    }
-                    NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
-                        Label("Scheduled AI",systemImage:"clock")
-                    }
-                    NavigationLink { NativeTodayView(connectionID: id) } label: {
-                        Label("Today and reminders", systemImage: "calendar")
-                    }
-                    Button(role: .destructive) {
-                        erasing = true
-                        Task {
-                            eraseHistory = await session.prepareMobileHistoryErasure(language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
-                            showingEraseConfirmation = eraseHistory != nil
-                            erasing = false
+                    if !session.state.planOnly {
+                        NavigationLink { PersonalRouterView(connectionID: id) } label: {
+                            Label { Text(verbatim: "OpenRouter") } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
                         }
-                    } label: {
-                        Text("Erase standalone chat history", tableName: "StartupBotMobile")
-                    }
-                    .disabled(erasing)
-                    .alert(Text("Erase standalone chat history", tableName: "StartupBotMobile"), isPresented: $showingEraseConfirmation) {
-                        Button("Cancel", role: .cancel) { eraseHistory = nil }
+                        NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
+                            Label("Scheduled AI",systemImage:"clock")
+                        }
+                        NavigationLink { NativeTodayView(connectionID: id) } label: {
+                            Label("Today and reminders", systemImage: "calendar")
+                        }
                         Button(role: .destructive) {
-                            let confirmed = eraseHistory
-                            eraseHistory = nil
                             erasing = true
-                            Task { await confirmed?(); erasing = false }
-                        } label: { Text("Erase standalone chat history", tableName: "StartupBotMobile") }
-                    } message: {
-                        Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
+                            Task {
+                                eraseHistory = await session.prepareMobileHistoryErasure(language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
+                                showingEraseConfirmation = eraseHistory != nil
+                                erasing = false
+                            }
+                        } label: {
+                            Text("Erase standalone chat history", tableName: "StartupBotMobile")
+                        }
+                        .disabled(erasing)
+                        .alert(Text("Erase standalone chat history", tableName: "StartupBotMobile"), isPresented: $showingEraseConfirmation) {
+                            Button("Cancel", role: .cancel) { eraseHistory = nil }
+                            Button(role: .destructive) {
+                                let confirmed = eraseHistory
+                                eraseHistory = nil
+                                erasing = true
+                                Task { await confirmed?(); erasing = false }
+                            } label: { Text("Erase standalone chat history", tableName: "StartupBotMobile") }
+                        } message: {
+                            Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
+                        }
                     }
                 } footer: {
-                    Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
-                    Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
+                    if !session.state.planOnly {
+                        Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
+                        Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
+                    }
                 }
             }
             Section {
@@ -744,6 +750,7 @@ struct PrivacySettingsView: View {
                     .accessibilityIdentifier("privacy-ai-sharing")
                 } footer: {
                     (session.isMobileAccount ? ProductPrivacyCopy.chatDisclosure : ProductPrivacyCopy.disclosure)
+                        .foregroundStyle(Color.primary.opacity(0.82))
                 }
             }
             if let drafts = session.localDrafts {
@@ -777,6 +784,7 @@ struct PrivacySettingsView: View {
                     }
                     Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
+                .foregroundStyle(Color.primary.opacity(0.82))
             }
             Section { ProductPrivacyLinks() }
             if deletionRevision == session.clientRevision, let destination = deletionURL {

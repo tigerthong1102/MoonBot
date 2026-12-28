@@ -39,6 +39,8 @@ targets:
     sources:
       - path: App
         excludes: ["GoogleService-Info.plist"]
+      - path: ../shared/direct-models.json
+        buildPhase: resources
       - path: ../shared/localization/ken-investment.json
       - path: ../shared/friend-invites/invitations.json
       - path: AppShared

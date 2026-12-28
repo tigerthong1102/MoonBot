@@ -1,8 +1,14 @@
 package com.openmausbot.companion.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,7 +68,13 @@ internal fun CompanySummaryPanel(summary: Session.CompanySummary, lifecycle: Lif
                 Text(stringResource(R.string.company_index_title))
             }
         } else {
-            Text(stringResource(R.string.company_index_title), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.company_index_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = ::clear) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.ui_hide) + " " +
+                        stringResource(R.string.company_index_title))
+                }
+            }
             Text(stringResource(R.string.company_index_note), style = MaterialTheme.typography.bodySmall)
             if (loading) CircularProgressIndicator()
             if (failed) Text(stringResource(R.string.company_index_unavailable))
@@ -75,7 +87,6 @@ internal fun CompanySummaryPanel(summary: Session.CompanySummary, lifecycle: Lif
                 }
             }
             TextButton(enabled = enabled && !loading, onClick = { if (!loading && enabled) ticket++ }) { Text(stringResource(R.string.company_index_refresh)) }
-            TextButton(onClick = ::clear) { Text(stringResource(R.string.company_index_close)) }
         }
     }
 }

@@ -17,6 +17,7 @@ private enum RosterTab { case home, bots, messages, connect }
 private enum RosterPage { case home, bots, search }
 
 struct ChatListView: View {
+    @EnvironmentObject private var providerHome: ProviderHome
     @EnvironmentObject private var session: Session
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(RegionalHomeCatalog.regionKey) private var homeIconRegion = RegionalHomeCatalog.automatic
@@ -58,6 +59,12 @@ struct ChatListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             presentedRoster
+        }
+        .onChange(of: providerHome.opening) { _, _ in
+            guard providerHome.active?.scope == session.providerHomeScope, providerHome.active != nil else { return }
+            closeSearch()
+            path = NavigationPath()
+            tab = .home
         }
     }
 
@@ -297,7 +304,9 @@ struct ChatListView: View {
                 MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
                     .padding(.horizontal, 16)
 
-                if page == .home {
+                if page == .home, let active = providerHome.active, active.scope == session.providerHomeScope {
+                    ProviderHomeContent(source: active)
+                } else if page == .home {
                     homePage
                 } else {
                     ScrollView {
@@ -427,6 +436,7 @@ struct ChatListView: View {
     private func header(_ page: RosterPage) -> some View {
         return HStack(spacing: 8) {
             RosterShortcuts { path.append($0) }
+            if page == .home, providerHome.active == nil { HomeSourceButton() }
             VStack(spacing: 2) {
                 if page != .home {
                     Text(verbatim: "AI Agents")

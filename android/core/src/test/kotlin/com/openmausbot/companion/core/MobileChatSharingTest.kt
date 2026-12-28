@@ -11,6 +11,21 @@ class MobileChatSharingTest {
     )
 
     @Test
+    fun paidStepsRequireTheExactActiveApproval() {
+        val sharing = MobileChatSharing()
+        sharing.activate(account, "first-session", false)
+        assertFalse(sharing.permitsStep(account.id, sharing.choice.value))
+        sharing.activate(account, "first-session", true)
+        val approved = checkNotNull(sharing.choice.value)
+        assertTrue(sharing.permitsStep(account.id, approved))
+        assertFalse(sharing.permitsStep("other", approved))
+        sharing.set(approved, false)
+        assertFalse(sharing.permitsStep(account.id, approved))
+        sharing.activate(account, "next-session", true)
+        assertFalse(sharing.permitsStep(account.id, approved))
+    }
+
+    @Test
     fun consentFollowsOnlyTheApprovedLoginAndCanBeRevoked() {
         val prefs = mutableMapOf<String, String?>()
         fun open() = MobileChatSharing({ prefs[it] }, { k, v -> prefs[k] = v })

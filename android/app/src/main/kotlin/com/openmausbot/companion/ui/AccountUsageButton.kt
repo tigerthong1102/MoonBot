@@ -8,6 +8,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -46,12 +50,39 @@ internal fun usageAmount(micros: Long, locale: Locale): String {
 private fun CompanionClient.MobileHistoryScope.sameHistory(other: CompanionClient.MobileHistoryScope) =
     historyGeneration >= 0 && account == other.account && historyGeneration == other.historyGeneration
 
+private class PlanSubmission(val model: String, val text: String, val chat: Boolean, val id: UUID = UUID.randomUUID())
+
 private class PlanConversation(private val owner: CompanionClient.MobileHistoryScope, val period: String) {
+    val team = PlanTeamDraft()
+    val model = mutableStateOf("")
     val text = mutableStateOf("")
     val reply = mutableStateOf("")
     val prior = mutableStateOf<CompanionClient.PlanTurn?>(null)
 
+    var pending by mutableStateOf<PlanSubmission?>(null)
+
+    fun submission(model: String, text: String, chat: Boolean): PlanSubmission =
+        pending?.takeIf { it.model == model && it.text == text && it.chat == chat } ?: PlanSubmission(model, text, chat)
+
     fun matches(identity: CompanionClient.MobileHistoryScope) = owner.sameHistory(identity)
+}
+
+private class PlanDraftOwner : ViewModel() {
+    class Entry(val session: Session, val connectionId: String, val epoch: Long, val revoked: Boolean) {
+        val chat = mutableStateOf<PlanConversation?>(null)
+    }
+
+    private val entries = mutableMapOf<String, Entry>()
+
+    fun open(slot: String, session: Session, connectionId: String, epoch: Long, revoked: Boolean): Entry {
+        return entries[slot]?.takeIf {
+            it.session === session && it.connectionId == connectionId && it.epoch == epoch && it.revoked == revoked
+        } ?: Entry(session, connectionId, epoch, revoked).also { entries[slot] = it }
+    }
+
+    fun close(slot: String, entry: Entry) {
+        if (entries[slot] === entry) entries.remove(slot)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,11 +92,20 @@ internal fun AccountUsageButton(session: Session, connectionId: String, label: S
     val status by session.status.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val revoked = status == Session.Status.Unauthorized
-    val retained = remember(session, connectionId, epoch, revoked) { mutableStateOf<PlanConversation?>(null) }
+    val slot = rememberSaveable { UUID.randomUUID().toString() }
+    val activity = LocalActivity.current
+    val holder: PlanDraftOwner = viewModel { PlanDraftOwner() }
+    val entry = remember(holder, slot, session, connectionId, epoch, revoked) {
+        holder.open(slot, session, connectionId, epoch, revoked)
+    }
+    DisposableEffect(activity, entry) {
+        onDispose { if (activity?.isChangingConfigurations != true) holder.close(slot, entry) }
+    }
+    val retained = entry.chat
     var open by remember(session, connectionId, epoch, revoked) { mutableStateOf(false) }
     fun dismiss() {
         open = false
-        retained.value = null
+        if (retained.value?.team?.job?.value?.uncertain != true && retained.value?.pending == null) retained.value = null
     }
     SettingsButton(label) { open = true }
     if (!open) return
@@ -82,14 +122,13 @@ internal fun AccountUsageButton(session: Session, connectionId: String, label: S
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.usage_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(stringResource(R.string.usage_title), ::dismiss)
             if (revoked) Text(stringResource(R.string.usage_failed))
             else key(session, connectionId, epoch) {
                 UsageSnapshot(session, connectionId, lifecycle, retained) {
                     open && session.clientEpoch.value == epoch && session.status.value != Session.Status.Unauthorized
                 }
             }
-            TextButton(onClick = ::dismiss) { Text(stringResource(R.string.usage_close)) }
         }
     }
 }
@@ -243,11 +282,14 @@ private fun PlanDraft(
         return false
     }
     val scope = rememberCoroutineScope()
-    var model by remember { mutableStateOf("") }
+    var model by chat.model
+    val sharing by session.mobileSharing.choice.collectAsState()
+    val permission = sharing
+    fun permitted() = session.mobileSharing.permitsStep(connectionId, permission)
     var prior by chat.prior
     var text by chat.text
     var sending by remember { mutableStateOf(false) }
-    var teamActive by remember { mutableStateOf(false) }
+    val teamActive = chat.team.job.value != null
     var teamBusy by remember { mutableStateOf(false) }
     var failed by remember(loaded) { mutableStateOf(false) }
     var reply by chat.reply
@@ -286,9 +328,10 @@ private fun PlanDraft(
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending && !teamActive && !teamBusy,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        val ready = model in current.models && !sending && !teamActive && !teamBusy && !failed && current.pending == 0L && text.isNotBlank()
+        if (!permitted()) Text(stringResource(R.string.native_file_review_privacy))
+        val ready = permitted() && model in current.models && !sending && !teamActive && !teamBusy && !failed && current.pending == 0L && text.isNotBlank()
         Button(enabled = ready && prior?.done != true && text.toByteArray().size <= 6000, onClick = {
-            if (sending || teamActive || teamBusy || !isOpen()) return@Button
+            if (!permitted() || sending || teamActive || teamBusy || !isOpen()) return@Button
             sending = true
             val question = text
             val selected = model
@@ -297,11 +340,14 @@ private fun PlanDraft(
                     val result = session.mobileAccountRequest(connectionId) { client ->
                         val identity = client.mobileHistoryScope()
                         currentCoroutineContext().ensureActive()
-                        if (!verifyOwner(identity)) throw CancellationException()
-                        client.planChat(identity.account, current, selected, question, prior, identity.historyGeneration)
+                        if (!verifyOwner(identity) || !permitted()) throw CancellationException()
+                        val submission = chat.submission(selected, question, true)
+                        chat.pending = submission
+                        client.planChat(identity.account, current, selected, question, prior, identity.historyGeneration, submission.id)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {
+                        chat.pending = null
                         current = result.commercial
                         reply = (if (prior == null) "" else reply) + question + "\n" + result.reply + "\n\n"
                         prior = result
@@ -314,25 +360,28 @@ private fun PlanDraft(
             }
         }) { Text(stringResource(R.string.ui_chat) + " · " + plan.name + " · ≤ " + usageAmount(50000, locale)) }
         if (prior != null) {
-            TextButton(enabled = !sending && !teamActive && !teamBusy, onClick = { prior = null; text = ""; reply = ""; failed = false }) {
+            TextButton(enabled = !sending && !teamActive && !teamBusy, onClick = { chat.pending = null; prior = null; text = ""; reply = ""; failed = false }) {
                 Text(stringResource(R.string.ui_new_thread))
             }
         } else Button(enabled = ready && text.toByteArray().size <= 12000, onClick = {
-            if (sending || teamActive || teamBusy || !isOpen()) return@Button
+            if (!permitted() || sending || teamActive || teamBusy || !isOpen()) return@Button
             sending = true
             reply = ""
-            val id = UUID.randomUUID().toString()
+            val question = text
             val selected = model
             scope.launch {
                 try {
                     val result = session.mobileAccountRequest(connectionId) { client ->
                         val identity = client.mobileHistoryScope()
                         currentCoroutineContext().ensureActive()
-                        if (!verifyOwner(identity)) throw CancellationException()
-                        client.planReply(identity.account, current, selected, text, id, identity.historyGeneration)
+                        if (!verifyOwner(identity) || !permitted()) throw CancellationException()
+                        val submission = chat.submission(selected, question, false)
+                        chat.pending = submission
+                        client.planReply(identity.account, current, selected, question, submission.id.toString(), identity.historyGeneration)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {
+                        chat.pending = null
                         current = result.commercial
                         reply = result.reply
                     } else failed = true
@@ -345,14 +394,15 @@ private fun PlanDraft(
     }
     PlanTeamPanel(
         session, connectionId, current, locale, isOpen, model, text, ::verifyOwner,
-        canLoad = prior == null && !sending && !failed,
-        canStart = prior == null && !sending && !failed && current.pending == 0L,
+        canLoad = prior == null && chat.pending == null && !sending && !failed,
+        canStart = prior == null && chat.pending == null && !sending && !failed && current.pending == 0L,
         onUsage = { current = it },
-        onActive = { teamActive = it },
+        draft = chat.team,
         onBusy = { teamBusy = it },
         onChanged = { model = ""; text = ""; prior = null; reply = ""; failed = true },
     )
     if (sending) CircularProgressIndicator()
+    if (chat.pending != null && !sending) Text(stringResource(R.string.team_uncertain))
     if (failed) Text(stringResource(R.string.usage_refresh))
     if (reply.isNotEmpty()) KenReading(reply)
 }

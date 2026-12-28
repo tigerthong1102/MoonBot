@@ -78,13 +78,18 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
 
     LaunchedEffect(id) { sync() }
     val ready = !busy && !failed
-    Dialog(onDismissRequest = { if (!busy && draft.isEmpty()) close() }) {
+    var confirming by remember { mutableStateOf(false) }
+    fun requestClose() {
+        if (busy) return
+        if (draft != editing?.text.orEmpty()) confirming = true else close()
+    }
+    Dialog(onDismissRequest = ::requestClose) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Row {
                     TextButton(onClick = { sync() }, enabled = !busy) { Text(stringResource(R.string.ui_refresh)) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.usage_close)) }
+                    SheetCloseButton(::requestClose, enabled = !busy)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (failed) Text(stringResource(R.string.ui_run_failed), color = MaterialTheme.colorScheme.error)
@@ -174,5 +179,8 @@ private fun ReviewDialog(session: Session, id: String, state: CompanionState, cl
                 }
             }
         }
+    }
+    if (confirming && !busy) {
+        DiscardEditsDialog(onCancel = { confirming = false }, onDiscard = { if (!busy) close() })
     }
 }

@@ -68,7 +68,7 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(tr("Kết nối Zalo", "Connect Zalo"), style = MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(tr("Kết nối Zalo", "Connect Zalo"), close, closeModifier = Modifier.testTag("zalo-close"))
             val user = owner
             val reply = result
             when {
@@ -129,7 +129,6 @@ internal fun ZaloSheet(session: Session, epoch: Long?, vi: Boolean, close: () ->
                     }
                 }
             }
-            TextButton(onClick = close, modifier = Modifier.testTag("zalo-close")) { Text(tr("Đóng", "Close")) }
         }
     }
 }

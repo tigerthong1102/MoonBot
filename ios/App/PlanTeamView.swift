@@ -23,6 +23,7 @@ struct PlanTeamView: View {
     let plan: CompanionClient.PlanUsage
     let model, brief: String
     let blocked: Bool
+    private var stepBlocked: Bool { blocked || !session.allowsAI }
     let verification: PlanVerification
     let permit: UUID?
     @Binding var review: PlanTeamReview?
@@ -116,7 +117,7 @@ struct PlanTeamView: View {
                     }
                 }
             }
-            .disabled(blocked || !start.canAdvance(using: plan))
+            .disabled(stepBlocked || !start.canAdvance(using: plan))
             .accessibilityIdentifier("managed-team-start")
         }
     }
@@ -181,17 +182,17 @@ struct PlanTeamView: View {
                 }
                 retryNotice
                 Button { run(team, .step) } label: { Text("Next step", tableName: "StartupBotMobile") }
-                    .disabled(blocked || running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
+                    .disabled(stepBlocked || running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
                     .accessibilityIdentifier("managed-team-next")
                 if let approval = team.approveRemaining(account: account, using: plan), correction == nil {
                     Button("business.continueAll") {
                         confirming = true
                     }
-                    .disabled(blocked || running != nil || failed)
+                    .disabled(stepBlocked || running != nil || failed)
                     .accessibilityIdentifier("ken-approve-remaining")
                     .confirmationDialog("business.continueAll", isPresented: $confirming, titleVisibility: .visible) {
                         Button("business.continueAll") {
-                            guard running == nil, !blocked, !failed, correction == nil, phase == .active,
+                            guard running == nil, !stepBlocked, !failed, correction == nil, phase == .active,
                                   approval.allows(team, account: account, using: plan) else { return }
                             run(team, .step, approval: approval)
                         }
@@ -216,7 +217,7 @@ struct PlanTeamView: View {
             .accessibilityIdentifier("managed-team-status")
             .onDisappear { automatic = false; confirming = false }
             .onChange(of: phase) { if phase != .active { automatic = false; confirming = false } }
-            .onChange(of: blocked) { if blocked { automatic = false; confirming = false } }
+            .onChange(of: stepBlocked) { if stepBlocked { automatic = false; confirming = false } }
             .onChange(of: permit) { automatic = false; confirming = false }
             .onChange(of: plan.models) { automatic = false; confirming = false }
             .onChange(of: plan.active) { if !plan.active { automatic = false; confirming = false } }
@@ -263,7 +264,7 @@ struct PlanTeamView: View {
             do {
                 if let item, !remove {
                     let job = try await session.verifiedPlanRequest(
-                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit, requiresAI: false
                     ) { client, generation, authorize in
                         try await client.openTeam(item, account: account, period: plan.period,
                                                   historyGeneration: generation, beforeDispatch: authorize)
@@ -274,7 +275,7 @@ struct PlanTeamView: View {
                     amendment = ""
                 } else {
                     saved = try await session.verifiedPlanRequest(
-                        connectionID: connectionID, revision: revision, verification: verification, permit: permit
+                        connectionID: connectionID, revision: revision, verification: verification, permit: permit, requiresAI: false
                     ) { client, generation, authorize in
                         if let item {
                             try await client.deleteTeam(item, account: account, period: plan.period,
@@ -293,7 +294,7 @@ struct PlanTeamView: View {
         guard running == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
         let conversation = verification.snapshot?.conversationID
         let authorization = operation == .stop ? stopPermit ?? permit : permit
-        guard operation != .step || (!blocked && verification.permits(permit)) else { return }
+        guard operation != .step || (!stepBlocked && verification.permits(permit)) else { return }
         let update = operation == .step && team.canCorrect ? correction : nil
         running = operation
         automatic = approval != nil
@@ -312,7 +313,7 @@ struct PlanTeamView: View {
                 var dispatched = false
                 do {
                     updated = try await session.verifiedPlanRequest(
-                        connectionID: connectionID, revision: revision, verification: verification, permit: authorization,
+                        connectionID: connectionID, revision: revision, verification: verification, permit: authorization, requiresAI: operation == .step,
                         beforeDispatch: {
                             if operation == .step && (stopRequested || (approval != nil && !automatic)) {
                                 throw CancellationError()

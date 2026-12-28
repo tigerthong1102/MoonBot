@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { isDefaultCeo } from "../../shared/default-bot";
 import { isAnimalBody } from "../../shared/bot-body";
+import { reserveAccountMascot } from "./new-bot-mascot";
 import { discoveryRequest } from "./discovery";
 
 type Icons = { owner: string; home: string; mascot: string; homeRevision: string; mascotRevision: string };
@@ -36,6 +37,8 @@ export function AccountIconsProvider({ children, enabled = true }: { children: R
     (!!window.ogb?.personalAccount?.discovery || import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1");
   const [resolving, setResolving] = useState(available);
   const [icons, setIcons] = useState<Icons | null>(null);
+  const visibleMascot = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : undefined);
+  useEffect(() => reserveAccountMascot(available ? visibleMascot : undefined), [available, visibleMascot]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);

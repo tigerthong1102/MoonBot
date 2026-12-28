@@ -218,3 +218,20 @@ test("the public web invite only redirects to signup on the canonical issuer", (
   for (const path of ["/K7N3Q8TX52/vi","/k7n3q8tx52","/K7N3Q8TX5","/K7N3Q8TX52&code=x","/invite//other", "/invite/" + code + "/vi/extra", "/invite/" + code + "/vi%26code=1"])
     assert.equal(invitationRedirect(path).status, 404);
 });
+
+test("new agents reserve the signed-in user's displayed mascot without changing the stored chief",async t=>{
+  const db=sqlite();
+  t.after(()=>db.close());
+  const workspace=db.start("studio");
+  const agents=async ()=>(await (await workspace.handle(url("/api/bots"),"GET",{})).json()).bots;
+  const chief=(await agents())[0];
+  const generated=[];
+  for (let i=0;i<12;i++) {
+    const response=await workspace.handle(url("/api/bots"),"POST",{name:"Studio "+i,reservedMascot:"animal-dog-2"});
+    assert.equal(response.status,200);
+    generated.push((await response.json()).bot.mascotBody.replace(/-[23]$/,""));
+  }
+  assert.equal(new Set(generated).size,12);
+  assert.ok(!generated.includes("animal-dog"));
+  assert.equal((await agents()).find(a=>a.id===chief.id).mascotBody,chief.mascotBody);
+});

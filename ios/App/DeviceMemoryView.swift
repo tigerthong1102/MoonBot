@@ -89,7 +89,20 @@ struct DeviceMemoryView: View {
         .onAppear { reload() }
         .onChange(of:scope) { _,_ in draft = ""; count = 10; skill = false; failed = false; sensitive = false; reload() }
         .sheet(isPresented:Binding(get:{ preview != nil },set:{ if !$0 { preview = nil } })) {
-            if canAccess(), let preview { ScrollView { Text(verbatim:preview.text).padding() }.privacySensitive() }
+            NavigationStack {
+                ScrollView {
+                    if canAccess(), let preview { Text(verbatim: preview.text).padding() }
+                }
+                .privacySensitive()
+                .navigationTitle(Text("Memory", tableName: "DeviceMemory"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton { preview = nil }
+                            .accessibilityIdentifier("memory-preview-close")
+                    }
+                }
+            }
         }
         .alert(Text("Delete",tableName:"DeviceMemory"),isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { item in
             Button(role:.destructive) {

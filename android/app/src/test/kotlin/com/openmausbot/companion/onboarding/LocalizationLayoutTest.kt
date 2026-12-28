@@ -23,10 +23,13 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -442,7 +445,9 @@ class LocalizationLayoutTest {
                 assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
             }
             compose.onNodeWithText(localized.getString(R.string.ui_login_see_more)).performScrollTo().performClick()
-            compose.onNodeWithText("MiniMax").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("OpenAI").assertIsDisplayed().assertHasClickAction()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("MiniMax"))
+            compose.onNodeWithText("MiniMax").performScrollTo().assertIsDisplayed().assertHasClickAction()
         } else {
             if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
                 actions += R.string.ui_messages

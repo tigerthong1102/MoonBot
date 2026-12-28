@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -153,9 +152,11 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
                         .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.ui_updates), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text(UpdatesSummary.count(updates), fontSize = CompanionType.detail, color = secondaryTint)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.ui_updates), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
+                        Text(UpdatesSummary.count(updates), fontSize = CompanionType.detail, color = secondaryTint)
+                    }
+                    SheetCloseButton(onDismiss)
                 }
             }
 

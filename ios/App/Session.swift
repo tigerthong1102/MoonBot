@@ -505,7 +505,7 @@ final class Session: ObservableObject {
                 preview = preview.forNewPairing()
             }
             connection = preview
-#if MOBILE_CHAT_FIXTURE && targetEnvironment(simulator)
+#if MOBILE_CHAT_FIXTURE
             if standalone && arguments.contains("-deletion-preview") {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [DeletionPreviewProtocol.self]
@@ -1868,7 +1868,11 @@ final class Session: ObservableObject {
                     scopeUnavailable?()
                 }
             }
-            actionError = error.localizedDescription
+            if isMobileAccount, case APIError.status(402, _) = error {
+                actionError = AppLanguage.message(LocalizedStringResource("Not enough StartupBot credit for this chat. Your personal API balance is separate.", table: "StartupBotMobile"))
+            } else {
+                actionError = error.localizedDescription
+            }
             return false
         }
     }

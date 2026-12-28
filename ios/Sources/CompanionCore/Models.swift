@@ -913,11 +913,12 @@ public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var orgBlocked: Bool? = nil
     public var needsCliUpdate: String? = nil
     public var unavailableInChat: Bool? = nil
+    public var effortLevels: [String]? = nil
     public var isBlockedForChat: Bool {
         orgBlocked == true || needsCliUpdate != nil || unavailableInChat == true
     }
 
-    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, orgBlocked, needsCliUpdate, unavailableInChat }
+    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, orgBlocked, needsCliUpdate, unavailableInChat, effortLevels }
 
     public init(id: String, label: String, tokenRates: ModelTokenRates? = nil) {
         self.id = id
@@ -937,6 +938,8 @@ public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
         catch { needsCliUpdate = "unknown" }
         do { unavailableInChat = try values.decodeIfPresent(Bool.self, forKey: .unavailableInChat) }
         catch { unavailableInChat = true }
+        do { effortLevels = try values.decodeIfPresent([String].self, forKey: .effortLevels) }
+        catch { effortLevels = [] }
     }
 }
 
@@ -974,7 +977,18 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
 
     /// Retain a saved model identity, but never offer a stale/unverified account catalog as a new choice.
     public var hasConfirmedModelCatalog: Bool {
-        snapshot.isAvailable && snapshot.unverified != true && modelsUnconfirmed != true
+        snapshot.isAvailable && snapshot.unverified != true && modelsUnconfirmed != true &&
+            (access != "api" || snapshot.authenticated != false)
+    }
+
+    public func offeredEfforts(for model: String) -> [String] {
+        guard hasConfirmedModelCatalog else { return [] }
+        let option = models.options.first { $0.id == model }
+        guard option?.isBlockedForChat != true else { return [] }
+        var seen = Set<String>()
+        return (option?.effortLevels ?? capabilities?.effortLevels ?? []).filter {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0).inserted
+        }
     }
 
     public func displayTokenRates(_ option: ModelOption?) -> ModelTokenRates? {

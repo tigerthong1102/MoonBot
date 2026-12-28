@@ -23,7 +23,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,9 +47,9 @@ internal fun AccountAgentCreateSheet(workspace: AccountAgentWorkspace, onCreated
     var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained) }
     var running by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(retained != null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    EditableSheet(running, attempt == null && name.isNotBlank(), onDismiss) { close ->
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.account_agent_new), style = MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(stringResource(R.string.account_agent_new), close, enabled = !running)
             OutlinedTextField(name, { name = it }, enabled = attempt == null && !running,
                 label = { Text(stringResource(R.string.account_agent_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (failed) Text(stringResource(if (attempt != null) R.string.account_operation_retry else R.string.ui_something_went_wrong), color = MaterialTheme.colorScheme.error)
@@ -86,9 +85,9 @@ internal fun AccountGroupCreateSheet(workspace: AccountAgentWorkspace, onCreated
     var attempt by remember(workspace.scope, workspace.historyGeneration) { mutableStateOf(retained) }
     var running by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(retained != null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    EditableSheet(running, attempt == null && (name.isNotBlank() || members.isNotEmpty()), onDismiss) { close ->
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.ui_new_group), style = MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(stringResource(R.string.ui_new_group), close, enabled = !running)
             OutlinedTextField(name, { name = it }, enabled = attempt == null && !running,
                 label = { Text(stringResource(R.string.account_group_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.account_group_member_help), style = MaterialTheme.typography.bodySmall)
@@ -324,7 +323,6 @@ internal fun AccountGroupChatScreen(workspace: AccountAgentWorkspace, initial: A
         }
         if (!session.permitsAccountWorkspace(workspace) || (loaded && current == null)) {
             Text(stringResource(R.string.account_group_unavailable), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onBack) { Text(stringResource(R.string.ui_back)) }
         } else if (current == null) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         } else {

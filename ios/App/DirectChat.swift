@@ -9,14 +9,50 @@ enum DirectProvider: String, CaseIterable, Codable {
     case deepSeek = "DeepSeek"
     case openRouter = "OpenRouter"
 
+    case grok = "Grok"
+    case mistral = "Mistral"
+    case qwen = "Qwen"
+    case kimi = "Kimi"
+    case minimax = "MiniMax"
+    case groq = "Groq"
+    case glm = "GLM"
+
+    static func detected(in input: String) -> DirectProvider? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let formats: [(String, DirectProvider)] = [
+            ("sk-or-", .openRouter), ("sk-ant-", .claude), ("sk-proj-", .openAI), ("sk-svcacct-", .openAI),
+            ("sk-api-", .minimax), ("xai-", .grok), ("AIza", .gemini), ("gsk_", .groq)
+        ]
+        return formats.first(where: { value.hasPrefix($0.0) })?.1
+    }
+
     var endpoint: String {
         switch self {
         case .openAI: "https://api.openai.com/v1/chat/completions"
         case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         case .claude: "https://api.anthropic.com/v1/messages"
         case .deepSeek: "https://api.deepseek.com/chat/completions"
+        case .grok: "https://api.x.ai/v1/chat/completions"
+        case .mistral: "https://api.mistral.ai/v1/chat/completions"
+        case .qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
+        case .kimi: "https://api.moonshot.ai/v1/chat/completions"
+        case .minimax: "https://api.minimax.io/v1/chat/completions"
+        case .groq: "https://api.groq.com/openai/v1/chat/completions"
+        case .glm: "https://api.z.ai/api/paas/v4/chat/completions"
         case .openRouter: "https://openrouter.ai/api/v1/chat/completions"
         }
+    }
+
+    private static let catalog: [String: [String]] = {
+        guard let url = Bundle.main.url(forResource: "direct-models", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let entries = try? JSONDecoder().decode([String: [String]].self, from: data)
+        else { return [:] }
+        return entries
+    }()
+
+    var models: [String] {
+        Self.catalog[self == .claude ? "anthropic" : rawValue.lowercased()] ?? [example]
     }
 
     var example: String {
@@ -25,13 +61,33 @@ enum DirectProvider: String, CaseIterable, Codable {
         case .gemini: "gemini-4-hydrogen"
         case .claude: "claude-haiku-4-5"
         case .deepSeek: "deepseek-flash"
+        case .grok: "grok-4.7"
+        case .mistral: "mistral-small-latest"
+        case .qwen: "qwen-plus"
+        case .kimi: "kimi-k3"
+        case .minimax: "MiniMax-M3.1-Flash"
+        case .groq: "openai/gpt-oss-120b"
+        case .glm: "glm-5.4"
         case .openRouter: "openai/gpt-5.4-mini"
         }
     }
 }
 
+struct DirectModelSelection {
+    var preset: String
+    var custom: String
+    var value: String { preset.isEmpty ? custom : preset }
+
+    init(_ provider: DirectProvider, saved: String? = nil) {
+        let models = provider.models
+        let initial = saved ?? models.first ?? provider.example
+        preset = models.contains(initial) ? initial : ""
+        custom = preset.isEmpty ? initial : ""
+    }
+}
+
 enum DirectChatError: Error {
-    case invalid, unavailable, tooLong, failed, incomplete
+    case invalid, unavailable, tooLong, failed, incomplete, cancelled
 }
 
 struct DirectCredential: Codable {
@@ -48,12 +104,17 @@ struct DirectCredential: Codable {
         try validate()
     }
 
+    func matches(_ other: DirectCredential) -> Bool {
+        provider == other.provider && model == other.model && key == other.key
+    }
+
     func validate() throws {
-        guard (8...2048).contains(key.utf8.count), key.utf8.allSatisfy({ (33...126).contains($0) }),
+        guard DirectProvider.detected(in: key).map({ $0 == provider }) != false,
+              (8...2048).contains(key.utf8.count), key.utf8.allSatisfy({ (33...126).contains($0) }),
               (1...160).contains(model.utf8.count), !model.contains(key),
               !model.split(separator: "/").contains(where: { $0.hasPrefix("sk-") || $0.hasPrefix("AIza") }),
               model.range(of: #"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*\z"#, options: .regularExpression) != nil,
-              provider == .openRouter || !model.contains("/"),
+              provider == .openRouter || provider == .groq || !model.contains("/"),
               provider != .gemini || !model.contains(":") else { throw DirectChatError.invalid }
     }
 }
@@ -63,6 +124,12 @@ struct DirectKeychain {
     init(service: String = "ai.startupbot.ios.direct-chat") { self.service = service }
 
     init(connectionID: String?) {
+        #if DEBUG && MOBILE_CHAT_FIXTURE
+        if ProcessInfo.processInfo.arguments.contains("--isolated-api-home-test"), connectionID == nil {
+            self.init(service: "ai.startupbot.ios.test.provider-home")
+            return
+        }
+        #endif
         if let connectionID {
             let hash = SHA256.hash(data: Data(connectionID.utf8))
             self.init(service: "ai.startupbot.ios.direct-chat." + Data(hash).base64EncodedString())
@@ -79,6 +146,17 @@ struct DirectKeychain {
     }
 
     func read() throws -> DirectCredential? {
+        let value = try record()
+        try value?.validate()
+        return value
+    }
+
+    func invalidID() throws -> UUID? {
+        guard let value = try record() else { return nil }
+        do { try value.validate(); return nil } catch { return value.id }
+    }
+
+    private func record() throws -> DirectCredential? {
         var lookup = query
         lookup[kSecReturnData as String] = true
         var item: CFTypeRef?
@@ -87,7 +165,6 @@ struct DirectKeychain {
         guard status == errSecSuccess, let data = item as? Data,
               let credential = try? JSONDecoder().decode(DirectCredential.self, from: data)
         else { throw DirectChatError.unavailable }
-        try credential.validate()
         return credential
     }
 
@@ -114,6 +191,27 @@ struct DirectMessage: Identifiable {
     let id = UUID()
     let fromUser: Bool
     let text: String
+}
+
+struct DirectTranscript {
+    private(set) var visible: [DirectMessage] = []
+    private(set) var boundaries: Set<UUID> = []
+    private var start = 0
+
+    var nextCount: Int { visible.count - start + 1 }
+
+    func request(_ turn: DirectMessage, newThread: Bool) -> [DirectMessage] {
+        newThread ? [turn] : Array(visible[start...]) + [turn]
+    }
+
+    mutating func accept(_ turn: DirectMessage, reply: String, newThread: Bool) {
+        if newThread && !visible.isEmpty {
+            boundaries.insert(turn.id)
+            start = visible.count
+        }
+        visible.append(turn)
+        visible.append(DirectMessage(fromUser: false, text: reply))
+    }
 }
 
 final class DirectChatTransport: NSObject, URLSessionTaskDelegate {

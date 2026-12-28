@@ -20,6 +20,7 @@ import com.openmausbot.companion.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.openmausbot.companion.core.APIError
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Session
 import java.net.URI
@@ -62,12 +63,16 @@ internal fun PersonalUpdates(session: Session, connectionId: String, settings: B
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { open = false }) { Text(if (locale.language == "vi") "Đóng" else "Close") }
+                SheetCloseButton(onClose = { open = false })
             }
             key(connectionId, epoch, locale) { UpdatePanel(session, connectionId, locale.toLanguageTag()) }
         }
     }
 }
+
+internal fun hasPendingPreferences(
+    saved: CompanionClient.UpdateSettings, draft: CompanionClient.UpdateSettings, editing: Boolean,
+) = editing || draft != saved
 
 @Composable
 private fun UpdatePanel(session: Session, id: String, lang: String) {
@@ -86,18 +91,21 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
 
     suspend fun run(action: String?) {
         if (busy) return
+        val epoch = session.clientEpoch.value
         busy = true
         failed = false
         try {
             val snapshot = data
             if (snapshot != null && action != null) {
                 session.questionConsent = null
-                session.mobileAccountRequest(id) {
+                requireNotNull(session.mobileAccountRequest(id) {
                     it.changeUpdates(snapshot, action, if (action == "save") draft else null)
-                }
+                })
             }
-            val epoch = session.clientEpoch.value
-            val result = requireNotNull(session.mobileAccountRequest(id) { it.updates(lang) })
+            val result = requireNotNull(session.mobileAccountRequest(id) {
+                try { Result.success(it.updates(lang)) }
+                catch (error: APIError.Transport) { Result.failure(error.cause ?: error) }
+            }).getOrThrow()
             if (session.clientEpoch.value != epoch) return
             session.questionConsent = if (result.settings.enabled && result.settings.questions) {
                 val profile = CompanionClient.UpdateProfile(result.owner, result.revision, result.settings)
@@ -113,10 +121,14 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             failed = true
-            data = null
-            draft = null
+            val offline = error is java.net.SocketTimeoutException || error is java.net.UnknownHostException ||
+                error is java.net.ConnectException
+            if (!offline || action != null || epoch != session.clientEpoch.value) {
+                data = null
+                draft = null
+            }
         } finally {
             busy = false
         }
@@ -127,9 +139,16 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     if (busy) { CircularProgressIndicator(); return }
     if (failed) {
         TextButton(onClick = { scope.launch { run(null) } }) { Text(copy("Refresh updates","Tải lại bản tin")) }
-        return
+        TextButton(onClick = {
+            try { links.openUri("https://news.startupbot.ai/" + copy("", "vi/")) }
+            catch (_: IllegalArgumentException) { failed = true }
+        }) { Text("news.startupbot.ai") }
     }
     if (result == null || selected == null) return
+    val editing = hasPendingPreferences(result.settings, selected, personalizing)
+    if (!editing && !failed) {
+        TextButton(onClick = { scope.launch { run(null) } }) { Text(copy("Refresh updates", "Tải lại bản tin")) }
+    }
     val tip = result.tip
     if (tip != null) {
         var revealed by remember(tip) { mutableStateOf(false) }
@@ -161,7 +180,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
                     pinnedLabel = if (article.pinned) copy("Pinned", "Đã ghim") else null,
                     modifier = Modifier.weight(1f),
                 ) {
-                    if (result.settings.enabled && (result.settings.learn || result.settings.measure) && article.topic in result.topics) {
+                    if (!failed && result.settings.enabled && (result.settings.learn || result.settings.measure) && article.topic in result.topics) {
                         scope.launch {
                             try {
                                 session.mobileAccountRequest(id) {
@@ -195,7 +214,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
                                     draft=selected.copy(follow=next,less=(selected.less-key)+listOfNotNull(key.takeIf{index==1}),
                                         mute=(selected.mute-key)+listOfNotNull(key.takeIf{index==2}),alerts=selected.alerts && next.isNotEmpty())
                                     more=false
-                                    scope.launch { run("save") }
+                                    if (editing) personalizing = true else scope.launch { run("save") }
                                 })
                             }
                         }
@@ -203,6 +222,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
                 }
             }
         }
+        if (firstStory) Text(copy("No articles to show.", "Chưa có bài viết để hiển thị."))
     }
     HorizontalDivider()
     TextButton(onClick = { personalizing = !personalizing }) { Text(copy("Personalize","Cá nhân hóa")) }

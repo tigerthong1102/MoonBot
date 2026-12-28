@@ -269,7 +269,7 @@ const currencyLine=/^\s*(?:(?:all\s+)?(?:(?:prices?|fees?|costs?|rates?|amounts?
 function priceOptions(clause:string) {
   const options:string[]=[];
   let start=0;
-  const separators=Array.from(clause.matchAll(/(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:\/|\()\s*(?!\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người)(?![\p{L}\p{N}])[^0-9(\/]*(?:[(\/]|$))(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/gu));
+  const separators=Array.from(clause.matchAll(/(?<!\b(?:plan|tier|model|series|sku|gói|goi))(?:\/|\()\s*(?!\s*[0-9]+(?:\s*[-–]\s*[0-9]+)?[\s-]+(?:users?|seats?|người)(?![\p{L}\p{N}])[^0-9(/]*(?:[(/]|$))(?=(?:\p{Sc}\s*|[a-z]{3}\s*)?[0-9])/gu));
   for (const [i,hit] of separators.entries()) {
     const left=clause.slice(start,hit.index);
     if (!priceEvidence(left) || !priceEvidence(clause.slice(hit.index+hit[0].length,separators[i+1]?.index).split("(",1)[0])) continue;

@@ -174,7 +174,7 @@ struct DirectChatView: View {
             }
             .privacySensitive()
         }
-        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmClose, titleVisibility: .visible) {
+        .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmClose) {
             Button(role: .destructive, action: exit) { Text("Discard changes", tableName: "StartupBotMobile") }
             Button("Cancel", role: .cancel) {}
         } message: { storage }

@@ -50,10 +50,11 @@ final class DirectChatUITests: XCTestCase {
         let other = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "MacBook Air")).firstMatch
         XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
         other.tap()
-        let discard = app.buttons["Discard changes"]
+        let discard = app.alerts.buttons["Discard changes"]
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
-        app.buttons["Cancel"].tap()
+        app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["Close"].firstMatch.tap()
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(draft.waitForExistence(timeout: 5))

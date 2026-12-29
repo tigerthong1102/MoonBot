@@ -162,6 +162,7 @@ struct CompanyWorkspaceView: View {
             } label: {
                 Label("Create", systemImage: "plus")
             }
+            .accessibilityIdentifier("company-create")
         }
         if rows.isEmpty && !companyQuery.isEmpty {
             ContentUnavailableView.search(text: companyQuery)
@@ -769,9 +770,9 @@ struct WorkspaceSwitchButton<Content: View>: View {
             if hasHomeDraft { pending = request }
             else { switchWorkspace(request) }
         } label: { label() }
-        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
-                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                            titleVisibility: .visible, presenting: pending) { request in
+        .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+               presenting: pending) { request in
             Button(role: .destructive) { switchWorkspace(request) } label: {
                 Text("Discard changes", tableName: "StartupBotMobile")
             }

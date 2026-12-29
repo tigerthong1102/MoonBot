@@ -157,9 +157,9 @@ struct ProviderPairingButton<Label: View>: View {
                 action()
             }
         } label: { label() }
-        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
-                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                            titleVisibility: .visible, presenting: pending) { source in
+        .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+               presenting: pending) { source in
             Button(role: .destructive) {
                 guard source == home.active, source.scope == session.providerHomeScope else { return }
                 action()

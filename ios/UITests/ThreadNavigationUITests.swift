@@ -248,9 +248,9 @@ final class ThreadNavigationUITests: XCTestCase {
             let other = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "MacBook Air")).firstMatch
             XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
             other.tap()
-            let discard = app.buttons["Discard changes"]
+            let discard = app.alerts.buttons["Discard changes"]
             XCTAssertTrue(discard.waitForExistence(timeout: 5))
-            app.buttons["Cancel"].tap()
+            app.alerts.buttons["Cancel"].tap()
             XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
             XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
         }
@@ -1149,9 +1149,11 @@ final class ThreadNavigationUITests: XCTestCase {
             row.tap()
             let bar = app.navigationBars["Business profiles"]
             XCTAssertTrue(bar.waitForExistence(timeout: 5))
-            let create = app.buttons["Create"]
+            let create = app.buttons["company-create"]
             XCTAssertTrue(create.wait(for: \.isHittable, toEqual: true, timeout: 5))
-            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Create")).count, 1)
+            XCTAssertEqual(create.label, "Create")
+            let profileActions = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Create", "agents-create-menu"))
+            XCTAssertEqual(profileActions.count, 1)
             let first = app.buttons["Maple Studio"]
             XCTAssertEqual(first.exists, count > 0)
             if count > 0 { XCTAssertLessThanOrEqual(create.frame.maxY, first.frame.minY + 1) }

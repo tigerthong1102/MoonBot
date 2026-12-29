@@ -86,6 +86,8 @@ export function inventoryStore(db,key,clock){
       const limit=(scaled(product.limit)+delta)/1000;
       if(!validStock((scaled(limit)-scaled(sold))/1000,unit)||scaled(limit)<scaled(held)+scaled(sold))invalid();
       product.limit=limit;
+      // A physical recount also confirms the SKU when the count is unchanged.
+      (inventory.checks??={})[JSON.stringify([name,unit])]=row.data.authority+1;
     }
     if(operation==="settings" || (operation==="in" && cost!==undefined)){
       if(operation==="settings" && !validStock(minimum,unit))invalid();

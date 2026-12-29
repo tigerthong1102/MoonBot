@@ -104,31 +104,68 @@ export function careRequest(input,book,read,active=false){
     "Mình sẽ báo chủ khi có đủ "+title+" trong thời hạn trò chuyện, tối đa 7 ngày. Chưa giữ hàng. Nhắn “Hủy nhắc hàng” để dừng."};
 }
 
-// A ticket can include several products. Match the subject of each stock
-// statement before looking at negation, quantities or unrelated follow-ups.
+// Resolve whole product names before parsing the predicate. In particular,
+// "không còn" (out of stock) and "không cồn" (alcohol-free) fold identically.
+function stockClauses(text,item,items){
+  const name=fold(item.name);
+  const names=[...new Set([name,...items.map(w=>fold(w.name))].filter(Boolean))].sort((a,b)=>b.length-a.length);
+  const results=[];
+  for(const sentence of text.split(/[!;\n]|(?<!\d)\.|\.(?!\d)/).map(fold)){
+    if(/\b(?:neu|if|whether|khi nao)\b/.test(sentence) || /,\s*(?:dung khong|phai khong|right)\b/.test(sentence))continue;
+    // Keep a list of subjects across commas until its predicate arrives.
+    let subjects=[];
+    for(const [index,part] of sentence.split(/(?<!\d),|,(?!\d)/).entries()){
+      let words=part.trim();
+      if(!words)continue;
+      if(/[?？]|\b(?:thi bao|hay khong|hoac)\b/.test(words)){subjects=[];continue;}
+      const head=()=>names.find(n=>words===n || words.startsWith(n+" ") || words.startsWith(n+":"));
+      while(!head()){
+        const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the) /,"");
+        if(next===words)break;
+        words=next;
+      }
+      // In "bên chị hết cơm gà rồi", the product follows the verb.
+      const inverted=!head() && /^(?:(?:da |vua )?(?:het|chua co|khong con|khong co|co san|con hang)) /.exec(words);
+      if(inverted)words=words.slice(inverted[0].length);
+      while(words){
+        const product=head();
+        if(!product)break;
+        subjects.push(product);
+        words=words.slice(product.length).replace(/^:? */,"");
+        if(!/^(?:va|and) /.test(words))break;
+        words=words.replace(/^(?:va|and) /,"");
+        // A shop can include a second product that was not in this alert.
+        // Only share its predicate with the first when it is explicitly plural.
+        if(!head())words=words.replace(/^[\p{L}\p{N} ]{1,80}? (?=(?:deu|are) )/u,"");
+      }
+      if(!words && subjects.length && !inverted)continue;
+      const applies=subjects.length?subjects.includes(name):items.length===1 && index===0;
+      if(applies)results.push({named:subjects.length>0,words:(inverted?inverted[0]+words:words).trim()});
+      subjects=[];
+    }
+  }
+  return results;
+}
+
 export function stockReplyStatus(text,answer,item,items){
   if(!text?.trim())return;
   if(text.trim()===answer)return "confirmed";
-  const name=fold(item.name);
-  const product=s=>s===name || (!items.some(w=>fold(w.name)===s) &&
-    s.replace(/^(?:ca |mon |both |the )/,"")===name);
   let status;
-  for(const part of text.split(/[!;\n]|(?<!\d)[.,]|[.,](?!\d)/)){
-    const line=fold(part);
-    if(/[?？]|\b(?:thi bao|hay khong|hoac|whether)\b/.test(line))continue;
-    const denial=/\b(?:(?:da |deu )?(?:het|chua (?:co|du)|khong (?:co|con|du))|sold out|out of stock|unavailable|not (?:available|in stock))\b/.exec(line);
-    const match=denial??/\b(?:(?:da |deu )?(?:co (?:lai |hang |du )?roi|co du|ve roi|da ve|co san|san hang|con hang)|(?:back )?in stock|available)\b/.exec(line);
+  for(const {words,named} of stockClauses(text,item,items)){
+    const predicate=words.replace(/^(?:is |are |deu |da |vua |hien )+(?:both )?/,"");
+    const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock))\b/.exec(predicate);
+    if(denial){
+      const rest=predicate.slice(denial[0].length).trim();
+      if(!rest || /^(?:roi|hang|nhe|nha|a|ban|em|anh|chi|nen|vi|today|now|until|and|so)\b/.test(rest))return "review";
+      continue;
+    }
+    if(!item.explicit || /\b(?:khong|chua|not|no)\b/.test(predicate))continue;
+    const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|ve|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
     if(!match)continue;
-    const subject=line.slice(0,match.index).replace(/[:\s]+$/,"").replace(/ (?:is|are)(?: both)?$/,"");
-    if(subject ? !product(subject) && !subject.split(/\s+(?:va|and)\s+/).some(product) : items.length!==1)continue;
-    const rest=line.slice(match.index+match[0].length).trim();
-    if(/\b(?:khong|chua|neu|if|not|no)\b/.test(rest))continue;
-    if(denial)return "review";
-    if(!item.explicit)continue;
-    if(match[0].endsWith("co du")){
-      const count=quantity(rest.replace(/ roi\b.*$/,""),item.unit);
-      if(count!==item.count)continue;
-    }else if(!subject && rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())continue;
+    const rest=predicate.slice(match[0].length).trim();
+    if(match[0]==="co du"){
+      if(quantity(rest.replace(/ roi\b.*$/,""),item.unit)!==item.count)continue;
+    }else if(!named && rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())continue;
     status="confirmed";
   }
   return status;
@@ -139,7 +176,12 @@ export function careHint(state,book){
   const card=state.card;
   function render(en){
     const hints=[];
+    for(const w of state.denials??[])if(available(book,w)){
+      hints.push(en?"You reported "+w.name+" sold out, but stock is recorded. Please check the count.":
+        "Bạn đã báo hết "+w.name+" nhưng sổ vẫn còn. Hãy kiểm tra lại tồn kho.");
+    }
     for(const w of state.watches.filter(w=>w.notified)){
+      if(state.denials?.some(d=>d.name===w.name && d.unit===w.unit))continue;
       const title=label(w,en);
       if(!available(book,w))hints.push(en?title+" is no longer available in full.":title+" hiện không còn đủ.");
       else if(w.explicit)hints.push(en?"In stock. Customer requested a reminder for "+title+".":"Đã đủ "+title+". Khách đã nhờ báo khi có hàng.");

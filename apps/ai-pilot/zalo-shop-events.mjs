@@ -199,7 +199,7 @@ export function shopEvents(store,clock,desk=false) {
         ?care.replaceQuantity(row,customer,request,e.timestamp,store.cancelPending):undefined;
       // A stock denial from the shop overrides the recorded quantity. Let
       // the owner reconcile the discrepancy before Ken promises availability.
-      if(coverage?.review){
+      if(saved==="review" || coverage?.review){
         captureTicket(store,row,customer,e,admitted,clock(),false,{unclearStock:true});
         return true;
       }

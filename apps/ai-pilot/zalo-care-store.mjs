@@ -19,13 +19,21 @@ export function careStore(db,key,clock,put,find){
     const g=row.data.grants?.[peer];
     if(g?.state==="allowed" && g.scope==="sales" && g.expires>clock())return g;
   }
+  function stockVersion(row,w){
+    const product=row.data.book.shop.products.find(p=>p.name===w.name && p.unit===w.unit);
+    const check=row.data.inventory?.checks?.[JSON.stringify([w.name,w.unit])];
+    return JSON.stringify([row.data.ledgerId,product?.limit,check]);
+  }
   function read(row,customer){
     const peer=peerOf(row,customer);
     const grant=permission(row,peer);
     if(!grant)return;
     const data=db.prepare("SELECT content FROM zalo_care WHERE endpoint=? AND peer=? AND expires=?")
       .get(row.endpoint,peer,grant.expires);
-    if(data)return JSON.parse(open(key,scope(row,peer),data.content));
+    if(!data)return;
+    const state=JSON.parse(open(key,scope(row,peer),data.content));
+    if(state.denials)state.denials=state.denials.filter(w=>w.version===stockVersion(row,w));
+    return state;
   }
   function remove(row,customer){
     db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND peer=?").run(row.endpoint,peerOf(row,customer));
@@ -39,11 +47,29 @@ export function careStore(db,key,clock,put,find){
       for(const [id,at] of Object.entries(state.stockTimes))if(at<cutoff)delete state.stockTimes[id];
       if(!Object.keys(state.stockTimes).length)delete state.stockTimes;
     }
-    if(!state.card && !state.watches.length && !state.stockTimes)return remove(row,state.customer);
+    if(!state.card && !state.watches.length && !state.denials?.length && !state.stockTimes)return remove(row,state.customer);
     const pending=Number(state.watches.some(w=>!w.notified));
     db.prepare("INSERT INTO zalo_care(endpoint,peer,expires,pending,content) VALUES(?,?,?,?,?) "+
       "ON CONFLICT(endpoint,peer) DO UPDATE SET expires=excluded.expires,pending=excluded.pending,content=excluded.content")
       .run(row.endpoint,peer,grant.expires,pending,seal(key,scope(row,peer),JSON.stringify(state)));
+  }
+  // Keep the owner's correction with this conversation, not in the outbox.
+  // A receipt can retire the message before the customer asks again.
+  function noteReply(row,state,text){
+    const items=new Map();
+    for(const w of state.watches)if(w.notified)items.set(stockKey(w),w);
+    for(const w of state.denials??[])if(!items.has(stockKey(w)))items.set(stockKey(w),w);
+    if(!items.size)return;
+    const known=[...items.values()];
+    const denials=new Map(state.denials?.map(w=>[stockKey(w),w]));
+    for(const w of known){
+      const status=stockReplyStatus(text,"",{...w,explicit:true},known);
+      if(status==="review")denials.set(stockKey(w),{name:w.name,unit:w.unit,count:w.count,version:stockVersion(row,w)});
+      if(status==="confirmed")denials.delete(stockKey(w));
+    }
+    if(!denials.size && !state.denials?.length)return;
+    state.denials=[...denials.values()];
+    write(row,state);
   }
   function stop(row,customer,at,store){
     const grant=permission(row,peerOf(row,customer));
@@ -114,6 +140,7 @@ export function careStore(db,key,clock,put,find){
     if(requested)(state.stockTimes??={})[stockKey(requested)]=event.timestamp;
     if(changed)withdraw(row,state);
     write(row,state);
+    if(request?.satisfied && state.denials?.some(w=>stockKey(w)===stockKey(request.satisfied)))return "review";
     return true;
   }
   function fulfills(items,w){
@@ -180,6 +207,8 @@ export function careStore(db,key,clock,put,find){
     if(!fulfilled)grant.noStockAlerts=true;
     const state=read(row,customer);
     if(!state)return;
+    const removedDenial=!fulfilled && state.denials?.length;
+    if(removedDenial)delete state.denials;
     const cardRemoved=all && !!state.card;
     if(all){delete state.card;delete state.cardTimes;delete state.cardAt;}
     const ready=state.watches.filter(w=>w.notified);
@@ -187,7 +216,7 @@ export function careStore(db,key,clock,put,find){
     state.watches=state.watches.filter(w=>fulfilled?!fulfills(fulfilled,w):w.explicit && w.at>cutoff);
     // Older profiles have explicit watches but no per-item timestamps map.
     const retained=state.watches.some(w=>w.explicit && w.at>cutoff);
-    if(!cardRemoved && size===state.watches.length && (fulfilled || !state.stockTimes))return retained;
+    if(!removedDenial && !cardRemoved && size===state.watches.length && (fulfilled || !state.stockTimes))return retained;
     if(!fulfilled && state.stockTimes){
       for(const [id,at] of Object.entries(state.stockTimes))if(at<=cutoff)delete state.stockTimes[id];
     }
@@ -321,7 +350,7 @@ export function careStore(db,key,clock,put,find){
     put(row,ticket);
     write(row,state);
   }
-  return {read,remember,clear,fulfill,replaceQuantity,cancelStockReplies,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
+  return {read,remember,noteReply,clear,fulfill,replaceQuantity,cancelStockReplies,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

@@ -189,7 +189,8 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
   let result;
   for(const {words} of stockClauses(text,item,items,allowUnnamed)){
     if(/^da (?:ban|dat|mua)\b/.test(words))return review;
-    const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"");
+    const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"")
+      .replace(/(?:^| )(?:and )?sold (?:by (?:the )?[a-z]+|individually|separately)$/,"");
     const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock|enough))\b/.exec(predicate);
     if(denial){
       const rest=predicate.slice(denial[0].length).trim();

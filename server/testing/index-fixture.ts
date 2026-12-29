@@ -910,6 +910,8 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
     );
 
     boatStub = createServer(async (req, res) => {
+      // A later credential check must reach its own gate even if Windows closes an idle fixture socket.
+      if (req.url?.startsWith("/sandboxes")) res.setHeader("connection", "close");
       if (req.url?.startsWith("/v1/capabilities/")) {
         let raw = "";
         for await (const chunk of req) raw += chunk;

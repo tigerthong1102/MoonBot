@@ -10,7 +10,7 @@ import { z } from "zod";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { startFakeOAuth } from "./testing/fake-oauth-server.ts";
 import { withFreeSignInPort } from "./testing/ports.ts";
-import { BASE, FAKE_MCP_SERVER, PORT, api, boatPromptBodies, boatRouteCalls, deferredGate, drainSharedServer, fakeClaudeDump, fx, home, managedBoatCreatedIds, managedBoatNameForFixture, managedBoatRejectedTokens, mintTestCapability, protectedResourceOf, readJsonFileWhenReady, serverListing, signInThroughBrowser, useIndexServer } from "./testing/index-fixture.ts";
+import { BASE, FAKE_MCP_SERVER, PORT, api, boatPromptBodies, boatRouteCalls, boatStubPort, deferredGate, drainSharedServer, fakeClaudeDump, fx, home, managedBoatCreatedIds, managedBoatNameForFixture, managedBoatRejectedTokens, mintTestCapability, protectedResourceOf, readJsonFileWhenReady, serverListing, signInThroughBrowser, useIndexServer } from "./testing/index-fixture.ts";
 useIndexServer();
 
 describe("harness HTTP API", () => {
@@ -197,6 +197,17 @@ describe("harness HTTP API", () => {
     }
   });
 
+  it("closes the previous Boat fixture connection before another validation", async () => {
+    for (const [path, status] of [["/sandboxes/bx_3456789a", 404], ["/sandboxes?limit=1", 200]] as const) {
+      const response = await fetch(`http://127.0.0.1:${boatStubPort}${path}`, {
+        headers: { authorization: "Bearer box_good" },
+      });
+      await response.text();
+      expect(response.status).toBe(status);
+      expect(response.headers.get("connection")).toBe("close");
+    }
+  });
+
   it("excludes new Boat turns, lifecycle actions, and bot deletion while a token change validates", async () => {
     let botId = "";
     const validation = deferredGate();
@@ -211,8 +222,10 @@ describe("harness HTTP API", () => {
       changing = api("PUT", "/api/config", { box: { token: "box_slow" } });
       await Promise.race([
         validation.entered,
-        changing.then(({ status }) => {
-          throw new Error(`Boat settings returned ${status} before validation started`);
+        changing.then(({ status, body }) => {
+          const reason = body?.code === "key_rejected" ? "rejected" :
+            String(body?.error).startsWith("Couldn't reach boat.dev") ? "transport" : "unexpected response";
+          throw new Error(`Boat settings returned ${status} before validation started (${reason})`);
         }),
       ]);
       const lifecycle = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});

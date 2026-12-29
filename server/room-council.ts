@@ -99,6 +99,7 @@ export function councilRequest(text: string) {
 }
 
 export async function runCouncil(input: {
+  serialize?: boolean;
   question: string; status?: Record<string, unknown>; ownerBrief?: string; critique: boolean; board?: boolean; members: CouncilMember[]; chairId?: string; selectedCount?: number; signal: AbortSignal; language?: string;
   post(member: CouncilMember, phase: Phase, body: string): void;
   notice(body: string): void;
@@ -126,7 +127,7 @@ export async function runCouncil(input: {
   if (input.board && (!ceo || panel.length < 2)) return notice(serverLine(language, "server.roomCouncil.boardMissing"));
   if (!input.board && missing.length) return notice(serverLine(language, "server.roomCouncil.missing", { models: missing.join(", ") }));
   const label = (m: CouncilMember) => panel.some(p => p.id !== m.id && p.seat === m.seat) ? m.seat + " · " + m.model : m.seat;
-  const ask = async (member: CouncilMember, phase: Phase, instruction: string) => {
+  const request = async (member: CouncilMember, phase: Phase, instruction: string) => {
     if (signal.aborted) return;
     try {
       const answer = (await member.ask(instruction, AbortSignal.any([signal, AbortSignal.timeout(120000)]))).trim();
@@ -137,6 +138,13 @@ export async function runCouncil(input: {
     } catch {
       if (!signal.aborted) notice(serverLine(language, "server.roomCouncil.failed", { seat: member.seat, model: member.model }));
     }
+  };
+  let queue = Promise.resolve();
+  const ask = (...args: Parameters<typeof request>) => {
+    if (!input.serialize) return request(...args);
+    const result = queue.then(() => request(...args));
+    queue = result.then(() => {}, () => {});
+    return result;
   };
   const evidence = {
     ...(input.status ? { taskStatus: input.status } : {}),

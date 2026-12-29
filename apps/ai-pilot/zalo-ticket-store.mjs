@@ -22,6 +22,7 @@ export function ticketStore(db,key,clock){
     "CREATE INDEX IF NOT EXISTS zalo_ticket_feed ON zalo_tickets(endpoint,done,updated DESC,id);");
   const decode=(row,record)=>record&&JSON.parse(open(key,context(row,record.id),record.content));
   function put(row,item){
+    if(item.state==="closed")item.closedThrough=item.version;
     const peer=contact(row,item.customer);
     const grant=row.data.grants?.[peer];
     if(grant?.state!=="allowed"||grant.expires<=clock())return;
@@ -61,7 +62,7 @@ export function ticketStore(db,key,clock){
       const account=source.state==="closed"?null:care.read(row,source.customer)??null;
       const checks=[review,hint,source.state!=="closed" && care.hint(row,account)].filter(Boolean);
       const check=checks.length?{vi:checks.map(c=>c.vi).join(" "),en:checks.map(c=>c.en).join(" ")}:undefined;
-      const {customer:_contact,...item}=source;
+      const {customer:_contact,closedThrough:_closed,stockProfileVersion:_profile,stockReplyVersion:_stock,...item}=source;
       const last=item.messages.findLast(m=>m.from!=="ken");
       const draft=item.state!=="closed" && last?.from==="customer" && answerFor(row.data.answers,last.text,row.data.book.shop.products);
       const suggestions=check?[]:draft?[draft]:replyOptions(item);

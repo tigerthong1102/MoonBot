@@ -60,6 +60,14 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
       const stock=replyScope?.stockAlert;
       const row=independent && !stock?meta:(full??=store.load(owner));
+      if(stock?.fallbackFor && db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND contact=? "+
+        "AND status IN ('sent','resolved')").get(item.endpoint,stock.fallbackFor,item.contact)){
+        if(batch.length)break;
+        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL "+
+          "WHERE id=? AND status='pending'").run(item.id);
+        store.touch(row);
+        return {cancelled:true};
+      }
       const disabled=item.orderId==="answers" && !answersAllowed();
       const contactValid=Number.isSafeInteger(expires) && expires>clock();
       const agedOut=clock()-item.created>15*60000;

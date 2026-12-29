@@ -195,10 +195,9 @@ export function shopEvents(store,clock,desk=false) {
         reply=/^(?:please |notify |let me )/.test(text)?"You have five pending reminders. Send “Stop stock alerts” to clear them.":
           "Bạn đã có 5 lời nhắc. Nhắn “Hủy nhắc hàng” để xóa trước khi thêm mới.";
       }
-      if(saved && (request.watch || request.satisfied) &&
-          care.replaceQuantity(row,customer,request,e.timestamp,store.cancelPending)){
-        store.save(row);return true;
-      }
+      const coverage=saved && (request.watch || request.satisfied)
+        ?care.replaceQuantity(row,customer,request,e.timestamp,store.cancelPending):undefined;
+      if(coverage?.covered){store.save(row);return true;}
       if(request.satisfied && desk && store.atLimit(row)){
         captureTicket(store,row,customer,e,admitted,clock(),false);
         return true;
@@ -206,6 +205,7 @@ export function shopEvents(store,clock,desk=false) {
       if(!store.recentAnswer(row,e.conversationId,reply) && !(desk && store.atLimit(row))){
         const scope=request.satisfied?{stockAlert:{customer,items:[{...request.satisfied,explicit:true,
           at:e.timestamp,text:admitted.slice(0,300),ready:true}]}}:request.watch?{watch:{...request.watch,explicit:true,at:e.timestamp}}:undefined;
+        if(coverage?.fallbackFor)scope.stockAlert.fallbackFor=coverage.fallbackFor;
         store.enqueue(row,id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,scope);
       }
       store.save(row);return true;

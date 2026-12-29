@@ -125,21 +125,21 @@ export function careStore(db,key,clock,put,find){
     const sameItem=w=>w.name===next.name && w.unit===next.unit && !(w.at>at);
     // Refresh queued automatic replies even when recentAnswer would coalesce
     // the text. A manually written reply still applies if its facts agree.
-    let covered=false;
-    function refreshStock(alert){
-      // A single, unchanged, in-stock answer from the shop covers this repeat.
-      // Preserve its text and send deadline, but recover against the newest request.
-      if(!request.satisfied || alert.mixed || alert.items.length!==1)return false;
-      const item=alert.items[0];
-      if(!sameItem(item) || !item.ready || item.count!==next.count)return false;
+    const coverage={};
+    function refreshStock(alert,replyId){
+      if(!request.satisfied || alert.mixed)return false;
+      const item=alert.items.find(w=>sameItem(w) && w.explicit && w.ready && w.count===next.count);
+      if(!item)return false;
+      // Another item could invalidate the combined answer before dispatch.
+      // Keep a fallback until that exact message has a delivery receipt.
+      if(alert.items.length>1){coverage.fallbackFor=replyId;return false;}
       item.at=at;
-      item.explicit=true;
-      covered=true;
+      coverage.covered=true;
       return true;
     }
     retireReplies(row,customer,cancelPending,w=>sameItem(w) &&
       (w.count!==next.count || !!w.ready!==!!request.satisfied),sameItem,refreshStock);
-    return covered;
+    return coverage;
   }
   function retireReplies(row,customer,cancelPending,matches,automatic=matches,refreshStock){
     const peer=peerOf(row,customer);
@@ -160,7 +160,7 @@ export function careStore(db,key,clock,put,find){
     cancelPending(row,ticket.id,({replyScope})=>{
       const alert=replyScope?.stockAlert;
       if(!alert?.items.some(matches))return false;
-      replies.push(alert);
+      if(!alert.mixed || !(alert.version<=ticket.closedThrough))replies.push(alert);
       return true;
     },refreshStock);
     if(!replies.length)return;
@@ -179,13 +179,15 @@ export function careStore(db,key,clock,put,find){
     const ready=state.watches.filter(w=>w.notified);
     const size=state.watches.length;
     state.watches=state.watches.filter(w=>fulfilled?!fulfills(fulfilled,w):w.explicit && w.at>cutoff);
-    if(!cardRemoved && size===state.watches.length && (fulfilled || !state.stockTimes))return;
+    // Older profiles have explicit watches but no per-item timestamps map.
+    const retained=state.watches.some(w=>w.explicit && w.at>cutoff);
+    if(!cardRemoved && size===state.watches.length && (fulfilled || !state.stockTimes))return retained;
     if(!fulfilled && state.stockTimes){
       for(const [id,at] of Object.entries(state.stockTimes))if(at<=cutoff)delete state.stockTimes[id];
     }
     if(cardRemoved || ready.some(w=>!state.watches.includes(w)))withdraw(row,state);
     write(row,state);
-    return !!state.stockTimes;
+    return retained || !!state.stockTimes;
   }
   function withdraw(row,state){
     const ticket=find(row,state.customer);
@@ -239,8 +241,14 @@ export function careStore(db,key,clock,put,find){
   }
   function version(row,ticket,state=read(row,ticket.customer)){
     if(ticket.state==="closed")return ticket.version;
-    const mask=state?.watches.filter(w=>w.notified).reduce((bits,w,index)=>
-      available(row.data.book,w)?bits:bits|(1<<index),0)??0;
+    const alerts=state?.watches.filter(w=>w.notified)??[];
+    // Recovered replies can outnumber the five normal reminder slots. Keep
+    // the revision a safe integer even when the availability mask would not fit.
+    if(alerts.length>12){
+      const snapshot=[ticket.version,alerts.map(w=>!!available(row.data.book,w))];
+      return 2**52+Number.parseInt(digest(JSON.stringify(snapshot)).slice(0,13),16);
+    }
+    const mask=alerts.reduce((bits,w,index)=>available(row.data.book,w)?bits:bits|(1<<index),0);
     return ticket.version+mask*2**40;
   }
   function taking(row,ticket){
@@ -258,7 +266,7 @@ export function careStore(db,key,clock,put,find){
     write(row,state);
   }
   function settleCancelledReminder(row,ticket,alert){
-    if(ticket.state!=="waiting" || (!alert.mixed && ticket.version!==alert.version &&
+    if(alert.version<=ticket.closedThrough || ticket.state!=="waiting" || (!alert.mixed && ticket.version!==alert.version &&
        !(waitingOnStock(ticket) && ticket.stockReplyVersion===alert.version)))return false;
     ticket.state=alert.mixed?"open":"closed";
     ticket.updated=clock();
@@ -271,7 +279,7 @@ export function careStore(db,key,clock,put,find){
     if(!customer || !permission(row,peerOf(row,customer)))return;
     const state=read(row,customer)??{customer,watches:[]};
     const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
-    if(alert.mixed && (ticket.id!==id || ticket.state==="closed"))return;
+    if(alert.mixed && (ticket.id!==id || ticket.state==="closed" || alert.version<=ticket.closedThrough))return;
     const owned=!alert.mixed && ticket.id===id && (alert.version===ticket.version || waitingOnStock(ticket));
     if(!owned && ticket.state==="closed"){
       for(const m of ticket.messages)m.resolved=true;
@@ -280,27 +288,27 @@ export function careStore(db,key,clock,put,find){
     const restored=[],overflow=[],seen=new Set();
     for(const {ready:_ready,...w} of alert.items){
       const id=stockKey(w);
-      if(seen.has(id) || state.stockTimes?.[id]>w.at || state.watches.some(x=>x.name===w.name && x.unit===w.unit))continue;
+      if(seen.has(id) || state.stockTimes?.[id]>w.at)continue;
       seen.add(id);
-      if(state.watches.length>=maxWatches){overflow.push(w);continue;}
+      const index=state.watches.findIndex(x=>x.name===w.name && x.unit===w.unit);
+      if(index!==-1){
+        if(!w.explicit || state.watches[index].explicit)continue;
+        state.watches.splice(index,1);
+      }
+      if(state.watches.length>=maxWatches)overflow.push(w);
       state.watches.push({...w,notified:true});
       restored.push(w);
     }
-    if(!restored.length && !overflow.length){
+    if(!restored.length){
       if(ticket.id===id)settleCancelledReminder(row,ticket,alert);
       return;
     }
-    // The five reminder slots may have filled while a reply was queued.
-    // Resurface the original requests for manual review instead of dropping them.
-    if(overflow.length){
-      for(const w of overflow)ticket.messages.push({from:"customer",text:w.text,at:w.at});
-      ticket.messages=ticket.messages.slice(-24);
-    }
-    if(!alert.version){
-      for(const w of restored)ticket.messages.push({from:"customer",text:w.text,at:w.at,resolved:true});
-      ticket.messages=ticket.messages.slice(-24);
-    }
-    if(!overflow.length && restored.length && (owned || ticket.state==="closed" || state.ownAlert===ticket.version))state.ownAlert=ticket.version+1;
+    // A recovered alert remains structured until the owner handles it, even
+    // if the customer used every free slot while the original reply was queued.
+    for(const w of alert.version?overflow:restored)
+      ticket.messages.push({from:"customer",text:w.text,at:w.at,resolved:true});
+    ticket.messages=ticket.messages.slice(-24);
+    if(owned || ticket.state==="closed" || state.ownAlert===ticket.version)state.ownAlert=ticket.version+1;
     if(ticket.state!=="working")ticket.state="open";
     ticket.updated=clock();
     ticket.version++;

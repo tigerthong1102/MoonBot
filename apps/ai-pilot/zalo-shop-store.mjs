@@ -249,14 +249,14 @@ export function shopStore(ledger,key,clock,slot,books) {
   }
   function cancelPending(row,orderId,affected,refreshStock) {
     if(affected){
-      const replies=db.prepare("SELECT rowid AS position,id,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
+      const replies=db.prepare("SELECT rowid AS position,id,created,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
         "AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint,orderId);
       let count=0;
       for(const reply of replies){
         const payload=JSON.parse(open(key,scope(row,reply.id),reply.content));
         if(!affected(payload,reply.position)){
           const stock=payload.replyScope?.stockAlert;
-          if(stock && refreshStock?.(stock)){
+          if(stock && clock()-reply.created<=15*60_000 && refreshStock?.(stock,reply.id)){
             db.prepare("UPDATE zalo_shop_outbox SET content=? WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
               .run(seal(key,scope(row,reply.id),JSON.stringify(payload)),row.endpoint,reply.id);
           }

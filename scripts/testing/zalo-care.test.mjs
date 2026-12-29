@@ -1,6 +1,10 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 import {careRequest} from "../../apps/ai-pilot/zalo-care.mjs";
+import {careStore} from "../../apps/ai-pilot/zalo-care-store.mjs";
+import {digest} from "../../apps/ai-pilot/ledger-digest.mjs";
+import {seal} from "../../apps/ai-pilot/ledger-seal.mjs";
+import {DatabaseSync} from "node:sqlite";
 
 let test,now;
 const sync=()=>test.command("sync");
@@ -646,7 +650,10 @@ it("keeps the original request visible if all five slots fill while a reply is q
   expect(row.tickets[0].state).toBe("open");
   expect(row.tickets[0].messages.at(-1)).toMatchObject({from:"customer",text:expect.stringContaining("cơm chay")});
   expect((await alerts()).count).toBe(1);
+  await queueOwnerReply("Cơm chay có rồi.");
+  await say("Hủy nhắc hàng");
   await releaseDelivery();
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Cơm chay có rồi.");
   expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà và chay đều có rồi.");
 });
 it("recovers a coalesced in-stock answer with the customer's question",async()=>{
@@ -815,4 +822,74 @@ it.each(["later","queued","explicit"])("does not turn a price question into a ne
     expect(test.bot.sent.some(m=>m.text.includes("báo chủ") && m.text.includes("Cơm chay"))).toBe(true);
     expect((await veganStock(1)).tickets[0].check.vi).toContain("Cơm chay");
   }
+});
+it("recovers an explicit request ahead of an implicit price enquiry for another quantity",async()=>{
+  await stock(1);
+  await blockDelivery();
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Giá 2 cơm gà");
+  await stock(0);
+  await releaseDelivery();
+  const row=await stock(1);
+  expect(row.ticketOpen).toBe(1);
+  expect(row.tickets[0].check.vi).toContain("1 Cơm gà");
+  expect(row.tickets[0].check.vi).toContain("đã nhờ báo");
+});
+it.each(["expired","price","both"])("sends just the latest valid reply · %s",async mode=>{
+  const q="Khi nào có cơm gà báo em nhé";
+  if(mode==="both")await veganStock(0);
+  await say(mode==="price"?"Giá 1 cơm gà":q);
+  if(mode==="both")await say("Khi nào có cơm chay báo em nhé");
+  await stock(1);
+  if(mode==="both")await veganStock(1);
+  await blockDelivery();
+  const text=mode==="price"?"Giá là 45.000 đồng.":"Cơm gà và cơm chay đều có rồi nhé.";
+  await queueOwnerReply(text);
+  const stop=test.event("first","Hủy nhắc hàng",{date:++now});
+  now+=mode==="expired"?16*60_000:2000;
+  await say(q);
+  if(mode==="price")expect((await test.hook(stop)).status).toBe(200);
+  await releaseDelivery();
+  const sent=test.bot.sent.filter(m=>m.chat_id==="room-first").map(m=>m.text);
+  expect(sent.filter(t=>t===text)).toHaveLength(mode==="both"?1:0);
+  expect(sent.filter(t=>t.includes("Hiện có đủ"))).toHaveLength(mode==="both"?0:1);
+});
+it("keeps a newer parking exchange settled when a resolved mixed answer is cancelled",async()=>{
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Đơn hôm qua giao thiếu");
+  await stock(1);
+  await blockDelivery();
+  await queueOwnerReply("Để tôi kiểm tra, gà có rồi.");
+  const row=await sync(),t=row.tickets[0];
+  await test.command("ticketState",{authority:row.authority,id:t.id,ticketVersion:t.version,state:"closed"},row);
+  await say("Có chỗ đậu xe không?");
+  await queueOwnerReply("Có bãi đậu xe.");
+  await say("Khi nào có 2 cơm gà báo em nhé");
+  expect((await releaseDelivery()).tickets[0].state).toBe("waiting");
+  expect((await alerts()).count).toBe(0);
+  expect(test.bot.sent.map(m=>m.text)).toContain("Có bãi đậu xe.");
+});
+it("honours explicit watches persisted before stock timestamps existed",()=>{
+  const db=new DatabaseSync(":memory:");
+  try{
+    db.exec("CREATE TABLE zalo_shops(endpoint TEXT PRIMARY KEY);INSERT INTO zalo_shops VALUES('shop')");
+    const customer="visitor",peer=digest(JSON.stringify(["shop",customer])),expires=now+60_000;
+    const key=Buffer.alloc(32,1),scope=JSON.stringify(["zalo-care-v1","test","west","17","shop",peer]);
+    const row={endpoint:"shop",owner:"test",slot:"west",bot:"17",data:{
+      grants:{[peer]:{state:"allowed",scope:"sales",expires}},book:{shop:{products:[]},orders:[]}}};
+    const care=careStore(db,key,()=>now,vi.fn(),()=>undefined);
+    const watch={name:"Cơm gà",count:1,at:now-1000,explicit:true,text:"Báo mình khi có gà"};
+    db.prepare("INSERT INTO zalo_care VALUES(?,?,?,?,?)").run("shop",peer,expires,1,
+      seal(key,scope,JSON.stringify({customer,watches:[watch]})));
+    expect(care.stop(row,customer,now-2000,{cancelPending:vi.fn()})).toBe(true);
+    expect(care.read(row,customer).watches).toEqual([watch]);
+    care.stop(row,customer,now,{cancelPending:vi.fn()});
+    expect(care.read(row,customer)).toBeUndefined();
+    const watches=Array.from({length:14},(_,i)=>({...watch,name:"Item "+i,notified:true}));
+    const revision=()=>care.version(row,{version:1,state:"open"},{watches});
+    const before=revision();
+    expect(Number.isSafeInteger(before)).toBe(true);
+    row.data.book.shop.products.push({name:"Item 13",limit:1,price:2000});
+    expect(revision()).not.toBe(before);
+  }finally{db.close();}
 });

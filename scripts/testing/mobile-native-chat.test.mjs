@@ -248,7 +248,11 @@ it("generates an explicitly approved mobile Twin draft with no saved conversatio
   expect(await reply.json()).toEqual({draft:"Xin chào"});
   expect((await preview({})).status).toBe(409);
   expect(fixture.generations).toHaveLength(1);
-  expect(fixture.generations[0].messages.at(-1).content).toContain("OrchidExample");
+  const messages=fixture.generations[0].messages;
+  expect(messages[0].content).toContain("Examples guide tone only");
+  expect(messages[0].content).toContain("text-only Skill steps");
+  expect(JSON.parse(messages.at(-1).content)).toEqual({question:input.question,
+    references:[{name:source.name,kind:source.kind,text:source.text}]});
   expect(fixture.generations[0].tools).toBeUndefined();
   const history=await (await request(token,"/api/bots")).text();
   expect(history).not.toContain("OrchidExample");

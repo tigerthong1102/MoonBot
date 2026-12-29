@@ -58,6 +58,26 @@ let browserSession: string | undefined;
 let readingBrowserSession: Promise<Response> | undefined;
 let storageOwner: string | undefined;
 export function browserStorageOwner() { return storageOwner; }
+
+// The cached binding alone cannot authorize opening note bodies after a tab
+// resumes. A response belongs only to the session which started the read.
+export async function confirmedBrowserStorageOwner() {
+  const id=browserSession, owner=storageOwner;
+  if (!id || !owner) return;
+  const response=await serverFetch("/api/auth/session", {
+    credentials:"same-origin", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) return;
+  const session: unknown = await response.json();
+  if (!session || typeof session !== "object" ||
+      !("kind" in session) || session.kind !== "session" ||
+      !("id" in session) || session.id !== id ||
+      !("environmentId" in session) || session.environmentId !== owner ||
+      !("expiresAt" in session) || typeof session.expiresAt !== "number" ||
+      !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) return;
+  if (id === browserSession && owner === storageOwner) return owner;
+}
+
 export function bindBrowserSession(id: string, owner?: string) { browserSession = id; storageOwner = owner; }
 
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page

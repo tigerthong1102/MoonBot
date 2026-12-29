@@ -112,6 +112,20 @@ public final class PhoneTwinChat {
     }
     deinit { sqlite3_close(db) }
 
+    // Display only. Exported names and provider context must not gain the first line of a private note.
+    public func deviceSourceTitle(_ item: DeviceSourceInfo) throws -> String {
+        guard item.kind == "text" || (item.kind == "skill" && (item.name.range(
+            of: #"\p{N}{1,2}[:.]\p{N}{2}[:.]\p{N}{2}(?!.*\.\p{L}[\p{L}\p{N}]*$)"#, options: .regularExpression) != nil)) else { return item.name }
+        return try statement("SELECT substr(t.body,1,512) FROM device_parts p JOIN device_text t ON t.docid=p.id WHERE p.source=? AND p.part=0") { q in
+            sqlite3_bind_int64(q,1,item.id)
+            guard try step(q), let body = text(q,0) else { return item.name }
+            let first = body.trimmingCharacters(in:.whitespacesAndNewlines).prefix { !$0.isNewline }
+            let title = first.split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+            guard !title.isEmpty else { return item.name }
+            return title.count > 64 ? String(title.prefix(63)) + "…" : title
+        }
+    }
+
     func statement<T>(_ sql: String, _ work: (OpaquePointer) throws -> T) throws -> T {
         var raw: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &raw, nil) == SQLITE_OK, let raw else { throw ChatError.storage }

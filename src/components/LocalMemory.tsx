@@ -1,11 +1,15 @@
-import {useEffect, useId, useRef, useState, type RefObject} from "react";
+import { Paperclip } from "lucide-react";
+import {useCallback, useEffect, useId, useRef, useState, type RefObject} from "react";
 import {intlLocale, t} from "@/lib/i18n";
 import {readMemoryText} from "@/lib/browser-chat-files";
-import {addMemory, exportMemoryBundle, mergeMemory, listMemory, memoryOwner, memoryText, removeMemory} from "@/lib/local-memory";
+import {addMemory, exportMemoryBundle, mergeMemory, listMemory, memoryOwner, memoryText, memoryTitles, removeMemory} from "@/lib/local-memory";
 import {MEMORY_BUNDLE, MEMORY_FILE, MAX_BUNDLE_COUNT, MAX_BUNDLE_BYTES, MAX_EXPORT_TEXT, readMemoryBundle, readMemoryFile} from "../../shared/memory-transfer";
-import {memoryScopes, type MemoryExcerpt, type MemoryItem, type MemoryScope} from "../../shared/account-memory";
+import {hasNoteTitle, memoryScopes, type MemoryExcerpt, type MemoryItem, type MemoryScope} from "../../shared/account-memory";
 import {SETTINGS_INPUT} from "./SettingsPrimitives";
 
+// A busy desktop account can report no owner. Only a confirmed change
+// (including the explicit account event) should discard an unsaved draft.
+const verifiedOwner=()=>memoryOwner(undefined,true).catch(()=>undefined);
 const fileTypes=".txt,.md,.markdown,.csv,.json,.docx,.pdf,.xlsx,.xls,.ods,.pptx,.odt";
 const button="ui-button max-w-full whitespace-normal! h-auto! touch:min-h-11!";
 const detail="text-(length:--sb-detail) text-ink-secondary";
@@ -48,6 +52,8 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
 }) {
   const [opened,setOpened]=useState(expanded);
   const [owner,setOwner]=useState<string>();
+  const [suspended,suspend]=useState(false);
+  const retryOwner=useRef<(()=>void)|undefined>(undefined);
   const [version,reload]=useState(0);
   const [scope,select]=useState<MemoryScope>("twin");
   const [page,setPage]=useState<Awaited<ReturnType<typeof listMemory>>>();
@@ -60,7 +66,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
     if (note) note.current = text && owner && profile ? {owner,profile,scope,text,skill,epoch:draftEpoch.current} : undefined;
     writeDraft(text);
   }
-  const [failedFiles,setFailedFiles]=useState<{files:File[];asSkill:boolean}>();
+  const [failedFiles,setFailedFiles]=useState<{files:File[];asSkill:boolean;epoch?:string}>();
   const previewId=useId();
   const deleteTrigger=useRef<HTMLButtonElement|null>(null);
   function requestRemoval(id:string, trigger:HTMLButtonElement) {
@@ -79,6 +85,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
   const [error,warn]=useState("");
   const [saved,success]=useState(false);
   const input=useRef<HTMLInputElement>(null);
+  const picker=useRef<{owner:string;scope:MemoryScope;epoch?:string} | undefined>(undefined);
   const generation=useRef(0);
   const web=import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1";
 
@@ -90,18 +97,37 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
 
   useEffect(()=>{
     if (!ownerRef) return;
-    ownerRef.current=owner;
+    ownerRef.current=suspended ? undefined : owner;
     return ()=>{ownerRef.current=undefined;};
-  },[owner,ownerRef]);
+  },[owner,ownerRef,suspended]);
+
+  const clear=useCallback(()=>{
+    generation.current++;
+    draftEpoch.current=undefined;
+    if (note) note.current=undefined;
+    suspend(false); setOwner(undefined); setPage(undefined); display(undefined);
+    asSkill(false); writeDraft(""); setFailedFiles(undefined);
+    success(false); ask(undefined); warn(""); busy(false); reload(x=>x+1);
+  },[note]);
+
+  const hidePrivateContent=useCallback(()=>{
+    suspend(true); setPage(undefined); setFailedFiles(undefined);
+    display(undefined); ask(undefined); success(false);
+    warn(t("localMemory.unavailable"));
+  },[]);
 
   useEffect(()=>{
     const sequence=++generation.current;
     busy(false);
-    const clear=()=>{generation.current++; setOwner(undefined); setPage(undefined); display(undefined); asSkill(false); writeDraft(""); if(note)note.current=undefined; setFailedFiles(undefined); success(false); ask(undefined); warn(""); busy(false); reload(x=>x+1);};
     const off=window.ogb?.personalAccount?.onChange?.(clear);
     void (async()=>{
-      const key=await memoryOwner();
-      if (!key || sequence!==generation.current) return;
+      const key=await memoryOwner(undefined,true).catch(()=>null);
+      if (sequence!==generation.current) return;
+      if (!key) {
+        if (key===null || web || owner || note?.current) hidePrivateContent();
+        return;
+      }
+      if (owner && key!==owner) { clear(); return; }
       const saved = note?.current;
       if (saved && (saved.owner !== key || saved.profile !== profile)) {
         if (note) note.current=undefined;
@@ -112,7 +138,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       }
       const result=await listMemory(key,scope);
       if (sequence!==generation.current) return;
-      setOwner(key);
+      suspend(false); setOwner(key);
       setPage(result);
       const epoch=saved?.epoch ?? draftEpoch.current;
       if (scope==="twin" && epoch!==undefined && epoch!==result.epoch) {
@@ -132,14 +158,103 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       onUnavailable?.();
     });
     return ()=>{generation.current++; off?.();};
-  },[scope,version,note,profile,onUnavailable]);
+  },[scope,version,note,profile,onUnavailable,clear,hidePrivateContent,web]);
+
+  const refreshNeeded=useRef(false);
+  const [checking,setChecking]=useState(false);
+  useEffect(()=>{
+    if (!owner) return;
+    let revision=0;
+    const check=()=>{
+      refreshNeeded.current=true;
+      if (pending) return;
+      const request=++revision;
+      setChecking(true);
+      display(undefined);
+      ask(undefined);
+      void (async()=>{
+        const active=await verifiedOwner();
+        if (revision!==request) return;
+        if (!active) {
+          refreshNeeded.current=false;
+          setChecking(false);
+          hidePrivateContent();
+          return;
+        }
+        if (active!==owner) {
+          refreshNeeded.current=false;
+          clear();
+          return;
+        }
+        const list=await listMemory(owner,scope);
+        if (revision!==request) return;
+        refreshNeeded.current=false;
+        setChecking(false);
+        if (scope==="twin" && draftEpoch.current!==undefined && draftEpoch.current!==list.epoch) {
+          draftEpoch.current=undefined;
+          if (note) note.current=undefined;
+          writeDraft(""); asSkill(false);
+          warn(t("settings.aiTwin.conflict"));
+        }
+        suspend(false);
+        setPage(list);
+        if (list.deleting) setOpened(true);
+        warn(message=>message===t("localMemory.unavailable") ? "" : message);
+      })().catch(()=>{
+        if (revision!==request) return;
+        refreshNeeded.current=false;
+        setChecking(false);
+        setPage(undefined);
+        setFailedFiles(undefined);
+        warn(t("localMemory.unavailable"));
+      });
+    };
+    retryOwner.current=check;
+    if (refreshNeeded.current) check();
+    window.addEventListener("focus",check);
+    return ()=>{revision++;retryOwner.current=undefined;window.removeEventListener("focus",check);setChecking(false);};
+  },[owner,scope,pending,version,clear,note,profile,hidePrivateContent]);
+
+  useEffect(()=>{
+    if (failedFiles && page && failedFiles.epoch!==page.epoch) {
+      setFailedFiles(undefined);
+      warn(t("settings.aiTwin.conflict"));
+    }
+  },[page,failedFiles]);
+
+  const [labels,setLabels]=useState<{owner:string;page:typeof page;count:number;titles:Map<string,string>}>();
+  const titles=opened && !checking && !page?.deleting && labels && labels.owner===owner && labels.page===page && labels.count===count ? labels.titles : undefined;
+  useEffect(()=>{
+    setLabels(undefined);
+    if (!opened || checking || !owner || !page || page.deleting) return;
+    let current=true;
+    void (async()=>{
+      const identity=await verifiedOwner();
+      if (!current) return;
+      if (identity!==owner) {
+        hidePrivateContent();
+        return;
+      }
+      const next=await memoryTitles(owner,page.items.slice(0,count)).catch(()=>new Map<string,string>());
+      if (!current) return;
+      if (next.size && await verifiedOwner()!==owner) {
+        if (current) hidePrivateContent();
+        return;
+      }
+      if (current) setLabels({owner,page,count,titles:next});
+    })();
+    return ()=>{current=false;};
+  },[owner,page,count,opened,checking,hidePrivateContent]);
 
   async function run(work:(key:string)=>Promise<void>) {
     if (!owner || pending) return;
     const current=generation.current;
     busy(true); warn(""); success(false); setFailedFiles(undefined);
     try {
-      if (owner!==await memoryOwner() || current!==generation.current) throw Error("changed");
+      const active=await verifiedOwner();
+      if (current!==generation.current) return;
+      if (!active) return hidePrivateContent();
+      if (active!==owner) return clear();
       await work(owner);
     } catch (e) {
       if (current!==generation.current) return;
@@ -147,6 +262,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       if (code==="erased" || code==="changed") {
         display(undefined); ask(undefined); setPage(undefined); setFailedFiles(undefined);
         if (code==="erased") { setDraft(""); asSkill(false); }
+        else suspend(true);
         warn(t("settings.aiTwin.conflict"));
         reload(n=>n+1);
         return;
@@ -159,13 +275,19 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
         ["images","format","pages"].includes(code) ? t("chat.file.unsupported") : t("settings.aiTwin.saveError"));
     } finally {if (current===generation.current) busy(false);}
   }
-  function changed() {
+  function changed(removed=false) {
+    if (removed) setPage(undefined);
     if (!draft) asSkill(false);
     display(undefined); ask(undefined); success(true); onChange?.(); reload(n=>n+1); busy(false);
   }
-  function pick(files:FileList|File[]|null, asSkill=false) {
+  function pick(files:FileList|File[]|null, asSkill=false, batch?:typeof failedFiles) {
     const items=Array.from(files??[]);
     if (!items.length || !page) return;
+    if (batch && batch.epoch!==page.epoch) {
+      setFailedFiles(undefined);
+      warn(t("settings.aiTwin.conflict"));
+      return;
+    }
     const current=generation.current;
     void run(async key=>{
       const failed:File[]=[];
@@ -175,7 +297,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
         try {
           const source=await sourceFrom(file,scope,asSkill);
           if (scope==="twin") await beforeTwinWrite?.();
-          if (key!==await memoryOwner() || current!==generation.current) return;
+          if (key!==await verifiedOwner() || current!==generation.current) throw Error("changed");
           if (Array.isArray(source)) await mergeMemory(key,scope,source,page.epoch);
           else await addMemory(key,source,undefined,page.epoch);
         } catch (e) {
@@ -192,12 +314,13 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
         setPage(updated);
         onChange?.();
       }
-      setFailedFiles({files:failed,asSkill});
+      setFailedFiles({files:failed,asSkill,epoch:page.epoch});
       throw firstError;
     });
   }
   function openPicker(element:HTMLInputElement|null) {
-    if (!element) return;
+    if (!element || !page || !owner) return;
+    picker.current={owner,scope,epoch:page.epoch};
     if (onPickerChange) {
       onPickerChange(true);
       const done=()=>{
@@ -215,7 +338,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
     const current=generation.current;
     void run(async key=>{
       const text=await memoryText(key,item);
-      if (key===await memoryOwner() && current===generation.current) display({id:item.id,text});
+      if (key===await verifiedOwner() && current===generation.current) display({id:item.id,text});
     });
   }
   function download(item?:MemoryItem) {
@@ -225,7 +348,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       const data=item
         ? JSON.stringify({format:MEMORY_FILE,scope,kind:item.kind,name:item.name,text:await memoryText(key,item)})
         : await exportMemoryBundle(key,scope,page.items);
-      if (key!==await memoryOwner() || current!==generation.current) return;
+      if (key!==await verifiedOwner() || current!==generation.current) return;
       const link=document.createElement("a");
       link.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
       link.download=scope+"-"+(item?.id ?? "memory")+".sbmemory.json";
@@ -233,14 +356,19 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     });
   }
-  if (!owner) return error ? <div role="alert" className={row}>
+  if (!owner || suspended) return error ? <div role="alert" className={row}>
     <span className="text-danger">{error}</span>
-    <button type="button" className={button} onClick={()=>{warn(""); reload(n=>n+1);}}>{t("common.tryAgain")}</button>
+    <button type="button" className={button} onClick={()=>{
+      if (suspended && owner) retryOwner.current?.();
+      else { warn(""); reload(n=>n+1); }
+    }}>{t("common.tryAgain")}</button>
   </div> : null;
   const locked=scope==="twin" && (paused || page?.deleting);
   return <details open={opened} onToggle={e=>{setOpened(e.currentTarget.open); if (!e.currentTarget.open) ask(undefined);}} className="min-w-0 border-t border-hairline text-(length:--sb-content) leading-5 [overflow-wrap:anywhere]"
     onKeyDown={e=>{if (e.key==="Escape" && confirm) { e.stopPropagation(); e.preventDefault(); cancelRemoval(); }}}>
-    <summary onClick={event=>{if (editing && opened) event.preventDefault();}} className="cursor-pointer py-(--space-row) font-medium">{t("memory.title")} · {t("composer.attachFiles")}
+    <summary onClick={event=>{if (pending || (editing && opened)) event.preventDefault();}} className="min-h-11 cursor-pointer py-3 font-medium">
+      <Paperclip size={16} aria-hidden="true" className="me-2 inline-block align-text-bottom text-ink-secondary"/>
+      {t("memory.title")} · {t("composer.attachFiles")}
       {page && !opened && page.used>0 && <span className="ms-2 text-(length:--sb-detail) text-ink-secondary">{size(page.used)} / {size(page.limit)}</span>}
     </summary>
     <fieldset disabled={pending} className="grid min-w-0 gap-(--space-row) pb-(--space-row)">
@@ -264,17 +392,20 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
           <button type="button" className={button} onClick={event=>{
             if (!page.deleting) return;
             if (confirm!==page.deleting) return requestRemoval(page.deleting,event.currentTarget);
-            void run(async key=>{await removeMemory(key,"twin",undefined,page.deleting); changed();});
+            void run(async key=>{await removeMemory(key,"twin",undefined,page.deleting); changed(true);});
           }}>{confirm===page.deleting?t("approval.action.confirm"):t("localMemory.finish")}</button>
           {confirm===page.deleting && <button type="button" className={button} ref={focusCancel} onClick={cancelRemoval}>{t("common.cancel")}</button>}
         </div>}
-        {locked && draft && <>
-          <textarea readOnly dir="auto" className={SETTINGS_INPUT+" h-auto!"} value={draft} aria-label={t("localMemory.paste")}/>
-          <button type="button" className={button} onClick={()=>{setDraft("");asSkill(false);}}>{t("common.cancel")}</button>
-        </>}
         {!locked && <>
           <input hidden type="file" multiple ref={input} accept={fileTypes}
-            onChange={e=>{pick(e.target.files,skill); e.target.value="";}}/>
+            onChange={e=>{
+              const selection=picker.current;
+              picker.current=undefined;
+              if (selection && (selection.owner!==owner || selection.scope!==scope || selection.epoch!==page.epoch)) {
+                warn(t("settings.aiTwin.conflict"));
+              } else pick(e.target.files,skill);
+              e.target.value="";
+            }}/>
           <div className={row}>
             <label className="flex min-h-11 cursor-pointer items-center gap-2">
               <input type="checkbox" checked={skill} onChange={event=>{
@@ -295,7 +426,7 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
                 const source:MemoryExcerpt={scope,kind:skill?"skill":"text",text:draft,name:t("localMemory.note", {date:new Date().toLocaleString(intlLocale()).replace(/[\\/]/gu,"-")})};
                 if (scope==="twin") {
                   await beforeTwinWrite?.();
-                  if (key!==await memoryOwner()) throw Error("changed");
+                  if (key!==await verifiedOwner()) throw Error("changed");
                   await addMemory(key,source,undefined,draftEpoch.current);
                 } else await addMemory(key,source);
                 setDraft(""); asSkill(false); changed();
@@ -304,12 +435,16 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
           </div>}
         </>}
       </>}
+      {(!page || locked) && draft && <>
+        <textarea readOnly dir="auto" className={SETTINGS_INPUT+" h-auto!"} value={draft} aria-label={t("localMemory.paste")}/>
+        <button type="button" className={button} onClick={()=>{setDraft("");asSkill(false);}}>{t("common.cancel")}</button>
+      </>}
       {pending && <span role="status">…</span>}
       {saved && !pending && <span role="status">{t("memory.title")} · {t("common.saved")}</span>}
       {error && <div role="alert" className="text-danger">
         {failedFiles && <ul>{failedFiles.files.map((file,i)=><li key={i}><bdi>{file.name}</bdi></li>)}</ul>}
         {failedFiles && error===t("settings.aiTwin.saveError") ? t("settings.profile.saveError") : error}
-        {failedFiles ? <button type="button" className={button} onClick={()=>pick(failedFiles.files,failedFiles.asSkill)}>{t("common.tryAgain")}</button>
+        {failedFiles ? <button type="button" className={button} onClick={()=>pick(failedFiles.files,failedFiles.asSkill,failedFiles)}>{t("common.tryAgain")}</button>
           : !page && <button type="button" className={button} onClick={()=>{warn("");reload(n=>n+1);}}>{t("common.tryAgain")}</button>}
       </div>}
       {page && <>
@@ -317,17 +452,19 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
           <button type="button" className={button+" justify-self-start"} disabled={!!draft} onClick={()=>download()}>
             {t("data.card.export")} · {t("memory.title")} ({page.items.length})
           </button>}
-        {page.items.slice(0,count).map(item=><div key={item.id} className="grid min-w-0 gap-1 border-t border-hairline pt-2">
+        {page.items.slice(0,count).map(item=>!titles && !page.deleting && hasNoteTitle(item)
+          ? <div key={item.id} aria-busy="true" className="py-1 text-ink-secondary">…</div>
+          : <div key={item.id} className="grid min-w-0 gap-1 border-t border-hairline pt-2">
           <button type="button" className="min-w-0 py-1 text-start font-medium touch:min-h-11!" aria-controls={previewId+item.id} aria-expanded={preview?.id===item.id}
             onClick={()=>togglePreview(item)}>
-            <bdi id={previewId+"-name-"+item.id}>{item.name}</bdi> · {item.kind==="skill" && <>{t("localMemory.skill")} · </>}{size(item.bytes)}
+            <bdi id={previewId+"-name-"+item.id}>{titles?.get(item.id) ?? item.name}</bdi> · {item.kind==="skill" && <>{t("localMemory.skill")} · </>}{size(item.bytes)}
           </button>
           <div id={previewId+item.id} hidden={preview?.id!==item.id} dir="auto" className="max-h-48 overflow-auto whitespace-pre-wrap text-ink-secondary">{preview?.id===item.id && preview.text}</div>
           <div className={row}>
             <button type="button" className={button} aria-describedby={previewId+"-name-"+item.id} onClick={()=>download(item)}>{t("data.card.export")}</button>
             {confirm===item.id && <button type="button" className={button} ref={focusCancel} onClick={cancelRemoval}>{t("common.cancel")}</button>}
             <button type="button" className={button+" text-danger!"} aria-describedby={previewId+"-name-"+item.id} onClick={event=>confirm!==item.id ? requestRemoval(item.id,event.currentTarget) :
-              void run(async key=>{await removeMemory(key,scope,item.id);changed();})}>{t(confirm===item.id?"approval.action.confirm":"common.delete")}</button>
+              void run(async key=>{await removeMemory(key,scope,item.id);changed(true);})}>{t(confirm===item.id?"approval.action.confirm":"common.delete")}</button>
           </div>
         </div>)}
         {count<page.items.length && <button type="button" className={button} onClick={()=>show(count+10)}>{t("usage.page.more")}</button>}

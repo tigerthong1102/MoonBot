@@ -156,12 +156,20 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
     var count by remember { mutableIntStateOf(10) }
     var rows by remember { mutableStateOf(emptyList<DeviceMemory.Item>()) }
     var draft by state.draftState
+    var titles by remember(store,state.target) { mutableStateOf(emptyMap<Long,String>()) }
     var usage by remember { mutableLongStateOf(0L) }
     var preview by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<DeviceMemory.Item?>(null) }
     var error by remember { mutableIntStateOf(0) }
     fun refresh() {
         rows=store.memory.list(state.target,maxOf(count,DeviceMemory.MAX_COUNT)+1)
+        val visible = rows.take(if (state.expanded) count else 0)
+        val names = visible.associateWith { store.memory.displayTitle(it) }
+        val duplicates = names.values.groupingBy { it }.eachCount()
+        titles = visible.associate { row ->
+            val name = names.getValue(row)
+            row.id to if (name != row.name && duplicates[name] != 1) name+" · "+row.name else name
+        }
         usage=store.memory.usage()
     }
     fun act(work: () -> Unit) {
@@ -177,7 +185,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         draft=""
         changed()
     }
-    LaunchedEffect(store,state.target,count) { act {} }
+    LaunchedEffect(store,state.target,count,state.expanded) { act {} }
     LaunchedEffect(store,state.selected) {
         if (!access()) return@LaunchedEffect
         val uri=state.selected ?: return@LaunchedEffect
@@ -202,7 +210,10 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
         TextButton(modifier=Modifier.semantics {
             if (state.expanded) collapse { state.expanded=false; true }
             else expand { state.expanded=true; true }
-        },onClick={ state.expanded=!state.expanded }) { Text(stringResource(R.string.workspace_resource_memory)) }
+        },onClick={ state.expanded=!state.expanded }) {
+            val label = stringResource(R.string.workspace_resource_memory)
+            Text(if (state.expanded) label else label+" · "+stringResource(R.string.twin_import_choose))
+        }
         if (!state.expanded) return@Column
         FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             for ((key,label) in listOf("twin" to "AI Twin","ken" to "Ken CEO","personal" to stringResource(R.string.device_memory_personal))) {
@@ -253,7 +264,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
             key(revision) { DeviceTwinDraftPanel(session,owner,store,access) }
         }
         for (row in rows.take(count)) {
-            TextButton(onClick={ act { preview=store.memory.read(row).text } }) { Text((if (row.kind=="skill") "Skill · " else "")+row.name+" · "+android.text.format.Formatter.formatFileSize(context,row.bytes.toLong())) }
+            TextButton(onClick={ act { preview=store.memory.read(row).text } }) { Text((if (row.kind=="skill") "Skill · " else "")+(titles[row.id] ?: row.name)+" · "+android.text.format.Formatter.formatFileSize(context,row.bytes.toLong())) }
             Row {
                 TextButton(enabled=state.selected==null && draft.isEmpty(),onClick={ if (access()) export(listOf(row)) }) { Text(stringResource(R.string.device_memory_export)) }
                 TextButton(colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error),onClick={ deleting=row }) { Text(stringResource(R.string.device_memory_delete)) }
@@ -263,7 +274,7 @@ internal fun DeviceMemoryPanel(store: PhoneTwinChat, picker: Triple<MemoryPicker
     }
     preview?.let { text -> AlertDialog(onDismissRequest={preview=null},text={Text(text,Modifier.verticalScroll(rememberScrollState()))},
         confirmButton={TextButton(onClick={preview=null}) {Text(stringResource(android.R.string.ok))}}) }
-    deleting?.let { row -> AlertDialog(onDismissRequest={deleting=null},text={Text(row.name)},confirmButton={
+    deleting?.let { row -> AlertDialog(onDismissRequest={deleting=null},text={Text(titles[row.id] ?: row.name)},confirmButton={
         TextButton(onClick={ act {store.memory.forget(row); changed()}; deleting=null }) {Text(stringResource(R.string.device_memory_delete))}
     },dismissButton={TextButton(onClick={deleting=null}) {Text(stringResource(R.string.twin_profile_cancel))}}) }
 }

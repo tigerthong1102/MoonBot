@@ -326,11 +326,11 @@ extension PhoneTwinChat {
         return result
     }
 
-    private static func offerClauses(_ text:String) -> [String] {
+    private static func offerClauses(_ text:String, source:Bool = false) -> [String] {
         func split(_ value:String, _ pattern:String) -> [String] {
             value.replacingOccurrences(of:pattern,with:"\0",options:.regularExpression).components(separatedBy:"\0")
         }
-        func multiple(_ part:String) -> Bool { queryTerms(part).filter { $0.contains(" ") }.count > 1 }
+        func multiple(_ part:String) -> Bool { queryTerms(source ? offerSubject(part) : part).filter { $0.contains(" ") }.count > 1 }
         let value = normalizeSeats(text).replacingOccurrences(of:#"((?:^|\s)(?:for|cho|của)\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,6}?)\s+(?:and|và)\s+(?!(?:plan|model|tier|series|sku|gói|goi|for|cho|của|up|at|requires?|supports?|includes?|monthly|yearly|annual|annually|per|from|in|giá)(?![\p{L}]))(?=\p{L})"#,with:"$1 & ",options:.regularExpression)
             .replacingOccurrences(of:#"(?<=\b(?:19|20)[0-9]{2})(?:\s*,\s*(?:(?:and|or|và|hoặc)\s+)?|\s+(?:and|or|và|hoặc)\s+)(?=(?:19|20)[0-9]{2}\b(?:[ \t]*(?:$|[.,;!?\r\n])|\s+(?:only|and|or|và|hoặc)\b))"#,with:" & ",options:.regularExpression)
         var clauses = [String]()
@@ -529,7 +529,7 @@ extension PhoneTwinChat {
         var parts = [String](), defaults = [Int:String](), rates = [Int:String]()
         var heading:String?, rate:String?, rateTerms = "", currencyTerms = "", billingIntro:Bool?, rateFirst = false
         let rows = text.replacingOccurrences(of:#"([,;；][ \t]*)currency[ \t]*[:=][ \t]*(?=[a-z]{3}\b)"#,with:"$1billed in ",options:[.regularExpression,.caseInsensitive])
-        for clause in offerClauses(rows).flatMap(priceOptions) {
+        for clause in offerClauses(rows,source:true).flatMap(priceOptions) {
             var part = clause
             if let title = field(rateHeading,clause), let colon = clause.firstIndex(of:":") {
                 (rate,rateTerms,billingIntro,rateFirst) = (title,"",true,heading == nil)
@@ -570,7 +570,7 @@ extension PhoneTwinChat {
         }
         for i in parts.indices {
             let detail = parts[i]
-            guard seatLimits(detail) != nil, !priceEvidence(detail) else { continue }
+            guard seatLimits(detail) != nil, !priceEvidence(detail), !bothPlans(detail) else { continue }
             if i+1 < parts.count, !queryTerms(parts[i+1]).contains(where:{ $0.contains(" ") }),
                priceEvidence(parts[i+1]), seatLimits(parts[i+1]) == nil, seatCounts(parts[i+1]).isEmpty {
                 parts[i+1] = detail + "; " + parts[i+1]
@@ -593,7 +593,7 @@ extension PhoneTwinChat {
     }
 
     private static let currencyCodes = Locale.commonISOCurrencyCodes.joined(separator:"|").lowercased()
-    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:\#(currencyCodes))\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
+    private static let customer = try? NSRegularExpression(pattern:#"(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|(?:(?:và|&)\s+)?(?:(?:chưa|đã|không)\s+)?(?:bao\s+)?gồm\s+(?:vat|thuế)|(?:(?:and|&)\s+)?(?:exclud(?:es|ing)|includ(?:es|ing))\s+(?:vat|tax)|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:\#(currencyCodes))\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))"#)
     private static func field(_ pattern:NSRegularExpression?, _ text:String) -> String? {
         guard let hit = pattern?.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),
               let range = Range(hit.range(at:1),in:text) else { return nil }
@@ -613,8 +613,11 @@ extension PhoneTwinChat {
     }
     private static let sharedPlan = #"(?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+)"#
     private static let predicateSentence = #"(?:(?!\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s|$))[^;!?。！？；\r\n])+"#
-    private static let sharedContinuation = #"[.;!?。！？；\r\n]\s*(?:both|cả hai)(?!\s+\#(sharedPlan)\b)\s+\#(predicateSentence)"#
-    private static let sharedPredicate = #"(?:^|(?<=[.;:!?。！？；\r\n]))([ \t\u00a0]*)(?:(?:both|cả hai)\s+)?(\#(sharedPlan))\s+(?:and|or|và|hoặc)\s+(\#(sharedPlan))[\s\u00a0]+(\#(predicateSentence)(?:\#(sharedContinuation))*)"#
+    private static func bothPlans(_ text:String) -> Bool {
+        text.range(of:#"(?i)^\s*(?:both|cả\s+(?:hai|2))(?![\p{L}\p{N}])"#,options:.regularExpression) != nil
+    }
+    private static let sharedContinuation = #"[.;!?。！？；\r\n]\s*(?:both|cả hai|chỉ cho|tối đa|tối thiểu|chưa gồm|chưa bao gồm)(?!\s+\#(sharedPlan)\b)\s+\#(predicateSentence)"#
+    private static let sharedPredicate = #"(?:^|(?<=[.;:!?。！？；\r\n]))([ \t\u00a0]*(?:giá\s+(?:mua|bán)\s+)?)(?:(?:both|cả hai)\s+)?(\#(sharedPlan))\s+(?:and|or|và|hoặc)\s+(\#(sharedPlan))(?:\s*[:：]\s*|[\s\u00a0]+)(\#(predicateSentence)(?:\#(sharedContinuation))*)"#
     private static func offerSupports(_ text:String, unit:Period?, plans:Set<String>, requested:[String:Set<String>], currency:Set<String>, query:String) -> Bool {
         func normalizeCode(_ value:String) -> String {
             guard value.contains("ALL"), let code = try? NSRegularExpression(pattern:#"(?:(?<!\b[Ff][Oo][Rr]\s)|(?=ALL[ \t]+[0-9]{4}\s+(?i:(?:per|each|a|billed|charged|monthly|annual(?:ly)?|yearly))\b))\bALL[ \t]+(?=(?:19|20)[0-9]{2}\b)(?![0-9]{4}\s+(?i:(?:(?:monthly|annual|yearly)\s+)?(?:renewals?|orders?|users?|seats?|subscriptions?))\b)"#) else { return value }
@@ -654,7 +657,26 @@ extension PhoneTwinChat {
         let priced = priceEvidence(text)
         let asksPrice = query.range(of:#"\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu"#,options:[.regularExpression,.caseInsensitive]) != nil
         let needsAmount = byIdentity && unit == nil && currency.isEmpty && asksPrice && priced
-        let offers = normalizeCode(text).lowercased().replacingOccurrences(of:sharedPredicate,with:"$1$2 $4;$3 $4",options:.regularExpression)
+        let rawOffers = normalizeCode(text.precomposedStringWithCanonicalMapping).lowercased()
+        func allowsSharedTerms(_ ids:[String],_ terms:String) -> Bool {
+            if priceEvidence(terms) { return true }
+            let recipient = field(customer,terms)
+            let cap = seatLimits(normalizeSeats(terms))
+            for label in ids where plans.contains(label) {
+                if let client = clients[label] ?? introductory, let recipient, client != recipient { return false }
+                if let cap, let sizes = requested[label], sizes.compactMap(Int.init).allSatisfy({ $0 < cap.low || $0 > cap.high }) { return false }
+            }
+            return true
+        }
+        if let pattern = try? NSRegularExpression(pattern:sharedPredicate) {
+            let body = rawOffers as NSString
+            for hit in pattern.matches(in:rawOffers,range:NSRange(location:0,length:body.length)) {
+                let terms = body.substring(with:hit.range(at:4))
+                let labels = body.substring(with:hit.range(at:2))+" "+body.substring(with:hit.range(at:3))
+                if !allowsSharedTerms(queryTerms(labels),terms) { return false }
+            }
+        }
+        let offers = rawOffers.replacingOccurrences(of:sharedPredicate,with:"$1$2 $4;$3 $4",options:.regularExpression)
         var pending = plans, counts = Set<String>()
         var provisional = false
         var plan:String?, limit:(low:Int,high:Int)?
@@ -663,7 +685,7 @@ extension PhoneTwinChat {
         if schedule {
             var sections = [String:[String]](), current:String?
             for clause in clauses {
-                current = queryTerms(clause).first(where:{ $0.contains(" ") }) ?? current
+                current = queryTerms(offerSubject(clause)).first(where:{ $0.contains(" ") }) ?? current
                 if let current { sections[current,default:[]].append(clause) }
             }
             if !shared.isEmpty && !matchesSchedule(plans.flatMap { sections[$0] ?? [] }.joined(separator:" "),shared.joined(separator:" ")) { return false }
@@ -671,8 +693,11 @@ extension PhoneTwinChat {
                 if !matchesSchedule(sections[id]?.joined(separator:" ") ?? "",byPlan[id]?.joined(separator:" ") ?? featureQuery) { return false }
             }
         }
+        var previous:String?, joint = false
         for clause in clauses {
-            if let id = queryTerms(clause).first(where:{ $0.contains(" ") }) {
+            if let id = queryTerms(offerSubject(clause)).first(where:{ $0.contains(" ") }) {
+                if plan != id { previous = plan }
+                joint = false
                 if let plan, provisional { pending.remove(plan) }
                 let terms = byPlan[id]?.joined(separator:"; ")
                 let local = terms.map { currency.intersection(lookupTerms($0)) } ?? []
@@ -681,6 +706,9 @@ extension PhoneTwinChat {
                 years = localYears.isEmpty ? allYears : localYears
                 billing = unit ?? terms.flatMap { period($0)?.unit }
                 plan = id; counts.removeAll(); limit = nil; offered = nil; dates.removeAll(); provisional = false
+            } else if let previous, let plan, joint || bothPlans(clause) {
+                joint = true
+                if !allowsSharedTerms([previous,plan],clause) { return false }
             }
             guard let plan, pending.contains(plan) else { continue }
             let nextDates:Set<String> = years.isEmpty ? [] : calendarYears(clause)
@@ -730,7 +758,7 @@ extension PhoneTwinChat {
         var result = [String:Set<String>](), intro = Set<String>()
         var plan:String?
         for part in question ? offerClauses(text) : sourceClauses(text) {
-            plan = queryTerms(part).first(where:{ $0.contains(" ") }) ?? plan
+            plan = queryTerms(question ? part : offerSubject(part)).first(where:{ $0.contains(" ") }) ?? plan
             var counts = seatCounts(part)
             guard let plan else { intro.formUnion(counts); continue }
             if let requested = wanted[plan], let bounds = seatLimits(part) {
@@ -753,7 +781,12 @@ extension PhoneTwinChat {
                   (value.count == 1 && value.first?.isASCII == true) || value.allSatisfy({ $0.isNumber }) else { return nil }
             return String(prefix)+" "+String(value)
         }
-        let terms = lookupTerms(query)
+        let search = query.precomposedStringWithCanonicalMapping
+        let request = search.trimmingCharacters(in:.whitespacesAndNewlines).range(of:#"(?i)^(?:nhắn|dặn)\s"#,options:.regularExpression) != nil
+        let focus = request ? search.replacingOccurrences(of:#"(?i)^\s*(?:nhắn|dặn)\s+(?:đội|nhóm|cho)\s+"#,with:"",options:.regularExpression)
+            .replacingOccurrences(of:#"(?i)(?<![\p{L}\p{N}])bản\s+địa(?=\s+hóa)(?![\p{L}\p{N}])"#,with:"địa",options:.regularExpression)
+            .replacingOccurrences(of:#"(?i)(?<![\p{L}\p{N}])(?:cách(?=\s+(?:dịch|hỗ trợ|chuyển))|và|để|nhé)(?![\p{L}\p{N}])"#,with:" ",options:.regularExpression) : search
+        let terms = lookupTerms(focus.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? query : focus)
         let topics = terms.count > 1 ? terms.filter { !fillerTerms.contains($0) } : terms
         let names = topics.filter { !priceTerms.contains($0) }
         if !labels.isEmpty {
@@ -761,6 +794,226 @@ extension PhoneTwinChat {
             return labels + names.filter { !parts.contains($0) }
         }
         return !names.isEmpty && !Set(topics).isDisjoint(with: ["price","cost","gia","nhieu","much"]) ? names : topics
+    }
+
+    private static let customerClaim = #"(?i)(?:^|[\r\n\f\u2028\u2029“"„«;；,，]|(?<=[.!?。！？:：])|(?<=\h)[–—-]|\h+(?:and|và)(?=\h))\h*(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))"#
+
+    private static func approvalPolicy(_ text:String) -> Bool {
+        text.precomposedStringWithCanonicalMapping.range(of:#"(?i)\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi)"#,options:.regularExpression) != nil
+    }
+
+    private static let purchaseAnnotation = try? NSRegularExpression(pattern:#"(?i)\h*[(（]\h*giá\h+mua\h*(?:là|[:=])?\h*(?:(?:\#(currencyCodes)|\p{Sc}|đ)\h*)?[0-9]+(?:[.,\h][0-9]+)*(?:\h*(?:\#(currencyCodes)|\p{Sc}|đ))?\h*[)）]"#)
+
+    private static func ownerLines(_ lines:[String]) -> [String] {
+        let owner = #"(?i)^(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"#
+        let separators = CharacterSet.whitespaces.union(CharacterSet(charactersIn:";；,，.!?。！？:：—–-"))
+        var paragraph = false
+        var closing: Character?
+        var result = [String]()
+        for original in lines {
+            var line = original.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
+            if closing == nil && paragraph && (line.isEmpty || line.range(of:owner,options:.regularExpression) != nil ||
+                line.range(of:#"(?i)^(?:#{1,6}\s|(?:policy|chính sách|quy định|phản hồi của chủ)\b)"#,options:.regularExpression) != nil) {
+                paragraph = false
+            }
+            while true {
+                if closing == nil && !paragraph {
+                    guard let claim = line.range(of:customerClaim,options:.regularExpression) else {
+                        result.append(line)
+                        break
+                    }
+                    let prefix = String(line[..<claim.lowerBound]).trimmingCharacters(in:.whitespaces)
+                    if !prefix.isEmpty { result.append(prefix) }
+                    let wrapped = "“«\"".contains(line[claim.lowerBound])
+                    line = String(line[(wrapped ? claim.lowerBound : claim.upperBound)...])
+                    paragraph = !wrapped && (line.isEmpty || line.hasSuffix(":") || line.hasSuffix("："))
+                }
+                if paragraph, closing == nil, let first = line.first, "“«\"".contains(first) { paragraph = false }
+                var resumed = false
+                for index in line.indices {
+                    let mark = line[index]
+                    if closing == nil {
+                        if mark == "“" { closing = "”" }
+                        else if mark == "«" { closing = "»" }
+                        else if mark == "\"" { closing = mark }
+                    } else if closing == mark {
+                        closing = nil
+                        let tail = line[line.index(after:index)...].drop(while: { $0.unicodeScalars.allSatisfy(separators.contains) })
+                        if tail.range(of:owner,options:.regularExpression) != nil {
+                            line = String(tail)
+                            paragraph = false
+                            resumed = true
+                            break
+                        }
+                    }
+                }
+                if !resumed { break }
+            }
+        }
+        return result
+    }
+
+    private static func priceTitle(_ line:String) -> String {
+        priceLine(line).replacingOccurrences(of:#"^(?:(?:[-+>•]|\d{1,6}[.)])\h+)+"#,with:"",options:.regularExpression)
+    }
+
+    private static let saleTitle = #"(?i)^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])"#
+    private static let planSaleTitle = #"(?i)^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\s*[:：-]?\s+(?:giá\s+)?bán(?!\p{L})"#
+    private static let saleColumn = #"(?i)^\|?\s*["“]?(?:(?:tên\s+)?(?:gói|sản phẩm)|plan|tier|model|series|sku)["”]?\s*[,，;；|\t](?:.*[,，;；|\t])?\s*["“]?\s*giá\s+bán(?!\p{L})"#
+
+    private static func ownerPriceText(_ text:String, includePurchase:Bool) -> String? {
+        let lines = text.split(omittingEmptySubsequences:false,whereSeparator:\.isNewline).map(String.init)
+        var owned = [String]()
+        let quoted = priceLine(text).range(of:customerClaim,options:.regularExpression) != nil
+        var table = false
+        for line in quoted ? ownerLines(lines.map(priceLine)) : lines {
+            let value = priceTitle(line)
+            if !includePurchase {
+                if table && value.isEmpty { continue }
+                if value.rangeOfCharacter(from:CharacterSet(charactersIn:",，;；|\t")) == nil {
+                    table = false
+                } else if value.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil {
+                    if !priceEvidence(value) { table = true }
+                } else if table && [saleTitle,planSaleTitle,saleColumn].contains(where:{ value.range(of:$0,options:.regularExpression) != nil }) {
+                    table = false
+                }
+                if table { continue }
+            }
+            if value.range(of:#"(?i)^(?:ví dụ|examples?)\s*[:：]$"#,options:.regularExpression) != nil { continue }
+            if !includePurchase && value.range(of:#"(?i)[(（][^()（）]*\bgiá\s+mua\b"#,options:.regularExpression) != nil {
+                guard let cleaned = purchaseAnnotation?.stringByReplacingMatches(in:value,range:NSRange(value.startIndex...,in:value),withTemplate:""),
+                      cleaned.range(of:#"(?i)[(（][^()（）]*\bgiá\s+mua\b"#,options:.regularExpression) == nil else { return nil }
+                owned.append(cleaned)
+            } else {
+                owned.append(line)
+            }
+        }
+        return owned == lines ? text : owned.joined(separator:"\n").trimmingCharacters(in:.whitespacesAndNewlines)
+    }
+
+    private static func priceLine(_ line:String) -> String {
+        line.precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of:#"(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])"#,with:"",options:.regularExpression)
+            .trimmingCharacters(in:.whitespaces)
+    }
+
+    private static func offerSubject(_ raw:String) -> String {
+        let line = priceLine(raw)
+        guard let dependency = line.range(of:#"(?i)(?<!\p{L})(?:kèm(?:\s+(?:với|theo))?|(?:(?:chỉ|áp\s+dụng)\s+(?:khi|nếu)|phải|cần|yêu\s+cầu|bắt\s+buộc)(?:\s+(?:đã|đang))?(?:\s+(?:mua|có|dùng|sử\s+dụng|đăng\s+ký|kích\s+hoạt))?|requires?|(?:only|bundled|purchased|combined|paired)\s+with)\s+(?=(?:gói|goi|plan|tier|model|series|sku)(?!\p{L}))"#,options:.regularExpression) else { return line }
+        return String(line[..<dependency.lowerBound])
+    }
+
+    private static func saleClauses(_ row:String, includePurchase:Bool) -> [String] {
+        let clauses = row.precomposedStringWithCanonicalMapping.replacingOccurrences(of:#"(?i)[;；]\h*|(?<=[.!?。！？])\h+|(?<!\p{N})[,，]\h*|[,，](?!\p{N})\h*|\h+(?:vs\.?|versus|and|or|và|so với|hoặc)\h+(?=giá\h+(?:bán|mua)\h+(?:gói|goi|plan|tier|model|series|sku)\b)|(?<!\h)(?<!(?:gói|goi|plan|tier|model|series|sku)\h{1,12}(?:[a-z]|\d{1,16}))\h+(?:vs\.?|versus|and|or|và|so với|hoặc)\h+(?=(?:giá\h+(?:bán|mua)\b|(?:gói|goi|plan|tier|model|series|sku)\h+(?:[a-z]|\d+)\b))"#,with:"\n",options:.regularExpression)
+            .components(separatedBy:"\n")
+        guard clauses.count > 1 else { return clauses }
+        var title:String?
+        var previous = [String]()
+        return clauses.map { line in
+            let value = priceTitle(line).replacingOccurrences(of:#"^#{1,6}\s+"#,with:"",options:.regularExpression)
+            let plans = queryTerms(offerSubject(value)).filter { $0.contains(" ") }
+            defer { previous = plans }
+            if value.range(of:#"(?i)\bgiá\h+(?:mua|bán)\b"#,options:.regularExpression) != nil {
+                title = value.range(of:#"(?i)^(?:bảng\h+)?giá\h+(?:mua|bán)\b(?:\h*[(（][^()（）]+[)）]|\h+[a-z]{3}(?=\h*[:：]))?(?:\h*[:：](?=\h*\S)|(?=\h+gói\b))"#,options:.regularExpression).map { String(value[$0]) }
+            } else if let title, !plans.isEmpty || priceEvidence(value) {
+                if plans == previous && !plans.isEmpty && (includePurchase || !title.lowercased().contains("mua")) { return line }
+                return title + " " + value
+            }
+            return line
+        }
+    }
+
+    private static let pricedPlan = try? NSRegularExpression(pattern:#"(?i)^(?:giá\s+mua\s*[:：]?\s*)?((?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|[0-9]+))\s*[:：=-]?\s*(?:giá\s+mua\s*[:：=]?\s*)?(?:là\s+)?(?:(?:[a-z]{3}|\p{Sc})\s*)?\d[\d.,]*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?[.;；,，]?$"#)
+
+    private static func salePassage(_ text:String, includePurchase:Bool, requested:[String]) -> String {
+        guard let source = ownerPriceText(text,includePurchase:includePurchase), !source.isEmpty else { return "" }
+        let rows = source.precomposedStringWithCanonicalMapping.replacingOccurrences(of:#"(?i)([,，;；])\h*(?:\r\n?|\n)\h*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)"#,with:"$1 ",options:.regularExpression)
+        let clauses = rows.components(separatedBy:.newlines).flatMap { saleClauses($0,includePurchase:includePurchase) }
+        var parents = [Bool]()
+        var purchase = false, selected = true, saleList = false
+        var recent = [String]()
+        var hasTarget = false, hasTerms = false
+        var planHeading:String?, sectionHeading:String?, purchasePlan:String?
+        var kept = [String]()
+        for line in clauses {
+            let value = priceTitle(line)
+            let heading = value.hasSuffix(":") || value.hasSuffix("：")
+            let depth = value.range(of:#"^#{1,6}(?=\s)"#,options:.regularExpression).map { value[$0].count } ?? 0
+            let plans = queryTerms(offerSubject(value)).filter { $0.contains(" ") }
+            if !requested.isEmpty && !plans.isEmpty {
+                for plan in plans where recent.last != plan {
+                    recent.append(plan)
+                    if recent.count > 2 { recent.removeFirst() }
+                }
+                selected = plans.contains(where:requested.contains)
+                hasTarget = hasTarget || selected
+                planHeading = nil
+            } else if recent.count == 2 && bothPlans(value) {
+                selected = recent.contains(where:requested.contains)
+            }
+            let sale = value.range(of:saleTitle,options:.regularExpression) != nil ||
+                (value.range(of:#"(?i)(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})"#,options:.regularExpression) != nil &&
+                 (priceEvidence(value) || (!plans.isEmpty && heading)))
+            if saleList && !plans.isEmpty && depth > 0 { parents.removeAll() }
+            if !value.isEmpty { saleList = depth == 0 && sale && !priceEvidence(value) }
+            if depth > 0 {
+                while parents.count < depth { parents.append(purchase) }
+                parents.removeLast(parents.count - depth)
+                purchase = (!plans.isEmpty && purchase) || (parents[depth-1] && (depth > 1 || !plans.isEmpty))
+                if purchase { sectionHeading = nil }
+                if !purchase && !sale { planHeading = nil }
+            }
+            let cost = value.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil
+            if sale && plans.isEmpty, let purchasePlan { planHeading = purchasePlan+":" }
+            if !value.isEmpty { purchasePlan = nil }
+            if !includePurchase && !sale && cost {
+                if selected && !plans.isEmpty { purchasePlan = field(pricedPlan,value) }
+                if heading || (depth > 0 && !priceEvidence(value)) || value.range(of:#"(?i)\bgiá\s+mua(?:\s*(?:[(（]\s*[a-z]{3}\s*[)）]|[a-z]{3}))?\s*$"#,options:.regularExpression) != nil {
+                    if depth == 0 { parents.removeAll() }
+                    purchase = true
+                    sectionHeading = nil
+                    if selected && !plans.isEmpty {
+                        guard !priceEvidence(value) else { return "" }
+                        planHeading = value.replacingOccurrences(of:#"(?i)\bgiá\s+mua\b\s*"#,with:"",options:.regularExpression).trimmingCharacters(in:.whitespaces)
+                    }
+                }
+                continue
+            }
+            if sale { purchase = false }
+            if (sale || cost) && heading && plans.isEmpty && !selected { sectionHeading = line }
+            if purchase && selected && !plans.isEmpty && !priceEvidence(value) {
+                if heading || depth > 0 || value.range(of:#"(?i)^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$"#,options:.regularExpression) != nil { planHeading = line }
+            }
+            if purchase || !selected { continue }
+            if let title = sectionHeading, !value.isEmpty {
+                kept.append(title)
+                sectionHeading = nil
+            }
+            if let title = planHeading, !value.isEmpty {
+                kept.append(title)
+                planHeading = nil
+            }
+            if hasTarget && !hasTerms && !(sale && heading && plans.isEmpty) {
+                hasTerms = sale || (includePurchase && cost) || priceEvidence(value) || saleCondition(value) || field(customer,value.lowercased()) != nil
+            }
+            kept.append(line)
+        }
+        if kept == clauses && source == text { return text }
+        if hasTarget && !hasTerms { return "" }
+        if kept == clauses { return source }
+        return kept.joined(separator:"\n").trimmingCharacters(in:.whitespacesAndNewlines)
+    }
+
+    private static func guidanceOnly(_ text:String, excludingPrices:Bool) -> Bool {
+        let content = text.precomposedStringWithCanonicalMapping.lowercased().replacingOccurrences(of:#"[0-9]{1,4}\s*(?:sentences?|words?|lines?|paragraphs?|bullets?|characters?|câu|từ|dòng|đoạn|ký tự)(?![\p{L}\p{N}])"#,with:"",options:.regularExpression)
+        return !text.isEmpty && !content.contains(where:\.isNumber) && !queryTerms(text).contains(where:{ $0.contains(" ") }) &&
+            !(excludingPrices && priceEvidence(text.precomposedStringWithCanonicalMapping))
+    }
+
+    private static func saleCondition(_ text:String) -> Bool {
+        let value = normalizeSeats(text)
+        return approvalPolicy(value) || value.range(of:#"\b(?:vat|gst|tax(?:es)?|surcharges?|fees?|refund(?:s|able|ed|ing)?|discounts?|payment terms|due (?:on|within|in)|billed (?:monthly|annually|yearly)|thuế|phụ phí|hoàn tiền|điều kiện|chiết khấu|giảm giá|thời hạn)\b"#,options:.regularExpression) != nil ||
+            seatLimits(value) != nil || !seatCounts(value).isEmpty
     }
 
     public func references(for question: String, scope: String, drafting: Bool = false) throws -> [DeviceSource] {
@@ -775,13 +1028,22 @@ extension PhoneTwinChat {
         }
         if knownLesson { return [] }
         let input = String(question.prefix(2048))
-        let search = input.replacingOccurrences(of:#"(?<!\b(?:[Dd]oes|[Ii]s|[Ww]ill|[Hh]as|[Cc]an|[Ww]ould|[Dd]id|[Ss]hould|[Cc]ould|[Aa]bout|[Uu]nder|[Uu]sing|[Oo]n)\s)\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|includes?|covers?|supports?|allows?|offers?|provides?|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
-        let raw = Self.queryTerms(search)
+        let search = input.precomposedStringWithCanonicalMapping.replacingOccurrences(of:#"(?<!\b(?:[Dd]oes|[Ii]s|[Ww]ill|[Hh]as|[Cc]an|[Ww]ould|[Dd]id|[Ss]hould|[Cc]ould|[Aa]bout|[Uu]nder|[Uu]sing|[Oo]n)\s)\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|includes?|covers?|supports?|allows?|offers?|provides?|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})"#,with:" ",options:.regularExpression)
+        let spellings = Set(search.lowercased().split { !$0.isLetter && !$0.isNumber }
+            .filter { $0.first == "b" && $0.count == 3 && $0.folding(options:.diacriticInsensitive,locale:nil) == "ban" })
+        let selling = spellings.contains("bán")
+        let instruction = search.precomposedStringWithCanonicalMapping
+        let asksPrice = instruction.range(of:#"(?i)(?<!\p{L})(?:giá|bao\s+nhiêu|prices?|pricing|costs?)(?!\p{L})"#,options:.regularExpression) != nil
+        let priceRequest = asksPrice && instruction.range(of:#"(?i)^\s*(?:nhắn|dặn)\s"#,options:.regularExpression) != nil
+        let buying = selling && asksPrice && instruction.range(of:#"(?i)\bgiá\s+(?:bán\s*(?:(?:và|hay|hoặc|so với)\s+|[/,]\s*))?mua\b"#,options:.regularExpression) != nil
+        let connectors: Set<String> = priceRequest || buying ? ["va","hay","hoac"] : []
+        let raw = Self.queryTerms(search).filter { !connectors.contains($0) }
         let period = Self.period(search)
         let labels = raw.prefix(12).filter { $0.contains(" ") }
+        let purchasePlan = !selling && !labels.isEmpty && instruction.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil
         let seats = Self.seatsByPlan(search, labels)
         let counts = Set(seats.values.flatMap { $0 })
-        let cleaned = period.map { Self.queryTerms($0.rest).filter { !Self.priceTerms.contains($0) && !Self.fillerTerms.contains($0) } } ?? raw
+        let cleaned = period.map { Self.queryTerms($0.rest).filter { !Self.priceTerms.contains($0) && !Self.fillerTerms.contains($0) && !connectors.contains($0) } } ?? raw
         let topics = Array((labels + cleaned.filter { !$0.contains(" ") }).prefix(12))
         var terms = topics + raw.filter { !topics.contains($0) }
         let generic = period != nil && topics.isEmpty && search.lowercased().range(of:"price|cost|how much|giá|bao nhiêu",options:.regularExpression) != nil
@@ -792,6 +1054,27 @@ extension PhoneTwinChat {
         var topic = Set(topics)
         if !seats.isEmpty {
             topic = topic.filter { !counts.contains($0) && !["seat","seats","user","users","nguoi","dung"].contains($0) }
+        }
+        let tableRequested = selling && spellings.contains("bàn")
+        var products = selling && !tableRequested ? topic.subtracting(["ban"]) : topic
+        if buying { products.remove("mua") }
+        var singleProducts = Set<String>()
+        var priceList = false
+        if labels.isEmpty && (priceRequest || (selling && asksPrice)) {
+            let parts = instruction
+                .replacingOccurrences(of:#"(?i)\bbán\b"#,with:" ",options:.regularExpression)
+                .replacingOccurrences(of:#"(?i)\s+(?:và|hay|hoặc)\s+|(?<!\p{N})[,;/&+]|[,;/&+](?!\p{N})"#,with:"\n",options:.regularExpression)
+                .components(separatedBy:"\n").map { part in
+                    let name = priceRequest ? part
+                        .replacingOccurrences(of:#"(?i)\bcho\s+khách\b.*?\bbiết\s+"#,with:" ",options:.regularExpression)
+                        .replacingOccurrences(of:#"(?i)\s+cho\s+khách\b(?!.*\b(?:giá|bao\s+nhiêu|prices?|pricing|costs?)\b).*$"#,with:"",options:.regularExpression) : part
+                    return products.intersection(Self.lookupTerms(name))
+                }.filter { !$0.isEmpty }
+            priceList = priceRequest && parts.count > 1
+            if selling || priceList {
+                products = Set(parts.flatMap { $0 })
+                singleProducts = Set(parts.compactMap { $0.count == 1 ? $0.first : nil }.filter { $0.contains(where:\.isLetter) })
+            }
         }
         let subjects = labels.isEmpty ? Self.thaiSubjects(period?.rest ?? search) : []
         let names = subjects.isEmpty ? [] : topics.filter {
@@ -815,6 +1098,8 @@ extension PhoneTwinChat {
         var scores = [DeviceSource:Set<String>]()
         var recency = [DeviceSource:Int64]()
         var sized = [DeviceSource:Set<String>]()
+        var salePrices = [DeviceSource:Set<String>]()
+        var saleConditions = [DeviceSource:Set<String>]()
         func collect(_ condition: String, _ match: String? = nil, ranked: Bool = false, split:String? = nil) throws {
             try statement(query+condition) { q in
                 try bind(scope,to:q,at:1)
@@ -823,14 +1108,29 @@ extension PhoneTwinChat {
                 var seen = Set<DeviceSource>()
                 while found.count<4, try step(q) {
                     let original = text(q,3) ?? ""
-                    guard let passage = try pricePassage(original,source:sqlite3_column_int64(q,5),part:sqlite3_column_int64(q,6),wanted:labels,split:split) else { continue }
-                    let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:text(q,2) ?? "",text:passage)
-                    guard !found.contains(row), seen.insert(row).inserted, !PhoneTwinSensitive.blocks(row.text) else { continue }
+                    guard var passage = try pricePassage(original,source:sqlite3_column_int64(q,5),part:sqlite3_column_int64(q,6),wanted:labels,split:split),
+                          !PhoneTwinSensitive.blocks(passage) else { continue }
+                    let kind = text(q,2) ?? ""
+                    if (selling && asksPrice) || purchasePlan {
+                        passage = Self.salePassage(passage,includePurchase:buying || purchasePlan,requested:labels)
+                        if passage.isEmpty || passage.utf8.count > 1200 || (!ranked && !Self.guidanceOnly(passage,excludingPrices:true)) { continue }
+                    }
+                    let row=DeviceSource(scope:text(q,0) ?? "",name:text(q,1) ?? "",kind:kind,text:passage)
+                    guard !found.contains(row), seen.insert(row).inserted else { continue }
                     if ranked {
                         if scores[row] != nil { continue }
                         let rate = period == nil ? nil : Self.period(row.text,desired:period?.unit)
                         let body = rate?.rest ?? row.text
                         var context = Set(Self.lookupTerms(body))
+                        if row.kind != "skill" && selling && context.contains("ban") {
+                            let spelling = tableRequested ? #"(?i)\bbàn\b"# : #"(?i)\bb[áa]n\b"#
+                            if (tableRequested || spellings.subtracting(["bạn"]).count == 1) && body.precomposedStringWithCanonicalMapping.range(of:spelling,options:.regularExpression) == nil {
+                                context.remove("ban")
+                            }
+                            if labels.isEmpty && context.isDisjoint(with:topic) { continue }
+                        }
+                        if labels.isEmpty && (priceList || (selling && asksPrice)) && !products.isEmpty && context.isDisjoint(with:products) &&
+                            (row.kind != "skill" || Self.priceEvidence(body)) { continue }
                         if row.kind == "document" && !subjects.isEmpty && subjects.isDisjoint(with:Self.thaiSubjects(body)) && context.isDisjoint(with:names) { continue }
                         if row.kind != "skill" && labels.isEmpty && !Self.matchesSchedule(row.text,search) { continue }
                         if generic && row.kind != "skill" && !Self.priceEvidence(row.text) { continue }
@@ -857,7 +1157,18 @@ extension PhoneTwinChat {
                         }
                         recency[row] = sqlite3_column_int64(q,4)
                         var matches = context.intersection(topic)
+                        if buying && matches.remove("mua") != nil { matches.insert("ban") }
                         if rate != nil { matches.insert("@rate") }
+                        if selling && asksPrice && !labels.isEmpty {
+                            var active = Set<String>()
+                            for line in row.text.components(separatedBy:.newlines) {
+                                let ids = Self.queryTerms(line).filter { $0.contains(" ") }
+                                if !ids.isEmpty { active = Set(ids).intersection(labels) }
+                                if active.isEmpty { continue }
+                                if Self.saleCondition(line) { saleConditions[row,default:[]].formUnion(active) }
+                                if Self.priceEvidence(line) { salePrices[row,default:[]].formUnion(active) }
+                            }
+                        }
                         scores[row] = matches
                     } else { found.append(row) }
                 }
@@ -877,11 +1188,18 @@ extension PhoneTwinChat {
             guard let code = label.split(separator:" ").last else { continue }
             try collect("device_text MATCH ? AND p.part>0 ORDER BY t.docid DESC LIMIT 8","\"\(code)\"",ranked:true,split:label)
         }
-        let specific = words.count > 1 && scores.values.contains { $0.count >= min(3, words.count) || ($0.count >= 2 && $0.contains("@rate")) }
+        let specific = words.count > 1 && scores.values.contains {
+            $0.count >= 3 || ($0.count >= 2 && (words.count == 2 || priceList || $0.contains("@rate")))
+        }
         let unsegmented = search.range(of:#"[\u0e80-\u0eff\u1000-\u109f\u1780-\u17ff]"#,options:.regularExpression) != nil
         let bestMatch = scores.values.map(\.count).max() ?? 0
+        func orderScore(_ row:DeviceSource) -> Int {
+            let matches = scores[row,default:[]]
+            return matches.count + (salePrices[row] != nil && !matches.contains("ban") ? 1 : 0)
+        }
         let ranked = scores.keys.sorted { a,b in
-            let left = scores[a,default:[]].count, right = scores[b,default:[]].count
+            let left = orderScore(a), right = orderScore(b)
+            if left == right && (salePrices[a] != nil) != (salePrices[b] != nil) { return salePrices[a] != nil }
             return left == right ? recency[a,default:0] > recency[b,default:0] : left > right
         }
         var eligible = [DeviceSource]()
@@ -890,17 +1208,36 @@ extension PhoneTwinChat {
             eligible = ranked.filter {
                 let score = scores[$0,default:[]].count
                 if unsegmented && bestMatch >= 2 && $0.kind == "document" { return score == bestMatch }
-                return !specific || $0.kind != "document" || score > 1
+                return !specific || $0.kind != "document" || score > 1 || !scores[$0,default:[]].isDisjoint(with:singleProducts)
             }
         } else {
             var winners = Set<DeviceSource>()
             for label in labels {
                 let matching = ranked.filter { scores[$0]?.contains(label) == true }
-                let unquoted = matching.filter { $0.text.lowercased().range(of:#"(?:^|[\n“"]\s*)(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))"#,options:.regularExpression) == nil }
-                let pool = unquoted.count != matching.count && unquoted.contains { $0.text.lowercased().range(of:#"(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))"#,options:.regularExpression) != nil } ? unquoted : matching
-                func strength(_ row:DeviceSource) -> Int { scores[row,default:[]].subtracting(labels).count }
-                let best = pool.map(strength).max()
-                let relevant = pool.filter { strength($0) == best }
+                let unquoted = matching.filter { $0.text.precomposedStringWithCanonicalMapping.range(of:Self.customerClaim,options:.regularExpression) == nil }
+                var pool = unquoted.count != matching.count && unquoted.contains { Self.approvalPolicy($0.text) } ? unquoted : matching
+                if selling && asksPrice {
+                    let evidence = pool.filter { row in
+                        salePrices[row]?.contains(label) == true || saleConditions[row]?.contains(label) == true ||
+                            scores[row]?.contains("ban") == true
+                    }
+                    if !evidence.isEmpty { pool = evidence }
+                }
+                func qualifiers(_ row:DeviceSource) -> Set<String> { scores[row,default:[]].subtracting(labels) }
+                if buying {
+                    func subject(_ row:DeviceSource) -> Int { qualifiers(row).subtracting(["ban"]).count }
+                    if let strongest = pool.map(subject).max() { pool = pool.filter { subject($0) == strongest } }
+                }
+                guard let best = pool.map({ qualifiers($0).count }).max() else { continue }
+                let withoutSale = pool.compactMap { row -> Set<String>? in
+                    let terms = qualifiers(row)
+                    return terms.count == best && terms.contains("ban") ? terms.subtracting(["ban"]) : nil
+                }
+                let relevant = pool.filter { row in
+                    let terms = qualifiers(row)
+                    return terms.count == best || (withoutSale.contains(terms) &&
+                        (salePrices[row]?.contains(label) == true || saleConditions[row]?.contains(label) == true))
+                }
                 let exact = relevant.filter { sized[$0]?.contains(label) == true }
                 let group = exact.isEmpty ? relevant : exact
                 guard let first = group.first else { continue }
@@ -914,9 +1251,10 @@ extension PhoneTwinChat {
             try statement(query+"p.part=0 AND s.kind='skill' ORDER BY s.id DESC LIMIT 1") { q in
                 try bind(scope,to:q,at:1)
                 try bind(scope,to:q,at:2)
-                guard try step(q), let style = text(q,3), !PhoneTwinSensitive.blocks(style),
-                      !style.lowercased().replacingOccurrences(of:#"[0-9]{1,4}\s*(?:sentences?|words?|lines?|paragraphs?|bullets?|characters?|câu|từ|dòng|đoạn|ký tự)(?![\p{L}\p{N}])"#,with:"",options:.regularExpression).contains(where: { $0.isNumber }),
-                      !Self.queryTerms(style).contains(where: { $0.contains(" ") }) else { return }
+                guard try step(q), let original = text(q,3), !PhoneTwinSensitive.blocks(original) else { return }
+                let saleOnly = selling && asksPrice && !buying
+                let style = Self.salePassage(original,includePurchase:!saleOnly,requested:[])
+                guard style.utf8.count <= 1200, Self.guidanceOnly(style,excludingPrices:(selling && asksPrice) || purchasePlan) else { return }
                 found.append(DeviceSource(scope:scope,name:text(q,1) ?? "",kind:"skill",text:style))
             }
         }

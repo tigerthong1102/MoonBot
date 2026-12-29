@@ -292,6 +292,11 @@ export function AiTwinSettings({ localWorkspace }: { localWorkspace: boolean }) 
   const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "sensitive" ? t("settings.aiTwin.lessonSensitive") : error === "conflict" ? t("settings.aiTwin.conflict") :
     error === "save" ? t("settings.aiTwin.saveError") : error === "storage" ? t("localMemory.unavailable") :
     error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
+  const memoryPanel = view && !activeDraft && (
+    <LocalMemory key={(twin?.id ?? "") + ":" + cleanupRevision} note={note} profile={noteOwner}
+      ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing}
+      onPickerChange={onPickerChange} paused={twin?.paused} onChange={() => refreshPreview(n => n + 1)}/>
+  );
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
       {localWorkspace && <p className="text-sm text-ink-secondary">{t("localMemory.workspace")}</p>}
@@ -335,6 +340,7 @@ export function AiTwinSettings({ localWorkspace }: { localWorkspace: boolean }) 
               {t("settings.aiTwin.delete")}
             </button>
           </div>
+          {memoryPanel}
           {pairingVersion && <AiTwinPairing
             key={pairingVersion}
             state={pairing?.version === pairingVersion ? pairing.panel : undefined}
@@ -379,7 +385,7 @@ export function AiTwinSettings({ localWorkspace }: { localWorkspace: boolean }) 
           {t("settings.aiTwin.create")}
         </button></div>
       ) : null}
-      {view && !activeDraft && <LocalMemory key={(twin?.id??"")+":"+cleanupRevision} note={note} profile={noteOwner} ownerRef={localOwner} editingRef={writingSource} onEditingChange={setSourceEditing} onPickerChange={onPickerChange} paused={twin?.paused} onChange={()=>refreshPreview(n=>n+1)}/>}
+      {!twin && memoryPanel}
       {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
       {error === "load" && (
         <div aria-busy={retrying} className="flex flex-col items-start gap-2">

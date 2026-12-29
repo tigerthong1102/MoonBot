@@ -2,6 +2,562 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testDraftRanksPrimaryEvidenceFirstAndKeepsMultipleRequestedTopics() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let files = [
+            ("Lưu trữ", "Người dùng không mua Cloud có thể chuyển bộ nhớ giữa các máy. Không hiện gói Cloud trong giao diện hiện tại."),
+            ("Dọn máy", "Khi cần dọn máy chỉ xóa cache và dữ liệu kiểm thử đã cũ. Giữ thư viện dùng chung và công việc các tab đang chạy."),
+            ("Phát hành", "Chỉ gộp khi QA và review đã sạch lỗi. Kiểm thử iOS trên MacBook có thể thay cho việc chờ tác vụ Apple. Windows vẫn phải đạt."),
+            ("Cam kết", "Tài liệu sản phẩm chưa ghi ngày phát hành bản đồng bộ tự động.")
+        ]
+        for (name,body) in files {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"document",text:body),scope:"twin")
+        }
+        func draft(_ question: String) throws -> [String] {
+            try chat.references(for:question,scope:"twin",drafting:true).map(\.name)
+        }
+        XCTAssertEqual(try draft("Nhắn nhóm thiết kế cách hỗ trợ người dùng chưa mua Cloud khi đổi máy. Có nên hiện nút bán Cloud không?").first, "Lưu trữ")
+        XCTAssertEqual(try draft("Nhắn đội phát hành xem có gộp được không khi iOS đã qua trên MacBook, nhưng Windows vẫn đang chạy và chưa có kết quả review.").first, "Phát hành")
+        XCTAssertEqual(try draft("Dặn đội dọn máy để tiết kiệm dung lượng khi có nhiều tab đang chạy.").first, "Dọn máy")
+        let combined = try draft("Nhắn nhóm dọn máy khi có nhiều tab đang chạy, đồng thời tổng hợp cách chuyển bộ nhớ khi đổi máy bằng tệp Cloud.")
+        XCTAssertTrue(Set(combined).isSuperset(of:["Dọn máy","Lưu trữ"]))
+    }
+
+    func testSellingPriceAndRecipientNamesSurviveDraftInstructions() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        func add(_ name: String, _ body: String) throws {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"document",text:body),scope:"twin")
+        }
+        func draft(_ question: String) throws -> [String] {
+            try chat.references(for:question,scope:"twin",drafting:true).map(\.name)
+        }
+        try add("Sale","Giá bán gói A là 300.")
+        for i in 1...4 { try add("Cost \(i)","Giá mua gói A là \(i)00.") }
+        try add("Other","Bản ghi gói A mới.")
+        XCTAssertEqual(try draft("Giá bán gói A?").first,"Sale")
+        try add("Cloud","Cloud giá 20.")
+        try add("Premium","Premium giá 50.")
+        XCTAssertEqual(try draft("Nhắn đội Cloud xem giá bao nhiêu?").first,"Cloud")
+        try add("Returns","Chính sách đổi trả của cửa hàng có quy định riêng về bảo hành.")
+        try add("Warranty","Bảo hành 12 tháng.")
+        XCTAssertTrue(try draft("Nhắn đội chăm sóc khách hàng chính sách đổi trả và bảo hành.").contains("Warranty"))
+        try add("Cancel","Chưa giao: hủy miễn phí.")
+        XCTAssertTrue(try draft("Nhắn đội chăm sóc khách hàng chính sách đổi trả khi chưa giao.").contains("Cancel"))
+    }
+
+    func testSellingSpellingAndRoutedExceptions() throws {
+        func results(_ query: String, _ docs: [String]) throws -> Set<String> {
+            let chat = try PhoneTwinChat(path:":memory:")
+            for (i,text) in docs.enumerated() {
+                try chat.saveDeviceSource(DeviceSource(scope:"twin",name:String(i),kind:"document",text:text),scope:"twin")
+            }
+            return Set(try chat.references(for:query,scope:"twin",drafting:true).map(\.name))
+        }
+        XCTAssertEqual(try results("Nhắn đội giá Mac Pro nhé.",["Mac Pro: 50 USD.","iPad Pro: 30 USD."]),["0"])
+        XCTAssertEqual(try results("Nhắn đội giá Mac Pro, nhé.",["Mac Pro: 50 USD.","iPad Pro: 30 USD."]),["0"])
+        for separator in [", ", "/", " & ", " + ", "; ", " và ", " hay ", " hoặc "] {
+            let question = "Nhắn đội giá Mac\(separator)Windows nhé."
+            XCTAssertEqual(try results(question,["Mac, Windows: 50 USD.","Windows: 30 USD đến 31/12."]),["0","1"],question)
+        }
+        XCTAssertEqual(try results("Dặn nhóm giá Mac Pro/Windows nhé.",["Mac Pro, Windows: 50 USD.","Windows: 30 USD đến 31/12."]),["0","1"])
+        let offers = ["Mac Pro, Windows: 50 USD.","Windows: 30 USD đến 31/12.","iPad Pro: 30 USD.","Câu hỏi hay gặp.","Chọn hoặc bỏ."]
+        for separator in [" và ", " hay ", " hoặc ", "/"] {
+            let question = "Nhắn đội giá Mac Pro\(separator)Windows nhé."
+            XCTAssertEqual(try results(question,offers),["0","1"],question)
+        }
+        let separate = ["Windows: 50 USD.","Mac Pro: 20 USD.","iPad Pro: 30 USD.","iPhone Pro: 35 USD.","Vision Pro: 45 USD."]
+        XCTAssertEqual(try results("Nhắn đội giá Mac Pro và Windows nhé.",separate),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá “Mac” và “Windows” nhé.",["Mac, Windows: 50 USD.","Windows: 30 USD đến 31/12."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá Mac và Windows cho khách nhé.",["Mac, Windows: 50 USD.","Windows: 30 USD đến 31/12.","Khách mới được ưu đãi."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá Mac và Windows cho khách mới, Office cho khách cũ nhé.",
+            ["Mac và Windows cho khách mới: 50 USD.","Office cho khách cũ: 30 USD."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá bán Mac cho khách A và Windows cho khách B nhé.",["Mac: 50 USD.","Windows: 30 USD."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá bán Mac và Windows cho khách A nhé.",["Giá bán Mac: 50 USD.","Windows: 30 USD."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá Office, 1Password nhé.",["Office, 1Password: 50 USD.","1Password: 30 USD đến 31/12."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá MacBook Pro M4 trước 31/12 nhé.",["MacBook Pro M4: 50 USD.","Bảng lương tháng 12."]),["0"])
+        XCTAssertEqual(try results("Giá bán Cloud?",["Giá bán Cloud: 29 USD.","Giá bán Premium: 79 USD."]),["0"])
+        XCTAssertEqual(try results("Giá bán Cloud?",["Cloud: 29 USD.","Giá bán Windows: 99 USD."]),["0"])
+        XCTAssertEqual(try results("Giá bán Cloud?",["Giá bán Cloud: 29 USD.","Giá mua Cloud: 12 USD."]),["0"])
+        XCTAssertEqual(try results("Giá bán Cloud?",["Giá mua Cloud: 12 USD. Giá bán Cloud: 29 USD."]),["0"])
+        XCTAssertEqual(try results("Giá mua và giá bán Cloud?",["Giá mua Cloud: 12 USD.","Giá bán Cloud: 29 USD.","Giá mua Windows: 10 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá mua và giá bán gói A?",["Giá mua gói A: 12 USD.","Giá bán gói A: 29 USD."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội giá bán bản Pro nhé.",["Giá bán Pro xem tại website.","Pro: 29 USD.","Giá bán Premium: 79 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A xem tại website.","Bản cập nhật: Gói A 29 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A: 29 USD.","Giá bán gói A chưa bao gồm VAT.","Giá mua gói A: 12 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Gói A: 29 USD.","Gói A chưa bao gồm VAT."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán Cloud gói A?",["Cloud gói A: 29 USD.","Windows gói A: 12 USD."]),["0"])
+        XCTAssertEqual(try results("Giá bán Cloud gói A?",["Giá bán Cloud gói A xem tại website.","Cloud gói A: 29 USD.","Windows gói A: 12 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A: 29 USD.\nKhách yêu cầu hóa đơn.","Giá bán gói A chưa bao gồm VAT."]),["0","1"])
+        let claims = (10...14).map { "Khách nói gói A \($0) USD." }
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A là 300."] + claims),["0"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A là 300.","  Khách nói gói A 10 USD.".decomposedStringWithCanonicalMapping]),["0"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A: 29 USD.","Giá bán gói A chưa bao gồm VAT.\nKhách nói đã bao gồm.",
+            "Giá bán gói B: 40 USD.\nKhách nói gói A 10 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A: 29 USD.","Thông tin gói A.\nKhách nói giá bán gói A 12 USD."]),["0"])
+        XCTAssertEqual(try results("Giá bán gói A?",["Giá bán gói A: 29 USD.","Gói A chưa bao gồm VAT.\nKhách nói đã gồm.",
+            "Gói A: 19 USD đến 31/12.\nKhách yêu cầu hóa đơn."]),["0","1","2"])
+        XCTAssertEqual(try results("Nhắn đội giá bán Cloud nhé.",["Giá bán Cloud xem tại website.","Cloud: 29 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán bàn?",["Bàn: 40 USD.","Ghế: 20 USD."]),["0"])
+        XCTAssertEqual(try results("Giá bán bàn?",["Bàn: 40 USD.".decomposedStringWithCanonicalMapping,"Giá bán ghế: 20 USD.","Bản Pro: 29 USD."]),["0"])
+        XCTAssertEqual(try results("Nhắn đội giá bán bàn và ghế nhé.",["Bàn: 30 USD.","Ghế: 20 USD.","Giá bán kệ: 50 USD."]),["0","1"])
+        XCTAssertEqual(try results("Giá bán?",["Giá bán là 55 USD.".decomposedStringWithCanonicalMapping]),["0"])
+        XCTAssertEqual(try results("Nhắn đội Cloud xem chính sách hoàn tiền trong thời gian thử nghiệm.",
+            ["Chính sách hoàn tiền trong thời gian thử nghiệm: 100%.","Cloud: không hoàn."]),["0","1"])
+        XCTAssertEqual(try results("Nhắn đội chăm sóc khách hàng chính sách đổi trả và bao hanh.",
+            ["Chính sách đổi trả hàng trong 30 ngày.","Bảo hành 12 tháng."]),["0","1"])
+    }
+
+    func testSaleContextOmitsOnlyPurchaseLinesAndKeepsPastedSourceIntact() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let source = DeviceSource(scope:"twin",name:"Prices",kind:"text",text:"Gói A: 29 USD.\nGiá mua gói B: 12 USD.")
+        try chat.saveDeviceSource(source,scope:"twin")
+        XCTAssertEqual(try chat.references(for:"Giá bán gói A?",scope:"twin",drafting:true).map(\.text),["Gói A: 29 USD."])
+        XCTAssertEqual(try chat.deviceSource(XCTUnwrap(chat.deviceSources("twin").first)),source)
+    }
+
+    func testSalePassagesKeepOfficialPricesAndTermsWithTheirPlans() throws {
+        func evidence(_ query:String, _ sources:[String], kind:String = "document") throws -> Set<String> {
+            let chat = try PhoneTwinChat(path:":memory:")
+            for (index,text) in sources.enumerated() {
+                try chat.saveDeviceSource(DeviceSource(scope:"twin",name:String(index),kind:kind,text:text),scope:"twin")
+            }
+            return Set(try chat.references(for:query,scope:"twin",drafting:true).map(\.text))
+        }
+        let sale = "Giá bán gói A?", both = "Giá mua và giá bán gói A?"
+        let price = "Giá bán gói A: 29 USD.", cost = "Giá mua gói A: 12 USD."
+        let implicit = "Bản cập nhật: Gói A 29 USD.", policy = "Chính sách giá bán gói A: 29 USD."
+        let approval = "Gói A cần phê duyệt trước khi bán."
+        let heading = "Giá mua:\nGói A: 12 USD."
+        XCTAssertEqual(try evidence(sale,[heading,price]),[price])
+        XCTAssertEqual(try evidence(sale,[heading+"\nGói B: 15 USD.\nGiá bán:\nGói A: 29 USD."],kind:"text"),["Giá bán:\nGói A: 29 USD."])
+        XCTAssertEqual(try evidence(both,[cost+"\nKhách nói giá bán gói A 19 USD.",policy]),[cost,policy])
+        XCTAssertEqual(try evidence(both,[implicit,cost]),[implicit,cost])
+        XCTAssertEqual(try evidence(both,[cost+"\n"+price,policy,approval]),[cost+"\n"+price,policy,approval])
+        XCTAssertEqual(try evidence(sale,[price,approval+"\nKhách nói không cần."]),[price,approval])
+        XCTAssertEqual(try evidence(sale,[price,"Gói A ra mắt năm 2024.\nKhách nói gói A giá 12 USD."]),[price])
+        XCTAssertEqual(try evidence(sale,[price,"Thông tin gói A.\nGói B chưa bao gồm VAT."]),[price])
+        XCTAssertEqual(try evidence("Giá mua và giá bán Cloud gói A?",["Cloud gói A: 29 USD.","Giá mua Cloud gói A: 12 USD.",
+            "Giá mua Windows gói A: 10 USD.","Giá bán Cloud gói B: 35 USD."]),["Cloud gói A: 29 USD.","Giá mua Cloud gói A: 12 USD."])
+        let mac = "Giá bán Mac: 50 USD.", windows = "Giá bán Windows: 30 USD."
+        XCTAssertEqual(try evidence("Nhắn đội giá bán Mac cho khách A, cho khách B giá bán Windows nhé.",[mac,windows]),[mac,windows])
+        XCTAssertEqual(try evidence("Giá bán áo mưa?",["Giá bán áo mưa: 50 USD.","Áo sơ mi: 30 USD."]),["Giá bán áo mưa: 50 USD."])
+        let refund = "Khi hủy, hoàn 50% giá mua."
+        XCTAssertEqual(try evidence("Nhắn đội bán hàng về chính sách hoàn tiền cho khách khi hủy.",[refund],kind:"text"),[refund])
+    }
+
+    func testSaleEvidencePreservesOwnerGuidanceRestrictionsAndAttribution() throws {
+        func evidence(_ query:String, _ sources:[(String,String)]) throws -> Set<String> {
+            let chat = try PhoneTwinChat(path:":memory:")
+            for (index,source) in sources.enumerated() {
+                try chat.saveDeviceSource(DeviceSource(scope:"twin",name:String(index),kind:source.0,text:source.1),scope:"twin")
+            }
+            return Set(try chat.references(for:query,scope:"twin",drafting:true).map(\.text))
+        }
+        let sale = "Giá bán gói A?", price = "Giá bán gói A: 29 USD."
+        let acme = "Giá bán gói A: 19 USD.\nChỉ cho Acme."
+        let restricted = [("text",acme+"\nKhách yêu cầu hóa đơn.")]
+        XCTAssertTrue(try evidence("Giá bán gói A cho Beta?",restricted).isEmpty)
+        XCTAssertEqual(try evidence("Giá bán gói A cho Acme?",restricted),[acme])
+        XCTAssertEqual(try evidence(sale,[("document",price+"\nKhách nói:\nGói A: 19 USD.")]),[price])
+        XCTAssertEqual(try evidence(sale,[("document",price),("text","Giá mua:\nGói A: 12 USD.\nKhách yêu cầu hóa đơn.")]),[price])
+        let example = "Ví dụ:\nKhách nói giá bán gói A đã gồm thuế là 19 USD."
+        XCTAssertEqual(try evidence("Giá bán gói A đã gồm thuế?",[("document",price),("skill",example)]),[price])
+        let style = "Trả lời ngắn gọn."
+        XCTAssertEqual(try evidence(sale,[("document",price),("skill",style+"\nVí dụ:\nKhách nói:\nGói A: 19 USD.")]),[price,style])
+        for verb in ["mua","bán"] {
+            let q = "Giá \(verb) gói A?", value = "Giá \(verb) gói A: 29 USD."
+            for quote in ["Khách nói: “19 USD.”","Khách nói: “Miễn phí.”"] {
+                XCTAssertEqual(try evidence(q,[("document",value),("skill",style+"\n"+quote)]),[value,style])
+                XCTAssertEqual(try evidence(q,[("document",value),("skill","Ví dụ:\n"+quote)]),[value])
+            }
+            let length = "Viết 2 câu.".decomposedStringWithCanonicalMapping
+            XCTAssertEqual(try evidence(q,[("document",value),("skill",length)]),[value,length])
+        }
+        let unrelated = "Thông tin gói A.\nGiá bán gói B: 19 USD.\nKhách nói gói A 12 USD."
+        XCTAssertEqual(try evidence(sale,[("document",price),("document",unrelated)]),[price])
+        let limit = "Gói A tối đa 5 người dùng.", vat = "Gói A:\nChưa bao gồm VAT."
+        XCTAssertEqual(try evidence(sale,[("document",price),("document",limit),("text",vat)]),[price,limit,vat])
+        XCTAssertEqual(try evidence(sale,[("document",price),("document","Thông tin gói A.\nGói B:\nChưa bao gồm VAT.")]),[price])
+        let limited = [("document",price+"\nTối đa 5 người dùng.\nKhách nói 10 người dùng.")]
+        XCTAssertTrue(try evidence("Giá bán gói A cho 10 người dùng?",limited).isEmpty)
+        XCTAssertEqual(try evidence("Giá bán gói A cho 4 người dùng?",limited),[price+"\nTối đa 5 người dùng."])
+        let cloud = "Giá bán Cloud: 29 USD.", terms = "Mọi giá bán đều chưa bao gồm VAT."
+        XCTAssertEqual(try evidence("Giá bán Cloud?",[("document",cloud),("text",terms),("text",style),("text","Giá mua Cloud: 12 USD."),
+            ("text","Khách nói:\nCloud: 19 USD.")]),[cloud,terms,style])
+        let both = "Giá mua gói A: 12 USD.\n"+price
+        XCTAssertEqual(try evidence("Giá mua và giá bán gói A?",[("document",both),("document","Gói A có chat và email.")]),[both])
+        let mac = "Giá bán Mac: 50 USD.", windows = "Giá bán Windows: 30 USD."
+        XCTAssertEqual(try evidence("Nhắn cho khách A biết Mac bán giá bao nhiêu và Windows bán giá bao nhiêu nhé.",
+            [("document",mac),("document",windows)]),[mac,windows])
+        XCTAssertEqual(try evidence("Nhắn đội giá bán Mac cho khách A và cho khách B biết Windows giá bao nhiêu nhé.",
+            [("document",mac),("document","Windows: 30 USD.")]),[mac,"Windows: 30 USD."])
+    }
+
+    func testSaleSectionsKeepRecipientRestrictionsAndPlanIdentity() throws {
+        func passages(_ query:String, _ sources:[String]) throws -> [String] {
+            let chat = try PhoneTwinChat(path:":memory:")
+            for (index,source) in sources.enumerated() {
+                try chat.saveDeviceSource(DeviceSource(scope:"twin",name:String(index),kind:"document",text:source),scope:"twin")
+            }
+            return try chat.references(for:query,scope:"twin",drafting:true).map(\.text)
+        }
+        let beta = "Giá bán gói A cho Beta?", acme = "Giá bán gói A cho Acme?"
+        let restricted = "Giá bán gói A: 19 USD."
+        for suffix in ["Khách nói:\nCần hóa đơn.\n\nChủ: Chỉ cho Acme.","Khách nói:\nCần hóa đơn.\nChủ: Chỉ cho Acme.",
+                       "Chỉ cho Acme, giá bán gói B: 29 USD.","Chỉ cho Acme. Giá bán gói B: 29 USD.",
+                       "Chỉ cho Acme; giá bán gói B: 29 USD.","Chỉ cho Acme； giá bán gói B: 29 USD."] {
+            let source = restricted + "\n" + suffix
+            XCTAssertTrue(try passages(beta,[source]).isEmpty,suffix)
+            let offer = try XCTUnwrap(passages(acme,[source]).first,suffix)
+            XCTAssertTrue(offer.contains(restricted) && offer.contains("Chỉ cho Acme"),suffix)
+            XCTAssertFalse(offer.contains("hóa đơn") || offer.contains("29 USD"),suffix)
+        }
+        for source in ["Giá bán gói A: 19 USD; Khách nói “đắt”; Chủ: Chỉ cho Acme.",
+                       "Giá bán gói A: 19 USD; Khách nói \"đắt\nChủ: 10 USD.\"; Chủ: Chỉ cho Acme.",
+                       "Giá bán gói A: 19 USD; Customer says \"10 USD\"; Owner: Chỉ cho Acme; Khách nói “đắt”"] {
+            XCTAssertTrue(try passages(beta,[source]).isEmpty,source)
+            let offer = try XCTUnwrap(passages(acme,[source.decomposedStringWithCanonicalMapping]).first,source)
+            XCTAssertTrue(offer.contains("19 USD") && offer.contains("Chỉ cho Acme"),source)
+            XCTAssertFalse(offer.contains("10 USD") || offer.contains("đắt"),source)
+        }
+        for (open,close) in [("\"","\""),("“","”"),("«","»")] {
+            XCTAssertTrue(try passages(beta,[open+"Khách nói gói A: 10 USD."+close]).isEmpty)
+            let wrapped = restricted+" "+open+"Khách nói đắt.\nChủ: 10 USD."+close+"; Chủ: Chỉ cho Acme."
+            XCTAssertTrue(try passages(beta,[wrapped]).isEmpty)
+            let answer = try XCTUnwrap(passages(acme,[wrapped]).first)
+            XCTAssertTrue(answer.contains("19 USD") && answer.contains("Chỉ cho Acme") && !answer.contains("10 USD"))
+        }
+        for newline in ["\n","\r\n","\u{2028}","\u{2029}","\u{000C}"] {
+            XCTAssertTrue(try passages(beta,["Ghi chú\(newline)Khách nói\(newline)Gói A: 10 USD."]).isEmpty)
+            XCTAssertTrue(try passages(beta,["Ghi chú\(newline)Khách nói: Gói A: 10 USD."]).isEmpty)
+        }
+        XCTAssertTrue(try passages(beta,[restricted+"\nKhách nói\n“đắt”\nChỉ cho Acme."]).isEmpty)
+        XCTAssertTrue(try passages(beta,["Customer says  \nGói A: 10 USD."]).isEmpty)
+        let cost = "Thông tin gói A.\nGói B (giá mua 12 USD):\nGiá bán: 19 USD.\nKhách nói gói A 12 USD."
+        XCTAssertTrue(try passages("Giá bán gói A?",[cost]).isEmpty)
+        XCTAssertEqual(try passages("Giá bán gói B?",[cost]),["Gói B:\nGiá bán: 19 USD."])
+        let official = "Giá bán gói A: 29 USD.", tax = "Gói A:\nVAT chưa tính."
+        let other = tax + "\nGiá bán gói B đã gồm thuế: 19 USD.\nKhách nói gói A 12 USD."
+        XCTAssertEqual(try passages("Giá bán gói A đã gồm thuế?",[official,other]),[official,tax])
+    }
+
+    func testSaleHeadingCurrenciesAnnotationsAndQuotedClauses() throws {
+        func passages(_ query:String, _ text:String) throws -> [String] {
+            let chat = try PhoneTwinChat(path:":memory:")
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Prices",kind:"document",text:text),scope:"twin")
+            return try chat.references(for:query,scope:"twin",drafting:true).map(\.text)
+        }
+        let sale = "Giá bán gói A?", both = "Giá mua và giá bán gói A?"
+        let cost = "Giá bán gói B: 29 USD.\nGiá mua (USD):\nGói A: 12 USD."
+        XCTAssertTrue(try passages(sale,cost).isEmpty)
+        XCTAssertEqual(try passages(both,cost),["Giá mua (USD):\nGói A: 12 USD."])
+        XCTAssertEqual(try passages("Giá bán gói B?",cost),["Giá bán gói B: 29 USD."])
+        let claim = "Khách nói: “Giá bán gói B: 29 USD; giá bán gói A: 12 USD.”"
+        XCTAssertTrue(try passages(sale,claim).isEmpty)
+        XCTAssertEqual(try passages(sale,claim+"\nGiá bán gói A: 19,50 USD."),["Giá bán gói A: 19,50 USD."])
+        let acme = "Giá bán gói B cho Acme?", beta = "Giá bán gói B cho Beta?"
+        for heading in ["Gói B (giá mua 12 USD) chỉ cho Acme:","Gói B chỉ cho Acme (giá mua 12 USD):"] {
+            let text = heading+"\nGiá bán: 19 USD."
+            XCTAssertTrue(try passages(beta,text).isEmpty,heading)
+            XCTAssertEqual(try passages(acme,text),["Gói B chỉ cho Acme:\nGiá bán: 19 USD."],heading)
+        }
+        XCTAssertTrue(try passages(beta,"Gói B (giá mua 12 USD, chỉ cho Acme):\nGiá bán: 19 USD.").isEmpty)
+        for currency in [""," (USD)"] {
+            let sell = "Giá bán\(currency):\nGói A: 29 USD."
+            let buy = "Giá mua\(currency):\nGói A: 12 USD."
+            let source = sell+"\nGói B: 39 USD.\n"+buy
+            XCTAssertEqual(try passages(both,source),[sell+"\n"+buy])
+            XCTAssertEqual(try passages(sale,source),[sell])
+        }
+    }
+
+    func testSaleClausesKeepOwnerPricesAndPlanRestrictions() throws {
+        func passages(_ query:String, _ text:String) throws -> [String] {
+            let chat = try PhoneTwinChat(path:":memory:")
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"Prices",kind:"document",text:text),scope:"twin")
+            return try chat.references(for:query,scope:"twin",drafting:true).map(\.text)
+        }
+        let first = "Giá bán gói A?", second = "Giá bán gói B?"
+        let owner = "Giá bán gói B: 29 USD"
+        for bundle in ["Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm gói B.","Giá bán gói A: 19 USD khi mua kèm gói B.","Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm **gói B**."] {
+            XCTAssertEqual(try passages(first,bundle),[bundle])
+            let limited = bundle+" Tối đa 5 người dùng."
+            XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng?",limited).isEmpty)
+            XCTAssertEqual(try passages("Giá bán gói A cho 5 người dùng?",limited),[limited])
+            XCTAssertTrue(try passages(second,bundle).isEmpty)
+            XCTAssertEqual(try passages(first,bundle+"\n"+owner),[bundle])
+            XCTAssertEqual(try passages(second,bundle+"\n"+owner),[owner])
+        }
+        for sheet in ["Giá bán gói A: 19 USD khi mua kèm gói B và giá bán gói B: 35 USD.","Giá bán gói A: 19 USD.\nNếu mua gói B, giá bán là 35 USD."] {
+            let a = try XCTUnwrap(passages(first,sheet).first)
+            let b = try XCTUnwrap(passages(second,sheet).first)
+            XCTAssertTrue(a.contains("19 USD") && !a.contains("35 USD"))
+            XCTAssertTrue(b.contains("35 USD") && !b.contains("19 USD"))
+        }
+        for lead in ["- ","* ","1. ","2) ","+ ","• ","> "] {
+            let sheet = lead+"**Giá mua:**\nGói A:\n12 USD\n"+lead+"**Giá bán:**\n29 USD"
+            let found = try XCTUnwrap(passages(first,sheet).first)
+            XCTAssertTrue(found.contains("29 USD") && found.contains("Gói A") && !found.contains("12 USD"),lead)
+        }
+        for separator in ["; ",". ","\n",", "] {
+            let prefix = "Giá mua gói A: 12 USD"+separator
+            let sheet = prefix+"Giá bán: 29 USD."
+            XCTAssertEqual(try passages(first,sheet),["gói A:\nGiá bán: 29 USD."])
+            XCTAssertTrue(try passages(second,sheet).isEmpty)
+            XCTAssertTrue(try passages(first,prefix+owner).isEmpty)
+            XCTAssertEqual(try passages(second,prefix+owner),[owner])
+        }
+        let costTable = "Gói,Giá mua (USD),Ghi chú\nGói A,12,Chưa có giá bán\nGói B,19,Chờ duyệt"
+        for entry in [costTable,costTable.replacingOccurrences(of:",12,",with:",,")] {
+            XCTAssertTrue(try passages(first,entry).isEmpty)
+            XCTAssertTrue(try passages(second,entry).isEmpty)
+            for sale in ["Giá bán gói A: 29 USD, chưa gồm VAT.","Giá bán gói A: 29,99 USD.","Giá bán gói A: 29 USD; tối đa 5 người dùng."] {
+                XCTAssertEqual(try passages(first,entry+"\n"+sale),[sale])
+            }
+        }
+        for sheet in ["Gói,Giá mua\nGói A,12 USD","Gói;Giá mua (USD)\nGói A;12 USD",
+                      "Gói\tGiá mua\nGói A\t12 USD","| Gói | **Giá mua** |\n|---|---|\n| Gói A | 12 USD |",
+                      "Gói,Giá mua,Giá bán\nGói A,12 USD,17 USD","Gói,Giá mua,Ghi chú\nGói A,12 USD,Chưa có giá bán","\"Gói\",\"Giá mua\"\n\"Gói A\",\"12 USD\""] {
+            XCTAssertTrue(try passages(first,sheet).isEmpty,sheet)
+            XCTAssertEqual(try passages(first,sheet+"\nGiá bán gói A: 29 USD."),["Giá bán gói A: 29 USD."])
+        }
+        for lead in ["","- ","## ","1. ","> "] {
+            let buyer = lead+"**Khách nói:**\nGiá bán gói B: 8 USD."
+            XCTAssertTrue(try passages(second,buyer).isEmpty)
+            XCTAssertEqual(try passages(second,owner+"\n"+buyer),[owner])
+            let answer = try XCTUnwrap(passages(second,buyer+"\n"+lead+"**Chủ:** "+owner).first)
+            XCTAssertTrue(answer.contains("29 USD") && !answer.contains("8 USD"))
+            let policy = owner+"\n"+buyer+"\n"+lead+"**Chính sách:** Tối đa 5 người dùng."
+            let quote = try XCTUnwrap(passages("Giá bán gói B cho 5 người dùng?",policy).first)
+            XCTAssertTrue(quote.contains("Tối đa 5 người dùng.") && !quote.contains("8 USD"))
+            XCTAssertTrue(try passages("Giá bán gói B cho 6 người dùng?",policy).isEmpty)
+        }
+        for title in ["**Giá mua USD:**","Giá **mua**:","**Giá mua:**"] {
+            for separator in [", ",",\n  ",";\r\n  "] {
+                let costs = title+" Gói A: 12 USD"+separator+"Gói B: 15 USD."
+                XCTAssertTrue(try passages(second,costs.decomposedStringWithCanonicalMapping).isEmpty)
+                XCTAssertEqual(try passages(second,costs+"\n"+owner),[owner])
+            }
+            let sale = try XCTUnwrap(passages(second,title+" Gói B: 15 USD, **Giá bán:** Gói B: 29 USD.").first)
+            XCTAssertTrue(sale.contains("29 USD") && !sale.contains("15 USD"))
+        }
+        XCTAssertEqual(try passages(second,owner+" (Giá **mua**: 12 USD)"),[owner])
+        for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**"] {
+            let costs = title+" Gói A: 12 USD, Gói B: 15 USD."
+            for (query,amount) in [(first,"29 USD"),(second,"35 USD")] {
+                XCTAssertTrue(try passages(query,costs).isEmpty)
+                let sale = try XCTUnwrap(passages(query,costs+"\n**Giá bán:** Gói A: 29 USD, Gói B: 35 USD.").first)
+                XCTAssertTrue(sale.contains(amount) && !sale.contains("12 USD") && !sale.contains("15 USD"))
+            }
+        }
+        for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**","Giá **mua**:"] {
+            let internalPrice = title+"\nGói A: 12 USD"
+            XCTAssertTrue(try passages(first,internalPrice).isEmpty)
+            let sale = try XCTUnwrap(passages(first,internalPrice+"\n**Giá bán:**\nGói A: 29 USD").first)
+            XCTAssertTrue(sale.contains("29 USD") && !sale.contains("12 USD"))
+        }
+        for suffix in ["; Khách nói: “Giá bán gói A: 12 USD.”",
+                       "； Khách nói: “Giá bán gói B: 19 USD; giá bán gói A: 12 USD.”",
+                       ", Khách hàng cho rằng giá bán gói A: 12 USD.",
+                       " và khách nói: “Giá bán gói A: 12 USD; giá bán gói B: 9 USD.”",
+                       " and the customer says: “Giá bán gói A: 12 USD; giá bán gói B: 9 USD.”",
+                       "; Customer says: \"Giá bán gói B: 19 USD; giá bán gói A: 12 USD.\""] {
+            XCTAssertTrue(try passages(first,owner+suffix).isEmpty,suffix)
+            XCTAssertEqual(try passages(second,owner+suffix),[owner],suffix)
+        }
+        let acme = "Giá bán gói B cho Acme?", beta = "Giá bán gói B cho Beta?"
+        let limited = owner+" chỉ cho Acme."
+        let disputed = limited+" Khách nói: “Giá bán gói A: 12 USD.”"
+        XCTAssertTrue(try passages(first,disputed).isEmpty)
+        XCTAssertTrue(try passages(beta,disputed).isEmpty)
+        XCTAssertEqual(try passages(acme,disputed),[limited])
+        let costs = "Giá mua:\nGói A: 7 USD.\nGói B (giá mua 12 USD) chỉ cho Acme:\nGiá bán: 19 USD."
+        XCTAssertTrue(try passages(first,costs).isEmpty)
+        XCTAssertTrue(try passages(beta,costs).isEmpty)
+        XCTAssertEqual(try passages(acme,costs),["Gói B chỉ cho Acme:\nGiá bán: 19 USD."])
+        let both = "Giá mua và giá bán gói B?"
+        for (open,close) in [("\"","\""),("“","”")] {
+            let quote = "Khách nói: \(open)Tôi được báo\nGiá bán gói B: 8 USD.\(close)"
+            XCTAssertTrue(try passages(second,quote).isEmpty)
+            XCTAssertEqual(try passages(second,quote+"\n"+owner),[owner])
+        }
+        let dual = "Giá mua gói B: 12 USD.\nGiá bán gói B: 29 USD."
+        for question in ["Giá bán gói B cho khách mua lần đầu?", "Khách muốn mua gói B, giá bán bao nhiêu?"] {
+            XCTAssertEqual(try passages(question,dual),[owner+"."])
+        }
+        XCTAssertEqual(try passages(both,dual),[dual])
+        XCTAssertTrue(try passages(second,"Giá mua (USD)\nGói B: 15 USD.").isEmpty)
+        XCTAssertTrue(try passages(second,"Giá mua gói A: 12 USD, gói B: 15 USD.").isEmpty)
+        let qualified = owner+".\nChỉ cho Acme và gói A: 12 USD."
+        XCTAssertTrue(try passages(beta,qualified).isEmpty)
+        XCTAssertEqual(try passages(acme,qualified),[owner+".\nChỉ cho Acme"])
+        XCTAssertTrue(try passages(first,"Khách nói như sau:\nGiá bán gói A: 8 USD.").isEmpty)
+        let common = "Gói A và gói B đều có giá bán 29 USD."
+        for query in [first,second] { XCTAssertEqual(try passages(query,common),[common]) }
+        let purchase = "Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD"
+        XCTAssertEqual(try passages(first,purchase),["Gói A:\nGiá bán:\n29 USD"])
+        for heading in ["Giá mua:","# Giá mua:","## Giá mua (USD):"] {
+            let nested = heading + "\n### Gói A\n12 USD"
+            XCTAssertTrue(try passages(first,nested).isEmpty)
+            XCTAssertTrue(try passages(first,nested+"\n#### Nội bộ:\n15 USD").isEmpty)
+            XCTAssertEqual(try passages(first,nested+"\n## Giá bán:\n29 USD"),["### Gói A\n## Giá bán:\n29 USD"])
+        }
+        XCTAssertEqual(try passages(first,purchase.replacingOccurrences(of:"A:",with:"A")),["Gói A\nGiá bán:\n29 USD"])
+        XCTAssertTrue(try passages(first,purchase.replacingOccurrences(of:"29 USD",with:"Gói B: 29 USD")).isEmpty)
+        for detail in ["Người bán: Acme","Bộ phận bán hàng","Bán hàng:","Kiểm tra giá bán.","### Người bán:"] {
+            let internalPrice = "Giá mua:\nGói A:\n"+detail+"\n12 USD"
+            XCTAssertTrue(try passages(first,internalPrice).isEmpty)
+            XCTAssertEqual(try passages(first,internalPrice+"\nGiá bán:\n29 USD"),["Gói A:\nGiá bán:\n29 USD"])
+        }
+        for declaration in ["Giá bán gói A\n29 USD","## Giá bán gói A\n29 USD","Giá bán lẻ:\n29 USD","Giá bán cho Acme:\n29 USD","Bán: 29 USD","Gói A bán 29 USD"] {
+            let offer = try XCTUnwrap(passages(first,"Giá mua:\nGói A:\n12 USD\n"+declaration).first)
+            XCTAssertTrue(offer.contains("29 USD") && !offer.contains("12 USD"))
+        }
+        let plainAfterMarkdown = "## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD"
+        XCTAssertTrue(try passages(first,plainAfterMarkdown).isEmpty)
+        XCTAssertEqual(try passages(first,plainAfterMarkdown+"\n## Giá bán:\n29 USD"),["## Gói A\n## Giá bán:\n29 USD"])
+        let mixed = "Giá mua:\n## Gói A\n12 USD\nGiá bán:\n## Gói A\n29 USD"
+        let retail = try XCTUnwrap(passages(first,mixed).first)
+        XCTAssertTrue(retail.contains("29 USD") && !retail.contains("12 USD"))
+        XCTAssertEqual(try passages(first,"# "+mixed),[retail])
+        let siblings = "# Giá mua:\n## Gói A\n12 USD\n### Giá bán:\n19 USD\n## Gói B\n11 USD"
+        XCTAssertTrue(try passages(second,siblings).isEmpty)
+        XCTAssertEqual(try passages(second,siblings+"\n### Giá bán:\n29 USD"),["## Gói B\n### Giá bán:\n29 USD"])
+        XCTAssertTrue(try passages(first,"Giá bán gói B: 29 USD.\n## Giá mua nội bộ\n### Gói A\n12 USD").isEmpty)
+        XCTAssertTrue(try passages(first,"# Giá mua:\n## Gói A\n### Người bán:\n12 USD").isEmpty)
+        let separate = "Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng."
+        XCTAssertTrue(try passages("Giá bán gói A cho Beta và giá bán gói B cho Acme?",separate).isEmpty)
+        XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?",separate).isEmpty)
+        let seatsOnly = separate.replacingOccurrences(of:"Cả hai chỉ cho Acme và chưa bao gồm VAT. ",with:"")
+        XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?",seatsOnly).isEmpty)
+        XCTAssertFalse(try passages("Giá bán gói A cho Acme và giá bán gói B cho Acme?",separate).isEmpty)
+        let terms = "Giá bán gói A: 35 USD.\nGiá bán gói B: 45 USD.\nGói A và gói B chỉ cho Acme. Cả hai tối đa 5 người dùng. Cả hai chưa gồm VAT."
+        for id in ["A","B"] {
+            let q = "Giá bán gói "+id+" cho "
+            XCTAssertTrue(try passages(q+"Beta?",separate).isEmpty)
+            XCTAssertTrue(try passages(q+"6 người dùng?",separate).isEmpty)
+            let qualified = try XCTUnwrap(passages(q+"Acme?",separate.decomposedStringWithCanonicalMapping).first)
+            XCTAssertTrue(qualified.contains("VAT") && qualified.contains("Acme"))
+            XCTAssertFalse(qualified.contains(id == "A" ? "29 USD" : "19 USD"))
+            XCTAssertTrue(try passages(q+"Beta?",terms).isEmpty)
+            XCTAssertTrue(try passages(q+"6 người dùng?",terms).isEmpty)
+            XCTAssertTrue(try passages(q+"Acme?",terms).first?.contains("VAT") == true)
+            let onePrice = "Giá bán gói A và gói B: 35 USD. Chỉ cho Acme. Tối đa 5 người dùng. Chưa gồm VAT."
+            for body in [onePrice,onePrice.decomposedStringWithCanonicalMapping] {
+                let query = q.decomposedStringWithCanonicalMapping
+                XCTAssertTrue(try passages(query+"Beta?",body).isEmpty)
+                XCTAssertTrue(try passages(query+"6 người dùng?",body).isEmpty)
+                XCTAssertTrue(try passages(query+"Acme?",body).first?.contains("VAT") == true)
+            }
+        }
+        let dense = "Giá mua: gói A 10 USD, " + (100...153).map { "gói B \($0) USD" }.joined(separator:", ")
+        let result = try passages("Giá mua gói B?",dense)
+        XCTAssertEqual(result.count,1)
+        XCTAssertLessThanOrEqual(result.first?.utf8.count ?? 0,1200)
+        XCTAssertTrue(result.first?.contains("153 USD") == true)
+        let list = "Giá mua: gói A 12 USD, gói B 15 USD."
+        XCTAssertTrue(try passages(second,list).isEmpty)
+        XCTAssertEqual(try passages(both,list),["Giá mua: gói B 15 USD."])
+        XCTAssertEqual(try passages("Giá mua gói A?",list),["Giá mua: gói A 12 USD"])
+        XCTAssertEqual(try passages("Giá mua gói B?",list),["Giá mua: gói B 15 USD."])
+        XCTAssertEqual(try passages(second,"Giá mua: gói A 12 USD, giá bán gói B 15 USD."),["giá bán gói B 15 USD."])
+        XCTAssertEqual(try passages(second,list+"\nGói B: 29 USD."),["Gói B: 29 USD."])
+    }
+
+    func testFreeOffersCannotReturnAsGuidanceForOtherProducts() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let price = "Giá bán Cloud: 29 USD.", free = "Giá bán Windows: miễn phí."
+        let tax = "Mọi giá bán đều chưa bao gồm VAT.", voice = "Trả lời ngắn gọn."
+        for (i,text) in [price,free,tax,voice].enumerated() {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:String(i),kind:i == 0 ? "document" : "text",text:text),scope:"twin")
+        }
+        func evidence(_ query:String) throws -> Set<String> {
+            Set(try chat.references(for:query,scope:"twin",drafting:true).map(\.text))
+        }
+        XCTAssertEqual(try evidence("Giá bán Cloud?"),[price,tax,voice])
+        XCTAssertEqual(try evidence("Giá bán Windows?"),[free,tax,voice])
+    }
+
+    func testPastedDiscountsStayWithImportedPricesWithoutIncludingPurchaseNotes() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let sources = [("Price","document","Gói A: 29 USD."),("Discount","text","Gói A: 19 USD đến 31/12."),("Cost","text","Giá mua gói A: 10 USD.")]
+        for (name,kind,text) in sources {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:kind,text:text),scope:"twin")
+        }
+        let results = try chat.references(for:"Giá bán gói A?",scope:"twin",drafting:true)
+        XCTAssertEqual(Set(results.map(\.name)),["Price","Discount"])
+    }
+
+    func testSalePricesKeepOwnerVoiceAndOutrankGuidesWithoutAnAmount() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        func save(_ name:String, _ text:String, _ kind:String = "document") throws {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:kind,text:text),scope:"twin")
+        }
+        func draft() throws -> [String] {
+            try chat.references(for:"Giá bán gói A?",scope:"twin",drafting:true).map(\.name)
+        }
+        try save("Voice","Reply warmly in short sentences.","skill")
+        try save("Price","Bản cập nhật: Gói A 29 USD.")
+        try save("Guide","Giá bán gói A xem tại website.")
+        XCTAssertEqual(try draft(),["Voice","Price","Guide"])
+        for i in 1...5 { try save("Offer \(i)","Giá bán gói A: \(i)9 USD.") }
+        XCTAssertEqual(try draft().first,"Voice")
+    }
+
+    func testDraftRetainsExceptionsEvenWhenTheMainPolicyAlsoMatches() throws {
+        for (question,policy,exception) in [
+            ("Nhắn đội giá Mac và Windows nhé.","Mac, Windows: 50 USD.","Windows: 30 USD đến 31/12."),
+            ("Nhắn đội Cloud Pro xem chính sách hoàn tiền trong thời gian thử nghiệm.","Chính sách hoàn tiền trong thời gian thử nghiệm: 100%.","Cloud Pro: không áp dụng."),
+            ("Nhắn đội bán hàng về chính sách hoàn tiền cho khách khi hủy.","Chính sách hoàn tiền cho khách hàng công ty áp dụng trong 30 ngày.","Khi hủy: mất 10%."),
+            ("Nhắn nhóm kinh doanh điều kiện nào được hoàn tiền nếu hủy trước hạn?","Điều kiện hoàn tiền nếu hủy trước hạn: báo trước 30 ngày.","Được hoàn tối đa 500 USD."),
+            ("Nhắn nhóm hỗ trợ người dùng về dung lượng bộ nhớ cho tài khoản miễn phí.","Tài khoản miễn phí có dung lượng bộ nhớ giới hạn.","Người dùng mới: 2GB.")
+        ] {
+            let chat = try PhoneTwinChat(path:":memory:")
+            for (index,text) in [policy,exception].enumerated() {
+                try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"policy-\(index).txt",kind:"document",text:text),scope:"twin")
+            }
+            XCTAssertEqual(Set(try chat.references(for:question,scope:"twin",drafting:true).map(\.text)),[policy,exception],question)
+        }
+    }
+
+    func testDraftKeepsWarrantyAndLooksUpTheRightTaxCondition() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        for (name,body) in [("Returns","Chính sách đổi trả hàng trong 30 ngày."),("Warranty","Bảo hành 12 tháng."),("Net","Gói A chưa VAT là 100 USD."),("Gross","Gói A đã VAT là 110 USD.")] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"document",text:body),scope:"twin")
+        }
+        for separator in [" và ",", ",". "] {
+            let query = "Nhắn đội chăm sóc khách hàng chính sách đổi trả" + separator + "bảo hành."
+            let names = try chat.references(for:query,scope:"twin",drafting:true).map(\.name)
+            XCTAssertTrue(Set(names).isSuperset(of:["Returns","Warranty"]))
+        }
+        XCTAssertEqual(try chat.references(for:"Gói A chưa VAT",scope:"twin").map(\.name),["Net"])
+    }
+
+    func testVietnameseInstructionsDoNotMixLocalizationWithPricing() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        for (name,body) in [("Device","Bản miễn phí của AI Twin lưu trên máy. Chuyển thiết bị bằng cách xuất tệp. Tạm ẩn gói Cloud."),
+                            ("Terms","Ưu tiên bản địa hóa. Giữ nguyên các từ Skill, AI và AI Agent. Dịch các nhãn còn lại.")] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"document",text:body),scope:"twin")
+        }
+        XCTAssertEqual(try chat.references(for:"Dặn đội bản địa hóa cách dịch Skill, AI Agent và nút Wait nhé.",scope:"twin").map(\.name),["Terms"])
+        XCTAssertEqual(try chat.references(for:"Nhắn đội kinh doanh giá bán gói Cloud theo tháng để họ báo khách.",scope:"twin").map(\.name),["Device"])
+    }
+
+    func testNoteTitleUsesFirstLineWithoutRenamingExports() throws {
+        let chat = try PhoneTwinChat(path:":memory:")
+        let source = DeviceSource(scope:"twin",name:"Note-2026-12-29 15.22.11",kind:"skill",text:"\n  Giọng   của tôi 👋🏽 \r\nNội dung")
+        try chat.saveDeviceSource(source,scope:"twin")
+        let item = try XCTUnwrap(chat.deviceSources("twin").first)
+        XCTAssertEqual(try chat.deviceSourceTitle(item),"Giọng của tôi 👋🏽")
+        XCTAssertEqual(try chat.deviceSource(item),source)
+        for (name,title) in [("Catatan 29-12-2026, 08.21.12","Judul"),("Ghi chú 21:31:54 29-12-2026","Judul"),("Note-2026-12-29 roadmap.md","Note-2026-12-29 roadmap.md")] {
+            try chat.saveDeviceSource(DeviceSource(scope:"twin",name:name,kind:"skill",text:"Judul\n"+name),scope:"twin")
+            XCTAssertEqual(try chat.deviceSourceTitle(XCTUnwrap(chat.deviceSources("twin").first)),title)
+        }
+        try chat.saveDeviceSource(DeviceSource(scope:"twin",name:"SKILL.md",kind:"skill",text:"Do not rename"),scope:"twin")
+        XCTAssertEqual(try chat.deviceSourceTitle(XCTUnwrap(chat.deviceSources("twin").first)),"SKILL.md")
+    }
+
     func testArabicAndPersianQuestionsCanBeTaughtAndRecalled() throws {
         let chat = try PhoneTwinChat(path:":memory:")
         for q in ["ما السعر","قیمت چقدر است"] {

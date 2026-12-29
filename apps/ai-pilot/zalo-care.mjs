@@ -157,8 +157,8 @@ function stockClauses(text,item,items,allowUnnamed){
       if(!words && subjects.length && !inverted)continue;
       // A limiting clause can override the opening "in stock". Keep it
       // attached only when it starts with a predicate, not another product.
-      const allocated=/^(.{1,32}?) (?:khach )?da (?:dat|mua)\b/.exec(words);
-      const continuation=/^(?:chua du|khong du|not enough|chi (?:co|du|con)|con|only|just \d+)\b/.test(words) ||
+      const allocated=/^(.{1,32}?) (?:khach )?da (?:co (?:khach|nguoi) )?(?:dat|mua)\b/.exec(words);
+      const continuation=/^(?:chua du|khong du|khong ban|ngung ban|not enough|chi (?:co|du|con)|con|only|just \d+)\b/.test(words) ||
         /^(?:(?:(?:co )?khach )?(?:da )?(?:dat het|dat truoc|mua het)|(?:all |already )?(?:reserved|sold out))\b/.test(words) ||
         (allocated && quantity(allocated[1],item.unit)>0);
       const applies=subjects.length?subjects.includes(name):unnamed || (previous && continuation);
@@ -193,9 +193,11 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       continue;
     }
     if(/\b(?:ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
-    if(/\b(?:khong du|chua du|not enough|da dat|dat truoc|dat het|mua het|reserved|sold out)\b/.test(predicate))return review;
+    if(/\b(?:khong du|chua du|khong ban|ngung ban|not enough|da dat|co (?:khach|nguoi) dat|dat truoc|dat het|mua het|reserved|sold out)\b/.test(predicate))return review;
     if(/\b(?:khong|chua|not|no)\b/.test(predicate))continue;
-    const limited=/(?:^| )(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(predicate);
+    // An unnamed reply must start with the predicate. Otherwise a stock
+    // count for a different, untracked product can clear this item's denial.
+    const limited=/^(?:(?:co roi|co san|available|in stock) (?:nhung |but )?)?(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(predicate);
     const amount=words=>quantity(words.replace(/ (?:roi|thoi|left)\b.*$/,""),item.unit);
     if(limited){
       const count=amount(limited[1]);
@@ -220,7 +222,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       result={status:"confirmed",count};
     }else if(match[0]!=="co du" && !/\d/.test(rest) &&
         (named || !rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())){
-      result={status:"confirmed"};
+      result??={status:"confirmed"};
     }
   }
   return result;

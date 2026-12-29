@@ -282,9 +282,23 @@ export function shopEvents(store,clock,desk=false) {
     const info=book.shop.automatic && (englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
       : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest,(p,count)=>{
         if(!active && p.price && shortages.length<5)shortages.push({name:p.name,unit:p.unit,count});
-      },(p,count,exact,short)=>{availability={name:p.name,unit:p.unit,count,exact,short};}));
+      },(p,count,kind,short)=>{availability={name:p.name,unit:p.unit,count,kind,short};}));
     if (info) {
-      const review=availability && !availability.short && care.reviewStock(row,customer,e,availability,false);
+      const query=availability && {customer,question:e.text,at:e.timestamp,name:availability.name,unit:availability.unit};
+      const ref=query?"stock-"+digest(JSON.stringify([customer,query.name,query.unit,availability.kind])).slice(0,16):
+        latest && asksOrderStatus(e.text)?"status-"+latest.id:"-";
+      // Different quantities can produce identical text now and opposite
+      // answers at dispatch. Keep the newest pending question, not its answer.
+      if(query){
+        let stale=false;
+        store.cancelPending(row,ref,payload=>{
+          if(payload.replyScope?.stockQuery?.at>query.at){stale=true;return false;}
+          return true;
+        });
+        if(stale){store.save(row);return true;}
+      }
+      const review=availability && !availability.short && care.reviewStock(row,customer,e,
+        {name:query.name,unit:query.unit,count:availability.count,exact:availability.kind==="count"},false);
       if(review){
         if(typeof review==="string")store.publish(row,review,"Cần đối chiếu tồn kho trước khi trả lời.");
         store.save(row);return true;
@@ -297,10 +311,6 @@ export function shopEvents(store,clock,desk=false) {
         if(desk && store.atLimit(row)){
           captureTicket(store,row,customer,e,admitted,clock(),false);return true;
         }
-        const query=availability && {customer,question:e.text,at:e.timestamp,name:availability.name,unit:availability.unit};
-        const ref=query?"stock-"+digest(JSON.stringify([customer,text])).slice(0,16):
-          latest && asksOrderStatus(e.text)?"status-"+latest.id:"-";
-        if(query)store.cancelPending(row,ref);
         store.enqueue(row,ref,"customer",e.conversationId,info,undefined,contactDeadline(row,customer),false,
           query?{stockQuery:query}:undefined);
         store.publish(row,"Khách hỏi thông tin","Đã xếp gửi phản hồi.");

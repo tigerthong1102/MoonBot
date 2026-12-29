@@ -241,6 +241,55 @@ describe("stock checks for a returning customer",()=>{
     expect(row.tickets[0].state).toBe("open");
     expect(row.tickets[0].messages.some(m=>m.text===text)).toBe(true);
   });
+  it.each([true,false])("keeps a new enquiry when cancelling a lost receipt · new consent %s",async renew=>{
+    await count(chicken,2);
+    test.bot.lose=true;
+    const text="Cơm gà còn bao nhiêu?";
+    await say(text);
+    test.bot.lose=false;
+    await vi.waitFor(async()=>expect((await sync()).held).toBeTruthy());
+    if(renew){
+      await test.hook(test.rawEvent("first","Dừng bot",{date:++now}));
+      now+=1500;
+    }
+    await count(chicken,1);
+    const row=await say(text);
+    await test.command("resolve",{id:row.held.id,verdict:"cancel",consent:true},row);
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain("hiện còn 1"));
+    expect(messages()).toHaveLength(2);
+  });
+  it("checks the latest requested threshold even if both original answers were identical",async()=>{
+    await count(chicken,2);
+    await block();
+    await say("Có đủ 3 suất cơm gà không?");
+    await say("Có đủ 4 suất cơm gà không?");
+    await count(chicken,3);
+    await release();
+    expect(messages()).toEqual([expect.stringContaining("Chưa đủ số lượng bạn hỏi. Cơm gà hiện còn 3")]);
+  });
+  it("does not treat an answer about parking as a stock confirmation",async()=>{
+    await say(q);
+    await say("Có chỗ đậu xe không?");
+    await count(chicken,2);
+    await block();
+    await reply("Có rồi.");
+    await say(q);
+    await release();
+    expect(messages()).toContain("Có rồi.");
+    expect(messages().filter(t=>t.includes("Hiện có đủ 2"))).toHaveLength(1);
+  });
+  it("retires the original one-item request after a sale even if the owner reported two available",async()=>{
+    await say("Khi nào có cơm gà báo em nhé");
+    await count(chicken,2);
+    await block();
+    await reply("Cơm gà còn 2 suất.");
+    await say("1 cơm gà tự lấy");
+    await say("Chốt DH001-1");
+    const row=await release();
+    expect(messages()).not.toContain("Cơm gà còn 2 suất.");
+    expect(row.orders).toHaveLength(1);
+    expect(row.ticketOpen).toBe(0);
+  });
   it("does not repeat the stock part of an owner's mixed reply",async()=>{
     await say(q);
     await say("Đơn hôm qua giao thiếu");
@@ -273,13 +322,13 @@ describe("stock checks for a returning customer",()=>{
     await say(q);
     await vi.waitFor(()=>expect(messages().at(-1)).toContain("Hiện có đủ 2"));
   });
-  it.each([true,false])("uses the count in a correction after a smaller enquiry · sold %s",async sold=>{
+  it.each([[true,""],[false,""],[true," Có rồi nhé."]])("uses the count in a correction after a smaller enquiry · sold %s · %s",async(sold,extra)=>{
     await say(q);
     await count(chicken,2);
     await reply("Cơm gà hết rồi.");
     await say("Còn cơm gà không?");
     await block();
-    const correction="Cơm gà có đủ 2 suất rồi.";
+    const correction="Cơm gà có đủ 2 suất rồi."+extra;
     await reply(correction);
     if(sold)await count(chicken,1);
     const row=await release();
@@ -360,6 +409,10 @@ it.each([
   ["Cơm gà","Cơm gà có rồi, còn đúng một suất thôi.","review"],
   ["Cơm gà","Cơm gà có rồi, còn 1 suất thôi.","review"],
   ["Cơm gà","Cơm gà có rồi, nhưng khách đặt hết rồi.","review"],
+  ["Cơm gà","Cơm gà còn 2 suất, nhưng một suất đã có khách đặt.","review"],
+  ["Cơm gà","Cơm gà còn 2 suất rồi, không bán nữa.","review"],
+  ["Cơm gà","Cơm chay chỉ còn 2 suất.",undefined],
+  ["Cơm gà","Cơm gà không chỉ có 2 suất.",undefined],
   ["Coffee","Coffee is available, but just 1 left.","review"],
   ["Cơm gà","Cơm gà có rồi, nhưng cơm chay đã đặt hết.","confirmed"],
   ["Coffee","Coffee is available, but tea is sold out.","confirmed"],

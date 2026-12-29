@@ -66,7 +66,9 @@ export function careStore(db,key,clock,put,find){
       const correction=followUp && !active.size && denials.size===1 && question?.at===prior?.at;
       const unnamed=correction || (single===id && (answered || question?.at===w.at || question?.text===w.text));
       const {status,count}=stockStatement(text,"",{...w,explicit:true},known,unnamed)??{};
-      if(count && active.has(id))active.set(id,{...w,count});
+      // The quantity the owner quotes must never replace the customer's
+      // request. Recheck the physical count if the reply states an amount.
+      if(count && active.has(id))active.set(id,{...w,exact:true});
       if(status==="review"){
         const at=w.explicit?w.at:prior?.explicit?prior.at:w.at;
         denials.set(id,{name:w.name,unit:w.unit,count:Math.max(w.count,prior?.count??0),
@@ -75,7 +77,7 @@ export function careStore(db,key,clock,put,find){
       if(status==="confirmed" && prior){
         // A named correction can cover several earlier questions. Protect
         // every corrected item until dispatch, even when it isn't the last.
-        if(!active.has(id))active.set(id,{name:w.name,unit:w.unit,count:count??w.count,explicit:w.explicit,at:w.at,text:w.name});
+        if(!active.has(id))active.set(id,{name:w.name,unit:w.unit,count:w.count,explicit:w.explicit,at:w.at,text:w.name,exact:!!count});
         if((count??w.count)>=prior.count)denials.delete(id);
       }
     }
@@ -189,7 +191,7 @@ export function careStore(db,key,clock,put,find){
       if(!request.satisfied)return false;
       const item=alert.items.find(w=>sameItem(w) && w.ready && w.count===next.count);
       if(!item)return false;
-      const status=stockReplyStatus(text,request.reply,item,alert.items);
+      const status=stockReplyStatus(text,request.reply,item,alert.items,!alert.mixed && alert.items.length===1);
       if(status==="review"){coverage.review=true;return false;}
       if(!status)return false;
       // A combined answer can be invalidated by another item. A price enquiry

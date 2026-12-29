@@ -41,7 +41,7 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
   // before dispatch, even when the new count still covers the requested amount.
   function currentStockAnswer(row,query){
     let match;
-    const answer=serviceAnswer(row.data.book,query.question,undefined,undefined,(product,_count,_exact,short)=>{
+    const answer=serviceAnswer(row.data.book,query.question,undefined,undefined,(product,_count,_kind,short)=>{
       if(product.name===query.name && product.unit===query.unit)match={short};
     });
     if(!match || !answer || answer.length+automaticLabel.length>2000)return;
@@ -187,13 +187,14 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       const item=db.prepare("SELECT rowid AS position,id,content FROM zalo_shop_outbox WHERE endpoint=? AND id=?").get(row.endpoint,held.id);
       const request=item?.content?.byteLength ? store.unpack(row,item).replyScope?.guide : undefined;
       recoverAnswer(row,request,item?.position);
-    } else if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) {
+    } else if (body.verdict==="cancel" && !held.orderId.startsWith("stock-") && !["-","full"].includes(held.orderId)) {
       const order=/^(?:status-)?(DH\d{3,12})$/.exec(held.orderId)?.[1];
       store.cancelPending(row,order ?? held.orderId);
       if(order)store.cancelPending(row,"status-"+order);
     }
-    store.publish(row,held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":
-      held.orderId==="answers"?"Chủ đã dừng câu trả lời này.":"Chủ đã hủy các tin còn chờ của đơn này.");
+    const stock=held.orderId.startsWith("stock-");
+    store.publish(row,stock?"Khách hỏi tồn kho":held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":
+      stock || held.orderId==="answers"?"Chủ đã dừng câu trả lời này.":"Chủ đã hủy các tin còn chờ của đơn này.");
     store.save(row);
   }
   return {start,resolve,withdrawAnswers,abort(owner){clearTimeout(wake.get(owner));wake.delete(owner);running.get(owner)?.abort();},

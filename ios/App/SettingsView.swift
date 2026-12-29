@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var showingEraseConfirmation = false
     @State private var erasing = false
     @State private var showingPrivacy = false
-    @State private var showingInvite = false
+    @Environment(\.friendInvite) private var friendInvite
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
@@ -32,20 +32,12 @@ struct SettingsView: View {
                 .id(session.clientRevision)
             }
             if let ui = FriendInvitation.resolve(locale.identifier) {
-                Button { showingInvite = true } label: {
+                Button { friendInvite.wrappedValue = ui } label: {
                     Label { Text(verbatim: ui["menu"]).foregroundStyle(.primary) } icon: {
                         FriendSpark().frame(width: 22, height: 22).accessibilityHidden(true)
                     }
                 }
                 .accessibilityIdentifier("invite-friends")
-                .fullScreenCover(isPresented: $showingInvite) {
-                    FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in
-                        session.isMobileAccount && AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string)
-                            ? connection.id : nil
-                    }, revision: session.clientRevision)
-                        .id(session.clientRevision)
-                        .presentationBackground(.clear)
-                }
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {

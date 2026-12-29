@@ -28,6 +28,12 @@ it("keeps the invitation pack aligned with all editions, including the unshipped
   }
 });
 
+it("presents the Vietnamese invitation without suggesting a trial", () => {
+  const { title, subject } = inviteEdition("vi").strings;
+  expect(title).toBe("Mời bạn bè sử dụng StartupBot");
+  expect(subject).toBe("Bạn {sender} mời bạn tham gia StartupBot");
+});
+
 it("bundles the exact reviewed invitation catalog in Android", () => {
   const source = readFileSync(new URL("../../shared/friend-invites/invitations.json", import.meta.url));
   const bundled = readFileSync(new URL("../../android/app/src/main/assets/invitations.json", import.meta.url));

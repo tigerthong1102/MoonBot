@@ -60,10 +60,45 @@ struct FriendInvitation: Decodable, Identifiable {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var friendInvite: Binding<FriendInvitation?> = .constant(nil)
+}
+
+struct FriendInvitePresenter: ViewModifier {
+    @State private var invitation: FriendInvitation?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.friendInvite, $invitation)
+            .fullScreenCover(item: $invitation) { ui in
+                ActiveFriendInvite(ui: ui)
+                    .presentationBackground(.clear)
+            }
+    }
+}
+
+private extension Session {
+    var invitationConnectionID: String? {
+        guard status != .unauthorized, isMobileAccount, let connection,
+              AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string) else { return nil }
+        return connection.id
+    }
+}
+
+private struct ActiveFriendInvite: View {
+    @EnvironmentObject private var session: Session
+    let ui: FriendInvitation
+
+    var body: some View {
+        FriendInviteView(ui: ui, connectionID: session.invitationConnectionID, revision: session.clientRevision)
+            .id(session.clientRevision)
+    }
+}
+
 struct FriendInviteView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.layoutDirection) private var direction
+    private var direction: LayoutDirection { ui.dir == "rtl" ? .rightToLeft : .leftToRight }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var editing: Bool
@@ -85,9 +120,7 @@ struct FriendInviteView: View {
 
     private var failedLookup: Bool { connectionID != nil && !loading && referral == nil }
     private var trustedAccount: Bool {
-        guard let connection = session.connection, connection.id == connectionID,
-              session.clientRevision == revision, session.isMobileAccount else { return false }
-        return AIPlanLink.matchesGateway(connection, origin: MobileChatButton.origin?.string)
+        connectionID != nil && session.clientRevision == revision && session.invitationConnectionID == connectionID
     }
 
     private var letter: FriendInvitation {
@@ -97,6 +130,10 @@ struct FriendInviteView: View {
     private var validation: String {
         if email == sender { return ui["self"] }
         return email.isEmpty || FriendInvitation.valid(email) ? "" : ui["invalid"]
+    }
+    private var canSend: Bool {
+        !loading && !sending && referral != nil && sender != nil && response.isEmpty &&
+            !email.isEmpty && validation.isEmpty && trustedAccount
     }
     private func identifying(_ key: String, _ value: String) -> String {
         ui[key].replacingOccurrences(of: "{email}", with: "\u{2066}" + value + "\u{2069}")
@@ -118,7 +155,7 @@ struct FriendInviteView: View {
                             Text(verbatim: identifying("accepted", email))
                             Button { dismiss() } label: { Text(verbatim: ui["done"]) }
                                 .buttonStyle(InviteActionStyle())
-                        } else if connectionID == nil {
+                        } else if !trustedAccount || response == "signedOut" {
                             Text(verbatim: ui["signedOut"]).foregroundStyle(.secondary)
                             MobileChatButton(prominent: true, offerSavedAccounts: true)
                         } else {
@@ -149,17 +186,29 @@ struct FriendInviteView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
         }
+        .environment(\.layoutDirection, direction)
         .background(Color.black.opacity(scheme == .dark ? 0.60 : 0.38).ignoresSafeArea())
+        .onChange(of: session.status == .unauthorized, initial: true) { _, revoked in
+            if revoked { dismiss() }
+        }
         .accessibilityAction(.escape) { if !sending { dismiss() } }
         .task(id: attempt) {
             defer { if !Task.isCancelled { loading = false } }
             guard let connectionID, trustedAccount else { return }
             let locale = ui.id
-            let profile = try? await session.mobileAccountRequest(connectionID: connectionID) { try await $0.invitationProfile(locale: locale) }
-            guard !Task.isCancelled, trustedAccount, let profile, let code = profile.code,
-                  !letter.link(code).isEmpty, FriendInvitation.valid(profile.sender) else { return }
-            sender = profile.sender
-            referral = code
+            do {
+                let profile = try await session.mobileAccountRequest(connectionID: connectionID) {
+                    try await $0.invitationProfile(locale: locale)
+                }
+                guard !Task.isCancelled, trustedAccount, let code = profile.code,
+                      !letter.link(code).isEmpty, FriendInvitation.valid(profile.sender) else { return }
+                sender = profile.sender
+                referral = code
+            } catch APIError.status(401, _) {
+                if !Task.isCancelled && trustedAccount { response = "signedOut" }
+            } catch {
+                // A missing profile displays the retry action once loading finishes.
+            }
         }
     }
 
@@ -180,7 +229,7 @@ struct FriendInviteView: View {
                     .accessibilityHidden(true)
             }
             .overlay(alignment: direction == .rightToLeft ? .topTrailing : .topLeading) {
-                if connectionID != nil && response != "accepted" { languageMenu.padding(10) }
+                if trustedAccount && response != "accepted" && response != "signedOut" { languageMenu.padding(10) }
             }
             .overlay(alignment: direction == .rightToLeft ? .topLeading : .topTrailing) {
                 Button { dismiss() } label: { bannerIcon("xmark") }
@@ -221,7 +270,6 @@ struct FriendInviteView: View {
     private func emailForm(width: CGFloat) -> some View {
         let stacked = typeSize.isAccessibilitySize || (width < 350 && ui["send"].count > 7)
         let row = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        let disabled = loading || failedLookup || sending || email.isEmpty || !validation.isEmpty || !response.isEmpty
         return VStack(alignment: .leading, spacing: 9) {
             Text(verbatim: ui["email"])
                 .font(.subheadline.weight(.medium))
@@ -246,10 +294,12 @@ struct FriendInviteView: View {
                     .onChange(of: address) { response = "" }
                     .accessibilityIdentifier("friend-email")
                 Button {
-                    guard !disabled else { return }
-                    editing = false
+                    guard canSend else { return }
+                    let recipient = email
+                    let language = letter.id
                     sending = true
-                    Task { await send() }
+                    editing = false
+                    Task { await send(recipient: recipient, language: language) }
                 } label: {
                     if sending {
                         ProgressView().accessibilityLabel(Text(verbatim: ui["sending"]))
@@ -260,7 +310,7 @@ struct FriendInviteView: View {
                 .buttonStyle(InviteActionStyle())
                 .layoutPriority(1)
                 .accessibilityIdentifier("friend-send")
-                .disabled(disabled)
+                .disabled(!canSend)
             }
             if !validation.isEmpty || !response.isEmpty {
                 Text(verbatim: validation.isEmpty ? ui[response] : validation)
@@ -318,12 +368,12 @@ struct FriendInviteView: View {
         return text
     }
 
-    @MainActor private func send() async {
+    @MainActor private func send(recipient: String, language: String) async {
         defer { sending = false }
         guard let sender, let connectionID, referral != nil, trustedAccount else { response = "signedOut"; return }
         do {
             try await session.mobileAccountRequest(connectionID: connectionID) {
-                try await $0.inviteFriend(sender: sender, email: email, lang: letter.id)
+                try await $0.inviteFriend(sender: sender, email: recipient, lang: language)
             }
             response = "accepted"
         } catch APIError.status(let code, _) {

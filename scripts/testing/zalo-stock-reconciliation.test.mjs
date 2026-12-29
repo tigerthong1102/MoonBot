@@ -203,7 +203,7 @@ describe("stock checks for a returning customer",()=>{
     expect((await say("2 cơm gà tự lấy","second")).orders[0].phase).toBe("quote");
     expect(messages().some(t=>t.includes("Đã nhận đơn"))).toBe(false);
   });
-  it("withholds a disputed repeat basket until inventory is reconciled",async()=>{
+  async function buyChicken(){
     await count(chicken,2);
     const draft=(await say("2 cơm gà tự lấy")).orders[0];
     let row=await say("Chốt "+draft.id+"-"+draft.revision);
@@ -212,6 +212,30 @@ describe("stock checks for a returning customer",()=>{
       row=await test.command("step",{id:o.id,authority:row.authority,orderAt:o.at,orderRevision:o.revision,step},row);
     }
     expect(row.orders[0].phase).toBe("done");
+  }
+  it.each(["Gợi ý món quen","Suggest my usual"])("rechecks a repeat suggestion after a blocked send · %s",async question=>{
+    await buyChicken();
+    await count(chicken,2);
+    await block();
+    await say(question);
+    await count(chicken,0);
+    await release();
+    expect(messages().at(-1)).toMatch(/không còn bán đủ|unavailable/);
+    expect(messages().some(t=>/Muốn đặt lại|to reorder/.test(t))).toBe(false);
+  });
+  it("removes a pending confirmation prompt when the shop reports a shortage",async()=>{
+    await say(q);
+    await count(chicken,2);
+    await block();
+    const order=(await say("2 cơm gà tự lấy")).orders[0];
+    expect(order.phase).toBe("quote");
+    await reply("Cơm gà còn 2 suất, nhưng đã bán một suất.");
+    await release();
+    expect(messages().some(t=>t.includes("Chốt "+order.id))).toBe(false);
+    expect((await say("Chốt "+order.id+"-"+order.revision)).orders[0].phase).toBe("review");
+  });
+  it("withholds a disputed repeat basket until inventory is reconciled",async()=>{
+    await buyChicken();
     await reportShortage();
     expect((await say("Như cũ")).orders).toHaveLength(1);
     await count(chicken,2);
@@ -478,6 +502,12 @@ it.each([
   ["Cơm gà","Cơm gà ngày mai chỉ còn 2 suất.",undefined],
   ["Cơm gà","Cơm gà chỉ có 2 suất, nhưng một suất khách đã đặt.","review"],
   ["Cơm gà","Cơm gà còn 2 suất rồi.","confirmed"],
+  ["Cơm gà","Cơm gà còn đủ 2 suất.","confirmed"],
+  ["Cơm gà","Cơm gà có rồi, còn cơm chay hết rồi.","confirmed"],
+  ["Cơm gà","Cơm gà còn 2 suất, nhưng đã bán một suất.","review"],
+  ["Coffee","Coffee is in stock, but all are reserved.","review"],
+  ["Coffee","Coffee is in stock, but one is already reserved.","review"],
+  ["Coffee","Coffee is in stock, but not enough for two.","review"],
   ["Cơm gà","Cơm gà có rồi nhưng còn một suất thôi.","review"],
   ["Cơm gà","Cơm gà có rồi, có người đặt hết rồi.","review"],
   ["Cơm gà","Cơm gà còn 2 suất, một suất đã bán.","review"],

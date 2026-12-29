@@ -133,10 +133,11 @@ function stockClauses(text,item,items,allowUnnamed){
       }
       const head=()=>names.find(n=>words===n || words.startsWith(n+" ") || words.startsWith(n+":"));
       while(!head()){
-        const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the|nhung|ma|tuy nhien|but) /,"");
+        const next=words.replace(/^(?:da(?! (?:ban|dat|mua)\b)|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the|nhung|ma|tuy nhien|but) /,"");
         if(next===words)break;
         words=next;
       }
+      if(!head() && words.startsWith("con ") && names.some(n=>words.startsWith("con "+n+" ")))words=words.slice(4);
       // The monitored noun may come last in an explicitly plural subject.
       if(!head() && /\b(?:deu|are)\b/.test(words)){
         const tail=words.split(/\s+(?:and|va)\s+/).at(-1);
@@ -161,7 +162,7 @@ function stockClauses(text,item,items,allowUnnamed){
       // attached only when it starts with a predicate, not another product.
       const allocated=/^(.{1,32}?) (?:khach )?da (?:co (?:khach|nguoi) )?(?:dat|mua|ban)\b/.exec(words);
       const continuation=/^(?:chua du|khong du|khong ban|ngung ban|not enough|chi (?:co|du|con)|con|only|just \d+)\b/.test(words) ||
-        /^(?:(?:(?:co )?(?:khach|nguoi) )?(?:da )?(?:dat het|dat truoc|mua het|ban het)|da ban|co (?:khach|nguoi) (?:dat|mua)|(?:all |already )?(?:reserved|sold out))\b/.test(words) ||
+        /^(?:(?:(?:co )?(?:khach|nguoi) )?(?:da )?(?:dat het|dat truoc|mua het|ban het)|da (?:ban|dat|mua)|co (?:khach|nguoi) (?:dat|mua)|(?:(?:all|one|two|both|some|\d+)(?: is| are)? )?(?:already )?(?:reserved|sold))\b/.test(words) ||
         (allocated && quantity(allocated[1],item.unit)>0);
       const applies=subjects.length?subjects.includes(name):unnamed || (previous && continuation);
       previous=applies;
@@ -186,23 +187,26 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
   const review={status:"review"};
   let result;
   for(const {words} of stockClauses(text,item,items,allowUnnamed)){
+    if(/^da (?:ban|dat|mua)\b/.test(words))return review;
     const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"");
     const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock|enough))\b/.exec(predicate);
     if(denial){
       const rest=predicate.slice(denial[0].length).trim();
+      if(denial[0]==="not enough")return review;
       if(denial[0].endsWith(" du") && quantity(rest.replace(/ roi\b.*$/,""),item.unit)>0)return review;
       if(!rest || /^(?:roi|hang|nhe|nha|a|ban|em|anh|chi|nen|vi|today|now|until|and|so)\b/.test(rest))return review;
       continue;
     }
     if(/\b(?:ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
-    if(/\b(?:khong du|chua du|khong ban|ngung ban|not enough|da (?:dat|ban|mua)|co (?:khach|nguoi) (?:dat|mua)|dat truoc|dat het|mua het|ban het|reserved|sold out)\b/.test(predicate))return review;
+    if(/\b(?:khong du|chua du|khong ban|ngung ban|not enough|da (?:dat|ban|mua)|co (?:khach|nguoi) (?:dat|mua)|dat truoc|dat het|mua het|ban het|reserved|sold)\b/.test(predicate))return review;
     if(/\b(?:khong|chua|not|no)\b/.test(predicate))continue;
     // An unnamed reply must start with the predicate. Otherwise a stock
     // count for a different, untracked product can clear this item's denial.
-    const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
+    const match=/^(?:co (?:lai |hang |du )?roi|co du|con du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
     const rest=match?predicate.slice(match[0].length).trim():predicate;
     // All stock confirmations share one parser for the limiting clause.
-    const limited=/^(?:nhung |ma |tuy nhien |but )?(?:chi (?:co|du|con)|con(?: dung)?|only|just(?= \d)) (.+)$/.exec(rest);
+    const tail=rest.replace(/^(?:nhung|ma|tuy nhien|but) /,"");
+    const limited=/^(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(tail);
     const amount=words=>quantity(words.replace(/ (?:roi|thoi|left)\b.*$/,""),item.unit);
     if(limited){
       const count=amount(limited[1]);
@@ -211,7 +215,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       continue;
     }
     if(!item.explicit)continue;
-    const bare=/^(?:co|con) (.+)$/.exec(predicate);
+    const bare=/^(?:co|con)(?: du)? (.+)$/.exec(tail);
     const stated=bare && amount(bare[1]);
     if(stated>0){
       if(stated<item.count)return review;
@@ -223,7 +227,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
     if(count>0){
       if(count<item.count)return review;
       result={status:"confirmed",count};
-    }else if(match[0]!=="co du" && !rest.replace(/\b(?:ban|em|anh|chi|nhe|nha|a|roi|now)\b/g,"").trim()){
+    }else if(!match[0].endsWith(" du") && !rest.replace(/\b(?:ban|em|anh|chi|nhe|nha|a|roi|now)\b/g,"").trim()){
       result??={status:"confirmed"};
     }
   }

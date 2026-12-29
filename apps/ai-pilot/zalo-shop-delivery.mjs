@@ -76,7 +76,8 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       const stock=replyScope?.stockAlert;
       const query=replyScope?.stockQuery;
       const recommendation=replyScope?.recommendation;
-      const row=independent && !stock && !query && !recommendation?meta:(full??=store.load(owner));
+      const favorite=replyScope?.favorite;
+      const row=independent && !stock && !query && !recommendation && !favorite?meta:(full??=store.load(owner));
       if(stock?.fallbackFor && db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND contact=? "+
         "AND status IN ('sent','resolved')").get(item.endpoint,stock.fallbackFor,item.contact)){
         if(batch.length)break;
@@ -110,12 +111,16 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
           return {cancelled:true};
         }
       }
-      if(recommendation){
-        const state=store.inbox.care.read(row,recommendation.customer);
-        const fresh=state?.card?.taste && careRequest(recommendation.question,row.data.book,()=>state);
-        if(!fresh?.recommendation){
+      if(recommendation || favorite){
+        const customer=(recommendation??favorite).customer;
+        const state=store.inbox.care.read(row,customer);
+        const fresh=favorite?store.favorites.request(row,customer,favorite.text,favorite.hello,
+          row.data.book.orders.some(o=>o.sender===customer && !["cancelled","done"].includes(o.phase)),favorite.at,
+          line=>state?.denials?.some(w=>w.name===line.name && w.unit===line.unit)):
+          state?.card?.taste && careRequest(recommendation.question,row.data.book,()=>state);
+        if(!fresh?.reply){
           if(batch.length)break;
-          store.cancelPending(row,item.orderId,p=>!!p.replyScope?.recommendation);
+          store.cancelPending(row,item.orderId,(_payload,position)=>position===item.position);
           store.touch(row);
           return {cancelled:true};
         }

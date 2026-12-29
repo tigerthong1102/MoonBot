@@ -104,7 +104,7 @@ export function favoriteStore(db,key,clock){
     const list=basketText(items,en);
     const label=last||favorite.times===1?"Lần trước bạn mua":"Bạn hay mua";
     const subject=last||favorite.times===1?"Last time you ordered":"You often order";
-    return {until,...reply(label+" "+list+". Giá hiện tại "+money(total)+", chưa tính phí giao. Muốn đặt lại, nhắn “"+
+    return {until,suggestion:true,...reply(label+" "+list+". Giá hiện tại "+money(total)+", chưa tính phí giao. Muốn đặt lại, nhắn “"+
       (last?"Như lần trước":"Như cũ")+"” hoặc “Quên món” để xóa gợi ý.",
       subject+" "+list+". Currently "+total.toLocaleString("en-US")+" VND before delivery. Send “"+
       (last?"Same as last time":"The usual")+"” to reorder or “Forget my orders” to clear suggestions.")};

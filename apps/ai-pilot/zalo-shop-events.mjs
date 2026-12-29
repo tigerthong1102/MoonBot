@@ -263,8 +263,6 @@ export function shopEvents(store,clock,desk=false) {
       }
     }
     const profile=row.data.assistant;
-    // A shop correction belongs to this buyer and this item only. Read it
-    // lazily, once per event, so unrelated messages need no extra query.
     let denials;
     const disputed=item=>(denials??=care.read(row,customer)?.denials??[])
       .some(w=>w.name===item.name && w.unit===item.unit);
@@ -276,7 +274,8 @@ export function shopEvents(store,clock,desk=false) {
       }
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
       const expires=Math.min(favorite.until??Infinity,contactDeadline(row,customer));
-      store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,expires);
+      store.enqueue(row,id,"customer",e.conversationId,favorite.reply,undefined,expires,false,
+        favorite.suggestion?{favorite:{customer,text,hello,at:e.timestamp}}:undefined);
       store.publish(row,"Khách quay lại","Đã xếp gửi phản hồi.");
       store.save(row);return true;
     }

@@ -313,6 +313,11 @@ export function updateTicket(store,row,b,now){
     const answered=item.messages.at(-1)?.from==="owner";
     const followUp=answered && item.stockReplyVersion===item.version;
     const reminders=profile && care.noteReply(row,profile,text,question,answered,followUp);
+    if(profile?.denials?.length){
+      const quote=row.data.book.orders.find(o=>o.sender===item.customer && o.phase==="quote");
+      if(quote?.question && quote.items.some(line=>profile.denials.some(w=>w.name===line.name && w.unit===line.unit)))
+        store.cancelPending(row,quote.id,p=>p.text.endsWith(quote.question+automaticLabel));
+    }
     if(reminders?.length)scope.stockAlert={customer:item.customer,version:item.version+1,mixed:!followUp && profile.ownAlert!==item.version,
       items:reminders.map(w=>({...w,ready:!!available(row.data.book,w),
         reported:w.exact?stockAmount(row.data.book,w):undefined}))};

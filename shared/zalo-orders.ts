@@ -518,8 +518,6 @@ export function receiveOrder(b: OrderBook, e: OrderEvent, disputed?: (item: Item
     return o;
   }
   if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer",cancelledMessage(o));return o; }
-  // Recheck an existing quote before accepting a confirmation or change.
-  // Cancellations, payment claims and committed work retain their own paths above.
   if(o.phase==="quote" && disputed && o.items.some(disputed)){
     hold(b,o,stockHold);
     return o;

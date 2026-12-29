@@ -118,7 +118,7 @@ export function namesClosedOrder(raw,book,customer,at) {
   const waitForApproval=/\b(?:cho|doi) (?:.{0,48}\b(?:roi moi|moi duoc|roi hay|roi|moi|hay)|(?:(?:em|minh|toi|anh|chi|khach) )?(?:xac nhan|dong y|(?:nhan|bao|goi|phan hoi) lai)\b.{0,45}) (?:di )?(?:giao|ship|gui|mang|thu)\b/;
   const reschedule=/\b(?:giao|ship|gui|mang|thu) (?:lai )?(?:hang |don )?(?:sau|truoc|muon hon|tre hon|som hon|luc)\b/;
   const recall=/\b(?:quay (?:lai|ve|dau|xe)|tro ve|vong lai|dung xe)\b/;
-  const pastTrip=/\b(?:hom qua|hom kia|hom truoc|lan truoc|lan do|cach day|(?:da|vua) (?:giao|ship|nhan hang|quay|tro ve|vong lai|dung xe)|(?:tai xe|shipper) (?:\w+ ){0,4}(?:da|vua) (?:den|toi)|(?:toi|em|minh) nhan hang luc|yesterday|ago|arrived|received)\b/;
+  const pastTrip=/\b(?:hom qua|hom kia|hom truoc|lan truoc|lan do|luc do|luc ay|khi do|khi ay|cach day|(?:da|vua) (?:giao|ship|nhan hang|quay|tro ve|vong lai|dung xe)|(?:tai xe|shipper) (?:\w+ ){0,4}(?:da|vua) (?:den|toi)|(?:toi|em|minh) nhan hang luc|yesterday|ago|arrived|received)\b/;
   const explicit=/\b(?:yeu cau|vui long|lam on|giup|dum|hay|ngay lap tuc|ngay bay gio)\b/;
   const clauses=q.split(/[,;!?&]|\.(?!\d)|\b(?:va|con|nhung|tuy nhien|and|but|also)\b(?= )|(?=\b(?:hom nay|bay gio|hien gio|luc nay)\b)|\b(?:nen|sau do|bua nay)\b|(?<!\b\d{1,2} )(?=\bgio (?:em |toi |minh )?(?:giao|ship|gui|mang|dung|khoan|tu choi|khong|bao|keu|nho|vui long)\b)|\broi (?=(?:bao|keu|nho|dung|khoan|hay|vui long|khong|toi|em|minh)\b)/);
   const destinationChange=/\b(?:(?:dia chi|dia diem|cho nhan|noi nhan|nha|cho) (?:moi|khac)|(?:chuyen|doi) (?:nha|cho o|dia diem)|(?:change|different|new) (?:my |the )?(?:address|location))\b/;

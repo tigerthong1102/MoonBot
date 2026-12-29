@@ -326,6 +326,14 @@ The planner retains the published read and write levels. Plan a storage migratio
 For the initial transition the published 1.0.2 source supersedes the 1.0.1 source record;
 the planner and guard reject an older publication baseline or an iOS build at or below 26.
 The planner also checks the iOS version and build in the verified prior source.
+The 1.0.3 build 27 candidate stayed internal. Its successor must keep the 1.0.2
+published record with the same read and write levels and advance beyond both
+the internal version and build. Verify the [Apple Silicon feed](https://startupbot.ai/updates/macos/stable-arm64-mac.yml),
+[Intel feed](https://startupbot.ai/updates/macos/stable-x64-mac.yml),
+[desktop feed](https://startupbot.ai/updates/desktop.json) and
+[App Store](https://apps.apple.com/app/id6846740770) before preparing the next version.
+Use the verified 1.0.2 source `ad92bfaddae2f7cb7e1d94ad40b3d65be821fa81`.
+If a different version has shipped, reconcile the baseline in a separate review first.
 
 After committing, run the source guard from the trusted base and the proposed checkout,
 the compliance suite, package version tests, data compatibility tests and normal CI.

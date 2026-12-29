@@ -69,6 +69,8 @@ describe("Mac Messages · synthetic WAL", () => {
     expect(messageReply("StartupBot · Paris\n\n- StartupBot")).toBe("Paris");
     expect(messageReply("Try these tools:\n- StartupBot\n- Notes")).toContain("- StartupBot");
     expect(messageReply("Try these tools:\n- Notes\n- StartupBot")).toContain("- StartupBot");
+    expect(messageReply("Try this tool:\n- StartupBot")).toBe("Try this tool:\n- StartupBot");
+    expect(messageReply("- Plan A\n- Plan B\n\n— StartupBot")).toBe("- Plan A\n- Plan B");
     expect(messageReply("StartupBot")).toBe("StartupBot");
     expect(() => messageReply("STOP\n— StartupBot")).toThrow("invalid_reply");
     expect(messageReply("Try StartupBot tomorrow.")).toBe("Try StartupBot tomorrow.");

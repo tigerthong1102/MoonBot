@@ -12,7 +12,12 @@ export function belongsTo(item: PhotonIncoming, peer: string, since: number) {
   return normalizeIMessageAddress(item.from) === peer && Number.isFinite(item.at) && item.at >= since && (item.at <= Date.now() + 30_000 || isIMessageStop(item.text));
 }
 
-const correction = /^(?:correction|actually|i meant|make that|đính chính|ý tôi là|sửa lại)(?:[\s,:.-]|$)/iu;
+function isCorrection(text: string, gap: number) {
+  const value = text.trim();
+  const rest = value.replace(/^actually(?:[\s,.:—-]+|$)/iu, "");
+  if (/^(?:correction|i meant|make that|đính chính|ý tôi là|sửa lại)(?:[\s,:.—-]|$)/iu.test(rest)) return true;
+  return rest !== value && (gap <= 3000 || !/[?？]$/u.test(rest));
+}
 
 function combined(parts: PhotonIncoming[]) {
   const text = parts.map(m => m.text).join("\n");
@@ -29,7 +34,7 @@ function question(items: PhotonIncoming[], queued: (m: PhotonIncoming) => boolea
   let revised = false;
   for (const next of items.slice(start + 1, start + 4)) {
     const previous = parts.at(-1)!;
-    const revises = correction.test(next.text.trim());
+    const revises = isCorrection(next.text, next.at - previous.at);
     if (!queued(next) || previous.at >= next.at || next.at - first.at > 3000 ||
         (!revises && (/[?!？！]/u.test(previous.text) || previous.text.length > 100))) break;
     revised ||= revises;
@@ -204,8 +209,7 @@ export function lineSession(client: SessionClient,
         guard();
         const after = latest.slice(latest.findIndex(m => m.id === item.id) + 1);
         const next = after[0];
-        if (!next || next.at <= item.at || alreadyQueued.has(next.id) || !queuedItem(next) || !correction.test(next.text.trim())) return;
-        if (next.at - item.at > 3000 && /^actually\b.*[?？]$/iu.test(next.text.trim())) return;
+        if (!next || next.at <= item.at || alreadyQueued.has(next.id) || !queuedItem(next) || !isCorrection(next.text, next.at - item.at)) return;
         // A correction can arrive after the model starts. Never send the stale answer
         // or let a new model call bypass the remaining turn limit.
         const update = question(after, queuedItem)!;

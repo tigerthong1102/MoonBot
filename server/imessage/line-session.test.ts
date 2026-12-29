@@ -321,19 +321,19 @@ it("shows a skipped private code alongside a valid question until a later valid 
   } finally { f.session.stop(); }
 });
 
-it.each(["next turn", "long wait", "last turn", "withdrawn", "STOP"])("suppresses a stale answer when a correction arrives during generation (%s)", async mode => {
+it.each(["next turn", "long wait", "last turn", "last turn after delay", "withdrawn", "STOP"])("suppresses a stale answer when a correction arrives during generation (%s)", async mode => {
   vi.useFakeTimers();
   const f = conversation();
   try {
-    const prior = mode === "last turn" ? 19 : 0;
+    const prior = mode.startsWith("last turn") ? 19 : 0;
     for (let i = 0; i < prior; i++) {
       f.add(String(i), "Next?");
       await f.session.poll();
     }
     f.add("original", "Can I spend $200?");
     f.generate.mockImplementationOnce(async () => {
-      if (mode === "long wait") vi.setSystemTime(Date.now() + 38_000);
-      f.add("revision", "Correction, $20.", Date.now() + 300);
+      if (mode === "long wait" || mode === "last turn after delay") vi.setSystemTime(Date.now() + 38_000);
+      f.add("revision", mode === "last turn after delay" ? "Actually, I meant $20. What can I do?" : "Correction, $20.", Date.now() + 300);
       return "Spend $200.";
     });
     await f.session.poll();
@@ -350,7 +350,7 @@ it.each(["next turn", "long wait", "last turn", "withdrawn", "STOP"])("suppresse
     } else {
       expect(f.generate).toHaveBeenCalledTimes(prior + 1);
       expect(f.sent).toHaveLength(prior);
-      if (mode === "last turn") expect(f.session.status.skipped).toBe(true);
+      if (prior) expect(f.session.status.skipped).toBe(true);
     }
   } finally { f.session.stop(); vi.useRealTimers(); }
 });

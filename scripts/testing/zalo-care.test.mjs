@@ -252,6 +252,20 @@ it("does not promise an obsolete reminder when webhooks arrive out of order",asy
   expect((await stock(2)).tickets[0].check.vi).toContain("2 Cơm gà");
   expect(test.bot.sent).toHaveLength(2);
 });
+it.each([false,true])("ignores a delayed larger request after immediate availability · prior watch %s",async prior=>{
+  await say(prior?"Khi nào có đủ 3 suất cơm gà báo em nhé":"Menu");
+  await stock(1);
+  const old=test.event("first","Khi nào có đủ 2 suất cơm gà báo em nhé",{date:++now});
+  now+=5000;
+  await say("Khi nào có cơm gà báo em nhé");
+  await vi.waitFor(()=>expect(latest()).toContain("Hiện có đủ"));
+  await test.f.reopen();
+  expect((await test.hook(old)).status).toBe(200);
+  expect((await stock(2)).ticketOpen).toBe(0);
+  expect(test.bot.sent.some(m=>m.text.includes("2 Cơm gà"))).toBe(false);
+  await say("Khi nào có đủ 3 suất cơm gà báo em nhé");
+  expect((await stock(3)).tickets[0].check.vi).toContain("3 Cơm gà");
+});
 it("keeps unrelated replies valid when cancelling a silent or absent watch",async()=>{
   await say("Nhớ thông tin: Tên: Nguyễn Thanh Toàn");
   const parking=await say("Có chỗ đậu xe không?");
@@ -584,12 +598,68 @@ it.each(["automatic","owner","mixed","decrease"])(
     if(source!=="decrease")expect((await stock(2)).tickets[0].check.vi).toContain("2 Cơm gà");
   });
 
+async function veganStock(amount){
+  const row=await sync();
+  return test.command("inventory",{operation:"count",amount,consent:true,authority:row.authority,name:"Cơm chay"},row);
+}
+async function queueOwnerReply(text){
+  const row=await sync(),ticket=row.tickets[0];
+  return test.command("ticketReply",{id:ticket.id,authority:row.authority,ticketVersion:ticket.version,text,consent:true},row);
+}
+it("restores unaffected items from all superseded messages in the same thread",async()=>{
+  const one="Khi nào có cơm gà báo em nhé";
+  await veganStock(0);
+  await say(one);
+  await say("Khi nào có cơm chay báo em nhé");
+  await stock(1);
+  await veganStock(1);
+  await blockDelivery();
+  await queueOwnerReply("Gà và chay đều có rồi.");
+  await stock(0);
+  await say(one);
+  await stock(1);
+  await queueOwnerReply("Gà có rồi.");
+  await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  const row=await releaseDelivery();
+  expect(row.tickets[0].check.vi).toContain("Cơm chay");
+  expect((await alerts()).count).toBe(1);
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà và chay đều có rồi.");
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà có rồi.");
+  expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);
+});
+it("keeps the original request visible if all five slots fill while a reply is queued",async()=>{
+  const extras=["Cơm cá","Cơm bò","Cơm vịt","Cơm tôm"];
+  const products=[...test.shop.products,...extras.map(name=>({name,price:35000,limit:0}))];
+  await test.command("importCatalog",{products,consent:true},await sync());
+  await stock(0);
+  await veganStock(0);
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Khi nào có cơm chay báo em nhé");
+  await stock(1);
+  await veganStock(1);
+  await blockDelivery();
+  await queueOwnerReply("Gà và chay đều có rồi.");
+  for(const name of extras)await say("Khi nào có "+name+" báo em nhé");
+  const row=await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  expect(row.tickets[0].state).toBe("open");
+  expect(row.tickets[0].messages.at(-1)).toMatchObject({from:"customer",text:expect.stringContaining("cơm chay")});
+  expect((await alerts()).count).toBe(1);
+  await releaseDelivery();
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà và chay đều có rồi.");
+});
+it("closes a cancelled stock-only reply after a profile edit",async()=>{
+  await say("Khi nào có cơm gà báo em nhé");
+  await stock(1);
+  await blockDelivery();
+  await queueOwnerReply("Gà có rồi.");
+  await say("Nhớ thông tin: Tên: Mai");
+  const row=await say("Hủy nhắc hàng");
+  expect(row.tickets[0]).toMatchObject({state:"closed",delivery:"cancelled"});
+  await releaseDelivery();
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà có rồi.");
+});
 it("closes a stock-only ticket when a second item arrives during a queued reply and the buyer opts out",async()=>{
-  const count=async(operation,amount)=>{
-    const row=await sync();
-    return test.command("inventory",{operation,amount,consent:true,authority:row.authority,name:"Cơm chay"},row);
-  };
-  await count("count",0);
+  await veganStock(0);
   await say("Khi nào có cơm gà báo em nhé");
   await say("Khi nào có cơm chay báo em nhé");
   const ready=await stock(1),ticket=ready.tickets[0];
@@ -597,7 +667,7 @@ it("closes a stock-only ticket when a second item arrives during a queued reply 
   const reply="Cơm gà đã về.";
   await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
     text:reply,consent:true},ready);
-  const next=await count("count",1);
+  const next=await veganStock(1);
   expect(next.tickets[0].check.vi).toContain("Cơm chay");
   expect(next.ticketOpen).toBe(1);
   expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);

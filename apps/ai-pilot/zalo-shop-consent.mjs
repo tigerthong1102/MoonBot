@@ -7,14 +7,8 @@ const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin 
 export function cancelStockReply(store,row,customer){
   const ticket=store.inbox.find(row,customer);
   if(!ticket)return;
-  let cancelled;
-  const removed=store.cancelPending(row,ticket.id,payload=>{
-    const alert=payload.replyScope?.stockAlert;
-    if(!alert)return false;
-    cancelled=alert;
-    return true;
-  });
-  if(!removed)return;
+  const cancelled=store.inbox.care.cancelStockReplies(row,ticket,store.cancelPending);
+  if(!cancelled)return;
   const updated=store.inbox.care.settleCancelledReminder(row,ticket,cancelled);
   if(updated && cancelled.mixed)
     store.publish(row,ticket.id,"Đã hủy tin nhắc hàng. Cần trả lời phần còn lại của khách.");

@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
@@ -118,17 +119,24 @@ class MultiComputerSessionTest {
                 .code(if (inventory) resultCode else 200).message("Fixture")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
+        val greeted = Channel<String>()
         val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val session = Session(jobs, store, tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
                 pairFn = { invited, _, _, _ ->
                     PairingOutcome(PairResponse("desktop-new", PairedDevice("device", "Pixel", 1.0, 1.0), "Studio"), invited)
                 },
-                eventsFn = { _, _, _ -> flow { emit(StreamFrame(Frame.Hello("greeting:1", false), 1)); awaitCancellation() } },
+                eventsFn = { client, _, _ -> flow {
+                    emit(StreamFrame(Frame.Hello("greeting:1", false), 1))
+                    greeted.send(client.connection.id)
+                    awaitCancellation()
+                } },
                 hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) }, instancesFn = { emptyList() },
                 metadataFn = { throw APIError.Status(404) })
             suspend fun live(id: String) = withTimeout(5_000) {
-                session.status.first { it == Session.Status.Live && session.connection.value?.id == id }
+                assertEquals(id, greeted.receive())
+                assertEquals(id, session.connection.value?.id)
+                assertEquals(Session.Status.Live, session.status.value)
             }
             session.awaitRestored()
             session.connect()

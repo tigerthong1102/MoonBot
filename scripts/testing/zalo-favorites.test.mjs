@@ -52,6 +52,23 @@ async function shift(patch={}){
   return test.command("newShift",{shop:{...test.shop,products},carryDebt:true,consent:true},row);
 }
 
+it("uses the customer's language for consent before accepting an English repeat request",async()=>{
+  for(const text of ["The usual","Same as last time","Remember my orders for 90 days","Repeat my last order","Suggest my usual","Order 1 kg of rice"]){
+    const id="user"+text.length+test.bot.sent.length;
+    await test.hook(test.rawEvent(id,text,{date:++now}));
+    await vi.waitFor(()=>expect(latest(id)).toContain("Reply “I agree"));
+  }
+});
+it("includes the current product unit and fractional quantity in both languages",async()=>{
+  await shift({name:"Gạo",price:19000,unit:"kg"});
+  await complete("1,5 kg gạo tự lấy");
+  await shift({name:"Gạo",price:20000,unit:"kg"});
+  await say("Gợi ý");
+  await vi.waitFor(()=>expect(latest()).toContain("1,5 kg × Gạo"));
+  const row=await say("The usual pickup");
+  await vi.waitFor(()=>expect(latest()).toContain("1.5 kg × Gạo"));
+  expect(row.orders[0].total).toBe(30000);
+});
 it("suggests frequent completed baskets across shifts without committing or copying the previous address or funds",async()=>{
   await complete("2 cơm gà giao 12 Lê Lợi, Quận 1");
   await complete();

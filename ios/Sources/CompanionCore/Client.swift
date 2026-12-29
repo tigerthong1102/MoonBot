@@ -1213,7 +1213,7 @@ public struct CompanionClient: Sendable {
         var request = try makeRequest("POST", "/api/connections/retail", encodedBody: action)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 65
-        return try await send(request, as: RetailConnection.self)
+        return try await send(request, as: RetailConnection.self, recoverConflict: action.recoverConflict)
     }
 
     public func zaloConnection(_ action: ZaloConnection.Request) async throws -> ZaloConnection {

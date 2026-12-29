@@ -16663,7 +16663,7 @@
   "business.transfer.review": "Transfers to check ({count})",
   "business.retail.storeFormat": "Enter just the store name, for example qashop. Use letters a–z, numbers or hyphens between them.",
   "business.retail.checkConnection": "Connection unconfirmed. Refresh first. If the store is still disconnected, check the store name, credentials and catalog access.",
-  "business.retail.permissions": "Use your store credentials. Allow catalog and branch access. Add order creation only if using POS.",
+  "business.retail.permissions": "Use store credentials with read access to the catalog. For KiotViet, also grant read access to branches. Allow order creation only if you use POS.",
   "business.retail.kiotvietStore": "KiotViet retailer",
   "business.retail.sapoStore": "Store name before .mysapo.net",
   "business.retail.apiSecret": "API secret",

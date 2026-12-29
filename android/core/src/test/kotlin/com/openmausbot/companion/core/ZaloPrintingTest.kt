@@ -14,6 +14,90 @@ class ZaloPrintingTest {
         90000, 0, 0, dispatched = false, pickup = true, hold = false, offerQr = false, canPrint = printable
     )
     private val order = item()
+    @Test fun cappedApprovalAndLiveShopPhase() {
+        val fresh = ZaloConnection("overview", "binding", slot = "main")
+        val candidate = ZaloConnection("candidate", slot = "main", id = "verify", accountId = "17",
+            termsVersion = "v", terms = listOf("terms"), limit = 12, maxLimit = 1000, allowPlan = true, providerPlan = true)
+        val capped = ZaloRequest.Approve(fresh, candidate, 5).payload()
+        assertEquals(JsonPrimitive(5), capped["dailyLimit"])
+        assertEquals(JsonPrimitive(false), capped["providerPlan"])
+        assertEquals(JsonPrimitive(true), capped["acceptLimit"])
+        assertEquals(JsonPrimitive(true), ZaloRequest.Approve(fresh, candidate).payload()["providerPlan"])
+        for (cap in listOf(0, 1001)) assertFailsWith<IllegalArgumentException> {
+            ZaloRequest.Approve(fresh, candidate, cap).payload()
+        }
+        fun send(edit: ZaloRequest.Edit, manage: Boolean = true, thread: String = "shop") = ZaloRequest.Change(owner, ZaloDesk(
+            "main", thread, 20, 9, false, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
+            orders = emptyList(), stock = emptyList(), tickets = emptyList(), messages = emptyList(),
+            phase = "paused", canManage = manage, answers = ZaloDesk.Answers("Hours = 8am", true)
+        ), edit).payload()
+        assertEquals(JsonPrimitive("answers"), send(ZaloRequest.Answers("", false, 9))["action"])
+        assertEquals(JsonPrimitive("reconnect"), send(ZaloRequest.Control.RECONNECT)["action"])
+        val removal = send(ZaloRequest.Control.DISCONNECT)
+        assertEquals(JsonPrimitive(20), removal["revision"])
+        assertEquals(JsonPrimitive(9), removal["authority"])
+        assertEquals(JsonPrimitive(true), removal["consent"])
+        assertFailsWith<IllegalArgumentException> { send(ZaloRequest.Control.PAUSE) }
+        assertFailsWith<IllegalArgumentException> { send(ZaloRequest.Control.DISCONNECT, manage = false) }
+        assertFailsWith<IllegalArgumentException> { send(ZaloRequest.Control.DISCONNECT, thread = "another") }
+    }
+
+    @Test fun emptyPublicAnswerEditClearsAutomaticReplies() {
+        val view = ZaloDesk(
+            "main", "shop", 3, 2, true, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
+            orders = emptyList(), stock = emptyList(), tickets = emptyList(), messages = emptyList(),
+            answers = ZaloDesk.Answers("Hours = 8am", true)
+        )
+        fun save(text: String) = ZaloRequest.Change(owner, view, ZaloRequest.Answers(text, true, 2)).payload()
+        for (text in listOf("", " \t\n ")) {
+            val body = save(text)
+            assertEquals(JsonPrimitive(""), body["text"])
+            assertEquals(JsonPrimitive(false), body["automatic"])
+        }
+        val body = save("Hours = 9am")
+        assertEquals(JsonPrimitive("Hours = 9am"), body["text"])
+        assertEquals(JsonPrimitive(true), body["automatic"])
+    }
+
+    @Test fun pausedBotOnlyAllowsWithdrawingPublicAnswers() {
+        val paused = ZaloConnection("ready", "owner", accounts = listOf(ZaloShopSummary("main", phase = "paused", thread = "shop")))
+        val view = ZaloDesk(
+            "main", "shop", 3, 2, false, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
+            orders = emptyList(), stock = emptyList(), tickets = emptyList(), messages = emptyList(),
+            answers = ZaloDesk.Answers("Hours = 8am", true)
+        )
+        fun change(text: String, auto: Boolean, version: Long = 2) =
+            ZaloRequest.Change(paused, view, ZaloRequest.Answers(text, auto, version)).payload()
+        val clear = change("", false)
+        assertEquals(JsonPrimitive("answers"), clear["action"])
+        assertEquals(JsonPrimitive(""), clear["text"])
+        assertEquals(JsonPrimitive(false), clear["automatic"])
+        assertFailsWith<IllegalArgumentException> { change("Hours = 9am", false) }
+        assertFailsWith<IllegalArgumentException> { change("", true) }
+        assertFailsWith<IllegalArgumentException> { change("", false, 1) }
+    }
+
+    @Test fun confirmedReturnNeverCombinesRestockWithLossOrRetry() {
+        fun request(action: String, enabled: Boolean = true): kotlinx.serialization.json.JsonObject {
+            val held = ZaloDesk.Order("DH001", 123, 4, "Customer", "shipping", order.items, 90000, 30000, 0,
+                dispatched = true, pickup = false, hold = true, offerQr = false, deliveryFailed = true,
+                canWriteOff = enabled, canRetryDelivery = enabled)
+            return ZaloRequest.Change(owner, shop(null, held), ZaloRequest.Step(held, action, false)).payload()
+        }
+        for (action in listOf("cancel", "writeOff")) {
+            val body = request(action)
+            assertEquals(JsonPrimitive("cancel"), body["step"])
+            assertEquals(JsonPrimitive(true), body["stopped"])
+            assertEquals(JsonPrimitive(true), body[if (action == "cancel") "restocked" else "writeOff"])
+            assertEquals(null, body[if (action == "cancel") "writeOff" else "restocked"])
+            assertEquals(null, body["amount"])
+        }
+        assertEquals(JsonPrimitive(true), request("resume")["retryDelivery"])
+        assertEquals(null, request("resume")["stopped"])
+        for (action in listOf("writeOff", "resume")) {
+            assertFailsWith<IllegalArgumentException> { request(action, false) }
+        }
+    }
     @Test fun onlySharesPricedCurrentSlipsAndClearsSettledAlerts() {
         fun row(fields: String, revision: Int = 1) = kotlinx.serialization.json.Json.decodeFromString<ZaloDesk.Order>(
             """{"id":"DH001","customer":"Customer","at":1,"revision":$revision,"fee":15000,"pickup":false,
@@ -48,14 +132,19 @@ class ZaloPrintingTest {
     )
 
     @Test fun onlyRetainsRepliesToUnchangedAuthorizedTickets() {
-        fun view(authority: Long = 1, version: Long = 1, allowed: Boolean = true, text: String? = "Hello") = ZaloDesk(
+        fun view(authority: Long = 1, version: Long = 1, allowed: Boolean = true, text: String? = "Hello", draftOnly: Boolean = false) = ZaloDesk(
             "main", "shop", 3, authority, true, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
             orders = emptyList(), stock = emptyList(), messages = emptyList(),
             tickets = listOf(ZaloDesk.Ticket("YC1", "open", allowed, version,
-                messages = listOfNotNull(text?.let { ZaloDesk.Message(it) })))
+                messages = listOfNotNull(text?.let { ZaloDesk.Message(it) }), draftOnly = draftOnly))
         )
         val drafts = mapOf("YC1" to "answer", "YC2" to "withdrawn")
         assertEquals(mapOf("YC1" to "answer"), view().retainedReplies(view(), drafts))
+        val paused = view(allowed = false, draftOnly = true)
+        assertEquals(false, paused.tickets.single().canReply)
+        assertEquals(mapOf("YC1" to "answer"), paused.retainedReplies(view(), drafts))
+        assertEquals(mapOf("YC1" to "answer"), view().retainedReplies(paused, drafts))
+        assertEquals(emptyMap(), paused.retainedReplies(view(version = 2), drafts))
         fun otherPage(version: Long) = ZaloDesk(
             "main", "shop", 4, 1, true, true, 1, 2, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
             orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList(),

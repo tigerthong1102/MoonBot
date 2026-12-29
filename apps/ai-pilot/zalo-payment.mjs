@@ -84,8 +84,12 @@ export function paymentPhoto(row,item,recipient,ref,text) {
   if(!o || o.skipQr || o.phase!=="done" || o.hold || o.contactExpired || JSON.parse(o.sender)[1]!==recipient) return;
   const due=o.total-(o.paid||0)-(o.settled||0);
   if(!Number.isSafeInteger(due) || due<=0 || due>=500000000)return;
-  const caption=[text,"Số tiền cần chuyển "+due.toLocaleString("vi-VN")+" ₫.",
-    "Nội dung chuyển khoản: "+o.id+(cfg.note?" "+cfg.note:""),
+  const reference=[o.id,o.paymentCode,cfg.note].filter(Boolean).join(" ");
+  const caption=o.replyLanguage==="en"?[text,"Amount due "+due.toLocaleString("en-US")+" VND.",
+    "Transfer reference: "+reference,
+    "If you have already paid, do not pay again. Check the recipient and amount before confirming."].join("\n"):
+    [text,"Số tiền cần chuyển "+due.toLocaleString("vi-VN")+" ₫.",
+    "Nội dung chuyển khoản: "+reference,
     "Nếu bạn đã trả tiền mặt hoặc đã chuyển khoản, vui lòng không thanh toán lần nữa. Kiểm tra người nhận và số tiền trước khi xác nhận."].join("\n");
   return {caption,png:qrPng(cfg.bits)};
 }

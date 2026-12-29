@@ -3,7 +3,7 @@ import {periodLabel,unitLabel,shopText as tr} from "./zalo-language.js";
 import {layoutEditor} from "./zalo-layout-ui.js";
 import {vietnameseSlip} from "./zalo-voucher.js";
 import {slipOptions} from "./zalo-voucher-ui.js";
-import {eligibleQr,transferImage} from "./zalo-payment-ui.js";
+import {eligibleQr,slipPaymentNote,transferImage} from "./zalo-payment-ui.js";
 
 function add(parent,tag,text) {
   const e=document.createElement(tag);
@@ -92,7 +92,7 @@ export function fileTools({api,owner,request,announce,active}) {
           const fresh=await (await api("zalo-shop",{action:"sync",slot:s.slot})).json();
           const updated=fresh.orders?.find(o=>o.id===order.id && o.at===order.at);
           if(!current())return;
-          if(fresh.thread!==s.thread || !updated || updated.revision!==order.revision ||
+          if(fresh.thread!==s.thread || !updated || updated.revision!==order.revision || updated.paymentCode!==order.paymentCode ||
               fresh.phase!==s.phase || JSON.stringify(fresh.seller)!==JSON.stringify(s.seller) || fresh.payment?.bits!==s.payment?.bits || fresh.payment?.note!==s.payment?.note)
             throw Error("order_changed");
         }
@@ -101,7 +101,7 @@ export function fileTools({api,owner,request,announce,active}) {
         if(!prices)ledger=await style(order?ledger:localReport(ledger));
         if(!current())return;
         if(order && kind==="pdf" && eligibleQr(s,order))
-          ledger.payment={image:transferImage(s.payment.bits).toDataURL("image/png"),note:s.payment.note};
+          ledger.payment={image:transferImage(s.payment.bits).toDataURL("image/png"),note:slipPaymentNote(s,order)};
         const {bytes}=await convert({kind,shop,ledger});
         if (!current()) return;
         const types={pdf:"application/pdf",xml:"application/xml",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

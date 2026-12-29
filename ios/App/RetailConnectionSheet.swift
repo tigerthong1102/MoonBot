@@ -16,6 +16,8 @@ func retailTransferReceipt(send: () async throws -> RetailConnection,
               let id = response.remote, id.range(of: #"^[1-9][0-9]{0,18}\z"#, options: .regularExpression) != nil
         else { throw APIError.badURL }
         return (id, response.result == "changed")
+    } catch RetailRequest.TransferError.previewRequired {
+        throw RetailRequest.TransferError.previewRequired
     } catch {
         if !Task.isCancelled { await recover() }
         throw error
@@ -267,8 +269,11 @@ struct RetailConnectionSheet: View {
                       secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || key.count > 256 || secret.count > 512 || uncertain)
             .accessibilityIdentifier("retail-connect")
         } footer: {
-            Text(tr("Dùng khóa có quyền đọc danh mục và chi nhánh. Chỉ cấp quyền tạo đơn nếu dùng POS. Khi đồng ý, khóa được lưu mã hóa để dùng trên các thiết bị của bạn.",
-                    "Use credentials with catalog and branch read access. Grant order creation only for POS. By agreeing, you save encrypted credentials for your devices."))
+            let access = provider == "kiotviet"
+                ? tr("Dùng khóa có quyền đọc danh mục và chi nhánh.", "Use credentials with catalog and branch read access.")
+                : tr("Dùng khóa có quyền đọc danh mục.", "Use credentials with catalog read access.")
+            Text(verbatim: access + tr(" Chỉ cấp quyền tạo đơn nếu dùng POS. Khi đồng ý, khóa được lưu mã hóa để dùng trên các thiết bị của bạn.",
+                                      " Grant order creation only for POS. By agreeing, you save encrypted credentials for your devices."))
         }
         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
     }
@@ -278,7 +283,9 @@ struct RetailConnectionSheet: View {
             if !links.isEmpty {
                 Picker(tr("Nơi nhận đơn", "Destination"), selection: $provider) {
                     ForEach(links) { item in Text(verbatim: brand(item.provider) + " · " + item.store).tag(item.provider) }
-                }.onChange(of: provider) { _, _ in resetSelection(keepSource: true) }
+                }
+                .disabled(uncertain)
+                .onChange(of: provider) { _, _ in resetSelection(keepSource: true) }
             }
             ForEach(["kiotviet", "sapo"].filter { id in !links.contains { $0.provider == id } }, id: \.self) { id in
                 Button { setup = Setup(id: id) } label: { Label(brand(id), systemImage: "plus") }
@@ -293,7 +300,8 @@ struct RetailConnectionSheet: View {
         Section {
             Label(item.store, systemImage: "checkmark.circle").accessibilityIdentifier("retail-linked")
             if catalog == nil {
-                Button(pos ? tr("Chọn chi nhánh và đơn", "Choose branch and order") : tr("Xem bảng giá", "View prices")) {
+                let chooseOrder = item.provider == "kiotviet" ? tr("Chọn chi nhánh và đơn", "Choose branch and order") : tr("Chọn đơn hàng", "Choose order")
+                Button(pos ? chooseOrder : tr("Xem bảng giá", "View prices")) {
                     start {
                         let snapshot = try await send(request("catalog"))
                         guard snapshot.store == item.store, snapshot.provider == item.provider, snapshot.products != nil else { throw APIError.badURL }
@@ -342,10 +350,12 @@ struct RetailConnectionSheet: View {
                     .foregroundStyle(.secondary)
             }
         } else {
-            Picker(tr("Nguồn đơn", "Order source"), selection: $thread) {
+            Picker(pos ? tr("Nguồn đơn", "Order source") : tr("Cập nhật giá cho Zalo", "Update Zalo prices for"), selection: $thread) {
                 Text(tr("Chọn Zalo", "Select Zalo")).tag("")
                 ForEach(sources, id: \.thread) { shop in Text(verbatim: sourceLabel(shop)).tag(shop.thread) }
-            }.onChange(of: thread) { _, current in
+            }
+            .disabled(uncertain)
+            .onChange(of: thread) { _, current in
                 if counter?.thread == current { return }
                 counter = nil; order = ""; proof = nil
                 if let source, pos || catalog != nil { start { try await details(source) } }
@@ -363,8 +373,11 @@ struct RetailConnectionSheet: View {
                 ForEach(changes.indices, id: \.self) { i in
                     LabeledContent(changes[i].name, value: money(changes[i].price) + " → " + money(changes[i].value))
                 }
-                if !changes.isEmpty, let token = proof?.token {
-                    Button(tr("Cập nhật giá đã xem", "Apply reviewed prices")) { confirm("applyPrices", token) }
+                if !changes.isEmpty, let token = proof?.token, let link, let source {
+                    Text(verbatim: brand(provider) + " · " + link.store + " → Zalo · " + sourceLabel(source))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(tr("Cập nhật giá Zalo", "Update Zalo prices") + " (" + String(changes.count) + ")") { confirm("applyPrices", token) }
+                        .accessibilityIdentifier("retail-apply-prices")
                         .disabled(uncertain)
                 }
             }
@@ -397,7 +410,9 @@ struct RetailConnectionSheet: View {
             }
             if let token = proof?.token, let total = proof?.total, let lines = proof?.lines, !lines.isEmpty {
                 if let source { LabeledContent(tr("Nguồn đơn", "Order source"), value: sourceLabel(source) + " · " + order) }
-                LabeledContent(tr("Nơi nhận đơn", "Destination"), value: [link?.store, provider == "kiotviet" ? proof?.branch : nil].compactMap { $0 }.joined(separator: " · "))
+                let branchLabel = provider == "kiotviet" ? proof?.branch.map { $0 + " #" + String(branch) } : nil
+                LabeledContent(tr("Nơi nhận đơn", "Destination"), value: [brand(provider), link?.store, branchLabel].compactMap { $0 }.joined(separator: " · "))
+                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(lines.indices, id: \.self) { i in
                     let line = lines[i]
                     VStack(alignment: .leading, spacing: 4) {
@@ -454,7 +469,8 @@ struct RetailConnectionSheet: View {
             let destination = [brand(transfer.provider), transfer.destination?.store, transfer.destination?.name, branchID]
                 .compactMap { $0 }.joined(separator: " · ")
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: sale.id + " · " + money(sale.total))
+                Text(verbatim: sale.transferReference + " · " + money(sale.total))
+                    .textSelection(.enabled)
                 Text(verbatim: destination)
                 Text(verbatim: [transferStatus(transfer), transfer.remote].compactMap { $0 }.joined(separator: " · "))
                     .foregroundStyle(.secondary)
@@ -521,13 +537,29 @@ struct RetailConnectionSheet: View {
 
     private func start(_ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
-        busy = true; problem = nil; notice = nil
+        busy = true
+        if !uncertain { problem = nil; notice = nil }
         operation = Task { @MainActor in
             defer { busy = false }
             do { try await work() }
-            catch is CancellationError { return }
+            catch RetailRequest.TransferError.previewRequired {
+                notice = order + tr(" · Lần chuyển này chưa gửi. Kiểm tra trạng thái đơn rồi xem trước lại.",
+                                    " · This transfer was not sent. Check the order status and preview again.")
+                do { try await refresh() }
+                catch {
+                    problem = tr("Chưa tải được dữ liệu mới. Bấm Làm mới trước khi xem lại đơn.",
+                                 "Couldn’t load the latest data. Tap Refresh before reviewing the order.")
+                }
+            }
+            catch is CancellationError where !uncertain {
+                guard !Task.isCancelled, session.clientRevision == revision, session.isMobileAccount,
+                      inventory == nil, kind != "printer" else { return }
+                problem = tr("Chưa tải được kết nối. Bấm Làm mới để thử lại.",
+                             "Couldn’t load connections. Tap Refresh to try again.")
+            }
             catch {
                 proof = nil
+                if uncertain, notice != nil, problem != nil { return }
                 if uncertain && pos {
                     problem = tr("Chưa xác nhận được kết quả chuyển đơn. Đừng gửi lại. Làm mới và kiểm tra bên nhận.",
                                  "Transfer not confirmed. Do not resend. Refresh and check the destination.")
@@ -574,6 +606,7 @@ struct RetailConnectionSheet: View {
         else if link == nil { provider = loaded.first?.provider ?? "" }
         if source == nil { thread = sources.count == 1 ? sources[0].thread : "" }
         if pos, let source { try await details(source) }
+        problem = nil
         uncertain = false
     }
 

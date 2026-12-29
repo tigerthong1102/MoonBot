@@ -16,23 +16,25 @@ export function editPreview(lines,fee,paid) {
   return {total,remaining:total-paid};
 }
 
-export function retainShopForms(root,before,after){
+export function retainShopForms(root,before,after,onlyAnswers=false){
   const focus=root.getRootNode().activeElement;
-  const inputs=section=>[...section.querySelectorAll("input,select,textarea")];
+  const inputs=section=>[...section.querySelectorAll("input,select,textarea")].filter(el=>el.type!=="file" && (section.dataset.shopForm!=="answers" || el.parentElement===section));
   const drafts=[];
-  for(const box of root.querySelectorAll("details[open][data-shop-form]")){
+  for(const box of root.querySelectorAll("details[data-shop-form]")){
     const kind=box.dataset.shopForm;
-    const source=s=>kind==="seller"?s.seller:[s.shop,s.inventory?.enabled];
+    if(kind!=="answers" && (onlyAnswers || !box.open))continue;
+    const source=s=>kind==="answers"?s.answers:kind==="seller"?s.seller:[s.shop,s.inventory?.enabled];
     if(JSON.stringify(source(before))!==JSON.stringify(source(after)))continue;
-    drafts.push({kind,fields:inputs(box)});
+    drafts.push({kind,fields:inputs(box),open:box.open});
   }
   return ()=>{
     for(const box of root.querySelectorAll("details[data-shop-form]")){
-      const fields=drafts.find(d=>d.kind===box.dataset.shopForm)?.fields;
+      const draft=drafts.find(d=>d.kind===box.dataset.shopForm);
+      const fields=draft?.fields;
       if(!fields)continue;
       const current=inputs(box);
       if(current.length!==fields.length || current.some((input,i)=>input.type!==fields[i].type))continue;
-      box.open=true;
+      box.open=draft.open;
       current.forEach((input,i)=>{
         const previous=fields[i];
         input.value=previous.value;

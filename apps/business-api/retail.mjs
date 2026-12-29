@@ -1,3 +1,4 @@
+import {shopCode} from "../ai-pilot/ledger-digest.mjs";
 import {Buffer} from "node:buffer";
 const fail=()=>{throw Error("provider_unavailable");};
 const safeText=(s,max=100)=>typeof s==="string" && s.length<=max && !!s.trim() && !/[\p{Cc}\p{Cf}]/u.test(s);
@@ -47,6 +48,7 @@ function verifyDetails(retail,order,lines){
   if(!Array.isArray(received)||received.length!==lines.length)fail();
   const remaining=[...lines];
   for(const row of received){
+    if(!row || rejected(row))fail();
     const product=retail?row.productId:row.variant_id;
     const code=retail?row.productCode:row.sku;
     const count=amount(row.quantity),price=amount(row.price);
@@ -66,7 +68,7 @@ async function connect(input,fetcher){
   if(retail){
     const auth=await json(fetcher,deadline,"https://id.kiotviet.vn/connect/token",{"Content-Type":"application/x-www-form-urlencoded"},
       new URLSearchParams({grant_type:"client_credentials",scopes:"PublicApi.Access",client_id:key,client_secret:secret}));
-    if(!safeText(auth.access_token,16384))fail();
+    if(rejected(auth) || !safeText(auth.access_token,16384))fail();
     headers.Retailer=store;
     headers.Authorization="Bearer "+auth.access_token;
   }else headers.Authorization="Basic "+Buffer.from(key+":"+secret,"utf8").toString("base64");
@@ -75,6 +77,7 @@ async function connect(input,fetcher){
     const all=[];
     for(let page=1;page<=20;page++){
       const result=await get(retail?"/"+path+"?pageSize=100&currentItem="+all.length:"/admin/products.json?limit=100&page="+page);
+      if(rejected(result))fail();
       const rows=retail?result.data:result.products;
       if(!Array.isArray(rows) || rows.length>100)fail();
       all.push(...rows);
@@ -132,7 +135,7 @@ export async function retailApi(credentials,fetcher=fetch){
   try{return await connect(credentials,fetcher);}catch{fail();}
 }
 
-export function salePlan(provider,catalog,branchId,order){
+export function salePlan(provider,catalog,branchId,order,thread){
   if(order.instruction)throw Error("check_notes");
   const branch=provider==="sapo" && branchId===undefined && catalog.store?
     {name:catalog.store}:catalog.branches.find(b=>b.id===branchId);
@@ -149,8 +152,9 @@ export function salePlan(provider,catalog,branchId,order){
   });
   const total=lines.reduce((n,l)=>n+l.quantity*l.price,0);
   if(total!==order.total)throw Error("check_order");
-  const body=provider==="kiotviet"?{branchId,description:order.id,totalPayment:0,makeInvoice:false,isApplyVoucher:false,orderDetails:lines}:
-    {order:{note:order.id,financial_status:"pending",inventory_behaviour:"decrement_obeying_policy",send_receipt:false,send_fulfillment_receipt:false,
+  const reference=thread?order.id+" "+shopCode(thread):order.id;
+  const body=provider==="kiotviet"?{branchId,description:reference,totalPayment:0,makeInvoice:false,isApplyVoucher:false,orderDetails:lines}:
+    {order:{note:reference,financial_status:"pending",inventory_behaviour:"decrement_obeying_policy",send_receipt:false,send_fulfillment_receipt:false,
       line_items:lines.map(l=>({variant_id:l.productId,quantity:l.quantity,price:l.price}))}};
   return {total,branchId,branch:branch.name,lines,body};
 }

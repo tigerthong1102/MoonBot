@@ -1157,6 +1157,41 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun sharedRestrictionsFollowSeparatePlanPricesAndSaleHeadingsKeepTheirPlan() {
+        PhoneTwinChat(File(temp.root,"two-offers.db")).use { chat ->
+            val memory = chat.memory
+            val source = "Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng."
+            memory.addDocument("Price",java.text.Normalizer.normalize(source,java.text.Normalizer.Form.NFD))
+            assertTrue(memory.draftPassages("Giá bán gói A cho Beta và giá bán gói B cho Acme?").isEmpty())
+            assertTrue(memory.draftPassages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?").isEmpty())
+            assertTrue(memory.draftPassages("Giá bán gói A cho Acme và giá bán gói B cho Acme?").isNotEmpty())
+            for (id in listOf("A","B")) {
+                val question = "Giá bán gói $id cho "
+                assertTrue(memory.draftPassages(question+"Beta?").isEmpty())
+                assertTrue(memory.draftPassages(question+"6 người dùng?").isEmpty())
+                val offer = memory.draftPassages(question+"Acme?").single()
+                assertTrue("VAT" in offer && "Acme" in offer)
+                assertFalse((if (id == "A") "29 USD" else "19 USD") in offer)
+            }
+        }
+        PhoneTwinChat(File(temp.root,"joint-limit.db")).use { chat ->
+            chat.memory.addDocument("Price","Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai tối đa 5 người dùng.")
+            assertTrue(chat.memory.draftPassages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?").isEmpty())
+        }
+        PhoneTwinChat(File(temp.root,"other-heading.db")).use { chat ->
+            chat.memory.addDocument("Price","Giá mua:\nGói A:\n12 USD\nGiá bán:\nGói B: 29 USD")
+            assertTrue(chat.memory.draftPassages("Giá bán gói A?").isEmpty())
+        }
+        PhoneTwinChat(File(temp.root,"bare-heading.db")).use { chat ->
+            chat.memory.addDocument("Price","Giá mua:\nGói A\n12 USD\nGiá bán:\n29 USD")
+            assertEquals(setOf("Gói A\nGiá bán:\n29 USD"),chat.memory.draftPassages("Giá bán gói A?"))
+        }
+        PhoneTwinChat(File(temp.root,"plain-heading.db")).use { chat ->
+            chat.memory.addDocument("Price","Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD")
+            assertEquals(setOf("Gói A:\nGiá bán:\n29 USD"),chat.memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
     @Test fun aCommonPriceKeepsAllLimitsAcrossUnicodeForms() {
         PhoneTwinChat(File(temp.root,"common-price.db")).use { chat ->
             val memory = chat.memory

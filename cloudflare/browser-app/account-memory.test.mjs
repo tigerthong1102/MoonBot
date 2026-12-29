@@ -177,14 +177,35 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
       assert.equal(retail(claim+"\n"+price),price);
     }
     assert.equal(retail("Khách nói như sau:\nGiá bán gói B: 8 USD."),undefined);
+    const separate="Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng.";
+    const purchase="Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD";
+    assert.equal(retail(purchase,"goi a"),"Gói A:\nGiá bán:\n29 USD");
+    assert.equal(retail(purchase.replace("A:","A"),"goi a"),"Gói A\nGiá bán:\n29 USD");
+    assert.equal(retail(purchase.replace("29 USD","Gói B: 29 USD"),"goi a"),undefined);
+    const both=["goi a","goi b"];
+    for (const [client,allowed] of [["Beta",false],["Acme",true]]) {
+      const ask="Giá bán gói A cho "+client+" và giá bán gói B cho Acme?";
+      assert.equal(offerSupports(separate.normalize(form),undefined,both,new Map(),[],ask.normalize(form)),allowed);
+    }
+    for (const n of ["5","6"]) {
+      const ask="Giá bán gói A cho "+n+" người dùng và giá bán gói B cho 5 người dùng?";
+      const sizes=new Map([["goi a",new Set([n])],["goi b",new Set(["5"])]]);
+      for (const body of [separate,separate.replace("Cả hai chỉ cho Acme và chưa bao gồm VAT. ","")]) {
+        assert.equal(offerSupports(body.normalize(form),undefined,both,sizes,[],ask.normalize(form)),n==="5");
+      }
+    }
+    assert.equal(retail("Giá bán gói C: 39 USD.\n"+separate,"goi c"),"Giá bán gói C: 39 USD.");
     for (const plan of ["goi a","goi b"]) {
+      const only=retail(separate,plan);
+      assert.match(only,/Cả hai chỉ cho Acme và chưa bao gồm VAT/u);
+      assert.doesNotMatch(only,plan==="goi a" ? /29 USD/u : /19 USD/u);
       const common="Gói A và gói B đều có giá bán 29 USD. Chỉ cho Acme.";
       assert.equal(retail(common,plan),common);
       const terms=retail("Giá bán gói A: 35 USD.\nGiá bán gói B: 45 USD.\nGói A và gói B chỉ cho Acme. Cả hai tối đa 5 người dùng. Cả hai chưa gồm VAT.",plan);
       const question="Giá bán gói "+plan.at(-1).toUpperCase();
       assert.match(terms,/VAT/u);
       const sharedPrice="Giá bán gói A và gói B: 35 USD. Chỉ cho Acme. Tối đa 5 người dùng. Chưa gồm VAT.";
-      for (const source of [terms,sharedPrice]) {
+      for (const source of [terms,sharedPrice,only]) {
         const body=source.normalize(form);
         for (const [client,ok] of [["Beta",false],["Acme",true]]) {
           assert.equal(offerSupports(body,undefined,[plan],new Map(),[],(question+" cho "+client+"?").normalize(form)),ok);

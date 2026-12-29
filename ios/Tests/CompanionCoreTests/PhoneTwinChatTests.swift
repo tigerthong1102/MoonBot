@@ -317,9 +317,24 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertTrue(try passages(first,"Khách nói như sau:\nGiá bán gói A: 8 USD.").isEmpty)
         let common = "Gói A và gói B đều có giá bán 29 USD."
         for query in [first,second] { XCTAssertEqual(try passages(query,common),[common]) }
+        let purchase = "Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD"
+        XCTAssertEqual(try passages(first,purchase),["Gói A:\nGiá bán:\n29 USD"])
+        XCTAssertEqual(try passages(first,purchase.replacingOccurrences(of:"A:",with:"A")),["Gói A\nGiá bán:\n29 USD"])
+        XCTAssertTrue(try passages(first,purchase.replacingOccurrences(of:"29 USD",with:"Gói B: 29 USD")).isEmpty)
+        let separate = "Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng."
+        XCTAssertTrue(try passages("Giá bán gói A cho Beta và giá bán gói B cho Acme?",separate).isEmpty)
+        XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?",separate).isEmpty)
+        let seatsOnly = separate.replacingOccurrences(of:"Cả hai chỉ cho Acme và chưa bao gồm VAT. ",with:"")
+        XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?",seatsOnly).isEmpty)
+        XCTAssertFalse(try passages("Giá bán gói A cho Acme và giá bán gói B cho Acme?",separate).isEmpty)
         let terms = "Giá bán gói A: 35 USD.\nGiá bán gói B: 45 USD.\nGói A và gói B chỉ cho Acme. Cả hai tối đa 5 người dùng. Cả hai chưa gồm VAT."
         for id in ["A","B"] {
             let q = "Giá bán gói "+id+" cho "
+            XCTAssertTrue(try passages(q+"Beta?",separate).isEmpty)
+            XCTAssertTrue(try passages(q+"6 người dùng?",separate).isEmpty)
+            let qualified = try XCTUnwrap(passages(q+"Acme?",separate.decomposedStringWithCanonicalMapping).first)
+            XCTAssertTrue(qualified.contains("VAT") && qualified.contains("Acme"))
+            XCTAssertFalse(qualified.contains(id == "A" ? "29 USD" : "19 USD"))
             XCTAssertTrue(try passages(q+"Beta?",terms).isEmpty)
             XCTAssertTrue(try passages(q+"6 người dùng?",terms).isEmpty)
             XCTAssertTrue(try passages(q+"Acme?",terms).first?.contains("VAT") == true)

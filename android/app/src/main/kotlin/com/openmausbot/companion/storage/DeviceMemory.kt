@@ -30,6 +30,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private const val OWNER_LABEL = """(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"""
         private val ownerSection = Regex("""^(?:#{1,6}\s|$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
         private val ownerAfterQuote = Regex("""[\s;；,，.!?。！？:：—–-]*(?=$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
+        private val plainPlan = Regex("""^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$""")
+        private val sharedSubject = Regex("""^(?:both|cả\s+(?:hai|2))(?![\p{L}\p{N}])""")
         private val paragraphBreak = Regex("""\r\n|[\r\n\f\u2028\u2029]""")
         private val priceHeading = Regex("""^(?:#{1,6}\s*)?(?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*(?:[(（]\s*[a-z]{3}\s*[)）]|[a-z]{3}))?\s*(?:[:：]|$)""", RegexOption.IGNORE_CASE)
         private val annotation = Regex("""\s*(?:\([^()（）]*\)|（[^()（）]*）)""")
@@ -557,7 +559,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         }
         for (i in parts.indices) {
             val detail=parts[i]
-            if (seatLimits(detail)==null || priceEvidence(detail)) continue
+            if (seatLimits(detail)==null || priceEvidence(detail) || sharedSubject.containsMatchIn(detail.trimStart())) continue
             val next=parts.getOrNull(i+1)
             if (next!=null && queryTerms(next).none { ' ' in it } && priceEvidence(next) && seatLimits(next)==null && seatCounts(next).isEmpty()) {
                 parts[i+1]=detail+"; "+next
@@ -580,7 +582,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
     }
 
     private val currencyCodes=java.util.Currency.getAvailableCurrencies().joinToString("|") { it.currencyCode.lowercase() }
-    private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))""")
+    private val customer=Regex("""(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|(?:(?:và|&)\s+)?(?:(?:chưa|đã|không)\s+)?(?:bao\s+)?gồm\s+(?:vat|thuế)|(?:(?:and|&)\s+)?(?:exclud(?:es|ing)|includ(?:es|ing))\s+(?:vat|tax)|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$))""")
     private val year=Regex("""(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?!all\b)(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|/(?:mo|yr|month|year)))""")
     private val priceQuery=Regex("""\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu""",RegexOption.IGNORE_CASE)
     private val sharedPlan="""(?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+)"""
@@ -630,17 +632,21 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val pending=plans.toMutableSet()
         var provisional=false
         val rawOffers = normalizeCode(java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFC)).lowercase()
-        for (match in sharedPredicate.findAll(rawOffers)) {
-            val terms = match.groupValues[4]
-            if (priceEvidence(terms)) continue
+        fun allowsSharedTerms(ids: List<String>, terms: String): Boolean {
+            if (priceEvidence(terms)) return true
             val recipient = customer.find(terms)?.groupValues?.get(1)
             val cap = seatLimits(normalizeSeats(terms))
-            for (label in queryTerms(match.groupValues[2]+" "+match.groupValues[3])) {
+            for (label in ids) {
                 if (label !in plans) continue
                 val client = clients[label] ?: introductory
                 if (client != null && recipient != null && client != recipient) return false
                 if (cap != null && requested[label]?.none { it.toInt() in cap } == true) return false
             }
+            return true
+        }
+        for (match in sharedPredicate.findAll(rawOffers)) {
+            val ids = queryTerms(match.groupValues[2]+" "+match.groupValues[3])
+            if (!allowsSharedTerms(ids,match.groupValues[4])) return false
         }
         val offers=rawOffers.replace(sharedPredicate,"$1$2 $4;$3 $4")
         var plan:String?=null
@@ -665,9 +671,13 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 if (featureSchedule.findAll(request).any { it.value !in section }) return false
             }
         }
+        var previous: String? = null
+        var joint = false
         for (part in clauses) {
             val id=queryTerms(part).firstOrNull { ' ' in it }
             if (id!=null) {
+                if (plan != id) previous = plan
+                joint = false
                 if (plan!=null && provisional) pending.remove(plan)
                 val terms=byPlan[id]?.joinToString("; ")
                 val local=terms?.let { lookupTerms(it) }.orEmpty()
@@ -675,6 +685,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 years=terms?.let { year.findAll(it).map { hit -> hit.value }.toSet() }.orEmpty().ifEmpty { allYears }
                 billing=unit ?: terms?.let { period(it)?.unit }
                 plan=id; counts=emptySet(); limit=null; offered=null; dates=emptySet(); provisional=false
+            } else if (previous != null && plan != null && (joint || sharedSubject.containsMatchIn(part.trimStart()))) {
+                joint = true
+                if (!allowsSharedTerms(listOf(previous,plan),part)) return false
             }
             val current=plan ?: continue
             if (current !in pending) continue
@@ -865,6 +878,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var pendingHeading: String? = null
         var pendingPlan: String? = null
         var applies = true
+        val recent = mutableListOf<String>()
         for (owner in if (quoted) ownerLines(body) else body.lineSequence()) {
             if (owner.isBlank()) continue
             val ownerLine = if (buying) owner else withoutCostAnnotations(owner) ?: return null
@@ -874,7 +888,6 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             for ((separator, part) in saleClauses(ownerLine)) {
                 val clause = priceLine(part)
                 if (clause.isBlank()) continue
-                // A shared heading applies to the next matching plan, even after an unrelated row.
                 if (priceHeading.matches(clause)) {
                     inPurchase = !buying && purchasePrice.containsMatchIn(clause)
                     pendingHeading = if (inPurchase) null else part.trim()
@@ -884,8 +897,15 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 }
                 val labels = queryTerms(clause).filter { ' ' in it }
                 if (labels.isNotEmpty()) {
+                    for (label in labels) {
+                        if (recent.lastOrNull() == label) continue
+                        recent.add(label)
+                        if (recent.size > 2) recent.removeAt(0)
+                    }
                     pendingPlan = null
                     applies = ids.isEmpty() || labels.any { it in ids }
+                } else if (recent.size == 2 && sharedSubject.containsMatchIn(clause)) {
+                    applies = ids.isEmpty() || recent.any { it in ids }
                 }
                 val heading = sectionHeading.containsMatchIn(clause)
                 val selling = sellingPrice.containsMatchIn(clause)
@@ -905,7 +925,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 }
                 if (!applies || purchaseOnly) continue
                 if (inPurchase) {
-                    if (heading && labels.isNotEmpty() && !priceEvidence(clause)) pendingPlan = part.trim()
+                    if ((heading || plainPlan.matches(clause)) && labels.isNotEmpty() && !priceEvidence(clause)) pendingPlan = part.trim()
                     continue
                 }
                 pendingPlan?.let { kept.add(it) }

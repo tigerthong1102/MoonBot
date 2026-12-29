@@ -79,8 +79,6 @@ const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ�
 const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]/iu;
 const customerStatement=/(?:^|[\r\n\f\u2028\u2029“"«»;；,，.!?。！？:]|[ \t]+(?:and|và)[ \t]+)\s*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu;
 const cost=/(?<!\p{L})giá\s+mua(?!\p{L})/iu;
-// Keep section boundaries independent of the previous plan, including
-// currency-qualified headings such as “Giá mua (USD):”.
 function priceHeading(line:string) {
   const value=line.trim();
   return (cost.test(value) || /(?<!\p{L})giá\s+bán(?!\p{L})/iu.test(value)) &&
@@ -91,24 +89,30 @@ function priceHeading(line:string) {
 export function withoutPurchaseCosts(text:string) {
   if (!cost.test(text.normalize("NFC"))) return text;
   let purchaseSection=false;
-  let pendingPlan="";
+  let pendingPlan="", pendingSale="";
   const keep:string[]=[];
-  // Keep separate offers and recipient or tax conditions on the same row.
   const rows=text.split(/\r\n?|[\n\f\u2028\u2029]/u);
   for (const line of rows.flatMap(row=>cost.test(row.normalize("NFC"))
     ? row.normalize("NFC").split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
     : row)) {
     const value=line.normalize("NFC").trim();
     const selling=/(?<!\p{L})bán(?!\p{L})/iu.test(value);
-    if (labels(fold(value)).length) pendingPlan="";
+    if (labels(fold(value)).length || cost.test(value)) pendingPlan=pendingSale="";
+    if (pendingPlan && selling && priceHeading(value)) {
+      purchaseSection=false;
+      pendingSale=value;
+      continue;
+    }
+    if (pendingSale && value) {
+      keep.push(pendingPlan,pendingSale);
+      pendingPlan=pendingSale="";
+    }
     if (selling || /^#{1,6}\s/u.test(value)) {
       if (selling && pendingPlan) keep.push(pendingPlan);
       pendingPlan="";
       purchaseSection=false;
     }
     if (cost.test(value)) {
-      // Mask just a self-contained purchase amount. Rebuilding a heading
-      // from its plan ID alone would erase the recipient and other terms.
       const masked=value.replace(/[ \t]*[(（]\s*giá\s+mua\s*[:：]?\s*(?:(?:[a-z]{3}|\p{Sc})\s*)?\d[\d.,]*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?\s*[)）]/giu,"");
       if (masked!==value && !cost.test(masked)) {
         if (masked && !purchaseSection) keep.push(masked);
@@ -123,26 +127,33 @@ export function withoutPurchaseCosts(text:string) {
       continue;
     }
     if (!purchaseSection) keep.push(line);
+    else if ((/[:：]$/u.test(value) || /^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$/iu.test(value)) && labels(fold(value)).length && !priceEvidence(value)) pendingPlan=value;
   }
   return keep.join("\n").trim();
 }
 
 function planCondition(line:string) {
   const value=normalizeSeats(line);
-  // A calendar year on its own is not a term of sale.
   return !!(sheetRestriction(value,false) ||
     /\b(?:polic(?:y|ies)|approval)\b|điều kiện|chiết khấu|giảm giá|thời hạn|chính sách|phê duyệt|chỉ (?:sau|khi)/iu.test(value));
 }
 
-// Keep the lines that belong to a plan together. A price, recipient limit,
-// seat count and tax condition need not repeat the plan identifier.
+const bothPlans=/^\s*(?:both|cả\s+(?:hai|2))(?![\p{L}\p{N}])/iu;
 function planLines(text:string, wanted:readonly string[]) {
   let matches=false;
-  // A new plan after a semicolon must not swallow the previous plan's
-  // restriction. Keep the separators to preserve original owner wording.
+  const recent:string[]=[];
   return text.split(/(?<=[;；\r\n\f\u2028\u2029])|(?<=[,，])(?!\p{N})|(?<=[.!?。！？])(?=[ \t])|(?<![ \t])(?<!(?:gói|goi|plan|tier|model|series|sku)[ \t]+(?:[a-z]|\d+))(?=[ \t]+(?:vs\.?|versus|and|or|và|so với|hoặc)[ \t]+(?:giá[ \t]+(?:bán|mua)(?!\p{L})|(?:gói|goi|plan|tier|model|series|sku)[ \t]+(?:[a-z]|\d+)(?![\p{L}\p{N}])))/iu).map(line=>{
     const ids=labels(fold(line));
-    if (ids.length) matches=ids.some(term=>wanted.includes(term));
+    if (ids.length) {
+      for (const id of ids) {
+        if (id===recent.at(-1)) continue;
+        recent.push(id);
+        if (recent.length>2) recent.shift();
+      }
+      matches=ids.some(term=>wanted.includes(term));
+    } else if (recent.length===2 && bothPlans.test(line)) {
+      matches=recent.some(term=>wanted.includes(term));
+    }
     return {line,matches,hasLabel:ids.length>0};
   });
 }
@@ -151,8 +162,6 @@ export function hasPlanCondition(text:string, label:string) {
   return planLines(text,[label]).some(({line,matches})=>matches && planCondition(line));
 }
 
-// Strip a standalone buyer heading with its quoted paragraph, never just
-// the attribution. This applies equally to examples inside Skills.
 function ownerLines(value:string) {
   const owner=/^(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]/iu;
   let paragraph=false;
@@ -171,7 +180,6 @@ function ownerLines(value:string) {
         line=line.slice(claim.index+(wrapped ? 0 : claim[0].length)).trimEnd();
         paragraph=!wrapped && (!line || /[:：]$/u.test(line));
       }
-      // Resume only at an explicit owner label outside the buyer's quotation.
       if (paragraph && !closing && /^\s*["“«]/u.test(line)) paragraph=false;
       let resumed=false;
       for (const mark of line.matchAll(/["“”«»]/gu)) {
@@ -195,9 +203,6 @@ function ownerLines(value:string) {
   return owned.join("\n").trim();
 }
 
-// Resolve a heading with an inline list on the original physical line.
-// Selecting just B from “Giá mua: gói A 12 USD, gói B 15 USD” must not
-// remove the type of price, nor carry it to the next independent line.
 function scopePriceLists(text:string, wanted:readonly string[]) {
   return text.split("\n").map(line=>{
     if (!labels(fold(line)).length) return line;
@@ -222,8 +227,6 @@ export function recordedPlanText(text:string, label:string | readonly string[], 
   if (!quoted && !otherPlans && !(saleOnly && cost.test(value))) return text;
   let passage=quoted ? ownerLines(value) : value;
   if (wanted.length) {
-    // Establish plan boundaries before masking purchase amounts. A cost
-    // heading can also introduce another plan and its following sale rows.
     let beforePlans=true;
     passage=planLines(scopePriceLists(passage,wanted),wanted).filter(({line,matches,hasLabel})=>{
       if (hasLabel) beforePlans=false;
@@ -239,8 +242,6 @@ export function recordedPlanText(text:string, label:string | readonly string[], 
   return passage;
 }
 
-// Guidance must be drawn from the owner's words even when the price
-// evidence from the same Skill is excluded for a different plan.
 export function draftVoiceCue(source:MemoryExcerpt, saleOnly:boolean) {
   if (checkSource(source)) return;
   const text=recordedPlanText(source.text,[],true,saleOnly)
@@ -582,7 +583,7 @@ function sourceClauses(text:string) {
   }
   for (let i=0;i<parts.length;i++) {
     const detail=parts[i];
-    if (!seatLimits(detail) || priceEvidence(detail)) continue;
+    if (!seatLimits(detail) || priceEvidence(detail) || bothPlans.test(detail)) continue;
     const next=parts[i+1], previous=parts[i-1];
     if (next && !labels(fold(next)).length && priceEvidence(next) && !seatLimits(next) && !memorySeats(next).size) {
       parts[i+1]=detail+"; "+next;
@@ -606,7 +607,7 @@ function sourceClauses(text:string) {
 }
 
 const currencyCodes=Intl.supportedValuesOf?.("currency").join("|").toLowerCase() ?? "(?!)";
-const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))`,"u");
+const customer=new RegExp(String.raw`(?:(?:^|\s)(?:for|cho|của)\s+(?!(?:up to|at most|at least|maximum(?: of)?|minimum(?: of)?|tối đa|tối thiểu|đến)\s+[0-9])(?!(?:plan|tier|series|sku|model|gói|goi)\s+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))([\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+(?:&\s+)?[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,7}?)(?=\s+(?:(?:only|exclusively|(?:(?:và|&)\s+)?(?:(?:chưa|đã|không)\s+)?(?:bao\s+)?gồm\s+(?:vat|thuế)|(?:(?:and|&)\s+)?(?:exclud(?:es|ing)|includ(?:es|ing))\s+(?:vat|tax)|costs?|prices?|at|is|giá|pays?|in|with|for|per|from|monthly|annually|annual|yearly|mỗi|hàng)(?![\p{L}\p{N}])|(?:${currencyCodes})\s*[0-9]|[0-9\p{Sc}])|\s*(?:[?!.;,:]|$)))`,"u");
 const calendarYear=new RegExp(String.raw`(?<![\p{Sc}\p{L}\p{N}])(?<!\b(?!all\b)(?:${currencyCodes})\s{1,8})(?<!\p{Sc}\s{1,8})(?:19|20)[0-9]{2}(?![\p{L}\p{N}]|\s*(?:users?|seats?|người|円|đ|(?:${currencyCodes})\b(?!\s*\d)|\p{Sc}(?!\s*\d)|\/(?:mo|yr|month|year)))`,"gu");
 const sharedPlan=String.raw`(?:plan|tier|gói|goi)\s+(?:[a-z]|[0-9]+)`;
 const predicateSentence=String.raw`(?:(?!\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s|$))[^;!?。！？；\r\n])+`;
@@ -654,20 +655,21 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   const asksPrice=/(?:\b(?:prices?|pricing|costs?|fees?|rates?|how much)\b|giá|bao nhiêu)/iu.test(query);
   const needsAmount=byIdentity && !unit && !currency.length && asksPrice && priced;
   const rawOffers=normalizeCode(text).toLowerCase();
-  // A restriction shared by two already priced plans is not another bid.
-  // Check it before the next plan name can finalize a provisional match.
-  for (const group of rawOffers.matchAll(sharedPredicate)) {
-    const terms=group[4];
-    if (priceEvidence(terms)) continue;
+  function allowsSharedTerms(ids:readonly string[],terms:string) {
+    if (priceEvidence(terms)) return true;
     const recipient=customer.exec(terms)?.[1];
     const cap=seatLimits(normalizeSeats(terms));
-    for (const label of labels(fold(group[2]+" "+group[3]))) {
-      if (!pending.has(label)) continue;
+    for (const label of ids) {
+      if (!plans.includes(label)) continue;
       const client=clients.get(label) ?? introductory;
       if (client && recipient && client!==recipient) return false;
       const sizes=requested.get(label);
       if (sizes && cap && [...sizes].every(n=>Number(n)<cap.low || Number(n)>cap.high)) return false;
     }
+    return true;
+  }
+  for (const group of rawOffers.matchAll(sharedPredicate)) {
+    if (!allowsSharedTerms(labels(fold(group[2]+" "+group[3])),group[4])) return false;
   }
   const offers=rawOffers.replace(sharedPredicate,"$1$2 $4;$3 $4");
   let offered:string | undefined, dates:readonly string[] | undefined;
@@ -688,9 +690,12 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
       if (!matchesSchedule(sections.get(id)?.join(" ") ?? "",byPlan.get(id)?.join(" ") ?? featureQuery)) return false;
     }
   }
+  let previous:string|undefined, joint=false;
   for (const part of clauses) {
     const id=labels(fold(part))[0];
     if (id) {
+      if (plan!==id) previous=plan;
+      joint=false;
       if (plan && provisional) pending.delete(plan);
       const terms=byPlan.get(id)?.join("; ");
       const words=terms && currency.length ? new Set(memoryKeywords(terms)) : undefined;
@@ -699,6 +704,10 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
       years=(terms ? terms.match(calendarYear) : null) ?? allYears;
       billing=unit ?? (terms ? memoryRate(terms)?.unit : undefined);
       plan=id; counts.clear(); limit=undefined; offered=undefined; dates=undefined; provisional=false;
+    }
+    if (previous && plan && !id && (joint || bothPlans.test(part))) {
+      joint=true;
+      if (!allowsSharedTerms([previous,plan],part)) return false;
     }
     if (!plan || !pending.has(plan)) continue;
     const wanted=requested.get(plan);
@@ -767,7 +776,6 @@ export function memoryQueryTerms(query: string, rateRemoved=false) {
   const input=query.slice(0,2048);
   const text = input.replace(/(?<!\b(?:[Dd]oes|[Ii]s|[Ww]ill|[Hh]as|[Cc]an|[Ww]ould|[Dd]id|[Ss]hould|[Cc]ould|[Aa]bout|[Uu]nder|[Uu]sing|[Oo]n)\s)\b(?:[Pp]lan|[Mm]odel)\s+an?(?!\s+(?:(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|includes?|covers?|supports?|allows?|offers?|provides?|costs?|pric(?:e|ing)|fees?|in|for|from|of|on|at|with|per|usd|eur|vnd|(?:monthly|annual(?:ly)?|yearly|renewal(?!\s+(?:for|with)\s+(?:new|existing|the|our|his|her|my|a|an|all|any)\b))(?=\s+(?:costs?|pric(?:e|ing)|fees?|rates?|charges?|(?:and|or|vs\.?|versus|và|hoặc|so với)\s+(?:[Pp]lan|[Mm]odel|[Tt]ier|[Gg]ói)|(?:with(?:out)?|before|after|incl(?:uding)?|plus|in|per|for)\s+(?:(?:[A-Z][a-z]{2,}|[A-Z]{3}|vat|gst|(?<=in )[a-z]{3}|(?<=(?:monthly|yearly|annual|annually|renewal) for )[a-z]{2,})|\d+|tax(?:es)?|fees?|discounts?|seats?|users?))\b|\s*(?:[?.!,]|$)))\b)(?=\s+\p{L})/gu," ");
   const identifiers = labels(fold(text)).slice(0,12);
-  // Keep product names and status terms. Strip only the instruction prefix, before folding accents.
   const search = text.normalize("NFC");
   const request = /^(?:nhắn|dặn)\s/iu.test(search.trimStart());
   const focus = request ? search.replace(/^\s*(?:nhắn|dặn)\s+(?:đội|nhóm|cho)\s+/iu,"").replace(/(?<![\p{L}\p{N}])(?:bản\s+địa(?=\s+hóa)|cách(?=\s+(?:dịch|hỗ trợ|chuyển))|và|để|nhé)(?![\p{L}\p{N}])/giu,
@@ -784,8 +792,6 @@ export function memoryQueryTerms(query: string, rateRemoved=false) {
   const pricing = topics.some(word=>["price","cost","gia"].includes(word)) || topics.includes("nhieu") || topics.includes("much");
   return (pricing && names.length ? names : topics).slice(0,12);
 }
-// A one-word exception is useful when it names a whole list item ("Windows"),
-// not a fragment of another product ("Pro"). Keep digit separators in dates.
 export function draftPriceSubjects(query:string, topics:readonly string[]) {
   const request=query.slice(0,2048).normalize("NFC").trim();
   const selling=/(?<![\p{L}\p{N}])bán(?![\p{L}\p{N}])/iu.test(request);
@@ -798,12 +804,10 @@ export function draftPriceSubjects(query:string, topics:readonly string[]) {
   const price=priceText.test(request);
   const table=selling && /(?<![\p{L}\p{N}])bàn(?![\p{L}\p{N}])/iu.test(request);
   const parts=directed ? request.split(/\s+(?:và|hay|hoặc)\s+|(?<!\p{N})[,;/&+]|[,;/&+](?!\p{N})/iu) : [request];
-  // Strip “cho khách A” only from the end of its own product group.
   if (directed && price) for (const [index,part] of parts.entries()) {
     const prefix=part.split(/(?:^|\s+)cho\s+khách(?!\p{L})/iu,1)[0];
     if (prefix===part) continue;
     const suffix=part.slice(prefix.length);
-    // A new product can precede the next price word (“cho khách A biết Mac bán giá…”).
     const message=/(?:^|\s)(?:biết|rằng)\s+/iu.exec(suffix);
     const next=suffix.search(priceText);
     if (message && (next<0 || message.index<next)) parts[index]=prefix+" "+suffix.slice(message.index+message[0].length);
@@ -850,8 +854,6 @@ export function allowedMemory(value: unknown, audience: MemoryScope): MemoryExce
   return result;
 }
 
-// One set of drafting rules for all three clients. Preferences guide the
-// wording only. In particular, a style example cannot supply a price.
 export const twinDraftGuidance = [
   "Only a short private plain-text draft in the question’s language. Lead with the decision or request. No recap, greeting or sign-off unless requested.",
   "Match the owner's preferred wording, cadence and address. Examples guide tone only. Keep names and labels.",

@@ -143,7 +143,6 @@ export function listMemory(owner: string, scope: MemoryScope) {
   });
 }
 
-// Read a bounded first passage for visible notes only. Keep display text out of exports and provider prompts.
 export async function memoryTitles(owner:string, items: readonly MemoryItem[]) {
   const notes=items.filter(hasNoteTitle);
   const titles=new Map<string,string>();
@@ -652,8 +651,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       const possessive=new Set<Part>();
       const spellings=query.slice(0,2048).normalize("NFC").toLowerCase().match(/(?<![\p{L}\p{N}])b[aáàảãạăắằẳẵặâấầẩẫậ]n(?![\p{L}\p{N}])/gu);
       const onlySelling=selling && spellings?.every(word=>word==="bán" || word==="bạn");
-      // “bán” and “bàn” share an index key. The verb alone does not
-      // match the noun, even if the question lists other products.
       const tableRequested=selling && spellings?.includes("bàn");
       const contains=(row:Part,word:string)=>normalized.get(row)?.has(word) ?? row.terms.includes(audience+"/"+word);
       const matched=[...scores.values()].filter(hit=>{
@@ -661,8 +658,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
         if (row.scope!==audience) return false;
         const discard=()=>{ scores.delete(row.id+"/"+row.part); return false; };
         if (saleRequest || purchasePlan) {
-          // Rank and send the same owner evidence. A buyer's words must
-          // never add a product or a sale verb to the owner's recorded price.
           const text=recordedPlanText(row.text,labels,true,saleOnly);
           if (!text) return discard();
           if (text!==row.text) {
@@ -705,12 +700,8 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           if (!labels.length && !topics.some(term=>context.has(term))) return discard();
           normalized.set(row,context);
         }
-        // A pasted amount (including a free offer) needs the same product
-        // match as a document. Generic style and tax guidance stay eligible.
         if (!labels.length && (selling || priceList) && (row.kind==="document" || priceEvidence(row.text)) &&
             products.length && !products.some(term=>contains(row,term))) return discard();
-        // Recent notes are fallback guidance. An unrelated appointment
-        // should not be sent with a quotation just because it was saved last.
         if (row.kind==="text" && saleRequest && products.length && !products.some(term=>contains(row,term)) &&
             /(?:lịch họp|\bmeeting\b)/iu.test(row.text.normalize("NFC")) && /\d{1,2}:\d{2}/u.test(row.text) &&
             !priceEvidence(row.text) && !/(?:\b(?:vat|tax|approval)\b|phê duyệt|chỉ cho|giá|chiết khấu)/iu.test(row.text.normalize("NFC"))) return discard();
@@ -779,8 +770,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
           });
           const recordedSale=saleRequest && unquoted.some(({row})=>contains(row,"ban") || salePrices.has(row) || conditions.has(row));
           const pool=unquoted.length!==matching.length && (recordedSale || unquoted.some(hit=>/(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))/iu.test(hit.row.text))) ? unquoted : matching;
-          // First match the product, rate and other qualifiers. Buy/sell
-          // verbs identify price evidence, not a more specific product.
           const verbCount=(row:Part)=>!saleRequest ? 0 :
             Number(!!onlySelling && contains(row,"ban")) + Number(!saleOnly && contains(row,"mua"));
           const strength=(hit:typeof pool[number])=>
@@ -817,7 +806,6 @@ export async function recallMemory(owner: string, scope: MemoryScope, query: str
       (similar ? repeats : first).push(row);
       if (!similar && templates.length<5) templates.push({kind:row.kind,terms:new Set(row.terms)});
     }
-    // Reserve the owner's eligible voice cue before price ordering fills the budget.
     const priority=new Set<Part>(salePrices.size ? first.filter(row=>guidance.has(row)) : []);
     if (labels.length>1) for (const label of labels) {
       const match=first.find(row=>row.terms.includes(row.scope+"/"+label)) ?? repeats.find(row=>row.terms.includes(row.scope+"/"+label));

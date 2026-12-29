@@ -124,7 +124,6 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
       const key=await memoryOwner(undefined,true).catch(()=>null);
       if (sequence!==generation.current) return;
       if (!key) {
-        // undefined on an unsupported connection, null on a failed probe.
         if (key===null || web || owner || note?.current) hidePrivateContent();
         return;
       }
@@ -161,8 +160,6 @@ export function LocalMemory({expanded=false, paused=false, allowReferences=true,
     return ()=>{generation.current++; off?.();};
   },[scope,version,note,profile,onUnavailable,clear,hidePrivateContent,web]);
 
-  // Revalidate the visible scope on return from another window. Keep the file
-  // input mounted while the native picker is delivering its change event.
   const refreshNeeded=useRef(false);
   const [checking,setChecking]=useState(false);
   useEffect(()=>{

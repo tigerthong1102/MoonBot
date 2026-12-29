@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
 import { LINE_CONSENT } from "../../shared/imessage-service";
 import { BotLineSettings } from "./BotLineSettings";
 vi.mock("@/state/api", async original => ({ ...await original<object>(), api: vi.fn() }));
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { vi.mocked(api).mockReset(); vi.unstubAllGlobals(); });
 
 it("never orders during render, defaults to shared and requires explicit approval for a paid line", async () => {
   const host = document.createElement("div"), root = createRoot(host);

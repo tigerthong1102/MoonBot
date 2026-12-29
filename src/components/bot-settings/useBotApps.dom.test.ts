@@ -125,7 +125,7 @@ describe("owner desktop mailbox availability", () => {
     const off = { ...bot, connectorScopes: { apps: {} } };
     render(true, off);
     expect(latest.apps.find(app => app.slug === "email")?.scope).toBeNull();
-    expect(appSwitchPatch(off, latest.connectedSlugs, "email", true)).toEqual({ connectorScopes: { apps: { email: "write" } } });
+    expect(appSwitchPatch(off, latest.connectedSlugs, "email", true)).toEqual({ connectorScopes: { apps: { email: "read" } } });
     botMailChanged("scout");
     await settle();
     fixture.byBot.get(path)!("signed-out");

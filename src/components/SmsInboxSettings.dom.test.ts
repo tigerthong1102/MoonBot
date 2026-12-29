@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TEXTING_TERMS } from "../../shared/imessage";
@@ -16,7 +16,8 @@ const makeState = (): SmsState => ({
   destination, until: Date.now() + 30 * 60_000, joinUntil: Date.now() + 5 * 60_000,
   peers: [{ number: first, phrase: "JOIN TESTALPHA" }, { number: second, phrase: "JOIN TESTBRAVO" }], messages: [],
 });
-afterEach(() => { vi.mocked(api).mockReset(); vi.useRealTimers(); });
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { vi.mocked(api).mockReset(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 async function render() {
   setLocale("en");

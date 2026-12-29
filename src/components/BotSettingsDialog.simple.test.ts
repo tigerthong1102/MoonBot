@@ -1509,7 +1509,20 @@ describe("the drill-in pages", () => {
     expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
     patch.mockReset();
     click(find(body("apps", makeBot({ composio: false, connectorScopes: { apps: { slack: "write" } } })), "aria-label", "Scout can use Gmail"));
-    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { slack: "write", gmail: "write" } }, composio: true });
+    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { gmail: "write" } }, composio: true });
+  });
+
+  it("shows read-only Email and keeps sending off when the owner switches Email back on", () => {
+    fixture.apps = { phase: "ready", connectedSlugs: ["email"], apps: [app("email", "read")] };
+    const reading = body("apps", makeBot({ connectorScopes: { apps: { email: "read" } } }));
+    expect(reading.html).toContain("Allows read-only actions");
+    click(find(reading, "aria-label", "Scout can use Email"));
+    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: {} } });
+    fixture.apps = { phase: "ready", connectedSlugs: ["email"], apps: [app("email", null)] };
+    const off = body("apps", makeBot({ connectorScopes: { apps: {} } }));
+    expect(off.html).not.toContain("Allows read-only actions");
+    click(find(off, "aria-label", "Scout can use Email"));
+    expect(patch).toHaveBeenLastCalledWith({ connectorScopes: { apps: { email: "read" } } });
   });
 
   it("says what it knows about the apps: checking, unreadable, empty or unusable, and leads to the catalog", () => {

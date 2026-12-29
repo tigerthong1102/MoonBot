@@ -4,6 +4,7 @@ import { BrowserBotSkills } from "../BrowserSettings";
 import { FolderOpen, Plus, Server, Users } from "lucide-react";
 
 import { appSwitchPatch } from "@/lib/bot-app-access";
+import { EMAIL_SLUG } from "../../../shared/email";
 import { useFeature } from "@/lib/use-feature";
 import { t } from "@/lib/i18n";
 import { mcpServersForBot, mcpServersOfBot, mcpSwitch, useMcpServers } from "@/lib/mcp-servers";
@@ -87,7 +88,8 @@ export function AppsPage({ bot, derived }: PageContext) {
         {canUseConnectedApps && apps.apps.map((app) => (
           <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
             <ServiceIcon key={`${app.card.logo}:${app.card.domain}`} card={app.card} className="size-7 shrink-0" />
-            <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{app.label}</div>
+            <RowText title={<span className="block truncate">{app.label}</span>}
+              hint={app.slug === EMAIL_SLUG && app.scope === "read" ? t("botAccess.scopes.readHint") : undefined} />
             <BotSwitch
               color={bot.color}
               checked={app.scope !== null}

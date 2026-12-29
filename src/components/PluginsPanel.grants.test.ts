@@ -163,7 +163,7 @@ describe("after connecting an app", () => {
   it("takes the bot it was started from while the Apps pop-up is already open, and only for that one connection", async () => {
     fixture.state.bots = [bot("scout", { composio: false }), bot("ada", { composio: false })];
     await open();
-    connectAppFromBot(fixture.dispatch, "ada");
+    await act(async () => { connectAppFromBot(fixture.dispatch, "ada"); });
     await flush();
     fixture.dispatch.mockClear();
     await connectApollo();

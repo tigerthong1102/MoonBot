@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { IMessageLinkForm } from "./IMessageLinkForm";
 import { IMessageSettings } from "./IMessageSettings";
 vi.mock("@/state/api", async load => ({ ...await load<object>(), api: vi.fn() }));
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { vi.mocked(api).mockReset(); vi.unstubAllGlobals(); });
 
 it("shows the exact audience before an explicit start, then exposes a stop without fetching history again", async () => {
   const host = document.createElement("div"), root = createRoot(host);

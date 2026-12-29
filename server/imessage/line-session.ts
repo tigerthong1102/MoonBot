@@ -140,7 +140,7 @@ export function lineSession(client: SessionClient,
       if (generating) { requested = true; return; }
       const queuedItem = (m: PhotonIncoming) => {
         const queued = waiting.get(m.id);
-        return queued && queued.at === m.at && queued.text === m.text;
+        return queued !== undefined && queued.at === m.at && queued.text === m.text;
       };
       // A later answer must never overwrite an unconfirmed receipt or use it as delivered history.
       if (pending) {

@@ -2,12 +2,253 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {sqlite} from "./sqlite.mjs";
-import {allowedMemory,checkSource,memoryKeywords,memoryRate,offerSupports,priceEvidence,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
+import {allowedMemory, hasPlanCondition, recordedPlanText, withoutPurchaseCosts, draftPriceSubjects,draftVoiceCue,checkSource,memoryKeywords,memoryRate,offerSupports,priceEvidence,memoryQueryTerms,memorySeats,requestedCurrencies,thaiSubjects,memoryAllowance,memoryEntitlements,seatsByPlan,withMemory} from "../../shared/account-memory.ts";
 import {localReferenceSend,privateTurnText,withLocalReferences} from "../../server/host/local-memory.ts";
 
 const twin={scope:"twin",name:"FAQ.md",kind:"document",text:"Twin instructions Bluebell"};
 const ken={scope:"ken",name:"SKILL.md",kind:"skill",text:"Ken preferences Orchard"};
 const personal={scope:"personal",name:"me.txt",kind:"text",text:"Use a numbered summary"};
+
+test("Vietnamese requests keep business topics distinct from accented instructions",()=>{
+  const pricing=memoryQueryTerms("Nhắn đội kinh doanh giá bán gói Cloud theo tháng để họ báo khách.");
+  assert.ok(pricing.includes("cloud"));
+  assert.ok(!pricing.includes("nhan") && pricing.includes("ban"));
+  assert.ok(memoryQueryTerms("Nhắn đội Cloud xem giá bao nhiêu?").includes("cloud"));
+  const translation=memoryQueryTerms("Dặn đội bản địa hóa cách dịch Skill, AI Agent và nút Wait nhé.".normalize("NFD"));
+  assert.ok(translation.includes("skill") && translation.includes("wait"));
+  assert.ok(!translation.includes("cach") && !translation.includes("ban"));
+  for (const [query,term] of [["Gói A chưa VAT","chua"],["Hóa đơn chưa thanh toán","chua"],["Hàng đang giao","dang"],["SKU KHI","khi"],["Khoảng cách","cach"]]) {
+    assert.ok(memoryQueryTerms(query).includes(term),query);
+  }
+  assert.ok(memoryQueryTerms("Mua bàn phím").includes("ban"));
+});
+
+test("mixed sources keep the owner's exact-plan conditions without promoting a buyer quote",()=>{
+  const [label]=memoryQueryTerms("Giá bán gói A?");
+  for (const form of ["NFC","NFD"]) {
+    const quote="  Khách nói gói A giá 10 USD.";
+    assert.equal(withoutPurchaseCosts(("Gói A: 29 USD.\nGiá mua gói B: 12 USD.").normalize(form)),"Gói A: 29 USD.".normalize(form));
+    assert.equal(withoutPurchaseCosts("Giá mua Cloud: 12 USD."),"");
+    const purchase="Giá mua:\nGói A: 12 USD.";
+    const sale="Giá bán:\nGói A: 29 USD.";
+    const mixed=(purchase+"\nKhách nói đắt.").normalize(form);
+    assert.equal(recordedPlanText(mixed,label,true,true),undefined);
+    assert.equal(recordedPlanText(mixed,label,true),purchase);
+    const sheet=("Giá mua:\n"+quote+"\nGói A: 12 USD.\n"+sale).normalize(form);
+    assert.equal(recordedPlanText(sheet,label,true,true),sale);
+    assert.equal(recordedPlanText(sheet,label,true),purchase+"\n"+sale);
+    assert.equal(recordedPlanText(("Gói A:\n29 USD.\n"+quote).normalize(form),label,true,true),"Gói A:\n29 USD.");
+    const rates="Gói A:\nGiá mua: 12 USD.\nGiá bán: 29 USD.\nChưa bao gồm VAT.";
+    const grouped=(rates+"\nGói B:\n42 USD.\n"+quote).normalize(form);
+    assert.equal(recordedPlanText(grouped,label,true),rates);
+    assert.equal(recordedPlanText(grouped,label,true,true),rates.replace("Giá mua: 12 USD.\n",""));
+    const claim=text=>recordedPlanText(text.normalize(form),label,true)===undefined;
+    assert.equal(claim("Thông tin gói A.\n"+quote),true);
+    for (const fact of ["Gói A chưa bao gồm VAT.","Gói A: 19 USD đến 31/12."]) {
+      assert.equal(recordedPlanText((fact+"\n"+quote).normalize(form),label,true),fact);
+    }
+    assert.equal(claim(quote),true);
+    assert.equal(claim("Gói A ra mắt năm 2024.\n"+quote),true);
+    assert.equal(claim("Gói A cần phê duyệt trước khi bán.\n"+quote),false);
+    assert.equal(withoutPurchaseCosts("Giá mua:\nGói A: 12 USD."),"");
+    assert.equal(withoutPurchaseCosts("Giá mua:\nGói A: 12 USD.\nGiá bán:\nGói A: 29 USD."),"Giá bán:\nGói A: 29 USD.");
+    assert.equal(claim("Giá bán gói B chưa bao gồm VAT.\n"+quote),true);
+    assert.equal(claim("Giá bán gói A chưa bao gồm VAT.\n"+quote),false);
+    assert.equal(claim(quote+"\nGiá bán gói A: 29 USD."),false);
+  }
+});
+
+test("a buyer example cannot set the price or remove an owner restriction",()=>{
+  const plan="goi a";
+  const price="Giá bán gói A: 19 USD.";
+  for (const form of ["NFC","NFD"]) {
+    const facts=text=>recordedPlanText(text.normalize(form),plan,true,true);
+    const restricted=price+"\nChỉ cho Acme.";
+    const offer=facts(restricted+"\nKhách yêu cầu hóa đơn.");
+    assert.equal(offer,restricted);
+    for (const [name,expected] of [["Beta",false],["Acme",true]]) {
+      assert.equal(offerSupports(offer,undefined,[plan],new Map(),[],"Giá bán gói A cho "+name+"?"),expected);
+    }
+    assert.equal(facts(price+"\nKhách nói:\nGói A: 15 USD.\nGói A: 12 USD."),price);
+    const limits=[
+      price+"\nKhách nói:\nCần hóa đơn.\n\nChủ: Chỉ cho Acme.",
+      price+"\nChỉ cho Acme; giá bán gói B: 29 USD.\nKhách nói đắt.",
+      price+"\nChỉ cho Acme; giá bán gói B: 29 USD.",
+      price+"\nChỉ cho Acme； giá bán gói B: 29 USD.",
+    ];
+    for (const note of limits) {
+      const kept=facts(note);
+      assert.match(kept,/Chỉ cho Acme/u);
+      assert.doesNotMatch(kept,/gói B|Cần hóa đơn/u);
+      assert.equal(offerSupports(kept,undefined,[plan],new Map(),[],"Giá bán gói A cho Beta?"),false);
+      assert.equal(offerSupports(kept,undefined,[plan],new Map(),[],"Giá bán gói A cho Acme?"),true);
+    }
+    assert.equal(facts("Thông tin gói A.\nGói B (giá mua 12 USD):\nGiá bán: 19 USD.\nKhách nói gói A 12 USD."),undefined);
+    assert.equal(facts("Gói A:\nVAT chưa tính.\nGiá bán gói B đã gồm thuế: 19 USD.\nKhách nói gói A 12 USD."),"Gói A:\nVAT chưa tính.");
+    assert.equal(facts("Thông tin gói A.\nGiá bán gói B: 7 USD.\nKhách nói gói A 12 USD."),undefined);
+    assert.equal(recordedPlanText("Thông tin gói A.\nGói B (giá mua 12 USD):\nGiá bán: 19 USD.\nKhách nói gói A 12 USD.".normalize(form),"goi b",true,true),"Gói B:\nGiá bán: 19 USD.");
+    assert.equal(priceEvidence("Giá bán Windows: miễn phí.".normalize(form)),true);
+    const example="Ví dụ:\nKhách nói giá bán gói A đã gồm thuế là 19 USD.";
+    assert.equal(recordedPlanText(example.normalize(form),[],true,true),"Ví dụ:");
+    assert.equal(facts(example),undefined);
+    for (const line of ["Gói A tối đa 5 người dùng.","Gói A: 5 người dùng.","Gói A:\nChưa bao gồm VAT."]) {
+      assert.equal(hasPlanCondition(line.normalize(form),plan),true);
+    }
+    assert.equal(hasPlanCondition("Gói A ra mắt năm 2024.\nGói B chưa bao gồm VAT.".normalize(form),plan),false);
+  }
+});
+
+test("price sections retain their currency, speaker and recipient across plan boundaries",()=>{
+  for (const form of ["NFC","NFD"]) {
+    const facts=(text,plan="goi a",both=false)=>recordedPlanText(text.normalize(form),plan,true,!both);
+    assert.equal(facts("Giá bán gói B: 29 USD.\nGiá mua (USD):\nGói A: 12 USD."),undefined);
+    assert.equal(facts("Khách nói: “Giá bán gói B: 29 USD; giá bán gói A: 12 USD.”"),undefined);
+    const sheet="Giá bán:\nGói A: 29 USD.\nGói B: 39 USD.\nGiá mua:\nGói A: 12 USD.";
+    assert.equal(facts(sheet,"goi a",true),"Giá bán:\nGói A: 29 USD.\nGiá mua:\nGói A: 12 USD.");
+    const offer=facts("Gói B (giá mua 12 USD) chỉ cho Acme:\nGiá bán: 19 USD.","goi b");
+    assert.equal(offer,"Gói B chỉ cho Acme:\nGiá bán: 19 USD.");
+    for (const [name,accepted] of [["Acme",true],["Beta",false]]) {
+      assert.equal(offerSupports(offer,undefined,["goi b"],new Map(),[],"Giá bán gói B cho "+name+"?"),accepted);
+      for (const separator of [",","，","."]) {
+        const sale=facts("Giá bán gói A: 19 USD.\nChỉ cho Acme"+separator+" giá bán gói B: 29 USD.");
+        assert.match(sale,/Chỉ cho Acme/u);
+        assert.doesNotMatch(sale,/29 USD/u);
+        assert.equal(offerSupports(sale,undefined,["goi a"],new Map(),[],"Giá bán gói A cho "+name+"?"),accepted);
+      }
+    }
+  }
+});
+
+test("price lists carry their heading and split speaker changes before filtering plans",()=>{
+  for (const form of ["NFC","NFD"]) {
+    const facts=(text,plan="goi b",both=false)=>recordedPlanText(text.normalize(form),plan,true,!both);
+    const list="Giá mua: gói A 12 USD, gói B 15 USD.";
+    assert.equal(facts(list),undefined);
+    assert.equal(facts(list,"goi b",true),"Giá mua: gói B 15 USD.");
+    for (const kind of ["mua","bán"]) {
+      const separate="Giá "+kind+": gói A 12 USD. Gói B 15 USD.";
+      assert.equal(facts(separate,"goi b",kind==="mua"),"Giá "+kind+": Gói B 15 USD.");
+      assert.equal(facts(separate,"goi a",kind==="mua"),"Giá "+kind+": gói A 12 USD.");
+    }
+    const quoted="Giá bán gói B: 29 USD và khách nói: “Giá bán gói A: 12 USD; giá bán gói B: 9 USD.”";
+    assert.equal(facts(quoted,"goi a"),undefined);
+    assert.equal(facts(quoted),"Giá bán gói B: 29 USD");
+    assert.equal(facts("Giá mua: gói A 12 USD, giá bán gói B 15 USD."),"giá bán gói B 15 USD.");
+    const reply="Giá bán gói B: 29 USD; Khách nói: “Giá bán gói A: 12 USD.”";
+    assert.equal(facts(reply,"goi a"),undefined);
+    assert.equal(facts(reply),"Giá bán gói B: 29 USD");
+    const restricted=facts("Giá mua:\nGói A: 7 USD.\nGói B (giá mua 12 USD) chỉ cho Acme:\nGiá bán: 19 USD.");
+    assert.equal(restricted,"Gói B chỉ cho Acme:\nGiá bán: 19 USD.");
+    const offer=facts("Giá bán gói A: 19 USD.\nChỉ cho Acme và giá bán gói B: 29 USD.","goi a");
+    assert.equal(offer,"Giá bán gói A: 19 USD.\nChỉ cho Acme");
+    for (const [client,allowed] of [["Acme",true],["Beta",false]]) {
+      assert.equal(offerSupports(restricted,undefined,["goi b"],new Map(),[],"Giá bán gói B cho "+client+"?"),allowed);
+      assert.equal(offerSupports(offer,undefined,["goi a"],new Map(),[],"Giá bán gói A cho "+client+"?"),allowed);
+    }
+  }
+});
+
+test("preserve retail terms when filtering internal costs and buyer quotations",()=>{
+  for (const form of ["NFC","NFD"]) {
+    const retail=(text,plan="goi b")=>recordedPlanText(text.normalize(form),plan,true,true)?.normalize("NFC");
+    const price="Giá bán gói B: 35 USD.";
+    for (const list of ["Giá mua gói A: 12 USD, gói B: 15 USD.","Giá mua gói A là 12 USD và gói B là 15 USD."]) {
+      assert.equal(retail(list),undefined);
+      assert.match(recordedPlanText(list,"goi b",true),/giá mua gói B/iu);
+    }
+    for (const [open,close] of [['"','"'],['“','”']]) {
+      const claim="Khách nói: "+open+"Tôi được báo\nGiá bán gói B: 8 USD."+close;
+      assert.equal(retail(claim),undefined);
+      assert.equal(retail(claim+"\n"+price),price);
+    }
+    assert.equal(retail("Khách nói như sau:\nGiá bán gói B: 8 USD."),undefined);
+    for (const plan of ["goi a","goi b"]) {
+      const common="Gói A và gói B đều có giá bán 29 USD. Chỉ cho Acme.";
+      assert.equal(retail(common,plan),common);
+      const terms=retail("Giá bán gói A: 35 USD.\nGiá bán gói B: 45 USD.\nGói A và gói B chỉ cho Acme. Cả hai tối đa 5 người dùng. Cả hai chưa gồm VAT.",plan);
+      const question="Giá bán gói "+plan.at(-1).toUpperCase();
+      assert.match(terms,/VAT/u);
+      const sharedPrice="Giá bán gói A và gói B: 35 USD. Chỉ cho Acme. Tối đa 5 người dùng. Chưa gồm VAT.";
+      for (const source of [terms,sharedPrice]) {
+        const body=source.normalize(form);
+        for (const [client,ok] of [["Beta",false],["Acme",true]]) {
+          assert.equal(offerSupports(body,undefined,[plan],new Map(),[],(question+" cho "+client+"?").normalize(form)),ok);
+        }
+        for (const n of ["5","6"]) {
+          assert.equal(offerSupports(body,undefined,[plan],new Map([[plan,new Set([n])]]),[],(question+" cho "+n+" người dùng?").normalize(form)),n==="5");
+        }
+      }
+    }
+    assert.equal(retail("Giá mua Cloud: 12 USD. Giá bán Cloud: 29 USD.",[]),"Giá bán Cloud: 29 USD.");
+    assert.equal(retail("Giá mua: 15 USD; "+price),price);
+    assert.equal(retail(price+" Giá mua gói B: 15 USD."),price);
+    for (const text of ["Chỉ cho Acme và gói A giá bán 12 USD.","Chỉ cho Acme, chưa gồm VAT; giá mua 10 USD."]) {
+      const offer=retail(price+"\n"+text);
+      assert.match(offer,/Chỉ cho Acme/u);
+      if (text.includes("VAT")) assert.match(offer,/VAT/u);
+      for (const [client,allowed] of [["Beta",false],["Acme",true]]) {
+        assert.equal(offerSupports(offer,undefined,["goi b"],new Map(),[],"Giá bán gói B cho "+client+"?"),allowed);
+      }
+    }
+  }
+});
+
+test("a Skill can supply the owner's style without repeating the customer's price",()=>{
+  for (const form of ["NFC","NFD"]) for (const saleOnly of [true,false]) {
+    const cue=text=>draftVoiceCue({...ken,scope:"twin",text:text.normalize(form)},saleOnly)?.normalize("NFC");
+    const style="Trả lời ngắn gọn.";
+    for (const quote of ["Khách nói: “19 USD.”","Khách nói: “Miễn phí.”"]) {
+      assert.equal(cue(style+"\n"+quote),style);
+      assert.equal(cue(quote),undefined);
+      assert.equal(cue("Ví dụ:\n"+quote),undefined);
+      assert.equal(cue(style+"\nVí dụ:\n"+quote),style);
+      assert.equal(cue("Giá bán Windows: miễn phí.\n"+quote),undefined);
+      assert.equal(cue("Examples:\nCustomer says: “19 USD.”"),undefined);
+    }
+    assert.equal(cue(style),style);
+    assert.equal(cue("Viết 2 câu."),"Viết 2 câu.");
+    assert.equal(cue("Giá bán gói B: 19 USD."),undefined);
+    assert.equal(cue("Gói A miễn phí."),undefined);
+  }
+});
+
+test("a purchase question for one plan does not bring another plan into the draft",()=>{
+  for (const form of ["NFC","NFD"]) {
+    const list="Giá mua: gói A 12 USD, gói B 15 USD.".normalize(form);
+    for (const [plan,expected] of [["A","Giá mua: gói A 12 USD"],["B","Giá mua: gói B 15 USD."]]) {
+      const query=("Giá mua gói "+plan+"?").normalize(form);
+      const terms=memoryQueryTerms(query);
+      const {purchasePlan,saleRequest}=draftPriceSubjects(query,terms);
+      assert.equal(saleRequest,false);
+      assert.equal(purchasePlan,true);
+      const labels=terms.filter(term=>term.includes(" "));
+      assert.equal(recordedPlanText(list,labels,purchasePlan),expected);
+      if (plan==="B") assert.equal(recordedPlanText("Gói A: 29 USD.\nGiá mua gói B: 12 USD.",labels,purchasePlan),"Giá mua gói B: 12 USD.");
+    }
+  }
+});
+
+test("price exceptions must match a whole product rather than a connector, date or suffix",()=>{
+  const subjects=q=>[...draftPriceSubjects(q,memoryQueryTerms(q)).subjects].sort();
+  for (const form of ["NFC","NFD"]) {
+    assert.deepEqual(subjects("Nhắn đội giá bán bản Pro nhé.".normalize(form)),["pro"]);
+    assert.deepEqual(subjects("Nhắn đội giá bán bàn và ghế nhé.".normalize(form)),["ban","ghe"]);
+    assert.deepEqual(subjects("Nhắn đội giá Mac và Windows cho khách nhé.".normalize(form)),["mac","windows"]);
+    assert.deepEqual(subjects("Nhắn đội giá bán Mac và Windows cho khách A nhé.".normalize(form)),["mac","windows"]);
+    assert.deepEqual(subjects("Nhắn đội giá bán Mac cho khách A, cho khách B giá bán Windows nhé.".normalize(form)),["mac","windows"]);
+    assert.deepEqual(subjects("Nhắn cho khách A biết Mac bán giá bao nhiêu và Windows bán giá bao nhiêu nhé.".normalize(form)),["mac","windows"]);
+    assert.deepEqual(subjects("Nhắn đội giá bán Mac cho khách A và cho khách B biết Windows giá bao nhiêu nhé.".normalize(form)),["mac","windows"]);
+    assert.deepEqual(subjects("Giá bán áo mưa?".normalize(form)),[]);
+    const mixed="Giá mua và giá bán Cloud?".normalize(form);
+    assert.deepEqual(draftPriceSubjects(mixed,memoryQueryTerms(mixed)).terms,["cloud"]);
+    assert.deepEqual(subjects("Nhắn đội giá Office, 1Password nhé.".normalize(form)),["1password","office"]);
+    assert.deepEqual(subjects("Nhắn đội giá “Mac” và “Windows” nhé.".normalize(form)),["mac","windows"]);
+    assert.deepEqual(subjects("Nhắn đội giá MacBook Pro M4 trước 31/12 nhé.".normalize(form)),[]);
+    for (const separator of [", ","/"," + ","; "," & "," và "," hay "," hoặc "]) {
+      assert.deepEqual(subjects(("Nhắn đội giá Mac Pro"+separator+"Windows nhé.").normalize(form)),["windows"]);
+    }
+  }
+});
 
 test("recognizes seat counts without converting ranges or unit prices to fixed team sizes",()=>{
   assert.deepEqual([...memorySeats("Plan A for 5 users or 10 seats")],["5","10"]);

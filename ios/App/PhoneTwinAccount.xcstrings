@@ -6,115 +6,115 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Older lessons on this phone were not assigned to an account and have not been imported."
+            "value": "Older lessons on this device were not assigned to an account and have not been imported."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các bài học cũ trên điện thoại này chưa gắn với tài khoản nào và chưa được nhập vào đây."
+            "value": "Các bài học cũ trên thiết bị này chưa gắn với tài khoản nào và chưa được nhập vào đây."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "As lições anteriores neste telefone não estavam vinculadas a uma conta e não foram importadas."
+            "value": "As lições anteriores neste dispositivo não estavam vinculadas a uma conta e não foram importadas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ältere Lektionen auf diesem Telefon waren keinem Konto zugeordnet und wurden nicht importiert."
+            "value": "Ältere Lektionen auf diesem Gerät waren keinem Konto zugeordnet und wurden nicht importiert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las lecciones anteriores de este teléfono no estaban vinculadas a una cuenta y no se han importado."
+            "value": "Las lecciones anteriores de este dispositivo no estaban vinculadas a una cuenta y no se han importado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les anciennes leçons de ce téléphone n’étaient associées à aucun compte et n’ont pas été importées."
+            "value": "Les anciennes leçons de cet appareil n’étaient associées à aucun compte et n’ont pas été importées."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इस फ़ोन के पुराने पाठ किसी खाते से जुड़े नहीं थे और उन्हें आयात नहीं किया गया है।"
+            "value": "इस डिवाइस के पुराने पाठ किसी खाते से जुड़े नहीं थे और उन्हें आयात नहीं किया गया है।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このスマートフォンの以前のレッスンはアカウントに紐づけられておらず、インポートされていません。"
+            "value": "この端末の以前のレッスンはアカウントに紐づけられておらず、インポートされていません。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这部手机上以前的课程未关联任何账号，因此未被导入。"
+            "value": "此设备上以前的课程未关联任何账号，因此未被导入。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這部手機上以前的課程未連結任何帳號，因此未被匯入。"
+            "value": "此裝置上以前的課程未連結任何帳號，因此未被匯入。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Попередні уроки на цьому телефоні не було прив’язано до облікового запису, тому їх не імпортовано."
+            "value": "Попередні уроки на цьому пристрої не було прив’язано до облікового запису, тому їх не імпортовано."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu telefondaki eski dersler bir hesaba bağlı değildi ve içe aktarılmadı."
+            "value": "Bu cihazdaki eski dersler bir hesaba bağlı değildi ve içe aktarılmadı."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starsze lekcje na tym telefonie nie były przypisane do konta i nie zostały zaimportowane."
+            "value": "Starsze lekcje na tym urządzeniu nie były przypisane do konta i nie zostały zaimportowane."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Прежние уроки на этом телефоне не были привязаны к аккаунту и не были импортированы."
+            "value": "Прежние уроки на этом устройстве не были привязаны к аккаунту и не были импортированы."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le lezioni precedenti su questo telefono non erano associate a un account e non sono state importate."
+            "value": "Le lezioni precedenti su questo dispositivo non erano associate a un account e non sono state importate."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 휴대전화의 이전 학습 내용은 계정에 연결되지 않아 가져오지 않았습니다."
+            "value": "이 기기의 이전 학습 내용은 계정에 연결되지 않아 가져오지 않았습니다."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pelajaran lama di ponsel ini tidak terhubung ke akun dan belum diimpor."
+            "value": "Pelajaran lama di perangkat ini tidak terhubung ke akun dan belum diimpor."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "บทเรียนเดิมในโทรศัพท์เครื่องนี้ไม่ได้ผูกกับบัญชีใด จึงยังไม่ได้นำเข้า"
+            "value": "บทเรียนเดิมในอุปกรณ์นี้ไม่ได้ผูกกับบัญชีใด จึงยังไม่ได้นำเข้า"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "درس‌های قدیمی این تلفن به هیچ حسابی مرتبط نبودند و وارد نشده‌اند."
+            "value": "درس‌های قدیمی این دستگاه به هیچ حسابی مرتبط نبودند و وارد نشده‌اند."
           }
         }
       }

@@ -6,7 +6,7 @@ import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { LocalMemory, type MemoryNote } from "./LocalMemory";
 import { BrowserTwin } from "./BrowserTwin";
 import { api, ApiError } from "@/state/api";
-import { deleteWithTwinSources, forPrivateTurn, listMemory, MemoryUnavailable } from "@/lib/local-memory";
+import { deleteWithTwinSources, forPrivateTurn, listMemory, memoryOwner, memoryTitles, MemoryUnavailable } from "@/lib/local-memory";
 import { watchReferencePermission } from "@/lib/browser-reference-permission";
 
 const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
@@ -17,7 +17,8 @@ vi.mock("@/lib/local-memory", () => ({
   deleteWithTwinSources: vi.fn(),
   forPrivateTurn: vi.fn(async()=>undefined),
   referencesStillSaved: vi.fn(async()=>true),
-  memoryOwner: async () => "test-owner",
+  memoryOwner: vi.fn(async () => "test-owner"),
+  memoryTitles: vi.fn(async()=>new Map()),
   listMemory: vi.fn(async () => ({ items: [{ id: "item", kind: "skill", bytes: 2, name: "sample.md" }], used: 2, limit: 2e9, epoch:"initial" })),
   addMemory: add, removeMemory: remove,
 }));
@@ -42,22 +43,245 @@ const button = (host:HTMLElement,label:string) => [...host.querySelectorAll("but
 const webProfile = {version:"v1", temporary:false, selection:{instanceId:"demo",model:"fixture"},
   twin:{id:"t1",name:"Twin",style:"",paused:false,lessons:[{id:"l1",question:"Giá Pro?",answer:"299"}]}};
 
-it("uses the owner's sources even before the list has finished opening",async()=>{
+it("offers retry after the initial desktop owner service rejects",async()=>{
+  vi.mocked(memoryOwner).mockRejectedValueOnce(Error("503"));
+  await withMemory(async host=>{
+    expect(host.textContent).toContain(t("localMemory.unavailable"));
+    await act(async()=>button(host,t("common.tryAgain")).click());
+    expect(host.querySelector("details progress")).not.toBeNull();
+    expect(host.textContent).not.toContain(t("localMemory.unavailable"));
+  });
+});
+
+it("does not restart the owner session when the attachment drawer opens",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  try {
+    await act(async()=>root.render(createElement(LocalMemory,{})));
+    const count=vi.mocked(listMemory).mock.calls.length;
+    expect(count).toBeGreaterThan(0);
+    await act(async()=>{host.querySelector("summary")!.click();});
+    expect(host.querySelector("details")!.open).toBe(true);
+    expect(listMemory).toHaveBeenCalledTimes(count);
+  } finally { await act(async()=>root.unmount()); host.remove(); }
+});
+
+it("does not read first lines when the owner changed with the drawer closed",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  try {
+    await act(async()=>root.render(createElement(LocalMemory,{})));
+    vi.mocked(memoryTitles).mockClear();
+    vi.mocked(memoryOwner).mockResolvedValueOnce("new-owner");
+    await act(async()=>{host.querySelector("summary")!.click();});
+    expect(host.querySelector("details")).toBeNull();
+    expect(host.textContent).toContain(t("localMemory.unavailable"));
+    expect(memoryTitles).not.toHaveBeenCalled();
+  } finally { await act(async()=>root.unmount()); host.remove(); }
+});
+
+it("invalidates a file selected before erasure completed in another tab",async()=>{
+  await withMemory(async host=>{
+    const input=host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async()=>button(host,t("knowledge.files")).click());
+    vi.mocked(listMemory).mockResolvedValueOnce({items:[],used:0,limit:2e9,epoch:"new",deleting:undefined});
+    await act(async()=>{window.dispatchEvent(new Event("focus"));});
+    Object.defineProperty(input,"files",{value:[new File(["old"],"old.md")]});
+    await act(async()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(add).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(t("settings.aiTwin.conflict"));
+  });
+});
+
+it("clears the previous account's unsaved text on a focus owner change",async()=>{
+  await withMemory(async host=>{
+    const input=host.querySelector("textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Private draft");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    vi.mocked(memoryOwner).mockResolvedValueOnce("new-owner").mockResolvedValueOnce("new-owner");
+    await act(async()=>{window.dispatchEvent(new Event("focus"));});
+    expect(host.querySelector("textarea")?.value).not.toBe("Private draft");
+    expect(host.textContent).not.toContain("Private draft");
+  });
+});
+
+it.each(["same","erased","changed"])("hides the note until a failed session check recovers (%s)",async outcome=>{
+  await withMemory(async host=>{
+    const input=host.querySelector("textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Unsaved note");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    vi.mocked(memoryOwner).mockResolvedValueOnce(undefined);
+    await act(async()=>{window.dispatchEvent(new Event("focus"));});
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.textContent).not.toContain("sample.md");
+    expect(host.textContent).toContain(t("localMemory.unavailable"));
+    if (outcome==="erased") vi.mocked(listMemory).mockResolvedValueOnce({items:[],used:0,limit:2e9,epoch:"next",deleting:undefined});
+    if (outcome==="changed") vi.mocked(memoryOwner).mockResolvedValueOnce("other");
+    await act(async()=>{
+      if (outcome==="same") button(host,t("common.tryAgain")).click();
+      else window.dispatchEvent(new Event("focus"));
+    });
+    expect(host.querySelector("textarea")?.value).toBe(outcome==="same" ? "Unsaved note" : "");
+    expect(add).not.toHaveBeenCalled();
+  });
+});
+
+it("suspends a private note when Save cannot verify its owner, then recovers without auto-saving",async()=>{
+  await withMemory(async host=>{
+    const input=host.querySelector("textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Private note");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    vi.mocked(memoryOwner).mockResolvedValueOnce(undefined);
+    await act(async()=>button(host,t("common.save")).click());
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.textContent).not.toContain("Private note");
+    await act(async()=>button(host,t("common.tryAgain")).click());
+    expect(host.querySelector("textarea")?.value).toBe("Private note");
+    expect(add).not.toHaveBeenCalled();
+  });
+});
+
+it("never flashes a timestamp while a note title is being resolved",async()=>{
+  const name="Note 12-29-2026, 11:00:38 AM";
+  const note={id:"n",name,scope:"twin" as const,kind:"text" as const,bytes:14,created:1};
+  vi.mocked(listMemory).mockResolvedValueOnce({items:[{...note,hash:"h"}],used:14,limit:2e9,epoch:"initial",deleting:undefined});
+  let finish!:(titles:Map<string,string>)=>void;
+  vi.mocked(memoryTitles).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  await withMemory(async host=>{
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(host.textContent).not.toContain(name);
+    await act(async()=>finish(new Map([["n","First line"]])));
+    expect(host.textContent).toContain("First line");
+    expect(host.textContent).not.toContain(name);
+  });
+});
+
+it("does not redisplay a deleted note title when refreshing the list fails",async()=>{
+  vi.mocked(memoryTitles).mockResolvedValueOnce(new Map([["item","Private title"]]));
+  await withMemory(async host=>{
+    expect(host.textContent).toContain("Private title");
+    await act(async()=>button(host,t("common.delete")).click());
+    vi.mocked(listMemory).mockRejectedValueOnce(Error("offline"));
+    await act(async()=>button(host,t("approval.action.confirm")).click());
+    expect(remove).toHaveBeenCalled();
+    expect(host.textContent).not.toContain("Private title");
+    expect(host.textContent).toContain(t("localMemory.unavailable"));
+  });
+});
+
+it("keeps an unsaved note readable and cancelable when storage is unavailable",async()=>{
+  await withMemory(async host=>{
+    const input=host.querySelector("textarea")!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Unsaved");
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    vi.mocked(listMemory).mockRejectedValueOnce(Error("storage"));
+    await act(async()=>{window.dispatchEvent(new Event("focus"));});
+    expect(host.querySelector("textarea")?.value).toBe("Unsaved");
+    await act(async()=>button(host,t("common.cancel")).click());
+    await act(async()=>{window.dispatchEvent(new Event("focus"));});
+    expect(host.querySelector("textarea")?.value).toBe("");
+    expect(host.textContent).not.toContain(t("localMemory.unavailable"));
+  });
+});
+
+it("does not read note bodies during unfinished deletion recovery",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  vi.mocked(memoryTitles).mockClear();
+  vi.mocked(listMemory).mockResolvedValueOnce({items:[],used:0,limit:2e9,epoch:"test",deleting:"test"});
+  try {
+    await act(async()=>root.render(createElement(LocalMemory,{})));
+    expect(host.querySelector("details")!.open).toBe(true);
+    expect(memoryTitles).not.toHaveBeenCalled();
+  } finally { await act(async()=>root.unmount()); host.remove(); }
+});
+
+it("drops titles and resumes pending deletion on return to the tab",async()=>{
+  const host=document.body.appendChild(document.createElement("div"));
+  const root=createRoot(host);
+  try {
+    await act(async()=>root.render(createElement(LocalMemory,{expanded:true})));
+    expect(memoryTitles).toHaveBeenCalled();
+    vi.mocked(memoryTitles).mockClear();
+    vi.mocked(listMemory).mockResolvedValueOnce({items:[],used:0,limit:2e9,epoch:"test",deleting:"test"});
+    await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+    expect(host.textContent).toContain(t("localMemory.finish"));
+    expect(host.textContent).not.toContain("sample.md");
+    expect(memoryTitles).not.toHaveBeenCalled();
+  } finally { await act(async()=>root.unmount()); host.remove(); }
+});
+
+it("keeps existing sources when focus returns before a rejected file import",async()=>{
+  await withMemory(async host=>{
+    const input=host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(host.textContent).toContain("sample.md");
+    vi.mocked(listMemory).mockImplementationOnce(()=>new Promise(()=>{}));
+    await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+    expect(input.isConnected).toBe(true);
+    add.mockRejectedValueOnce(Error("duplicate"));
+    Object.defineProperty(input,"files",{value:[new File(["copy"],"duplicate.md")]});
+    await act(async()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.querySelector("[role=alert]")).not.toBeNull();
+    expect(host.textContent).toContain("sample.md");
+  });
+});
+
+it.each(["rotated","blocked"])("invalidates rejected imports on %s storage after focus",async state=>{
+  await withMemory(async host=>{
+    const input=host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    add.mockRejectedValueOnce(Error("duplicate"));
+    Object.defineProperty(input,"files",{value:[new File(["copy"],"old-batch.md")]});
+    await act(async()=>{input.dispatchEvent(new Event("change",{bubbles:true}));});
+    expect(host.textContent).toContain("old-batch.md");
+    if (state==="blocked") vi.mocked(listMemory).mockRejectedValueOnce(Error("storage"));
+    else vi.mocked(listMemory).mockResolvedValueOnce({items:[],used:0,limit:2e9,epoch:"next",deleting:undefined});
+    await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+    expect(host.textContent).not.toContain("old-batch.md");
+    if (state==="blocked") {
+      await act(async()=>button(host,t("common.tryAgain")).click());
+      expect(host.textContent).toContain("sample.md");
+    }
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each(["pending","empty"])("discloses fresh sources even when the last list was %s",async state=>{
   const host=document.body.appendChild(document.createElement("div"));
   const root=createRoot(host);
   const localMemory=[{scope:"twin",name:"hours.md",kind:"document",text:"We close at six."}] as const;
-  vi.mocked(listMemory).mockImplementationOnce(()=>new Promise(()=>{}));
+  if (state==="pending") vi.mocked(listMemory).mockImplementationOnce(()=>new Promise(()=>{}));
+  else vi.mocked(listMemory).mockResolvedValueOnce({items:[],used:0,limit:2e9,epoch:"initial",deleting:undefined});
   vi.mocked(forPrivateTurn).mockResolvedValueOnce([...localMemory]);
   vi.mocked(api).mockResolvedValueOnce(webProfile)
     .mockResolvedValueOnce({version:"v1",paused:false,allowReferences:true})
     .mockResolvedValueOnce({draft:"Six."});
   try {
     await act(async()=>root.render(createElement(BrowserTwin)));
-    const input=host.querySelector("textarea")!;
+    const disclosure=[...host.querySelectorAll("p")].find(p=>p.textContent?.includes(t("localMemory.draft",{provider:"demo"})));
+    expect(disclosure).toBeDefined();
+    const toggle=host.querySelector<HTMLButtonElement>('[data-settings-disclosure="twin-provider"] button')!;
+    expect(toggle.textContent).toContain("demo · fixture");
+    expect(toggle.closest("details:not([open])")).toBeNull();
+    const panel=document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(panel.contains(disclosure!)).toBe(true);
+    expect(panel.hidden).toBe(true);
+    await act(async()=>toggle.click());
+    expect(panel.hidden).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const input=host.querySelector<HTMLTextAreaElement>("textarea[name=sample]")!;
     await act(async()=>{
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Closing time?");
       input.dispatchEvent(new Event("input",{bubbles:true}));
     });
+    expect([...host.querySelectorAll("p")].some(p=>p.textContent===t("localMemory.twinSharing") && !p.closest("details"))).toBe(true);
     await act(async()=>button(host,t("settings.aiTwin.generateDraft")).click());
     expect(JSON.parse(String(vi.mocked(api).mock.calls[2][1]?.body)).localMemory).toEqual(localMemory);
   } finally { await act(async()=>root.unmount());host.remove(); }
@@ -102,7 +326,7 @@ it("never adopts a refreshed revision under an editor opened during a note save"
   try {
     await act(async()=>root.render(createElement(BrowserTwin)));
     const note=host.querySelector<HTMLTextAreaElement>("textarea[aria-label]")!;
-    const sample=host.querySelector("textarea")!;
+    const sample=host.querySelector<HTMLTextAreaElement>("textarea[name=sample]")!;
     await act(async()=>{
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(sample,"Can I get the price?");
       sample.dispatchEvent(new Event("input",{bubbles:true}));
@@ -134,7 +358,7 @@ it("never adopts a refreshed revision under an editor opened during a note save"
     vi.mocked(api).mockResolvedValueOnce({...fresh,version:"v3"});
     await act(async()=>button(host,t("settings.aiTwin.saveLesson")).click());
     expect(JSON.parse(String(vi.mocked(api).mock.calls[5][1]?.body))).toMatchObject({version:"v2",answer:"299 plus VAT",question:"Price now?"});
-    expect(host.querySelector("textarea")?.value).toBe("Can I get the price?");
+    expect(host.querySelector<HTMLTextAreaElement>("textarea[name=sample]")?.value).toBe("Can I get the price?");
   } finally { await act(async()=>root.unmount());host.remove(); }
 });
 
@@ -146,7 +370,7 @@ it("offers a private draft for editing without saving or calling the provider ag
     .mockResolvedValueOnce({draft:"Monday at nine."});
   try {
     await act(async()=>root.render(createElement(BrowserTwin)));
-    const input=host.querySelector("textarea")!;
+    const input=host.querySelector<HTMLTextAreaElement>("textarea[name=sample]")!;
     await act(async()=>{
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"When do\nwe open?");
       input.dispatchEvent(new Event("input",{bubbles:true}));
@@ -220,7 +444,7 @@ it("checks the current version before lookup and drops withdrawn answers from ot
     .mockResolvedValueOnce({...webProfile,version:"v2",twin:{...webProfile.twin,paused:true,lessons:[]}});
   try {
     await act(async()=>root.render(createElement(BrowserTwin)));
-    const input=host.querySelector("textarea")!;
+    const input=host.querySelector<HTMLTextAreaElement>("textarea[name=sample]")!;
     await act(async()=>{
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"GIÁ   PRO");
       input.dispatchEvent(new Event("input",{bubbles:true}));
@@ -245,7 +469,7 @@ it("shows a local excerpt on a miss without sending the question to a provider",
   vi.mocked(forPrivateTurn).mockResolvedValueOnce([{scope:"twin",name:"plan.txt",kind:"document",text:"Plan 2 ships Friday"}]);
   try {
     await act(async()=>root.render(createElement(BrowserTwin)));
-    const input=host.querySelector("textarea")!;
+    const input=host.querySelector<HTMLTextAreaElement>("textarea[name=sample]")!;
     await act(async()=>{
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(input,"Plan 2?");
       input.dispatchEvent(new Event("input",{bubbles:true}));

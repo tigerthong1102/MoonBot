@@ -591,6 +591,774 @@ class PhoneTwinChatTest {
         }
     }
 
+    private fun DeviceMemory.addDocument(name: String, body: String) =
+        add("twin", com.openmausbot.companion.core.DeviceSource("twin", name, "document", body))
+
+    private fun DeviceMemory.draftNames(question: String) =
+        recall("twin", question, drafting = true).map { it.name }
+
+    private fun DeviceMemory.draftPassages(question: String) =
+        recall("twin", question, drafting = true).map { it.text }.toSet()
+
+    @Test fun vietnameseDraftMatchesTheRequestedProductWithoutTheRecipientPrefix() {
+        PhoneTwinChat(File(temp.root, "products.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Mac", "Mac Pro: 50 USD.")
+            memory.addDocument("iPad", "iPad Pro: 30 USD.")
+            for (request in listOf("Nhắn đội giá Mac Pro nhé.", "Nhắn đội giá Mac Pro, nhé.")) {
+                assertEquals(listOf("Mac"), memory.draftNames(request), request)
+            }
+            memory.addDocument("Cloud", "Cloud giá 20.")
+            assertEquals(listOf("Cloud"), memory.draftNames("Nhắn đội Cloud xem giá bao nhiêu?"))
+        }
+    }
+
+    @Test fun vietnameseDraftKeepsSingleProductPriceExceptionsInAList() {
+        PhoneTwinChat(File(temp.root, "comparison.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Base", "Mac, Windows: 50 USD.")
+            memory.addDocument("Offer", "Windows: 30 USD đến 31/12.")
+            for (join in listOf(", ", "/", " & ", " + ", "; ", " và ", " hay ", " hoặc ")) {
+                val request = "Nhắn đội giá Mac${join}Windows nhé."
+                assertEquals(setOf("Base", "Offer"), memory.draftNames(request).toSet(), request)
+            }
+            assertEquals(setOf("Base", "Offer"), memory.draftNames("Nhắn đội giá “Mac” và “Windows” nhé.").toSet())
+            memory.addDocument("Pro", "Mac Pro, Windows: 50 USD.")
+            for (request in listOf("Nhắn đội giá Mac Pro, Windows nhé.", "Dặn nhóm giá Mac Pro/Windows nhé.")) {
+                assertTrue(memory.draftNames(request).containsAll(listOf("Pro", "Offer")), request)
+            }
+        }
+    }
+
+    @Test fun vietnameseDraftKeepsLocalizationSeparateFromProductInformation() {
+        PhoneTwinChat(File(temp.root, "localization.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Device", "Bản miễn phí của AI Twin lưu trên máy. Chuyển thiết bị bằng cách xuất tệp. Tạm ẩn gói Cloud.")
+            memory.addDocument("Terms", "Ưu tiên bản địa hóa. Giữ nguyên các từ Skill, AI và AI Agent. Dịch các nhãn còn lại.")
+            val question = "Dặn đội bản địa hóa cách dịch Skill, AI Agent và nút Wait nhé."
+            for (form in listOf(java.text.Normalizer.Form.NFC, java.text.Normalizer.Form.NFD)) {
+                assertEquals(listOf("Terms"), memory.draftNames(java.text.Normalizer.normalize(question, form)))
+            }
+        }
+    }
+
+    @Test fun vietnameseDraftDistinguishesSalePricesFromEditionsAndFurniture() {
+        PhoneTwinChat(File(temp.root, "sales.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Sale", java.text.Normalizer.normalize("Giá bán gói A là 300.", java.text.Normalizer.Form.NFD))
+            memory.addDocument("Cost", "Giá mua gói A là 100.")
+            memory.addDocument("Edition", "Bản ghi gói A mới.")
+            assertEquals(listOf("Sale"), memory.draftNames("Giá bán gói A?"))
+            memory.addDocument("Table", "Bàn 30 USD.")
+            memory.addDocument("Chair", "Giá bán ghế 20 USD.")
+            assertEquals(listOf("Table"), memory.draftNames("Giá bán bàn?"))
+        }
+    }
+
+    @Test fun vietnameseDraftKeepsProductPricesEvenWhenTheSellingGuideMatches() {
+        PhoneTwinChat(File(temp.root, "prices.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Guide", "Giá bán Cloud xem tại website.")
+            memory.addDocument("Price", "Cloud: 29 USD.")
+            assertEquals(setOf("Guide", "Price"), memory.draftNames("Nhắn đội giá bán Cloud nhé.").toSet())
+        }
+    }
+
+    @Test fun vietnamesePriceExcludesOtherProductsMatchingOnlyTheSalesVerb() {
+        PhoneTwinChat(File(temp.root, "sale-filter.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cloud", "Giá bán Cloud: 29 USD.")
+            memory.addDocument("Windows", "Giá bán Windows: 99 USD.")
+            assertEquals(listOf("Cloud"), memory.draftNames("Giá bán Cloud?"))
+            memory.addDocument("Discount", "Cloud: 19 USD đến 31/12.")
+            assertEquals(setOf("Cloud", "Discount"), memory.draftNames("Nhắn đội giá bán Cloud nhé.").toSet())
+        }
+    }
+
+    @Test fun vietnamesePriceListKeepsOnlyStandaloneProductExceptions() {
+        PhoneTwinChat(File(temp.root, "price-list.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Base", "Mac Pro, Windows: 50 USD.")
+            memory.addDocument("Offer", "Windows: 30 USD đến 31/12.")
+            memory.addDocument("Tablet", "iPad Pro: 30 USD.")
+            memory.addDocument("FAQ", "Câu hỏi hay gặp.")
+            memory.addDocument("Alternative", "Mua hoặc thuê.")
+            for (join in listOf(" hay ", " hoặc ", " và ", ", ", "/", " & ", " + ", "; ")) {
+                val question = "Nhắn đội giá Mac Pro${join}Windows nhé."
+                assertEquals(setOf("Base", "Offer"), memory.draftNames(question).toSet(), question)
+            }
+        }
+    }
+
+    @Test fun vietnamesePriceDoesNotTreatADateAsAProductList() {
+        PhoneTwinChat(File(temp.root, "dated-price.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Mac", "MacBook Pro M4: 50 USD.")
+            memory.addDocument("Payroll", "Bảng lương tháng 12.")
+            memory.addDocument("Tablet", "iPad Pro: 30 USD.")
+            assertEquals(listOf("Mac"), memory.draftNames("Nhắn đội giá MacBook Pro M4 trước 31/12 nhé."))
+        }
+    }
+
+    @Test fun vietnamesePriceKeepsTheAmountWhenAnEditionAlsoFoldsToTheSaleVerb() {
+        PhoneTwinChat(File(temp.root, "edition-price.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Guide", "Giá bán Pro xem tại website.")
+            memory.addDocument("Price", "Pro: 29 USD.")
+            assertEquals(setOf("Guide", "Price"), memory.draftNames("Nhắn đội giá bán bản Pro nhé.").toSet())
+        }
+    }
+
+    @Test fun vietnamesePricePrefersTheExactPlanAmountOverAGuide() {
+        PhoneTwinChat(File(temp.root, "plan-price.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Bản cập nhật: Gói A 29 USD.")
+            memory.addDocument("Guide", "Giá bán gói A xem tại website.")
+            memory.addDocument("Cost", "Giá mua gói A 12 USD.")
+            memory.addDocument("Other", "Giá bán gói B 49 USD.")
+            val names = memory.draftNames("Giá bán gói A?")
+            assertEquals("Price", names.first())
+            assertTrue(names.all { it == "Price" || it == "Guide" })
+        }
+    }
+
+    @Test fun vietnameseSellingPricesDoNotLetCustomerClaimsDisplaceARecordedAmount() {
+        PhoneTwinChat(File(temp.root, "sale-claims.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Official", "Giá bán gói A là 300.")
+            for (price in 10..14) memory.addDocument("Claim $price", "Khách nói gói A $price USD.")
+            assertEquals(listOf("Official"), memory.draftNames("Giá bán gói A?"))
+            memory.addDocument("Other", "Giá bán gói B: 99 USD.")
+            assertEquals(setOf("Official", "Other"), memory.draftNames("Giá bán gói A và gói B?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesKeepTheApplicableTaxRestriction() {
+        PhoneTwinChat(File(temp.root, "sale-vat.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Terms", "Giá bán gói A chưa bao gồm VAT.")
+            assertEquals(setOf("Price", "Terms"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesKeepOfficialLinesForTheRequestedPlanAlongsideCustomerQuotes() {
+        PhoneTwinChat(File(temp.root, "sale-mixed.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Terms", "Giá bán gói A chưa bao gồm VAT.\nKhách nói đã bao gồm.")
+            memory.addDocument("Other", "Giá bán gói B đã gồm VAT.\nKhách nói gói A 11 USD.")
+            memory.addDocument("Quote", "Thông tin gói A.\nKhách nói giá bán gói A 12 USD.")
+            memory.addDocument("Indented", "  Khách nói gói A 10 USD.")
+            memory.addDocument("Decomposed", java.text.Normalizer.normalize("  Khách nói gói A 13 USD.", java.text.Normalizer.Form.NFD))
+            assertEquals(setOf("Price", "Terms"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesKeepTheAmountWhenTheCustomerAsksForAnInvoice() {
+        PhoneTwinChat(File(temp.root, "sale-invoice.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.\nKhách yêu cầu hóa đơn.")
+            memory.addDocument("Terms", "Giá bán gói A chưa bao gồm VAT.")
+            assertEquals(setOf("Price", "Terms"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesKeepTheTermsWhenBothSourcesOmitTheSaleVerb() {
+        PhoneTwinChat(File(temp.root, "sale-no-verb.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Gói A: 29 USD.")
+            memory.addDocument("Terms", "Gói A chưa bao gồm VAT.")
+            assertEquals(setOf("Price", "Terms"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesKeepAPastedDiscountAlongsideTheImportedPrice() {
+        PhoneTwinChat(File(temp.root, "sale-note.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Gói A: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Discount", "text", "Gói A: 19 USD đến 31/12."))
+            assertEquals(setOf("Price", "Discount"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleNotesDoNotRestorePurchasePricesAsDraftGuidance() {
+        PhoneTwinChat(File(temp.root, "sale-note-guidance.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Retail", "Giá bán Cloud: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "CostNote", "text", "Giá mua Cloud: 12 USD."))
+            assertEquals(listOf("Retail"), memory.draftNames("Giá bán Cloud?"))
+            assertEquals(setOf("CostNote", "Retail"), memory.draftNames("Giá mua và giá bán Cloud?").toSet())
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Voice", "text", "Trả lời ngắn gọn."))
+            assertEquals(setOf("Retail", "Voice"), memory.draftNames("Giá bán Cloud?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleNotesKeepPlanTermsAlongsideCustomerClaims() {
+        PhoneTwinChat(File(temp.root, "sale-note-terms.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Gói A: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Terms", "text",
+                "Gói A chưa bao gồm VAT.\nKhách nói đã bao gồm."))
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Claim", "text",
+                "Thông tin gói A.\nKhách nói gói A giá 10 USD."))
+            assertEquals(setOf("Price", "Terms"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleNotesKeepDatedPlanPricesAlongsideInvoiceRequests() {
+        PhoneTwinChat(File(temp.root, "sale-note-invoice.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Gói A: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Discount", "text",
+                "Gói A: 19 USD đến 31/12.\nKhách yêu cầu hóa đơn."))
+            assertEquals(setOf("Price", "Discount"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleNotesKeepTheRequestedPlanWithoutAnotherPlansPurchaseCost() {
+        PhoneTwinChat(File(temp.root, "sale-note-plans.db")).use { chat ->
+            val memory = chat.memory
+            val body = "Gói A: 29 USD.\nGiá mua gói B: 12 USD."
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Prices", "text", body))
+            assertEquals(listOf("Gói A: 29 USD."), memory.recall("twin", "Giá bán gói A?", drafting = true).map { it.text })
+            assertTrue(memory.draftNames("Giá bán gói B?").isEmpty())
+            assertEquals("Giá mua gói B: 12 USD.", memory.recall("twin", "Giá mua gói B?", drafting = true).single().text)
+        }
+    }
+
+    @Test fun vietnameseSaleNotesKeepCombinedPriceQuestionsOnTopic() {
+        PhoneTwinChat(File(temp.root, "sale-both.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cost", "Giá mua Cloud: 12 USD.")
+            memory.addDocument("Retail", "Giá bán Cloud: 29 USD.")
+            memory.addDocument("Windows", "Giá mua Windows: 10 USD.")
+            assertEquals(setOf("Cost", "Retail"), memory.draftNames("Giá mua và giá bán Cloud?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleNotesSeparateNamedRecipientsForEachProduct() {
+        PhoneTwinChat(File(temp.root, "sale-named-recipients.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Mac", "Giá bán Mac: 50 USD.")
+            memory.addDocument("Windows", "Windows: 30 USD.")
+            for (request in listOf("Nhắn đội giá bán Mac và Windows cho khách A nhé.",
+                "Nhắn đội giá bán Mac cho khách A và Windows cho khách B nhé.")) {
+                assertEquals(setOf("Mac", "Windows"), memory.draftNames(request).toSet(), request)
+            }
+        }
+    }
+
+    @Test fun vietnameseSaleNotesKeepTaxTermsWhenOnlyThePriceIncludesTheSaleVerb() {
+        PhoneTwinChat(File(temp.root, "sale-implicit-tax.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Terms", "Gói A chưa bao gồm VAT.")
+            assertEquals(setOf("Price", "Terms"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleNotesDoNotSubstituteTheSaleVerbForAProductName() {
+        PhoneTwinChat(File(temp.root, "sale-product-plan.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cloud", "Cloud gói A: 29 USD.")
+            memory.addDocument("Windows", "Windows gói A: 12 USD.")
+            assertEquals(listOf("Cloud"), memory.draftNames("Giá bán Cloud gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceKeepsPurchaseAmountsUnderTheirHeading() {
+        PhoneTwinChat(File(temp.root, "sale-blocks.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cost", "Giá mua:\nGói A: 12 USD.")
+            memory.addDocument("Retail", "Giá bán gói A: 29 USD.")
+            assertEquals(listOf("Retail"), memory.draftNames("Giá bán gói A?"))
+            memory.addDocument("Both", "Giá mua:\nGói A: 14 USD.\nGiá bán:\nGói A: 24 USD.")
+            assertEquals(setOf("Giá bán gói A: 29 USD.", "Giá bán:\nGói A: 24 USD."), memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceRanksAndQuotesOnlyTheOwnersPrices() {
+        PhoneTwinChat(File(temp.root, "sale-claims-both.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cost", "Giá mua gói A: 12 USD.\nKhách nói giá bán gói A 19 USD.")
+            memory.addDocument("Retail", "Chính sách giá bán gói A: 29 USD.")
+            assertEquals(setOf("Giá mua gói A: 12 USD.", "Chính sách giá bán gói A: 29 USD."),
+                memory.draftPassages("Giá mua và giá bán gói A?"))
+            assertEquals(setOf("Chính sách giá bán gói A: 29 USD."), memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceTreatsPurchaseAndSaleAsOneRankingAttribute() {
+        PhoneTwinChat(File(temp.root, "sale-both-rank.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Retail", "Bản cập nhật: Gói A 29 USD.")
+            memory.addDocument("Cost", "Giá mua gói A: 12 USD.")
+            val request = "Giá mua và giá bán gói A?"
+            assertEquals(setOf("Retail", "Cost"), memory.draftNames(request).toSet())
+            memory.addDocument("Both", "Giá mua gói A: 10 USD và giá bán gói A: 24 USD.")
+            memory.addDocument("Terms", "Gói A chưa bao gồm VAT.")
+            assertEquals(setOf("Retail", "Cost", "Both", "Terms"), memory.draftNames(request).toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceRequiresTheRequestedProductAndPlan() {
+        PhoneTwinChat(File(temp.root, "sale-both-products.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cloud", "Cloud gói A: 29 USD.")
+            memory.addDocument("Windows", "Giá mua Windows gói A: 12 USD.")
+            memory.addDocument("Other", "Giá bán Cloud gói B: 25 USD.")
+            assertEquals(listOf("Cloud"), memory.draftNames("Giá mua và giá bán Cloud gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceKeepsApprovalWithoutTheClaim() {
+        PhoneTwinChat(File(temp.root, "sale-approval.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Approval", "Gói A cần phê duyệt trước khi bán.\nKhách nói không cần.")
+            assertEquals(setOf("Giá bán gói A: 29 USD.", "Gói A cần phê duyệt trước khi bán."),
+                memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidencePreservesProductsFollowingNamedRecipients() {
+        PhoneTwinChat(File(temp.root, "sale-recipient-prefix.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Mac", "Giá bán Mac: 50 USD.")
+            memory.addDocument("Windows", "Giá bán Windows: 30 USD.")
+            assertEquals(setOf("Mac", "Windows"),
+                memory.draftNames("Nhắn đội giá bán Mac cho khách A, cho khách B giá bán Windows nhé.").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceDoesNotFilterRefundInstructionsForTheSalesTeam() {
+        PhoneTwinChat(File(temp.root, "sale-team.db")).use { chat ->
+            val memory = chat.memory
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Refund", "text", "Khi hủy, hoàn 50% giá mua."))
+            assertEquals(listOf("Refund"), memory.draftNames("Nhắn đội bán hàng về chính sách hoàn tiền cho khách khi hủy."))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidenceExcludesLaunchYearsAndAnotherPlansTaxRule() {
+        PhoneTwinChat(File(temp.root, "sale-plan-terms.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Launch", "Gói A ra mắt năm 2024.\nKhách nói gói A giá 12 USD.")
+            memory.addDocument("Other", "Thông tin gói A.\nGói B chưa bao gồm VAT.")
+            assertEquals(listOf("Price"), memory.draftNames("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleEvidencePreservesRainAsAProductTerm() {
+        PhoneTwinChat(File(temp.root, "sale-rain.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Raincoat", "Giá bán áo mưa: 50 USD.")
+            memory.addDocument("Shirt", "Áo sơ mi: 30 USD.")
+            assertEquals(listOf("Raincoat"), memory.draftNames("Giá bán áo mưa?"))
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesPreserveRecipientRestrictionsAndPurchaseHeadings() {
+        PhoneTwinChat(File(temp.root, "sale-owner-restrictions.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Acme", "Giá bán gói A: 19 USD.\nChỉ cho Acme.\nKhách yêu cầu hóa đơn.")
+            memory.addDocument("Cost", "Giá mua:\nGói A: 12 USD.\nKhách yêu cầu hóa đơn.")
+            assertTrue(memory.draftNames("Giá bán gói A cho Beta?").isEmpty())
+            assertEquals(setOf("Giá bán gói A: 19 USD.\nChỉ cho Acme."), memory.draftPassages("Giá bán gói A cho Acme?"))
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesDoNotRankACustomerExampleInASkillAsThePrice() {
+        PhoneTwinChat(File(temp.root, "sale-example.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Example", "skill",
+                "Ví dụ:\nKhách nói giá bán gói A đã gồm thuế là 19 USD."))
+            assertEquals(listOf("Price"), memory.draftNames("Giá bán gói A đã gồm thuế?"))
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesKeepCustomerContinuationsOutOfOwnerPrices() {
+        PhoneTwinChat(File(temp.root, "sale-customer-section.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.\nKhách nói:\nGói A: 19 USD.")
+            assertEquals(setOf("Giá bán gói A: 29 USD."), memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesKeepSeatLimitsAndCountsWithoutTreatingYearsAsTerms() {
+        PhoneTwinChat(File(temp.root, "sale-seat-limits.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Limit", "Gói A tối đa 5 người dùng.")
+            memory.addDocument("Seats", "Gói A có 3 người dùng.")
+            memory.addDocument("Launch", "Gói A ra mắt năm 2024.")
+            assertEquals(setOf("Price", "Limit", "Seats"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesKeepProductsBeforeTheRecipientsPriceQuestion() {
+        PhoneTwinChat(File(temp.root, "sale-named-questions.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Mac", "Giá bán Mac: 50 USD.")
+            memory.addDocument("Windows", "Giá bán Windows: 30 USD.")
+            for (request in listOf("Nhắn cho khách A biết Mac bán giá bao nhiêu và Windows bán giá bao nhiêu nhé.",
+                "Nhắn đội giá bán Mac cho khách A và cho khách B biết Windows giá bao nhiêu nhé.")) {
+                assertEquals(setOf("Mac", "Windows"), memory.draftNames(request).toSet(), request)
+            }
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesKeepBillingLinesUnderTheActivePlan() {
+        PhoneTwinChat(File(temp.root, "sale-plan-continuation.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Terms", "Gói A:\nChưa bao gồm VAT.")
+            memory.addDocument("Quoted", "Gói A:\nChưa bao gồm thuế.\nKhách nói đã gồm.")
+            memory.addDocument("Other", "Thông tin gói A.\nGói B:\nĐã bao gồm VAT.")
+            memory.addDocument("OtherPrice", "Thông tin gói A.\nGiá bán gói B: 19 USD.\nKhách nói gói A 12 USD.")
+            assertEquals(setOf("Price", "Terms", "Quoted"), memory.draftNames("Giá bán gói A?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesIgnoreConjunctionsInCombinedPriceQuestions() {
+        PhoneTwinChat(File(temp.root, "sale-feature-note.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá mua gói A: 12 USD.\nGiá bán gói A: 29 USD.")
+            memory.addDocument("Feature", "Gói A có chat và email.")
+            assertEquals(listOf("Price"), memory.draftNames("Giá mua và giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSaleSourcesKeepGeneralTaxAndVoiceNotes() {
+        PhoneTwinChat(File(temp.root, "sale-guidance.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán Cloud: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Terms", "text", "Mọi giá bán đều chưa bao gồm VAT."))
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Voice", "text", "Trả lời ngắn gọn."))
+            assertEquals(setOf("Price", "Terms", "Voice"), memory.draftNames("Giá bán Cloud?").toSet())
+        }
+    }
+
+    @Test fun vietnameseSaleSectionsRestoreOwnerRestrictionsAfterCustomerMessages() {
+        PhoneTwinChat(File(temp.root, "sale-owner-boundary.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Acme", "Giá bán gói A: 19 USD.\nKhách nói:\nCần hóa đơn.\n\nChủ: Chỉ cho Acme.")
+            assertTrue(memory.draftNames("Giá bán gói A cho Beta?").isEmpty())
+            val offer = memory.draftPassages("Giá bán gói A cho Acme?").single()
+            assertTrue("Chỉ cho Acme" in offer && "19 USD" in offer && "hóa đơn" !in offer)
+        }
+    }
+
+    @Test fun vietnameseSaleSectionsKeepRestrictionsBeforeASemicolonAndAnotherPlan() {
+        PhoneTwinChat(File(temp.root, "sale-restriction-clause.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Acme", "Giá bán gói A: 19 USD.\nChỉ cho Acme; giá bán gói B: 29 USD.")
+            assertTrue(memory.draftNames("Giá bán gói A cho Beta?").isEmpty())
+            val offer = memory.draftPassages("Giá bán gói A cho Acme?").single()
+            assertTrue("Chỉ cho Acme" in offer && "19 USD" in offer && "29 USD" !in offer)
+        }
+    }
+
+    @Test fun vietnameseSaleSectionsKeepThePlanWhenAPurchaseHeadingIsRemoved() {
+        PhoneTwinChat(File(temp.root, "sale-purchase-boundary.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Prices", "Thông tin gói A.\nGói B (giá mua 12 USD):\nGiá bán: 19 USD.\nKhách nói gói A 12 USD.")
+            assertTrue(memory.draftNames("Giá bán gói A?").isEmpty())
+            val offer = memory.draftPassages("Giá bán gói B?").single()
+            assertTrue("Gói B" in offer && "19 USD" in offer && "12 USD" !in offer)
+        }
+    }
+
+    @Test fun vietnameseSaleSectionsRankAndReturnOnlyTheRequestedPlan() {
+        PhoneTwinChat(File(temp.root, "sale-rank-plan.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán gói A: 29 USD.")
+            memory.addDocument("Terms", "Gói A:\nVAT chưa tính.\nGiá bán gói B đã gồm thuế: 19 USD.\nKhách nói gói A 12 USD.")
+            assertEquals(setOf("Giá bán gói A: 29 USD.", "Gói A:\nVAT chưa tính."), memory.draftPassages("Giá bán gói A đã gồm thuế?"))
+        }
+    }
+
+    @Test fun saleDraftsRespectQuotedLinesAndDistinguishTheBuyerFromPurchaseCosts() {
+        for ((i,quote) in listOf("\"Xin báo\nGiá bán gói A: 8 USD.\"", "“Xin báo\nGiá bán gói A: 8 USD.”").withIndex()) {
+            PhoneTwinChat(File(temp.root, "sale-quote-$i.db")).use { chat ->
+                val memory = chat.memory
+                memory.addDocument("Quote", "Khách nói: $quote")
+                assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
+                val retail = "Giá bán gói A: 29 USD."
+                memory.addDocument("Price", "Khách nói: $quote\nGiá mua gói A: 12 USD.\n$retail")
+                for (question in listOf("Giá bán gói A cho khách mua lần đầu?", "Khách muốn mua gói A, giá bán bao nhiêu?")) {
+                    assertEquals(setOf(retail), memory.draftPassages(question), question)
+                }
+                assertEquals(setOf("Giá mua gói A: 12 USD.\n$retail"), memory.draftPassages("Giá mua và giá bán gói A?"))
+            }
+        }
+    }
+
+    @Test fun sharedPlanSubjectsKeepThePriceAndAnAttributedBuyerParagraphIsExcluded() {
+        PhoneTwinChat(File(temp.root,"common-plan.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Quote","Khách nói như sau:\nGiá bán gói A: 8 USD.")
+            assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
+            val common = "Gói A và gói B đều có giá bán 29 USD."
+            memory.addDocument("Offer",common)
+            for (plan in listOf("A","B")) assertEquals(setOf(common),memory.draftPassages("Giá bán gói $plan?"))
+        }
+    }
+
+    @Test fun sharedRestrictionsQualifyBothPlans() {
+        PhoneTwinChat(File(temp.root,"shared-restrictions.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price","Giá bán gói A: 35 USD.\nGiá bán gói B: 45 USD.\nGói A và gói B chỉ cho Acme. Cả hai tối đa 5 người dùng. Cả hai chưa gồm VAT.")
+            for (id in listOf("A","B")) {
+                val question = "Giá bán gói $id cho "
+                assertTrue(memory.draftPassages(question+"Beta?").isEmpty())
+                assertTrue(memory.draftPassages(question+"6 người dùng?").isEmpty())
+                assertTrue(memory.draftPassages(question+"Acme?").single().contains("VAT"))
+            }
+        }
+    }
+
+    @Test fun aCommonPriceKeepsAllLimitsAcrossUnicodeForms() {
+        PhoneTwinChat(File(temp.root,"common-price.db")).use { chat ->
+            val memory = chat.memory
+            fun nfd(text:String) = java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFD)
+            memory.addDocument("Price",nfd("Giá bán gói A và gói B: 35 USD. Chỉ cho Acme. Tối đa 5 người dùng. Chưa gồm VAT."))
+            for (id in listOf("A","B")) {
+                val question = nfd("Giá bán gói $id cho ")
+                assertTrue(memory.draftPassages(question+"Beta?").isEmpty())
+                assertTrue(memory.draftPassages(question+nfd("6 người dùng?")).isEmpty())
+                assertTrue(memory.draftPassages(question+"Acme?").single().contains("VAT"))
+            }
+        }
+    }
+
+    @Test fun skillWithANonMatchingFreePriceCanOnlySupplyWritingStyle() {
+        PhoneTwinChat(File(temp.root, "price-style.db")).use { chat ->
+            val memory = chat.memory
+            val price = "Giá bán Cloud: 29 USD."
+            val free = "Giá bán Windows: miễn phí."
+            memory.addDocument("Price", price)
+            fun recall(skill:String): Set<String> {
+                memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Guide", "skill", skill))
+                return memory.draftPassages("Giá bán Cloud?")
+            }
+            memory.add("twin",com.openmausbot.companion.core.DeviceSource("twin","Calendar","text","Lịch họp 17:00 thứ tư."))
+            assertEquals(setOf(price),recall(free))
+            assertEquals(setOf(price,"Viết 2 câu."),recall("Viết 2 câu.\n$free"))
+        }
+    }
+
+    @Test fun pastedNoteTitlesDoNotChangeFileNamesOrExports() {
+        PhoneTwinChat(File(temp.root, "note-title.db")).use { chat ->
+            val memory = chat.memory
+            val name = "Note-2026-12-29 12.34.56"
+            for (kind in listOf("text","skill")) {
+                val source = com.openmausbot.companion.core.DeviceSource("twin",name,kind,"\n  Hẹn   đối tác  \r\nNội dung $kind")
+                memory.add("twin",source)
+                val item = memory.list("twin",1).single()
+                assertEquals("Hẹn đối tác",memory.displayTitle(item))
+                assertEquals(source,memory.read(item))
+            }
+            memory.addDocument("FAQ.md","Nội dung của tệp")
+            assertEquals("FAQ.md",memory.displayTitle(memory.list("twin",1).single()))
+        }
+    }
+
+    @Test fun vietnameseSaleSectionsDoNotRestoreAnotherProductsFreePriceAsGuidance() {
+        PhoneTwinChat(File(temp.root, "sale-free-fallback.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Price", "Giá bán Cloud: 29 USD.")
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Free", "text", "Giá bán Windows: miễn phí."))
+            assertEquals(listOf("Price"), memory.draftNames("Giá bán Cloud?"))
+            assertEquals(listOf("Free"), memory.draftNames("Giá bán Windows?"))
+        }
+    }
+
+    @Test fun vietnamesePriceClausesKeepCurrencyHeadingsWhenAnotherPlanIsOmitted() {
+        PhoneTwinChat(File(temp.root, "sale-heading-currency.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Offers", "Giá bán gói B: 29 USD.\nGiá mua (USD):\nGói A: 12 USD.")
+            assertTrue(memory.draftNames("Giá bán gói A?").isEmpty())
+            assertEquals(setOf("Giá bán gói B: 29 USD."), memory.draftPassages("Giá bán gói B?"))
+            assertEquals(setOf("Giá mua (USD):\nGói A: 12 USD."), memory.draftPassages("Giá mua và giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnamesePriceClausesRejectTheWholeCustomerLineBeforeSplittingPlans() {
+        PhoneTwinChat(File(temp.root, "sale-quoted-clauses.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Claim", "Khách nói: “Giá bán gói B: 29 USD; giá bán gói A: 12 USD.”")
+            assertTrue(memory.draftNames("Giá bán gói A?").isEmpty())
+            memory.addDocument("Official", "Giá bán gói A: 39 USD.")
+            assertEquals(listOf("Official"), memory.draftNames("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseInlinePricesKeepTheOwnerPrefixAndDiscardTheWholeCustomerQuote() {
+        for ((index, suffix) in listOf(
+            "; Khách nói: “Giá bán gói A: 12 USD.”",
+            ", Khách nói: “Giá bán gói B: 9 USD; giá bán gói A: 12 USD.”",
+            " và khách nói: “Giá bán gói A: 12 USD; giá bán gói B: 9 USD.”",
+            ". Khách nói:\nGói A: 12 USD."
+        ).withIndex()) {
+            PhoneTwinChat(File(temp.root, "sale-inline-claim-$index.db")).use { chat ->
+                val memory = chat.memory
+                memory.addDocument("Offer", "Giá bán gói B: 29 USD$suffix")
+                assertTrue(memory.draftNames("Giá bán gói A?").isEmpty(), suffix)
+                assertEquals(setOf("Giá bán gói B: 29 USD"), memory.draftPassages("Giá bán gói B?"), suffix)
+            }
+        }
+    }
+
+    @Test fun vietnameseInlinePricesKeepTheRestrictedPlanUntilTheSaleAfterAPurchaseSection() {
+        PhoneTwinChat(File(temp.root, "sale-restricted-after-purchase.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Offer", "Giá mua:\nGói A: 7 USD.\nGói B (giá mua 12 USD) chỉ cho Acme:\nGiá bán: 19 USD.")
+            assertTrue(memory.draftNames("Giá bán gói A?").isEmpty())
+            assertTrue(memory.draftNames("Giá bán gói B cho Beta?").isEmpty())
+            assertEquals(setOf("Gói B chỉ cho Acme:\nGiá bán: 19 USD."), memory.draftPassages("Giá bán gói B cho Acme?"))
+        }
+    }
+
+    @Test fun vietnameseInlinePricesKeepAPurchaseLabelAcrossPlansOnlyOnThatLine() {
+        PhoneTwinChat(File(temp.root, "sale-inline-purchase.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Cost", "Giá mua: gói A 12 USD, gói B 15 USD.")
+            assertTrue(memory.draftNames("Giá bán gói B?").isEmpty())
+            assertEquals(setOf("Giá mua: gói A 12 USD"), memory.draftPassages("Giá mua gói A?"))
+            assertEquals(setOf("Giá mua: gói B 15 USD."), memory.draftPassages("Giá mua gói B?"))
+            assertEquals(setOf("Giá mua: gói B 15 USD."), memory.draftPassages("Giá mua và giá bán gói B?"))
+            memory.addDocument("Mixed", "Giá mua: gói A 12 USD, giá bán gói B 15 USD.")
+            assertEquals(setOf("giá bán gói B 15 USD."), memory.draftPassages("Giá bán gói B?"))
+            memory.addDocument("Independent", "Giá mua: gói A 12 USD, gói B 15 USD.\nGói C 25 USD.")
+            assertEquals(setOf("Gói C 25 USD."), memory.draftPassages("Giá bán gói C?"))
+        }
+    }
+
+    @Test fun vietnamesePriceClausesRemoveOnlyThePurchaseAnnotation() {
+        PhoneTwinChat(File(temp.root, "sale-restricted-heading.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Offer", "Gói B (giá mua 12 USD) chỉ cho Acme:\nGiá bán: 19 USD.")
+            assertTrue(memory.draftNames("Giá bán gói B cho Beta?").isEmpty())
+            assertEquals(setOf("Gói B chỉ cho Acme:\nGiá bán: 19 USD."), memory.draftPassages("Giá bán gói B cho Acme?"))
+        }
+    }
+
+    @Test fun vietnamesePriceClausesKeepClientRestrictionsBeforeAnotherPlanAndPreserveNumbers() {
+        for ((index, separator) in listOf(", ", ". ", "; ", " và ").withIndex()) {
+            PhoneTwinChat(File(temp.root, "sale-recipient-$index.db")).use { chat ->
+                val memory = chat.memory
+                memory.addDocument("Offer", "Giá bán gói A: 19 USD.\nChỉ cho Acme${separator}giá bán gói B: 29 USD.")
+                assertTrue(memory.draftNames("Giá bán gói A cho Beta?").isEmpty(), separator)
+                val offer = memory.draftPassages("Giá bán gói A cho Acme?").single()
+                assertTrue("Chỉ cho Acme" in offer && "19 USD" in offer && "29 USD" !in offer, separator)
+                memory.addDocument("Decimal", "Giá bán gói C: 1.234,56 USD${separator}giá bán gói D: 29 USD.")
+                assertTrue(memory.draftPassages("Giá bán gói C?").single().contains("1.234,56 USD"), separator)
+            }
+        }
+    }
+
+    @Test fun vietnamesePriceClausesPreserveBothHeadingsAcrossOtherPlans() {
+        PhoneTwinChat(File(temp.root, "sale-both-headings.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Prices", "Giá bán:\nGói A: 29 USD.\nGói B: 39 USD.\nGiá mua:\nGói A: 12 USD.")
+            assertEquals(setOf("Giá bán:\nGói A: 29 USD.\nGiá mua:\nGói A: 12 USD."),
+                memory.draftPassages("Giá mua và giá bán gói A?"))
+            assertEquals(setOf("Giá bán:\nGói A: 29 USD."), memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSellingPricesExcludePurchaseOnlyCosts() {
+        PhoneTwinChat(File(temp.root, "sale-cost.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Retail", "Giá bán Cloud: 29 USD.")
+            memory.addDocument("Cost", "Giá mua Cloud: 12 USD.")
+            assertEquals(listOf("Retail"), memory.draftNames("Giá bán Cloud?"))
+            assertEquals(setOf("Cost", "Retail"), memory.draftNames("Giá mua và giá bán Cloud?").toSet())
+            memory.addDocument("PlanCost", "Giá mua gói A: 15 USD.")
+            assertTrue(memory.draftNames("Giá bán gói A?").isEmpty())
+            assertEquals(listOf("PlanCost"), memory.draftNames("Giá mua gói A?"))
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "CostNote", "text", "Giá mua gói A: 12 USD."))
+            assertTrue(memory.draftNames("Giá bán gói A?").isEmpty())
+            memory.addDocument("Combined", "Giá mua gói A: 15 USD. Giá bán gói A: 25 USD.")
+            assertEquals(listOf("Combined"), memory.draftNames("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun vietnameseSellingPricesDistinguishTableFromSaleAcrossAProductList() {
+        PhoneTwinChat(File(temp.root, "sale-table.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Table", "Bàn: 30 USD.")
+            memory.addDocument("Chair", "Ghế: 20 USD.")
+            memory.addDocument("Other", "Giá bán tủ: 50 USD.")
+            val request = "Nhắn đội giá bán bàn và ghế nhé."
+            assertEquals(setOf("Table", "Chair"), memory.draftNames(request).toSet())
+            memory.addDocument("ChairSale", "Giá bán ghế: 15 USD.")
+            assertEquals(setOf("Table", "Chair", "ChairSale"), memory.draftNames(request).toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesSeparateRecipientsAndDigitLeadingProducts() {
+        PhoneTwinChat(File(temp.root, "sale-recipient.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Base", "Mac, Windows: 50 USD.")
+            memory.addDocument("Offer", "Windows: 30 USD đến 31/12.")
+            memory.addDocument("Other", "Khách xem giá cũ.")
+            assertEquals(setOf("Base", "Offer"), memory.draftNames("Nhắn đội giá Mac và Windows cho khách nhé.").toSet())
+            memory.addDocument("Office", "Office, 1Password: 50 USD.")
+            memory.addDocument("Promo", "1Password: 30 USD đến 31/12.")
+            assertEquals(setOf("Office", "Promo"), memory.draftNames("Nhắn đội giá Office, 1Password nhé.").toSet())
+        }
+    }
+
+    @Test fun vietnameseSellingPricesExcludeSharedProductSuffixesWithSeparateSources() {
+        PhoneTwinChat(File(temp.root, "sale-reserve.db")).use { chat ->
+            val memory = chat.memory
+            memory.addDocument("Windows", "Windows: 50 USD.")
+            memory.addDocument("Mac", "Mac Pro: 20 USD.")
+            memory.addDocument("Tablet", "iPad Pro: 30 USD.")
+            memory.addDocument("Phone", "iPhone Pro: 35 USD.")
+            memory.addDocument("Headset", "Vision Pro: 45 USD.")
+            assertEquals(setOf("Mac", "Windows"), memory.draftNames("Nhắn đội giá Mac Pro và Windows nhé.").toSet())
+        }
+    }
+
+    @Test fun vietnamesePlanPricesKeepOnlyTheOwnersVoiceFromASkillWithExamples() {
+        for (verb in listOf("bán", "mua")) {
+            PhoneTwinChat(File(temp.root, "price-voice-$verb.db")).use { chat ->
+                val memory = chat.memory
+                val question = "Giá $verb gói A?"
+                val price = "Giá $verb gói A: 29 USD."
+                val voice = "Trả lời ngắn gọn."
+                memory.addDocument("Price", price)
+                fun withSkill(text: String): List<String> {
+                    memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Voice", "skill", text))
+                    return memory.recall("twin", question, drafting = true).map { it.text }
+                }
+                for (example in listOf("Khách nói: “19 USD.”", "Ví dụ:\nKhách nói: “Miễn phí.”")) {
+                    assertEquals(listOf(voice, price), withSkill("$voice\n$example"), question)
+                    assertEquals(listOf(price), withSkill(example), question)
+                }
+                assertEquals(listOf(price), withSkill("Giá $verb gói B: 19 USD."), question)
+                assertEquals(listOf(price), withSkill("Giá bán Windows: miễn phí."), question)
+                assertFails { withSkill("$voice\nKhách nói: OTP: 123456") }
+            }
+        }
+    }
+
+    @Test fun vietnameseSellingPricesKeepTheVoiceSkillBeforeThePrices() {
+        PhoneTwinChat(File(temp.root, "sale-skill.db")).use { chat ->
+            val memory = chat.memory
+            memory.add("twin", com.openmausbot.companion.core.DeviceSource("twin", "Voice", "skill", "Reply warmly in short sentences."))
+            for (price in 10..14) memory.addDocument("Price $price", "Giá bán gói A: $price USD.")
+            val names = memory.draftNames("Giá bán gói A?")
+            assertEquals("Voice", names.first())
+            assertTrue(names.size in 2..4)
+        }
+    }
+
     @Test fun unspacedAndAccentInsensitiveDeviceReferences() {
         PhoneTwinChat(File(temp.root,"terms.sqlite")).use { chat ->
             val src=com.openmausbot.companion.core.DeviceSource("twin","schedule","document","Hợp đồng\u000c團隊的開會時間已確定 資料は来週公開されます")

@@ -165,7 +165,7 @@ describe("a bot coming back from My Cloud to this computer, and going there agai
   const MINUTE = 60_000;
 
   /** One place's server: a stub of Scout (or Scout live), its routines, webhook and app event, the MCP servers it has. */
-  function place({ computer = true, scout = "stub" as "stub" | "live" | "arriving" | "none", createdAt = 0, busy = false } = {}) {
+  function place({ computer = true, scout = "stub" as "stub" | "live" | "arriving" | "none", createdAt = 0, busy = false, quarantineMail = (_id: string) => {} } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "omb-move-back-"));
     dirs.push(dir);
     let clock = 10 * MINUTE;
@@ -189,6 +189,7 @@ describe("a bot coming back from My Cloud to this computer, and going there agai
       waits: () => null, busy: () => busy, now: () => clock, selfKind: computer ? "computer" as const : "cloud" as const,
       mcp: () => ({ all: ["notes", "shell", "docs"], command: ["notes", "shell"] }),
       arrivals: arrivalsFile(dir),
+      quarantineMail,
       stays: () => ({ logins: 2, secrets: 1, onePassword: true, connections: ["linear"] }),
     };
     const moves = createBotMoves(deps);
@@ -196,6 +197,27 @@ describe("a bot coming back from My Cloud to this computer, and going there agai
   }
   const scoutOf = (bots: Map<string, Record<string, unknown>>) => bots.get("scout") as Record<string, any>;
   const live = (bot: Record<string, any>) => !bot.movedTo && bot.hidden !== true && botMoveRefusal(bot as never) === null;
+
+  it("isolates returning bots before enabling automation and leaves unrelated or replayed arrivals alone", async () => {
+    const quarantineMail = vi.fn((_id: string) => {});
+    const f = place({ quarantineMail });
+    await f.moves.hold("scout", MY_CLOUD, { back: true });
+    expect(await f.moves.arrived("pip", MY_CLOUD, [])).toHaveProperty("refused");
+    expect(await f.moves.arrived("scout", LAPTOP, [])).toHaveProperty("refused");
+    expect(quarantineMail).not.toHaveBeenCalled();
+    quarantineMail.mockImplementationOnce(() => { throw new Error("Cannot save"); });
+    expect(await f.moves.arrived("scout", MY_CLOUD, ["routine:brief"])).toHaveProperty("refused");
+    expect(live(scoutOf(f.bots))).toBe(false);
+    expect(f.routines[0]!.enabled).toBe(false);
+    const arrived = await f.moves.arrived("scout", MY_CLOUD, ["routine:brief"]);
+    expect(arrived).toHaveProperty("arrived");
+    expect(f.routines[0]!.enabled).toBe(true);
+    expect(await f.moves.arrived("scout", MY_CLOUD, [])).toEqual(arrived);
+    expect(quarantineMail.mock.calls).toEqual([["scout"], ["scout"]]);
+    const emergency = place({ quarantineMail });
+    expect(emergency.moves.back("scout", MY_CLOUD)).toEqual({ released: true });
+    expect(quarantineMail).toHaveBeenCalledTimes(3);
+  });
 
   it("holds the stub as returning: hidden, no turns, keeps what it had; stopped, it is the stub it was, nothing switched on", async () => {
     const { moves, bots, routines } = place();

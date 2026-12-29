@@ -26,6 +26,18 @@ const PEOPLE = {
 };
 
 describe("the pages", () => {
+  it("offers the Texting bot picker only when it has an eligible destination", () => {
+    const hits = (overrides: Partial<SettingsContext>) =>
+      find("imessage", fullContext(overrides))
+        .filter(hit => hit.entry.id === "texting");
+    for (const state of [{ hasTextingBots: false }, { desktop: false }, { team: true }, { client: true }, { cloud: true }, { here: false, places: true }]) {
+      expect(hits(state)).toEqual([]);
+    }
+    for (const advanced of [false, true]) {
+      expect(hits({ advanced })).toMatchObject([{ elsewhere: false, entry: { page: "account", anchor: "texting" } }]);
+    }
+  });
+
   it("lists the place's pages, then Your account, then This app, in one fixed order", () => {
     expect(ids(fullContext())).toEqual([...PLACE_PAGES, "features", "account", "plan", "app", "general", "appearance", "privacy"]);
   });

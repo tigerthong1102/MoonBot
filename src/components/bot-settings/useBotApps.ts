@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 
 import { botAppScope } from "@/lib/bot-app-access";
 import { t } from "@/lib/i18n";
-import { api, type Bot } from "@/state/store";
+import type { Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../shared/connector-scopes";
 import { EMAIL_SLUG, type EmailStatus } from "../../../shared/email";
 import { preloadConnectedApps, type ConnectorInventory } from "@/lib/connected-apps";
 import type { ConnectorAccount } from "@/lib/connector-status";
 import type { ToolkitCard } from "../ServiceIcon";
 import { cardsBySlug, loadAppCards, onAppCatalog } from "@/lib/app-catalog-cache";
+import { botMailPath, onBotMailChange, readMailState } from "./bot-mail-availability";
 
 export { loadAppCards };
 
@@ -39,7 +40,7 @@ export function emailAppCard(): Pick<ToolkitCard, "logo" | "domain" | "label"> &
   return { logo: null, domain: null, label: t("email.title"), blurb: t("email.description") };
 }
 
-type AppAccess = Pick<Bot, "composio" | "connectorScopes" | "connectorTools">;
+type AppAccess = Pick<Bot, "composio" | "connectorScopes" | "connectorTools"> & { id?: string };
 
 /** Where there is no bot: every app's access is off, so it lists none. */
 export const NO_APP_ACCESS: AppAccess = { composio: false };
@@ -48,7 +49,7 @@ export function botAppsFrom(
   bot: AppAccess,
   inventory: ConnectorInventory | null,
   cards: ReadonlyMap<string, ToolkitCard>,
-  email: EmailStatus | null = null,
+  email: Pick<EmailStatus, "state"> | null = null,
 ): BotApps {
   if (!inventory) return { phase: "loading", apps: [], connectedSlugs: [] };
   if (!inventory.authoritative) return { phase: "unknown", apps: [], connectedSlugs: [] };
@@ -91,17 +92,18 @@ export interface BotAppsState extends BotApps {
 export function useBotApps(bot: AppAccess, load = true): BotAppsState {
   const [inventory, setInventory] = useState<ConnectorInventory | null>(null);
   const [cards, setCards] = useState<ReadonlyMap<string, ToolkitCard>>(() => new Map());
-  const [email, setEmail] = useState<EmailStatus | null>(null);
+  const mailPath = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" ? null : botMailPath(bot.id);
+  const [mail, setMail] = useState<{ path: string; result: Pick<EmailStatus, "state"> | null }>();
+  const emailSettled = mailPath === null || mail?.path === mailPath;
+  const email = mail?.path === mailPath ? mail.result : null;
   const [inventorySettled, setInventorySettled] = useState(false);
   const [cardsSettled, setCardsSettled] = useState(false);
-  const [emailSettled, setEmailSettled] = useState(false);
 
   useEffect(() => {
     if (!load) return;
     let cancelled = false;
     setInventorySettled(false);
     setCardsSettled(false);
-    setEmailSettled(false);
     void preloadConnectedApps().then((result) => {
       if (cancelled) return;
       setInventory(result);
@@ -113,17 +115,37 @@ export function useBotApps(bot: AppAccess, load = true): BotAppsState {
       setCardsSettled(true);
     });
     const stopCatalog = onAppCatalog((catalog) => setCards(cardsBySlug(catalog)));
-    if (import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1") setEmailSettled(true);
-    else void api("/api/email")
-      .then((result: EmailStatus) => { if (!cancelled) setEmail(result); })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setEmailSettled(true); });
     return () => {
       cancelled = true;
       stopCatalog();
     };
   }, [load]);
 
-  const apps = useMemo(() => botAppsFrom(bot, inventory, cards, email), [bot, inventory, cards, email]);
+  useEffect(() => {
+    if (!load || !mailPath) return;
+    let current: AbortController | undefined;
+    const refresh = () => {
+      current?.abort();
+      current = new AbortController();
+      const { signal } = current;
+      setMail(undefined);
+      void readMailState(mailPath, signal).then(result => {
+        if (!signal.aborted) setMail({ path: mailPath, result });
+      }).catch(() => {
+        if (!signal.aborted) setMail({ path: mailPath, result: null });
+      });
+    };
+    refresh();
+    const stop = onBotMailChange(id => { if (id === bot.id) refresh(); });
+    return () => { current?.abort(); stop(); };
+  }, [load, mailPath, bot.id]);
+
+  // An incomplete list must not turn implicit access into an explicit grant list missing Email.
+  const apps = useMemo<BotApps>(() => {
+    if (mailPath && mailPath !== "/api/email" && !email) {
+      return { phase: emailSettled ? "unknown" : "loading", apps: [], connectedSlugs: [] };
+    }
+    return botAppsFrom(bot, inventory, cards, email);
+  }, [bot, inventory, cards, email, emailSettled, mailPath]);
   return { ...apps, inventorySettled, cardsSettled, emailSettled };
 }

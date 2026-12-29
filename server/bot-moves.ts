@@ -61,6 +61,7 @@ export interface BotMovesDeps {
   waits(): Pick<WaitManager, "all" | "cancel"> | null;
   /** A turn or a routine run of this bot is going. */
   busy(botId: string): boolean;
+  quarantineMail?(botId: string): void;
   now?: () => number;
   /** What this server is: My Cloud (the default), one of the person's computers, or a server of their own. On a computer
    * or a server what arrives keeps webhooks, app events and new command MCP servers off; only a computer's hold never
@@ -79,6 +80,11 @@ export interface BotMovesDeps {
   /** How often lapsing holds are looked at; none: only when sweep() is called. */
   lapseCheckMs?: number;
   log?(line: string): void;
+}
+
+export function quarantineIncomingMail(deps: Pick<BotMovesDeps, "quarantineMail">, botId: string): string | undefined {
+  try { deps.quarantineMail?.(botId); }
+  catch { return "Could not secure mailbox permissions. Check the destination email store before moving this bot."; }
 }
 
 type Team = BotMovedTo["team"];
@@ -314,6 +320,8 @@ export function createBotMoves(deps: BotMovesDeps) {
       const kept = deps.arrivals?.get(botId) ?? null;
       if (!held) return kept && kept.from.id === team.id ? { arrived: kept } : { refused: "This bot is not coming here." };
       if (!held.back || held.team.id !== team.id || lapsed(held)) return { refused: "This bot is not coming here from there." };
+      const refused = quarantineIncomingMail(deps, botId);
+      if (refused) return { refused };
       // Kept before anything is done: a server stopped half-way does the rest, the same way, when asked again.
       const facts = kept && kept.from.id === team.id && kept.hold === held.at ? kept : arrivalFacts(bot, held, on);
       if (facts !== kept) deps.arrivals?.put(botId, facts);
@@ -331,6 +339,8 @@ export function createBotMoves(deps: BotMovesDeps) {
       const held = movedOf(bot);
       if (!bot || !held) return { released: true };
       if (!personalTeam(held.team.id) || held.team.id !== team.id) return { refused: botMoveRefusal(bot)! };
+      const refused = quarantineIncomingMail(deps, botId);
+      if (refused) return { refused };
       // A try to bring it back that stopped left the newer side's fields on its line: command servers it did not use here
       // before stay off.
       if (guarded) switchOffServers(bot, newCommandServers(bot, held.had));

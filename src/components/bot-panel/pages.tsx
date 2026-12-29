@@ -4,6 +4,7 @@ import { BrowserBotSkills } from "../BrowserSettings";
 import { FolderOpen, Plus, Server, Users } from "lucide-react";
 
 import { appSwitchPatch } from "@/lib/bot-app-access";
+import { EMAIL_SLUG } from "../../../shared/email";
 import { useFeature } from "@/lib/use-feature";
 import { t } from "@/lib/i18n";
 import { mcpServersForBot, mcpServersOfBot, mcpSwitch, useMcpServers } from "@/lib/mcp-servers";
@@ -21,6 +22,8 @@ import { isBurgerSource } from "../../../shared/skill-burger/saved";
 import { learnedSkillUsageText, canUseOnAllBots, onAllBots, SkillReviewDialog, skillSwitchOn, useManagedSkills, useSkillImport, type ManagedSkill } from "../bot-settings/SkillsSection";
 import { SkillMaintenance } from "../bot-settings/SkillMaintenance";
 import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
+import { CloudMailboxApproval } from "../bot-settings/CloudMailboxApproval";
+import { BotTextingSettings } from "../bot-settings/BotTextingSettings";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { ThreadsPage } from "./Conversations";
 import { RoutinesPage } from "./Routines";
@@ -60,7 +63,7 @@ export function AppsPage({ bot, derived }: PageContext) {
     if (web && next.connectorScopes) {
       // Browser chat can only invoke read tools, even after a grant.
       const grants = Object.keys(next.connectorScopes.apps).map(slug => [slug, "read" as const]);
-      patch({ connectorScopes: { apps: Object.fromEntries(grants) } });
+      patch({ connectorScopes: { ...next.connectorScopes, apps: Object.fromEntries(grants) } });
     } else if (!web && Object.keys(next).length > 0) patch(next);
   };
   const toggleServer = (name: string) => {
@@ -79,12 +82,14 @@ export function AppsPage({ bot, derived }: PageContext) {
 
   return (
     <>
+      <BotTextingSettings bot={bot} patch={canUseConnectedApps ? patch : undefined} />
       <Card>
         {note && <NoteRow>{note}</NoteRow>}
         {canUseConnectedApps && apps.apps.map((app) => (
           <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
             <ServiceIcon key={`${app.card.logo}:${app.card.domain}`} card={app.card} className="size-7 shrink-0" />
-            <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{app.label}</div>
+            <RowText title={<span className="block truncate">{app.label}</span>}
+              hint={app.slug === EMAIL_SLUG && app.scope === "read" ? t("botAccess.scopes.readHint") : undefined} />
             <BotSwitch
               color={bot.color}
               checked={app.scope !== null}
@@ -95,6 +100,7 @@ export function AppsPage({ bot, derived }: PageContext) {
             />
           </div>
         ))}
+        {canUseConnectedApps && <CloudMailboxApproval bot={bot} apps={apps.apps} />}
       </Card>
       {(servers.length > 0 || mcpError) && (
         <Card label={t("connectors.tab.mcp")}>

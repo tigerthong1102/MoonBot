@@ -74,7 +74,8 @@ export interface SecretCardsDeps {
   threadLanguage?(threadId: string): string | undefined;
   /** The Email connector the mailbox card saves to: connecting proves it reads a real header before anything is kept. */
   email?: {
-    connect(request: EmailConnectRequest, reading?: (imapHost: string) => void): Promise<EmailConnectAnswer>;
+    shared(botId: string): boolean;
+    connect(request: EmailConnectRequest, reading: ((imapHost: string) => void) | undefined, valid: () => boolean): Promise<EmailConnectAnswer>;
     /** Why a mailbox can't be connected here, if so. */
     refusal(): string | undefined;
     /** Already connected and working. */
@@ -84,7 +85,7 @@ export interface SecretCardsDeps {
     /** A connected mailbox, without its password. */
     account(address: string): EmailAccountView | undefined;
     /** Checks sending again at the outgoing server given, and keeps it once it sends, as the mailbox's own form does. */
-    checkOutgoing(address: string, fields: EmailOutgoingFields): Promise<EmailOutgoingAnswer>;
+    checkOutgoing(address: string, fields: EmailOutgoingFields, valid: () => boolean): Promise<EmailOutgoingAnswer>;
     /** The person's own address, the likeliest mailbox when the bot names none. */
     profileAddress(): string | undefined;
   };
@@ -321,6 +322,15 @@ export function createSecretCards(deps: SecretCardsDeps) {
     return { status: 200, body: currentSecretState(botId, threadId, message.id) ?? { provided: true, resumed: false } };
   }
 
+  const mailboxScopeError = "This card connects a shared mailbox. Review this bot’s Email access in Connected apps or set up its own mailbox under Settings → Your account → Texting.";
+  function sharedCard(botId: string, threadId: string, messageId: string, requestKey: string | undefined) {
+    return () => {
+      const card = secretMessage(botId, threadId, messageId)?.secret;
+      return Boolean(card && card.requestKey === requestKey && card.delivery === "email" && card.savedAt === undefined &&
+        !card.stopped && !card.provided && !card.dismissed && !card.superseded && deps.email?.shared(botId));
+    };
+  }
+
   /** The mailbox card: the password goes to the Email connector, which reads a real header before keeping it. A wrong one
    * leaves the card open with why, so the person isn't sent back to a new card. */
   async function saveEmailSecret(botId: string, threadId: string, messageId: string, fields: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -332,7 +342,9 @@ export function createSecretCards(deps: SecretCardsDeps) {
     if (secret.superseded) return { status: 409, body: userError("serverError.secret.replaced") };
     if (secret.stopped) return { status: 409, body: userError("serverError.secret.taskStopped") };
     if (secret.provided || secret.savedAt !== undefined) return { status: 409, body: userError("serverError.secret.mailboxAlreadyConnected") };
-    if (secret.emailOutgoing) return saveOutgoingServer(botId, threadId, message.id, secret.address, outgoingFields(fields));
+    const valid = sharedCard(botId, threadId, message.id, secret.requestKey);
+    if (!valid()) return { status: 409, body: { error: mailboxScopeError } };
+    if (secret.emailOutgoing) return saveOutgoingServer(botId, threadId, message.id, secret.address, outgoingFields(fields), valid);
     const password = typeof fields.value === "string" ? fields.value : "";
     const address = typeof fields.address === "string" && fields.address.trim() ? fields.address.trim() : secret.address ?? "";
     if (!address || !password.trim() || Buffer.byteLength(password) > SECRET_VALUE_MAX_BYTES) return { status: 400, body: userError("serverError.secret.emailAndPassword") };
@@ -341,7 +353,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       const card = secretMessage(botId, threadId, messageId);
       if (card?.secret && card.secret.savedAt === undefined) store.patchMessage(threadId, message.id, { secret: { ...card.secret, emailReading } });
     };
-    const answer = await deps.email.connect({ address, password, ...emailServerFields(fields) }, reading);
+    const answer = await deps.email.connect({ address, password, ...emailServerFields(fields) }, reading, valid);
     const current = secretMessage(botId, threadId, messageId);
     if (!answer.ok) {
       if (current?.secret?.emailReading) { const { emailReading: _reading, ...rest } = current.secret; store.patchMessage(threadId, message.id, { secret: rest }); }
@@ -355,9 +367,9 @@ export function createSecretCards(deps: SecretCardsDeps) {
 
   /** The outgoing-server card: sending is checked at the server typed, and kept once it sends, as the mailbox's own form
    * does. One that still can't send leaves the card open with why. */
-  async function saveOutgoingServer(botId: string, threadId: string, messageId: string, address: string | undefined, fields: EmailOutgoingFields): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function saveOutgoingServer(botId: string, threadId: string, messageId: string, address: string | undefined, fields: EmailOutgoingFields, valid: () => boolean): Promise<{ status: number; body: Record<string, unknown> }> {
     if (!address || !deps.email) return { status: 409, body: userError("serverError.secret.emailUnavailable") };
-    const answer = await deps.email.checkOutgoing(address, fields);
+    const answer = await deps.email.checkOutgoing(address, fields, valid);
     const current = secretMessage(botId, threadId, messageId);
     if (!current?.secret) return { status: 409, body: userError("serverError.secret.unavailableLower") };
     if (!answer.ok) {
@@ -436,6 +448,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       target: message.secret.target,
       requestKey: message.secret.requestKey,
     });
+    if (message.secret.delivery === "email" && !deps.email?.shared(context.botId)) throw new PhoneSecretError(mailboxScopeError, 409);
     const operationId = phoneSecretOperationId(context);
     if (message.secret.phoneOperationId && message.secret.phoneOperationId !== operationId) {
       throw new PhoneSecretError(
@@ -503,9 +516,11 @@ export function createSecretCards(deps: SecretCardsDeps) {
         if (current.secret.stopped) throw new PhoneSecretError("This request stopped with its task", 409);
         if (current.secret.delivery === "email") {
           if (!current.secret.address || !deps.email) throw new PhoneSecretError(serverLine(deps.threadLanguage?.(context.threadId), "server.connect.emailOnComputer"), 409);
+          const valid = sharedCard(context.botId, context.threadId, current.id, current.secret.requestKey);
+          if (!valid()) throw new PhoneSecretError(mailboxScopeError, 409);
           const answer = current.secret.emailOutgoing
-            ? await deps.email.checkOutgoing(current.secret.address, { ...current.secret.emailOutgoing, smtpPassword: opened })
-            : await deps.email.connect({ address: current.secret.address, password: opened });
+            ? await deps.email.checkOutgoing(current.secret.address, { ...current.secret.emailOutgoing, smtpPassword: opened }, valid)
+            : await deps.email.connect({ address: current.secret.address, password: opened }, undefined, valid);
           if (!answer.ok) throw new PhoneSecretError(answer.error, 400);
           store.patchMessage(context.threadId, current.id, { secret: { ...current.secret, savedAt: Date.now() } });
         } else storeCustomSecret(current, context.botId, context.threadId, opened);
@@ -580,6 +595,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
   function requestEmailCard(from: BotRecord, threadId: string, room: boolean, body: Record<string, unknown>): { status: number; body: Record<string, unknown> } {
     const refusal = deps.email ? deps.email.refusal() : "Email can't be connected here.";
     if (refusal || !deps.email) return { status: 403, body: { error: refusal } };
+    if (!deps.email.shared(from.id)) return { status: 403, body: { error: mailboxScopeError } };
     const named = typeof body.address === "string" && /^[^\s@]+@[^\s@]+$/u.test(body.address.trim()) ? body.address.trim() : undefined;
     const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, CUSTOM_SECRET_REASON_MAX) : "";
     const language = deps.threadLanguage?.(threadId);

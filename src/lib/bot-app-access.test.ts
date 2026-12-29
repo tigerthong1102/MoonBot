@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { connectorAccessDecision } from "../../shared/connector-scopes";
+import { EMAIL_READ_TOOL_NAMES } from "../../shared/email";
 
 import { appSwitchPatch, botAppScope, withBotApp } from "./bot-app-access";
 
@@ -82,4 +84,38 @@ describe("the patch one app switch saves", () => {
       connectorScopes: { apps: { youtube: "write" } },
     });
   });
+});
+
+it("preserves unrelated account restrictions when switching Email on and off", () => {
+  const limits = { gmail: ["ca_work"] };
+  const original = { apps: { gmail: "write" as const, email: "read" as const }, accounts: { ...limits, email: ["ca_bot"] } };
+  const disabled = withBotApp(original, ["gmail", "email"], "email", false);
+  expect(disabled).toEqual({ apps: { gmail: "write" }, accounts: limits });
+  expect(withBotApp(disabled, ["gmail", "email"], "email", true)?.accounts).toEqual(limits);
+  expect(original.accounts.email).toEqual(["ca_bot"]);
+});
+
+it("never wakes another app while restoring one disabled app with saved account limits", () => {
+  const bot = { composio: false, connectorScopes: { apps: { gmail: "read" as const }, accounts: { gmail: ["ca_work"] } } };
+  const selected = appSwitchPatch(bot, ["gmail", "email"], "email", true);
+  expect(selected).toEqual({ composio: true, connectorScopes: { apps: { email: "read" } } });
+  expect(botAppScope({ ...bot, ...selected }, "gmail")).toBeNull();
+  expect(appSwitchPatch(bot, ["gmail"], "gmail", true)).toEqual({ ...bot, composio: true });
+});
+
+it("keeps Email read-only after a simple off/on round trip without a tool allowlist", () => {
+  const bot = { connectorScopes: { apps: { email: "read" as const } } };
+  const off = appSwitchPatch(bot, ["email"], "email", false);
+  expect(botAppScope(off, "email")).toBeNull();
+  const on = appSwitchPatch(off, ["email"], "email", true);
+  expect(connectorAccessDecision(on.connectorScopes, [{ slug: "EMAIL_READ_MESSAGE" }])).toEqual({ ok: true });
+  expect(connectorAccessDecision(on.connectorScopes, [{ slug: "EMAIL_SEND_MESSAGE" }])).toMatchObject({ ok: false, reason: "write" });
+});
+
+it("adds only email read tools when Simple Apps restores an omitted mailbox", () => {
+  const bot = { connectorTools: { gmail: { tools: ["GMAIL_LIST_MESSAGES"] } } };
+  const on = appSwitchPatch(bot, ["gmail", "email"], "email", true);
+  expect(on.connectorTools).toEqual({ ...bot.connectorTools, email: { tools: [...EMAIL_READ_TOOL_NAMES] } });
+  expect(botAppScope(on, "email")).toBe("read");
+  expect(botAppScope({ ...on, connectorScopes: { apps: {} } }, "email")).toBeNull();
 });

@@ -300,6 +300,32 @@ export async function recentInbox(account: EmailAccount, guard: EmailGuard, inpu
   });
 }
 
+export interface InboxUidCursor { validity: string; next: number }
+
+/** Establishes the inbox's UIDNEXT on opt-in, then finds one arrival in a bounded UID range without reading headers or bodies. */
+export async function nextInboxArrival(account: EmailAccount, guard: EmailGuard, after?: InboxUidCursor): Promise<{ cursor: InboxUidCursor; uid?: number }> {
+  return imapSession(account, guard, async client => {
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    try {
+      const inbox = client.mailbox;
+      if (!inbox || !inbox.uidValidity || !Number.isSafeInteger(inbox.uidNext) || inbox.uidNext < 1) {
+        throw new EmailError("server", "The server could not identify the inbox.");
+      }
+      const cursor = { validity: String(inbox.uidValidity), next: inbox.uidNext };
+      if (!after) return { cursor };
+      if (cursor.validity !== after.validity || cursor.next < after.next) throw new EmailError("refused", "The inbox changed. Choose the routine again.");
+      if (cursor.next === after.next) return { cursor };
+      const last = Math.min(cursor.next - 1, after.next + 499);
+      const found = await client.search({ uid: `${after.next}:${last}` }, { uid: true });
+      // ImapFlow returns false on a refused SEARCH. Only a successful query can rule out arrivals.
+      if (!found) return { cursor: after };
+      const uids = found.filter(uid => Number.isSafeInteger(uid) && uid >= after.next && uid <= last);
+      const uid = uids.length ? Math.min(...uids) : undefined;
+      return { cursor: { validity: cursor.validity, next: (uid ?? last) + 1 }, ...(uid !== undefined && { uid }) };
+    } finally { lock.release(); }
+  });
+}
+
 export interface ReadMessage extends MessageSummary {
   cc: string[];
   replyTo: string[];
@@ -341,11 +367,17 @@ export function saveAttachment(folder: string, name: string, content: Buffer): s
   }
 }
 
+function checkInboxValidity(mailbox: import("imapflow").ImapFlow["mailbox"], expected?: string) {
+  if (expected && (!mailbox || String(mailbox.uidValidity) !== expected)) throw new EmailError("refused", "The inbox changed since this message arrived.");
+}
+
 /** Reads one message by uid: never marks it read. `saveTo`: its attachments go to files there. */
-export async function readMessage(account: EmailAccount, guard: EmailGuard, input: { mailbox: string; uid: number; saveTo?: string }): Promise<ReadMessage> {
+export async function readMessage(account: EmailAccount, guard: EmailGuard, input: { mailbox: string; uid: number; saveTo?: string; inboxValidity?: string }, assertAccess?: () => void): Promise<ReadMessage> {
   return imapSession(account, guard, async (client) => {
     const lock = await client.getMailboxLock(input.mailbox, { readOnly: true });
     try {
+      checkInboxValidity(client.mailbox, input.inboxValidity);
+      assertAccess?.();
       const head = await client.fetchOne(String(input.uid), QUERY, { uid: true });
       if (!head) throw new EmailError("not-found", `No message with uid ${input.uid} in ${input.mailbox}.`);
       if ((head.size ?? 0) > MAX_MESSAGE_BYTES) throw new EmailError("too-big", `This message is ${Math.round((head.size ?? 0) / 1024 ** 2)} MB, too big to read here.`);
@@ -353,6 +385,7 @@ export async function readMessage(account: EmailAccount, guard: EmailGuard, inpu
       if (!full || !full.source) throw new EmailError("not-found", `No message with uid ${input.uid} in ${input.mailbox}.`);
       const { simpleParser } = await import("mailparser");
       const parsed = await simpleParser(full.source, { skipImageLinks: true, skipTextLinks: true });
+      assertAccess?.();
       const text = (parsed.text ?? (typeof parsed.html === "string" ? parsed.html.replace(/<[^>]*>/gu, " ") : "")).trim();
       const list = (value: typeof parsed.to) => (Array.isArray(value) ? value : value ? [value] : [])
         .flatMap((header) => header.value.flatMap((one) => one.group ?? [one]))
@@ -386,12 +419,12 @@ function foldedCapability(client: import("imapflow").ImapFlow, name: "MOVE" | "U
   return client.enabled.has("IMAP4REV2") || (client.capabilities.has("IMAP4rev2") && !client.capabilities.has("IMAP4rev1"));
 }
 
-export interface MoveInput { mailbox: string; uids: number[]; to?: string; role?: MoveRole }
+export interface MoveInput { mailbox: string; uids: number[]; to?: string; role?: MoveRole; inboxValidity?: string }
 
 /** Moves messages by uid to a folder path or to the folder with a SPECIAL-USE role. UID MOVE where the server has it,
  * else UIDPLUS's COPY + UID EXPUNGE. A server with neither is refused: ImapFlow 2.10's fallback would end with a plain
  * EXPUNGE that removes every message flagged \Deleted in the mailbox, not only the ones moved. */
-export async function moveMessages(account: EmailAccount, guard: EmailGuard, input: MoveInput): Promise<{ to: string; moved: number[]; not_found: number[] }> {
+export async function moveMessages(account: EmailAccount, guard: EmailGuard, input: MoveInput, assertAccess?: () => void): Promise<{ to: string; moved: number[]; not_found: number[] }> {
   if ((input.to === undefined) === (input.role === undefined)) throw new EmailError("refused", "Give exactly one of to (a folder path from EMAIL_LIST_MAILBOXES) or role (trash, junk or archive).");
   return imapSession(account, guard, async (client) => {
     const folders = await client.list();
@@ -406,9 +439,11 @@ export async function moveMessages(account: EmailAccount, guard: EmailGuard, inp
     }
     const lock = await client.getMailboxLock(input.mailbox);
     try {
+      checkInboxValidity(client.mailbox, input.inboxValidity);
       const present = new Set<number>();
       for await (const message of client.fetch(input.uids, { uid: true }, { uid: true })) present.add(message.uid);
       const found = input.uids.filter((uid) => present.has(uid));
+      assertAccess?.();
       const result = found.length ? await client.messageMove(found, to, { uid: true }) : false;
       if (found.length && !result) throw new EmailError("server", "The mail server did not move the messages.");
       const mapped = result && result.uidMap ? new Set(result.uidMap.keys()) : undefined;
@@ -487,6 +522,9 @@ export async function sendMessage(account: EmailAccount, guard: EmailGuard, inpu
   if (!server) throw new EmailError("refused", `No outgoing server is set for ${account.address}.`);
   const envelope = composed.getEnvelope();
   const raw = await composed.build();
+  if (server.host.toLowerCase() === "smtp.agentmail.to" && (envelope.to.length > 50 || raw.length > 10_000_000)) {
+    throw new EmailError("too-big", "AgentMail accepts at most 50 recipients and 10 MB per message, including MIME encoding.");
+  }
   let sent: { accepted?: unknown[]; rejected?: unknown[]; messageId?: string };
   let transport: Awaited<ReturnType<typeof smtpTransport>> | undefined;
   try {
@@ -519,7 +557,7 @@ export function draftsFolder(boxes: ReadonlyArray<{ path: string; specialUse?: s
 
 /** Saves a draft flagged \Draft in the Drafts folder and sends nothing. `replaceUid`: the draft it updates, removed only
  * after the new one is saved, and only when it is a draft. */
-export async function saveDraft(account: EmailAccount, guard: EmailGuard, input: DraftInput): Promise<{ mailbox: string; uid?: number; replaced?: number; oldDraftKept?: number }> {
+export async function saveDraft(account: EmailAccount, guard: EmailGuard, input: DraftInput, assertAccess?: () => void): Promise<{ mailbox: string; uid?: number; replaced?: number; oldDraftKept?: number }> {
   const composed = await compose(account, input);
   // A draft keeps its Bcc, like the Sent copy.
   composed.keepBcc = true;
@@ -534,10 +572,12 @@ export async function saveDraft(account: EmailAccount, guard: EmailGuard, input:
         if (!old) throw new EmailError("not-found", `No message with uid ${input.replaceUid} in ${folder}.`);
         if (!old.flags?.has("\\Draft")) throw new EmailError("refused", `uid ${input.replaceUid} in ${folder} is not a draft, so nothing was saved and it was left as it is.`);
       }
+      assertAccess?.();
       const saved = await client.append(folder, raw, ["\\Draft", "\\Seen"]);
       const result = { mailbox: folder, ...(saved && saved.uid ? { uid: saved.uid } : {}) };
       if (!input.replaceUid) return result;
       // The new draft is saved by now: a failed removal is reported, not thrown, so it is not saved again.
+      try { assertAccess?.(); } catch { return { ...result, oldDraftKept: input.replaceUid }; }
       const removed = await client.messageDelete(String(input.replaceUid), { uid: true }).catch(() => false);
       return { ...result, ...(removed ? { replaced: input.replaceUid } : { oldDraftKept: input.replaceUid }) };
     } finally { lock.release(); }

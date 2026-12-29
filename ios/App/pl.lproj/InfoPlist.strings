@@ -1,4 +1,4 @@
 "NSLocalNetworkUsageDescription" = "StartupBot wyszukuje komputer w tej sieci, aby boty mogły się tu z Tobą kontaktować.";
-"NSCameraUsageDescription" = "StartupBot korzysta z aparatu tylko po to, aby zeskanować kod QR do parowania wyświetlany na komputerze.";
+"NSCameraUsageDescription" = "StartupBot używa aparatu tylko do skanowania kodów QR wyświetlanych na komputerze podczas parowania urządzenia lub nawiązywania kontaktu z botem.";
 "NSMicrophoneUsageDescription" = "StartupBot korzysta z mikrofonu, gdy dyktujesz wiadomości lub nagrywasz wiadomości głosowe.";
 "NSSpeechRecognitionUsageDescription" = "W aplikacji StartupBot możesz dyktować wiadomości. Mowa jest rozpoznawana na urządzeniu, jeśli obsługuje ono tę funkcję. W przeciwnym razie dźwięk może zostać przesłany do Apple w celu rozpoznania mowy.";

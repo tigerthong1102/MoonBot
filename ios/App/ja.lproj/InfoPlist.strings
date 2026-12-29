@@ -1,4 +1,4 @@
 "NSLocalNetworkUsageDescription" = "StartupBot は、ボットからの連絡をこのデバイスで受け取れるように、このネットワーク上でお使いのパソコンを探します。";
-"NSCameraUsageDescription" = "StartupBot は、パソコンに表示されたペアリング用のQRコードを読み取るときだけカメラを使用します。";
+"NSCameraUsageDescription" = "StartupBotがカメラを使用するのは、デバイスのペアリングやボットへの連絡に必要なQRコードをコンピュータの画面から読み取るときだけです。";
 "NSMicrophoneUsageDescription" = "StartupBot は、メッセージの音声入力やボイスメッセージの録音にマイクを使用します。";
 "NSSpeechRecognitionUsageDescription" = "StartupBot では、メッセージを音声で入力できます。対応している場合は、このデバイス上で音声を認識します。非対応の場合は、音声認識のために音声が Apple に送信されることがあります。";

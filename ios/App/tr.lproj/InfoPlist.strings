@@ -1,4 +1,4 @@
 "NSLocalNetworkUsageDescription" = "StartupBot, botlarınızın size buradan ulaşabilmesi için bu ağda bilgisayarınızı arar.";
-"NSCameraUsageDescription" = "StartupBot kamerayı yalnızca bilgisayarınızda gösterilen eşleştirme QR kodunu taramak için kullanır.";
+"NSCameraUsageDescription" = "StartupBot, kamerayı yalnızca aygıt eşleştirmek veya bir botla iletişime geçmek için bilgisayarınızda gösterilen QR kodlarını taramak üzere kullanır.";
 "NSMicrophoneUsageDescription" = "StartupBot, sesle mesaj yazarken veya sesli mesaj kaydederken mikrofonu kullanır.";
 "NSSpeechRecognitionUsageDescription" = "StartupBot, mesajları sesle yazmanızı sağlar. Destekleniyorsa konuşma bu cihazda tanınır. Aksi takdirde sesiniz konuşma tanıma amacıyla Apple’a gönderilebilir.";

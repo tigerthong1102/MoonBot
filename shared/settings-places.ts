@@ -90,6 +90,7 @@ export const SETTINGS_PLACES = [
   {"id":"bot-access","path":"Settings → People → Bot access","words":["who can","share","permissions"],"only":"a team's or a self-hosted server's Settings, for admins"},
   {"id":"account","path":"Settings → Your account","words":["sign in","log in","log out","sign out","email","account","mausbot cloud"]},
   {"id":"organization","path":"Settings → Your account → Organization","words":["company","organisation","managed"],"only":"a company's managed StartupBot"},
+  {"id":"texting","path":"Settings → Your account → Texting","words":["imessage","texting","link your phone","bot email","nhắn tin","liên kết điện thoại"],"only":"the desktop app, on this computer's own page"},
   {"id":"emails","path":"Settings → Your account → Emails from StartupBot","words":["newsletter","product updates","email updates"],"only":"the desktop app"},
   {"id":"plan","path":"Settings → Plan & billing","words":["billing","subscription","invoice","receipt","payment","card","upgrade","plan","trial","cancel","cancel plan","cancel subscription","cancel trial","unsubscribe","refund","usage & billing","manage subscription"]},
   {"id":"together","path":"Settings → Plan & billing → This computer and My Cloud together","words":["together","one list","both places","cloud bots","sidebar"]},

@@ -309,7 +309,7 @@ describe("Use a saved one on a secret card", () => {
 describe("the mailbox card", () => {
   const PASSWORD = "fake-mailbox-password";
   const ACCOUNT = { address: "me@shop.example", imapHost: "imap.shop.example", smtpHost: "smtp.shop.example", connectedAt: "2026-11-04T00:00:00.000Z" };
-  function mail(options: { refusal?: string; connected?: boolean; sendingProblem?: string; profile?: string; connect?: (request: Record<string, unknown>, reading?: (host: string) => void) => unknown;
+  function mail(options: { shared?: (id: string) => boolean; refusal?: string; connected?: boolean; sendingProblem?: string; profile?: string; connect?: (request: Record<string, unknown>, reading?: (host: string) => void) => unknown;
     account?: Record<string, unknown>; checkOutgoing?: (fields: Record<string, unknown>) => unknown } = {}) {
     const dataDir = mkdtempSync(join(tmpdir(), "omb-secret-cards-"));
     dirs.push(dataDir);
@@ -333,6 +333,7 @@ describe("the mailbox card", () => {
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir, providerKeysRefused: false,
       layerFolder: () => dataDir, turnVm: () => undefined,
       email: {
+        shared: options.shared ?? (() => true),
         connect: async (request, reading) => { connects.push(request as never); return (options.connect?.(request as never, reading) ?? { ok: true, account: ACCOUNT, inbox: { messages: 3 }, sending: { ok: true } }) as never; },
         refusal: () => options.refusal, connected: () => options.connected === true, sendingProblem: () => state.sendingProblem, profileAddress: () => options.profile,
         account: () => options.account as never,
@@ -375,6 +376,26 @@ describe("the mailbox card", () => {
     const first = card(fixture);
     await ask(fixture);
     expect(first.secret!.superseded).toBe(true);
+  });
+
+  it("never offers a shared credential or reveals an existing mailbox to an isolated bot", async () => {
+    const fixture = mail({ shared: id => id !== "ledger", connected: true });
+    expect(await ask(fixture, { address: ACCOUNT.address })).toMatchObject({ status: 403, body: { error: expect.stringContaining("Texting") } });
+    expect(fixture.lines).toEqual([]);
+  });
+
+  it.each([false, true])("rejects a mailbox card after the bot loses shared access (outgoing=%s)", async outgoing => {
+    let allowed = true;
+    const fixture = mail({ shared: () => allowed, connected: outgoing, sendingProblem: outgoing ? "busy" : undefined });
+    await ask(fixture, { address: ACCOUNT.address });
+    const { id, secret } = card(fixture);
+    allowed = false;
+    expect(await fixture.cards.saveEmailSecret("ledger", "t1", id, { value: PASSWORD })).toMatchObject({ status: 409 });
+    const context = { botId: "ledger", threadId: "t1", messageId: id, deviceId: "unit", target: secret!.target, requestKey: secret!.requestKey };
+    await expect(fixture.cards.provideSecretFromPhone(context as never, "unit")).rejects.toThrow("shared mailbox");
+    expect(fixture.connects).toEqual([]);
+    expect(fixture.checks).toEqual([]);
+    expect(fixture.resumed).toEqual([]);
   });
 
   it("is refused where a place can't have mailboxes, in its words", async () => {

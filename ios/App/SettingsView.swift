@@ -33,6 +33,9 @@ struct SettingsView: View {
                 .id(session.clientRevision)
             }
             AIConnectionsLink()
+            NavigationLink { TextingView() } label: {
+                Label { Text("Texting", tableName: "Texting") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+            }.accessibilityIdentifier("settings.texting")
             if let ui = FriendInvitation.resolve(locale.identifier) {
                 NavigationLink {
                     FriendInviteView(ui: ui, connectionID: session.connection.flatMap { connection in

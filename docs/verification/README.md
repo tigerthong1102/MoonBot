@@ -6,6 +6,8 @@ tools in `scripts/mcp-server.ts`, so verification uses the same URL
 validation, task pinning, bounded transcripts, wait states, and redaction as
 external MCP clients and scripts.
 
+See [Texting on Mac and iPhone](texting.md) for the isolated iMessage and bot mailbox checks.
+
 ## Launch
 
 Start a fixture in one terminal:

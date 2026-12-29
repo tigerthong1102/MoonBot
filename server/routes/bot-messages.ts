@@ -2,7 +2,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { CARD_WAITING_BODY, parseBotMessageOptions, waitsOnCard } from "./bot-message-options.ts";
 import { guardedSendSchema } from "./guarded-send-schema.ts";
-
 import { legacySourceRequest } from "../../shared/source-evidence.ts";
 import { ROOM_VIEW_ONLY } from "../../shared/app.ts";
 import { approvalModeFor } from "../../shared/approval-mode.ts";
@@ -48,6 +47,7 @@ import { noteTypedSend } from "../typed-sends.ts";
 import { engineSessionOutdated, startFresh } from "../fresh-start.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { refusalBody, refusalText, userError } from "../user-errors.ts";
+import { createDesktopTexting } from "./imessage-line.ts";
 import { createZaloModelAnalysis } from "./zalo-model-analysis.ts";
 import { createKnowledgeAnswers, type KnowledgeAnswerDeps } from "./knowledge-answers.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -55,14 +55,11 @@ import type { ReviewReport } from "../skill-review.ts";
 import { refineFocus } from "../review-signals.ts";
 
 type RunningInstance = ReturnType<ProviderRegistry["get"]>;
-
 type SkillResolution =
   | { claimed: false }
   | { claimed: true; status: number; error: string }
   | { claimed: true; outcome: "allowed-once" | "rejected"; alreadySettled?: true; settlementPending?: true; message?: string };
-
 type CardAnswer = { botId: string; botName?: string; threadId: string; requestId: string; behavior: string };
-
 type Behavior = "allow" | "deny" | "answer";
 
 export interface BotMessageRouteDeps {
@@ -88,10 +85,11 @@ export interface BotMessageRouteDeps {
   directTurnDispatchClaims: { get(threadId: string): { threadId: string } | undefined };
   groupSpeakers: ReadonlyMap<string, { botId: string }>;
   desktopManaged: boolean;
+  textingAllowed?: () => boolean;
   cloudHome: boolean;
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
   acceptDirectSend(input: DirectSendInput, guardedStart?: (currentAtStart: BotRecord) => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;
-  directSendRefusal(botId: string, threadId: string, admit?: boolean): { status: number; body: Record<string, unknown> } | null;
+  directSendRefusal(botId: string, threadId: string, admit?: boolean, personWaiting?: boolean): { status: number; body: Record<string, unknown> } | null;
   sendSequencer?: Pick<SendSequencer, "pending">;
   transferredSend?(botId: string, threadId: string, sendId: string): boolean;
   startTurn(botId: string, text: string, opts?: {
@@ -192,6 +190,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const pinnedClientThread = pinnedClientThreadGuard(store);
   const sourceDeps = deps.knowledge && { ...deps.knowledge, store, refusal: directSendRefusal, busy: threadBusy, sender: messageSender };
   const knowledge = sourceDeps && createKnowledgeAnswers(sourceDeps);
+  const imessage = sourceDeps && createDesktopTexting(sourceDeps, () => DESKTOP_MANAGED && !CLOUD_HOME && deps.textingAllowed?.() === true, id => registry.get(id), (id, thread) => directSendRefusal(id, thread, true, false));
   const zaloAnalysis = sourceDeps && createZaloModelAnalysis(sourceDeps, DESKTOP_MANAGED && !CLOUD_HOME, id => deps.registry.get(id));
   /** Security: a bot's own shell must never approve its own card, so a local request counts only from the desktop app, or
    * from a browser while every bot is idle. */
@@ -203,6 +202,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const appMessageRate = new AppMessageRate();
   const route: RouteHandler = async (ctx) => {
     const { req, res, path, method, auth, json, readBody } = ctx;
+    if (imessage && (path.endsWith("/imessage") || path.endsWith("/imessage-line"))) return imessage(ctx);
     if (path.endsWith("/zalo-model-analysis") && zaloAnalysis) return zaloAnalysis(ctx);
     if ((path.endsWith("/knowledge-answers") || path.endsWith("/knowledge-answers/verified") || path.endsWith("/knowledge-answers/verified/prepare")) && knowledge) return knowledge(ctx);
     let m: RegExpMatchArray | null = null;

@@ -17,6 +17,7 @@ import { AccountAppearance } from "../../AccountAppearance";
 import { BrowserTwin } from "../../BrowserTwin";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
+import { TextingBotLinks } from "./TextingBotLinks";
 import { OrganizationSettings } from "../../OrganizationSettings";
 import { useSheetOffered } from "../../AccountMenu";
 import { PlacesTogetherSwitch } from "../../PlacesTogetherSwitch";
@@ -24,6 +25,7 @@ import { SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows } from "../../
 import { UpdatesConsentRow } from "../../UpdatesConsent";
 import { useAccountSummary, useYou } from "../account-summary";
 import { useSettingsShell } from "../settings-shell";
+import { canOpenTexting } from "../settings-index";
 import { SpentRow } from "../plan-parts";
 import { profileLabel } from "@/lib/profile-name";
 
@@ -58,6 +60,7 @@ export function AccountPage() {
           : <SettingsLinkRow title={t(import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1"?"settings.bots.aboutYou":"settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
+    {canOpenTexting(ctx) && <TextingBotLinks />}
     {billing && (
       <SettingsGroup block="ai-billing"><SettingsRows>
         <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{webPlan ?? billing.url.hostname}</bdi>}

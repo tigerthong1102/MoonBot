@@ -48,11 +48,15 @@ export function careStore(db,key,clock,put,find){
   function stop(row,customer,at,store){
     const grant=permission(row,peerOf(row,customer));
     if(!grant)return;
-    const cutoff=grant.stockStoppedAt=Math.max(grant.stockStoppedAt??0,at);
+    const cutoff=Math.max(grant.stockStoppedAt??0,at);
+    grant.stockStoppedAt=cutoff;
     // A delayed opt-out still cancels all earlier requests, including ties.
     // A later explicit opt-in for another item belongs to the new conversation.
     const newer=clear(row,customer,false,undefined,cutoff);
-    const reopened=retireReplies(row,customer,store.cancelPending,w=>!(w.at>cutoff));
+    // A price enquiry never opts the customer back in. Older automatic
+    // acknowledgements did not have an explicit flag, but are always opt-ins.
+    const reopened=retireReplies(row,customer,store.cancelPending,
+      w=>!w.explicit || !(w.at>cutoff),w=>!(w.at>cutoff));
     if(reopened)store.publish(row,reopened,"Đã hủy tin nhắc hàng. Cần trả lời phần còn lại của khách.");
     return newer;
   }
@@ -121,31 +125,44 @@ export function careStore(db,key,clock,put,find){
     const sameItem=w=>w.name===next.name && w.unit===next.unit && !(w.at>at);
     // Refresh queued automatic replies even when recentAnswer would coalesce
     // the text. A manually written reply still applies if its facts agree.
+    let covered=false;
+    function refreshStock(alert){
+      // A single, unchanged, in-stock answer from the shop covers this repeat.
+      // Preserve its text and send deadline, but recover against the newest request.
+      if(!request.satisfied || alert.mixed || alert.items.length!==1)return false;
+      const item=alert.items[0];
+      if(!sameItem(item) || !item.ready || item.count!==next.count)return false;
+      item.at=at;
+      item.explicit=true;
+      covered=true;
+      return true;
+    }
     retireReplies(row,customer,cancelPending,w=>sameItem(w) &&
-      (w.count!==next.count || !!w.ready!==!!request.satisfied),sameItem);
+      (w.count!==next.count || !!w.ready!==!!request.satisfied),sameItem,refreshStock);
+    return covered;
   }
-  function retireReplies(row,customer,cancelPending,matches,automatic=matches){
+  function retireReplies(row,customer,cancelPending,matches,automatic=matches,refreshStock){
     const peer=peerOf(row,customer);
     if(!permission(row,peer))return;
     cancelPending(row,"favorites-"+peer.slice(0,16),({replyScope:scope})=>
       scope?.stockAlert?.items.some(automatic) || (scope?.watch && automatic(scope.watch)));
     const ticket=find(row,customer);
     if(!ticket)return;
-    const cancelled=cancelStockReplies(row,ticket,cancelPending,matches);
+    const cancelled=cancelStockReplies(row,ticket,cancelPending,matches,refreshStock);
     if(!cancelled)return;
     if(cancelled.items.length)recoverStock(row,cancelled,ticket.id);
     else if(settleCancelledReminder(row,ticket,cancelled) && cancelled.mixed)return ticket.id;
   }
   // A single owner message may answer several requests, and several messages
   // may still be queued. Preserve every unaffected item, newest version first.
-  function cancelStockReplies(row,ticket,cancelPending,matches=()=>true){
+  function cancelStockReplies(row,ticket,cancelPending,matches=()=>true,refreshStock){
     const replies=[];
     cancelPending(row,ticket.id,({replyScope})=>{
       const alert=replyScope?.stockAlert;
       if(!alert?.items.some(matches))return false;
       replies.push(alert);
       return true;
-    });
+    },refreshStock);
     if(!replies.length)return;
     replies.sort((a,b)=>b.version-a.version);
     const items=replies.flatMap(a=>a.items.filter(w=>!matches(w)));
@@ -161,7 +178,7 @@ export function careStore(db,key,clock,put,find){
     if(all){delete state.card;delete state.cardTimes;delete state.cardAt;}
     const ready=state.watches.filter(w=>w.notified);
     const size=state.watches.length;
-    state.watches=state.watches.filter(w=>fulfilled?!fulfills(fulfilled,w):w.at>cutoff);
+    state.watches=state.watches.filter(w=>fulfilled?!fulfills(fulfilled,w):w.explicit && w.at>cutoff);
     if(!cardRemoved && size===state.watches.length && (fulfilled || !state.stockTimes))return;
     if(!fulfilled && state.stockTimes){
       for(const [id,at] of Object.entries(state.stockTimes))if(at<=cutoff)delete state.stockTimes[id];

@@ -247,14 +247,21 @@ export function shopStore(ledger,key,clock,slot,books) {
   function cancelCustomer(row,recipient) {
     scrubContact.run(row.endpoint,contactKey(row,recipient));
   }
-  function cancelPending(row,orderId,affected) {
+  function cancelPending(row,orderId,affected,refreshStock) {
     if(affected){
       const replies=db.prepare("SELECT rowid AS position,id,content FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? "+
         "AND role='customer' AND status IN ('pending','deferred')").all(row.endpoint,orderId);
       let count=0;
       for(const reply of replies){
         const payload=JSON.parse(open(key,scope(row,reply.id),reply.content));
-        if(!affected(payload,reply.position))continue;
+        if(!affected(payload,reply.position)){
+          const stock=payload.replyScope?.stockAlert;
+          if(stock && refreshStock?.(stock)){
+            db.prepare("UPDATE zalo_shop_outbox SET content=? WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
+              .run(seal(key,scope(row,reply.id),JSON.stringify(payload)),row.endpoint,reply.id);
+          }
+          continue;
+        }
         count+=db.prepare("UPDATE zalo_shop_outbox SET status='cancelled' WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
           .run(row.endpoint,reply.id).changes;
       }

@@ -768,3 +768,51 @@ it("does not reopen an empty ticket when both items in a queued owner reply are 
   expect(test.bot.sent.map(m=>m.text)).not.toContain("Có gà và chay.");
   expect((await stock(2)).tickets[0].check.vi).toContain("2 Cơm gà");
 });
+it.each(["deliver","sold","timeout","lateStop"])("uses the pending owner answer once for the same in-stock request · %s",async mode=>{
+  const question="Khi nào có cơm gà báo em nhé",answer="Món cơm gà có rồi bạn nhé.";
+  await say(question);
+  await stock(1);
+  await blockDelivery();
+  await queueOwnerReply(answer);
+  const old=test.event("first","Hủy nhắc hàng",{date:++now});
+  now+=2000;
+  await say(question);
+  if(mode==="lateStop")expect((await test.hook(old)).status).toBe(200);
+  if(mode==="sold")await stock(0);
+  if(mode==="timeout")now+=16*60_000;
+  const result=await releaseDelivery();
+  const sent=test.bot.sent.filter(m=>m.chat_id==="room-first").map(m=>m.text);
+  expect(sent.filter(t=>t.includes("Hiện có đủ"))).toEqual([]);
+  const delivered=mode==="deliver" || mode==="lateStop";
+  expect(sent.filter(t=>t===answer)).toHaveLength(delivered?1:0);
+  if(!delivered){
+    expect(result.tickets[0].check.vi).toContain("Cơm gà");
+    expect((await alerts()).count).toBe(1);
+    expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);
+  }
+});
+it.each(["later","queued","explicit"])("does not turn a price question into a new opt-in after a late stop · %s",async mode=>{
+  await veganStock(0);
+  await say("Menu");
+  const stop=test.event("first","Hủy nhắc hàng",{date:++now});
+  now+=3000;
+  await say("Giá 2 cơm gà");
+  if(mode==="queued"){
+    await stock(2);
+    await blockDelivery();
+    await queueOwnerReply("Gà có lại rồi.");
+  }
+  if(mode==="explicit"){
+    await blockDelivery();
+    await say("Khi nào có cơm chay báo em nhé");
+  }
+  expect((await test.hook(stop)).status).toBe(200);
+  if(mode!=="later")await releaseDelivery();
+  if(mode!=="queued")await stock(2);
+  expect((await alerts()).count).toBe(0);
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà có lại rồi.");
+  if(mode==="explicit"){
+    expect(test.bot.sent.some(m=>m.text.includes("báo chủ") && m.text.includes("Cơm chay"))).toBe(true);
+    expect((await veganStock(1)).tickets[0].check.vi).toContain("Cơm chay");
+  }
+});

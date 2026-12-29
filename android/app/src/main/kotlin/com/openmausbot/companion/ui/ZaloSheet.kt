@@ -11,13 +11,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +52,19 @@ internal fun ZaloConnection.shopLabel(shop: ZaloShopSummary): String {
     val code = MessageDigest.getInstance("SHA-256").digest(thread.toByteArray(Charsets.UTF_8))
         .take(5).joinToString("") { "%02X".format(Locale.ROOT, it) }
     return "$label · $code"
+}
+
+@Composable
+internal fun ZaloCheckbox(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Checkbox(checked, onCheckedChange = null, enabled = enabled)
+        Text(label)
+    }
 }
 
 @Composable
@@ -127,8 +143,8 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
         if (result == null) issue = tr("Không thể kết nối Zalo. Hãy kiểm tra mã Bot rồi thử lại.", "Couldn’t connect to Zalo. Check your bot token and try again.")
         openActive(current, user)
     }
-    fun approve(user: ZaloConnection, bot: ZaloConnection) = submit { current ->
-        result = session.zaloConnection(current, ZaloRequest.Approve(user, bot))
+    fun approve(user: ZaloConnection, bot: ZaloConnection, dailyLimit: Int?) = submit { current ->
+        result = session.zaloConnection(current, ZaloRequest.Approve(user, bot, dailyLimit))
         if (result == null) {
             owner = null
             needsStatus = true
@@ -145,7 +161,7 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
         val shop = selected
         val account = owner
         if (shop != null && epoch != null && account != null) {
-            ZaloDashboard(session, epoch, account, shop, vi) { selected = null }
+            ZaloDashboard(session, epoch, account, shop, vi) { selected = null; viewBots() }
             return@ModalBottomSheet
         }
         Column(
@@ -167,10 +183,27 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                     user.account?.takeIf { it.isNotBlank() }?.let { Text("StartupBot · " + it, style = MaterialTheme.typography.bodyMedium) }
                     Text(tr("Ken nhận tin khi khách đồng ý và tự nhận đơn sau khi bạn lưu bảng giá.",
                         "Ken responds with customer consent and automates orders after you save prices."))
-                    Text(if (reply.providerPlan == true) tr("Dùng gói Zalo của bạn. Zalo có thể tính phí. StartupBot không tự mua thêm lượt.",
-                        "Replies use your Zalo plan. Zalo may charge you. StartupBot will not buy additional messages.")
-                    else tr("Giới hạn " + reply.limit + " tin trong 24 giờ, dùng hạn mức của bot.",
-                        "Up to " + reply.limit + " messages per 24 hours, using your bot’s allowance."))
+                    var usePlan by remember(reply.id) { mutableStateOf(false) }
+                    var dailyLimit by remember(reply.id) { mutableStateOf(reply.limit?.toString().orEmpty()) }
+                    val plan = reply.providerPlan == true && (!reply.allowPlan || usePlan)
+                    val maximum = reply.maxLimit
+                    val custom = maximum != null && !plan
+                    val cap = dailyLimit.toIntOrNull()
+                    val valid = !custom || cap != null && cap in 1..(maximum ?: 0)
+                    if (reply.allowPlan) ZaloCheckbox(
+                        tr("Dùng gói Zalo, không giới hạn thêm", "Use my Zalo plan without an extra cap"), usePlan
+                    ) { usePlan = it }
+                    if (plan) Text(tr("StartupBot không giới hạn số tin gửi. Zalo có thể tính phí. StartupBot không tự mua thêm lượt.",
+                        "StartupBot won’t cap sends. Zalo fees may apply. StartupBot won’t buy extra messages."))
+                    else if (maximum != null) {
+                        OutlinedTextField(dailyLimit, { dailyLimit = it }, singleLine = true, isError = !valid,
+                            modifier = Modifier.fillMaxWidth().testTag("zalo-daily-limit"),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            label = { Text(tr("Số tin tối đa trong 24 giờ", "Maximum messages per 24 hours")) })
+                        Text(tr("Chọn từ 1 đến $maximum tin mỗi 24 giờ. Zalo có thể tính phí.",
+                            "Choose 1 to $maximum messages per 24 hours. Zalo fees may apply."))
+                    } else Text(tr("Giới hạn ${reply.limit} tin trong 24 giờ. Zalo có thể tính phí.",
+                        "Up to ${reply.limit} messages per 24 hours. Zalo fees may apply."))
                     var expanded by remember { mutableStateOf(false) }
                     TextButton(onClick = { expanded = !expanded }) { Text(tr("Chi tiết và điều khoản", "Details and terms")) }
                     if (expanded) {
@@ -178,7 +211,7 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                         Text(tr("Điều khoản và quyền riêng tư", "Terms and privacy"))
                         Text(reply.terms.joinToString("\n\n"))
                     }
-                    Button(onClick = { approve(user, reply) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { approve(user, reply, if (custom) cap else null) }, enabled = valid, modifier = Modifier.fillMaxWidth()) {
                         Text(tr("Đồng ý kết nối", "Agree and connect"))
                     }
                     TextButton(onClick = { result = null }) { Text(tr("Đổi bot", "Choose another bot")) }
@@ -198,10 +231,11 @@ private fun ZaloForm(session: Session, epoch: Long?, vi: Boolean, close: () -> U
                     user?.accounts?.forEach { item ->
                         TextButton(
                             onClick = { token = ""; selected = item },
-                            enabled = item.thread != null && item.phase in listOf("active", "paused", "repair"),
+                            enabled = item.thread != null && item.phase in listOf("active", "paused", "repair", "disconnecting"),
                             modifier = Modifier.testTag("zalo-dashboard-" + item.slot),
                         ) {
                             Text(user.shopLabel(item) + " · " + if (item.phase == "active") tr("Đã kết nối", "Connected")
+                                else if (item.phase == "paused") tr("Đã tạm dừng", "Paused")
                                 else tr("Cần kiểm tra", "Check connection"))
                         }
                     }

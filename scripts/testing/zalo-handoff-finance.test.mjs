@@ -2,6 +2,8 @@ import {randomBytes} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {afterEach,expect,it,vi} from "vitest";
 import {businessBooks} from "../../apps/ai-pilot/zalo-finance.mjs";
+import {paymentPhoto,renderTransfer} from "../../apps/ai-pilot/zalo-payment.mjs";
+import {slipPaymentNote} from "../../apps/ai-pilot/zalo-payment-ui.js";
 import {createShop} from "../../apps/ai-pilot/zalo-hub.mjs";
 import {shopStore} from "../../apps/ai-pilot/zalo-shop-store.mjs";
 import {admitCustomer} from "../../apps/ai-pilot/zalo-shop-consent.mjs";
@@ -30,7 +32,7 @@ function fixture() {
   const clock=()=>now;
   const books=businessBooks({ledger,settings,clock});
   const store=shopStore(ledger,settings.zaloShop.key,clock,slot,books);
-  store.create(owner,{accountId:"17",accountName:"Tiệm thử"},"fixture",shop,100);
+  store.create(owner,{accountId:"17",accountName:"Tiệm thử"},"17:synthetic-only",shop,100);
   const row=store.load(owner);
   row.phase="active";
   const o={id:"DH001",phase:"kitchen",at:now-1000,revision:1,customer:"Khách 1",sender:"fixture-contact",
@@ -68,6 +70,255 @@ function openChannel(f){
   };
   return {execute,http};
 }
+
+it("keeps the QR reference for each same-name shop after both disconnect without retaining the QR or bank note",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(),key=f.settings.zaloShop.key;
+  f.settings.zaloShop.shops.push({owner,slot:"west",limit:100});
+  const second=shopStore(f.ledger,key,f.clock,"west",f.books);
+  second.create(owner,{accountId:"18",accountName:f.row.data.name},"fixture",shop,100);
+  const bits=renderTransfer("TESTONLY"),codes=[];
+  for(const row of [f.row,second.load(owner)]){
+    row.data.payment={id:"fixture-qr",bits,note:"Private bank note"};
+    const o={...f.o,phase:"done",sender:JSON.stringify(["buyer","private-room"])};
+    row.data.book.orders=[o];
+    f.books.record(row,o);
+    const photo=paymentPhoto(row,{role:"customer",orderId:o.id},"private-room",row.data.payment.id,"Done");
+    const code=photo.caption.match(/DH001 ([A-F0-9]{10}) Private bank note/)[1];
+    expect(code).toEqual(o.paymentCode);
+    codes.push(code);
+    delete row.data.payment;
+    f.books.record(row,o);
+  }
+  expect(codes[0]).not.toBe(codes[1]);
+  db.exec("DELETE FROM zalo_shops");
+  const http=vi.fn(()=>{throw Error("unexpected vendor call");});
+  channel=createShop({...f,http,changed(){}});
+  const run=(action,extras={})=>channel.execute(owner,"fixture",{action,period:"all",...extras},()=>{});
+  for(const action of ["report","statement"]){
+    const result=await run(action);
+    expect(result.sources.map(a=>a.paymentCode)).toEqual(codes);
+    expect(result.accounts).toMatchObject(codes.map(paymentCode=>({paymentCode,name:f.row.data.name,
+      orders:[{id:"DH001",paymentCode,due:50000}]})));
+    expect(JSON.stringify(result)).not.toMatch(/Private bank note|private-room|fixture-qr|thread/);
+    expect(JSON.stringify(result)).not.toContain(bits);
+  }
+  const {accounts:[,west]}=await run("statement");
+  const paid=await run("collect",{book:west.book,id:"DH001",version:west.orders[0].version,amount:20000,consent:true});
+  expect(paid.accounts.map(a=>[a.orders[0].paymentCode,a.orders[0].due])).toEqual([[codes[0],50000],[codes[1],30000]]);
+  expect(http).not.toHaveBeenCalled();
+});
+
+it.each(["kiotviet","sapo"])("keeps separate %s references after both shops disconnect without QR",async provider=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(),http=vi.fn(()=>{throw Error("unexpected vendor call");});
+  f.settings.zaloShop.shops.push({owner,slot:"west",limit:100});
+  const west=shopStore(f.ledger,f.settings.zaloShop.key,f.clock,"west",f.books);
+  west.create(owner,{accountId:"18",accountName:f.row.data.name},"18:synthetic-only",shop,100);
+  channel=createShop({...f,http,changed(){}});
+  const run=(action,extra={})=>channel.execute(owner,"fixture",{action,period:"all",consent:true,...extra},()=>{});
+  const codes=[],threads=[];
+  for(const store of [f.store,west]){
+    const row=store.load(owner),o={...f.o};
+    row.data.grants={[digest(JSON.stringify([row.endpoint,o.sender]))]:{state:"allowed",expires:midnight+86400000}};
+    row.data.book.orders=[o];
+    const destination={store:"tiem-thu",name:"Tiệm",...(provider==="kiotviet"?{branch:1}:{})};
+    const claim={action:"saleClaim",thread:row.thread,consent:true,order:o.id,provider,destination,orderRevision:o.revision,orderAt:o.at,total:o.total};
+    const {id}=orderTransfer(row.data,claim,f.clock());
+    f.books.record(row,o);
+    orderTransfer(row.data,{action:"saleReceipt",order:o.id,provider,id,result:"unknown"},f.clock());
+    f.books.handoff(row,o);
+    codes.push(digest(row.thread).slice(0,10).toUpperCase());
+    threads.push(row.thread);
+    row.phase="disconnecting";
+    store.save(row);
+    await run("disconnect",{slot:row.slot,thread:row.thread,revision:row.revision,localOnly:true});
+    expect(store.load(owner)).toBeFalsy();
+  }
+  channel.shutdown();
+  channel=createShop({...f,http,changed(){}});
+  const result=await run("statement");
+  expect(new Set(codes).size).toBe(2);
+  expect(result.accounts).toMatchObject(codes.map(shopCode=>({offlineHandoffs:true,
+    offline:[{id:"DH001",transferShopCode:shopCode}],
+    handoffs:[{id:"DH001",transfer:{provider,shopCode,state:"unknown"}}]})));
+  expect(result.sources.every(a=>!a.paymentCode)).toBe(true);
+  for(const thread of threads)expect(JSON.stringify(result)).not.toContain(thread);
+  expect(JSON.stringify(result)).not.toContain("fixture-contact");
+  const second=result.accounts[1];
+  const checked=await run("reconcileOffline",{book:second.book,id:"DH001",resolution:"checkTransfer",version:second.handoffs[0].version});
+  expect(checked.accounts.map(a=>a.handoffs[0].transfer)).toMatchObject([
+    {shopCode:codes[0],state:"unknown"},{shopCode:codes[1],state:"checked"}]);
+  expect(checked.totals).toEqual(result.totals);
+  expect(http).not.toHaveBeenCalled();
+});
+
+it("keeps each outstanding POS reference across handoff pages and overnight without borrowing a later code",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(),code=digest(f.row.thread).slice(0,10).toUpperCase();
+  const sale={provider:"sapo",state:"unknown",destination:{store:"tiem-thu"},shopCode:code};
+  for(let i=1;i<=51;i++){
+    const id="DH"+String(i).padStart(3,"0");
+    f.books.record(f.row,{...f.o,id,sale});
+  }
+  f.books.record(f.row,{...f.o,id:"DH052",sale:{...sale,state:"skipped"}});
+  f.books.record(f.row,{...f.o,id:"DH053",sale:{...sale,shopCode:undefined}});
+  db.exec("DELETE FROM zalo_shops");
+  const http=vi.fn(()=>{throw Error("unexpected vendor call");});
+  channel=createShop({...f,http,changed(){}});
+  const read=async(period,handoffBefore)=>(await channel.execute(owner,"fixture",{
+    action:"statement",period,book:f.book,handoffBefore
+  },()=>{})).accounts[0];
+  const first=await read("all");
+  expect(first.handoffs).toHaveLength(50);
+  expect(first.handoffs.some(h=>h.id==="DH001")).toBe(false);
+  expect(first.offline.filter(o=>o.transferShopCode===code)).toHaveLength(51);
+  expect(first.offline.filter(o=>!o.transferShopCode).map(o=>o.id).sort()).toEqual(["DH052","DH053"]);
+  const older=await read("all",first.olderHandoffs);
+  expect(older.offline).toEqual(first.offline);
+  f.at(midnight+1000);
+  const next=await read("2026-12-27");
+  expect(next.handoffs).toBeUndefined();
+  expect(next.offline).toEqual(first.offline);
+  f.books.handoff(f.row,{...f.o,id:"DH052",sale},midnight);
+  const bill=period=>f.books.report(owner,period).accounts[0].orders.find(o=>o.id==="DH052");
+  expect(bill("2026-12-26")).not.toHaveProperty("transferShopCode");
+  expect(bill("2026-12-27").transferShopCode).toBe(code);
+  expect(http).not.toHaveBeenCalled();
+});
+
+it("keeps the original ID-only POS reference on legacy transfers after reopening and review",()=>{
+  const f=fixture();
+  transfer(f,"unknown");
+  f.store.save(f.row);
+  const row=f.store.load(owner),order=row.data.book.orders[0];
+  expect(f.store.view(row).orders[0].transfer).not.toHaveProperty("shopCode");
+  expect(handoffs(f)[0].transfer).not.toHaveProperty("shopCode");
+  expect(reconcileHandoff(row.data,{order:order.id,kind:"transfer",consent:true},f.clock())).toBe(true);
+  f.books.handoff(row,order);
+  expect(handoffs(f)[0].transfer.state).toBe("checked");
+  expect(handoffs(f)[0].transfer).not.toHaveProperty("shopCode");
+});
+
+it("links a current order only once the balance becomes eligible for QR",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(),{row,o}=f;
+  row.data.payment={id:"fixture-qr",bits:renderTransfer("TESTONLY"),note:"Private note"};
+  Object.assign(o,{phase:"done",total:500000000,items:[{name:"Kit",count:10,price:50000000}],
+    sender:JSON.stringify(["buyer","private-room"])});
+  row.data.grants={[digest(JSON.stringify([row.endpoint,o.sender]))]:{state:"allowed",expires:midnight+86400000}};
+  f.books.record(row,o);
+  f.store.save(row);
+  channel=createShop({...f,http:vi.fn(()=>{throw Error("unexpected vendor call");}),changed(){}});
+  const run=(action,extras={})=>channel.execute(owner,"fixture",{action,period:"all",...extras},()=>{});
+  const before=await run("statement");
+  expect(before.accounts[0].orders[0].paymentCode).toBeUndefined();
+  f.at(midnight+1000);
+  const after=await run("collect",{book:f.book,id:o.id,version:before.accounts[0].orders[0].version,amount:100000000,consent:true});
+  const code=digest(row.thread).slice(0,10).toUpperCase();
+  expect(after.accounts[0].orders[0]).toMatchObject({paymentCode:code,due:400000000});
+  expect(f.store.load(owner).data.book.orders[0].paymentCode).toBe(code);
+  expect(after.sources[0].paymentCode).toBe(code);
+  expect((await run("report",{period:"2026-12-26"})).accounts[0].orders[0].paymentCode).toBeUndefined();
+});
+
+it("links outstanding slips to the right shop when QR is enabled after completion",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture();
+  f.settings.zaloShop.shops.push({owner,slot:"west",limit:100});
+  const west=shopStore(f.ledger,f.settings.zaloShop.key,f.clock,"west",f.books);
+  west.create(owner,{accountId:"18",accountName:f.row.data.name},"fixture",shop,100);
+  const stores=[f.store,west],codes=[];
+  for(const store of stores){
+    const row=store.load(owner);
+    row.phase="active";
+    const o={...f.o,phase:"done",sender:JSON.stringify(["buyer","private-room"])};
+    row.data.grants={[digest(JSON.stringify([row.endpoint,o.sender]))]:{state:"allowed",expires:midnight+86400000}};
+    row.data.book.orders=[o,{...o,id:"DH002",skipQr:true},{...o,id:"DH003",paid:o.total},{...o,id:"DH004"}];
+    for(const order of row.data.book.orders)f.books.record(row,order,f.clock(),order.id==="DH004");
+    store.save(row);
+    codes.push(digest(row.thread).slice(0,10).toUpperCase());
+  }
+  expect(codes[0]).not.toBe(codes[1]);
+  const http=vi.fn(()=>{throw Error("unexpected vendor call");});
+  channel=createShop({...f,http,changed(){}});
+  const run=(action,extra={})=>channel.execute(owner,"fixture",{action,period:"all",...extra},()=>{});
+  const bits=renderTransfer("00020101021138520010A000000727012200060000000108TESTONLY0208QRIBFTTA53037045802VN63046DEB");
+  const toggle=async(store,enabled)=>{
+    const row=store.load(owner);
+    await run("paymentQr",{slot:row.slot,thread:row.thread,revision:row.revision,authority:row.data.authority,
+      consent:true,enabled,bits,note:"Bep may"});
+  };
+  const before=await run("statement");
+  f.at(midnight+1000);
+  await toggle(west,true);
+  const partial=await run("statement",{watermark:before.watermark});
+  expect(partial.sources.map(s=>s.paymentCode)).toEqual([undefined,codes[1]]);
+  await toggle(f.store,true);
+  const linked=await run("statement");
+  expect(linked.totals).toEqual(before.totals);
+  expect(linked.accounts.map(a=>a.orders.find(o=>o.id==="DH001").paymentCode)).toEqual(codes);
+  expect(stores.map(store=>store.load(owner).data.book.orders[0].paymentCode)).toEqual(codes);
+  expect(linked.accounts.every(a=>a.orders.filter(o=>o.id!=="DH001").every(o=>!o.paymentCode))).toBe(true);
+  expect(JSON.stringify(linked)).not.toMatch(/Bep may|TESTONLY|private-room/);
+  expect(JSON.stringify(linked)).not.toContain(bits);
+  await toggle(west,false);
+  await toggle(west,true);
+  expect((await run("statement")).watermark).toBe(linked.watermark);
+  expect((await run("report",{period:"2026-12-26"})).accounts.every(a=>a.orders.every(o=>!o.paymentCode))).toBe(true);
+  expect(http).not.toHaveBeenCalled();
+});
+
+it("restores a pre-upgrade slip reference only from that order's ledger entry on reopen",()=>{
+  const f=fixture(),{row,books}=f;
+  const sender=JSON.stringify(["buyer","private-room"]);
+  const older={...f.o,id:"DH002",phase:"done",sender};
+  books.record(row,older);
+  row.data.payment={id:"fixture-qr",bits:renderTransfer("TESTONLY"),note:"Bep May"};
+  const issued={...f.o,phase:"done",sender};
+  books.record(row,{...issued});
+  row.data.book.orders=[issued,older];
+  for(const o of row.data.book.orders)
+    f.store.enqueue(row,o.id,"customer","private-room","Done",row.data.payment.id,f.clock()+120000);
+  f.store.save(row);
+  const before=books.report(owner,"all");
+  const code=before.accounts[0].orders.find(o=>o.id===issued.id).paymentCode;
+  expect(code).toBe(digest(row.thread).slice(0,10).toUpperCase());
+  expect(f.store.load(owner).data.book.orders.every(o=>!o.paymentCode)).toBe(true);
+  const reopen=()=>shopStore(f.ledger,f.settings.zaloShop.key,f.clock,slot,businessBooks(f));
+  const store=reopen(),restored=store.load(owner),view=store.view(restored);
+  expect(view.orders.map(o=>o.paymentCode)).toEqual([code,undefined]);
+  expect(view.orders.map(o=>slipPaymentNote(view,o))).toEqual([code+" Bep May","Bep May"]);
+  const pending=db.prepare("SELECT * FROM zalo_shop_outbox WHERE status='pending'").all();
+  expect(pending).toHaveLength(2);
+  for(const item of pending){
+    const o=view.orders.find(order=>order.id===item.orderId);
+    const {recipient,paymentRef,text}=store.unpack(restored,item);
+    const photo=paymentPhoto(restored,item,recipient,paymentRef,text);
+    expect(photo.caption).toContain("Nội dung chuyển khoản: "+o.id+" "+slipPaymentNote(view,o)+"\n");
+  }
+  expect(reopen().load(owner).revision).toBe(restored.revision);
+  expect(books.report(owner,"all")).toEqual(before);
+});
+
+it("does not backfill a transfer reference for a skipped QR, an old receipt or a migrated sale",()=>{
+  const f=fixture(),o={...f.o,phase:"done"};
+  f.books.record(f.row,o);
+  f.row.data.payment={id:"later"};
+  f.books.record(f.row,o);
+  f.books.record(f.row,{...o,id:"DH002",skipQr:true});
+  f.books.record(f.row,{...o,id:"DH003"},f.clock(),true);
+  f.books.record(f.row,{...o,id:"DH004",paid:o.total});
+  const [a]=f.books.report(owner,"all").accounts;
+  expect(a.paymentCode).toBeUndefined();
+  expect(a.orders).toHaveLength(4);
+  expect(a.orders.every(order=>!order.paymentCode)).toBe(true);
+  expect(o.paymentCode).toBeUndefined();
+  const fresh={...o,id:"DH005"};
+  f.books.record(f.row,fresh);
+  expect(fresh.paymentCode).toBe(digest(f.row.thread).slice(0,10).toUpperCase());
+  expect(o.paymentCode).toBeUndefined();
+});
 
 it.each(["sapo","kiotviet"])("detects reused %s receipts across shifts and restarts",async provider=>{
   const f=fixture();

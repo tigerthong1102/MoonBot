@@ -23,6 +23,15 @@ it("forces a refresh when a customer withdraws access, even with open conversati
   const {historyRemoved}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
   const messages=[{from:"customer",text:"Private"}],tickets=[{id:"YC-1",version:1,messages}];
   const before={orders:[order],tickets,messages};
+  const card={...tickets[0],check:{vi:"Thông tin riêng",en:"Private details"}};
+  const current={...before,tickets:[card]};
+  expect(historyRemoved(current,structuredClone(current))).toBe(false);
+  expect(historyRemoved(current,before)).toBe(true);
+  for(const lang of ["vi","en"]){
+    const next=structuredClone(current);
+    next.tickets[0].check[lang]="updated";
+    expect(historyRemoved(current,next)).toBe(true);
+  }
   expect(historyRemoved(before,{...before,tickets:[]})).toBe(true);
   expect(historyRemoved(before,{...before,tickets:[{...tickets[0],version:2,messages:[]}]})).toBe(true);
   expect(historyRemoved(before,{...before,messages:[]})).toBe(true);
@@ -94,6 +103,97 @@ it("opens only the requested slip and never calls a model or a send route",async
   expect(document.querySelectorAll(".zalo-ticket")).toHaveLength(1);
   expect(api.mock.calls.map(([path,body])=>[path,body.action])).toEqual([["zalo-shop","sync"]]);
   shop.available(false);
+});
+
+it.each([undefined,"AABB123456"])("uses only the recorded order code in the QR preview and PDF · %s",async paymentCode=>{
+  document.documentElement.lang="vi";
+  document.body.innerHTML='<button id="zaloShop">+</button><dialog id="zaloPanel"><div id="zaloBar"><h2 id="zaloTitle"></h2><button id="zaloClose"></button><div id="zaloNotice"></div></div><div id="zaloContent"></div></dialog>';
+  const {installZaloShop}=await import("../../apps/ai-pilot/zalo-shop-ui.js");
+  const sale={...order,phase:"done",at:100,paymentCode};
+  const state={slot:"main",thread:"shop",phase:"active",name:"Bếp Mây",shop:{automatic:true,products:[]},
+    orders:[sale],messages:[],queue:{},roles:[],limit:500,used:1,paymentCode:"CCCC123456",payment:{bits:"AA==",note:"Bep May"}};
+  const api=vi.fn(async(_,b)=>Response.json(b.action==="readLayout"?{layout:{}}:state));
+  const shop=installZaloShop({el:id=>document.getElementById(id),api,owner:()=>"alice"});
+  const ctx=vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue({
+    createImageData:()=>({data:new Uint8ClampedArray(384*384*4)}),putImageData(){}});
+  const png=vi.spyOn(HTMLCanvasElement.prototype,"toDataURL").mockReturnValue("data:image/png;base64,AA==");
+  const jobs=[];
+  vi.stubGlobal("Worker",class{postMessage(job){jobs.push(job);this.onmessage({data:{error:"stop-before-download"}});}terminate(){}});
+  try{
+    shop.available(true);
+    expect(shop.command("Ken, soạn phiếu DH012 cho khách")).toBe(true);
+    await vi.waitFor(()=>expect(document.querySelector('[data-report="pdf"]')).toBeTruthy());
+    const slip=document.querySelector("[data-slip]");
+    const note=[paymentCode,"Bep May"].filter(Boolean).join(" ");
+    expect(slip.textContent).toContain("DH012 "+note);
+    const pdf=slip.querySelector('[data-report="pdf"]');
+    pdf.closest("details").open=true;pdf.click();
+    await vi.waitFor(()=>expect(jobs).toHaveLength(1));
+    expect(jobs[0].ledger.payment.note).toBe(note);
+  }finally{shop.available(false);ctx.mockRestore();png.mockRestore();}
+});
+
+it("finds the QR reference for two matching shop names and order IDs before recording a receipt",async()=>{
+  const {drawStatement}=await import("../../apps/ai-pilot/zalo-statement-ui.js");
+  vi.stubGlobal("Option",function Option(text,value){
+    const option=document.createElement("option");option.textContent=text;option.value=value;return option;
+  });
+  const root=document.body,request=vi.fn();
+  const accounts=["AABB123456","ABCD123456"].map((paymentCode,i)=>({
+    name:"Tiệm thử",slot:i?"west":"main",book:"ledger-"+i,paymentCode,
+    orders:[{id:"DH001",paymentCode,version:10+i,due:50000,total:50000,age:1,time:"10:00",items:[]}]
+  }));
+  accounts[0].orders.push({id:"DH002",version:12,due:10000,total:10000,age:0,time:"11:00",items:[]});
+  const totals=Object.fromEntries("finished goods fees gross received returned net opening issued recovered advances cod refund".split(" ").map(key=>[key,0]));
+  drawStatement(root,{period:"all",today:"2026-12-27",current:true,accounts,sources:accounts,totals:{...totals,unsettled:110000}},request,()=>{});
+  expect([...root.querySelectorAll("select option")].at(-1).textContent).toContain("ABCD123456");
+  expect(root.querySelectorAll("article")[2].textContent).not.toContain("AABB123456");
+  const search=root.querySelector("input[type=search]");
+  for(const query of ["DH002 ABCD123456 Bep May","DH001 AABB000000 Bep May"]){
+    search.value=query;search.dispatchEvent(new Event("input"));
+    expect(root.querySelectorAll("article")).toHaveLength(0);
+  }
+  for(const query of ["abcd123456","dh001 abcd123456","DH001  ABCD123456 Bep may","DH001 ABCD123456 Bep May","DH001\u00a0ABCD123456 Bếp Mây"]){
+    search.value=query;search.dispatchEvent(new Event("input"));
+    expect(root.querySelectorAll("article")).toHaveLength(1);
+    expect(root.querySelector("article").textContent).toContain("DH001 ABCD123456");
+  }
+  expect(JSON.stringify(accounts)).not.toMatch(/Bep May|Bếp Mây/i);
+  expect(request).not.toHaveBeenCalled();
+  root.querySelector("article button").click();
+  expect(request).toHaveBeenCalledWith("collect",expect.objectContaining({book:"ledger-1",id:"DH001",version:11,amount:50000}));
+  expect(JSON.stringify(request.mock.calls)).not.toContain("Bếp Mây");
+});
+
+it("shows the retail reference on each offline order and its matching reconciliation button without QR",async()=>{
+  const {drawStatement}=await import("../../apps/ai-pilot/zalo-statement-ui.js");
+  vi.stubGlobal("Option",function Option(text,value){
+    const option=document.createElement("option");option.textContent=text;option.value=value;return option;
+  });
+  const request=vi.fn(),root=document.body;
+  const accounts=["AABB123456","ABCD123456"].map((shopCode,i)=>({
+    name:"Tiệm thử",slot:i?"west":"main",book:"ledger-"+i,orders:[],offlineHandoffs:true,
+    offline:[{id:"DH001",version:8+i,phase:"kitchen",total:50000,paid:0,settled:0,items:[]}],
+    handoffs:[{id:"DH001",version:20+i,time:"10:00",transfer:{shopCode,provider:"sapo",state:"unknown",destination:{store:"qa"}}}]
+  }));
+  const totals=Object.fromEntries("finished goods fees gross received returned net opening issued recovered advances cod refund unsettled".split(" ").map(key=>[key,0]));
+  drawStatement(root,{period:"all",today:"2026-12-27",current:true,accounts,sources:accounts,totals},request,()=>{});
+  for(const [i,account] of accounts.entries()){
+    const ref="DH001 "+account.handoffs[0].transfer.shopCode;
+    expect(root.querySelectorAll("article strong")[i].textContent).toContain(ref);
+    const button=[...root.querySelectorAll("button")].find(b=>b.textContent.includes(ref));
+    expect(button.parentElement.querySelector("p").textContent).toContain(ref);
+    if(i===1)button.click();
+  }
+  expect(request).toHaveBeenCalledExactlyOnceWith("reconcileOffline",expect.objectContaining({book:"ledger-1",id:"DH001",version:21,resolution:"checkTransfer"}));
+  root.replaceChildren();
+  const carried=accounts.map(({handoffs,offline,...a})=>({...a,
+    offline:[{...offline[0],transferShopCode:handoffs[0].transfer.shopCode},{...offline[0],id:"DH002"}]}));
+  drawStatement(root,{period:"2026-12-27",today:"2026-12-27",current:true,accounts:carried,sources:carried,totals},request,()=>{});
+  const labels=[...root.querySelectorAll("article strong")].map(e=>e.textContent);
+  expect(labels[0]).toContain("DH001 AABB123456");
+  expect(labels[2]).toContain("DH001 ABCD123456");
+  expect(labels[1]+labels[3]).not.toMatch(/AABB123456|ABCD123456/);
 });
 
 it("groups receivables in one book only without exposing customer identity in the draft",async()=>{

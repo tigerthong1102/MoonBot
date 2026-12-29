@@ -121,14 +121,18 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
       return saved.ok?reply(200,{ok:true}):saved;
     }
     if(!order)invalid();
-    const plan=salePlan(provider,catalog,b.branch,order);
+    const plan=salePlan(provider,catalog,b.branch,order,thread);
     const token=proof([thread,s.revision,order.id,link.id,plan]);
     if(action==="preview")return reply(200,{token,lines:plan.lines,branch:plan.branch,total:plan.total});
     if(b.consent!==true || b.token!==token)return failure("refresh");
     const ref={provider,order:order.id};
     const claim=await rpc("saleClaim",{...ref,...guard,total:order.total,orderRevision:order.revision,orderAt:order.at,
       destination:{store:link.store,branch:b.branch,name:plan.branch}});
-    if(!claim.ok)return claim;
+    if(!claim.ok){
+      if(claim.status===409 && (await claim.clone().json().catch(()=>null))?.error?.code==="shop_changed")
+        return failure("refresh");
+      return claim;
+    }
     const saved=await claim.json();
     if(!saved.id)return failure("check_destination");
     let current=false;

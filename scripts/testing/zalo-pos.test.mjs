@@ -1,4 +1,5 @@
 import {admitCustomer} from "../../apps/ai-pilot/zalo-shop-consent.mjs";
+import {shopCode} from "../../apps/ai-pilot/ledger-digest.mjs";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {mobileZaloConnection} from "../../apps/ai-pilot/mobile-zalo-connection.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
@@ -321,6 +322,22 @@ function providerMock(provider,posts,timeout=false,details={},envelope={}){
     return Response.json(kiot?{id:19,total:90000,totalPayment:0,branchId:5,...details}:{...envelope,order:{id:19,total_price:"90000.00",financial_status:"pending",...details}});
   };
 }
+it.each([["kiotviet","/connect/token"],["kiotviet","/branches"],["kiotviet","/products"],["sapo","/admin/products.json"]])(
+  "refuses %s when %s reports an error alongside valid data",async(provider,path)=>{
+    for(const reason of [{ok:false},{success:false},{errors:["Incomplete data"]}]){
+      const posts=[],mock=providerMock(provider,posts),calls=[];
+      const fetcher=async(url,init)=>{
+        const response=await mock(url,init);
+        const current=new URL(url).pathname;
+        calls.push(current);
+        return current===path?Response.json({...await response.json(),...reason}):response;
+      };
+      await expect(retailApi({...credentials,provider},fetcher)).rejects.toThrow("provider_unavailable");
+      expect(calls.at(-1)).toBe(path);
+      expect(posts).toHaveLength(0);
+    }
+  }
+);
 it.each(["Đang vận chuyển","Dang van chuyen"])("recognizes %s as a transfer, not a cancellation",async statusValue=>{
   const {catalog,submit}=await retailApi(credentials,providerMock("kiotviet",[],false,{statusValue}));
   expect(await submit(salePlan("kiotviet",catalog,catalog.branches[0].id,order))).toEqual({result:"submitted",remote:"19"});
@@ -330,7 +347,7 @@ it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",asyn
   const bad=provider==="kiotviet"?[{description:"DH999"},{statusValue:"Đã hủy"},{isDeleted:true},{statusValue:cancelled},{total:[90000]},{totalPayment:[0]}]:
     [{currency:"USD"},{cancelled_at:"2026-12-27T01:00:00Z"},{note:"DH999"},{status:cancelled},{total_price:[90000]}];
   bad.push({statusValue:"ĐãHủy"},{status:"DaHuy"},{status:"Lỗi tạo đơn"},{status:"deleted"},
-    {error:"Order rejected"},{errors:{order:["Order rejected"]}},{isCancelled:true},{voided:true});
+    {ok:false},{error:"Order rejected"},{errors:{order:["Order rejected"]}},{isCancelled:true},{voided:true});
   for(const details of [...bad,{status:"failed"},{statusValue:"Đã từ chối"},{statusValue:"Không thành công"},{statusValue:"Thất bại"},{success:false},{statusValue:"Da huy"},{statusValue:"Đã huỷ"},{status:"cancelled"},{canceled:true},{cancelled:true}]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,details));
@@ -339,7 +356,7 @@ it.each(["kiotviet","sapo"])("never acknowledges %s contradictory receipts",asyn
   }
 });
 it("checks Sapo's envelope as well as the returned order",async()=>{
-  for(const envelope of [{errors:["Order rejected"]},{cancelled:true},{errors:[],error:null}]){
+  for(const envelope of [{ok:false},{errors:["Order rejected"]},{cancelled:true},{errors:[],error:null}]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider:"sapo"},providerMock("sapo",posts,false,{},envelope));
     const result=await submit(salePlan("sapo",catalog,undefined,order));
@@ -351,6 +368,7 @@ it.each(["kiotviet","sapo"])("checks %s line details even when the total matches
   const kiot=provider==="kiotviet",key=kiot?"orderDetails":"line_items";
   const original={quantity:2,price:"45000.00",...(kiot?{productId:12,productCode:"CG"}:{variant_id:12,sku:"CG"})};
   for(const rows of [[original],[],null,[original,original],[{...original,quantity:1,price:90000}],[{...original,price:["45000"]}],[{...original,quantity:[2]}],
+    [{...original,ok:false}],[{...original,cancelled:true}],[{...original,status:"cancelled"}],[{...original,success:false,errors:["Line rejected"]}],
     [{...original,...(kiot?{productId:29}:{variant_id:29})}],[{...original,...(kiot?{productCode:"X"}:{sku:"X"})}]]){
     const posts=[];
     const {catalog,submit}=await retailApi({...credentials,provider},providerMock(provider,posts,false,{[key]:rows}));
@@ -381,6 +399,80 @@ it.each(["kiotviet","sapo"])("keeps %s credentials local, checks amounts and tra
 it("blocks alternate hosts and redacts vendor failures",async()=>{
   for(const store of ["127.0.0.1","test.host","a@b","a/b","-invalid"])expect(()=>destination({...credentials,store})).toThrow();
   await expect(retailApi(credentials,()=>{throw Error(credentials.secret);})).rejects.toThrow(/^provider_unavailable$/);
+});
+it.each(["kiotviet","sapo"])("requests a fresh %s preview if the shop changes during the catalog read",async provider=>{
+  const posts=[],kv=new Map(),mock=providerMock(provider,posts);
+  kv.put=kv.set;
+  let revision=1,drift=false,staleClaims=0;
+  const command=async b=>{
+    if(b.action==="sync")return Response.json({phase:"active",slot:b.slot,thread:b.thread,authority:1,revision,
+      orders:[{...order,at:100,revision:1}]});
+    if(b.action==="saleClaim" && b.revision!==revision){
+      staleClaims++;
+      return Response.json({error:{code:"shop_changed"}},{status:409});
+    }
+    throw Error("unexpected action "+b.action);
+  };
+  const fetcher=async(url,init)=>{
+    if(drift && (url.includes("/products?") || url.includes("/products.json?")))revision++;
+    return mock(url,init);
+  };
+  const context={kv,key:Buffer.alloc(32,9),command,authorize:()=>true,fetcher};
+  const ask=async(action,params)=>{
+    const response=await businessRequest(context,{version:1,action,provider,consent:true,...params});
+    return {status:response.status,...await response.json()};
+  };
+  const {id:link}=await ask("connect",{...credentials,provider});
+  const fields={slot:"main",thread:"counter-a",order:"DH001",authority:1,revision,link,...(provider==="kiotviet"?{branch:5}:{})};
+  const {token}=await ask("preview",fields);
+  expect(token).toBeTruthy();
+  drift=true;
+  const result=await ask("transfer",{...fields,token});
+  expect(staleClaims).toBe(1);
+  expect(posts).toHaveLength(0);
+  expect(result).toMatchObject({status:409,error:{code:"refresh"}});
+});
+it.each(["kiotviet","sapo"])("distinguishes two DH001 orders at the same %s store after both replies are lost",async provider=>{
+  const posts=[],kv=new Map(),sources=[{slot:"main",thread:"source-one"},{slot:"shop2",thread:"source-two"}];
+  kv.put=kv.set;
+  const books=new Map(sources.map(({thread})=>[thread,{orders:[{...order,revision:1,at:100}]}]));
+  const command=async b=>{
+    const book=books.get(b.thread);
+    if(b.action==="sync")return Response.json({phase:"active",slot:b.slot,thread:b.thread,authority:1,revision:1,orders:book.orders.map(handoffView)});
+    const result=orderTransfer({book},b,Date.now());
+    return result?Response.json({...result,revision:1}):Response.json({}, {status:409});
+  };
+  const context={kv,key:Buffer.alloc(32,7),command,authorize:()=>true,fetcher:providerMock(provider,posts,true)};
+  const ask=async(action,params)=>{
+    const response=await businessRequest(context,{version:1,action,provider,consent:true,...params});
+    return {status:response.status,...await response.json()};
+  };
+  const {id:link}=await ask("connect",{...credentials,provider});
+  const requests=[];
+  for(const source of sources){
+    const fields={...source,link,order:"DH001",revision:1,authority:1,...(provider==="kiotviet"?{branch:5}:{})};
+    const {token}=await ask("preview",fields);
+    expect(token).toBeTruthy();
+    requests.push({...fields,token});
+  }
+  expect(await ask("transfer",{...requests[0],token:requests[1].token})).toMatchObject({status:409,error:{code:"refresh"}});
+  expect(posts).toHaveLength(0);
+  for(const request of requests){
+    expect(await ask("transfer",request)).toEqual({status:200,result:"unknown"});
+    expect((await ask("transfer",request)).status).toBe(409);
+  }
+  const references=posts.map(post=>provider==="kiotviet"?post.description:post.order.note);
+  expect(references).toEqual(sources.map(({thread})=>"DH001 "+shopCode(thread)));
+  for(const [i,source] of sources.entries()){
+    books.get(source.thread).orders.push({...order,id:"DH002",sale:{provider,state:"unknown",destination:{store:credentials.store}}});
+    const counter=await ask("details",source);
+    expect(counter.status).toBe(200);
+    expect("DH001 "+counter.orders[0].transfer.shopCode).toBe(references[i]);
+    expect(counter.orders[1].transfer).not.toHaveProperty("shopCode");
+    expect(counter).not.toHaveProperty("paymentCode");
+  }
+  expect(new Set(references).size).toBe(2);
+  expect(JSON.stringify(posts)).not.toMatch(/source-one|source-two/);
 });
 it.each(["kiotviet","sapo"].flatMap(provider=>[[provider,false,false],[provider,true,false],[provider,false,true],[provider,true,true]]))(
   "transfers to %s without implying payment or printing, timeout=%s, auto-print=%s",async(provider,timeout,automatic)=>{
@@ -428,7 +520,7 @@ it.each(["kiotviet","sapo"].flatMap(provider=>[[provider,false,false],[provider,
   await ask("transfer",request,409);
   expect(posts).toHaveLength(1);
   const current=await sync();
-  expect(current.orders[0].transfer).toMatchObject({provider,destination:target});
+  expect(current.orders[0].transfer).toMatchObject({provider,destination:target,shopCode:shopCode(s.thread)});
   expect(current.orders[0].paid??0).toBe(0);
   expect(current.orders[0].printState).toBe(automatic?"queued":undefined);
   expect(current.printer.waiting).toBe(automatic?1:0);
@@ -455,7 +547,7 @@ it.each(["kiotviet","sapo"].flatMap(provider=>[[provider,false,false],[provider,
   const review={book:a.book,id:h.id,version:h.version,consent:true,resolution:"checkTransfer"};
   expect(transfer((await fixture.command("reconcileOffline",review)).accounts[0]).transfer.state).toBe("checked");
   await expect(fixture.command("reconcileOffline",review)).rejects.toThrow("shop_changed");
-  expect(transfer(accounts[0]).transfer).toMatchObject({provider,state:timeout?"unknown":"submitted",destination:target});
+  expect(transfer(accounts[0]).transfer).toMatchObject({provider,state:timeout?"unknown":"submitted",destination:target,shopCode:shopCode(s.thread)});
 });
 it("requires the paired operator and queues a Zalo print instruction only once",async()=>{
   await setup();

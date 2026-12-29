@@ -42,6 +42,18 @@ export function reconcile(b: Books) {
   return { variance, available, headroom: available - b.floor };
 }
 
+export function cashWithoutFunding(b: Books, plan: Plan) {
+  const funding = plan.jobs.reduce((sum, id) => {
+    const offer = b.offers.find(o => o.id === id)!;
+    return sum + offer.advance + offer.credit;
+  }, 0);
+  return plan.cash - funding;
+}
+
+export function fundingGap(b: Books, plan: Plan) {
+  return Math.max(0, b.floor - cashWithoutFunding(b, plan));
+}
+
 export function opportunities(b: Books, warning?: number) {
   const { available, variance, headroom } = reconcile(b);
   if (variance || b.restricted > b.statement || headroom < 0) throw new Error("Reconciliation required");
@@ -76,10 +88,24 @@ export function opportunities(b: Books, warning?: number) {
   const winners = (plans: Plan[]) => plans.length ? horizons.map((_, i) =>
     plans.reduce((x, y) => y.expected[i]! > x.expected[i]! ? y : x)) : [];
   const best = winners(ranked);
-  const buffered = warning === undefined ? [] : winners(ranked.filter(p => p.cash - b.floor > warning));
+  const liquid = warning === undefined ? [] : ranked.filter(p => p.cash - b.floor > warning);
+  const buffered = new Map<string | null, Plan>();
+  for (const p of liquid) if (!buffered.has(p.cover)) buffered.set(p.cover, p);
+  const prepaid = b.offers.some(o => o.eligible && (o.advance || o.credit));
+  const funded = new Map<string | null, Plan>();
+  const protectedCash = new Map<string | null, Plan>();
+  if (prepaid) for (const p of ranked) {
+    const delayed = cashWithoutFunding(b, p);
+    if (delayed < b.floor) continue;
+    for (const candidates of [funded, protectedCash]) {
+      if (candidates === protectedCash && (warning === undefined || delayed - b.floor <= warning)) continue;
+      const prior = candidates.get(p.cover);
+      if (!prior || (prior.margin === p.margin && delayed > cashWithoutFunding(b, prior))) candidates.set(p.cover, p);
+    }
+  }
   const reserve = ranked.reduce((x, y) => y.cash > x.cash ? y : x);
   const shortlist = [...new Set([ranked[0]!, idle, ...best, reserve, ...[null, ...risks.map(r => r.id)]
-    .map(id => ranked.find(p => p.cover === id)).filter((x): x is Plan => !!x), ...ranked.slice(0, 6), ...buffered])];
+    .map(id => ranked.find(p => p.cover === id)).filter((x): x is Plan => !!x), ...ranked.slice(0, 6), ...winners(liquid), ...buffered.values(), ...funded.values(), ...protectedCash.values()])];
   return { baseline, costsOfInaction: idle.expected.map((v, i) => Number((best[i]!.expected[i]! - v).toFixed(6))),
     risks, options: shortlist, feasible: ranked.length };
 }
@@ -90,19 +116,32 @@ export type Observation = { asOf: number; source: string; headroom: number };
 export type Review = Observation & { forecasts: Forecast[] };
 
 export function performance(reviews: Review[], person: Adviser, warning: number) {
+  const ordered = [...reviews].sort((a, b) => a.asOf - b.asOf);
+  const predictions = ordered.map(r => r.forecasts.find(v => v.id === person.id && v.model === person.model &&
+    v.instance === person.instance && v.connection === person.connection));
   return horizons.map((days, index) => {
-    let samples = 0, squared = 0, abstained = 0, pending = 0;
-    for (const r of reviews) {
-      const f = r.forecasts.find(v => v.id === person.id && v.model === person.model && v.instance === person.instance && v.connection === person.connection);
+    let cursor = 0, abstained = 0, pending = 0, missed = 0;
+    const errors = new Map<number, number>();
+    const unscored = new Set<number>();
+    for (const [i, f] of predictions.entries()) {
       if (!f) continue;
-      const due = r.asOf + days * DAY;
-      const result = reviews.find(x => x.asOf >= due && x.asOf < due + 7 * DAY);
-      if (f.probabilities[index] == null) { abstained++; continue; }
+      const probability = f.probabilities[index];
+      const due = ordered[i]!.asOf + days * DAY;
+      while (cursor < ordered.length && ordered[cursor]!.asOf < due) cursor++;
+      const result = ordered[cursor];
+      if (probability == null) {
+        abstained++;
+        if (result && result.asOf < due + 7 * DAY) unscored.add(result.asOf);
+        continue;
+      }
       if (!result) { pending++; continue; }
-      squared += (f.probabilities[index]! / 100 - Number(result.headroom <= warning)) ** 2;
-      samples++;
+      if (result.asOf >= due + 7 * DAY) { missed++; continue; }
+      errors.set(result.asOf, (probability / 100 - Number(result.headroom <= warning)) ** 2);
     }
-    return { days, samples, abstained, pending, score: samples ? Math.round((1 - squared / samples) * 1000) / 10 : null };
+    const samples = errors.size;
+    const squared = [...errors.values()].reduce((s, v) => s + v, 0);
+    for (const asOf of errors.keys()) unscored.delete(asOf);
+    return { days, samples, abstained, unscored: unscored.size, pending, missed, score: samples ? Math.round((1 - squared / samples) * 1000) / 10 : null };
   });
 }
 
@@ -112,7 +151,7 @@ export function rankAdvisers<T extends Adviser>(pool: T[], reviews: Review[], wa
     const record = performance(reviews, person, warning);
     const expertise = [...new Set(person.specialty.toLowerCase().split(/[^\p{L}\p{N}]+/u))].filter(x => terms.has(x)).length;
     const ratings = record.filter(v => v.samples >= 3);
-    const quality = ratings.length ? ratings.reduce((s, v) => s + (v.score! - 75) * v.samples / (v.samples + v.abstained + 5), 0) / ratings.length : 0;
+    const quality = ratings.length ? ratings.reduce((s, v) => s + (v.score! - 75) * v.samples / (v.samples + v.unscored + 5), 0) / ratings.length : 0;
     return { person, record, priority: Math.min(3, expertise) * 4 + quality };
   }).sort((a, b) => b.priority - a.priority);
 }

@@ -4,14 +4,23 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { writeFileAtomic } from "../atomic.ts";
+import { CAP_FIELDS, effectiveCaps } from "../usage-caps.ts";
+import type { UsageCapsConfig } from "../usage-caps-config.ts";
 import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
-import { ingest, nextReviewAt, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
+import { ingest, needsRetryConsent, nextReviewAt, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
 import { configIdentity } from "../tested-ai.ts";
 import { kenRoomStatus } from "../ken-room-status.ts";
 import { meteredCouncil, type Meter } from "../host/room-council.ts";
 import type { GroupRecord, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
+
+export function kenRunCap(caps?: UsageCapsConfig, monthlyUsd?: number, env = process.env) {
+  if (caps?.run?.tokens || caps?.run?.usd) return caps.run;
+  const { server, bots } = effectiveCaps(caps, env);
+  const limited = [server, ...Object.values(bots)].some(limits => CAP_FIELDS.some(({ field }) => (limits[field] ?? 0) > 0));
+  return limited || (monthlyUsd ?? 0) > 0 ? {} : undefined;
+}
 
 type Room = Pick<Store, "group" | "groupTaskByThread" | "roomPulse" | "boundedActivePath" | "onChange">;
 interface Host {
@@ -134,8 +143,10 @@ export function kenReviews(input: Host) {
           // instead of repeating the earlier, already metered parts of this review.
           const timeoutMs = 240000;
           const send = meteredCouncil(channel, check, timeoutMs);
-          let queue = Promise.resolve();
-          return { check, people: s.people, status: JSON.stringify(live.state.facts), shared: live.lesson?.text,
+          let queue: Promise<unknown> = Promise.resolve();
+          const { priorAdvice, ...facts } = live.state.facts;
+          return { check, people: s.people, status: JSON.stringify(facts), priorAdvice: s.reassign ? undefined : priorAdvice,
+            shared: live.lesson?.text,
             async ask(person, _stage, prompt) {
               const work = async () => {
                 check();
@@ -143,9 +154,9 @@ export function kenReviews(input: Host) {
                 if (!writer) throw new Error("Member unavailable");
                 return send(writer, prompt, AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]));
               };
-              if (!channel.cap()) return work();
+              if (channel.cap() == null) return work();
               const next = queue.then(work);
-              queue = next.then(() => {}, () => {});
+              queue = next;
               return next;
             } };
         } });
@@ -203,7 +214,8 @@ export function kenReviews(input: Host) {
       } else if (!s) throw new Error("Missing schedule");
       else if (type === "pause" || type === "remove") {
         if (type === "remove") list.splice(list.indexOf(s), 1);
-        else list[list.indexOf(s)] = { ...s, state: "paused", revision: s.revision + 1 };
+        else list[list.indexOf(s)] = { ...s, state: "paused", revision: s.revision + 1,
+          failure: s.state === "running" ? "interrupted" : s.failure };
       } else {
         if (running.has(s)) throw new Error("Review in progress");
         const copy = { ...s, observations: [...s.observations] };
@@ -218,6 +230,8 @@ export function kenReviews(input: Host) {
           copy.revision++;
         }
         if (type === "resume") {
+          if (needsRetryConsent(copy) && !z.strictObject({ retry: z.literal(true) }).safeParse(data).success)
+            throw new Error("Confirm a new metered attempt");
           validate(copy);
           copy.revision++;
           copy.state = "waiting";

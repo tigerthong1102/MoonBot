@@ -89,13 +89,18 @@ function closeSpelling(typed:string,key:string){
   let i=0;
   while(i<Math.min(x.length,y.length) && x[i]===y[i])i++;
   if(x.length===y.length && x[i]===y[i+1] && x[i+1]===y[i] && x.slice(i+2)===y.slice(i+2))return true;
-  if(Math.max(x.length,y.length)<4)return false;
+  if(Math.max(x.length,y.length)<4)
+    return x.length===y.length+1 && [...x].some((letter,j)=>j>0 && letter===x[j-1] && x.slice(0,j)+x.slice(j+1)===y);
   return x.slice(i+Number(x.length>=y.length))===y.slice(i+Number(y.length>=x.length));
 }
 
-export function choiceQuestion(choices:string[],count?:number,spelling?:string){
+export function choiceQuestion(choices:string[],count?:number,spelling?:string,en=false){
+  if(en && choices.length===1 && spelling)
+    return "Did you mean "+(count?count+" × ":"")+choices[0]+"? Reply “Yes” to see the price, or send the correct item and quantity.";
+  if(en)return "Which did you mean: "+choices.slice(0,-1).join(", ")+" or "+choices.at(-1)+"? "+
+    (count?"Quantity: "+count+".":"Please include the quantity.");
   if(choices.length===1 && spelling)
-    return "Bạn muốn đặt "+(count?count+" × ":"")+choices[0]+" phải không? (Mình hiểu “"+spelling+"” là “"+choices[0]+"”.) Nếu đúng, trả lời “Đúng rồi” để xem giá.";
+    return "Bạn muốn đặt "+(count?count+" × ":"")+choices[0]+" phải không? (Mình hiểu “"+spelling+"” là “"+choices[0]+"”.) Trả lời “Đúng rồi” để xem giá hoặc gửi lại tên món và số lượng.";
   return "Bạn chọn "+choices.slice(0,-1).join(", ")+" hay "+choices.at(-1)+"? "+
     (count?"Mình đã ghi số lượng "+count+".":"Bạn cho mình xin số lượng nữa nhé.");
 }
@@ -175,6 +180,11 @@ export function inlinePickup(text:string,products:Product[]) {
   if(products.some(p=>names.includes(normalizeOrderText(p.name))))return;
   const item=products.find(p=>normalizeOrderText(p.name)===match[2]);
   if(item && validQuantity(Number(match[1]),item.unit))return match[1]+" "+item.name+" tự lấy";
+  if(!item){
+    const line=match[1]+" "+match[2];
+    const guess=chatLine(line,products.map(p=>({p,key:normalizeOrderText(p.name)})),false,true);
+    if(guess?.choices?.length)return line+" tự lấy";
+  }
 }
 
 const catalogContentLimit = 1750;

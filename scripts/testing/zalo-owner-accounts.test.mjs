@@ -5,6 +5,7 @@ import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {storeFor} from "../../apps/ai-pilot/zalo-edge/store.mjs";
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
+import {mobileZaloConnection} from "../../apps/ai-pilot/mobile-zalo-connection.mjs";
 
 function fixture(allowPlan=false,defaultLimit=12,limit=1000,accountName=bot=>"Store "+bot){
   const db=new DatabaseSync(":memory:");
@@ -59,6 +60,104 @@ function fixture(allowPlan=false,defaultLimit=12,limit=1000,accountName=bot=>"St
   }
   return {cmd,enroll,inbound,sends,execute:body=>service.command("test",body),restart(){service.shutdown();service=create();},close(){service.shutdown();db.close();}};
 }
+
+it("applies the mobile owner's chosen cap, checks fresh control permissions and disconnects only the selected bot",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(true);
+  try{
+    const binding="a".repeat(64),slot="main";
+    const send=body=>mobileZaloConnection({binding,slot,...body},async input=>{
+      expect(input.binding).toBe(binding);
+      const response=await f.execute(input);
+      if(!response.ok)throw Error("rejected");
+      return response.json();
+    });
+    const candidate=await send({action:"begin",token:"17:fixture",language:"vi"});
+    expect(candidate).toMatchObject({allowPlan:true,providerPlan:true,limit:12,maxLimit:1000});
+    const activate={action:"activate",termsVersion,id:candidate.id,accountId:candidate.accountId,consent:true,
+      providerPlan:false,dailyLimit:5,acceptLimit:true};
+    for(const extra of [{dailyLimit:0},{dailyLimit:1001},{dailyLimit:1.1},{acceptLimit:false},{providerPlan:true}])
+      await expect(send({...activate,...extra})).rejects.toThrow();
+    const {thread}=await send(activate);
+    expect((await f.cmd("sync",{slot})).limit).toBe(5);
+    await f.enroll("shop2","18",40000);
+    const {desk}=await send({action:"desk",thread});
+    expect(desk).toMatchObject({active:true,phase:"active",canManage:true});
+    const control=(action,view)=>({action,thread,revision:view.revision,authority:view.authority,consent:true});
+    const pause=control("pause",desk);
+    for(const extra of [{consent:false},{slot:"shop2"},{thread:"stale"},{authority:desk.authority+1},{revision:0},
+      {action:"reconnect"},{action:"disconnect",localOnly:true}])await expect(send({...pause,...extra})).rejects.toThrow();
+    const readOnly=vi.fn(async()=>({...desk,canManage:false}));
+    await expect(mobileZaloConnection({binding,slot,...pause},readOnly)).rejects.toThrow();
+    expect(readOnly).toHaveBeenCalledTimes(1);
+    expect(readOnly.mock.calls[0][0].action).toBe("sync");
+    const {desk:paused}=await send(pause);
+    expect(paused).toMatchObject({active:false,phase:"paused"});
+    await expect(send(pause)).rejects.toThrow();
+    const {desk:active}=await send(control("reconnect",paused));
+    expect(active).toMatchObject({active:true,phase:"active"});
+    await expect(send(control("disconnect",paused))).rejects.toThrow();
+    expect(await send(control("disconnect",active))).toEqual({phase:"disconnected",slot,thread});
+    expect((await f.cmd("overview")).accounts.map(a=>a.slot)).toEqual(["shop2"]);
+  }finally{f.close();vi.unstubAllEnvs();}
+});
+
+it("reconciles a lost disconnect reply by listing the same owner's links without replay or exposing a replacement desk",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture(true);
+  try{
+    const binding="b".repeat(64),slot="main",actions=[];
+    const {thread}=await f.enroll(slot,"17",45000);
+    const identity={binding,account:"fixture@example.test"};
+    const call=async input=>{
+      actions.push(input.action);
+      if(input.action==="identity")return identity;
+      expect(input.binding).toBe(binding);
+      const response=await f.execute(input);
+      expect(response.ok).toBe(true);
+      if(input.action==="disconnect")throw Error("lost response");
+      return response.json();
+    };
+    const list=()=>mobileZaloConnection({action:"list"},call);
+    const {desk}=await mobileZaloConnection({action:"desk",binding,slot,thread},call);
+    expect((await list()).accounts).toMatchObject([{slot,thread}]);
+    await expect(mobileZaloConnection({action:"disconnect",binding,slot,thread,
+      revision:desk.revision,authority:desk.authority,consent:true},call)).rejects.toThrow("lost response");
+    expect(await list()).toMatchObject({phase:"overview",binding,accounts:[]});
+    const replacement=await f.enroll(slot,"18",40000);
+    const fresh=await list();
+    expect(fresh.accounts).toMatchObject([{slot,thread:replacement.thread}]);
+    expect(replacement.thread).not.toBe(thread);
+    expect(fresh).not.toHaveProperty("desk");
+    expect(actions.slice(actions.indexOf("disconnect"))).toEqual(["disconnect","identity","overview","identity","overview"]);
+    for(const accounts of [undefined,[{slot,phase:"active"}],[{thread,phase:"active"}]]){
+      await expect(mobileZaloConnection({action:"list"},async b=>b.action==="identity"?identity:{phase:"overview",accounts}))
+        .rejects.toMatchObject({status:503});
+    }
+  }finally{f.close();vi.unstubAllEnvs();}
+});
+
+it("opens a replyable question before a paused shop without dropping its count",async()=>{
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
+  const f=fixture();
+  try{
+    const first=await f.enroll("main","17",45000);
+    const second=await f.enroll("shop2","18",60000);
+    expect(await f.inbound("17","Cho hỏi có chỗ đậu xe không?","guest")).toBe(200);
+    let row;
+    await vi.waitFor(async()=>{
+      row=await f.cmd("sync",{thread:first.thread});
+      expect((row.queue.pending??0)+(row.queue.sending??0)).toBe(0);
+    });
+    await f.cmd("pause",{slot:row.slot,thread:row.thread,revision:row.revision,authority:row.authority,consent:true});
+    expect(await f.cmd("attention")).toMatchObject({thread:first.thread,count:1});
+    expect(await f.inbound("18","Cho hỏi có chỗ đậu xe không?","other")).toBe(200);
+    expect(await f.cmd("attention")).toMatchObject({thread:second.thread,count:2,kind:"question"});
+  }finally{f.close();vi.unstubAllEnvs();}
+});
 
 it("keeps two bots under one owner separate across alerts, replies, duplicate order numbers, totals and disconnect",async()=>{
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");

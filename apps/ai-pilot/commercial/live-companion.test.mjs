@@ -202,6 +202,7 @@ test("a connected phone sends slip and automatic printing commands to its own co
   const scope = { slot: "shop", thread: "active", revision: 2, authority: 1, consent: true };
   const order = { id: "DH001", at: 123, revision: 1, phase: "kitchen", items: [], total: 10000, fee: 0 };
   const calls = [];
+  let counterError;
   const http = async (raw, init) => {
     const url = new URL(raw);
     assert.equal(url.origin, accounts);
@@ -221,6 +222,7 @@ test("a connected phone sends slip and automatic printing commands to its own co
     assert.equal(init.method, "POST");
     if (command.action === "identity") return Response.json({ account, binding: counterBinding });
     calls.push(command);
+    if (counterError) return Response.json(counterError.body, { status: counterError.status });
     return Response.json({ ok: true });
   };
   const phone = await companionServer({ accountOrigin: accounts, mobileOrigin }, consumption(s, ai, ["shop"]), http);
@@ -254,6 +256,21 @@ test("a connected phone sends slip and automatic printing commands to its own co
   const target = { ...scope, binding: counterBinding, version: 1 };
   assert.deepEqual(calls, [{ ...target, action: "posPrint", order: order.id },
     { ...target, action: "posMode", automatic: true, showInZalo: true }]);
+  const transfer = { ...scope, action: "transfer", binding: counterBinding, provider: "sapo", link: "store", order: order.id, token: "preview" };
+  for (const [status, body, expected] of [
+    [409, { error: { code: "refresh" } }, "retail_preview_required"],
+    [409, { error: { code: "check_destination" } }, "shop_changed"],
+    [409, { error: { code: "shop_changed" } }, "shop_changed"],
+    [409, { error: "refresh" }, "shop_changed"],
+    [409, { error: { code: "refresh" }, result: "unknown" }, "shop_changed"],
+    [503, { error: { code: "refresh" } }, null],
+  ]) {
+    counterError = { status, body };
+    const result = await post(path, transfer, token, status);
+    if (expected === null) assert.notEqual(result.error, "retail_preview_required");
+    else assert.deepEqual(result, { error: expected });
+  }
+  assert.equal(calls.filter(c => c.action === "transfer").length, 6);
 });
 
 test("commercial companion exchanges browser approval only through the configured issuer", async t => {

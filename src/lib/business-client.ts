@@ -8,7 +8,7 @@ export type Branch = { id: number; name: string };
 export type Sale = {
   id:string; total:number; paid?:number; phase:string; hold?:boolean; pickup:boolean; paymentReview?:boolean; printState?:string;
   hasInstruction?:boolean; unsupportedQuantity?:boolean; fee?:number; sample?:boolean;
-  transfer?:{provider:Provider; state:string; remote?:string; destination?:{store:string; name?:string; branch?:number}};
+  transfer?:{provider:Provider; state:string; remote?:string; shopCode?:string; destination?:{store:string; name?:string; branch?:number}};
 };
 export type Counter = Source & {
   automatic:boolean; orders: Sale[]; revision:number; authority:number;

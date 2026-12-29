@@ -375,7 +375,7 @@ private struct ConnectorDiscoveryView: View {
                 .listRowSeparator(.hidden)
             }
             if let shopOwner, shopOwner.binding != nil, query.isEmpty,
-               shopOwner.accounts?.contains(where: { ["active", "paused", "repair"].contains($0.phase) && $0.thread != nil }) == true {
+               shopOwner.accounts?.contains(where: { $0.canOpenDesk }) == true {
                 ZaloLinkedShops(revision: session.clientRevision, owner: shopOwner)
             } else if linkedOnly && session.isMobileAccount {
                 Section {
@@ -385,11 +385,9 @@ private struct ConnectorDiscoveryView: View {
                         let vi = AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
                         HStack(spacing: CompanionSpacing.row) {
                             Image("shop-zalo").resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: vi ? "Kết nối Zalo" : "Connect Zalo").font(CompanionType.content.weight(.medium))
-                                Text(verbatim: vi ? "Nhận tin nhắn, quản lý khách và đơn hàng." : "Manage messages, customers and orders.")
-                                    .font(CompanionType.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
+                            Text(verbatim: vi ? "Kết nối Zalo" : "Connect Zalo")
+                                .font(CompanionType.content.weight(.medium))
+                                .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                             Image(systemName: "plus").frame(width: 44, height: 44).accessibilityHidden(true)
                         }.contentShape(Rectangle())

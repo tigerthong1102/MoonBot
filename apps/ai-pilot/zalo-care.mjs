@@ -104,23 +104,34 @@ export function careRequest(input,book,read,active=false){
     "Mình sẽ báo chủ khi có đủ "+title+" trong thời hạn trò chuyện, tối đa 7 ngày. Chưa giữ hàng. Nhắn “Hủy nhắc hàng” để dừng."};
 }
 
-// A ticket can include several items even when the owner only answers one.
-// Only coalesce a clear availability statement about the requested product.
-export function coversStockReply(text,answer,item,items){
-  if(!text?.trim())return false;
-  if(text.trim()===answer)return true;
-  if(!item.explicit)return false;
+// A ticket can include several products. Match the subject of each stock
+// statement before looking at negation, quantities or unrelated follow-ups.
+export function stockReplyStatus(text,answer,item,items){
+  if(!text?.trim())return;
+  if(text.trim()===answer)return "confirmed";
   const name=fold(item.name);
-  return text.split(/[.!;\n]/).some(part=>{
+  const product=s=>s===name || (!items.some(w=>fold(w.name)===s) &&
+    s.replace(/^(?:ca |mon |both |the )/,"")===name);
+  let status;
+  for(const part of text.split(/[!;\n]|(?<!\d)[.,]|[.,](?!\d)/)){
     const line=fold(part);
-    if(/[?？]|\b(?:khong|chua|het|thieu|not|no|out of stock|sold out|if|neu)\b/.test(line))return false;
-    const match=/\b(?:(?:deu |da )?co (?:lai |du )?roi|da ve|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(line);
-    if(!match)return false;
-    const subject=line.slice(0,match.index).replace(/[,:\s]+$/,"");
-    if(!subject)return items.length===1 && !line.slice(match[0].length).replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim();
-    const list=subject.replace(/ (?:is|are|both)$/,"").split(/\s+(?:va|and)\s+|,\s*/);
-    return list.some(s=>s.replace(/^(?:ca |mon |both |the )/,"")===name);
-  });
+    if(/[?？]|\b(?:thi bao|hay khong|hoac|whether)\b/.test(line))continue;
+    const denial=/\b(?:(?:da |deu )?(?:het|chua (?:co|du)|khong (?:co|con|du))|sold out|out of stock|unavailable|not (?:available|in stock))\b/.exec(line);
+    const match=denial??/\b(?:(?:da |deu )?(?:co (?:lai |hang |du )?roi|co du|ve roi|da ve|co san|san hang|con hang)|(?:back )?in stock|available)\b/.exec(line);
+    if(!match)continue;
+    const subject=line.slice(0,match.index).replace(/[:\s]+$/,"").replace(/ (?:is|are)(?: both)?$/,"");
+    if(subject ? !product(subject) && !subject.split(/\s+(?:va|and)\s+/).some(product) : items.length!==1)continue;
+    const rest=line.slice(match.index+match[0].length).trim();
+    if(/\b(?:khong|chua|neu|if|not|no)\b/.test(rest))continue;
+    if(denial)return "review";
+    if(!item.explicit)continue;
+    if(match[0].endsWith("co du")){
+      const count=quantity(rest.replace(/ roi\b.*$/,""),item.unit);
+      if(count!==item.count)continue;
+    }else if(!subject && rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())continue;
+    status="confirmed";
+  }
+  return status;
 }
 
 export function careHint(state,book){

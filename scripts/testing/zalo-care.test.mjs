@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
-import {careRequest} from "../../apps/ai-pilot/zalo-care.mjs";
+import {careRequest,stockReplyStatus} from "../../apps/ai-pilot/zalo-care.mjs";
 import {careStore} from "../../apps/ai-pilot/zalo-care-store.mjs";
 import {digest} from "../../apps/ai-pilot/ledger-digest.mjs";
 import {seal} from "../../apps/ai-pilot/ledger-seal.mjs";
@@ -907,6 +907,40 @@ it("rejects a recovered sixth pending reminder when the customer increases quant
   await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
   await vi.waitFor(()=>expect(latest()).toContain("5 lời nhắc"));
   expect((await sync()).tickets[0].state).toBe("open");
+});
+it.each([
+  ["Cơm gà đã hết.",1,true],
+  ["Cơm gà có đủ 2 suất rồi.",2,false],
+  ["Cơm gà có rồi, chưa giữ hàng nhé.",1,false],
+  ["Cơm gà có rồi, cơm chay chưa có.",1,false],
+  ["Cơm gà có rồi, bạn có muốn đặt luôn không?",1,false],
+])("honours the owner's stock answer and flags mismatches · %s",async(text,count,review)=>{
+  const q="Khi nào có đủ "+count+" suất cơm gà báo em nhé";
+  await say(q);
+  await stock(count);
+  await blockDelivery();
+  await queueOwnerReply(text);
+  await say(q);
+  const row=await releaseDelivery();
+  const sent=test.bot.sent.filter(m=>m.chat_id==="room-first").map(m=>m.text);
+  expect(sent.at(-1)).toBe(text);
+  expect(sent.some(t=>t.includes("Hiện có đủ"))).toBe(false);
+  expect(row.tickets[0].state).toBe(review?"open":"waiting");
+});
+it.each([
+  ["Cà phê","Cà phê có rồi.","confirmed"],
+  ["Cá hồi","Cá hồi có rồi.","confirmed"],
+  ["Trà không đường","Trà không đường có hàng rồi.","confirmed"],
+  ["Coffee","Coffee is back in stock, no reservation made.","confirmed"],
+  ["Coffee","Coffee is sold out.","review"],
+  ["Coffee","Is coffee in stock?",undefined],
+  ["Cơm","Cơm gà có rồi.",undefined],
+  ["Cơm gà","Cơm gà có rồi chưa?",undefined],
+  ["Cơm gà","Cơm gà có đủ 2 suất rồi.",undefined],
+  ["Cơm gà","Cơm gà có đủ 1 kg rồi.",undefined],
+])("only coalesces a stock statement about the requested product · %s · %s",(name,text,expected)=>{
+  const item={name,count:1,explicit:true};
+  expect(stockReplyStatus(text,"",item,[item])).toBe(expected);
 });
 it("keeps a newer parking exchange settled when a resolved mixed answer is cancelled",async()=>{
   await say("Khi nào có cơm gà báo em nhé");

@@ -197,6 +197,12 @@ export function shopEvents(store,clock,desk=false) {
       }
       const coverage=saved && (request.watch || request.satisfied)
         ?care.replaceQuantity(row,customer,request,e.timestamp,store.cancelPending):undefined;
+      // A stock denial from the shop overrides the recorded quantity. Let
+      // the owner reconcile the discrepancy before Ken promises availability.
+      if(coverage?.review){
+        captureTicket(store,row,customer,e,admitted,clock(),false,{unclearStock:true});
+        return true;
+      }
       if(coverage?.covered){store.save(row);return true;}
       if(request.satisfied && desk && store.atLimit(row)){
         captureTicket(store,row,customer,e,admitted,clock(),false);

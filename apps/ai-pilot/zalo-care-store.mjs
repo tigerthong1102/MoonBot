@@ -1,7 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {open,seal} from "./ledger-seal.mjs";
-import {available,careHint,coversStockReply} from "./zalo-care.mjs";
+import {available,careHint,stockReplyStatus} from "./zalo-care.mjs";
 
 const maxWatches=5;
 const stockKey=({name,unit})=>digest(JSON.stringify([name,unit]));
@@ -130,9 +130,12 @@ export function careStore(db,key,clock,put,find){
     // the text. A manually written reply still applies if its facts agree.
     const coverage={};
     function refreshStock(alert,replyId,text){
-      if(!request.satisfied || alert.mixed)return false;
+      if(!request.satisfied)return false;
       const item=alert.items.find(w=>sameItem(w) && w.ready && w.count===next.count);
-      if(!item || !coversStockReply(text,request.reply,item,alert.items))return false;
+      if(!item)return false;
+      const status=stockReplyStatus(text,request.reply,item,alert.items);
+      if(status==="review"){coverage.review=true;return false;}
+      if(!status || alert.mixed)return false;
       // A combined answer can be invalidated by another item. A price enquiry
       // must retain its original consent even when the texts are identical.
       if(!item.explicit || alert.items.length>1){coverage.fallbackFor=replyId;return false;}

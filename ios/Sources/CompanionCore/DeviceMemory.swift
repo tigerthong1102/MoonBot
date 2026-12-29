@@ -894,7 +894,8 @@ extension PhoneTwinChat {
     private static func salePassage(_ text:String, includePurchase:Bool, requested:[String]) -> String {
         guard let source = ownerPriceText(text,includePurchase:includePurchase), !source.isEmpty else { return "" }
         let clauses = source.components(separatedBy:.newlines).flatMap { saleClauses($0,includePurchase:includePurchase) }
-        var purchase = false, selected = true
+        var parents = [Bool]()
+        var purchase = false, selected = true, saleList = false
         var recent = [String]()
         var hasTarget = false, hasTerms = false
         var planHeading:String?, sectionHeading:String?
@@ -902,6 +903,7 @@ extension PhoneTwinChat {
         for line in clauses {
             let value = line.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
             let heading = value.hasSuffix(":") || value.hasSuffix("：")
+            let depth = value.range(of:#"^#{1,6}(?=\s)"#,options:.regularExpression).map { value[$0].count } ?? 0
             let plans = queryTerms(value).filter { $0.contains(" ") }
             if !requested.isEmpty && !plans.isEmpty {
                 for plan in plans where recent.last != plan {
@@ -914,23 +916,34 @@ extension PhoneTwinChat {
             } else if recent.count == 2 && bothPlans(value) {
                 selected = recent.contains(where:requested.contains)
             }
-            let sale = value.range(of:#"(?i)\bbán\b"#,options:.regularExpression) != nil
+            let salePattern = depth > 0 ? #"(?i)(?:^#{1,6}\s+|\bgiá\s+)bán\b"# : #"(?i)\bbán\b"#
+            let sale = value.range(of:salePattern,options:.regularExpression) != nil
+            if saleList && !plans.isEmpty && depth > 0 { parents.removeAll() }
+            if !value.isEmpty { saleList = depth == 0 && sale && !priceEvidence(value) }
+            if depth > 0 {
+                while parents.count < depth { parents.append(purchase) }
+                parents.removeLast(parents.count - depth)
+                purchase = (!plans.isEmpty && purchase) || (parents[depth-1] && (depth > 1 || !plans.isEmpty))
+                if purchase { sectionHeading = nil }
+                if !purchase && !sale { planHeading = nil }
+            }
             let cost = value.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil
             if !includePurchase && !sale && cost {
-                if heading || value.range(of:#"(?i)\bgiá\s+mua(?:\s*(?:[(（]\s*[a-z]{3}\s*[)）]|[a-z]{3}))?\s*$"#,options:.regularExpression) != nil {
+                if heading || (depth > 0 && !priceEvidence(value)) || value.range(of:#"(?i)\bgiá\s+mua(?:\s*(?:[(（]\s*[a-z]{3}\s*[)）]|[a-z]{3}))?\s*$"#,options:.regularExpression) != nil {
+                    if depth == 0 { parents.removeAll() }
                     purchase = true
                     sectionHeading = nil
                     if selected && !plans.isEmpty {
                         guard !priceEvidence(value) else { return "" }
-                        planHeading = value.replacingOccurrences(of:#"(?i)\bgiá\s+mua\b"#,with:"",options:.regularExpression).trimmingCharacters(in:.whitespaces)
+                        planHeading = value.replacingOccurrences(of:#"(?i)\bgiá\s+mua\b\s*"#,with:"",options:.regularExpression).trimmingCharacters(in:.whitespaces)
                     }
                 }
                 continue
             }
-            if sale || value.hasPrefix("#") || (heading && plans.isEmpty) { purchase = false }
+            if sale { purchase = false }
             if (sale || cost) && heading && plans.isEmpty && !selected { sectionHeading = line }
             if purchase && selected && !plans.isEmpty && !priceEvidence(value) {
-                if heading || value.range(of:#"(?i)^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$"#,options:.regularExpression) != nil { planHeading = line }
+                if heading || depth > 0 || value.range(of:#"(?i)^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$"#,options:.regularExpression) != nil { planHeading = line }
             }
             if purchase || !selected { continue }
             if let title = sectionHeading, !value.isEmpty {

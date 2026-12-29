@@ -180,8 +180,27 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
     const separate="Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng.";
     const purchase="Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD";
     assert.equal(retail(purchase,"goi a"),"Gói A:\nGiá bán:\n29 USD");
+    for (const header of ["Giá mua:","# Giá mua:","## Giá mua (USD):"]) {
+      const nested=header+"\n### Gói A\n12 USD";
+      assert.equal(retail(nested,"goi a"),undefined);
+      assert.equal(retail(nested+"\n## Giá bán:\n29 USD","goi a"),"### Gói A\n## Giá bán:\n29 USD");
+      assert.equal(retail(nested+"\n#### Nội bộ:\n15 USD","goi a"),undefined);
+    }
+    assert.equal(retail("## Giá mua:\n### Gói A\n12 USD\n## Tài liệu\nHỗ trợ qua email.","goi a"),"## Tài liệu\nHỗ trợ qua email.");
     assert.equal(retail(purchase.replace("A:","A"),"goi a"),"Gói A\nGiá bán:\n29 USD");
     assert.equal(retail(purchase.replace("29 USD","Gói B: 29 USD"),"goi a"),undefined);
+    const plainAfterMarkdown="## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD";
+    assert.equal(retail(plainAfterMarkdown,"goi a"),undefined);
+    assert.equal(retail(plainAfterMarkdown+"\n## Giá bán:\n29 USD","goi a"),"## Gói A\n## Giá bán:\n29 USD");
+    assert.equal(retail("Giá mua:\n## Gói A\n12 USD\nGiá bán:\n## Gói A\n29 USD","goi a"),"## Gói A\n29 USD");
+    assert.equal(retail("# Giá mua:\n## Gói A\n12 USD\nGiá bán:\n## Gói A\n29 USD","goi a"),"## Gói A\n29 USD");
+    assert.equal(retail("## Giá mua:\n## Gói A\n12 USD","goi a"),undefined);
+    const siblings="# Giá mua:\n## Gói A\n12 USD\n### Giá bán:\n19 USD\n## Gói B\n11 USD";
+    assert.equal(retail(siblings),undefined);
+    assert.equal(retail(siblings+"\n### Giá bán:\n29 USD"),"## Gói B\n### Giá bán:\n29 USD");
+    assert.equal(retail("Giá bán gói B: 29 USD.\n## Giá mua nội bộ\n### Gói A\n12 USD","goi a"),undefined);
+    assert.equal(retail("Giá mua:\n## Gói A (giá mua 12 USD)\n## Giá bán:\n29 USD","goi a"),"## Gói A\n## Giá bán:\n29 USD");
+    assert.equal(retail("# Giá mua:\n## Gói A\n### Người bán:\n12 USD","goi a"),undefined);
     const both=["goi a","goi b"];
     for (const [client,allowed] of [["Beta",false],["Acme",true]]) {
       const ask="Giá bán gói A cho "+client+" và giá bán gói B cho Acme?";

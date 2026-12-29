@@ -319,8 +319,26 @@ final class PhoneTwinChatTests: XCTestCase {
         for query in [first,second] { XCTAssertEqual(try passages(query,common),[common]) }
         let purchase = "Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD"
         XCTAssertEqual(try passages(first,purchase),["Gói A:\nGiá bán:\n29 USD"])
+        for heading in ["Giá mua:","# Giá mua:","## Giá mua (USD):"] {
+            let nested = heading + "\n### Gói A\n12 USD"
+            XCTAssertTrue(try passages(first,nested).isEmpty)
+            XCTAssertTrue(try passages(first,nested+"\n#### Nội bộ:\n15 USD").isEmpty)
+            XCTAssertEqual(try passages(first,nested+"\n## Giá bán:\n29 USD"),["### Gói A\n## Giá bán:\n29 USD"])
+        }
         XCTAssertEqual(try passages(first,purchase.replacingOccurrences(of:"A:",with:"A")),["Gói A\nGiá bán:\n29 USD"])
         XCTAssertTrue(try passages(first,purchase.replacingOccurrences(of:"29 USD",with:"Gói B: 29 USD")).isEmpty)
+        let plainAfterMarkdown = "## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD"
+        XCTAssertTrue(try passages(first,plainAfterMarkdown).isEmpty)
+        XCTAssertEqual(try passages(first,plainAfterMarkdown+"\n## Giá bán:\n29 USD"),["## Gói A\n## Giá bán:\n29 USD"])
+        let mixed = "Giá mua:\n## Gói A\n12 USD\nGiá bán:\n## Gói A\n29 USD"
+        let retail = try XCTUnwrap(passages(first,mixed).first)
+        XCTAssertTrue(retail.contains("29 USD") && !retail.contains("12 USD"))
+        XCTAssertEqual(try passages(first,"# "+mixed),[retail])
+        let siblings = "# Giá mua:\n## Gói A\n12 USD\n### Giá bán:\n19 USD\n## Gói B\n11 USD"
+        XCTAssertTrue(try passages(second,siblings).isEmpty)
+        XCTAssertEqual(try passages(second,siblings+"\n### Giá bán:\n29 USD"),["## Gói B\n### Giá bán:\n29 USD"])
+        XCTAssertTrue(try passages(first,"Giá bán gói B: 29 USD.\n## Giá mua nội bộ\n### Gói A\n12 USD").isEmpty)
+        XCTAssertTrue(try passages(first,"# Giá mua:\n## Gói A\n### Người bán:\n12 USD").isEmpty)
         let separate = "Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng."
         XCTAssertTrue(try passages("Giá bán gói A cho Beta và giá bán gói B cho Acme?",separate).isEmpty)
         XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng và giá bán gói B cho 5 người dùng?",separate).isEmpty)

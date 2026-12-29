@@ -88,7 +88,8 @@ function priceHeading(line:string) {
 
 export function withoutPurchaseCosts(text:string) {
   if (!cost.test(text.normalize("NFC"))) return text;
-  let purchaseSection=false;
+  const parents:boolean[]=[];
+  let purchase=false, saleList=false;
   let pendingPlan="", pendingSale="";
   const keep:string[]=[];
   const rows=text.split(/\r\n?|[\n\f\u2028\u2029]/u);
@@ -96,10 +97,21 @@ export function withoutPurchaseCosts(text:string) {
     ? row.normalize("NFC").split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
     : row)) {
     const value=line.normalize("NFC").trim();
-    const selling=/(?<!\p{L})bán(?!\p{L})/iu.test(value);
-    if (labels(fold(value)).length || cost.test(value)) pendingPlan=pendingSale="";
+    const depth=/^(#{1,6})\s/u.exec(value)?.[1].length ?? 0;
+    const named=labels(fold(value)).length>0;
+    const selling=depth ? /(?:^#{1,6}\s+|(?<!\p{L})giá\s+)bán(?!\p{L})/iu.test(value) : /(?<!\p{L})bán(?!\p{L})/iu.test(value);
+    if (saleList && named && depth) parents.length=0;
+    if (value) saleList=!depth && selling && priceHeading(value);
+    if (depth) {
+      while (parents.length<depth) parents.push(purchase);
+      parents.length=depth;
+      purchase=(named && purchase) || (parents[depth-1] && (depth>1 || named));
+      if (purchase) pendingSale="";
+      if (!purchase && !selling) pendingPlan="";
+    }
+    if (named || cost.test(value)) pendingPlan=pendingSale="";
     if (pendingPlan && selling && priceHeading(value)) {
-      purchaseSection=false;
+      purchase=false;
       pendingSale=value;
       continue;
     }
@@ -107,27 +119,29 @@ export function withoutPurchaseCosts(text:string) {
       keep.push(pendingPlan,pendingSale);
       pendingPlan=pendingSale="";
     }
-    if (selling || /^#{1,6}\s/u.test(value)) {
-      if (selling && pendingPlan) keep.push(pendingPlan);
+    if (selling) {
+      if (pendingPlan) keep.push(pendingPlan);
       pendingPlan="";
-      purchaseSection=false;
+      purchase=false;
     }
     if (cost.test(value)) {
       const masked=value.replace(/[ \t]*[(（]\s*giá\s+mua\s*[:：]?\s*(?:(?:[a-z]{3}|\p{Sc})\s*)?\d[\d.,]*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?\s*[)）]/giu,"");
       if (masked!==value && !cost.test(masked)) {
-        if (masked && !purchaseSection) keep.push(masked);
-        else if (/[:：]\s*$/u.test(masked) && labels(fold(masked)).length && !priceEvidence(masked)) pendingPlan=masked;
+        if (masked && !purchase) keep.push(masked);
+        else if ((depth || /[:：]\s*$/u.test(masked)) && labels(fold(masked)).length && !priceEvidence(masked)) pendingPlan=masked;
         continue;
       }
       if (selling) return "";
-      if (priceHeading(value)) {
-        if (labels(fold(value)).length && planCondition(value)) return "";
-        purchaseSection=true;
+      if (priceHeading(value) || (depth && !priceEvidence(value))) {
+        if (named && planCondition(value)) return "";
+        if (named && !priceEvidence(value)) pendingPlan=value.replace(/(?<!\p{L})giá\s+mua(?!\p{L})\s*/iu,"").trim();
+        if (!depth) parents.length=0;
+        purchase=true;
       }
       continue;
     }
-    if (!purchaseSection) keep.push(line);
-    else if ((/[:：]$/u.test(value) || /^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$/iu.test(value)) && labels(fold(value)).length && !priceEvidence(value)) pendingPlan=value;
+    if (!purchase) keep.push(line);
+    else if ((depth || /[:：]$/u.test(value) || /^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$/iu.test(value)) && named && !priceEvidence(value)) pendingPlan=value;
   }
   return keep.join("\n").trim();
 }
@@ -226,16 +240,19 @@ export function recordedPlanText(text:string, label:string | readonly string[], 
   const otherPlans=saleRequest && wanted.length && labels(fold(value)).some(id=>!wanted.includes(id));
   if (!quoted && !otherPlans && !(saleOnly && cost.test(value))) return text;
   let passage=quoted ? ownerLines(value) : value;
+  const markdownCosts=saleOnly && cost.test(passage) && /^[ \t]*#{1,6}\s/mu.test(passage);
+  if (wanted.length) passage=scopePriceLists(passage,wanted);
+  if (markdownCosts) passage=withoutPurchaseCosts(passage);
   if (wanted.length) {
     let beforePlans=true;
-    passage=planLines(scopePriceLists(passage,wanted),wanted).filter(({line,matches,hasLabel})=>{
+    passage=planLines(passage,wanted).filter(({line,matches,hasLabel})=>{
       if (hasLabel) beforePlans=false;
-      return beforePlans || matches || (!hasLabel && priceHeading(line));
+      return beforePlans || matches || (!markdownCosts && !hasLabel && priceHeading(line));
     }).map(({line})=>line).join("").trim().replace(/[,，;；]$/u,"")
       .replace(/^(?:vs\.?|versus|and|or|và|so với|hoặc)\s+(?=giá\s+(?:bán|mua)|(?:gói|goi|plan|tier|model|series|sku)\s)/iu,"");
   }
-  if (saleOnly) passage=withoutPurchaseCosts(passage);
-  if (!passage) return;
+  if (saleOnly && !markdownCosts) passage=withoutPurchaseCosts(passage);
+  if (!passage || (markdownCosts && passage.split(/\r\n?|\n/u).every(line=>!line.trim() || priceHeading(line)))) return;
   if (wanted.length && quoted && !planLines(passage,wanted).some(({line,matches})=>
     matches && (priceEvidence(line) || planCondition(line) ||
       /(?<!\p{L})giá\s+bán(?!\p{L})/iu.test(line)))) return;

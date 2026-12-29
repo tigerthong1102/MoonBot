@@ -25,6 +25,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val saleVerb = Regex("""(?<![\p{L}\p{N}])bán(?![\p{L}\p{N}])""")
         private val priceRecipient = Regex("""(?:^|\s+)cho\s+khách(?![\p{L}\p{N}]).*$""")
         private val recipientIntro = Regex("""^\s*cho\s+khách(?:\s+hàng)?(?:\s+[\p{L}\p{N}_.-]+)?(?:\s+biết)?\s*""")
+        private val markdownHeading = Regex("""^#{1,6}(?=\s)""")
         private val sectionHeading = Regex("""^#{1,6}\s|[:：]$""")
         private val exampleHeading = Regex("""^(?:#{1,6}\s+)?(?:ví\s+dụ|examples?)\s*[:：]$""")
         private const val OWNER_LABEL = """(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"""
@@ -874,7 +875,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val otherPlans = ids.isNotEmpty() && queryTerms(text).any { ' ' in it && it !in ids }
         if (!quoted && !otherPlans && (buying || !purchasePrice.containsMatchIn(text))) return body
         val kept = mutableListOf<String>()
+        val parents = mutableListOf<Boolean>()
         var inPurchase = false
+        var saleList = false
         var pendingHeading: String? = null
         var pendingPlan: String? = null
         var applies = true
@@ -888,14 +891,26 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             for ((separator, part) in saleClauses(ownerLine)) {
                 val clause = priceLine(part)
                 if (clause.isBlank()) continue
+                val depth = markdownHeading.find(clause)?.value?.length ?: 0
+                val labels = queryTerms(clause).filter { ' ' in it }
+                val selling = sellingPrice.containsMatchIn(clause)
+                if (saleList && labels.isNotEmpty() && depth > 0) parents.clear()
+                saleList = depth == 0 && selling && priceHeading.matches(clause)
+                if (depth > 0) {
+                    while (parents.size < depth) parents.add(inPurchase)
+                    while (parents.size > depth) parents.removeAt(parents.lastIndex)
+                    inPurchase = (labels.isNotEmpty() && inPurchase) || (parents[depth-1] && (depth > 1 || labels.isNotEmpty()))
+                    if (inPurchase) pendingHeading = null
+                    if (!inPurchase && !selling) pendingPlan = null
+                }
                 if (priceHeading.matches(clause)) {
                     inPurchase = !buying && purchasePrice.containsMatchIn(clause)
+                    if (depth == 0 && inPurchase) parents.clear()
                     pendingHeading = if (inPurchase) null else part.trim()
                     purchaseOnly = false
                     inlineHeading = null
                     continue
                 }
-                val labels = queryTerms(clause).filter { ' ' in it }
                 if (labels.isNotEmpty()) {
                     for (label in labels) {
                         if (recent.lastOrNull() == label) continue
@@ -908,18 +923,21 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                     applies = ids.isEmpty() || recent.any { it in ids }
                 }
                 val heading = sectionHeading.containsMatchIn(clause)
-                val selling = sellingPrice.containsMatchIn(clause)
                 val purchasing = purchasePrice.containsMatchIn(clause) && !saleVerb.containsMatchIn(clause)
                 if (selling || purchasing) {
                     purchaseOnly = !buying && purchasing
                     inlineHeading = if (applies) null else priceHeading.find(part.trimStart())?.value
                 }
-                if (selling || (heading && labels.isEmpty())) inPurchase = false
+                if (selling) inPurchase = false
                 if (!buying && purchasing) {
                     if (heading) {
                         if (applies && (customer.containsMatchIn(clause) || saleCondition(clause))) return null
+                        if (depth == 0) parents.clear()
                         inPurchase = true
                         pendingHeading = null
+                        if (applies && labels.isNotEmpty() && !priceEvidence(clause)) {
+                            pendingPlan = part.trim().replace(Regex("""(?i)\bgiá\s+mua\b\s*"""),"").trim()
+                        }
                     }
                     continue
                 }

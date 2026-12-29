@@ -1157,6 +1157,40 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun nestedMarkdownPlansDoNotTurnPurchaseAmountsIntoSales() {
+        PhoneTwinChat(File(temp.root,"plain-after-markdown.db")).use { chat ->
+            val mixed = "## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD"
+            chat.memory.addDocument("Internal",mixed)
+            assertTrue(chat.memory.draftPassages("Giá bán gói A?").isEmpty())
+            chat.memory.addDocument("Rates",mixed+"\n## Giá bán:\n29 USD")
+            assertEquals(setOf("## Gói A\n## Giá bán:\n29 USD"),chat.memory.draftPassages("Giá bán gói A?"))
+        }
+        PhoneTwinChat(File(temp.root,"plain-sale.db")).use { chat ->
+            chat.memory.addDocument("Rates","# Giá mua:\n## Gói A\n12 USD\nGiá bán:\n## Gói A\n29 USD")
+            val offer = chat.memory.draftPassages("Giá bán gói A?").single()
+            assertTrue("29 USD" in offer && "12 USD" !in offer)
+        }
+        PhoneTwinChat(File(temp.root,"nested-siblings.db")).use { chat ->
+            val memory = chat.memory
+            val siblings = "# Giá mua:\n## Gói A\n12 USD\n### Giá bán:\n19 USD\n## Gói B\n11 USD"
+            memory.addDocument("Internal",siblings)
+            assertTrue(memory.draftPassages("Giá bán gói B?").isEmpty())
+            memory.addDocument("Both",siblings+"\n### Giá bán:\n29 USD")
+            assertEquals(setOf("## Gói B\n### Giá bán:\n29 USD"),memory.draftPassages("Giá bán gói B?"))
+        }
+        for ((i,heading) in listOf("Giá mua:","# Giá mua:","## Giá mua (USD):").withIndex()) {
+            PhoneTwinChat(File(temp.root,"markdown-price-$i.db")).use { chat ->
+                val memory = chat.memory
+                val nested = heading + "\n### Gói A\n12 USD"
+                memory.addDocument("Cost",nested)
+                memory.addDocument("Detail",nested+"\n#### Nội bộ:\n15 USD")
+                assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
+                memory.addDocument("Rates",nested+"\n## Giá bán:\n29 USD")
+                assertEquals(setOf("### Gói A\n## Giá bán:\n29 USD"),memory.draftPassages("Giá bán gói A?"))
+            }
+        }
+    }
+
     @Test fun sharedRestrictionsFollowSeparatePlanPricesAndSaleHeadingsKeepTheirPlan() {
         PhoneTwinChat(File(temp.root,"two-offers.db")).use { chat ->
             val memory = chat.memory

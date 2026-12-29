@@ -189,7 +189,7 @@ internal fun MobileEmailLogin(
     var invitationCode by rememberSaveable(email) { mutableStateOf("") }
     val editions = remember { Invitation.load(context) }
     val invitation = Invitation.resolve(editions, LocalResources.current.configuration.locales[0].toLanguageTag())
-    val referral = invitationCode.trim().let { if (it.length == 10) it.uppercase() else it.lowercase() }
+    val referral = NativeAccountLogin.invitationCode(invitationCode)
     val validReferral = referral.isEmpty() || invitation.link(referral).isNotEmpty()
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
@@ -342,6 +342,7 @@ internal fun MobileEmailLogin(
                 }
                 if (device != null && !nativeSent && !passwordMode) {
                     OutlinedTextField(invitationCode, { invitationCode = it; error = null },
+                        isError = !validReferral,
                         label = { Text(invitation["refLabel"], style = MaterialTheme.typography.bodySmall) },
                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -350,7 +351,9 @@ internal fun MobileEmailLogin(
                         enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
                             capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters))
-                    if (referral.isNotEmpty()) {
+                    if (!validReferral) {
+                        Text("A–Z · 0–9  (10)", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    } else if (referral.isNotEmpty()) {
                         Text(invitation["refNotice"], style = MaterialTheme.typography.bodySmall)
                     }
                 }

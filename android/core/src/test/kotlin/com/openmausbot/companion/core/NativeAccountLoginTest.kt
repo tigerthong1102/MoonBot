@@ -15,6 +15,15 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 
 class NativeAccountLoginTest {
+    @Test fun acceptsShortInvitationLinksAndPlainCodes() {
+        assertEquals("K7N3Q8TX52", NativeAccountLogin.invitationCode(" https://app.startupbot.ai/K7N3Q8TX52 "))
+        assertEquals("K7N3Q8TX52", NativeAccountLogin.invitationCode("HTTPS://APP.STARTUPBOT.AI/K7N3Q8TX52"))
+        assertEquals("K7N3Q8TX52", NativeAccountLogin.invitationCode(" k7n3q8tx52 "))
+        assertEquals("", NativeAccountLogin.invitationCode(""))
+        assertTrue(NativeAccountLogin.invitationCode("https://app.startupbot.ai/").isNotEmpty())
+        assertTrue(NativeAccountLogin.invitationCode("https://example.test/K7N3Q8TX52") != "K7N3Q8TX52")
+    }
+
     private val address = "new@example.invalid"
     private val grant = CompanionClient.MobileDevice(NativeAccountLogin.ISSUER, "012345ABCD", "a".repeat(64), false)
     private val paths = mutableListOf<String>()

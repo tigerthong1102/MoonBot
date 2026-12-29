@@ -19,6 +19,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
     constructor() : this(isolated)
     companion object {
+        fun invitationCode(input: String): String {
+            val text = input.trim()
+            val code = text.lowercase().removePrefix("https://app.startupbot.ai/").ifEmpty { text }
+            return if (code.length == 10) code.uppercase() else code.lowercase()
+        }
+
         const val ISSUER = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"
         const val CHECK = "$ISSUER/account/mobile-check"
         private val isolated = OkHttpClient.Builder()

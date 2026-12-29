@@ -75,6 +75,16 @@ private final class LoginProtocol: URLProtocol {
 }
 
 final class NativeAccountLoginTests: XCTestCase {
+    func testInvitationCodeAcceptsOnlyTheExactShortLinkOrCode() {
+        let parse = NativeAccountLogin.invitationCode
+        XCTAssertEqual(parse(" https://app.startupbot.ai/K7N3Q8TX52 "), "K7N3Q8TX52")
+        XCTAssertEqual(parse("HTTPS://APP.STARTUPBOT.AI/K7N3Q8TX52"), "K7N3Q8TX52")
+        XCTAssertEqual(parse(" k7n3q8tx52 "), "K7N3Q8TX52")
+        XCTAssertEqual(parse(""), "")
+        XCTAssertFalse(parse("https://app.startupbot.ai/").isEmpty)
+        XCTAssertNotEqual(parse("https://example.test/K7N3Q8TX52"), "K7N3Q8TX52")
+    }
+
     private func login() -> NativeAccountLogin {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [LoginProtocol.self]

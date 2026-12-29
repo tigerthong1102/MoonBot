@@ -153,8 +153,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var invitation: FriendInvitation? { FriendInvitation.resolve(locale.identifier) }
     private var referral: String {
-        let value = invitationCode.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.count == 10 ? value.uppercased() : value.lowercased()
+        NativeAccountLogin.invitationCode(invitationCode)
     }
     private var verifying: Bool { passwordMode || form.acceptsCode }
     private var canSubmit: Bool {
@@ -260,7 +259,10 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                         .accessibilityIdentifier("mobile-login-invitation")
                         .autocorrectionDisabled().textInputAutocapitalization(.characters)
                         .disabled(submitting)
-                    if !referral.isEmpty {
+                    if !referral.isEmpty && ui.link(referral).isEmpty {
+                        Label { Text(verbatim: "A–Z · 0–9  (10)") } icon: { Image(systemName: "exclamationmark.circle") }
+                            .font(.footnote).foregroundStyle(.red)
+                    } else if !referral.isEmpty {
                         Text(verbatim: ui["refNotice"])
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -491,6 +493,12 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
             if device == nil && !form.acceptsCode {
                 if !passwordMode, try await client.usesPrivateEmailCodes() {
                     try Task.checkCancellation()
+                    // Private legacy codes cannot carry an issuer referral.
+                    // Never silently register without the entered attribution.
+                    guard referral.isEmpty else {
+                        error = (invitation?["refLabel"] ?? "") + " — " + NativeAccountLogin.Failure.unavailable.message
+                        return
+                    }
                     try await legacyCode(client)
                     return
                 }

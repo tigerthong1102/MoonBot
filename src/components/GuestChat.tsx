@@ -1,42 +1,64 @@
+import { AccountIconsProvider, useAccountIcons } from "@/lib/account-icons";
+import { animalArt, isAnimalBody } from "../../shared/bot-body";
 import { WebCeo } from "./WebCeo";
 import providers from "../../shared/browser-providers.json";
 import { DEFAULT_BOT_NAME } from "../../shared/default-bot";
 import { BrowserDownloads } from "./BrowserDownloads";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowUp, ChevronDown, Ellipsis, Gauge, Inbox, Mail, Menu, Paperclip, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { usePageLanguage, useLanguageChoice } from "@/lib/language-preference";
 import { BrowserLanguage } from "./BrowserLanguage";
+import { connectorLinkTarget, shopLinkTarget } from "@/lib/business-link";
+import { scopePictures } from "@/lib/browser-sent-pictures";
 import { keepGuestDraft } from "@/lib/browser-guest";
-import { bindBrowserSession, fetchApprovedBrowserSession, serverFetch } from "@/lib/relay-server";
-import { readSessionState } from "@/lib/session";
+import { bindBrowserSession, serverFetch } from "@/lib/relay-server";
+import type { WebAccount } from "./BrowserEmail";
 import { BrowserAccount, watchSession } from "./BrowserAccount";
+import { LayerContainer } from "./Layer";
 
 const BrowserProfileMenu = lazy(() => import("./BrowserProfileMenu"));
 const initialModel = providers.find(p => p.id === "openai")!.featuredModel!;
 const circle = "grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/10";
 function AccountDialog({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   useEffect(() => {
-    const dialog = ref.current!;
+    if (!dialog) return;
     dialog.showModal();
     // A Space or Enter from a fast typist must not activate the close button.
     dialog.focus({ preventScroll: true });
     return () => dialog.close();
-  }, []);
-  return <dialog ref={ref} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
+  }, [dialog]);
+  return <dialog ref={setDialog} className="web-account-dialog fixed inset-0 m-auto max-h-[90dvh] max-w-[95vw] w-[min(630px,95vw)] overflow-y-auto rounded-2xl bg-app outline-none p-4 max-[359px]:px-3 sm:p-6 text-ink shadow-xl backdrop:bg-black/40"
     aria-label={t("personalInbox.signIn")} onCancel={e => { e.preventDefault(); dismiss(); }}>
     <button className="absolute end-2 top-2 grid size-11 place-items-center rounded-full hover:bg-ink/10"
       type="button" aria-label={t("common.close")} onClick={dismiss}><X size={18} /></button>
-    {children}
+    <LayerContainer.Provider value={dialog}>{children}</LayerContainer.Provider>
   </dialog>;
 }
+function GuestKen({ size, fallback }: { size: number; fallback: string }) {
+  const icons = useAccountIcons()?.icons;
+  const selected = icons?.mascot || (icons?.mascotRevision ? "animal-cat" : undefined);
+  const art = isAnimalBody(selected) ? animalArt(selected) : undefined;
+  return <img alt="" width={size} height={size} src={art?.src ?? fallback}
+    style={art?.hue ? {filter: `hue-rotate(${art.hue}deg)`} : undefined} />;
+}
+
+function linkedApp() {
+  if (location.pathname !== "/") return "";
+  const { hash } = location;
+  return connectorLinkTarget(hash) || shopLinkTarget(hash) ? hash : "";
+}
+
 export function GuestChat({ account, offline = false }: { account?: {id: string; email?: string}; offline?: boolean }) {
   const language = useLanguageChoice();
   usePageLanguage(language ?? "");
   const avatar = "/api/web/guest-mascot?lang=" + encodeURIComponent(language || navigator.language);
+  const [target, setTarget] = useState(() => account && shopLinkTarget(location.hash) ? "" : linkedApp());
+  const connector = connectorLinkTarget(target);
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
+    if (target) return;
     const wide = window.matchMedia("(min-width: 1024px)");
     const controller = new AbortController();
     const loadPreview = () => {
@@ -56,26 +78,52 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
       wide.removeEventListener("change", loadPreview);
       controller.abort();
     };
-  }, []);
+  }, [target]);
   const [user,setUser] = useState(account);
-  const [dialog,setDialog] = useState(location.pathname === "/connect" || location.pathname === "/sign-in");
+  const [dialog,setDialog] = useState(Boolean(target) || location.pathname === "/connect" || (!account && location.pathname === "/sign-in"));
+  useEffect(() => {
+    const navigate = () => {
+      const next = linkedApp();
+      if (next && user && shopLinkTarget(next)) { location.reload(); return; }
+      setTarget(next);
+      if (next) setDialog(true);
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [user]);
   const [drawer,setDrawer] = useState(false);
   const [text,setText] = useState("");
   const prompted = useRef(false);
   const requireAccount = useCallback(() => { prompted.current = true; setDrawer(false); setDialog(true); }, []);
   const edit = useCallback((next: string,composing: boolean) => {
     setText(next);
-    if (next.trim() && !composing && !prompted.current) requireAccount();
-  },[requireAccount]);
+    if (!user && next.trim() && !composing && !prompted.current) requireAccount();
+  },[user, requireAccount]);
   const dismiss = () => {
     if (location.pathname==="/connect" && user) { location.replace("/"); return; }
+    if (target) {
+      setTarget("");
+      if (linkedApp() === target) history.replaceState(null, "", "/");
+    }
     setDialog(false);
   };
-  const complete = async () => {
-    const session = await readSessionState(fetchApprovedBrowserSession, true);
-    if (session.kind !== "session") throw Error("Sign-in expired");
-    bindBrowserSession(session.id);
+  const complete = (session: WebAccount) => {
+    bindBrowserSession(session.id, session.environmentId);
     watchSession(session.id);
+    scopePictures(session.id);
+    if (linkedApp()) {
+      location.reload();
+      return;
+    }
+    if (location.pathname === "/sign-in") history.replaceState(null, "", "/" + location.hash);
+    if (location.pathname !== "/connect") {
+      if (session.webConnected) {
+        keepGuestDraft(session.id, text);
+        location.reload();
+        return;
+      }
+      setDialog(false);
+    }
     setUser(session);
   };
   const toggle = useRef<HTMLButtonElement>(null);
@@ -107,7 +155,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     <ChevronDown size={12} aria-hidden/>
   </button>;
   const message = t("composer.placeholder.bot", { name: DEFAULT_BOT_NAME });
-  return <>
+  return <AccountIconsProvider key={user?.id ?? "guest"} enabled={!!user?.email}>
     <div data-web-guest="" data-look="app" className="relative flex h-full overflow-hidden bg-frame text-ink">
       <button type="button" ref={toggle} data-drawer-toggle="" disabled={drawer} aria-label={t("app.openBotList")} aria-expanded={drawer}
         className={circle+" absolute start-3 top-3 z-20 border border-hairline bg-card md:hidden"} onClick={()=>setDrawer(true)}>
@@ -123,7 +171,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
           {action(t("sidebar.newOrShare"),<Plus size={16}/>)}
         </div>
         <button type="button" className="mx-3 mt-2 flex items-center gap-2 rounded-xl bg-ink/[0.065] p-1.5 text-sm font-medium" onClick={requireAccount}>
-          <img alt="" width={42} height={42} src={avatar}/><span>{DEFAULT_BOT_NAME}</span><WebCeo />
+          <GuestKen size={42} fallback={avatar} /><span>{DEFAULT_BOT_NAME}</span><WebCeo />
         </button>
         <div className="mt-auto"><BrowserDownloads /></div>
         <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
@@ -142,7 +190,7 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
           <div className="absolute start-14 md:start-4"><BrowserLanguage compact /></div>
           <button type="button" aria-label={t("chat.openProfileAria",{name:DEFAULT_BOT_NAME})} onClick={requireAccount}
             className="absolute start-1/2 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full border border-hairline bg-card ps-1.5 pe-3 text-sm font-medium shadow-sm rtl:translate-x-1/2">
-            <img alt="" width={28} height={28} src={avatar}/><span>{DEFAULT_BOT_NAME}</span><WebCeo />
+            <GuestKen size={28} fallback={avatar} /><span>{DEFAULT_BOT_NAME}</span><WebCeo />
           </button>
           <div className="hidden lg:flex">{modelButton}</div>
           {action(t("task.newShort"),<Plus size={16}/>)}
@@ -154,9 +202,9 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
           <p className="mt-1 text-[17px] font-semibold text-ink-secondary">{t("brand.slogan")}</p>
         </div>
         <div className="mx-auto flex w-full max-w-[992px] items-end gap-2 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:pb-4">
-          {action(t("common.add"),<Plus size={21}/>,"size-11 border border-hairline bg-card md:hidden")}
+          {action(t("common.add"),<Paperclip size={21} aria-hidden/>,"size-11 border border-hairline bg-card md:hidden")}
           <div className="flex min-w-0 flex-1 items-end gap-1.5 rounded-[23px] border border-ink/15 bg-card p-2 shadow-sm">
-            {action(t("composer.attachFiles"),<Plus size={16}/>,"hidden size-7 bg-ink/[0.06] md:grid")}
+            {action(t("composer.attachFiles"),<Paperclip size={16} aria-hidden/>,"hidden size-7 bg-ink/[0.06] md:grid")}
             <textarea dir="auto" rows={1} placeholder={message} aria-label={message} value={text}
               className="block max-h-36 min-h-8 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-base leading-6 placeholder:text-ink-tertiary focus:outline-none md:min-h-7 md:text-sm md:leading-5"
               onChange={e=>{
@@ -180,7 +228,8 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
       </main>
     </div>
     {dialog && <AccountDialog dismiss={dismiss}>
-      <BrowserAccount account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
+      <BrowserAccount key={target} emailOnly={Boolean(target && !user)} connector={connector}
+        account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
     </AccountDialog>}
-  </>;
+  </AccountIconsProvider>;
 }

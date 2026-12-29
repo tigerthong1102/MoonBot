@@ -5,7 +5,7 @@ import { draftAttachmentNames, useDraftFileOffers } from "./drafts";
 import { POINT_LIMITS } from "../../shared/app-frame/point";
 import type { BrowserPick } from "../../shared/browser-pick";
 import type { PointedItem } from "../../shared/file-comment";
-import { pointedChipCount, takePointedChips } from "./pointed-chips";
+import { fileCommentsFor, pointedChipCount, takePointedChips } from "./pointed-chips";
 import { randomUuid } from "./random-uuid";
 
 export interface BrowserPickChip extends BrowserPick {
@@ -35,15 +35,32 @@ export function useBrowserPicks(threadId: string): readonly BrowserPickChip[] {
 }
 
 /** The page's picks and the browser's share one per-message limit, so every chip and its picture go in one send. */
-export const pointedRoomLeft = (threadId: string): number => POINT_LIMITS.perMessage - pointedChipCount(threadId) - browserPicksFor(threadId).length;
+export const pointedRoomLeft = (threadId: string): number => POINT_LIMITS.perMessage - pointedChipCount(threadId) - browserPicksFor(threadId).length
+  - fileCommentsFor(threadId).filter(comment => comment.status === "queued").length;
 
 /** Past the per-message limit a new pick is refused (null), so earlier ones are never dropped. */
 export function addBrowserPick(threadId: string, pick: BrowserPick): BrowserPickChip | null {
-  const list = browserPicksFor(threadId);
-  if (pointedRoomLeft(threadId) <= 0) return null;
-  const chip = { ...pick, id: randomUuid() };
-  set({ ...picks, [threadId]: [...list, chip] });
-  return chip;
+  return addBrowserPicks(threadId, [pick])?.[0] ?? null;
+}
+
+type Receipt = (accepted: boolean) => void;
+const receipts = new WeakMap<BrowserPick, Receipt>();
+
+export function acceptBrowserPicks(items?: readonly unknown[]) {
+  for (const item of items ?? []) {
+    if (!item || typeof item !== "object") continue;
+    const receipt = receipts.get(item as BrowserPick);
+    receipts.delete(item as BrowserPick);
+    receipt?.(true);
+  }
+}
+
+export function addBrowserPicks(threadId: string, batch: readonly BrowserPick[], receipt?: (index: number, accepted: boolean) => void): BrowserPickChip[] | null {
+  if (!batch.length || pointedRoomLeft(threadId) < batch.length) return null;
+  const chips = batch.map(pick => ({ ...pick, id: randomUuid() }));
+  if (receipt) chips.forEach((chip, i) => receipts.set(chip, ok => receipt(i, ok)));
+  set({ ...picks, [threadId]: [...browserPicksFor(threadId), ...chips] });
+  return chips;
 }
 
 /** The person's note on one pick; an empty note removes it. */
@@ -54,7 +71,10 @@ export function setBrowserPickNote(threadId: string, id: string, note: string): 
   set({ ...picks, [threadId]: list.map((pick) => {
     if (pick.id !== id) return pick;
     const { note: _old, ...rest } = pick;
-    return clipped.trim() ? { ...rest, note: clipped } : rest;
+    const next = clipped.trim() ? { ...rest, note: clipped } : rest;
+    const receipt = receipts.get(pick);
+    if (receipt) receipts.set(next, receipt);
+    return next;
   }) });
 }
 
@@ -62,13 +82,14 @@ export function setBrowserPickNote(threadId: string, id: string, note: string): 
 export function removeBrowserPick(threadId: string, id: string): BrowserPickChip | null {
   const list = picks[threadId];
   const removed = list?.find((pick) => pick.id === id) ?? null;
+  if (removed) receipts.get(removed)?.(false);
   if (removed) set({ ...picks, [threadId]: list!.filter((pick) => pick.id !== id) });
   return removed;
 }
 
 /** Whether a chip in this conversation still names the picture, so a picture whose chip was removed while it was
  * being added is dropped. */
-export const pictureStillPicked = (threadId: string, name: string): boolean => browserPicksFor(threadId).some((pick) => pick.picture === name);
+export const pictureStillPicked = (threadId: string, name: string): boolean => browserPicksFor(threadId).some((pick) => pick.picture === name || pick.references?.includes(name));
 
 /** A goal, or the first message of a new conversation, carries none of this one's browser picks, so each picked picture
  * waits beside its pick for the next message here. Returns what the message sends and what stays in the box. */
@@ -106,11 +127,18 @@ export function takeBrowserPicks(threadId: string, attached: ReadonlySet<string>
   if (!sent.length) return null;
   set({ ...picks, [threadId]: list.slice(sent.length) });
   return {
-    picks: sent.map(({ id: _id, picture, note, ...pick }) => ({
-      ...pick,
-      ...(picture && attached.has(picture) ? { picture } : {}),
-      ...(note?.trim() ? { note: note.trim() } : {}),
-    })),
+    picks: sent.map((chip) => {
+      const { id: _id, picture, note, references, ...pick } = chip;
+      const part = {
+        ...pick,
+        ...(references?.length ? { references: references.filter(name => attached.has(name)) } : {}),
+        ...(picture && attached.has(picture) ? { picture } : {}),
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      };
+      const receipt = receipts.get(chip);
+      if (receipt) receipts.set(part, receipt);
+      return part;
+    }),
     restore: () => set({ ...picks, [threadId]: [...sent, ...browserPicksFor(threadId)].slice(0, POINT_LIMITS.perMessage) }),
   };
 }

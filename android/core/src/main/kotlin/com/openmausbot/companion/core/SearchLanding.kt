@@ -23,11 +23,25 @@ class SearchLanding(
     fun merge(page: ThreadPage, state: CompanionState, leafAtRequest: String? = leaf(state)): CompanionState {
         check(System.nanoTime() - started < 30_000_000_000L && pages <= maximumPages) { LIMIT }
         check(page.messages.any { it.id == expectedId }) { UNAVAILABLE }
-        val currentLeaf = leaf(state)
-        val leaf = if (currentLeaf != leafAtRequest) currentLeaf else page.activeLeafId
-        val next = state.merge(page.copy(activeLeafId = leaf), threadId)
+        val next = mergeSnapshot(page, state, leafAtRequest)
         check(CompanionJson.encodeToString(next.transcript(threadId)).encodeToByteArray().size <= maximumBytes) { LIMIT }
         return next
+    }
+
+    fun mergeSnapshot(page: ThreadPage, state: CompanionState, leafAtRequest: String?): CompanionState {
+        val current = leaf(state)
+        if (current == leafAtRequest) return state.merge(page, threadId)
+        if (current != null && state.roomOwningTask(threadId) != null && page.activeLeafId != null) {
+            val rows = (state.transcript(threadId) + page.messages).associateBy(Message::id)
+            if (page.activeLeafId !in rows) return state.merge(page, threadId)
+            val seen = hashSetOf<String>()
+            var cursor: String? = page.activeLeafId
+            while (cursor != null && seen.add(cursor)) {
+                if (cursor == current) return state.merge(page, threadId)
+                cursor = rows[cursor]?.parentId
+            }
+        }
+        return state.merge(page.copy(activeLeafId = current), threadId)
     }
 
     fun isRendered(state: CompanionState): Boolean {

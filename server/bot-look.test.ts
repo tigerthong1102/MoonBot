@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ANIMAL_SPECIES, starterAnimals, animalSpecies } from "../shared/bot-body.ts";
-import { freshLook, STARTER_COLORS } from "./bot-look.ts";
+import { freshLook, personalLook, STARTER_COLORS } from "./bot-look.ts";
 
 describe("a new bot's first look", () => {
   it.each(["vi", "en-US", "ja", "zh", "zh-Hans", "zh-Hant", "zh-TW", "zh_CN"])("offers each localized starter to the first bot in %s", language => {
@@ -29,4 +29,23 @@ describe("a new bot's first look", () => {
     const worn = [{ color: "red" as const }, { color: "blue" as const }];
     for (const roll of [0, 0.3, 0.6, 0.999]) expect(["red", "blue"]).not.toContain(freshLook(worn, () => roll).color);
   });
+});
+
+it("uses distinct species first and then every remaining pose before reusing an ID", () => {
+  const bots: ReturnType<typeof freshLook>[] = [];
+  for (let i = 0; i < 300; i++) bots.push(freshLook(bots, () => 0));
+  expect(new Set(bots.slice(0, 100).map(bot => animalSpecies(bot.mascotBody))).size).toBe(100);
+  expect(new Set(bots.map(bot => bot.mascotBody)).size).toBe(300);
+  expect(bots.map(bot => bot.mascotBody)).toContain(freshLook(bots).mascotBody);
+});
+
+it("excludes the displayed account mascot and bots assigned to this member", () => {
+  const assigned = { color: "green" as const, createdBy: "a@example.invalid", reportsTo: "b@example.invalid", mascotBody: "animal-mouse" as const };
+  const bots = [assigned];
+  for (const body of starterAnimals("en").slice(1))
+    bots.push({ ...assigned, mascotBody: ("animal-" + body) as typeof assigned.mascotBody });
+  const pick = personalLook(bots, "B@example.invalid", "en");
+  expect(starterAnimals("en")).not.toContain(animalSpecies(pick.mascotBody));
+  expect(animalSpecies(freshLook([], () => 0, "en", "animal-mouse-2").mascotBody)).not.toBe("mouse");
+  expect(animalSpecies(freshLook([], () => 0, "en", "invalid").mascotBody)).toBe("mouse");
 });

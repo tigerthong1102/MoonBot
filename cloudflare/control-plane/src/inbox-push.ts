@@ -16,6 +16,8 @@ export async function registerInboxPush(req: Request, env: InboxEnv, session: st
     return json({ok:true});
   }
   const data = await parse(req,registerSchema);
+  const sound = req.headers.get("X-Inbox-Message-Sound");
+  if (sound !== null && sound !== "0" && sound !== "1") throw new HTTPError(400,"invalid_request");
   const config = pushConfig(env) ?? unavailable();
   const platform = data.platform ?? "apns";
   const environment = data.environment ?? "production";
@@ -23,6 +25,9 @@ export async function registerInboxPush(req: Request, env: InboxEnv, session: st
   if (!config[platform]) unavailable();
   if (platform === "apns" && !config.apns?.environments.has(environment))
     throw new HTTPError(400,"push_environment_not_allowed");
+  const withSound = sound !== null && await env.DB.prepare(
+    "SELECT 1 FROM pragma_table_info('inbox_push_devices') WHERE name='message_sound'"
+  ).first();
   const now = Date.now();
   // Token rotation or an account switch must remove queued notifications for the old session.
   const [, , result] = await env.DB.batch([
@@ -30,12 +35,12 @@ export async function registerInboxPush(req: Request, env: InboxEnv, session: st
       .bind(platform,data.token,session),
     env.DB.prepare("DELETE FROM inbox_push_devices WHERE session=? AND (token!=? OR platform!=? OR environment!=?)")
       .bind(session,data.token,platform,environment),
-    env.DB.prepare(`INSERT INTO inbox_push_devices(session,platform,environment,token,updated)
-      SELECT id,?2,?3,?4,?5 FROM session s WHERE s.id=?1 AND s.userId=?6 AND ${sessionExpiry("s")}>?5
+    env.DB.prepare(`INSERT INTO inbox_push_devices(session,platform,environment,token,updated${withSound ? ",message_sound" : ""})
+      SELECT id,?2,?3,?4,?5${withSound ? ",?7" : ""} FROM session s WHERE s.id=?1 AND s.userId=?6 AND ${sessionExpiry("s")}>?5
       AND (SELECT COUNT(*) FROM inbox_push_devices d JOIN session x ON d.session=x.id
         WHERE x.userId=?6 AND x.id!=?1 AND ${sessionExpiry("x")}>?5)<8
-      ON CONFLICT(session) DO UPDATE SET updated=excluded.updated`)
-      .bind(session,platform,environment,data.token,now,user),
+      ON CONFLICT(session) DO UPDATE SET updated=excluded.updated${withSound ? ",message_sound=excluded.message_sound" : ""}`)
+      .bind(session,platform,environment,data.token,now,user,...(withSound ? [Number(sound)] : [])),
   ]);
   if (!result.meta.changes) throw new HTTPError(409,"device_limit");
   return json({ok:true});

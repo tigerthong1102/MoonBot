@@ -13,6 +13,7 @@ export interface FakeConnectedApps {
   accounts: Record<string, Array<{ id: string; status: string }>>;
   /** While set, the connected list answers this many more times, then HTTP 503 until cleared. */
   inventoryFailsAfter?: number;
+  inventoryComplete?: boolean;
   address: string;
   /** Google Calendar event resources of the primary calendar. */
   events: unknown[];
@@ -94,8 +95,14 @@ export async function startFakeConnectedApps(): Promise<FakeConnectedApps> {
         res.statusCode = 503;
         return res.end(JSON.stringify({ error: "fake connected apps: account inventory down" }));
       }
-      return res.end(JSON.stringify({ services: Object.fromEntries(Object.entries(fake.connected).map(([slug, connected]) =>
-        [slug, { connected, ...(fake.accounts[slug] ? { accounts: fake.accounts[slug] } : {}) }])) }));
+      const complete = fake.inventoryComplete;
+      const services = Object.fromEntries(Object.entries(fake.connected).map(([slug, connected]) => {
+        const accounts = fake.accounts[slug];
+        if (complete === undefined) return [slug, { connected, accounts }];
+        const pending = accounts?.some(({ status }) => /^(initiated|initializing|pending)$/i.test(status)) ?? false;
+        return [slug, { connected, pending, status: connected ? "ACTIVE" : "INACTIVE", accounts: accounts ?? [] }];
+      }));
+      return res.end(JSON.stringify({ complete, services }));
     }
     // A connection card's status check: the services it names.
     if (req.method === "GET" && req.url?.startsWith("/v1/connectors?")) {

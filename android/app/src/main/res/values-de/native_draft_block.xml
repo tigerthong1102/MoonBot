@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Entwurf</string>
+    <string name="draft_block_edited">Bearbeitet</string>
+    <string name="draft_block_use">In Nachricht übernehmen</string>
+    <string name="draft_block_save_failed">Entwurf konnte nicht gespeichert werden.</string>
+</resources>

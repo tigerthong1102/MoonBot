@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">실행 취소</string>
+    <string name="routine_receipt_seen">확인함으로 표시</string>
+    <string name="routine_receipt_cancel_title">이 실행을 취소할까요?</string>
+    <string name="routine_receipt_cancel_message">선택한 실행만 취소하도록 요청합니다. 앞으로 예정된 실행은 변경되지 않으며 이미 완료된 작업은 되돌리지 않습니다.</string>
+    <string name="routine_receipt_uncertain">작업 결과를 확인하지 못했습니다. 새로고침한 후 출처를 확인하고 다시 시도하세요.</string>
+</resources>

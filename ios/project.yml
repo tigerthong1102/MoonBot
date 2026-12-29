@@ -39,10 +39,16 @@ targets:
     sources:
       - path: App
         excludes: ["GoogleService-Info.plist"]
+      - path: ../shared/mobile-ai-providers.json
+        buildPhase: resources
+      - path: ../shared/direct-models.json
+        buildPhase: resources
       - path: ../shared/localization/ken-investment.json
       - path: ../shared/friend-invites/invitations.json
       - path: AppShared
       - path: Shared
+      - path: ../cloudflare/browser-app/featured-apps.json
+        buildPhase: resources
       - path: ../shared/discovery
         type: folder
         buildPhase: resources
@@ -101,7 +107,6 @@ targets:
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
-        NSFaceIDUsageDescription: Unlock the private AI Twin chat on this phone.
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
         StartupBotAIBillingOrigin: $(STARTUPBOT_AI_BILLING_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)
@@ -154,6 +159,8 @@ targets:
     platform: iOS
     sources:
       - path: AppTests
+      - path: ../shared/direct-chat-cases.json
+        buildPhase: resources
     dependencies:
       - target: StartupBot
       - package: CompanionCore

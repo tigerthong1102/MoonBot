@@ -67,6 +67,17 @@ describe("Select with a mouse or trackpad", () => {
     expect(list.getAttribute("aria-activedescendant")).toBe(menuOptions()[1]!.id);
   });
 
+  it("scales the visible picker and the detached list together for body-sized forms", async () => {
+    await mount(createElement(Controlled, { size: "body" }));
+    expect(trigger().classList.contains("text-base")).toBe(true);
+    await openSelect(trigger());
+    expect(menuOptions()).toHaveLength(4);
+    for (const row of menuOptions()) {
+      expect(row.classList.contains("text-base")).toBe(true);
+      expect(row.classList.contains("leading-normal")).toBe(true);
+    }
+  });
+
   it("picks with a click, sending the change a native select sends, and gives focus back to the button", async () => {
     const changes: Array<{ value: string; tag: string }> = [];
     await mount(createElement(Controlled, { onChange: (event: ChangeEvent<HTMLSelectElement>) => changes.push({ value: event.target.value, tag: event.target.tagName }) }));
@@ -97,6 +108,17 @@ describe("Select with a mouse or trackpad", () => {
     await openSelect(trigger());
     await act(async () => { document.getElementById("transcript")!.dispatchEvent(new Event("scroll")); });
     expect(menu()).not.toBeNull();
+    await act(async () => { host.dispatchEvent(new Event("scroll")); });
+    expect(menu()).toBeNull();
+  });
+
+  it("ignores a delayed scroll event after opening a body-sized picker until its anchor moves", async () => {
+    await mount(createElement(Controlled, { size: "body" }));
+    const bounds = vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(new DOMRect(24, 310, 200, 48));
+    await openSelect(trigger());
+    await act(async () => { host.dispatchEvent(new Event("scroll")); });
+    expect(menu()).not.toBeNull();
+    bounds.mockReturnValue(new DOMRect(24, 260, 200, 48));
     await act(async () => { host.dispatchEvent(new Event("scroll")); });
     expect(menu()).toBeNull();
   });

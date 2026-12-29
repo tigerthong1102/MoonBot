@@ -32,6 +32,19 @@ beforeEach(() => {
 });
 
 describe("landing on a search hit older than the loaded page", () => {
+  it("highlights a redacted hit from the local query without populating the preview", async () => {
+    const hidden = { ...hit, botId: "scout", threadId: "t", messageId: "m450", snippet: "", matchLength: 0, previewSafe: false };
+    await landOnSearchHit(hidden, state, dispatch, true, "  MeSSage  ");
+    expect(actions.at(-1)).toEqual({ type: "focusMessage", threadId: "t", messageId: "m450", matchText: "MeSSage" });
+    expect(hidden.snippet).toBe("");
+    expect(fixture.api).not.toHaveBeenCalled();
+  });
+
+  it("prefers the original matched span when a safe snippet exists", async () => {
+    await landOnSearchHit({ ...hit, groupId: "room", threadId: "rt", messageId: "m450" }, state, dispatch, true, "Message");
+    expect(actions.at(-1)).toMatchObject({ type: "focusMessage", matchText: "message" });
+  });
+
   it("loads earlier pages of the open bot thread until the hit is there, then focuses it", async () => {
     await landOnSearchHit({ ...hit, botId: "scout", threadId: "t" }, state, dispatch, true);
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual([

@@ -23,7 +23,6 @@ struct UpdatesShortcut: View {
     let connectionID: String
     @Environment(\.locale) private var locale
     @State private var expanded = false
-    private var vietnamese: Bool { locale.language.languageCode?.identifier == "vi" }
 
     var body: some View {
         Button { expanded.toggle() } label: {
@@ -34,15 +33,8 @@ struct UpdatesShortcut: View {
         .accessibilityIdentifier("updates-shortcut")
         .sheet(isPresented: $expanded) {
             NavigationStack {
-                PersonalUpdatesView(connectionID: connectionID)
+                PersonalUpdatesView(connectionID: connectionID, closeSheet: { expanded = false })
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button { expanded = false } label: {
-                                Image(systemName: "xmark")
-                            }.accessibilityLabel(vietnamese ? "Đóng" : "Close")
-                        }
-                    }
             }
             .presentationDetents([.fraction(0.618), .large])
             .presentationDragIndicator(.visible)
@@ -55,12 +47,15 @@ struct PersonalUpdatesView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
     let connectionID: String
+    var closeSheet: (() -> Void)? = nil
 
     var body: some View {
         Group {
             if phase == .active && session.isMobileAccount && session.connection?.id == connectionID && session.status != .unauthorized {
-                UpdateList(connectionID: connectionID, language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
+                UpdateList(connectionID: connectionID, language: locale.identifier.replacingOccurrences(of: "_", with: "-"), closeSheet: closeSheet)
                     .id(session.clientRevision).id(session.credentialEntryResetGeneration).id(locale.identifier)
+            } else if let closeSheet {
+                SheetCloseButton(close: closeSheet)
             }
         }.navigationTitle(UpdatesTitle.localized(locale))
     }
@@ -91,13 +86,33 @@ struct UpdateHeadline: View {
     }
 }
 
+private extension CompanionClient.UpdatePreferences {
+    var savedPreferences: Self {
+        var result = self
+        result.enabled = true
+        result.less = less ?? []
+        result.questions = questions ?? false
+        return result
+    }
+}
+
 private struct UpdateList: View {
     @EnvironmentObject private var session: Session
     @Environment(\.openURL) private var openURL
     let connectionID: String
     let language: String
+    let closeSheet: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
+    private var dirty: Bool { edit != nil && edit != data?.settings }
+
+    private func exit() {
+        if let closeSheet { closeSheet() } else { dismiss() }
+    }
+
     @State private var data: CompanionClient.Updates?
     @State private var edit: CompanionClient.UpdatePreferences?
+    @State private var submitted: CompanionClient.UpdatePreferences?
     @State private var personalizing = false
     @State private var decided = false
     @State private var failed = false
@@ -108,10 +123,24 @@ private struct UpdateList: View {
 
     var body: some View {
         List {
-            if failed {
+            if failed && dirty { Text("Try again").foregroundStyle(.red) }
+            if failed && !dirty {
                 Button(copy("Refresh updates", "Tải lại bản tin")) { perform(nil) }
-            } else if let snapshot = data {
-                if let tip = snapshot.tip {
+                if let url = URL(string: "https://news.startupbot.ai/" + (language.hasPrefix("vi") ? "vi/" : "")) {
+                    Link("news.startupbot.ai", destination: url)
+                }
+            }
+            if let snapshot = data {
+                if !dirty && !snapshot.headlines.contains(where: { item in
+                    guard let url = articleURL(item.href) else { return false }
+                    return snapshot.edition == nil || snapshot.edition == url.pathComponents[1]
+                }) {
+                    Text(copy("No articles to show.", "Chưa có bài viết để hiển thị."))
+                }
+                if !personalizing && !failed && edit == snapshot.settings {
+                    Button(copy("Refresh updates", "Tải lại bản tin")) { perform(nil) }
+                }
+                if !dirty, let tip = snapshot.tip {
                     DisclosureGroup(copy("Tip for you","Mẹo cho bạn")) {
                         Text(tip).font(.subheadline).textSelection(.enabled)
                         if snapshot.settings.questions == true {
@@ -121,11 +150,11 @@ private struct UpdateList: View {
                         }
                     }
                 }
-                ForEach(snapshot.headlines, id: \.href) { item in
+                ForEach(dirty ? [] : snapshot.headlines, id: \.href) { item in
                     if let url = articleURL(item.href), snapshot.edition == nil || snapshot.edition == url.pathComponents[1] {
                         Button {
                             let consent = snapshot.settings
-                            if consent.enabled && (consent.learn || consent.measure) && snapshot.topics[item.topic] != nil {
+                            if !failed && consent.enabled && (consent.learn || consent.measure) && snapshot.topics[item.topic] != nil {
                                 Task {
                                     try? await session.mobileAccountRequest(connectionID: connectionID) { client in
                                         try await client.changeUpdates(snapshot, action: "signal", topic: item.topic)
@@ -149,10 +178,12 @@ private struct UpdateList: View {
                         }
                     }
                 }
-                Button {
-                    personalizing.toggle()
-                } label: {
-                    Label(copy("Personalize","Cá nhân hóa"), systemImage: "slider.horizontal.3")
+                if !dirty {
+                    Button {
+                        personalizing.toggle()
+                    } label: {
+                        Label(copy("Personalize","Cá nhân hóa"), systemImage: "slider.horizontal.3")
+                    }
                 }
                 if personalizing, let preferences = edit {
                     Section(copy("Topics on this account","Chủ đề của tài khoản")) {
@@ -191,28 +222,53 @@ private struct UpdateList: View {
                         Text(copy("Each option syncs daily topic signals for 30 days. No chat text, files or keys are synced for suggestions. Turning off erases them.",
                                   "Mỗi lựa chọn đồng bộ tín hiệu chủ đề theo ngày trong 30 ngày. Không đồng bộ nội dung chat, tệp hay khóa cho gợi ý. Tắt để xóa."))
                             .font(.footnote).foregroundStyle(.secondary)
-                        Button(preferences.alerts ? copy("Save and enable alerts","Lưu và bật thông báo") : copy("Save and sync","Lưu và đồng bộ")) { perform("save") }
-                        if snapshot.settings.enabled {
+                        if failed && dirty {
+                            Button(copy("Refresh updates", "Tải lại bản tin")) { perform(nil) }
+                        } else {
+                            Button(preferences.alerts ? copy("Save and enable alerts","Lưu và bật thông báo") : copy("Save and sync","Lưu và đồng bộ")) { perform("save") }
+                        }
+                        if !dirty && snapshot.settings.enabled {
                             Button(copy("Clear activity","Xóa hoạt động")) { perform("clear") }
                             Button(copy("Turn off and erase","Tắt và xóa sở thích"),role: .destructive) { perform("disable") }
                         }
                     }
                 }
-            } else { ProgressView() }
+            } else if !failed { ProgressView() }
         }
         .disabled(busy)
+        .interactiveDismissDisabled(dirty)
+        .navigationBarBackButtonHidden(dirty)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                if closeSheet != nil {
+                    SheetCloseButton { if dirty { confirming = true } else { exit() } }.disabled(dirty && busy)
+                } else if dirty {
+                    SheetBackButton { confirming = true }.disabled(busy)
+                }
+            }
+        }
+        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirming, titleVisibility: .visible) {
+            Button(role: .destructive, action: exit) { Text("Discard changes", tableName: "StartupBotMobile") }
+            Button("Cancel", role: .cancel) {}
+        }
+        .refreshable {
+            guard !personalizing, edit == data?.settings else { return }
+            await load(nil)
+        }
         .task { await load(nil) }
         .onDisappear { operation?.cancel() }
     }
 
     private func adjust(_ current: CompanionClient.UpdatePreferences, _ key: String, _ choice: Int) {
-        var next = current
-        next.follow = current.follow.filter { $0 != key } + (choice == 1 ? [key] : [])
-        next.less = (current.less ?? []).filter { $0 != key } + (choice == 3 ? [key] : [])
-        next.mute = current.mute.filter { $0 != key } + (choice == 2 ? [key] : [])
+        let editing = personalizing || edit != current
+        let preferences = edit ?? current
+        var next = preferences
+        next.follow = preferences.follow.filter { $0 != key } + (choice == 1 ? [key] : [])
+        next.less = (preferences.less ?? []).filter { $0 != key } + (choice == 3 ? [key] : [])
+        next.mute = preferences.mute.filter { $0 != key } + (choice == 2 ? [key] : [])
         if next.follow.isEmpty { next.alerts = false }
         edit = next
-        perform("save")
+        if editing { personalizing = true } else { perform("save") }
     }
 
     private func perform(_ action: String?) {
@@ -222,6 +278,7 @@ private struct UpdateList: View {
 
     @MainActor private func load(_ action: String?) async {
         guard !busy else { return }
+        let recovering = failed && dirty && action == nil
         busy = true
         defer { busy = false }
         failed = false
@@ -229,20 +286,26 @@ private struct UpdateList: View {
             if let action, let data {
                 session.questionConsent = nil
                 let choices = action == "save" ? edit : nil
+                submitted = choices?.savedPreferences
                 try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.changeUpdates(data, action: action, choices: choices)
+                    try await client.navigationReader.changeUpdates(data, action: action, choices: choices)
                 }
             }
             let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                try await client.updates(language: language)
+                try await client.navigationReader.updates(language: language)
             }
             guard !Task.isCancelled, session.connection?.id == connectionID else { return }
             if result.settings.enabled && result.settings.questions == true {
                 session.questionConsent = (session.clientRevision, result.profile)
             } else { session.questionConsent = nil }
             let decidedAtStart = data?.settings.alerts == true
+            let sameOwner = data?.owner == result.owner
+            let confirmed = sameOwner && submitted == result.settings
+            submitted = nil
+            let retainDraft = recovering && sameOwner && edit?.savedPreferences != result.settings
             data = result
-            let requestPermission = action == "save" && result.settings.alerts && !decidedAtStart
+            if retainDraft { personalizing = true; return }
+            let requestPermission = confirmed && result.settings.alerts && !decidedAtStart
             edit = result.settings
             decided = !result.settings.follow.isEmpty
             personalizing = false
@@ -250,7 +313,16 @@ private struct UpdateList: View {
                 _ = await NotificationCoordinator.shared.requestAuthorization()
             }
         } catch {
-            if !Task.isCancelled { data = nil; edit = nil; failed = true }
+            guard !Task.isCancelled else { return }
+            let offline = (error as? URLError).map { [.notConnectedToInternet, .timedOut, .networkConnectionLost].contains($0.code) } == true
+            if !offline || (action != nil && action != "save") || session.connection?.id != connectionID {
+                data = nil
+                edit = nil
+                submitted = nil
+            } else if dirty {
+                personalizing = true
+            }
+            failed = true
         }
     }
 }
@@ -274,9 +346,7 @@ struct ArticleAlertDelivery: ViewModifier {
             if phase == .active, let story, let url = articleURL(story.href) {
                 HStack {
                     Link(story.title, destination: url).lineLimit(2).font(.subheadline)
-                    Button { self.story = nil } label: {
-                        Image(systemName: "xmark").frame(width: 44, height: 44)
-                    }.accessibilityLabel(locale.language.languageCode?.identifier == "vi" ? "Đóng" : "Close")
+                    SheetCloseButton { self.story = nil }
                 }.padding(.horizontal, 12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                  .padding(12).task(id: story.href) {
                     try? await Task.sleep(for: .seconds(12))

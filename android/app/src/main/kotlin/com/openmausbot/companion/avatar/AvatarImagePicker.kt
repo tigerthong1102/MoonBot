@@ -24,7 +24,7 @@ object AvatarImagePicker {
     fun request(): PickVisualMediaRequest =
         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
-    suspend fun read(resolver: ContentResolver, uri: Uri): PreparedAvatar =
+    suspend fun read(resolver: ContentResolver, uri: Uri, localPortrait: Boolean = false): PreparedAvatar =
         withContext(Dispatchers.IO) {
             coroutineContext.ensureActive()
             val capacityHint = declaredSize(resolver, uri)
@@ -36,7 +36,7 @@ object AvatarImagePicker {
 
             try {
                 withStreamClosedOnCancel(stream) {
-                    AvatarImageRules.prepare(stream, capacityHint = capacityHint)
+                    AvatarImageRules.prepare(stream, capacityHint = capacityHint, localPortrait = localPortrait)
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error

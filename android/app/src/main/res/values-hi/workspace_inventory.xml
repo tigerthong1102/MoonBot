@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_inventory_title">कार्यस्थान की फ़ाइलें</string>
+    <string name="workspace_inventory_shared">बॉट द्वारा साझा की गई फ़ाइलें</string>
+    <string name="workspace_inventory_team">टीम की फ़ाइलें</string>
+    <string name="workspace_inventory_no_bots">कोई बॉट उपलब्ध नहीं है</string>
+    <string name="workspace_inventory_bot">बॉट</string>
+    <string name="workspace_inventory_shared_hint">केवल बॉट के संदेशों में संलग्न फ़ाइलें सूची में दिखाई देती हैं।</string>
+    <string name="workspace_inventory_team_hint">टीम की फ़ाइलों के लिए Team Cloud सदस्य का साइन इन करना ज़रूरी है।</string>
+    <string name="workspace_inventory_error">फ़ाइलें लोड नहीं हो सकीं</string>
+    <string name="workspace_inventory_back">फ़ाइलों पर वापस जाएँ</string>
+    <string name="workspace_inventory_empty_shared">अभी कोई फ़ाइल साझा नहीं की गई</string>
+    <string name="workspace_inventory_file">साझा की गई फ़ाइल</string>
+    <string name="workspace_inventory_limited">कुछ आइटम नहीं दिखाए गए हैं।</string>
+    <string name="workspace_inventory_computer_hint">फ़ाइलें खोलने या बदलने के लिए अपने कंप्यूटर का उपयोग करें।</string>
+    <string name="workspace_inventory_empty_folder">इस फ़ोल्डर में कोई फ़ाइल नहीं है</string>
+    <string name="workspace_inventory_refresh">रीफ़्रेश करें</string>
+</resources>

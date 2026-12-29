@@ -61,8 +61,8 @@
     <string name="ui_connect_a_computer">कंप्यूटर कनेक्ट करें</string>
     <string name="ui_connect_another_computer">एक और कंप्यूटर कनेक्ट करें</string>
     <string name="ui_connected">जुड़ा हुआ</string>
-    <string name="ui_connected_apps">जुड़े हुए ऐप</string>
-    <string name="ui_connected_apps_need_setup">जुड़े हुए ऐप सेट अप करें</string>
+    <string name="ui_connected_apps">ऐप जोड़ें</string>
+    <string name="ui_connected_apps_need_setup">ऐप कनेक्शन सेट अप करना बाकी है</string>
     <string name="ui_connecting">कनेक्ट हो रहा है…</string>
     <string name="ui_connection">कनेक्शन</string>
     <string name="ui_connection_unknown">कनेक्शन की स्थिति अज्ञात है</string>
@@ -140,7 +140,7 @@
     <string name="ui_next">आगे</string>
     <string name="ui_next_version">अगला संस्करण</string>
     <string name="ui_no_bots_yet">अभी कोई बॉट नहीं</string>
-    <string name="ui_no_connected_apps_are_available_from_this_computer">इस कंप्यूटर से कोई जुड़ा हुआ ऐप उपलब्ध नहीं है।</string>
+    <string name="ui_no_connected_apps_are_available_from_this_computer">इस कंप्यूटर से जोड़ने के लिए कोई ऐप उपलब्ध नहीं है।</string>
     <string name="ui_no_limit">कोई सीमा नहीं</string>
     <string name="ui_no_thread_matches">“%1$s” से मेल खाता कोई थ्रेड नहीं मिला।</string>
     <string name="ui_not_here">यहाँ नहीं</string>
@@ -265,6 +265,12 @@
     <string name="ui_snooze">%1$s को बाद के लिए टालें</string>
     <string name="ui_something_went_wrong">कुछ गलत हो गया</string>
     <string name="ui_speak_replies">जवाब बोलकर सुनाएँ</string>
+    <string name="ui_voice_mic_access">बोलकर लिखने के लिए माइक्रोफ़ोन की अनुमति चाहिए। इसे सेटिंग्स → StartupBot में चालू करें।</string>
+    <string name="ui_voice_no_recognizer">इस भाषा में बोलकर लिखने की सुविधा उपलब्ध नहीं है।</string>
+    <string name="ui_voice_start_failed">माइक्रोफ़ोन चालू नहीं हो सका।</string>
+    <string name="ui_voice_transcribe_failed">आवाज़ को टेक्स्ट में नहीं बदल सके।</string>
+    <string name="ui_retry_original_model">पिछला संदेश भेजे जाने की पुष्टि नहीं हुई है। चैट का इतिहास देखें और फिर से कोशिश करने के लिए पहले वाला मॉडल चुनें।</string>
+    <string name="ui_send_unconfirmed_limit">सर्वर ने 20 संदेश भेजे जाने की पुष्टि नहीं की है, इसलिए नए संदेश भेजना रोक दिया गया है। चैट का इतिहास और उपयोग देखें। ऐप रीस्टार्ट करने पर दोबारा की गई कोशिशों की पहचान करने वाली आईडी खो जाती हैं और दो बार शुल्क लग सकता है। फिर से भेजने के लिए उसी चैट में वही संदेश बिना बदलाव के भेजें और इस डिवाइस पर ड्राफ़्ट सेव करने की सेटिंग न बदलें। सर्वर की हर पुष्टि से एक और संदेश के लिए जगह खाली होती है। संदेह हो तो दोबारा कोशिश करने से पहले सहायता टीम से संपर्क करें।</string>
     <string name="ui_start_dictation">बोलकर लिखना शुरू करें</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">स्थिति</string>
@@ -461,8 +467,11 @@
     <string name="phone_twin_message">संदेश</string>
     <string name="phone_twin_send">भेजें</string>
     <string name="phone_twin_help">यह चैट आपके फ़ोन पर ही रहती है। चैट में किसी सवाल का जवाब दें और उस पाठ को मंज़ूरी दें। आपने जिस जवाब को मंज़ूरी दी है, उसे देखने के लिए वही सवाल फिर भेजें।</string>
+    <string name="phone_twin_account_required">AI Twin का इस्तेमाल करने के लिए अपने StartupBot खाते में साइन इन करें।</string>
+    <string name="phone_twin_account_storage">पाठ उस खाते के लिए इस फ़ोन पर सेव होते हैं जिससे आपने साइन इन किया है। ये दूसरे डिवाइसों पर सिंक नहीं होते।</string>
     <string name="phone_twin_answer">इस सवाल का जवाब दें</string>
     <string name="phone_twin_cancel_reply">जवाब रद्द करें</string>
+    <string name="phone_twin_unassigned_legacy">इस फ़ोन के पुराने पाठ किसी खाते से जुड़े नहीं थे और उन्हें आयात नहीं किया गया है।</string>
     <string name="phone_twin_unlock">चैट का लॉक खोलें</string>
     <string name="phone_twin_credentials">जारी रखने के लिए अपने फ़ोन का लॉक खोलने का तरीका इस्तेमाल करके पहचान की पुष्टि करें।</string>
     <string name="phone_twin_older">पुराने संदेश</string>

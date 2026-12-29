@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">Comentar arquivo</string>
+    <string name="native_file_review_select">Selecione um texto no arquivo original e escreva um comentário.</string>
+    <string name="native_file_review_note">Seu comentário</string>
+    <string name="native_file_review_send">Enviar comentário à IA</string>
+    <string name="native_file_review_retry">Tentar o mesmo comentário novamente</string>
+    <string name="native_file_review_unknown">Comentário não confirmado. Confira a conversa antes de tentar novamente.</string>
+    <string name="native_file_review_unavailable">Este arquivo não pode ser comentado. Abra um arquivo Markdown ou de texto vinculado a um computador atualizado.</string>
+    <string name="native_file_review_scope_changed">A conexão mudou. Confira a conversa original antes de tentar novamente.</string>
+    <string name="native_file_review_queued">Item na fila</string>
+    <string name="native_file_review_privacy">Permita primeiro o compartilhamento com IA em Privacidade.</string>
+</resources>

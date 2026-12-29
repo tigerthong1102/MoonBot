@@ -1,6 +1,7 @@
 // Modified for StartupBot.
 import Foundation
 import XCTest
+import UniformTypeIdentifiers
 @testable import CompanionCore
 
 final class MessageAttachmentsTests: XCTestCase {
@@ -84,6 +85,52 @@ final class MessageAttachmentsTests: XCTestCase {
         XCTAssertEqual(AttachmentPolicy.kind(forMIME: " IMAGE/JPEG "), .image)
         XCTAssertEqual(AttachmentPolicy.kind(forMIME: "application/pdf"), .file)
         XCTAssertNil(AttachmentPolicy.kind(forMIME: "application/zip"))
+    }
+
+    func testAudioImportsUseAppleFileTypes() throws {
+        for ext in ["m4a", "mp3", "wav", "aac", "flac", "ogg", "opus"] {
+            let name = "Note." + ext
+            let type = try XCTUnwrap(UTType(filenameExtension: ext)?.preferredMIMEType)
+            let mime = AttachmentPolicy.importMIME(type, filename: name)
+            XCTAssertEqual(AttachmentPolicy.kind(forMIME: mime), .file)
+            XCTAssertNoThrow(try AttachmentPolicy.validate([.init(data: Data([1]), name: name, mime: mime, kind: .file)]))
+        }
+        XCTAssertEqual(AttachmentPolicy.importMIME("audio/vnd.wave", filename: "Note.WAV"), "audio/wav")
+        XCTAssertEqual(AttachmentPolicy.importMIME("audio/ogg", filename: "Note.opus"), "audio/opus")
+        XCTAssertEqual(AttachmentPolicy.importMIME("video/webm", filename: "Note.webm"), "video/webm")
+        XCTAssertNil(AttachmentPolicy.kind(forMIME: "video/webm"))
+    }
+
+    func testReattachingDesktopVoiceNotesRequiresAudioWebM() {
+        let name = "startupbot-voice.weba"
+        func validate(_ mime: String) throws {
+            try AttachmentPolicy.validate([.init(data: Data([1]), name: name, mime: mime, kind: .file)])
+        }
+        XCTAssertNoThrow(try validate("audio/webm"))
+        XCTAssertThrowsError(try validate("video/webm"))
+        XCTAssertThrowsError(try validate("application/pdf"))
+    }
+
+    func testAudioFilesRequireSupportedTypeAndMatchingExtension() {
+        for (ext, types) in ["m4a": ["mp4", "x-m4a"], "mp3": ["mpeg"], "aac": ["aac"],
+                             "ogg": ["ogg"], "opus": ["opus"], "wav": ["wav", "x-wav", "wave"],
+                             "flac": ["flac", "x-flac"], "webm": ["webm"], "weba": ["webm"]] {
+            for type in types {
+                let mime = "Audio/\(type); codecs=test"
+                let file = PendingMessageAttachment(data: Data([1]), name: "Voice.\(ext.uppercased())", mime: mime, kind: .file)
+                XCTAssertEqual(AttachmentPolicy.kind(forMIME: mime), .file)
+                XCTAssertNoThrow(try AttachmentPolicy.validate([file]))
+                for name in ["voice", "voice.pdf", "voice.\(ext).exe", ".\(ext)"] {
+                    XCTAssertThrowsError(try AttachmentPolicy.validate([
+                        .init(data: Data([1]), name: name, mime: mime, kind: .file)
+                    ]))
+                }
+            }
+        }
+        XCTAssertNil(AttachmentPolicy.kind(forMIME: "audio/unknown"))
+        XCTAssertThrowsError(try AttachmentPolicy.validate([
+            .init(data: Data(), name: "empty.wav", mime: "audio/wav", kind: .file)
+        ]))
     }
 
     func testAttachmentPolicyRejectsCountTypeNameAndSize() {

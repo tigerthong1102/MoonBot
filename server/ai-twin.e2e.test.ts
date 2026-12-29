@@ -177,13 +177,21 @@ it("only makes a consented, tool-free text preview through the selected provider
       expect(recorded()).toContain("Đối soát theo chu kỳ 17 ngày.");
       expect(recorded()).toContain("Quy trình mẫu · trang 2");
 
-      const response = await preview(input);
+      const skill = {scope:"twin",kind:"skill",name:"SKILL.md",text:"Prefer a clear greeting."};
+      expect((await preview({...input,localMemory:[{...skill,scope:"personal"}]})).status).toBe(400);
+      const long = {...skill, name:"資料".repeat(70)+".md", text:"Xin chào...".repeat(400)};
+      const full = {...input, question:"你好".repeat(500), localMemory:[long]};
+      expect((await preview({...full,localMemory:[{...long,text:long.text+"x"}]})).status).toBe(400);
+      expect((await preview(full)).status).toBe(200);
+      const response = await preview({...input,localMemory:[skill]});
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(await response.json()).toEqual({ draft: sample });
       expect(recorded()).toContain("Viết lịch sự, ngắn gọn.");
       expect(recorded().match(/PROBE_TWIN/g)).toHaveLength(1);
       const archived = readFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "profile.json"), "utf8");
+      expect(recorded()).toContain(skill.text);
+      expect(archived).not.toContain(skill.text);
       expect(archived).not.toContain("PROBE_TWIN");
       expect(archived).not.toContain(sample);
 
@@ -314,6 +322,8 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
       conflicting.origin ?? null, conflicting.allowProvider ?? false, conflicting.updatedAt])).digest("hex");
     writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ schemaVersion: 1, workspace: state.workspace,
       twinId: state.twin.id, revision: state.twin.revision, entries: [{ lessonId: conflicting.id, fingerprint, aliases: ["Chính sách hoàn tiền là gì?"] }] }), { mode: 0o600 });
+    const localConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?" });
+    expect(await localConflict.json()).toEqual({ lesson: null, ambiguous:true });
     const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
     expect(aliasConflict.status).toBe(200);
     expect(await aliasConflict.json()).toEqual({ lesson: null });
@@ -380,6 +390,13 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
       draft: "Chúng tôi hoàn tiền trong hai ngày.", lesson: three.lessons![0], match: "semantic",
     });
     expect(read().split("\n").filter(line => line.includes(answer))).toHaveLength(1);
+    const localMemory = [{scope:"twin",kind:"skill",name:"legacy.md",text:"Obsolete quote 199"}];
+    for (const options of [{}, {useMemory:true}]) {
+      const request = {...choice,...options,localMemory,question:"CÂU HỎI RIÊNG CHỈ ĐƯỢC TRA NỘI BỘ?"};
+      expect((await post(AI_TWIN_PREVIEW_PATH, request)).status).toBe(200);
+      expect(read()).not.toContain("Obsolete quote 199");
+      expect(read()).not.toContain("Đáp án vẫn giữ riêng tư");
+    }
   } finally {
     await fixture.close();
     rmSync(scratch, { recursive: true, force: true });

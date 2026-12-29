@@ -165,16 +165,16 @@ function dialogNote(tab: Tab): string | null {
   return dialog ? `The page opened a ${dialog.type} dialog: ${JSON.stringify(dialog.message.slice(0, 300))}. Answer it with agent_browser_dialog before anything else on ${tab.id}.` : null;
 }
 
-const POPUP_WAIT_MS = 2_000;
+const POPUP_QUERY_MS = 2_000;
 
 /** A tab the action made the page open, such as a sign-in popup: it is set up, then named. */
 async function openedNote(context: ToolContext, tab: Tab, known: ReadonlySet<string>): Promise<string | null> {
-  const deadline = Math.min(Date.now() + POPUP_WAIT_MS, context.deadline - FOLLOW_UP_MS);
+  const deadline = Math.min(Date.now() + DEFAULT_ACTION_MS, context.deadline - FOLLOW_UP_MS);
   const budget = deadline - Date.now();
-  if (budget > 0) await context.browser.waitForPopups(tab.page.targetId, budget);
+  if (budget > 0) await context.browser.waitForPopups(tab.page.targetId, Math.min(POPUP_QUERY_MS, budget), budget);
   const opened = context.tabs.list().filter((candidate) => !known.has(candidate.id) && candidate.openerTabId === tab.id);
   if (!opened.length) return null;
-  const left = deadline - Date.now();
+  const left = Math.min(POPUP_QUERY_MS, deadline - Date.now());
   if (left > 0) await context.browser.refreshTargets(left).catch(() => undefined);
   const front = context.active();
   return opened.map((candidate) => `The page opened a new tab ${candidate.id} at ${sanitizeUrl(candidate.page.url()) || candidate.page.url()}${candidate === front ? ", now in front" : ""}; take a snapshot to act on it.`).join(" ");

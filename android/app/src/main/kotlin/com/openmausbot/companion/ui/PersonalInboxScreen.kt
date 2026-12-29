@@ -56,6 +56,7 @@ import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,6 +73,11 @@ internal fun personalInboxOrigin(setting: String): Uri? {
 private fun Uri.matchesInbox(candidate: Uri): Boolean =
     candidate.scheme == scheme && candidate.host == host && candidate.userInfo == null &&
         (if (candidate.port == -1) 443 else candidate.port) == (if (port == -1) 443 else port)
+
+internal fun canRequestInboxMicrophone(origin: Uri, document: String?, requester: Uri,
+                                        resources: Array<out String>, visible: Boolean): Boolean =
+    visible && origin.scheme == "https" && document != null && origin.matchesInbox(Uri.parse(document)) &&
+        origin.matchesInbox(requester) && resources.singleOrNull() == PermissionRequest.RESOURCE_AUDIO_CAPTURE
 
 @Composable
 internal fun ResumeInboxTransfers() {
@@ -178,8 +184,12 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     val environment = LocalCompanion.current
     val context = LocalContext.current
     val language = LocalConfiguration.current.locales[0]?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
-    val controller = remember(origin) {
-        InboxWebView(origin, environment.dictation) { callback -> environment.mic.ensure(callback) }
+    val skin = AppearanceChoice.inboxSkin(appearanceDarkTheme())
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val controller = remember(origin, lifecycle) {
+        InboxWebView(origin, environment.dictation, {
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        }) { callback -> environment.mic.ensure(callback) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         controller.receiveFiles(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
@@ -197,10 +207,13 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
     }
     LaunchedEffect(controller) {
         val engine = environment.dictation
-        combine(engine.transcript, engine.isStarting, engine.isListening, engine.error) { _, _, _, _ -> Unit }
+        combine(controller.transcript, engine.isStarting, engine.isListening, engine.error) { _, _, _, _ -> Unit }
             .collect { controller.recognized() }
     }
-    DisposableEffect(controller) { onDispose { controller.close() } }
+    DisposableEffect(controller) {
+        if (environment.dictation.locksComposer()) environment.dictation.stop()
+        onDispose { controller.close() }
+    }
     BackHandler(onBack = onBack)
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -215,13 +228,14 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = {
-                    controller.open(context, language, reading, { picker.launch(arrayOf("*/*")) }) { download ->
+                    controller.open(context, language, reading, skin, { picker.launch(arrayOf("*/*")) }) { download ->
                         if (pendingDownload == null) {
                             pendingDownload = download
                             downloadPicker.launch(download.name)
                         }
                     }
                 },
+                update = { controller.setSkin(skin) },
             )
         }
     }
@@ -230,6 +244,7 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
 private class InboxWebView(
     private val origin: Uri,
     private val dictation: SpeechDictation,
+    private val foreground: () -> Boolean,
     private val askMicrophone: ((Boolean) -> Unit) -> Unit,
 ) {
     private var page: WebView? = null
@@ -239,13 +254,30 @@ private class InboxWebView(
     private var permission: PermissionRequest? = null
     private var picker: ValueCallback<Array<Uri>>? = null
     private var token: String? = null
-    private var started = false
+    val transcript = MutableStateFlow("")
     private var lastText = ""
 
     private fun trusted(url: String?): Boolean = url != null && origin.matchesInbox(Uri.parse(url))
 
-    fun open(context: Context, language: String, reading: ReadingPreferences?, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
+    private var skin: String? = null
+
+    fun setSkin(value: String) {
+        if (skin == value || value !in setOf("daylight", "midnight")) return
+        skin = value
+        applySkin()
+    }
+
+    private fun applySkin() {
+        val view = page ?: return
+        if (!trusted(view.url)) return
+        val script = if (skin == "midnight") "document.documentElement.dataset.skin='midnight'"
+            else "document.documentElement.dataset.skin='daylight'"
+        view.evaluateJavascript(script, null)
+    }
+
+    fun open(context: Context, language: String, reading: ReadingPreferences?, initialSkin: String, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
         page = this
+        setSkin(initialSkin)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowContentAccess = false
@@ -261,6 +293,7 @@ private class InboxWebView(
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!trusted(url) || !trusted(view.url)) return
+                applySkin()
                 channel?.close()
                 val ports = view.createWebMessageChannel()
                 channel = ports[0]
@@ -274,8 +307,9 @@ private class InboxWebView(
         }
         webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                if (!trusted(page?.url) || !origin.matchesInbox(request.origin) ||
-                    !request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))) {
+                fun allowed() = canRequestInboxMicrophone(origin, page?.url, request.origin, request.resources,
+                    visible = page?.isShown == true && foreground() && token == null)
+                if (!allowed()) {
                     request.deny()
                     return
                 }
@@ -284,7 +318,7 @@ private class InboxWebView(
                 askMicrophone { granted ->
                     if (permission != request) return@askMicrophone
                     permission = null
-                    if (granted && trusted(page?.url) && page?.isShown == true) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    if (granted && allowed()) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     else request.deny()
                 }
             }
@@ -306,7 +340,7 @@ private class InboxWebView(
             download(InboxDownload(url, URLUtil.guessFileName(url, disposition, mime)))
         }
         if (!reading?.paper.isNullOrEmpty()) setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
+        loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).appendQueryParameter("skin", initialSkin).build().toString())
     }
 
     // Pull only after Android's system picker has returned a destination.
@@ -365,16 +399,14 @@ private class InboxWebView(
                 val data = message.optString("data")
                 if (expected == (id to message.optInt("offset", -1)) && data.length in 1..262144) nextChunk?.complete(data)
             }
-            "start" -> if (token == null && !dictation.isStarting.value && !dictation.isListening.value) {
+            "start" -> if (token == null && dictation.startIsolated(transcript)) {
                 token = id
-                started = false
                 lastText = ""
-                dictation.toggle(capturing = "")
+                recognized()
             } else if (token != id) send(id, "status", "unavailable")
             "finish" -> if (token == id) {
-                token = null
-                dictation.stop()
-                send(id, "status", "done")
+                dictation.finishIsolated(transcript)
+                recognized()
             }
             "cancel" -> if (token == id) stopDictation()
         }
@@ -382,15 +414,14 @@ private class InboxWebView(
 
     fun recognized() {
         val id = token ?: return
-        val active = dictation.isStarting.value || dictation.isListening.value
-        val text = dictation.transcript.value
+        val active = dictation.ownsCapture(transcript)
+        val text = transcript.value
         val failed = dictation.error.value != null
-        if (active) started = true
-        if (started && text.isNotEmpty() && text != lastText) {
+        if (text.isNotEmpty() && text != lastText) {
             lastText = text
             send(id, "text", text)
         }
-        if (!active && (started || failed)) {
+        if (!active) {
             token = null
             send(id, "status", if (failed) "failed" else "done")
         }
@@ -408,7 +439,7 @@ private class InboxWebView(
     private fun stopDictation() {
         if (token == null) return
         token = null
-        dictation.stop()
+        dictation.cancelIsolated(transcript)
     }
 
     private fun reset() {

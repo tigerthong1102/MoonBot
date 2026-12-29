@@ -13,6 +13,7 @@ struct CompanionApp: App {
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage("reading.size") private var readingSize = ReadingSize.system
     @State private var inboxRecovery = InboxTransferRecovery()
+    @AppStorage(PrefKey.appearance) private var appearance = CompanionAppearance.system.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
     #if DEBUG
@@ -39,25 +40,33 @@ struct CompanionApp: App {
                     region = Locale.current.region?.identifier
                 }
                 .id(language)
+                .preferredColorScheme(CompanionAppearance.resolved(appearance).colorScheme)
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)
                     StartupBotInternalProbe.runIfRequested()
                     #endif
                     OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                     LocalChatDrafts.sweep()
-                    session.connect()
+                    session.connectOnActivation()
                     liveActivities.attach(to: session)
                     inboxRecovery.start()
-                }
-                .onOpenURL { url in
-                    if let destination = InboxDestination(link: url) { inboxDelivery.destination = destination }
-                    else { session.receivePairingURL(url) }
                 }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL, let route = InboxDestination(link: url) { inboxDelivery.destination = route }
                 }
                 .sheet(item: $inboxDelivery.destination) { destination in
-                    PersonalInboxView(origin: destination.url).id(destination.id)
+                    NavigationStack {
+                        PersonalInboxView(origin: destination.url)
+                            .id(destination.id)
+                            .navigationTitle("Messages")
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    SheetCloseButton { inboxDelivery.destination = nil }
+                                        .accessibilityIdentifier("inbox-link-close")
+                                }
+                            }
+                    }
                 }
                 .onChange(of: session.connection?.id, initial: true) { _, id in
                     ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
@@ -70,7 +79,7 @@ struct CompanionApp: App {
                         inboxDelivery.refresh()
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
-                        session.connect()
+                        session.connectOnActivation()
                         inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()
@@ -84,7 +93,37 @@ struct CompanionApp: App {
 }
 
 struct RootView: View {
+    @StateObject private var providerHome = ProviderHome()
     @EnvironmentObject private var session: Session
+    private struct DraftOwner: Equatable {
+        let connection: String
+        let revision: UUID
+        let history: UUID
+    }
+    private struct HomeInput {
+        var owner: DraftOwner?
+        var text = ""
+        var context: HomeChatLaunch.Context?
+    }
+    @State private var input = HomeInput()
+    private var hasUnsavedHomeChanges: Bool {
+        !draft.wrappedValue.text.isEmpty || providerHome.hasUnsavedChanges(in: session.providerHomeScope)
+    }
+    private var owner: DraftOwner? {
+        guard session.status != .unauthorized, session.status != .unpaired,
+              let id = session.connection?.id else { return nil }
+        return DraftOwner(connection: id, revision: session.clientRevision, history: session.accountWorkspaceHistoryRevision)
+    }
+    private var draft: Binding<HomeInput> {
+        let expected = owner
+        return Binding(get: {
+            guard let expected, owner == expected, input.owner == expected else { return HomeInput() }
+            return input
+        }, set: { value in
+            guard let expected, owner == expected else { return }
+            input = HomeInput(owner: expected, text: value.text, context: value.context)
+        })
+    }
     @AppStorage(CompanionOnboardingPreferences.welcomeSeenKey) private var hasSeenWelcome = false
     @AppStorage("companion.onboarding.notificationsSeen") private var hasSeenNotificationPrompt = false
     @AppStorage(CompanionOnboardingPreferences.pendingNotificationOnboardingKey)
@@ -110,7 +149,15 @@ struct RootView: View {
                     session.beginPairing()
                 }
             case .unpairedHome:
-                UnpairedHomeView(onConnect: startPairing)
+                if let active = providerHome.active, active.scope == session.providerHomeScope {
+                    NavigationStack {
+                        ProviderHomeContent(source: active)
+                            .navigationTitle(Text("Home", tableName: "ThreadShortcuts"))
+                            .navigationBarTitleDisplayMode(.inline)
+                    }
+                } else {
+                    UnpairedHomeView(onConnect: startPairing)
+                }
             case .notificationPrompt:
                 NotificationOnboardingView {
                     hasSeenNotificationPrompt = true
@@ -119,7 +166,7 @@ struct RootView: View {
                 }
                 .onAppear { hasSeenWelcome = true }
             case .chats:
-                ChatListView()
+                ChatListView(homeDraft: draft.text, homeDraftContext: draft.context)
                     .modifier(ArticleAlertDelivery())
                     .id(session.connection?.id)
                     .onAppear {
@@ -132,7 +179,9 @@ struct RootView: View {
                     Text("Sign in again to continue chatting", tableName: "StartupBotMobile")
                     MobileChatButton()
                     ForEach(session.connections.filter { $0.id != session.connection?.id }) { other in
-                        Button(other.name) { session.switchComputer(to: other.id) }
+                        Button(AgentDirectory.workspaceName(other, among: session.connections)) {
+                            session.switchComputer(to: other.id)
+                        }
                     }
                     Button("Connect computer", action: { session.signOut(); startPairing() })
                 }.padding()
@@ -156,7 +205,23 @@ struct RootView: View {
             hasSeenWelcome = true
             session.beginPairing()
         }
-        .onAppear { reconcileNotificationOnboarding() }
+        .onOpenURL { url in
+            if let destination = InboxDestination(link: url) { InboxDelivery.shared.destination = destination }
+            else { session.receivePairingURL(url, home: providerHome) }
+        }
+        .modifier(PairingLinkConfirmation(editorID: nil))
+        .environmentObject(providerHome)
+        .onChange(of: owner) { _, active in
+            if input.owner != active { input = HomeInput() }
+        }
+        .onAppear {
+            providerHome.update(session.providerHomeScope, restore: hasSeenWelcome)
+            reconcileNotificationOnboarding()
+        }
+        .onChange(of: providerHome.opening) { _, _ in
+            if providerHome.active != nil, session.connection == nil { hasSeenWelcome = true }
+        }
+        .onChange(of: session.providerHomeScope) { _, scope in providerHome.update(scope) }
         .onChange(of: session.notificationAuthorizationResolved) { _, _ in
             reconcileNotificationOnboarding()
         }
@@ -171,9 +236,14 @@ struct RootView: View {
             set: { if !$0 { session.notificationComputer = nil } }
         ), presenting: session.notificationComputer) { target in
             if let id = target.connectionID, let computer = session.connections.first(where: { $0.id == id }) {
-                Button(computer.name) { Task { await session.confirmNotificationComputer(target) } }
+                Button(AgentDirectory.workspaceName(computer, among: session.connections),
+                       role: hasUnsavedHomeChanges ? .destructive : nil) {
+                    Task { await session.confirmNotificationComputer(target) }
+                }
             }
             Button("Cancel", role: .cancel) { }
+        } message: { _ in
+            if hasUnsavedHomeChanges { Text("Discard unsaved changes?", tableName: "StartupBotMobile") }
         }
         .alert(
             "Something went wrong",

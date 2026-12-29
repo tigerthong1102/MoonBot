@@ -94,7 +94,6 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         content.append(item);
       }
       if (access !== "pilot") content.append(node("p",t("limited")));
-      else if (companies.length >= 8) content.append(node("p",t("opc_limit")));
       else content.append(button("add",()=>edit({version},{})));
     });
   }

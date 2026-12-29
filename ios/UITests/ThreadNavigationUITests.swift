@@ -3,20 +3,65 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testRecentMessageSwitchesAreIndependentAndKeepTheCount() {
+        let app = launchPreview(standalone: true, home: true, fiveReplies: true)
+        XCTAssertFalse(app.buttons["connect-ai"].exists)
+        let recent = app.buttons["home-thread.preview-icloud"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        XCTAssertTrue(recent.label.contains("Unread"))
+        XCTAssertTrue(recent.label.contains("5"))
+        recordScreenshot("Recent message dot", in: app)
+        func changePreferences(dot: Bool, sound: Bool) {
+            app.buttons["Settings"].tap()
+            let dotToggle = app.switches["settings-message-dot"].firstMatch
+            let soundToggle = app.switches["settings-message-sound"].firstMatch
+            for _ in 0..<6 {
+                if dotToggle.isHittable && soundToggle.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(dotToggle.isHittable)
+            XCTAssertTrue(soundToggle.isHittable)
+            func set(_ control: XCUIElement, to on: Bool) {
+                let expected = on ? "1" : "0"
+                if control.value as? String != expected {
+                    control.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+                }
+                let matches = NSPredicate(format: "value == %@", expected)
+                let response = XCTNSPredicateExpectation(predicate: matches, object: control)
+                XCTAssertEqual(XCTWaiter.wait(for: [response], timeout: 4), .completed)
+                XCTAssertEqual(control.value as? String, expected)
+            }
+            set(dotToggle, to: dot)
+            set(soundToggle, to: sound)
+            XCTAssertEqual(dotToggle.value as? String, dot ? "1" : "0")
+            if !dot { recordScreenshot("Message settings", in: app) }
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        }
+        changePreferences(dot: false, sound: true)
+        XCTAssertTrue(recent.label.contains("5"))
+        recordScreenshot("Recent without dot", in: app)
+        changePreferences(dot: true, sound: false)
+        XCTAssertTrue(recent.label.contains("5"))
+        recordScreenshot("Recent restored dot", in: app)
+    }
+
+    @MainActor
     func testHomeOpensRecentThreadsAndReturnsFromSearch() {
         let app = launchPreview(standalone: true, home: true)
         let recent = app.buttons["home-thread.preview-gmail"]
         XCTAssertTrue(recent.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["home-thread.preview-routine"].exists)
+        recordScreenshot("Home with recent threads", in: app)
         recent.tap()
         assertThread("Triage Gmail", in: app)
         app.buttons["Back"].tap()
         XCTAssertTrue(recent.waitForExistence(timeout: 5))
-        app.tabBars.buttons["Bots"].tap()
+        app.tabBars.buttons["AI Agents"].tap()
         XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(recent.waitForExistence(timeout: 5))
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         let field = app.textFields["roster-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -38,6 +83,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].exists)
         recordScreenshot("Quick switch in the Bots header", in: app)
         shortcut.tap()
+        XCTAssertTrue(app.buttons["review-shelf"].waitForExistence(timeout: 5))
         if app.buttons["switch.more"].waitForExistence(timeout: 2) { app.buttons["switch.more"].tap() }
         let favorite = app.buttons["switch.star.preview-icloud"]
         XCTAssertTrue(favorite.waitForExistence(timeout: 5))
@@ -58,8 +104,14 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["switch.more"].tap()
         XCTAssertTrue(app.buttons["switch.open.preview-weekend"].waitForExistence(timeout: 4))
         app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
         app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         let again = launchPreview(standalone: true)
+        defer {
+            again.terminate()
+            XCTAssertTrue(again.wait(for: .notRunning, timeout: 10))
+        }
         again.buttons["roster-shortcuts"].tap()
         XCTAssertTrue(again.staticTexts["Favorites on this device"].waitForExistence(timeout: 5))
         XCTAssertFalse(again.buttons["Clear recents"].exists)
@@ -74,7 +126,12 @@ final class ThreadNavigationUITests: XCTestCase {
         again.buttons["switch.star.preview-icloud"].tap()
         XCTAssertFalse(again.staticTexts["Favorites on this device"].exists)
         again.buttons["Done"].tap()
-        again.buttons["Settings"].tap()
+        XCTAssertTrue(again.buttons["Done"].waitForNonExistence(timeout: 5))
+        let settings = again.buttons["Settings"]
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertGreaterThanOrEqual(settings.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
+        settings.tap()
         XCTAssertTrue(again.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
@@ -107,9 +164,166 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testUnreadPreviewShowsFiveActualRepliesAndScrollsPastTabs() {
+        let app = launchPreview(fiveReplies: true)
+        let toggle = app.buttons["threads-toggle.preview-pepper"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        let parent = app.buttons["roster-bot.preview-pepper"]
+        XCTAssertFalse(parent.label.contains("Your iCloud inbox is ready"))
+        let last = app.buttons["thread.preview-weekend"]
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        let cloud = app.buttons["thread.preview-icloud"]
+        let gmail = app.buttons["thread.preview-gmail"]
+        XCTAssertTrue(gmail.label.contains("reviewing Gmail"))
+        let summaries = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "reviewing Gmail"))
+        XCTAssertEqual(summaries.count, 1)
+        XCTAssertFalse(gmail.label.contains("Unread"))
+        XCTAssertTrue(cloud.label.contains("Your iCloud inbox is ready"))
+        XCTAssertTrue(cloud.label.contains("Unread"))
+        XCTAssertTrue(cloud.label.contains("5"))
+        XCTAssertFalse(cloud.label.contains("Earlier reply"))
+        if last.frame.maxY > app.tabBars.firstMatch.frame.minY { app.swipeUp() }
+        XCTAssertTrue(last.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertLessThanOrEqual(last.frame.maxY, app.tabBars.firstMatch.frame.minY + 4)
+        recordScreenshot("Five unread replies above tabs", in: app)
+    }
+
+    @MainActor
+    func testWebHistoryLivesInQuickSwitchOutsideSettings() {
+        let app = launchPreview(standalone: true, history: true)
+        app.buttons["roster-shortcuts"].tap()
+        let history = app.buttons["switch.web-history"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        XCTAssertTrue(history.label.contains("Web chats"))
+        XCTAssertFalse(history.label.contains("app.startupbot.ai"))
+        recordScreenshot("Quick switch with Web history", in: app)
+        history.tap()
+        XCTAssertTrue(app.navigationBars["Web chats"].waitForExistence(timeout: 5))
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Orchard plans")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Keep the orchard notes"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "app.startupbot.ai")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Web chats"].exists)
+    }
+
+    @MainActor
+    func testHomePaperclipOpensConnectionsAndKeepsDraft() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let field = app.textFields["home-chat-input"]
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.tap()
+        field.typeText("Keep this question")
+        let clip = app.buttons["home-chat-attach"]
+        XCTAssertTrue(clip.isHittable)
+        clip.tap()
+        let connect = app.buttons["Connect Apps"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+        connect.tap()
+        XCTAssertTrue(app.buttons["hub-add-app"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Keep this question")
+    }
+
+    @MainActor
+    func testWorkspaceSwitchCanBeCancelledWithoutLosingHomeDraft() async throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true, workspaces: true)
+        let input = app.textFields["home-chat-input"]
+        let draft = "Draft for this account"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
+        app.buttons["home-chat-hide-keyboard"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+
+        func cancelSwitch() {
+            let other = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "MacBook Air")).firstMatch
+            XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            other.tap()
+            let discard = app.alerts.buttons["Discard changes"]
+            XCTAssertTrue(discard.waitForExistence(timeout: 5))
+            app.alerts.buttons["Cancel"].tap()
+            XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+
+        func assertDraftPreserved() {
+            XCTAssertTrue(input.waitForExistence(timeout: 5))
+            XCTAssertEqual(input.value as? String, draft)
+        }
+
+        app.tabBars.buttons["AI Agents"].tap()
+        let workspace = app.buttons["agents-workspace-switch"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 5))
+        workspace.tap()
+        cancelSwitch()
+        app.buttons["Close"].firstMatch.tap()
+        app.tabBars.buttons["Home"].tap()
+        assertDraftPreserved()
+
+        app.buttons["Settings"].tap()
+        let computers = app.descendants(matching: .any).matching(identifier: "settings-computers").firstMatch
+        XCTAssertTrue(computers.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        computers.tap()
+        let bar = app.navigationBars["Computers"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        cancelSwitch()
+        bar.buttons.firstMatch.tap()
+        let settings = app.navigationBars["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons.firstMatch.tap()
+        assertDraftPreserved()
+
+        let help = app.buttons["home-subscription-help"]
+        XCTAssertTrue(help.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        help.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        cancelSwitch()
+        bar.buttons.firstMatch.tap()
+        assertDraftPreserved()
+    }
+
+    @MainActor
+    func testWorkspaceProjectOpensItsSelectedThread() {
+        let app = launchPreview()
+        let workspace = app.buttons["agents-workspace-switch"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 5))
+        workspace.tap()
+        let filter = app.searchFields.firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        XCTAssertTrue(filter.isHittable)
+        let folder = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Email")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        folder.tap()
+        let thread = app.buttons["directory-thread.preview-gmail"]
+        XCTAssertTrue(thread.waitForExistence(timeout: 5))
+        recordScreenshot("Workspace project threads", in: app)
+        thread.tap()
+        XCTAssertTrue(app.buttons["thread-switcher"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["thread-switcher"].label.contains("Triage Gmail"))
+    }
+
+    @MainActor
     func testRosterShowsFolderThreadsAndSwitchesLocally() {
         let app = launchPreview()
         XCTAssertTrue(app.staticTexts["paired-computer-status"].exists)
+        XCTAssertFalse(app.buttons["New group"].exists)
+        XCTAssertFalse(app.staticTexts["Groups"].exists)
+        XCTAssertTrue(app.buttons["agents-create-menu"].isHittable)
+        let threads = app.buttons["threads-toggle.preview-pepper"]
+        XCTAssertLessThanOrEqual(threads.frame.minX, 32)
+        let previews = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "reviewing Gmail"))
+        XCTAssertEqual(previews.count, 1)
+        XCTAssertTrue(app.buttons["roster-bot.preview-pepper"].label.contains("reviewing Gmail"))
+        recordScreenshot("Paired agents and group control", in: app)
         openGmail(in: app)
 
         app.buttons["thread-switcher"].tap()
@@ -135,7 +349,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testSearchSeparatesBotNamesFromContent() {
         let app = launchPreview()
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertEqual(search.placeholderValue, "Search · @ for bots")
@@ -145,17 +359,44 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["Clear"].firstMatch.tap()
         search.tap()
         search.typeText("@pep")
-        let result = app.buttons.containing(.staticText, identifier: "Pepper").firstMatch
+        let result = app.buttons["roster-bot.preview-pepper"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         result.tap()
         assertThread("Triage Gmail", in: app)
     }
 
     @MainActor
+    func testCancellingAnActiveSearchClearsTheQueryAndKeepsExpandedThreads() {
+        let app = launchPreview()
+        let threads = app.buttons["threads-toggle.preview-pepper"]
+        threads.tap()
+        let open = app.buttons["open-roster-search"]
+        open.tap()
+        let search = app.textFields["roster-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("iCloud")
+        XCTAssertTrue(app.buttons["thread.preview-icloud"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(threads.value as? String, "Expanded, 3 threads")
+        open.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Email")
+        XCTAssertEqual(search.value as? String, "Email")
+        XCTAssertTrue(app.buttons["thread.preview-gmail"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["thread.preview-icloud"].exists)
+    }
+
+    @MainActor
     func testHomeSearchFindsSiblingTitlesAndFolders() {
         let app = launchPreview()
         app.buttons["threads-toggle.preview-pepper"].tap()
-        app.tabBars.buttons["Search"].tap()
+        app.buttons["open-roster-search"].tap()
         let search = app.textFields["roster-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -166,8 +407,14 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-gmail"].exists)
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
 
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "iCloud")
         app.buttons["Cancel"].tap()
-        app.tabBars.buttons["Search"].tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        let reopen = app.buttons["open-roster-search"]
+        XCTAssertTrue(reopen.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        reopen.tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("Email")
@@ -176,10 +423,9 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
         let result = app.buttons["thread.preview-icloud"]
-        if !result.isHittable || result.frame.maxY > app.keyboards.firstMatch.frame.minY {
-            search.typeText("\n")
-            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        }
+        search.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "Email")
         XCTAssertTrue(result.isHittable)
         XCTAssertGreaterThanOrEqual(result.frame.minY, search.frame.maxY)
         recordScreenshot("Home search for Email folder", in: app)
@@ -211,8 +457,126 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testPermissionAppliesToNextDraftInSameAccount() async throws {
+        let app = launchPreview(standalone: true, consent: true)
+        app.buttons["threads-toggle.preview-pepper"].tap()
+        app.buttons["thread.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        let allow = app.buttons["Allow and send"]
+        try await enterDraftWithDisclosure("First sample", into: input, in: app)
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "for example, ChatGPT")).firstMatch.exists)
+        recordScreenshot("First consent", in: app)
+        allow.tap()
+        XCTAssertTrue(allow.waitForNonExistence(timeout: 5))
+        let send = app.buttons["composer-send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        enterDraft("Second sample", into: input, in: app)
+        try await waitForDraft("Second sample", in: input)
+        XCTAssertFalse(allow.exists)
+        XCTAssertTrue(send.isEnabled)
+        recordScreenshot("Next draft", in: app)
+    }
+
+    @MainActor
+    func testCancellingPairingRestoresHomeDraftOnTheSameAccount() async throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let input = app.textFields["home-chat-input"]
+        let draft = "Keep this while I connect"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
+        app.buttons["home-chat-hide-keyboard"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let help = app.buttons["home-subscription-help"]
+        XCTAssertTrue(help.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        help.tap()
+        let cancel = app.buttons["Not now"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        try await waitForDraft(draft, in: input)
+    }
+
+    @MainActor
+    func testFirstHomePlansCannotFallThroughToAnAPIKey() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let hint = app.buttons["home-subscription-help"]
+        XCTAssertTrue(hint.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        for id in ["chatgpt", "antigravity", "grok"] { XCTAssertFalse(app.buttons["desktop-provider-" + id].exists) }
+        hint.tap()
+        XCTAssertTrue(app.staticTexts["Connect computer"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["direct-chat-open"].exists)
+        XCTAssertFalse(app.secureTextFields["direct-chat-key"].exists)
+        XCTAssertFalse(app.buttons["direct-chat-send"].exists)
+    }
+
+    @MainActor
+    func testHomeAcceptsOneKeyWithoutGuessingBetweenProviders() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let button = app.buttons["home-api-key"]
+        XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        button.tap()
+        let key = app.secureTextFields["direct-chat-key"]
+        let model = app.buttons["direct-chat-model-picker"]
+        let save = app.buttons["direct-chat-save"]
+        let selector = app.buttons["direct-chat-choose-provider"]
+        XCTAssertTrue(key.waitForExistence(timeout: 6))
+        XCTAssertFalse(model.exists)
+        key.tap()
+        key.typeText("sk-local-only")
+        XCTAssertTrue(selector.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertFalse(model.exists)
+        XCTAssertFalse(app.buttons["direct-chat-model-refresh"].exists)
+        selector.tap()
+        app.buttons["DeepSeek"].tap()
+        XCTAssertTrue(model.waitForExistence(timeout: 6))
+        XCTAssertEqual(model.value as? String, "deepseek-v4-pro")
+        XCTAssertTrue(save.isEnabled)
+        key.tap()
+        key.typeText("x")
+        XCTAssertTrue(model.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertFalse(app.buttons["direct-chat-model-refresh"].exists)
+    }
+
+    @MainActor
+    func testHomeShowsOneKeyEntryAndSettingsKeepsTheProviderDirectory() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let link = app.buttons["connect-ai"].firstMatch
+        let hint = app.buttons["home-subscription-help"]
+        let key = app.buttons["home-api-key"]
+        XCTAssertTrue(key.waitForExistence(timeout: 8))
+        XCTAssertFalse(link.exists)
+        XCTAssertFalse(app.buttons["See more"].exists)
+        XCTAssertTrue(app.staticTexts["Connect AI to get started"].exists)
+        XCTAssertTrue(hint.isHittable && key.isHittable)
+        XCTAssertLessThan(key.frame.maxY, hint.frame.minY)
+        for button in [hint, key] {
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        recordScreenshot("Home AI entry", in: app)
+        key.tap()
+        XCTAssertTrue(app.secureTextFields["direct-chat-key"].waitForExistence(timeout: 5))
+        app.buttons["direct-chat-close"].tap()
+        XCTAssertTrue(key.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(link.exists)
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["OpenRouter"].exists)
+        recordScreenshot("Settings providers", in: app)
+        link.tap()
+        XCTAssertTrue(app.buttons["mobile-provider-OpenAI"].waitForExistence(timeout: 5))
+        let subscription = app.buttons["desktop-provider-chatgpt"]
+        for _ in 0..<4 where !subscription.isHittable { app.swipeUp() }
+        XCTAssertTrue(subscription.isHittable)
+    }
+
+    @MainActor
     func testAccountChatKeepsPermissionInPrivacyAndNeverReplaysDraft() async throws {
-        let app = launchPreview(standalone: true)
+        let app = launchPreview(standalone: true, deepSeek: true)
         app.buttons["threads-toggle.preview-pepper"].tap()
         app.buttons["thread.preview-icloud"].tap()
         assertThread("Triage iCloud", in: app)
@@ -222,28 +586,28 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         let draft = "Review the orchard notes"
         try await enterDraftWithDisclosure(draft, into: input, in: app)
-        XCTAssertFalse(action.exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
-        XCTAssertFalse(app.buttons["Send message"].exists)
-        let privacy = app.buttons["composer-privacy"]
-        XCTAssertTrue(privacy.isHittable)
-        privacy.tap()
-        let toggle = app.switches["privacy-ai-sharing"]
         XCTAssertTrue(action.waitForExistence(timeout: 5))
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.value as? String, "0")
-        app.buttons["Done"].tap()
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Send message"].exists)
+        XCTAssertFalse(app.switches["privacy-ai-sharing"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "DeepSeek (OpenRouter)")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "ChatGPT")).firstMatch.exists)
+        recordScreenshot("Inline AI permission before first message", in: app)
+        let decline = app.buttons["Not now"]
+        XCTAssertTrue(decline.isHittable)
+        decline.tap()
         try await waitForDraft(draft, in: input)
         XCTAssertFalse(action.exists)
+        let privacy = app.buttons["composer-privacy"]
         XCTAssertTrue(privacy.waitForExistence(timeout: 5))
         privacy.tap()
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.value as? String, "0")
-        app.buttons["Done"].tap()
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        decline.tap()
         XCTAssertTrue(privacy.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Send message"].exists)
-        XCTAssertFalse(action.exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
         try await waitForDraft(draft, in: input)
     }
 
@@ -298,14 +662,64 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testOrdinaryBotProfileOpensFromChatAndRemembersMascot() {
+        let app = launchPreview(standalone: true)
+        let avatar = app.buttons["chat-bot-profile"]
+        let choose = app.buttons["agent-choose-mascot"]
+        let reset = app.buttons["agent-reset-look"]
+        func openEditor() {
+            openGmail(in: app)
+            XCTAssertTrue(avatar.wait(for: \.isHittable, toEqual: true, timeout: 6))
+            avatar.tap()
+            XCTAssertTrue(choose.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["agent-choose-photo"].exists)
+        }
+        openEditor()
+        choose.tap()
+        let filter = app.textFields["animal-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 6))
+        filter.tap()
+        filter.typeText("cat")
+        let cat = app.buttons["animal-choice-animal-cat"]
+        XCTAssertTrue(cat.waitForExistence(timeout: 6))
+        cat.tap()
+        XCTAssertTrue(reset.waitForExistence(timeout: 6))
+        app.terminate()
+        app.launch()
+        let agents = app.tabBars.buttons["AI Agents"]
+        XCTAssertTrue(agents.waitForExistence(timeout: 10))
+        agents.tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+        openEditor()
+        XCTAssertTrue(reset.waitForExistence(timeout: 6))
+        choose.tap()
+        XCTAssertTrue(filter.waitForExistence(timeout: 6))
+        filter.tap()
+        filter.typeText("cat")
+        XCTAssertTrue(cat.wait(for: \.isSelected, toEqual: true, timeout: 6))
+        cat.tap()
+        XCTAssertTrue(reset.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        reset.tap()
+        XCTAssertTrue(reset.waitForNonExistence(timeout: 6))
+    }
+
+    @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
-        XCTAssertTrue(app.staticTexts["Bots"].exists)
+        XCTAssertEqual(app.buttons["agents-workspace-switch"].label, "AI Agents")
+        XCTAssertFalse(app.staticTexts["BOTS"].exists)
         XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
         recordScreenshot("Account threads without a computer status", in: app)
-        XCTAssertTrue(app.buttons["New thread"].exists)
-        XCTAssertFalse(app.buttons["New bot"].exists)
-        XCTAssertFalse(app.buttons["New group"].exists)
+        let create = app.buttons["agents-create-menu"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        let newAgent = app.buttons["account-agent-new"]
+        XCTAssertTrue(newAgent.waitForExistence(timeout: 5))
+        XCTAssertFalse(newAgent.isEnabled)
+        XCTAssertTrue(app.buttons["account-group-new"].isHittable)
+        XCTAssertFalse(app.buttons["New thread"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.22)).tap()
+        XCTAssertTrue(newAgent.waitForNonExistence(timeout: 5))
         openGmail(in: app)
         let more = app.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
@@ -382,12 +796,271 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testQuietHomeOmitsRedundantShortcutsAndEmptyUpdates() {
+        for empty in [false, true] {
+            let app = launchPreview(standalone: true, computerHelp: true, home: true, quietHome: true, emptyHome: empty)
+            if empty {
+                let starter = app.descendants(matching: .any).matching(identifier: "home-chat-starter")
+                XCTAssertTrue(starter.firstMatch.waitForExistence(timeout: 5))
+                XCTAssertEqual(starter.count, 1)
+                XCTAssertEqual(app.staticTexts.matching(identifier: "home-chief-status").count, 1)
+                let welcome = app.descendants(matching: .any).matching(identifier: "home-chief-welcome").firstMatch
+                XCTAssertTrue(welcome.waitForExistence(timeout: 5))
+                XCTAssertEqual(welcome.staticTexts.count, 1, "Only the Chief title belongs in the empty welcome")
+                XCTAssertTrue(app.textFields["home-chat-input"].exists)
+                XCTAssertTrue(app.buttons["home-chat-send"].exists)
+            } else {
+                XCTAssertTrue(app.buttons["home-thread.preview-help"].waitForExistence(timeout: 5))
+            }
+            XCTAssertFalse(app.staticTexts["Continue"].exists)
+            XCTAssertFalse(app.staticTexts["Recent chats"].exists)
+            XCTAssertFalse(app.staticTexts["Shortcuts"].exists)
+            XCTAssertFalse(app.buttons["computers-shortcut"].exists)
+            XCTAssertFalse(app.buttons["updates-button"].exists)
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            let computers = app.descendants(matching: .any).matching(identifier: "settings-computers").firstMatch
+            XCTAssertTrue(computers.waitForExistence(timeout: 5))
+            computers.tap()
+            XCTAssertTrue(app.navigationBars["Computers"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.firstMatch.tap()
+            let twin = app.descendants(matching: .any).matching(identifier: "settings-local-twin").firstMatch
+            for _ in 0..<8 {
+                if twin.exists && twin.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(twin.isHittable)
+            twin.tap()
+            XCTAssertTrue(app.staticTexts["Connection unknown"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["Send"].exists, "Unauthenticated preview cannot open another account’s Twin")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testHomeDictationAndFilePreviewLeaveSendingToUser() throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let mic = app.buttons["home-chat-mic"]
+        let add = app.buttons["home-chat-attach"]
+        for control in [mic, add] {
+            XCTAssertTrue(control.wait(for: \.isHittable, toEqual: true, timeout: 6))
+            XCTAssertTrue(control.isEnabled)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        XCTAssertEqual(mic.label, "Start dictation")
+        XCTAssertEqual(add.label, "More")
+        recordScreenshot("Home composer for Ken with import and mic", in: app)
+        XCTAssertFalse(app.buttons["home-chat-send"].isEnabled)
+        add.tap()
+        XCTAssertTrue(app.buttons["Import text"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Connect Apps"].exists)
+        recordScreenshot("Paperclip actions on Home", in: app)
+        app.buttons["Import text"].tap()
+        XCTAssertTrue(app.buttons["Choose text file or PDF"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Photo Library"].exists)
+    }
+
+    @MainActor
+    func testActualChiefEmptyHomeCentersIdentityWithPersistentBottomComposer() async throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let welcome = app.descendants(matching: .any).matching(identifier: "home-chief-welcome").firstMatch
+        XCTAssertTrue(welcome.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Ken"].exists)
+        XCTAssertFalse(app.staticTexts["Build your team of AI Agents"].exists)
+        XCTAssertTrue(app.staticTexts["Connect AI to get started"].exists)
+        XCTAssertFalse(app.buttons["review-shelf"].exists)
+        XCTAssertFalse(app.staticTexts["StartupBot"].exists)
+        XCTAssertFalse(app.buttons["home-thread.fixture-chief"].exists)
+        let input = app.textFields["home-chat-input"]
+        let send = app.buttons["home-chat-send"]
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(input.exists)
+        XCTAssertTrue(send.exists)
+        XCTAssertGreaterThanOrEqual(send.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(send.frame.height, 44)
+        XCTAssertGreaterThan(input.frame.minY, welcome.frame.midY)
+        XCTAssertLessThanOrEqual(send.frame.maxY, bar.frame.minY + 8)
+        XCTAssertLessThan(bar.frame.minY - send.frame.maxY, 80)
+        XCTAssertFalse(send.isEnabled)
+        enterDraft("Synthetic unsent draft", into: input, in: app)
+        try await waitForDraft("Synthetic unsent draft", in: input)
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertGreaterThanOrEqual(send.frame.height, 44)
+        XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
+        recordScreenshot("Chief Home with keyboard and bottom composer", in: app)
+        let hide = app.buttons["home-chat-hide-keyboard"]
+        XCTAssertTrue(hide.exists)
+        XCTAssertGreaterThanOrEqual(hide.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(hide.frame.height, 44)
+        hide.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
+        input.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.staticTexts["Connect AI to get started"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Synthetic unsent draft")
+        XCTAssertTrue(app.tabBars.buttons["AI Agents"].isHittable)
+    }
+
+    @MainActor
+    func testSingleThreadOpensDirectlyAndKeepsActionsBesideTheBot() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        app.tabBars.buttons["AI Agents"].tap()
+        let ken = app.buttons["roster-bot.fixture-chief"]
+        let toggle = app.buttons["threads-toggle.fixture-chief"]
+        XCTAssertTrue(ken.waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle.isHittable)
+        XCTAssertGreaterThanOrEqual(toggle.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+        XCTAssertTrue(ken.frame.minY <= toggle.frame.midY && toggle.frame.midY <= ken.frame.maxY)
+        XCTAssertFalse(app.staticTexts["Threads"].exists)
+        recordScreenshot("Single bot compact", in: app)
+        toggle.tap()
+        XCTAssertTrue(app.buttons["New thread with Ken"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["thread.fixture-chief"].exists)
+        XCTAssertFalse(app.staticTexts["Untitled thread"].exists)
+        XCTAssertTrue(ken.isHittable)
+        XCTAssertTrue(app.buttons["Manage Ken's threads"].isHittable)
+        XCTAssertFalse(app.staticTexts["Threads"].exists)
+        recordScreenshot("Single bot expanded", in: app)
+        toggle.tap()
+        ken.tap()
+        assertThread("Ken", in: app)
+    }
+
+    @MainActor
+    func testCanonicalChiefChatHeaderUsesKenAndKeepsCustomThreadRoutes() {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true,
+                                chiefEmpty: true, chiefLegacyTitle: true)
+        app.tabBars.buttons["AI Agents"].tap()
+        let ken = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ken", "CEO")).firstMatch
+        XCTAssertTrue(ken.waitForExistence(timeout: 5))
+        ken.tap()
+        assertThread("Ken", in: app)
+        let header = app.buttons["thread-switcher"]
+        let back = app.buttons["chat-back"]
+        XCTAssertGreaterThanOrEqual(header.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(header.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(back.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(back.frame.width, 44)
+        XCTAssertFalse(app.staticTexts["StartupBot"].exists)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        XCTAssertTrue(input.exists)
+        recordScreenshot("Canonical mobile Ken chat with compact header", in: app)
+        selectThread("fixture-custom-thread", title: "Custom project", in: app)
+        XCTAssertTrue(header.isHittable)
+        XCTAssertTrue(input.exists)
+        back.tap()
+        XCTAssertTrue(app.buttons["threads-toggle.fixture-chief"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testNativeAITabIconTracksOptionalChiefAvatarSelection() throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let avatar = app.buttons["home-chief-avatar-edit"]
+        let tab = app.tabBars.buttons["AI Agents"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 6))
+        func select(_ animal: String) {
+            avatar.tap()
+            let choose = app.buttons["chief-avatar-choose"]
+            XCTAssertTrue(choose.waitForExistence(timeout: 6))
+            choose.tap()
+            let filter = app.textFields["animal-filter"]
+            XCTAssertTrue(filter.waitForExistence(timeout: 6))
+            filter.tap()
+            filter.typeText(animal)
+            let option = app.buttons["animal-choice-animal-" + animal]
+            XCTAssertTrue(option.waitForExistence(timeout: 6))
+            option.tap()
+            XCTAssertTrue(choose.waitForExistence(timeout: 6))
+            app.buttons["Done"].tap()
+            XCTAssertTrue(avatar.waitForExistence(timeout: 6))
+            XCTAssertTrue(tab.isHittable)
+        }
+        select("cat")
+        let catImage = tab.screenshot().pngRepresentation
+        let cat = try tabSignature(tab)
+        select("dog")
+        let dogImage = tab.screenshot().pngRepresentation
+        XCTAssertNotEqual(catImage, dogImage, "The actual native AI Agents tab image must update")
+        let dog = try tabSignature(tab)
+        let different = iconDistance(cat, dog)
+        XCTAssertGreaterThan(different, 4, "Two chosen mascots should be visibly distinct on the actual AI Agents tab: " + String(different))
+        app.terminate(); app.launch()
+        XCTAssertTrue(avatar.waitForExistence(timeout: 8))
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        var repeated = try tabSignature(tab)
+        if iconDistance(repeated, dog) >= different * 0.5 {
+            let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                if let next = try? tabSignature(tab) { repeated = next }
+                return iconDistance(repeated, dog) < different * 0.5
+            }, object: nil)
+            _ = XCTWaiter.wait(for: [loaded], timeout: 5)
+        }
+        let toDog = iconDistance(dog, repeated), toCat = iconDistance(cat, repeated)
+        print("DECODED_TAB_MASCOT cat_dog=\(different), relaunch_dog=\(toDog), relaunch_cat=\(toCat)")
+        XCTAssertLessThan(toDog, toCat * 0.5)
+        XCTAssertLessThan(toDog, min(15, different * 0.5))
+        avatar.tap()
+        if app.buttons["Default"].waitForExistence(timeout: 4) { app.buttons["Default"].tap() }
+        app.buttons["Done"].tap()
+    }
+
+    @MainActor
+    func testMissingChiefKeepsHomeDraftAndExposesDistinctAccessibleControls() async throws {
+        let app = launchPreview(standalone: true, home: true)
+        let input = app.textFields["home-chat-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        let send = app.buttons["home-chat-send"]
+        let retry = app.buttons["home-chat-retry"]
+        for control in [send, retry] {
+            XCTAssertTrue(control.exists)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        }
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertFalse(app.buttons["home-chat-attach"].isEnabled)
+        XCTAssertFalse(app.buttons["home-chat-mic"].isEnabled)
+        let draft = "Offline QA draft 42"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
+        XCTAssertEqual(input.value as? String, draft)
+        XCTAssertFalse(send.isEnabled, "An unassigned Chief must not receive this draft")
+        app.buttons["open-roster-search"].tap()
+        XCTAssertTrue(app.textFields["roster-search"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertEqual(input.value as? String, draft)
+        app.tabBars.buttons["Connect"].tap()
+        let add = app.buttons["hub-add-app"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["connector-catalog-search"].exists)
+        add.tap()
+        XCTAssertTrue(app.textFields["connector-catalog-search"].waitForExistence(timeout: 5))
+        app.navigationBars["Connect Apps"].buttons.element(boundBy: 0).tap()
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertEqual(input.value as? String, draft)
+    }
+
+    @MainActor
     func testUpdatesKeepSiblingThreadsSeparate() {
         let app = launchPreview(home: true)
+        XCTAssertFalse(app.buttons["updates-button"].exists, "Home no longer duplicates the activity control")
+        let hub = app.tabBars.buttons["utility-hub-tab"]
+        (hub.exists ? hub : app.tabBars.buttons["Connect"]).tap()
+        app.buttons["hub-utilities"].tap()
         let updates = app.buttons["updates-button"]
         XCTAssertTrue(updates.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(updates.frame.height, 44)
         XCTAssertLessThan(updates.frame.height, 96, "The Updates control must leave space for the thread list")
+        updates.tap()
+        let close = app.buttons["updates-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(close.frame.height, 44)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(updates.waitForExistence(timeout: 5))
         updates.tap()
         let gmail = app.buttons["update-preview-gmail"]
         let iCloud = app.buttons["update-preview-icloud"]
@@ -450,6 +1123,86 @@ final class ThreadNavigationUITests: XCTestCase {
 
     #if MOBILE_CHAT_FIXTURE
     @MainActor
+    func testHomeCompanyOpensOnlyTheDirectoryAndKeepsDraft() async throws {
+        for count in [0, 1, 3] {
+            let app = launchPreview(standalone: true, computerHelp: count <= 1, home: true,
+                                    quietHome: count == 1, chiefEmpty: count == 0, companyCount: count)
+            let row = app.buttons["home-company"]
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(row.label, "Business profiles")
+            XCTAssertEqual(app.buttons.matching(identifier: "home-company").count, 1)
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            if count > 0 {
+                let recent = app.buttons[count == 1 ? "home-thread.preview-help" : "home-thread.preview-gmail"]
+                XCTAssertTrue(recent.waitForExistence(timeout: 5))
+                XCTAssertLessThanOrEqual(row.frame.maxY, recent.frame.minY + 1)
+            }
+            recordScreenshot("Home company entry with \(count) recent chats", in: app)
+            let draft = "Synthetic draft"
+            let input = app.textFields["home-chat-input"]
+            if count == 0 {
+                enterDraft(draft, into: input, in: app)
+                try await waitForDraft(draft, in: input)
+                app.buttons["home-chat-hide-keyboard"].tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            }
+            row.tap()
+            let bar = app.navigationBars["Business profiles"]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            let create = app.buttons["company-create"]
+            XCTAssertTrue(create.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(create.label, "Create")
+            let profileActions = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Create", "agents-create-menu"))
+            XCTAssertEqual(profileActions.count, 1)
+            let first = app.buttons["Maple Studio"]
+            XCTAssertEqual(first.exists, count > 0)
+            if count > 0 { XCTAssertLessThanOrEqual(create.frame.maxY, first.frame.minY + 1) }
+            XCTAssertEqual(app.staticTexts["Nothing to show yet"].exists, count == 0)
+            let search = app.textFields["company-search"]
+            XCTAssertEqual(search.exists, count > 1)
+            recordScreenshot("Company directory with \(count) entries", in: app)
+            if count == 0 {
+                create.tap()
+                let name = app.textFields["company-name"]
+                XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                enterDraft("Orchard Studio", into: name, in: app)
+                try await waitForDraft("Orchard Studio", in: name)
+                recordScreenshot("New business profile with an unsaved name", in: app)
+            }
+            if count > 1 {
+                enterDraft("River", into: search, in: app)
+                XCTAssertTrue(app.buttons["Maple Studio"].waitForNonExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["River Studio"].exists)
+            }
+            bar.buttons["Done"].tap()
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            if count == 0 {
+                XCTAssertEqual(input.value as? String, draft)
+                app.tabBars.buttons["AI Agents"].tap()
+                XCTAssertTrue(app.buttons["roster-bot.fixture-chief"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["agents-workspace-switch"].exists)
+            }
+        }
+        let computer = launchPreview(home: true)
+        XCTAssertFalse(computer.buttons["home-company"].exists)
+    }
+
+    @MainActor
+    func testEraseHistoryIsAtEndOfStandaloneSettings() {
+        let app = launchPreview(standalone: true)
+        app.buttons["Settings"].tap()
+        let erase = app.buttons["settings-erase-history"]
+        XCTAssertFalse(erase.isHittable)
+        for _ in 0..<9 {
+            if erase.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(erase.isHittable)
+        XCTAssertEqual(erase.label, "Erase standalone chat history")
+        recordScreenshot("End of settings with neutral history action", in: app)
+    }
+
+    @MainActor
     func testStandalonePrivacyAndDeletionLinks() {
         let app = openStandalonePrivacy(deletion: true)
         let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Request account deletion")).firstMatch
@@ -492,10 +1245,13 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil) -> XCUIApplication {
+    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false, companyCount: Int? = nil, workspaces: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.terminate()
+        if app.state != .notRunning {
+            app.terminate()
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        }
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-threads-preview",
@@ -504,14 +1260,25 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if consent { app.launchArguments.append("-consent-preview") }
+        if let companyCount { app.launchArguments += ["-company-preview", "-company-count-\(companyCount)"] }
+        if history { app.launchArguments.append("-history-preview") }
+        if deepSeek { app.launchArguments.append("-deepseek-thread-preview") }
+        if fiveReplies { app.launchArguments.append("-five-replies-preview") }
+        if queue { app.launchArguments.append("-queue-preview") }
         if computerHelp { app.launchArguments.append("-computer-help-preview") }
+        if quietHome { app.launchArguments.append("-quiet-home-preview") }
+        if emptyHome { app.launchArguments.append("-empty-home-preview") }
+        if chiefEmpty { app.launchArguments.append("-chief-empty-home-preview") }
+        if chiefLegacyTitle { app.launchArguments.append("-chief-legacy-thread-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
+        if workspaces { app.launchArguments.append("-computer-switcher-preview") }
         if let deletion {
             app.launchArguments.append("-deletion-preview")
             if deletion { app.launchArguments.append("-deletion-available") }
         }
         app.launch()
-        let bots = app.tabBars.buttons["Bots"]
+        let bots = app.tabBars.buttons["AI Agents"]
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
             bots.tap()
@@ -519,6 +1286,20 @@ final class ThreadNavigationUITests: XCTestCase {
         }
         return app
     }
+
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testOneSteerActionForTwoQueuedMessages() {
+        let app = launchPreview(queue: true)
+        openGmail(in: app)
+        let action = app.buttons["steer-queue"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.label.contains("Steer"))
+        XCTAssertTrue(action.label.contains("2"))
+        XCTAssertEqual(app.buttons.matching(identifier: "steer-queue").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "Delete this queued message").count, 2)
+    }
+    #endif
 
     @MainActor
     private func openGmail(in app: XCUIApplication) {
@@ -531,6 +1312,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["thread.preview-icloud"].label.contains("Unread"))
         XCTAssertTrue(app.buttons["thread.preview-weekend"].label.contains("Queued"))
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
+        XCTAssertLessThanOrEqual(gmail.frame.minX, 40)
         recordScreenshot("Expanded home threads with Email folder", in: app)
         gmail.tap()
         assertThread("Triage Gmail", in: app)
@@ -547,10 +1329,10 @@ final class ThreadNavigationUITests: XCTestCase {
 
     @MainActor
     private func assertThread(_ title: String, in app: XCUIApplication) {
-        let header = app.buttons["thread-switcher"]
-        let expected = NSPredicate(format: "label == %@", "Switch thread: \(title)")
-        let appeared = XCTNSPredicateExpectation(predicate: expected, object: header)
-        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 15), .completed)
+        let expected = "Switch thread: \(title)"
+        let header = app.buttons.matching(identifier: "thread-switcher")
+            .matching(NSPredicate(format: "label == %@", expected)).element
+        XCTAssertTrue(header.waitForExistence(timeout: 15), "Missing thread header \(expected)")
     }
 
     @MainActor
@@ -560,4 +1342,24 @@ final class ThreadNavigationUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+@MainActor
+func tabSignature(_ tab: XCUIElement) throws -> [UInt8] {
+    let raw = try XCTUnwrap(tab.screenshot().image.cgImage)
+    let w = CGFloat(raw.width), h = CGFloat(raw.height), size = min(w * 0.55, h * 0.5)
+    let box = CGRect(x: (w - size) / 2, y: h * 0.08, width: size, height: size).integral
+    let image = try XCTUnwrap(raw.cropping(to: box))
+    var bytes = [UInt8](repeating: 0, count: 24 * 24 * 4)
+    try bytes.withUnsafeMutableBytes { storage in
+        let ctx = try XCTUnwrap(CGContext(data: storage.baseAddress, width: 24, height: 24,
+            bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: 24, height: 24))
+    }
+    return bytes.enumerated().compactMap { i, component in i % 4 == 3 ? nil : component }
+}
+func iconDistance(_ a: [UInt8], _ b: [UInt8]) -> Double {
+    return Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
 }

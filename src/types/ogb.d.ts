@@ -162,8 +162,16 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        direct?(input: {
+          attempt: string; action: "email" | "password" | "confirm" | "cancel";
+          email?: string; value?: string; factor?: string;
+        }): Promise<"email" | "password" | "uncertain" | "reenter" | "factor" | "pending" | "ok" | "cancelled" |
+          "credentials" | "code" | "deviceExpired" | "signInLimited" | "invalid" | "verification">;
         friendCode?(sender: string, locale: string): Promise<string | null>;
         inviteFriend?(sender: string, email: string, lang: string): Promise<number>;
+        businessApi?(body: unknown): Promise<{status:number;data?:unknown}>;
+        zaloShop?(body: unknown): Promise<{status:number;data?:unknown}>;
+        localOwner?(): Promise<string | null>;
         discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;
@@ -203,6 +211,7 @@ const __APP_VERSION__: string;
       };
       app?: { version: string; ownPage: boolean };
       appZoom?(percent?: number): number;
+      onPageReviewInvalidated?(callback:()=>void):()=>void;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
@@ -460,7 +469,7 @@ const __APP_VERSION__: string;
       };
       /** Start native dictation. Call mode supplies endpointMs so silence
        * finalizes a turn; composer dictation omits it and remains manual. */
-      speechStart(options?: { endpointMs?: number }): Promise<void>;
+      speechStart(options?: { endpointMs?: number; fallbackLanguage?: string }): Promise<void>;
       speechStop(): Promise<void>;
       /** Finish capture and emit the recognizer's final transcript. */
       speechFinish?(): Promise<void>;
@@ -496,6 +505,7 @@ const __APP_VERSION__: string;
         list(): Promise<{ id: string; name: string }[]>;
         read(pane: string): Promise<string>;
         send(pane: string, text: string): Promise<void>;
+        annotation?(pane: string, text: string): Promise<void>;
       };
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */

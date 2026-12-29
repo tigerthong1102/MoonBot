@@ -3,40 +3,191 @@ import SwiftUI
 
 struct HomeChats: View {
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date.now
+    @State private var linked: LinkedAIComputer?
+    @State private var openingComputer: UUID?
+    @State private var enteringKey = false
+    @State private var showingComputers = false
     let store: ThreadShortcuts
-    let activity: ActivityDetail
-    let showUpdates: () -> Void
+    var canSwitch: () -> Bool = { true }
+    let openCompany: (AccountWorkspaceScope) -> Void
+
+    private var allowsSwitch: Bool {
+        canSwitch() && !enteringKey && !showingComputers && scenePhase == .active
+    }
+
+    private struct Lookup: Hashable {
+        let owner: PhoneTwinScope
+        let revision: UUID
+        let connections: [Connection]
+    }
+
+    private var lookup: Lookup? {
+        guard scenePhase == .active, let scope = session.liveAIAccount else { return nil }
+        return Lookup(owner: scope, revision: session.workspaceLiveRevision, connections: session.connections)
+    }
+
+    @ViewBuilder private var companyRow: some View {
+        if let scope = session.homeCompanyScope {
+            Button {
+                guard scenePhase == .active, openingComputer == nil, !enteringKey, !showingComputers,
+                      session.homeCompanyScope == scope else { return }
+                openCompany(scope)
+            } label: {
+                HStack(spacing: CompanionSpacing.small) {
+                    Image(systemName: "building.2").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                    Text("Business profiles").multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward").font(CompanionType.detail)
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+                .font(CompanionType.content.weight(.medium))
+                .padding(.horizontal, CompanionSpacing.row)
+                .padding(.vertical, CompanionSpacing.tight)
+                .frame(minHeight: CompanionSpacing.tapTarget)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-company")
+            .disabled(openingComputer != nil || enteringKey || showingComputers)
+            .padding(.horizontal, CompanionLayout.listInset)
+        }
+    }
+
+    @ViewBuilder private func pairedSource(_ match: LinkedAIComputer) -> some View {
+        Button {
+            guard allowsSwitch, openingComputer == nil else { return }
+            openingComputer = UUID()
+        } label: {
+            HStack(spacing: CompanionSpacing.small) {
+                Image(systemName: "laptopcomputer").accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: match.computer.name).font(CompanionType.content.weight(.medium))
+                    Text("Tap to switch").font(CompanionType.detail)
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if openingComputer != nil { ProgressView() }
+                else { Image(systemName: "chevron.forward").font(CompanionType.detail).accessibilityHidden(true) }
+            }
+            .padding(.horizontal, CompanionSpacing.row)
+            .padding(.vertical, CompanionSpacing.small)
+            .frame(minHeight: CompanionSpacing.primaryControl)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-linked-computer")
+        .disabled(!allowsSwitch || openingComputer != nil)
+        .padding(.horizontal, CompanionLayout.listInset)
+        .task(id: openingComputer) {
+            guard let attempt = openingComputer else { return }
+            let fresh = await session.linkedAIComputer(for: match.scope)
+            guard openingComputer == attempt, !Task.isCancelled else { return }
+            openingComputer = nil
+            guard allowsSwitch, linked == match else { return }
+            guard fresh == match else { linked = nil; return }
+            session.switchComputer(to: match.computer.id, verified: match)
+        }
+    }
+
+    static func recentChats(_ snapshot: ThreadShortcuts.Snapshot, state: CompanionState,
+                            mobileChief: Bot?) -> [ThreadShortcuts.Entry] {
+        snapshot.recentChats.filter { entry in
+            guard let chief = mobileChief, entry.thread == chief.id, chief.threadId == chief.id,
+                  case let .bot(bot) = entry.parent, bot.id == chief.id,
+                  state.hasLoadedPage(forThread: entry.thread) else { return true }
+            return !state.visibleTranscript(forThread: entry.thread).isEmpty
+        }
+    }
 
     var body: some View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
                                       now: now.timeIntervalSince1970 * 1_000)
-        let entries = snapshot.recentChats
-        HStack {
-            Group {
-                if entries.count == 1 {
-                    Text("Continue")
+        let entries = Self.recentChats(snapshot, state: session.state, mobileChief: session.isMobileAccount ? session.homeChief : nil)
+        let current = linked.flatMap { saved in
+            saved.isCurrent(account: lookup?.owner, revision: session.workspaceLiveRevision, computers: session.connections) ? saved : nil
+        }
+        let routerWorkspace = scenePhase == .active && !session.state.planOnly ? session.accountWorkspaceScope : nil
+        GeometryReader { geometry in
+            ScrollView {
+                if entries.isEmpty {
+                    let needsAI = session.isMobileAccount && session.status == .live && !session.state.planOnly
+                        && session.homeChief != nil && home.available == nil && !home.routerConnected(for: session.providerHomeScope)
+                        && !(session.homeChief?.tasks ?? []).contains { $0.modelSelection?.instanceId == "openai-direct" }
+                    VStack(spacing: CompanionSpacing.row) {
+                        HomeChiefWelcome(needsAI: needsAI)
+                            .disabled(openingComputer != nil)
+                        companyRow
+                        if needsAI {
+                            HomeAIChoices(enteringKey: $enteringKey, showingComputers: $showingComputers, showsHint: current == nil)
+                        }
+                        if let current { pairedSource(current) }
+                    }
+                    .padding(.bottom, CompanionSpacing.section)
+                    .frame(minHeight: geometry.size.height)
                 } else {
-                    Text("Recent chats", tableName: "ThreadShortcuts")
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        HomeChiefWelcome(compact: true)
+                            .disabled(openingComputer != nil)
+                        companyRow
+                            .padding(.bottom, CompanionSpacing.small)
+                        if let current { pairedSource(current) }
+                        if entries.count > 1 {
+                            Text("Recent chats", tableName: "ThreadShortcuts")
+                                .font(.title3.bold())
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, CompanionLayout.listInset)
+                                .padding(.vertical, CompanionSpacing.small)
+                        }
+                        ForEach(entries) { entry in
+                            HomeChatRow(entry: entry, last: entry.id == entries.last?.id)
+                        }
+                    }
+                    .padding(.bottom, CompanionSpacing.row)
                 }
             }
-            .font(.title3.bold())
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button(action: showUpdates) {
-                Image(systemName: session.state.updates.isEmpty ? "bell" : "bell.badge")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.accentColor, Color.primary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Updates")
-            .accessibilityIdentifier("updates-button")
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await session.refresh() }
         }
-        .padding(.leading, CompanionLayout.listInset)
-        .padding(.trailing, 10)
+        .sheet(isPresented: $enteringKey) {
+            DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), detectOnEntry: true)
+                .id(session.clientRevision)
+        }
+        .navigationDestination(isPresented: $showingComputers) { ConnectedComputersView() }
+        .onChange(of: session.clientRevision) { _, _ in
+            enteringKey = false
+            showingComputers = false
+        }
+        .onChange(of: allowsSwitch) { _, allowed in if !allowed { openingComputer = nil } }
+        .onDisappear { openingComputer = nil }
+        .task(id: routerWorkspace) {
+            guard let workspace = routerWorkspace else { return }
+            let id = workspace.identity.connectionID
+            let scope = ProviderHome.Scope(connectionID: id, revision: workspace.identity.clientRevision,
+                                           historyRevision: workspace.identity.historyRevision)
+            await home.refreshRouterIfNeeded(for: scope, isCurrent: {
+                session.accountWorkspaceScope == workspace && session.providerHomeScope == scope && !session.state.planOnly
+            }, account: {
+                try await session.mobileAccountRequest(connectionID: id) { try await $0.mobileHistoryScope().account }
+            }, status: { owner in
+                let router = try await session.mobileAccountRequest(connectionID: id) {
+                    try await $0.personalRouter(account: owner, operation: .status)
+                }
+                return router.enabled == true && router.connected == true
+            })
+        }
+        .task(id: lookup) {
+            openingComputer = nil
+            linked = nil
+            guard let scope = lookup?.owner, let match = await session.linkedAIComputer(for: scope),
+                  !Task.isCancelled, lookup?.owner == match.scope else { return }
+            linked = match
+        }
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
         .task(id: snapshot.nextSnooze) {
             guard let wake = snapshot.nextSnooze else { return }
@@ -49,88 +200,33 @@ struct HomeChats: View {
                 now = .now
             } catch { return }
         }
-        if entries.isEmpty {
-            ContentUnavailableView {
-                Label { Text("No threads yet", tableName: "ThreadShortcuts") } icon: { Image(systemName: "text.bubble") }
-            }
-        }
-        ForEach(entries) { entry in
-            HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
-        }
-        if entries.count <= 1 {
-            VStack(alignment: .leading, spacing: CompanionLayout.rowGap) {
-                Text("Shortcuts", tableName: "ThreadShortcuts")
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    NavigationLink { ConnectedComputersView() } label: {
-                        shortcut(Text("Computers"), icon: "laptopcomputer")
-                    }
-                    .accessibilityIdentifier("computers-shortcut")
-                    Divider().padding(.leading, 16 + 26 + CompanionLayout.rowGap)
-                    NavigationLink { PhoneTwinChatView() } label: {
-                        shortcut(Text("On-device AI Twin", tableName: "PhoneTwin"), icon: "iphone")
-                    }
-                }
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, CompanionLayout.listInset)
-            .padding(.top, CompanionLayout.listInset)
-        }
-    }
-
-    private func shortcut(_ title: Text, icon: String) -> some View {
-        HStack(spacing: CompanionLayout.rowGap) {
-            Image(systemName: icon).frame(width: 26)
-            title
-            Spacer()
-            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
     }
 }
 
 private struct HomeChatRow: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.dynamicTypeSize) private var textSize
+    @AppStorage(PrefKey.messageDot) private var messageDot = true
     let entry: ThreadShortcuts.Entry
-    let activity: ActivityDetail
     let last: Bool
 
     var body: some View {
         if let chat = entry.parent.projected(in: session.state, forThread: entry.thread) {
-            let date = Date(timeIntervalSince1970: entry.lastActivity / 1_000)
-            let preview = session.state.messages[entry.thread] == nil ? "" :
-                rosterPreview(session.state.visibleTranscript(forThread: entry.thread), detail: activity)
+            let line = session.state.messageLine(for: chat)
+            let displayTitle: String = {
+                if case let .bot(bot) = chat {
+                    return HomeChatLaunch.displayThreadTitle(entry.title, threadID: entry.thread, bot: bot, mobile: session.isMobileAccount)
+                }
+                return entry.title
+            }()
             NavigationLink(value: chat) {
                 HStack(spacing: CompanionLayout.rowGap) {
                     ChatAvatarView(chat: chat, size: 44).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(verbatim: entry.title).font(.body.weight(.semibold))
-                                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
-                            Spacer(minLength: 6)
-                            if entry.lastActivity > 0 && !textSize.isAccessibilitySize {
-                                Text(date, style: Calendar.current.isDateInToday(date) ? .time : .date)
-                                    .font(.caption).foregroundStyle(.secondary).fixedSize()
-                            }
-                        }
-                        HStack(spacing: 6) {
-                            if entry.title != chat.name {
-                                Text(verbatim: chat.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            if chat.unread {
-                                Circle().fill(Color.accentColor).frame(width: 7, height: 7).accessibilityLabel("Unread")
-                            }
-                        }
-                        if !preview.isEmpty {
-                            Text(verbatim: preview).font(.subheadline).lineLimit(1).foregroundStyle(.secondary)
-                        }
+                    VStack(alignment: .leading, spacing: 3) {
+                        ConversationHeading(title: displayTitle, line: line, showsDot: messageDot,
+                                            subtitle: displayTitle == chat.name ? "" : chat.name)
+                        ConversationExcerpt(line: line)
                     }
-                    .padding(.vertical, CompanionLayout.rowGap)
+                    .padding(.vertical, CompanionSpacing.small)
                     .overlay(alignment: .bottom) { if !last { Divider().opacity(0.62) } }
                 }
                 .contentShape(Rectangle())

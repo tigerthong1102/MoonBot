@@ -5,7 +5,9 @@ import com.openmausbot.companion.core.NotificationFrame
 
 object NotificationMapping {
     const val CHANNEL_BLOCKING = "approval_question"
-        const val CHANNEL_DONE = "bot_messages"
+    const val CHANNEL_DONE = "bot_messages"
+    const val INBOX_SILENT = "inbox_messages_silent"
+    const val INBOX_SOUND = "inbox_messages_sound"
     const val CHANNEL_ROUTINE_FAILED = "routine_failed"
 
     fun channelId(notification: NotificationFrame): String = when (notification.kind) {

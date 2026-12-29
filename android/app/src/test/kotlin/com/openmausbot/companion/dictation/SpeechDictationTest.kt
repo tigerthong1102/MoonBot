@@ -5,6 +5,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.openmausbot.companion.core.Dictation
+import com.openmausbot.companion.ui.ChatComposerDraft
+import com.openmausbot.companion.ui.ChatDraftHolder
+import com.openmausbot.companion.ui.PhoneDraftDictation
+import com.openmausbot.companion.ui.PhoneDraftModel
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -12,10 +16,132 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotEquals
 
 
 class SpeechDictationTest {
+
+    @Test
+    fun inboxDictationDoesNotResetOrOverwriteTheMountedHomeDraft() = runBlocking {
+        val fake = FakeEngineFactory()
+        val dictation = newDictation(fake, granted = true)
+        val home = ChatComposerDraft("home", ChatDraftHolder(), initialSaveable = "")
+        val inbox = MutableStateFlow("")
+        val collector = launch(Dispatchers.Unconfined) {
+            dictation.transcript.drop(1).collect { words ->
+                home.onDictation(Dictation.draft(dictation.base, words))
+            }
+        }
+        try {
+            dictation.toggle(capturing = "first")
+            assertFalse(dictation.startIsolated(inbox))
+            fake.engine!!.listener!!.onFinal("note")
+            assertEquals("first note", home.text)
+            home.onTypedChange("")
+            home.onTypedChange("keep this draft")
+            val revision = home.editRevision
+
+            assertTrue(dictation.startIsolated(inbox))
+            val listener = fake.engine!!.listener!!
+            listener.onPartial("inbox")
+            assertEquals("inbox", inbox.value)
+            listener.onFinal("inbox message")
+            assertEquals("inbox message", inbox.value)
+            assertEquals("keep this draft", home.text)
+            assertEquals(home.text, home.saveableValue)
+            assertFalse(home.contaminated)
+            assertEquals(revision, home.editRevision)
+
+            dictation.toggle(capturing = home.text)
+            listener.onPartial("late inbox words")
+            assertEquals("keep this draft", home.text)
+            fake.engine!!.listener!!.onFinal("here")
+            assertEquals("keep this draft here", home.text)
+            assertEquals("inbox message", inbox.value)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun inboxFinishWaitsForFinalOnlyResultAndCancelDropsItAcrossRooms() {
+        val fake = FakeEngineFactory()
+        val timeouts = mutableListOf<() -> Unit>()
+        val engine = newDictation(fake, granted = true, timeouts = timeouts)
+        val inbox = MutableStateFlow("")
+        assertTrue(engine.startIsolated(inbox))
+        val recognizer = fake.engine!!
+        engine.finishIsolated(inbox)
+        engine.finishIsolated(inbox)
+        assertEquals(1, recognizer.finishes)
+        assertEquals(0, recognizer.cancels)
+        assertTrue(engine.ownsCapture(inbox))
+        recognizer.listener!!.onFinal("received after stop")
+        assertEquals("received after stop", inbox.value)
+        assertFalse(engine.ownsCapture(inbox))
+
+        assertTrue(engine.startIsolated(inbox))
+        val oldRoom = fake.engine!!.listener!!
+        engine.finishIsolated(inbox)
+        engine.cancelIsolated(inbox)
+        assertTrue(engine.startIsolated(inbox))
+        engine.finishIsolated(inbox)
+        oldRoom.onFinal("old room")
+        timeouts.take(2).forEach { it() }
+        assertTrue(engine.ownsCapture(inbox))
+        assertEquals("", inbox.value)
+        timeouts.last().invoke()
+        assertFalse(engine.ownsCapture(inbox))
+        assertEquals("", engine.transcript.value)
+    }
+
+    @Test
+    fun directProviderDictationOnlyFillsTheCurrentDraftAndStopsOnRevocation() {
+        val fake = FakeEngineFactory()
+        val engine = newDictation(fake, granted = true)
+        val draft = PhoneDraftModel.Draft(Any(), "fixture", 1L)
+        draft.text.value = "keep"
+        var granted = true
+        var current = true
+        val mic = PhoneDraftDictation(engine, draft.text) { granted }
+        mic.start { current }
+        mic.finish()
+        assertTrue(mic.active)
+        assertEquals(1, fake.engine!!.finishes)
+        fake.engine!!.listener!!.onFinal("these words")
+        mic.update()
+        assertFalse(mic.active)
+        assertEquals("keep these words", draft.text.value)
+        assertEquals("", engine.transcript.value)
+        assertTrue(draft.transcript.value.visible.isEmpty())
+        assertFalse(draft.sending)
+
+        mic.start { current }
+        val stale = fake.engine!!.listener!!
+        current = false
+        stale.onPartial("old provider")
+        mic.update()
+        assertFalse(engine.locksComposer())
+        assertEquals("keep these words", draft.text.value)
+        current = true
+        mic.start { current }
+        granted = false
+        mic.update()
+        assertEquals(SpeechDictation.MIC_DENIED_MESSAGE, mic.error)
+        assertFalse(engine.locksComposer())
+        val inbox = MutableStateFlow("")
+        assertTrue(engine.startIsolated(inbox))
+        mic.cancel()
+        stale.onFinal("stale")
+        fake.engine!!.listener!!.onFinal("inbox only")
+        assertEquals("inbox only", inbox.value)
+        assertEquals("keep these words", draft.text.value)
+    }
 
     @Test
     fun typedTextIsPreservedAcrossADictationSession() {
@@ -401,6 +527,7 @@ class SpeechDictationTest {
     private fun newDictation(
         fake: FakeEngineFactory,
         granted: Boolean,
+        timeouts: MutableList<() -> Unit> = mutableListOf(),
     ): SpeechDictation = SpeechDictation(
         engineFactory = fake,
         hasRecordAudio = { granted },
@@ -409,6 +536,10 @@ class SpeechDictationTest {
         preferredLanguages = { listOf("en-US") },
         currentLocale = { Locale.US },
         postMain = { it() },
+        postDelayed = { delay, block ->
+            assertTrue(delay in 1L..5_000L)
+            timeouts.add(block)
+        },
     )
 
     private class TestOwner : LifecycleOwner {
@@ -454,6 +585,8 @@ class SpeechDictationTest {
             private set
         var cancels = 0
             private set
+        var finishes = 0
+            private set
         var destroys = 0
             private set
 
@@ -462,6 +595,8 @@ class SpeechDictationTest {
             lastRequest = request
             this.listener = listener
         }
+
+        override fun finish() { finishes += 1 }
 
         override fun cancel() {
             cancels += 1
@@ -599,6 +734,7 @@ class SpeechDictationTurnTest {
                     override fun start(request: RecognitionRequest, listener: SpeechEngine.Listener) {
                         this@TurnFakeFactory.listener = listener
                     }
+                    override fun finish() = Unit
                     override fun cancel() = Unit
                     override fun destroy() = Unit
                 }

@@ -25,7 +25,7 @@ import { workspaceDir } from "./workspace.ts"; import { createThreadOwnerIndex, 
 import type { Destination } from "./surface.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { pickBotName } from "./names.ts";
-import { rotationColor } from "./bot-look.ts";
+import { personalLook, rotationColor } from "./bot-look.ts";
 import { redactBotAuthored } from "./message-redaction.ts";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../shared/bot-avatar.ts";
 import { approvalModeFor, botLevelOnItsEngine, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../shared/approval-mode.ts";
@@ -84,11 +84,8 @@ export type GroupWireProjection = Omit<GroupRecord, GroupWirePrivateKeys> & Pick
 export type GroupWireProjectionIsExact = AssertExact<WireGroup, GroupWireProjection> & AssertSameKeys<WireGroup, GroupWireProjection>;
 export const groupWireProjectionIsExact: GroupWireProjectionIsExact = true;
 
-// Unicode counts a lone digit, skin tone or regional indicator as an emoji component, not an emoji.
-const projectEmojiPattern = new RegExp("^(?!\\p{Emoji_Component}$)(?:\\p{RGI_Emoji}|[\\p{Emoji}--\\p{Emoji_Component}])$", "v");
-export function isProjectEmoji(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 64 && projectEmojiPattern.exec(value)?.[0] === value;
-}
+import { isProjectEmoji } from "./project-emoji.ts";
+export { isProjectEmoji } from "./project-emoji.ts";
 
 const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
 
@@ -168,6 +165,7 @@ export class Store {
   private personName: () => string | undefined;
   /** How a new bot is shared; a Team Cloud sets its own rule. */
   newBotSharing: NewBotSharingRule = sharedUnlessRestricted;
+  assertBotDeletionAllowed: (botId: string) => void = () => {};
   private modelWrites = new WeakMap<BotRecord | TaskRecord, symbol>();
 
   watchModelSelection(bot: BotRecord, task: TaskRecord): () => boolean {
@@ -1266,7 +1264,7 @@ export class Store {
         const createdAt = Date.now();
         const modelSelection = this.newBotSelection(operation.fields.modelSelection);
         next = { id: operation.botId, threadId: operation.threadId, name: operation.fields.name,
-          title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), unread: false,
+          title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), mascotBody: operation.fields.mascotBody ?? personalLook(nextBots, botOwner(chief)).mascotBody, unread: false,
           resumeCursors: {}, createdAt, ...operation.fields, ...avatar, modelSelection,
           ...workBotPermissions.bot,
           ...(!request.workBotOffer && newBotApproval ? { approvalMode: newBotApproval, autoApprove: newBotApproval === "auto" } : {}),
@@ -1344,6 +1342,7 @@ export class Store {
     const bot = this.own(id);
     if (!bot) return false;
     if (bot.defaultBot) throw Object.assign(new Error(defaultBotRefusal(bot.name)), { status: 409 });
+    this.assertBotDeletionAllowed(id);
     let nextBots = this.bots.filter((b) => b.id !== id); this.threadsGoing([bot.threadId, ...(bot.tasks ?? []).map((t) => t.threadId)]);
     if (setupRequest) {
       const chief = this.own(setupRequest.botId);
@@ -2235,6 +2234,6 @@ export class Store {
   /** A new place's first bot is its MausBot and its Chief; a Team Cloud's (`defaultBot: false`) is the team's Chief only. */
   seedIfEmpty({ defaultBot = true, intro, language }: { language?: string; defaultBot?: boolean; intro?: DefaultBotIntro } = {}) {
     if (!this.needsSeed()) return;
-    if (defaultBot) createDefaultBot(this, { language, chief: (id) => this.setChiefOfStaff(id), ...(intro ? { intro } : {}) }); else this.setChiefOfStaff(this.createBot({ name: DEFAULT_BOT_NAME, title: CEO_TITLE, visibility: "everyone" }).id);
+    if (defaultBot) createDefaultBot(this, { language, chief: (id) => this.setChiefOfStaff(id), ...(intro ? { intro } : {}) }); else this.setChiefOfStaff(this.createBot({ name: DEFAULT_BOT_NAME, title: CEO_TITLE, visibility: "everyone", mascotBody: personalLook(this.bots, null, language).mascotBody }).id);
   }
 }

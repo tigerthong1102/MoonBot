@@ -55,6 +55,9 @@ let providerKeySaveId = 0;
 parentPort?.on("message", ({ data }) => {
   if (!data || typeof data !== "object") return;
   const message = data as Record<string, unknown>;
+  if(message.type==="startupbot:page-review-streams" && typeof message.id==="string" && /^[a-f0-9-]{36}$/i.test(message.id) && mutationToken){
+    return void parentPort?.postMessage({type:"startupbot:page-review-streams-result",id:message.id,streams:connectedDevices.reviewEpochs()});
+  }
   if (message.type === "openmausbot:companion-provider-key-result" && typeof message.status === "number") {
     return void providerKeySaves.get(message.id as number)?.({ status: message.status, body: message.body });
   }

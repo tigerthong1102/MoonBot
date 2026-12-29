@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">تقویم زمان‌بندی</string>
+    <string name="routine_calendar_timezone">منطقهٔ زمانی دستگاه هنگام باز کردن</string>
+    <string name="routine_calendar_explanation">فقط سوابق اجراهای واقعی و اجرای بعدی گزارش‌شده توسط میزبان نمایش داده می‌شوند. اجراهای تکرارشوندهٔ بعدی پیش‌بینی نمی‌شوند.</string>
+    <string name="routine_calendar_refresh">تازه‌سازی تقویم</string>
+    <string name="routine_calendar_unavailable">تقویم در دسترس نیست. به فضای کاری جفت‌شده وصل شوید و تازه‌سازی کنید.</string>
+    <string name="routine_calendar_snapshot">زمان خواندن تصویر لحظه‌ای</string>
+    <string name="routine_calendar_truncated">برخی سوابق تقویم نمایش داده نمی‌شوند.</string>
+    <string name="routine_calendar_empty">مورد گزارش‌شده‌ای وجود ندارد</string>
+    <string name="routine_calendar_reported_next">اجرای بعدی گزارش‌شده</string>
+    <string name="routine_calendar_manual">سابقهٔ اجرای دستی</string>
+    <string name="routine_calendar_receipt">سابقهٔ اجرا</string>
+    <string name="routine_calendar_view">نمای زمان‌بندی</string>
+    <string name="routine_calendar_week">هفته</string>
+    <string name="routine_calendar_day">روز</string>
+    <string name="routine_calendar_previous">تاریخ‌های قبلی</string>
+    <string name="routine_calendar_next">تاریخ‌های بعدی</string>
+    <string name="routine_calendar_today">امروز</string>
+    <string name="routine_calendar_queued">در صف</string>
+    <string name="routine_calendar_unknown">ناشناخته</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">Icona Home</string>
+    <string name="hub_home_neutral">Neutro</string>
+    <string name="hub_home_region">Scegli una regione</string>
+    <string name="hub_home_local">L’aspetto dell’icona Home rimane su questo dispositivo.</string>
+    <string name="hub_home_style">Stile architettonico</string>
+    <string name="hub_home_auto_style">Stile automatico</string>
+    <string name="hub_home_title">Home</string>
+    <string name="hub_home_slogan">Crea il tuo team di AI Agents</string>
+    <string name="hub_home_ask">Chiedi a Ken</string>
+    <string name="hub_home_connect">Collega</string>
+</resources>

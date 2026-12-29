@@ -16,9 +16,18 @@
 #deviceApproval:lang(ja){word-break:auto-phrase}
 :is(#login,#tools):is(:lang(zh),:lang(ja)){line-break:strict}
 #deviceCode{font-size:1.25rem;letter-spacing:.06em;font-variant-numeric:tabular-nums}
-.controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
-#prompt{flex:1;min-width:0;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}
-#send,#stop{min-height:44px}
+.controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{grid-template-columns:minmax(0,1fr);padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
+#compose .compose-row{min-width:0}
+#prompt{flex:1;min-width:0;min-height:44px;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}
+#prompt::placeholder{opacity:1;color:var(--color-ink-secondary)}
+#compose{container:chat-input / inline-size}
+@container chat-input (width < 18rem){
+  #compose .compose-row{flex-wrap:wrap;justify-content:space-between;row-gap:5px}
+  #compose .draft-field{order:-1;flex:1 0 100%;box-sizing:border-box}
+  #compose #prompt{min-height:calc(2lh + 16px)}
+  #compose :is(#send,#stop){max-width:60%;white-space:normal;overflow-wrap:anywhere}
+}
+#send,#stop,#zaloTrial,#zaloShop{min-height:44px}#zaloTrial,#zaloShop{min-width:44px;max-width:38.2%;white-space:normal;overflow-wrap:anywhere}
 #eraseHistory,[data-computer-options] .ui-button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #usageReview p{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}#usageReview textarea,#usageReview select{box-sizing:border-box;width:100%;min-height:44px;min-width:0;font-size:max(16px,1rem)}
 #usageReview button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
@@ -38,12 +47,48 @@
 #loginButton:disabled{opacity:.5}
 #login input{width:100%;font-size:max(16px,1rem);min-height:44px}
 #login button,#browserOpen{white-space:normal;line-height:1.4;height:auto;min-height:44px;max-width:100%}
+#login #browserOpen{color:var(--color-ink);font-size:max(16px,1rem);text-decoration:underline;text-underline-offset:3px}
 #posts pre{white-space:pre-wrap;overflow-wrap:anywhere}header #logout{margin-inline-start:auto}#status{overflow-wrap:anywhere}
 .usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
 .usage-figure bdi{font-weight:600}
 #usageText{overflow-wrap:anywhere}
 #usageText summary{cursor:pointer;min-height:44px;padding-block:.65rem}
-</style></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
+#zaloPanel{color:var(--color-ink);background:var(--color-app);border:1px solid var(--color-hairline);border-radius:1rem;padding:0;width:min(56rem,96vw);max-width:96vw;max-height:91dvh;overflow:auto;overscroll-behavior:contain;margin:auto;overflow-wrap:anywhere;line-height:1.5;text-align:start}
+#zaloPanel::backdrop{background:color-mix(in srgb,var(--color-ink) 25%,transparent)}
+#zaloPanel :is(h2,h3,p){margin:.45rem 0}#zaloPanel h2{font-size:1.16rem}
+#zaloPanel :is(button,a,summary){white-space:normal;height:auto;min-height:44px;max-width:100%;cursor:pointer;line-height:1.3}
+#zaloPanel summary{padding:.7rem 0}
+#zaloPanel :is(input,textarea,select){display:block;width:100%;font-size:max(16px,1rem);box-sizing:border-box;min-height:44px;margin:.3rem 0 .7rem}
+#zaloPanel :is(article,details){padding:.5rem 0;border-top:1px solid var(--color-hairline)}
+#zaloPanel button[aria-pressed=true],#zaloPanel button.primary{color:var(--color-app);background:var(--color-ink)}
+#zaloBar{position:sticky;top:0;background:var(--color-app);padding:.65rem 1rem;border-bottom:1px solid var(--color-hairline);z-index:1}
+#zaloBar .controls{align-items:center;justify-content:space-between}
+#zaloContent{padding:.85rem 1rem 1.4rem;max-width:38rem;margin:auto}
+#zaloContent.board{max-width:none;display:grid;grid-template-columns:minmax(0,1.618fr) minmax(0,1fr);gap:1.3rem}
+#zaloContent .controls{margin:.5rem 0}
+#zaloContent :not(.controls)>.ui-button+.ui-button{margin-inline-start:.3rem}
+#zaloContent .zalo-cash{display:grid;gap:.4rem;grid-template-columns:minmax(0,1fr) auto;font-variant-numeric:tabular-nums;margin:.9rem 0;align-items:baseline}
+#zaloContent .zalo-cash dd{margin:0;font-weight:600;text-align:end}
+#zaloContent .zalo-cash dt{color:var(--color-ink-secondary)}
+#zaloContent .zalo-take{font-size:1.48rem;display:block;font-variant-numeric:tabular-nums;line-height:1.4}
+#zaloContent .zalo-cash :is(dd,dt){padding-bottom:.32rem;border-bottom:1px solid var(--color-hairline)}
+#zaloPanel :is(article,details,button,input,summary){scroll-margin-top:5rem}
+#zaloContent .ui-button{vertical-align:middle}
+#zaloContent .zalo-tabs[hidden],#zaloContent select.zalo-filter{display:none}
+@media(max-width:520px){#zaloContent select.zalo-filter:not([hidden]){display:block}#zaloContent .controls.zalo-tabs{display:none}}
+
+#zaloContent .zalo-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
+#zaloContent .zalo-tabs button{padding:.35rem;font-size:1rem;min-width:0}
+#zaloContent article{margin-top:.8rem}
+#zaloContent article>strong{font-size:1.05rem}
+#zaloContent.board>div+div{padding-inline-start:1.2rem;border-inline-start:1px solid var(--color-hairline)}
+@media(max-width:740px){#zaloContent.board>div+div{padding:0;border-inline-start:0}}
+
+#zaloPanel .quiet{color:var(--color-ink-secondary)}
+#zaloPanel :is(code,small){display:block;overflow-wrap:anywhere;white-space:pre-wrap}
+#zaloPanel .danger{color:var(--color-danger);background:var(--color-app);border:1px solid currentColor}
+@media(max-width:740px){#zaloContent.board{grid-template-columns:minmax(0,1fr)}#zaloContent,#zaloBar{padding-inline:.8rem}}
+</style><link rel="stylesheet" href="/mobile/zalo-ui.css"></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
 <main><a id="startupRetry" href="/mobile"><!--mobile-retry-label--></a><form id="login" hidden>
 <label for="email" data-t="email"></label><input type="email" id="email" dir="ltr" autocomplete="email" required maxlength="254">
 <div id="codeBox" hidden><label for="otp" data-t="otp"></label><input id="otp" dir="ltr" inputmode="numeric" pattern="[0-9]{8}" maxlength="16" autocomplete="one-time-code"></div>
@@ -89,8 +134,9 @@
 </div></div><label for="skill" data-t="skill"></label><inbox-select id="skill"><option value="chat" data-t="ask"></option><option value="write" data-t="write"></option><option value="translate" data-t="translate"></option><option value="summarize" data-t="summarize"></option><option value="campaign-plan" data-t="campaign"></option><option value="draft-outreach" data-t="outreach"></option><option value="desktop" data-t="desktop"></option></inbox-select></details>
 </details><div id="history"><button class="ui-button" hidden id="older" data-t="older"></button><div id="posts"><section id="transcript" data-t-label="transcript" style="display:contents"></section></div></div>
 <form id="compose"><label for="prompt" class="sr" data-t="message"></label>
-<div class="compose-row"><div class="draft-field"><textarea dir="auto" id="prompt" rows="1" required maxlength="8192"></textarea></div>
+<div class="compose-row"><button type="button" id="zaloShop" class="ui-button" hidden lang="vi" aria-haspopup="dialog" aria-label="＋ Kết nối Zalo" title="Kết nối Zalo">＋</button><button type="button" id="zaloTrial" class="ui-button" hidden>＋ <span data-t="zaloTrial"></span></button><div class="draft-field"><textarea dir="auto" id="prompt" rows="1" required maxlength="8192"></textarea></div>
 <button id="send" class="ui-button" data-t="send"></button><button type="button" id="stop" hidden class="ui-button" data-t="stop"></button></div>
 <div id="handoffTargets" hidden></div></form></section><button class="ui-button" hidden id="retry" data-t="retry"></button><p id="status" aria-hidden="true"></p><div class="sr" id="announcement" role="status" aria-live="polite" aria-atomic="true" dir="auto"></div></main>
+<dialog id="zaloPanel" lang="vi" dir="ltr" aria-labelledby="zaloTitle"><div id="zaloBar"><div class="controls"><h2 id="zaloTitle">Kết nối Zalo</h2><button id="zaloClose" type="button" class="ui-button">Đóng</button></div><div role="status" id="zaloNotice"></div></div><div id="zaloContent"></div></dialog>
 <script id="mobileCatalog" type="application/json"><!--mobile-catalog--></script>
 <script type="module" src="/mobile/app.js"></script></body></html>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Installierte Skills</string>
+    <string name="installed_skills_scope">Verwaltete Skills für diesen Bot. Engine-, Projekt- und verlinkte Ordner-Skills sind nicht enthalten.</string>
+    <string name="installed_skills_changed">Verbindung geändert. Öffne die Liste erneut.</string>
+    <string name="installed_skills_empty">Keine installierten Skills.</string>
+    <string name="installed_skills_enabled">Aktiv</string>
+    <string name="installed_skills_disabled">Inaktiv</string>
+    <string name="installed_skills_truncated">Die ersten 500 installierten Skills werden angezeigt.</string>
+    <string name="installed_skills_unavailable">Installierte Skills nicht verfügbar. Aktualisiere den Desktop oder verbinde ihn erneut.</string>
+    <string name="installed_skills_retry">Erneut versuchen</string>
+    <string name="installed_skills_refresh">Aktualisieren</string>
+</resources>

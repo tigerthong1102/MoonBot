@@ -20,7 +20,7 @@ import { extensionInput, type InstalledExtension } from "../extensions.ts";
 import type { HoldLimits } from "../hold.ts";
 import type { Tab } from "../tabs.ts";
 import { ACCEPT_OF, chooseOption, cursorAt, editableAt, selectAt, type SelectPopup } from "./popups.ts";
-import { elementEvidence, type ElementEvidence } from "./element-evidence.ts";
+import { answerElement, type EvidenceMessage } from "./element-evidence.ts";
 import { DrawnView, type FrameMetadata } from "./drawn-view.ts";
 import { answerPick, type PagePick } from "./pick.ts";
 import { ViewerHold } from "./hold.ts"; import { covered } from "./cover.ts";
@@ -54,7 +54,7 @@ export type ViewerOutput =
   | { type: "nav"; tabId: string; url: string; loading: boolean; canGoBack: boolean; canGoForward: boolean }
   | { type: "status"; connected: boolean; screencasting: boolean; viewportWidth: number; viewportHeight: number }
   | { type: "clipboard"; text: string } | { type: "extensions"; extensions: InstalledExtension[] }
-  | { type: "elementEvidence"; requestId: string; evidence: ElementEvidence | null }
+  | EvidenceMessage
   | { type: "probe"; x: number; y: number; editable: boolean }
   | { type: "picked"; id: string; pick: PagePick | null }
   | { type: "pointer"; phase: "move" | "click"; x: number; y: number; sequence: number }
@@ -971,13 +971,11 @@ export class ViewerHub {
         if (message.ignoreCache === true) await tab.page.session.send("Page.reload", { ignoreCache: true });
         else await tab.page.reload({ readiness: "none" });
         return;
-      case "elementEvidence": {
-        const { requestId, x, y } = message;
-        if (typeof requestId !== "string" || requestId.length > 64 || typeof x !== "number" || typeof y !== "number") return;
-        const evidence = tab.id === message.tabId ? await this.paused(tab, () => elementEvidence(tab.page, x, y)).catch(() => null) : null;
-        viewer.push({ type: "elementEvidence", requestId, evidence: this.#hold.controls(viewer) && this.host.active() === tab ? evidence : null });
-        return;
-      }
+      case "elementOutline": case "elementEvidence":
+        return answerElement(tab.page, message,
+          () => tab.id === message.tabId && this.#hold.controls(viewer) && this.host.active() === tab &&
+            viewer.session === session && !session.detached && !viewer.closed,
+          work => this.paused(tab, work), reply => viewer.push(reply));
       case "probe": {
         const x = num(message.x);
         const y = num(message.y);

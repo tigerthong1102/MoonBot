@@ -22,16 +22,25 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         (try? await center.requestAuthorization(options: [.alert, .badge, .sound])) == true
     }
 
-    func deliver(_ notification: NotificationFrame, sequence: Int?, connectionID: String, computerName: String) {
-        center.add(Self.request(notification, sequence: sequence, connectionID: connectionID, computerName: computerName))
+    func deliver(_ notification: NotificationFrame, sequence: Int?, connectionID: String, computerName: String, live: Bool) {
+        center.add(Self.request(notification, sequence: sequence, connectionID: connectionID, computerName: computerName,
+                                audible: UserDefaults.standard.bool(forKey: PrefKey.messageSound), live: live))
     }
 
-    static func request(_ notification: NotificationFrame, sequence: Int?, connectionID: String, computerName: String = "") -> UNNotificationRequest {
+    func playReplySound() {
+        guard UserDefaults.standard.bool(forKey: PrefKey.messageSound) else { return }
+        let content = UNMutableNotificationContent()
+        content.sound = .default
+        content.categoryIdentifier = "STARTUPBOT_REPLY_SOUND"
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
+    static func request(_ notification: NotificationFrame, sequence: Int?, connectionID: String, computerName: String = "", audible: Bool = false, live: Bool = true) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.subtitle = String(computerName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
         content.title = notification.title
         content.body = notification.body
-        content.sound = .default
+        content.sound = notification.isBlocking || (live && (notification.kind == "routine-failed" || audible)) ? .default : nil
         content.categoryIdentifier = notification.isBlocking ? "STARTUPBOT_APPROVAL" : "STARTUPBOT_UPDATE"
         let scope = [connectionID, notification.threadId].map { Data($0.utf8).base64EncodedString() }.joined(separator: ".")
         content.threadIdentifier = "startupbot.\(scope)"
@@ -56,7 +65,21 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .list, .sound, .badge])
+        let content = notification.request.content
+        let optedIn = UserDefaults.standard.bool(forKey: PrefKey.messageSound)
+        if content.categoryIdentifier == "STARTUPBOT_REPLY_SOUND" {
+            completionHandler(optedIn ? [.sound] : [])
+            return
+        }
+        completionHandler(Self.presentation(content, messageSound: optedIn))
+    }
+
+    static func presentation(_ content: UNNotificationContent, messageSound: Bool) -> UNNotificationPresentationOptions {
+        let routine = content.userInfo["kind"] as? String == "routine-failed"
+        let chat = content.userInfo["startupbotInboxRoom"] != nil || (content.categoryIdentifier == "STARTUPBOT_UPDATE" && !routine)
+        var options: UNNotificationPresentationOptions = [.banner, .list, .badge]
+        if content.sound != nil && (!chat || messageSound) { options.insert(.sound) }
+        return options
     }
 
     func userNotificationCenter(

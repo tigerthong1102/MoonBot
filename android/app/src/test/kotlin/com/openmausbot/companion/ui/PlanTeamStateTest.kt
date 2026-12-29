@@ -139,6 +139,15 @@ class PlanTeamStateTest {
 
     private val plan = CompanionClient.PlanUsage("p", "Plus", 10, 100, 0, 0, 100, true, listOf("m"))
     private val initial = PlanTeamState("task", "account", "p", 0, "brief", "m")
+
+    @Test
+    fun closingTheSheetKeepsUnfinishedAndUnsettledJobs() {
+        assertTrue(initial.copy(steps = 1, continuation = "more").needsResume)
+        assertTrue(initial.copy(done = true, uncertain = true).needsResume)
+        assertTrue(initial.copy(done = true, pending = 1).needsResume)
+        assertFalse(initial.copy(done = true).needsResume)
+    }
+
     private val first = PlanTeamReceipt("account", "task", 1, 100, 0, plan,
         "reply", "chief", "sealed", false)
 

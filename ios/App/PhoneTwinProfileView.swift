@@ -2,7 +2,7 @@ import CompanionCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct PhoneTwinExportDocument: FileDocument {
+struct PhoneTwinExportDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.json]
     let data: Data
     init(data: Data) { self.data = data }
@@ -12,6 +12,7 @@ private struct PhoneTwinExportDocument: FileDocument {
 
 struct PhoneTwinProfileView: View {
     let store: PhoneTwinChat
+    let canAccess: () -> Bool
     let changed: () -> Void
     let deleted: () -> Void
     @State private var name = ""
@@ -33,6 +34,7 @@ struct PhoneTwinProfileView: View {
             }
             Text("Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.", tableName: "PhoneTwin")
             Button {
+                guard canAccess() else { return }
                 do { export = try PhoneTwinExportDocument(data: store.exportLessons()); showExport = true } catch { failed = true }
             } label: { Text("Export approved lessons", tableName: "PhoneTwin") }
                 .disabled(paused)
@@ -44,19 +46,25 @@ struct PhoneTwinProfileView: View {
                 .alert(Text("Delete the Twin, all messages, drafts and imported lessons from this phone?", tableName: "PhoneTwin"), isPresented: $showDelete) {
                     Button(role: .cancel) { } label: { Text("Cancel", tableName: "PhoneTwin") }
                     Button(role: .destructive) {
+                        guard canAccess() else { return }
                         do { try store.deleteTwin(); deleted() } catch { failed = true }
                     } label: { Text("Delete local Twin", tableName: "PhoneTwin") }
-                }
+                } message: { Text("Delete sources",tableName:"DeviceMemory") }
             if failed { Text("Could not read or save this chat.", tableName: "PhoneTwin") }
         } label: {
             VStack(alignment: .leading) { Text("Twin profile and permissions", tableName: "PhoneTwin"); if !savedName.isEmpty { Text(verbatim: savedName) } }
         }
         .onAppear { reload() }
+        .onChange(of: canAccess()) { _, valid in
+            if !valid { export = nil; showExport = false; showDelete = false }
+        }
     }
     private func reload() {
+        guard canAccess() else { return }
         do { let profile = try store.profile(); name = profile.name; savedName = name; paused = profile.paused } catch { failed = true }
     }
     private func perform(_ operation: () throws -> Void) {
+        guard canAccess() else { return }
         do { try operation(); failed = false; reload(); changed() } catch { failed = true }
     }
 }

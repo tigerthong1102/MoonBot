@@ -1,5 +1,13 @@
 # Nghiệm thu tích hợp Zalo trong StartupBot
 
+## Đánh giá bản thử ngày 26/12/2026
+
+Có thể [mở quầy 100 đơn và thử chat tài khoản](zalo-work-trial.md) mà không có OA. Phần quầy dùng dữ liệu giả lập, tính bằng quy tắc tiếng Việt và không gọi dịch vụ AI. Trong ca mẫu, 90 đơn hoàn tất với 7.875.000 đồng tiền hàng và 1.350.000 đồng phí giao, 10 đơn cần duyệt. Chưa ghi nhận tiền về tự động. Kiểm thử API ở ba phiên cùng tài khoản thấy cùng tin nhắn mẫu và không có yêu cầu tạo phản hồi từ mô hình. Không đưa tin Zalo thật lên chat tài khoản.
+
+Bản thử macOS bổ sung [ghép bằng token và trả lời có duyệt](zalo-owner-discovery.md) cho một chat riêng của Zalo Bot. Người dùng không cần OA hay tự dựng HTTPS để thử trên máy. Luồng này sử dụng polling theo yêu cầu. Trạng thái webhook chưa rõ hoặc đang có dịch vụ khác sẽ chặn kết nối. Nhận một tin và cho phép AI tự trả lời là hai quyền riêng.
+
+Bằng chứng mới dùng tài khoản, khóa và biên nhận giả lập. Với OA, kiểm tra riêng việc không hiện lại tin và ô trả lời sau khi danh sách quyền không còn hội thoại đã chọn. Chưa cấp quyền OA thật, gửi tin ra ngoài, đối soát phí hay phát hành gói. Giữ quyết định chưa mở bán cho cả bốn đường kết nối. Các kết quả iPhone ở mục dưới thuộc các bản cũ.
+
 ## Quyết định phát hành ngày 10/12/2026
 
 **Cả bốn kênh đều NO-GO cho phát hành thương mại.** Các mục lịch sử bên dưới ghi nhận kết quả ở thời điểm tương ứng. Quyết định này áp dụng độc lập cho từng kênh.

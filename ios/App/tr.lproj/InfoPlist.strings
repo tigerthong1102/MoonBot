@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot, kamerayı yalnızca aygıt eşleştirmek veya bir botla iletişime geçmek için bilgisayarınızda gösterilen QR kodlarını taramak üzere kullanır.";
 "NSMicrophoneUsageDescription" = "StartupBot, sesle mesaj yazarken veya sesli mesaj kaydederken mikrofonu kullanır.";
 "NSSpeechRecognitionUsageDescription" = "StartupBot, mesajları sesle yazmanızı sağlar. Destekleniyorsa konuşma bu cihazda tanınır. Aksi takdirde sesiniz konuşma tanıma amacıyla Apple’a gönderilebilir.";
-"NSFaceIDUsageDescription" = "Bu telefondaki özel AI Twin sohbetinin kilidini açın.";

@@ -3,11 +3,84 @@ package com.openmausbot.companion.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
 class QueuedSendTest {
+    @Test
+    fun ambiguousRetriesRequireTheOriginalSelectionIncludingAnImplicitModel() {
+        val later = ModelSelection("startupbot-text", "second")
+        val explicit = ModelSelection("startupbot-text", "first")
+        for ((model, changed) in listOf(null to later, explicit to later, explicit to null)) {
+            val sends = PendingChatSends<String> { "fixture" }
+            val first = assertIs<PendingChatSends.Send>(sends.reserve("draft", model))
+            sends.finish("draft", first, dispatched = true)
+            assertEquals(PendingChatSends.ModelChanged, sends.reserve("draft", changed))
+            assertEquals(first, sends.reserve("draft", model))
+            sends.acknowledge("draft", first)
+            val next = assertIs<PendingChatSends.Send>(sends.reserve("draft", changed))
+            assertTrue(first.id != next.id)
+            assertEquals(changed, next.model)
+            sends.acknowledge("draft", first)
+            sends.finish("draft", first, dispatched = false)
+            assertEquals(next, sends.reserve("draft", changed))
+        }
+    }
+
+    @Test
+    fun cancelledPreparationReleasesOnlyACompletelyUndispatchedDraft() {
+        val sends = PendingChatSends<String> { "fixture" }
+        val first = assertIs<PendingChatSends.Send>(sends.reserve("draft", null))
+        val second = assertIs<PendingChatSends.Send>(sends.reserve("draft", null))
+        assertEquals(first.id, second.id)
+        sends.finish("draft", first, dispatched = false)
+        val model = ModelSelection("startupbot-text", "new")
+        assertEquals(PendingChatSends.ModelChanged, sends.reserve("draft", model))
+        sends.finish("draft", second, dispatched = false)
+        val fresh = assertIs<PendingChatSends.Send>(sends.reserve("draft", model))
+        assertTrue(first.id != fresh.id)
+        sends.finish("draft", fresh, dispatched = true)
+        val retry = assertIs<PendingChatSends.Send>(sends.reserve("draft", model))
+        sends.finish("draft", retry, dispatched = false)
+        assertEquals(fresh, sends.reserve("draft", model))
+    }
+
+    @Test
+    fun capacityDoesNotDiscardAnUnconfirmedSendOrItsOriginalModel() {
+        val sends = PendingChatSends<Int> { "fixture" }
+        val model = ModelSelection("startupbot-text", "first")
+        val oldest = assertIs<PendingChatSends.Send>(sends.reserve(0, model))
+        for (i in 1..19) assertIs<PendingChatSends.Send>(sends.reserve(i, null))
+        assertEquals(PendingChatSends.Full, sends.reserve(20, null))
+        assertEquals(PendingChatSends.ModelChanged, sends.reserve(0, null))
+        assertEquals(oldest, sends.reserve(0, model))
+        sends.acknowledge(0, oldest)
+        assertIs<PendingChatSends.Send>(sends.reserve(20, null))
+    }
+
+    @Test
+    fun forgettingOneComputerIgnoresLateCompletionsAndKeepsTheOtherComputerPending() {
+        data class Draft(val connectionId: String, val index: Int)
+        val sends = PendingChatSends(Draft::connectionId)
+        val a = Draft("first", 0)
+        val b = Draft("second", 0)
+        val old = assertIs<PendingChatSends.Send>(sends.reserve(a, null))
+        for (index in 1..19) assertIs<PendingChatSends.Send>(sends.reserve(a.copy(index = index), null))
+        assertEquals(PendingChatSends.Full, sends.reserve(a.copy(index = 20), null))
+        val other = assertIs<PendingChatSends.Send>(sends.reserve(b, null))
+        sends.finish(b, other, dispatched = true)
+        sends.forget(a.connectionId)
+        assertIs<PendingChatSends.Send>(sends.reserve(a.copy(index = 20), null))
+        val replacement = assertIs<PendingChatSends.Send>(sends.reserve(a, null))
+        assertTrue(old.id != replacement.id)
+        sends.finish(a, old, dispatched = false)
+        sends.acknowledge(a, old)
+        assertEquals(replacement, sends.reserve(a, null))
+        assertEquals(other, sends.reserve(b, null))
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun drained(id: String, queueId: String, text: String = "and add tests") = Message(

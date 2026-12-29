@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_receipt_cancel">Ausführung abbrechen</string>
+    <string name="routine_receipt_seen">Als gesehen markieren</string>
+    <string name="routine_receipt_cancel_title">Diese Ausführung abbrechen?</string>
+    <string name="routine_receipt_cancel_message">Fordert nur den Abbruch der ausgewählten Ausführung an. Zukünftige geplante Ausführungen bleiben unverändert; bereits erledigte Arbeit wird nicht rückgängig gemacht.</string>
+    <string name="routine_receipt_uncertain">Die Aktion konnte nicht bestätigt werden. Aktualisiere die Ansicht und prüfe die Quelle, bevor du es erneut versuchst.</string>
+</resources>

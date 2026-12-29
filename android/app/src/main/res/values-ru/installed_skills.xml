@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Установленные навыки</string>
+    <string name="installed_skills_scope">Управляемые навыки, установленные для этого бота. Навыки движка, проекта и связанных папок не включены.</string>
+    <string name="installed_skills_changed">Подключение изменилось. Откройте список заново.</string>
+    <string name="installed_skills_empty">Нет установленных навыков.</string>
+    <string name="installed_skills_enabled">Включён</string>
+    <string name="installed_skills_disabled">Отключён</string>
+    <string name="installed_skills_truncated">Показаны первые 500 установленных навыков.</string>
+    <string name="installed_skills_unavailable">Установленные навыки недоступны. Обновите компьютер или подключитесь заново.</string>
+    <string name="installed_skills_retry">Повторить</string>
+    <string name="installed_skills_refresh">Обновить</string>
+</resources>

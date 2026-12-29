@@ -27,6 +27,7 @@ struct AgentProfileView: View {
     @State private var selectedEffort: String?
     @State private var savedModel: ModelSelection
     @State private var busy = false
+    @State private var savingPortrait = false
     @StateObject private var voicePreview = VoicePreviewPlayer()
     @State private var baseline: ProfileFormSnapshot
 
@@ -84,13 +85,7 @@ struct AgentProfileView: View {
         }
         return choices
     }
-    private var effortLevels: [String] {
-        guard let instance = selectedInstance, instance.hasConfirmedModelCatalog else { return [] }
-        var seen = Set<String>()
-        return (instance.capabilities?.effortLevels ?? []).filter {
-            !$0.isEmpty && seen.insert($0).inserted
-        }
-    }
+    private var effortLevels: [String] { selectedInstance?.offeredEfforts(for: selectedModelID) ?? [] }
     private var modelDraft: ModelSelection {
         ModelSelection(instanceId: selectedInstanceID, model: selectedModelID, effort: selectedEffort)
     }
@@ -152,6 +147,10 @@ struct AgentProfileView: View {
                             }
                             .disabled(selectedInstance?.hasConfirmedModelCatalog != true)
 
+                            .onChange(of: selectedModelID) { _, _ in
+                                if let selectedEffort, !effortLevels.contains(selectedEffort) { self.selectedEffort = nil }
+                            }
+
                             if !effortLevels.isEmpty {
                                 Picker("Reasoning effort", selection: $selectedEffort) {
                                     Text("Default").tag(String?.none)
@@ -180,6 +179,14 @@ struct AgentProfileView: View {
                         Text("Model")
                     } footer: {
                         if !session.isMobileAccount { Text("Provider accounts and API keys stay on your computer. Default sends no reasoning level and lets the provider decide.") }
+                    }
+                }
+
+                if session.isMobileAccount {
+                    if let file = session.botLookFile(current) {
+                        PhoneBotLookEditor(bot: current, file: file, saving: $savingPortrait).id(file)
+                    } else {
+                        MobileChiefAvatarSection(bot: current)
                     }
                 }
 
@@ -328,12 +335,13 @@ struct AgentProfileView: View {
                 }
             }
             .onAppear { ProductAnalytics.log(.agent) }
-            .navigationTitle(session.isMobileAccount ? Text("Model") : Text("Bot settings"))
+            .navigationTitle(session.isMobileAccount && session.botLookFile(current) == nil ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(savingPortrait) }
             }
-            .overlay { if busy { ProgressView().controlSize(.large) } }
+            .interactiveDismissDisabled(savingPortrait)
+            .overlay { if busy || savingPortrait { ProgressView().controlSize(.large) } }
             .onDisappear { voicePreview.stop() }
             .task {
                 if session.isMobileAccount {
@@ -416,7 +424,7 @@ struct AgentProfileView: View {
         guard let instance = instances.first(where: { $0.instanceId == instanceID }) else { return }
         if instanceID == savedModel.instanceId {
             selectedModelID = savedModel.model
-            let supported = instance.capabilities?.effortLevels ?? []
+            let supported = instance.offeredEfforts(for: savedModel.model)
             selectedEffort = savedModel.effort.flatMap { supported.contains($0) ? $0 : nil }
         } else {
             selectedModelID = instance.models.default
@@ -564,10 +572,11 @@ struct ModelChoice: Identifiable {
     }
 }
 
-private struct ModelSearchList: View {
+struct ModelSearchList: View {
     let choices: [ModelChoice]
     let offered: Set<String>
     @Binding var selected: String
+    var showRates = true
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
@@ -582,7 +591,7 @@ private struct ModelSearchList: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(verbatim: option.label)
-                            if option.id != option.label {
+                            if !option.id.isEmpty && option.id != option.label {
                                 Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -591,7 +600,7 @@ private struct ModelSearchList: View {
                             .opacity(selected == option.id ? 1 : 0)
                             .accessibilityHidden(true)
                     }
-                    ModelPriceRows(rates: offered.contains(option.id) ? option.tokenRates : nil)
+                    if showRates { ModelPriceRows(rates: offered.contains(option.id) ? option.tokenRates : nil) }
                 }
                 .contentShape(Rectangle())
             }

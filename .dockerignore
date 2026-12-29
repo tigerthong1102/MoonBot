@@ -38,9 +38,12 @@ apps/docs/**
 !apps/docs/package.json
 cloudflare/**
 !cloudflare/control-plane/package.json
+# Renderer catalog imported by src/lib/business-link.ts
+!cloudflare/browser-app/featured-apps.json
 # electron/ and companion/ stay: the server and the web app import many of their modules.
 electron/resources/cloudflared*
-ios
+ios/**
+!ios/App/RegionalHomeCatalog.json
 android
 relay
 docs

@@ -90,19 +90,25 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.equal((await run("/api/web/start","",{email},"","https://example.org")).status,403);
   const start=await run("/api/web/start","",{email});
   const challenge=start.headers.get("set-cookie").split(";")[0];
-  assert.deepEqual(await start.json(),{code:"ABCDE00000"});
+  const grant = await start.json();
+  assert.match(grant.sessionId, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(grant,{code:"ABCDE00000",sessionId:grant.sessionId});
+  const nextGrant = await (await run("/api/web/start","",{email})).json();
+  assert.notEqual(grant.sessionId, nextGrant.sessionId);
   const poll=()=>run("/api/web/poll",challenge,{code:"ABCDE00000"});
   assert.equal((await poll()).status,401);
   verified=true;email="someone@example.test";assert.equal((await poll()).status,401);
   email="person@example.test";
   const response=await poll();
   assert.equal(response.status,200);
-  assert.equal((await response.text()).includes("fixture-credential"),false);
+  const approval = await response.json();
   const header=response.headers.getSetCookie().find(c=>c.startsWith("__Host-sb-web="));
   assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
   assert.equal(header.includes("fixture-credential"),false);
   const cookie=header.split(";")[0];
   const {id,webConnected}=await (await run("/api/auth/session",cookie)).json();
+  assert.deepEqual(approval,{ok:true,sessionId:id});
+  assert.equal(id, grant.sessionId);
   assert.equal(webConnected,false);
   const invite={sender:email,email:"friend@example.test",lang:"en"};
   assert.equal((await run("/api/web/friend-invites",cookie,invite,"old")).status,401);
@@ -211,4 +217,21 @@ test("the public web invite only redirects to signup on the canonical issuer", (
   assert.equal(compact.headers.get("cache-control"), "private, no-store");
   for (const path of ["/K7N3Q8TX52/vi","/k7n3q8tx52","/K7N3Q8TX5","/K7N3Q8TX52&code=x","/invite//other", "/invite/" + code + "/vi/extra", "/invite/" + code + "/vi%26code=1"])
     assert.equal(invitationRedirect(path).status, 404);
+});
+
+test("new agents reserve the signed-in user's displayed mascot without changing the stored chief",async t=>{
+  const db=sqlite();
+  t.after(()=>db.close());
+  const workspace=db.start("studio");
+  const agents=async ()=>(await (await workspace.handle(url("/api/bots"),"GET",{})).json()).bots;
+  const chief=(await agents())[0];
+  const generated=[];
+  for (let i=0;i<12;i++) {
+    const response=await workspace.handle(url("/api/bots"),"POST",{name:"Studio "+i,reservedMascot:"animal-dog-2"});
+    assert.equal(response.status,200);
+    generated.push((await response.json()).bot.mascotBody.replace(/-[23]$/,""));
+  }
+  assert.equal(new Set(generated).size,12);
+  assert.ok(!generated.includes("animal-dog"));
+  assert.equal((await agents()).find(a=>a.id===chief.id).mascotBody,chief.mascotBody);
 });

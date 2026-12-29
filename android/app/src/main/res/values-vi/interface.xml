@@ -61,8 +61,8 @@
     <string name="ui_connect_a_computer">Kết nối máy tính</string>
     <string name="ui_connect_another_computer">Kết nối máy tính khác</string>
     <string name="ui_connected">Đã kết nối</string>
-    <string name="ui_connected_apps">Ứng dụng đã kết nối</string>
-    <string name="ui_connected_apps_need_setup">Các ứng dụng đã kết nối cần thiết lập</string>
+    <string name="ui_connected_apps">Kết nối ứng dụng</string>
+    <string name="ui_connected_apps_need_setup">Chưa thiết lập kết nối ứng dụng</string>
     <string name="ui_connecting">Đang kết nối…</string>
     <string name="ui_connection">Kết nối</string>
     <string name="ui_connection_unknown">Chưa xác định được trạng thái kết nối</string>
@@ -267,6 +267,12 @@
     <string name="ui_snooze">Tạm ẩn %1$s</string>
     <string name="ui_something_went_wrong">Có gì đó không ổn</string>
     <string name="ui_speak_replies">Đọc to câu trả lời</string>
+    <string name="ui_voice_mic_access">Để nhập bằng giọng nói, hãy cấp quyền dùng micrô trong Cài đặt → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">Ngôn ngữ này chưa hỗ trợ nhập bằng giọng nói.</string>
+    <string name="ui_voice_start_failed">Không thể bật micrô.</string>
+    <string name="ui_voice_transcribe_failed">Không thể chuyển lời nói thành văn bản.</string>
+    <string name="ui_retry_original_model">Tin trước chưa được xác nhận. Hãy kiểm tra lịch sử trò chuyện và chọn lại mô hình ban đầu để thử lại.</string>
+    <string name="ui_send_unconfirmed_limit">Đã tạm dừng gửi tin nhắn mới vì máy chủ chưa xác nhận 20 lượt gửi. Hãy kiểm tra lịch sử trò chuyện và mức sử dụng. Nếu bạn khởi động lại ứng dụng, các mã nhận diện lượt gửi lại sẽ bị mất và bạn có thể bị tính phí hai lần. Để thử lại, hãy gửi nguyên tin nhắn trong cùng cuộc trò chuyện và giữ nguyên chế độ lưu bản nháp trên thiết bị. Mỗi khi máy chủ xác nhận một lượt gửi, bạn có thể gửi thêm một tin nhắn. Nếu chưa chắc chắn, hãy liên hệ bộ phận hỗ trợ trước khi gửi lại.</string>
     <string name="ui_start_dictation">Bắt đầu nhập bằng giọng nói</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Trạng thái</string>

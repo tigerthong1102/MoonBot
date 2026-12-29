@@ -62,6 +62,14 @@ export function inAppSignIn({http, check, signal, language}) {
     return {step:method,uncertain};
   }
 
+  async function resend() {
+    const grant = pending;
+    if (!grant || grant.method !== "email" || grant.poll || grant.factor) throw Error("deviceExpired");
+    const reply = await post("send-code", grant, {}, true);
+    if (reply !== null && reply?.success !== true) throw Error("verification");
+    return reply ? "email" : "uncertain";
+  }
+
   async function confirm(input) {
     const grant = pending;
     if (!grant) throw Error("deviceExpired");
@@ -81,8 +89,9 @@ export function inAppSignIn({http, check, signal, language}) {
       return null;
     }
     if (reply !== null && (reply?.ok !== true || reply.challenge !== undefined)) throw Error("verification");
+    grant.approved = reply?.ok === true;
     grant.poll = true;
     return grant;
   }
-  return {start,confirm,clear};
+  return {start,confirm,resend,clear};
 }

@@ -34,15 +34,21 @@ struct AccountHumanCheck: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             monitor?.cancel()
             monitor = Task { @MainActor [weak self, weak webView] in
-                for _ in 0..<180 {
-                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                for _ in 0..<50 {
+                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
                     guard let self, let webView, webView.url == NativeAccountLogin.checkURL else { return }
-                    let value = try? await webView.evaluateJavaScript("window.accountCheck || ''")
-                    guard !Task.isCancelled else { return }
-                    if let answer = value as? String, !answer.isEmpty && answer.utf8.count <= 2048 {
-                        self.view.answer = answer
+                    let value = try? await webView.evaluateJavaScript(
+                        "window.accountCheckFailed ? false : (window.accountCheck || '')"
+                    )
+                    guard !Task.isCancelled, webView.url == NativeAccountLogin.checkURL else { return }
+                    guard let answer = value as? String, answer.utf8.count <= 2048,
+                          answer.utf8.allSatisfy({ (33...126).contains($0) }) else {
+                        self.view.failed = true
                         return
                     }
+                    if answer.isEmpty { continue }
+                    self.view.answer = answer
+                    return
                 }
                 self?.view.failed = true
             }

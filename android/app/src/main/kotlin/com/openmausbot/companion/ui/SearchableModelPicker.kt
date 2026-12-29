@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +51,7 @@ internal fun SearchableModelPicker(
     val matches = ModelRules.filterModels(choices, query)
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text(label) },
+        title = { DismissibleSheetTitle(label, { open = false }) },
         text = {
             Column {
                 OutlinedTextField(
@@ -95,8 +94,6 @@ internal fun SearchableModelPicker(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = { open = false }) { Text(stringResource(R.string.ui_close)) }
-        },
+        confirmButton = {},
     )
 }

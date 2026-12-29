@@ -1,0 +1,12 @@
+<resources>
+    <string name="hub_home_icon">Значок главной</string>
+    <string name="hub_home_neutral">Нейтральный</string>
+    <string name="hub_home_region">Выберите регион</string>
+    <string name="hub_home_local">Внешний вид значка главной сохраняется на этом устройстве.</string>
+    <string name="hub_home_style">Архитектурный стиль</string>
+    <string name="hub_home_auto_style">Автоматический стиль</string>
+    <string name="hub_home_title">Главная</string>
+    <string name="hub_home_slogan">Создайте свою команду AI Agents</string>
+    <string name="hub_home_ask">Спросить Ken</string>
+    <string name="hub_home_connect">Подключить</string>
+</resources>

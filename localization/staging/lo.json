@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "ທ່ານເລືອກເອງວ່າ ຈະເຊື່ອມຕໍ່ອຸປະກອນນີ້ກັບຄອມພິວເຕີທີ່ທ່ານໄວ້ໃຈເຄື່ອງໃດ.",
     "ios_account_intro": "ເຂົ້າສູ່ລະບົບດ້ວຍອີເມວຂອງທ່ານ ເພື່ອສົນທະນາຢູ່ນີ້. ທ່ານເຊື່ອມຕໍ່ກັບຄອມພິວເຕີໄດ້ໃນພາຍຫຼັງ.",
     "ios_account_other": "ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີອື່ນ",
-    "ios_account_sign_in": "ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີຂອງທ່ານ"
+    "ios_account_sign_in": "ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີຂອງທ່ານ",
+    "mobile_connect_title": "ເຊື່ອມຕໍ່ແອັບ ຫຼື ປລັກອິນ",
+    "mobile_connect_app_id": "ລະຫັດປະຈຳແອັບ",
+    "mobile_connect_company_code": "ລະຫັດບໍລິສັດ",
+    "mobile_connect_access_code": "ລະຫັດເຊື່ອມຕໍ່",
+    "mobile_connect_test": "ທົດສອບການເຊື່ອມຕໍ່",
+    "mobile_connect_disclosure": "ລະບົບຈະສົ່ງລະຫັດເຫຼົ່ານີ້ໄປຫາ MISA ພຽງຄັ້ງດຽວ ເພື່ອກວດສອບສິດເຂົ້າເຖິງເທົ່ານັ້ນ. ຈະບໍ່ບັນທຶກລະຫັດ ຫຼື ໂທເຄັນໃດໆໄວ້.",
+    "mobile_connect_verified": "ຢືນຢັນສິດເຂົ້າເຖິງແລ້ວ. ບໍ່ໄດ້ບັນທຶກຫຍັງໄວ້.",
+    "mobile_connect_failed": "ຢືນຢັນສິດເຂົ້າເຖິງບໍ່ໄດ້. ກວດເບິ່ງລະຫັດແລ້ວລອງອີກຄັ້ງ.",
+    "mobile_connect_productivity": "ປະສິດທິພາບການເຮັດວຽກ",
+    "mobile_connect_developer_tools": "ເຄື່ອງມືສຳລັບນັກພັດທະນາ",
+    "mobile_connect_communication": "ການສື່ສານ",
+    "mobile_connect_files": "ໄຟລ໌",
+    "mobile_connect_sales_and_crm": "ການຂາຍ ແລະ CRM",
+    "mobile_connect_design": "ການອອກແບບ",
+    "mobile_connect_social": "ສື່ສັງຄົມ",
+    "mobile_connect_marketing": "ການຕະຫຼາດ",
+    "mobile_connect_analytics": "ການວິເຄາະຂໍ້ມູນ",
+    "mobile_connect_automation": "ການເຮັດວຽກອັດຕະໂນມັດ",
+    "mobile_connect_other_apps": "ແອັບອື່ນໆ",
+    "mobile_connect_finance": "ການເງິນ",
+    "mobile_connect_computer_only": "ໃຊ້ໄດ້ສະເພາະໃນຄອມພິວເຕີ",
+    "mobile_connect_needs_pairing": "ຕ້ອງຈັບຄູ່ອຸປະກອນ",
+    "mobile_connect_not_connected": "ຍັງບໍ່ໄດ້ເຊື່ອມຕໍ່",
+    "mobile_connect_connect_to_your_computer": "ເຊື່ອມຕໍ່ກັບຄອມພິວເຕີຂອງທ່ານ",
+    "mobile_connect_paste_hint": "ວາງລະຫັດທັງສາມພ້ອມກັນຕາມລຳດັບທີ່ສະແດງ ໂດຍໃຫ້ມີໜຶ່ງລະຫັດຕໍ່ແຖວ.",
+    "mobile_connect_paste_error": "ກວດເບິ່ງວ່າທ່ານໄດ້ຄັດລອກລະຫັດຄົບທັງສາມ ແລະ ແຕ່ລະແຖວມີໜຶ່ງລະຫັດ.",
+    "mobile_connect_help": "ຂ້ອຍຈະຊອກຫາລະຫັດໄດ້ຢູ່ໃສ?"
   }
 }

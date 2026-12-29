@@ -2,6 +2,7 @@
 // src/main/codex/history/rollouts/codex-rollout-session-meta.ts. See public/licenses/orca.txt.
 import { constants, closeSync, fstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { isBackgroundSession, sessionBranch } from "./codex-session-origin.ts";
 
 const ROLLOUT_READ_LIMIT = 64 * 1024;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -18,12 +19,12 @@ export function readRollout(file: string): Rollout | null {
     const firstLine = head.subarray(0, n).toString("utf8").split(/\r?\n/, 1)[0]?.trim();
     if (!firstLine) return null;
     const record = JSON.parse(firstLine);
-    if (record?.type !== "session_meta") return null;
+    if (record?.type !== "session_meta" || isBackgroundSession(record.payload ?? {})) return null;
     const id = record.payload?.id ?? record.payload?.session_id ?? record.payload?.thread_id ??
       record.id ?? record.session_id ?? record.thread_id;
     if (typeof id !== "string" || !uuid.test(id)) return null;
     return { id, cwd: typeof record.payload?.cwd === "string" ? record.payload.cwd : "",
-      branch: typeof record.payload?.git?.branch === "string" ? record.payload.git.branch : "", file };
+      branch: sessionBranch(record.payload?.git), file };
   } catch { return null; }
   finally { if (fd !== undefined) closeSync(fd); }
 }

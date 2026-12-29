@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { useZaloConnect } from "./use-zalo-connect";
 import { whenQuestionAccepted } from "@/lib/update-events";
 import { captureWebFrame } from "@/lib/browser-picture";
 import type { VoiceMode } from "@/lib/browser-voice";
@@ -9,6 +10,7 @@ import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { api as browserApi } from "@/state/api";
 import { stopBrowserTurn, useWebFollowUp, inProgress, nextOnReply } from "@/lib/browser-turns";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
+import { voiceMessageFormat } from "./VoiceMessageMic";
 import { useComposerLayout } from "@/lib/composer-layout";
 import { isPlaceId, placedWords } from "@/lib/place-chat";
 import { useComposerFork } from "./ComposerFork";
@@ -40,7 +42,8 @@ import { useMayAct } from "./SharedQueueLine";
 import { useSuggestedReply } from "./use-suggested-reply";
 import { localPathForFile, pathForFile } from "./ComposerAttachments";
 import { takePointedChips, useFileComments } from "@/lib/pointed-chips";
-import { picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
+import { useBrowserBatchSend } from "@/lib/browser-batch-send";
+import { acceptBrowserPicks, picturesForSend, takeAllPointed, usePickPictureIntake } from "@/lib/browser-picks";
 import { openPageFor } from "@/lib/open-page";
 import { splitTranscriptCitations } from "@/lib/citations";
 import { useOnCall } from "@/lib/call";
@@ -139,6 +142,8 @@ export function useComposerController({
   }, [guest, group, bot, draftText, setText]);
   const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const web = import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1";
+  const zalo = useZaloConnect(draftId, !!bot && !locked && !guest && !group && !remoteClient && !state.config?.team && !isPlaceId(bot.id),
+    state.config?.cloudHome === true, web);
   const [picture,showPicture]=useState<{draft:string;images:string[];sizes:number[];owners:string[]}>();
   const current=web && picture?.draft===draftId?picture:undefined;
   const keepPhoto=(_:unknown,i:number)=>!current?.owners[i] || attachments.some(a=>a.id===current.owners[i]);
@@ -210,11 +215,10 @@ export function useComposerController({
     },
     [text, editText, editAttachments],
   );
-  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation } = useComposerDictation({ draftId, text, onText: editText });
+  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation, startBrowser } = useComposerDictation({ draftId, text, onText: editText });
   const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
     branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
   const side = useComposerSideQuestion({ target: !group && bot && forkOwnerId && threadId ? { botId: bot.id, threadId } : undefined, text, editText, stopDictation, focusComposer: () => inputRef.current?.focus() });
-  const micShown = !locked && !busy && (micReady || (web && !guest));
   const [voice,setVoice] = useState<{id:string;mode:VoiceMode;base:string}>();
   const browserSendId = useRef<string | undefined>(undefined);
   const [readTurn,armTurn] = useState<{id:string;sendId?:string}>();
@@ -222,7 +226,20 @@ export function useComposerController({
     if (guest) return guest.requireAccount();
     if (!locked && !busy) setVoice({id:draftId,mode,base:text});
   } : undefined;
-  const micClick = openWebVoice ? () => openWebVoice("dictation") : toggleMic;
+  const browserConsent = useRef<string | null>(null);
+  const startInline = () => {
+    browserConsent.current = draftId;
+    webSpeaker.stop();
+    startBrowser();
+  };
+  const micClick = openWebVoice && !recording ? () => {
+    if (!guest && !locked && !busy && browserConsent.current === draftId) startInline();
+    else openWebVoice("dictation");
+  } : recording || micReady ? toggleMic : undefined;
+  useEffect(() => {
+    if (locked || busy || guest || voice) stopDictation();
+    if (guest || locked || browserConsent.current !== draftId) browserConsent.current = null;
+  }, [guest, locked, busy, voice, draftId, stopDictation]);
   useEffect(()=>{
     if (voice && (locked || busy || voice.id!==draftId || voice.base!==text)) setVoice(undefined);
     if (readTurn && (readTurn.id!==draftId || locked || guest || document.hidden)) armTurn(undefined);
@@ -582,6 +599,9 @@ export function useComposerController({
   const suggestion = useSuggestedReply({ historyAtEnd, localSendId:web ? browserSendId.current : undefined, botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
   const onCall = useOnCall();
   const media = useLiveMedia();
+  const allowVoiceMessage = !web && !guest && !placed && !remoteClient && !attachmentPending &&
+    onCall === null && !isLiveCallRunning(media.phase) && Boolean(voiceMessageFormat());
+  const micShown = !locked && !busy && (micReady || allowVoiceMessage || (web && !guest));
   const callTarget = group?.id ?? bot?.id;
   const calling = callTarget !== undefined && (onCall === callTarget || (isLiveCallRunning(media.phase) && media.botId === callTarget));
   const mayAct = useMayAct(), mayStop = !sharedChat || mayAct(profile?.tasks?.find((task) => task.threadId === threadId)?.askedBy);
@@ -622,7 +642,7 @@ export function useComposerController({
     if (group) {
       (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
     } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => recordSlashSkillUse(failed.text, failed.sendId) });
+      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(failed.pointed ? { pointed: failed.pointed } : {}), ...(failed.webAppRoute ?? appsField(failed.requestText, appChoices, bots)), ...retry, onAccepted: () => { acceptBrowserPicks(failed.pointed); recordSlashSkillUse(failed.text, failed.sendId); } });
     }
   };
   const canWait = web && !!threadId && !locked && !guest && !recording && !pendingImage && !attachments.length &&
@@ -641,6 +661,11 @@ export function useComposerController({
   const send = async (followUp: FollowUp | undefined = followUpFor(false), fromCiteCard = false) => {
     if (guest) { guest.requireAccount(); return; }
     if (locked || isDraftAttachmentPending(draftId) || activation.pending || sources.busy.current) return;
+    if (zalo.open && !fromCiteCard && !attachments.length && !commentsQueued && !replyTo && !placed &&
+        channelMode === "chat" && zalo.command(text)) {
+      stopDictation(); editText(""); picks.clear(); setCaret(0);
+      return;
+    }
     if(web && searchCommand && (!canSearch || !text.trimStart().slice(7).trim())){
       setAttachmentNotice(!canSearch ? (viFollow?"Hãy chọn OpenAI và gửi tin nhắn văn bản.":"Choose OpenAI and send text only.") :
         (viFollow?"Nhập nội dung cần tìm sau /search":"Enter your query after /search"));
@@ -765,7 +790,7 @@ export function useComposerController({
         ...webPhotos, ...webDocuments,
         type: "send", botId: bot.id, text: body, workBotUploadReceipts: sentDraft.workBotUploadReceipts, sendId: sending.sendId, replyToId: sentThread === threadId ? replyTo?.id : undefined, threadId: sentThread, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appRoute,
-        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
+        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => { acceptBrowserPicks(pointed); recordSlashSkillUse(effectiveText, sentDraft.sendId); }),
         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
       });
       directMessageSent(state.instances, bot.modelSelection?.instanceId, busy && followUp !== "steer");
@@ -776,6 +801,10 @@ export function useComposerController({
     setChannelMode("chat");
   };
 
+  useBrowserBatchSend(draftId, threadId, draftText, attachments,
+    !web && !group && !guest && !locked && !attachmentPending && !busy && !calling && !placed &&
+    !recording && !replyTo && !commentsQueued && !freshPrompt && !pendingImage && effectiveChannelMode === "chat",
+    () => void send());
   useSendOnRequest(draftId, () => send(followUpFor(false), true), !locked && !attachmentPending);
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pastedFiles = clipboardFilesToAttach(e.clipboardData); if (placed && (pastedFiles.length || clipboardHasImages(e.clipboardData))) { e.preventDefault(); filesThere(); return; }
@@ -883,7 +912,7 @@ export function useComposerController({
     },
     showLesson, nextText, guest, locked, mediaKind, chooseMedia,
     threadId, state, remoteClient, attachments, busy, blocking,
-    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,
+    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret, startInline,
     armTurn, inputRef, readTurn, pendingImage, removePicture, setAttachmentNotice,
     speechError, dismissSpeechError, side, fork, send, failedSends,
     retryFailedSend, commandListRef, commandMotion, commandCandidates, highlight, pickCommand,
@@ -898,10 +927,10 @@ export function useComposerController({
     profile, composerTask, suggestion, composerFocus, members, bots,
     appChoices, teammates, recording, stopDictation, spaceAfterPick, setDismissedAt,
     setDismissedSlashAt, handlePaste, sendKey, threadCommand, commandPickerOpen, slash,
-    mentionPickerOpen, mention, micShown, micClick, hasContent, onEditLast,
+    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, hasContent, onEditLast,
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
-    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
+    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog, zalo
   };
 }

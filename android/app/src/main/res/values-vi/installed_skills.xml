@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="installed_skills_title">Kỹ năng đã cài</string>
+    <string name="installed_skills_scope">Các kỹ năng do ứng dụng quản lý đã cài cho bot này. Không bao gồm kỹ năng của bộ máy AI, dự án và thư mục liên kết.</string>
+    <string name="installed_skills_changed">Kết nối đã thay đổi. Hãy mở lại danh sách này.</string>
+    <string name="installed_skills_empty">Chưa có kỹ năng được cài.</string>
+    <string name="installed_skills_enabled">Đã bật</string>
+    <string name="installed_skills_disabled">Đã tắt</string>
+    <string name="installed_skills_truncated">Đang hiển thị 500 kỹ năng đã cài đầu tiên.</string>
+    <string name="installed_skills_unavailable">Không thể tải kỹ năng đã cài. Hãy cập nhật hoặc kết nối lại máy tính.</string>
+    <string name="installed_skills_retry">Thử lại</string>
+    <string name="installed_skills_refresh">Làm mới</string>
+</resources>

@@ -203,9 +203,9 @@ describe("New bot", () => {
   });
 
   it.each(["POST", "PATCH"] as const)("a failure (%s) shows one plain error and leaves no bot behind", async (on) => {
-    const { calls, request } = server({}, { on, error: "this workspace is limited to 200 bots" });
+    const { calls, request } = server({}, { on, error: "the department no longer exists" });
     const sent = await newBot(request);
-    expect(sent).toEqual([{ type: "error", message: "Couldn't make a new bot: this workspace is limited to 200 bots" }]);
+    expect(sent).toEqual([{ type: "error", message: "Couldn't make a new bot: the department no longer exists" }]);
     if (on === "PATCH") expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/api/bots/created" });
     expect(fixture.track).not.toHaveBeenCalled();
     const onError = vi.fn();

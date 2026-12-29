@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">Lịch tác vụ</string>
+    <string name="routine_calendar_timezone">Múi giờ thiết bị khi mở lịch</string>
+    <string name="routine_calendar_explanation">Chỉ hiển thị biên nhận lượt chạy thực tế và lần chạy kế tiếp do máy chủ báo cáo. Không dự đoán các lượt chạy lặp lại sau đó.</string>
+    <string name="routine_calendar_refresh">Làm mới lịch</string>
+    <string name="routine_calendar_unavailable">Lịch chưa khả dụng. Hãy kết nối với không gian làm việc đã ghép nối và làm mới.</string>
+    <string name="routine_calendar_snapshot">Thời điểm đọc dữ liệu</string>
+    <string name="routine_calendar_truncated">Một số bản ghi lịch không được hiển thị.</string>
+    <string name="routine_calendar_empty">Chưa có mục nào được báo cáo</string>
+    <string name="routine_calendar_reported_next">Lượt chạy tiếp theo được báo cáo</string>
+    <string name="routine_calendar_manual">Biên nhận lượt chạy thủ công</string>
+    <string name="routine_calendar_receipt">Biên nhận lượt chạy</string>
+    <string name="routine_calendar_view">Chế độ xem lịch trình</string>
+    <string name="routine_calendar_week">Tuần</string>
+    <string name="routine_calendar_day">Ngày</string>
+    <string name="routine_calendar_previous">Các ngày trước</string>
+    <string name="routine_calendar_next">Các ngày sau</string>
+    <string name="routine_calendar_today">Hôm nay</string>
+    <string name="routine_calendar_queued">Đang chờ đến lượt</string>
+    <string name="routine_calendar_unknown">Không rõ</string>
+</resources>

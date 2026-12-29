@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_block_title">Bozza</string>
+    <string name="draft_block_edited">Modificata</string>
+    <string name="draft_block_use">Usa nel messaggio</string>
+    <string name="draft_block_save_failed">Impossibile salvare la bozza.</string>
+</resources>

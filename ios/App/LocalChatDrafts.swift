@@ -3,6 +3,13 @@ import CryptoKit
 import CompanionCore
 
 struct LocalChatDrafts: Hashable {
+    static let maxBytes = 32_768
+
+    static func accepts(_ text: String, limit: Int? = maxBytes) -> Bool {
+        guard let limit else { return true }
+        return text.utf8.count <= limit
+    }
+
     private struct Entry: Codable {
         let scope: CompanionClient.DraftScope
         let text: String
@@ -134,7 +141,7 @@ struct LocalChatDrafts: Hashable {
         guard enabled, let marker = try entry(thread, scope: scope), marker.scope == scope,
               marker.submission == submission, marker.text.isEmpty,
               (0..<86400).contains(now.timeIntervalSince(marker.saved)) else { return }
-        guard !text.isEmpty, text.utf8.count <= 32768 else { return }
+        guard !text.isEmpty, text.utf8.count <= Self.maxBytes else { return }
         let fm = FileManager.default
         let staged = directory.appending(path: Self.recoveryPrefix + UUID().uuidString)
         defer { try? fm.removeItem(at: staged) }
@@ -147,10 +154,7 @@ struct LocalChatDrafts: Hashable {
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {
         guard enabled else { throw CancellationError() }
         guard !text.isEmpty else { return try clear(thread, scope: scope) }
-        guard text.utf8.count <= 32768 else {
-            try clear(thread, scope: scope)
-            throw CocoaError(.fileWriteOutOfSpace)
-        }
+        guard Self.accepts(text) else { throw CocoaError(.fileWriteOutOfSpace) }
         let data = try JSONEncoder().encode(Entry(scope: scope, text: text, saved: now))
         do { try data.write(to: file(thread, scope), options: [.atomic, .completeFileProtection]) }
         catch {
@@ -217,13 +221,30 @@ struct TemporaryChatText {
     }
 
     func canUse(key: Key, verified: CompanionClient.DraftScope?, composer: String) -> Bool {
-        guard let verified, composer.isEmpty else { return false }
-        return entries[key]?.original == verified
+        guard let verified, composer.isEmpty, let entry = entries[key] else { return false }
+        return entry.original == verified && LocalChatDrafts.accepts(entry.text)
     }
 
     mutating func take(key: Key, verified: CompanionClient.DraftScope?, composer: String) -> String? {
         guard canUse(key: key, verified: verified, composer: composer) else { return nil }
         return entries.removeValue(forKey: key)?.text
+    }
+}
+
+struct PairedSendIDs<Message: Hashable> {
+    private let pairing = UUID()
+    private var ledger = MobileSendIDs<Message>()
+
+    mutating func reserve(_ message: Message, attempt: UUID) -> String? {
+        ledger.reserve(message, scope: nil, revision: pairing, attempt: attempt)?.id
+    }
+
+    mutating func confirmUnadmitted(_ message: Message, attempt: UUID) {
+        _ = ledger.confirmUnadmitted(message, scope: nil, revision: pairing, attempt: attempt)
+    }
+
+    mutating func acknowledge(_ id: String, message: Message) {
+        ledger.acknowledge(id, message: message, scope: nil, revision: pairing)
     }
 }
 
@@ -234,8 +255,13 @@ struct MobileSendIDs<Message: Hashable> {
         let message: Message
     }
 
-    private struct Pending {
+    struct Reservation: Equatable {
         let id: String
+        let approvedModel: String?
+    }
+
+    private struct Pending {
+        let reservation: Reservation
         var state: State
         enum State: Equatable {
             case unadmitted
@@ -267,20 +293,31 @@ struct MobileSendIDs<Message: Hashable> {
         return entry.state != .unadmitted
     }
 
+    func permitsModel(_ model: String?, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
+        guard let previous = pending[Key(revision: revision, scope: scope, message: message)],
+              previous.state != .unadmitted else { return true }
+        return previous.reservation.approvedModel == model
+    }
+
     mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
-                          attempt: UUID = UUID()) -> String? {
+                          attempt: UUID = UUID(), approvedModel: String? = nil) -> Reservation? {
         let key = Key(revision: revision, scope: scope, message: message)
         if pending[key] == nil, pending.count >= 20 {
             guard let available = pending.first(where: { $0.value.state == .unadmitted }) else { return nil }
             pending.removeValue(forKey: available.key)
         }
-        var entry = pending[key] ?? Pending(id: UUID().uuidString, state: .unadmitted)
-        entry.state = entry.state == .unadmitted ? .attempting(attempt) : .uncertain
-        pending[key] = entry
-        return entry.id
+        if var existing = pending[key], existing.state != .unadmitted {
+            guard existing.reservation.approvedModel == approvedModel else { return nil }
+            existing.state = .uncertain
+            pending[key] = existing
+            return existing.reservation
+        }
+        let reservation = Reservation(id: pending[key]?.reservation.id ?? UUID().uuidString, approvedModel: approvedModel)
+        pending[key] = Pending(reservation: reservation, state: .attempting(attempt))
+        return reservation
     }
 
-    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID,
+    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
                                     attempt: UUID) -> Bool {
         let key = Key(revision: revision, scope: scope, message: message)
         guard pending[key]?.state == .attempting(attempt) else { return false }
@@ -290,6 +327,6 @@ struct MobileSendIDs<Message: Hashable> {
 
     mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) {
         let key = Key(revision: revision, scope: scope, message: message)
-        if pending[key]?.id == id { pending[key] = nil }
+        if pending[key]?.reservation.id == id { pending[key] = nil }
     }
 }

@@ -1,3 +1,4 @@
+import {reviewTransaction} from "./workspace-review.mjs";
 import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
@@ -26,6 +27,11 @@ const hello = (cursor, resumed) => JSON.stringify({frame:{kind:"hello",cursor,re
 // This RPC is available only through the account gateway's private service binding.
 // No public route accepts a workspace owner from the caller.
 export class BrowserTranscripts extends WorkerEntrypoint {
+  async workspaceReview(account, change) {
+    if (typeof account !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(account)) throw Error("Missing account");
+    const owner = await digest("startupbot-web-v1/" + account);
+    return this.env.WORKSPACES.getByName(owner).workspaceReview(owner, change);
+  }
   async read(account,query) {
     if (typeof account!=="string" || !account) throw Error("Missing account");
     const owner=await digest("startupbot-web-v1/"+account);
@@ -34,6 +40,10 @@ export class BrowserTranscripts extends WorkerEntrypoint {
 }
 
 export class Workspace extends DurableObject {
+  async workspaceReview(owner, change) {
+    if (this.ctx.id.toString() !== this.env.WORKSPACES.idFromName(owner).toString()) throw Error("Invalid owner");
+    return reviewTransaction(this.ctx.storage, change);
+  }
   readTranscript(owner,query) {
     if (this.ctx.id.toString()!==this.env.WORKSPACES.idFromName(owner).toString()) throw Error("Invalid owner");
     const db=this.ctx.storage;
@@ -262,7 +272,7 @@ async function route(request,env,ctx) {
       // No credentials on reads, model choices, notes, exports or unrelated routes.
       // The workspace checks the expected selection again against its saved state.
       if(path==="/api/web/twin" && request.method==="POST"){
-        const data=await readBody(request,16384);
+        const data=await readBody(request,32768);
         if(!data)return fail(400,"Invalid request");
         if(data.action==="preview")headers.set("x-model-keys",JSON.stringify([[connection.id,connection.key]]));
         body=JSON.stringify(data);
@@ -317,7 +327,7 @@ async function route(request,env,ctx) {
   res.headers.set("referrer-policy","no-referrer");
   if (res.headers.get("content-type")?.includes("text/html")) {
     res.headers.set("cache-control","private, no-store");
-    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
   }
   return res;
 }

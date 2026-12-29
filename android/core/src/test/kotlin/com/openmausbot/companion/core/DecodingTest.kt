@@ -443,11 +443,28 @@ class DecodingTest {
     }
 
     @Test
+    fun publicationRequiresKnownBotAndRecognizedCarrier() {
+        for ((role, kind, valid) in listOf(
+            Triple("bot", "app", true), Triple("bot", "text", true), Triple("bot", "future", false),
+            Triple("bot", "screen", false), Triple("system", "text", false), Triple("user", "app", false),
+        )) {
+            val message = CompanionJson.decodeFromString<Message>("""{"id":"m1","role":"$role","kind":"$kind","at":1}""")
+            assertEquals(valid, message.validPublicationSource)
+        }
+    }
+
+    @Test
     fun unknownRoleIsNotAttributedToTheUser() {
         val message = CompanionJson.decodeFromString<Message>(
             """{"id":"m1","role":"system","kind":"text","at":1,"text":"hello"}""",
         )
-        assertEquals(Message.Role.BOT, message.role)
+        assertEquals(Message.Role.BOT, message.displayRole)
+        assertEquals(Message.Role.UNKNOWN, message.role)
+        assertEquals(false, message.role == Message.Role.USER)
+        val encoded = CompanionJson.encodeToString(Message.serializer(), message)
+        val reloaded = CompanionJson.decodeFromString<Message>(encoded)
+        assertEquals(Message.Role.UNKNOWN, reloaded.role)
+        assertEquals(false, reloaded.role == Message.Role.BOT)
     }
 
     @Test

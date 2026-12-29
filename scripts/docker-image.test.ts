@@ -51,6 +51,24 @@ afterEach(() => {
 });
 
 describe("container images", () => {
+  it("includes the Connect Apps catalog without copying the Cloudflare apps", () => {
+    const rules = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8").split(/\r?\n/);
+    const catalog = "cloudflare/browser-app/featured-apps.json";
+    expect(existsSync(new URL("../" + catalog, import.meta.url))).toBe(true);
+    expect(rules.filter(line => /^!?cloudflare(?:\/|$)/.test(line))).toEqual([
+      "cloudflare/**",
+      "!cloudflare/control-plane/package.json",
+      "!" + catalog,
+    ]);
+  });
+
+  it("includes the Home catalog needed by the renderer without copying the iOS app", () => {
+    const rules = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8").split(/\r?\n/);
+    const catalog = "ios/App/RegionalHomeCatalog.json";
+    expect(existsSync(new URL("../" + catalog, import.meta.url))).toBe(true);
+    expect(rules.filter(line => /^!?ios(?:\/|$)/.test(line))).toEqual(["ios/**", "!" + catalog]);
+  });
+
   it("checks the actual held-volume refusal in the Docker startup smoke", () => {
     const startup = readFileSync(new URL("../server/cloud-home-start.ts", import.meta.url), "utf8");
     const refusal = startup.match(/if \(result.status === VOLUME_HELD\) throw new Error\("([^"]+)"\)/)?.[1];

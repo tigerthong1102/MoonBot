@@ -106,7 +106,10 @@ final class AccountRecoveryTests: XCTestCase {
         }
         let first = try make("sb_mobile_first")
         XCTAssertFalse(first.allowsAI)
+        XCTAssertThrowsError(try first.requirePlanPermission(requiresAI: true))
+        XCTAssertNoThrow(try first.requirePlanPermission(requiresAI: false))
         first.allowAI(true, for: first.clientRevision)
+        XCTAssertNoThrow(try first.requirePlanPermission(requiresAI: true))
         let destination = try XCTUnwrap(first.connection)
         XCTAssertTrue(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_first"))
         XCTAssertFalse(AccountSharingPreference.permitsShare(to: destination, session: "sb_mobile_next"))
@@ -149,6 +152,10 @@ final class AccountRecoveryTests: XCTestCase {
             for session in sessions { await session.disconnectFixtureAndWait() }
             transport.invalidateAndCancel()
         }
+        // URLSession's first load on a cold Intel simulator can outlast the connection deadline.
+        let url = try XCTUnwrap(URL(string: "https://warmup.example.test/api/instances"))
+        let (_, response) = try await transport.data(from: url)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
         revoked.allowAI(true, for: revoked.clientRevision)
         sessions.forEach { $0.connect() }
         func allAccountsConnected() -> Bool { traces.allSatisfy { $0.contains(.live) } }

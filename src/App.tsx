@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft, Loader2, Menu } from "lucide-react";
 import { CLOUD_LINK_SETTINGS, openBot, StoreProvider } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { connectorLinkTarget, shopSearchFromLink } from "@/lib/business-link";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { nextShortcutBot, shortcutBots, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -62,6 +63,7 @@ import { newChatBot } from "@/state/new-chat";
 import { useTeamPresence } from "@/state/team-presence";
 import { closeInbox, inboxVersion, useInboxLoader, useInboxPanel, useInboxReady } from "@/state/inbox";
 import { PlacesRail } from "@/components/PlacesRail";
+import { AccountIconsProvider } from "@/lib/account-icons";
 import { ArticleAlerts } from "@/components/ArticleAlerts";
 import { RailFootRelay } from "@/components/RailFoot";
 import { NewLocalFromMenu } from "@/components/PlaceAddSheet";
@@ -202,7 +204,22 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     dispatch(phonePairingSettingsAction());
   }, [dispatch]);
   useConnectLink(dispatch, Boolean(config?.team));
+  const [shopLinkVersion,setShopLinkVersion] = useState(0);
   const linksReady = hydrated && (import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" || config != null);
+  useEffect(() => {
+    if (!linksReady || remoteClient || import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1") return;
+    const enter = () => {
+      const { pathname, hash } = window.location;
+      const search = shopSearchFromLink(hash) ?? (pathname === "/" && connectorLinkTarget(hash) ? hash : undefined);
+      if (!search) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setShopLinkVersion(version=>version+1);
+      dispatch({ type: "togglePlugins", open: true, surface: "apps", search });
+    };
+    enter();
+    window.addEventListener("hashchange", enter);
+    return () => window.removeEventListener("hashchange", enter);
+  }, [dispatch, linksReady, remoteClient]);
   useExternalChatLinks({ hydrated: linksReady, read: store.state }, dispatch);
   useDesktopNotificationOpens({ hydrated, read: store.state }, dispatch);
   useNewBotFromOtherPlace(hydrated === true, useCallback(() => dispatch({ type: "newBot" }), [dispatch]));
@@ -624,7 +641,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <CloudHowTo />
       <CloudSetup viewer={viewer} welcomeShown={welcomeOnScreen} />
       <WelcomeKeeper viewer={viewer} />
-      {pluginsOpen && (team && viewer?.canSave === false ? <MemberApps /> : <PluginsPanel />)}
+      {pluginsOpen && (team && viewer?.canSave === false ? <MemberApps /> : <PluginsPanel key={shopLinkVersion} />)}
       <AppGrantNotice />
       {shortcutsOpen && (
         <KeyboardShortcutsModal
@@ -681,6 +698,7 @@ function Application() {
   return (
     <DesktopCapabilitiesProvider>
       <StoreProvider>
+        <AccountIconsProvider>
         <AppLoadSignal />
         <ServerPrivacy />
         <ThreadRefsProvider>
@@ -693,6 +711,7 @@ function Application() {
         <LazyGuidedTour />
         <LiveCallHost />
         <LazyFirstConversationTour quiet={spotlightsQuiet(viewer)} />
+        </AccountIconsProvider>
       </StoreProvider>
     </DesktopCapabilitiesProvider>
   );

@@ -95,6 +95,8 @@ export const VITEST_SUBSETS = {
       "scripts/testing/bot-tools-ui.e2e.test.ts",
       "scripts/testing/department-access-ui.e2e.test.ts",
       "scripts/testing/department-reach-ui.e2e.test.ts",
+      "scripts/testing/home-chief-slogan.test.mjs",
+      "scripts/testing/mobile-ai-providers.test.ts",
       "scripts/testing/key-readback.e2e.test.ts",
       "scripts/testing/mobile-bootstrap.test.mjs",
       "scripts/testing/mobile-composer-retry.test.mjs",
@@ -152,6 +154,7 @@ export const VITEST_SUBSETS = {
       "server/cloud-team-included-hosting.e2e.test.ts",
       "server/cloud-team-mausbot-reach.e2e.test.ts",
       "server/cloud-team-member-secrets.e2e.test.ts",
+      "server/cloud-team-memory-capacity.e2e.test.ts",
       "server/cloud-team-network-connector.e2e.test.ts",
       "server/cloud-team-new-chat-private.e2e.test.ts",
       "server/cloud-team-onepassword.e2e.test.ts",
@@ -322,9 +325,7 @@ export const SRC_OUTSIDE_RENDERER = [
   "src/locales/index.ts",
 ];
 
-/** Renderer files every test loads through vite.config.ts's setupFiles (src/testing/all-locales.ts), with English, which
- * the server's lines and many tests outside the renderer read. */
-export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts"];
+export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts", "public/animals/catalog.json"];
 
 export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 

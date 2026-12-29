@@ -1,5 +1,7 @@
+import {REVIEW_PATH, validReview} from "../../shared/workspace-review.ts";
 import {historyQuery,transcriptReply} from "../../shared/account-transcript.mjs";
 import {browserBinding,browserSeconds,renewAfter} from "./browser-session.mjs";
+import {approveEmail} from "./email-approval.mjs";
 import {proxyDiscovery} from "./discovery-proxy.mjs";
 import {connectProvider,flowCookie,startOpenRouter} from "./openrouter.mjs";
 import {provider as getProvider} from "./providers.mjs";
@@ -92,7 +94,7 @@ export async function authorize(request, env, dispatch) {
   const vaultForRequest = vault(env, request);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const account = (route, body, bearer, extra = {}) => env.ACCOUNTS.fetch(new Request(issuer + route, {
-    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(10000),
+    method: body ? "POST" : "GET", redirect:"manual", signal: AbortSignal.timeout(route==="/v1/connections/business"?60000:10000),
     headers: { "content-type":"application/json", origin:issuer, "cf-connecting-ip":ip,
       "user-agent":"StartupBot Web", ...(bearer && {authorization:"Bearer " + bearer}), ...extra },
     ...(body && {body:JSON.stringify(body)})
@@ -104,27 +106,34 @@ export async function authorize(request, env, dispatch) {
     const {user} = await res.json();
     return user?.emailVerified === true && typeof user.id === "string" && user.id && user.email ? user : null;
   }
-  if (post && (path === "/api/web/start" || path === "/api/web/poll")) {
+  if (post && (path === "/api/web/start" || path === "/api/web/poll" || path === "/api/web/approve")) {
     if (!(await env.LOGIN.limit({key:ip})).success) return fail(429, "Try again later");
     const data = await readBody(request);
     if (path.endsWith("/start")) {
       const email = typeof data?.email === "string" && data.email.trim().toLowerCase();
       if (!email || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400,"Enter a valid email");
+      const raw = data.ref ?? "";
+      if (typeof raw !== "string" || (raw && !/^(?:[a-zA-Z][a-zA-Z0-9]{8}[0-9]|[a-fA-F0-9]{24})$/.test(raw)))
+        return fail(400,"Invalid invitation code");
+      const ref = raw.length === 10 ? raw.toUpperCase() : raw.toLowerCase();
       const response = await account("/v1/device/start",{email});
       if (!response.ok) return fail(response.status,"Unable to start sign-in");
       const {code,secret} = await response.json();
       if (!/^[A-F0-9]{10}$/.test(code) || !/^[a-f0-9]{64}$/.test(secret)) return fail(502,"Invalid sign-in");
-      return vaultForRequest.set(json({code}), login, {email,code,secret,retry:crypto.randomUUID()}, 600);
+      const sessionId = crypto.randomUUID();
+      return vaultForRequest.set(json({code,sessionId}), login, {email,code,secret,sessionId,retry:crypto.randomUUID(),...(ref ? {ref} : {})}, 600);
     }
     const pending = await vaultForRequest.get(login);
     if (!pending || pending.code !== data?.code) return fail(410, "Start again");
+    if (path === "/api/web/approve") return approveEmail(account, pending, data, json, fail);
     const response = await account("/v1/device/poll",{code:pending.code,secret:pending.secret},null,{"idempotency-key":pending.retry});
     if (response.status === 202) return json({pending:true},202);
     const token = response.headers.get("set-auth-token");
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
-    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true}),login),provider)),session,{token,id:crypto.randomUUID(),userId:user.id},browserSeconds);
+    const id = pending.sessionId ?? crypto.randomUUID();
+    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true,sessionId:id}),login),provider)),session,{token,id,userId:user.id},browserSeconds);
   }
   const auth = await vaultForRequest.get(session);
   const startRouter = post && path === "/api/web/openrouter/start";
@@ -162,6 +171,29 @@ export async function authorize(request, env, dispatch) {
   const user = auth.temporary ? {id:auth.userId,name:"Temporary workspace"} : await identity(auth.token);
   if (user?.id !== auth.userId) return ended();
   const owner = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode((auth.temporary ? "startupbot-web-temporary/" : "startupbot-web-v1/") + user.id))), b => b.toString(16).padStart(2,"0")).join("");
+  if (path === REVIEW_PATH) {
+    if (auth.temporary || !sid) return fail(403,"Sign in with your account");
+    if (write && !post) return fail(405,"Method not allowed");
+    if (url.search) return fail(400,"Invalid request");
+    const change = post ? await readBody(request) : undefined;
+    if (post && !validReview(change)) return fail(422,"invalid_review");
+    try {
+      if (!await browserBinding(env,auth,auth.id)) return ended();
+      const workspace = env.WORKSPACES.get(env.WORKSPACES.idFromName(owner));
+      const result = await workspace.workspaceReview(owner, change);
+      if ((await identity(auth.token))?.id!==user.id || !await browserBinding(env,auth,auth.id)) return ended();
+      return result.status === 200 ? json(result.review) : fail(result.status,result.error);
+    } catch { return fail(503,"review_unavailable"); }
+  }
+  if (path==="/api/connections/zalo" || path==="/api/connections/business") {
+    if (!post || auth.temporary || !sid || url.search) return fail(403,"Sign in with your account");
+    const command = await readBody(request,65536);
+    if (typeof command?.action!=="string") return fail(400,"Invalid request");
+    const result = await account(path==="/api/connections/business"?"/v1/connections/business":"/v1/connections/zalo",command,auth.token);
+    return new Response(result.body,{status:result.status,headers:{
+      "content-type":"application/json; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
+    }});
+  }
   if (post && path==="/api/account-history") {
     if (auth.temporary || !sid) return fail(403,"Sign in with your account");
     if (!env.MOBILE_HISTORY) return fail(503,"History unavailable");

@@ -23,6 +23,7 @@ public struct RuntimeEvent: Codable, Hashable, Sendable {
     public var delta: String?
     public var streamKind: String?
     public var mobileTurnId: String?
+    public var turnId: String?
 }
 
 public enum Frame: Sendable {
@@ -35,6 +36,7 @@ public enum Frame: Sendable {
     /// A branch switch: which leaf of the conversation is now visible.
     case thread(threadId: String, activeLeafId: String?)
     case bot(Bot)
+    case sections([String])
     case botQueued([String: [QueuedSend]])
     case botDeleted(botId: String)
     case room(Room)
@@ -54,7 +56,7 @@ public enum Frame: Sendable {
 extension Frame: Decodable {
     private enum CodingKeys: String, CodingKey {
         case kind, cursor, resumed, threadId, message, activeLeafId
-        case queues, bot, botId, group, groupId, notification, png, mime, state, event
+        case queues, bot, botId, group, groupId, sections, notification, png, mime, state, event
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,6 +92,10 @@ extension Frame: Decodable {
             } else { self = .unknown(kind: kind) }
         case "bot":
             self = .bot(try container.decode(Bot.self, forKey: .bot))
+        case "sections":
+            if let names = try? container.decode([String].self, forKey: .sections) {
+                self = .sections(names)
+            } else { self = .unknown(kind: kind) }
         case "bot.deleted":
             self = .botDeleted(botId: try container.decode(String.self, forKey: .botId))
         case "group":

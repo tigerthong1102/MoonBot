@@ -199,7 +199,7 @@ const AUDIO_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
   aac: "audio/aac",
   wav: "audio/wav",
   flac: "audio/flac",
-  webm: "audio/webm",
+  weba: "audio/webm",
 };
 /** Sent as plain files and never unpacked; typed by name alone, since browsers declare archives inconsistently. */
 const ARCHIVE_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -218,6 +218,7 @@ const ACCEPTED_AUDIO_MIMES = new Set([
   "audio/x-m4a", "audio/x-wav", "audio/wave", "audio/x-flac",
 ]);
 const VIDEO_MIMES_BY_EXTENSION: Readonly<Record<string, string>> = {
+  webm: "video/webm",
   mp4: "video/mp4",
   m4v: "video/mp4",
   mov: "video/quicktime",

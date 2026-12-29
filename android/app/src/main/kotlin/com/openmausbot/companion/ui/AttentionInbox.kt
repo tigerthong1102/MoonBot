@@ -31,6 +31,9 @@ internal data class AttentionEntry(
     val queued: Boolean,
     val target: ChatTarget = ChatTarget.Bot(botId, task.threadId),
 ) {
+    fun duplicatesUnreadBot(visible: Set<ChatTarget>) =
+        target is ChatTarget.Bot && target in visible && task.unread == true && attentionRank(this) == 3
+
     val id: String get() = if (target is ChatTarget.Room) "room:$botId:${task.threadId}" else "bot:$botId:${task.threadId}"
 
     fun statusLine(
@@ -60,11 +63,11 @@ internal fun CompanionState.crossBotAttention(exceptBotId: String? = null): List
         }
     val channels = rooms.flatMap { room ->
         val tasks = room.tasks.orEmpty().ifEmpty {
-            listOf(BotTask(room.threadId, room.name, room.createdAt))
+            listOf(BotTask(room.threadId, room.name, room.createdAt, unread = room.unread))
         }
         tasks.filter { it.routineRunId == null }.mapNotNull { task ->
             val active = if (task.threadId == room.threadId && room.busyBotId != null) task.copy(busy = true) else task
-            if (active.busy != true && active.activity !in setOf("waiting-on-you", "working", "queued")) null
+            if (active.unread != true && active.busy != true && active.activity !in setOf("waiting-on-you", "working", "queued")) null
             else AttentionEntry(room.id, room.name, active, active.activity == "queued", ChatTarget.Room(room.id, active.threadId))
         }
     }
@@ -90,16 +93,19 @@ private fun attentionRank(entry: AttentionEntry): Int = when {
 
 @Composable
 internal fun AttentionRow(entry: AttentionEntry, onOpen: () -> Unit) {
+    val preview = LocalThreadRows.current[entry.task.threadId]
+    val unread = preview?.unread ?: (entry.task.unread == true)
     val status = entry.statusLine(
         stringResource(R.string.ui_waiting_on_you),
         stringResource(R.string.ui_attention_working),
         stringResource(R.string.ui_attention_queued),
-        stringResource(R.string.ui_unread),
+        "",
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
+            .unreadState(unread)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -107,22 +113,19 @@ internal fun AttentionRow(entry: AttentionEntry, onOpen: () -> Unit) {
             Text(
                 text = entry.task.localizedTitle(),
                 fontSize = 15.sp,
-                fontWeight = if (entry.task.unread == true) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (entry.task.activity == "waiting-on-you") {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                fontWeight = listWeight(unread),
+                color = listColor(unread),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${entry.botName} · $status",
+                text = if (status.isBlank()) entry.botName else "${entry.botName} · $status",
                 fontSize = 12.sp,
                 color = secondaryTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            ThreadPreview(preview)
         }
     }
 }

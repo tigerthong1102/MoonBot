@@ -78,12 +78,15 @@ internal fun SignInSecretField(
 internal fun LoginViewport(
     modifier: Modifier,
     confirm: @Composable () -> Unit,
+    welcome: Boolean = false,
     body: @Composable () -> Unit,
 ) {
     BoxWithConstraints(modifier.imePadding()) {
         val pin = maxHeight >= 224.dp * LocalDensity.current.fontScale
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = welcome).verticalScroll(rememberScrollState()),
+                verticalArrangement = if (welcome) androidx.compose.foundation.layout.Arrangement.aligned(
+                    androidx.compose.ui.BiasAlignment.Vertical(-0.18f)) else androidx.compose.foundation.layout.Arrangement.Top) {
                 body()
                 if (!pin) LoginActions(confirm)
             }

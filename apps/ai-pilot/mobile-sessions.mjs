@@ -1,22 +1,12 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
+import { open,seal } from "./ledger-seal.mjs";
 import { digest, Fault } from "./ledger.mjs";
 
 const name = "__Host-startupbot-mobile";
 const flags = "; Path=/; HttpOnly; SameSite=Strict; Secure";
 const lifetime = 8 * 3600;
 
-export function seal(secret, scope, value) {
-  const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", secret, iv);
-  cipher.setAAD(Buffer.from(scope));
-  return Buffer.concat([iv, cipher.update(value, "utf8"), cipher.final(), cipher.getAuthTag()]);
-}
-export function open(secret, scope, sealed) {
-  const data = Buffer.from(sealed);
-  const decipher = createDecipheriv("aes-256-gcm", secret, data.subarray(0, 12));
-  decipher.setAAD(Buffer.from(scope));
-  decipher.setAuthTag(data.subarray(-16));
-  return Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString("utf8");
-}
+export { open,seal };
 
 export function mobileSessions(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS mobile_sessions(handle TEXT PRIMARY KEY,owner TEXT NOT NULL,sealed BLOB NOT NULL,expires INTEGER NOT NULL);

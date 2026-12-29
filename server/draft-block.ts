@@ -2,7 +2,7 @@
 // writes it; the person's Save replaces its text, so a reload, the phone and the bot's next turn read their version.
 import { z } from "zod";
 
-import { DRAFT_BLOCK_LIMITS, DRAFT_BLOCK_PATH, type DraftBlockCardData } from "../shared/draft-block.ts";
+import { DRAFT_BLOCK_LIMITS, DRAFT_BLOCK_PATH, type DraftBlockCardData, type DraftBlockSaveReceipt } from "../shared/draft-block.ts";
 import { speakerIn, type AgentCardArgs, type AgentCardResult, type AgentCardStore } from "./chat-widgets.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -24,6 +24,9 @@ export function createDraftBlock(args: Omit<AgentCardArgs, "input"> & { input: R
   const given = typeof input.title === "string" ? input.title.trim() : "";
   const title = redactSecretsInText(given);
   const text = redactSecretsInText(input.text);
+  if (text.length > DRAFT_BLOCK_LIMITS.text || title.length > DRAFT_BLOCK_LIMITS.title) {
+    return { ok: false, status: 400, error: "Shorten the draft or title to allow room for masked text." };
+  }
   const block: DraftBlockCardData = { botId: bot.id, ...(title ? { title } : {}), text };
   const message = store.appendMessage(threadId, { role: "bot", kind: "text", text: draftBlockText(block), draftBlock: block, ...speakerIn(store, threadId, bot) });
   args.authored?.(message.id);
@@ -59,8 +62,18 @@ export function createDraftBlockRoutes(deps: DraftBlockRouteDeps): RouteHandler 
       ? deps.store.messagesFor(threadId).find((message) => message.id === messageId)?.draftBlock
       : undefined;
     if (!block || !deps.mayChat(auth, block.botId)) return json(res, 404, userError("serverError.draftBlock.notHere"));
-    const next: DraftBlockCardData = { ...block, text: redactSecretsInText(text), editedAt: (deps.now ?? Date.now)() };
+    const expected = req.headers["if-match"];
+    if (expected !== undefined && expected !== `"draft-${block.editedAt ?? 0}"`) {
+      return json(res, 412, { error: "Draft changed. Copy your edits before reloading." });
+    }
+    const editedAt = Math.max((deps.now ?? Date.now)(), (block.editedAt ?? -Infinity) + 1);
+    if (!Number.isSafeInteger(editedAt) || editedAt <= 0) return json(res, 409, userError("serverError.draftBlock.notHere"));
+    const masked = redactSecretsInText(text);
+    if (masked.length > DRAFT_BLOCK_LIMITS.text) {
+      return json(res, 400, { error: "Shorten the draft to allow room for masked text." });
+    }
+    const next: DraftBlockCardData = { ...block, text: masked, editedAt };
     deps.store.patchMessage(threadId, messageId, { text: draftBlockText(next), draftBlock: next });
-    return json(res, 200, { ok: true });
+    return json(res, 200, { ok: true, draftBlock: next } satisfies DraftBlockSaveReceipt);
   };
 }

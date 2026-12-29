@@ -292,7 +292,7 @@ describe("sidebar top row", () => {
       at("data-sidebar-account"),
     ];
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="apps"[^>]*aria-label="Connect apps"[^>]*class="[^"]*\bsize-9\b[^"]*"><svg[^>]*lucide-puzzle/);
+    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="apps"[^>]*aria-label="Connect Apps"[^>]*class="[^"]*\bsize-9\b[^"]*"><svg[^>]*lucide-puzzle/);
     expect(foot).not.toContain("data-workspace-switcher");
     expect(foot).not.toContain('data-sidebar-nav="automations"');
     expect(foot).not.toContain('data-sidebar-nav="team-map"');
@@ -418,7 +418,7 @@ describe("sidebar head and foot", () => {
 });
 
 describe("sidebar foot in Simple mode", () => {
-  it("puts the account avatar then the Connect apps pill in the foot, with Automations and Team map in the account menu", () => {
+  it("puts the account avatar then the Connect Apps pill in the foot, with Automations and Team map in the account menu", () => {
     fixture.advanced = false;
     const html = render();
     const foot = html.slice(html.indexOf('data-glass-bar="bottom"'));
@@ -428,12 +428,12 @@ describe("sidebar foot in Simple mode", () => {
     expect(html.match(/data-sidebar-nav="apps"/g)).toHaveLength(1);
     expect(foot.indexOf("data-sidebar-account")).toBeGreaterThan(-1);
     expect(foot.indexOf("data-sidebar-account")).toBeLessThan(foot.indexOf('data-sidebar-nav="apps"'));
-    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="apps"[^>]*>(<[^>]*>)*Connect apps</);
+    expect(foot).toMatch(/data-tour="nav-apps" data-sidebar-nav="apps"[^>]*>(<[^>]*>)*Connect Apps</);
     expect(foot.match(/data-app-face="/g)).toHaveLength(3);
     expect(foot).not.toContain("data-sidebar-quiet");
   });
 
-  it("puts the update button after the Connect apps pill in the foot once an update is downloaded", () => {
+  it("puts the update button after the Connect Apps pill in the foot once an update is downloaded", () => {
     fixture.advanced = false;
     expect(render()).not.toContain("data-update-indicator");
     fixture.updater = { status: "downloaded", version: "9.9.9" } as UpdaterState;
@@ -443,7 +443,7 @@ describe("sidebar foot in Simple mode", () => {
     expect(foot.indexOf('data-update-indicator="downloaded"')).toBeGreaterThan(foot.indexOf('data-sidebar-nav="apps"'));
   });
 
-  it("stacks Connect apps, the update button and the account at the rail's foot", () => {
+  it("stacks Connect Apps, the update button and the account at the rail's foot", () => {
     fixture.advanced = false;
     fixture.density = "icons";
     fixture.updater = { status: "downloaded", version: "9.9.9" } as UpdaterState;

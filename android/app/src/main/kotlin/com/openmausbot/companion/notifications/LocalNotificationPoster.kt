@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.NotificationFrame
 import com.openmausbot.companion.core.NotificationSink
+import com.openmausbot.companion.storage.ChatPreferences
 
 class LocalNotificationPoster(
     context: Context,
@@ -25,7 +26,10 @@ class LocalNotificationPoster(
         ensureChannels()
     }
 
-    override fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String) {
+    override fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String) =
+        deliver(notification, sequence, connectionId, computerName, live = false)
+
+    override fun deliver(notification: NotificationFrame, sequence: Int?, connectionId: String, computerName: String, live: Boolean) {
         if (!canPost()) return
         val channelId = NotificationMapping.channelId(notification)
         val intent = NotificationIntents.contentIntent(appContext, notification, connectionId)
@@ -57,6 +61,10 @@ class LocalNotificationPoster(
                 if (notification.isBlocking) NotificationCompat.CATEGORY_ALARM
                 else NotificationCompat.CATEGORY_STATUS,
             )
+        if (channelId == NotificationMapping.CHANNEL_DONE) {
+            builder.setOnlyAlertOnce(true)
+            if (!live || !ChatPreferences.messageSoundEnabled(appContext)) builder.setSilent(true)
+        }
         try {
             manager.notify(NotificationMapping.dedupeId(notification, sequence, connectionId), 0, builder.build())
         } catch (_: SecurityException) {
@@ -76,6 +84,22 @@ class LocalNotificationPoster(
     fun ensureChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val system = appContext.getSystemService(NotificationManager::class.java) ?: return
+
+        // Channel sound is immutable after creation. Never overwrite the user's system choices.
+        if (system.getNotificationChannel(NotificationMapping.INBOX_SILENT) == null) {
+            system.createNotificationChannel(NotificationChannel(NotificationMapping.INBOX_SILENT,
+                appContext.getString(R.string.ui_messages), NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            })
+        }
+        if (system.getNotificationChannel(NotificationMapping.INBOX_SOUND) == null) {
+            system.createNotificationChannel(NotificationChannel(NotificationMapping.INBOX_SOUND,
+                appContext.getString(R.string.startupbot_message_sound), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            })
+        }
 
         if (system.getNotificationChannel(NotificationMapping.CHANNEL_BLOCKING) == null) {
             system.createNotificationChannel(

@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Adigaa dooranaya kombiyuutar aad ku kalsoon tahay oo aad ku xirto qalabkan.",
     "ios_account_intro": "Ku soo gal iimaylkaaga si aad halkan ugu wada sheekeysato. Hadhow waxaad qalabkan ku xiri kartaa kombiyuutar.",
     "ios_account_other": "Soo gal akoon kale",
-    "ios_account_sign_in": "Soo gal akoonkaaga"
+    "ios_account_sign_in": "Soo gal akoonkaaga",
+    "mobile_connect_title": "Ku xir barnaamij ama kaabe",
+    "mobile_connect_app_id": "Aqoonsiga barnaamijka",
+    "mobile_connect_company_code": "Koodhka shirkadda",
+    "mobile_connect_access_code": "Koodhka isku xirka",
+    "mobile_connect_test": "Tijaabi isku xirka",
+    "mobile_connect_disclosure": "Koodhadhkan hal mar oo keliya ayaa loo dirayaa MISA si loo xaqiijiyo inaad geli karto. Koodh ama token midna lama kaydinayo.",
+    "mobile_connect_verified": "Waa la xaqiijiyay inaad geli karto. Waxba lama kaydin.",
+    "mobile_connect_failed": "Lama xaqiijin karin inaad geli karto. Hubi koodhadhka oo mar kale isku day.",
+    "mobile_connect_productivity": "Waxqabadka",
+    "mobile_connect_developer_tools": "Qalabka horumariyeyaasha",
+    "mobile_connect_communication": "Isgaarsiinta",
+    "mobile_connect_files": "Faylasha",
+    "mobile_connect_sales_and_crm": "Iibka iyo CRM",
+    "mobile_connect_design": "Naqshadeynta",
+    "mobile_connect_social": "Baraha bulshada",
+    "mobile_connect_marketing": "Suuqgeynta",
+    "mobile_connect_analytics": "Falanqaynta",
+    "mobile_connect_automation": "Otomaatigeynta",
+    "mobile_connect_other_apps": "Barnaamijyada kale",
+    "mobile_connect_finance": "Maaliyadda",
+    "mobile_connect_computer_only": "Kombiyuutar keliya",
+    "mobile_connect_needs_pairing": "Waa in la lammaaniyaa",
+    "mobile_connect_not_connected": "Kuma xirna",
+    "mobile_connect_connect_to_your_computer": "Ku xir kombiyuutarkaaga",
+    "mobile_connect_paste_hint": "Saddexda koodhba hal mar ku dheji sida ay u kala horreeyaan ee la muujiyey, midkiiba sadar gaar ah.",
+    "mobile_connect_paste_error": "Hubi inaad nuqul ka samaysay saddexda koodhba, midkiiba sadar gaar ah.",
+    "mobile_connect_help": "Xaggee ka heli karaa koodhadhka?"
   }
 }

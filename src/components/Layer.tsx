@@ -4,10 +4,12 @@ import { createPortal } from "react-dom";
 let opened = 0;
 const modals: number[] = [];
 const ModalLayer = createContext<number | null>(null);
+export const LayerContainer = createContext<HTMLElement | null>(null);
 const never = () => () => {};
 
 /**
- * A dialog or sheet drawn with `position: fixed` renders through Layer, which mounts it on `<body>`. Rendered in place,
+ * A dialog or sheet drawn with `position: fixed` mounts on `<body>` by default. A native modal must provide its own
+ * LayerContainer because showModal() makes everything outside the dialog inert. Rendered in place,
  * an ancestor with `transform`, `filter` or `backdrop-filter` becomes its containing block (CSS Transforms 1, Filter
  * Effects 1 and 2) and an ancestor's `overflow` or `mask-image` clips it, as Settings' blurred pane does.
  *
@@ -23,9 +25,10 @@ export function Layer({ modal = false, children }: { modal?: boolean; children: 
     return () => { modals.splice(modals.indexOf(order), 1); };
   }, [modal, order]);
   const outer = useContext(ModalLayer);
+  const container = useContext(LayerContainer);
   const onServer = useSyncExternalStore(never, () => false, () => true);
   const content = <ModalLayer.Provider value={modal ? order : outer}>{children}</ModalLayer.Provider>;
-  return onServer ? content : createPortal(content, document.body);
+  return onServer ? content : createPortal(content, container ?? document.body);
 }
 
 /**

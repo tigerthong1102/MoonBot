@@ -81,6 +81,31 @@ final class DictationTests: XCTestCase {
     }
 
 
+    func testPhoneLanguageFirstAndMatchingAppLanguageFallbackForAllReleasedLocales() {
+        let cases = ["en":"en-US","de":"de-DE","es":"es-ES","fr":"fr-FR","hi":"hi-IN","ja":"ja-JP","pt-BR":"pt-BR",
+                     "zh-Hans":"zh-CN","zh-Hant":"zh-TW","uk":"uk-UA","vi":"vi-VN","tr":"tr-TR","pl":"pl-PL",
+                     "ru":"ru-RU","it":"it-IT","ko":"ko-KR","id":"id-ID","th":"th-TH","fa":"fa-IR"]
+        let offered = Set(cases.values.map { Locale(identifier: $0) })
+        for (app, device) in cases {
+            let expected = Locale(identifier: device)
+            let match = Dictation.speechLocales(device: device, app: Locale(identifier: "en"), supported: offered)
+            XCTAssertEqual(match.first, expected)
+            XCTAssertEqual(Dictation.speechLocales(device: "xx-ZZ", app: Locale(identifier: app), supported: offered), [expected])
+        }
+        let pair = Dictation.speechLocales(device: "ja-JP", app: Locale(identifier: "vi"), supported: offered)
+        XCTAssertEqual(pair.map(Dictation.canonicalIdentifier), ["ja_jp", "vi_vn"])
+        XCTAssertTrue(Dictation.speechLocales(device: "zh-Hant-TW", app: Locale(identifier: "ja"), supported: [Locale(identifier: "zh-CN")]).isEmpty)
+        XCTAssertEqual(Dictation.speechLocales(device: "en-GB", app: Locale(identifier: "ja"),
+                supported: offered.union([Locale(identifier: "en-GB")])).first?.region?.identifier, "GB")
+    }
+
+    func testOneUtteranceReplacesInterimWordsEvenWhenTheFirstWordOrScriptChanges() {
+        XCTAssertEqual(Dictation.revisedTranscript("Hùng sẽ gọi", hypothesis: "Hương sẽ gọi."), "Hương sẽ gọi.")
+        XCTAssertEqual(Dictation.revisedTranscript("今日わ", hypothesis: "今日は会議です。"), "今日は会議です。")
+        XCTAssertEqual(Dictation.revisedTranscript("hẹn lúc tám giờ", hypothesis: "hẹn lúc tám"), "hẹn lúc tám")
+        XCTAssertEqual(Dictation.revisedTranscript("cảm ơn", hypothesis: " "), "cảm ơn")
+    }
+
     func testPreferredLanguageComesFirst() {
         let locales = Dictation.localeCandidates(
             preferredLanguages: ["fr-FR", "de-DE"],

@@ -1,0 +1,26 @@
+<resources>
+    <string name="phone_provider_incomplete">Niepełna odpowiedź</string>
+    <string name="phone_provider_too_long">Wiadomość jest za długa. Skróć ją lub wyczyść czat.</string>
+    <string name="phone_provider_key">Klucz API</string>
+    <string name="phone_provider_cost">Dostawca otrzyma tę rozmowę i może naliczyć opłatę. Środki na koncie StartupBot nie zostaną wykorzystane.</string>
+    <string name="phone_provider_routing">OpenRouter przekazuje tę rozmowę również dostawcy modelu.</string>
+    <string name="phone_provider_failed">Nie udało się uzyskać odpowiedzi. Przed ponowną próbą sprawdź połączenie i konto u dostawcy.</string>
+    <string name="phone_provider_confirm">Wysłać tę rozmowę?</string>
+    <string name="phone_provider_clear">Wyczyść czat</string>
+    <string name="phone_provider_change">Zmiana klucza lub modelu spowoduje usunięcie rozmowy.</string>
+    <string name="phone_provider_delete">Usunąć ten klucz z urządzenia?</string>
+    <string name="phone_provider_replace">Zastąp klucz</string>
+    <string name="phone_provider_invalid">Sprawdź klucz API i identyfikator modelu.</string>
+    <string name="phone_provider_manual">Identyfikator modelu</string>
+    <string name="phone_provider_you">Ty</string>
+    <string name="phone_provider_exit">Zamknięcie usunie tę rozmowę i niezapisane zmiany.</string>
+    <string name="phone_provider_not_listed">Tego modelu nie ma już na liście. Wybierz inny model.</string>
+    <string name="ui_discard_changes">Odrzucić niezapisane zmiany?</string>
+    <string name="ui_discard_edits">Odrzuć zmiany</string>
+    <string name="phone_connect_ai">Połącz z AI</string>
+    <string name="phone_subscriptions">Subskrypcje</string>
+    <string name="phone_home_hint">Połącz się z AI, aby zacząć</string>
+    <string name="provider_subscription_hint">Masz subskrypcję? Połącz ją na komputerze, a potem sparuj telefon.</string>
+    <string name="updates_empty_title">Nic nie wymaga Twojej uwagi</string>
+    <string name="updates_empty_description">Gdy bot czeka na odpowiedź, wykonuje zadanie lub kończy pracę, zobaczysz go tutaj.</string>
+</resources>

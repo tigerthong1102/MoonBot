@@ -1,0 +1,26 @@
+<resources>
+    <string name="phone_provider_incomplete">Respuesta incompleta</string>
+    <string name="phone_provider_too_long">El mensaje es demasiado largo. Acórtalo o borra el chat.</string>
+    <string name="phone_provider_key">Clave de API</string>
+    <string name="phone_provider_cost">Tu proveedor recibe esta conversación y puede cobrarte por ello. No se usan créditos de StartupBot.</string>
+    <string name="phone_provider_routing">OpenRouter también reenvía esta conversación al proveedor del modelo.</string>
+    <string name="phone_provider_failed">No se pudo obtener una respuesta. Comprueba tu conexión y tu cuenta con el proveedor antes de volver a intentarlo.</string>
+    <string name="phone_provider_confirm">¿Enviar esta conversación?</string>
+    <string name="phone_provider_clear">Borrar chat</string>
+    <string name="phone_provider_change">Si cambias la clave o el modelo, se borrará la conversación.</string>
+    <string name="phone_provider_delete">¿Eliminar esta clave del dispositivo?</string>
+    <string name="phone_provider_replace">Sustituir clave</string>
+    <string name="phone_provider_invalid">Comprueba tu clave de API y el ID del modelo.</string>
+    <string name="phone_provider_manual">ID del modelo</string>
+    <string name="phone_provider_you">Tú</string>
+    <string name="phone_provider_exit">Al cerrar se borrarán esta conversación y los cambios sin guardar.</string>
+    <string name="phone_provider_not_listed">Este modelo ya no figura en la lista. Elige otro modelo.</string>
+    <string name="ui_discard_changes">¿Descartar los cambios sin guardar?</string>
+    <string name="ui_discard_edits">Descartar cambios</string>
+    <string name="phone_connect_ai">Conectar IA</string>
+    <string name="phone_subscriptions">Suscripciones</string>
+    <string name="phone_home_hint">Conecta una IA para empezar</string>
+    <string name="provider_subscription_hint">¿Usas una suscripción? Conéctala primero en el ordenador y luego vincula el teléfono.</string>
+    <string name="updates_empty_title">Nada requiere tu atención</string>
+    <string name="updates_empty_description">Aquí aparecen los bots que esperan tu respuesta, están trabajando o han terminado una tarea.</string>
+</resources>

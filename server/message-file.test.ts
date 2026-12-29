@@ -341,12 +341,13 @@ describe("message-linked files", () => {
     }
   });
 
-  it("serves message-authorized video formats without changing the file ceiling", async () => {
+  it("serves message-authorized media formats without changing the file ceiling", async () => {
     for (const [extension, mime] of [
       ["mp4", "video/mp4"], ["m4v", "video/x-m4v"],
       ["webm", "video/webm"], ["mov", "video/quicktime"],
+      ["weba", "audio/webm"],
     ]) {
-      writeFileSync(join(workspace, `clip.${extension}`), "video fixture");
+      writeFileSync(join(workspace, `clip.${extension}`), "media fixture");
       const file = await openMessageFile(`clip.${extension}`, [workspace]);
       expect(file.mime).toBe(mime);
       await file.handle.close();

@@ -24,10 +24,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.ThreadDigest
 import com.openmausbot.companion.core.displayTitle
 import com.openmausbot.companion.core.isArchived
 import com.openmausbot.companion.core.isClosed
@@ -54,12 +54,14 @@ internal fun BotTask.runtimeLabel(queued: Boolean = false): Int? = when {
 @Composable
 internal fun BotThreadRow(
     task: BotTask,
+    preview: ThreadDigest? = LocalThreadRows.current[task.threadId],
     selected: Boolean = false,
     modifier: Modifier = Modifier,
     now: Long = System.currentTimeMillis(),
     queued: Boolean = false,
 ) {
     val runtime = task.runtimeLabel(queued)
+    val unread = preview?.unread ?: (task.unread == true)
     val snoozed = task.isSnoozed(now)
     val dimmed = (task.isClosed || task.isArchived || snoozed) && runtime == null && task.unread != true
     val foldedState = when {
@@ -71,6 +73,7 @@ internal fun BotThreadRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .unreadState(unread)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
                 if (dimmed) foldedState?.let { stateDescription = it }
@@ -79,42 +82,26 @@ internal fun BotThreadRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(
-                text = task.localizedTitle(),
-                fontSize = 16.sp,
-                fontWeight = if (task.unread == true) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (dimmed) secondaryTint else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (runtime != null || task.unread == true) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (runtime != null) {
-                        Text(
-                            text = stringResource(runtime),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = when (runtime) {
-                                R.string.ui_waiting_on_you -> MaterialTheme.colorScheme.error
-                                R.string.ui_thread_teammate -> secondaryTint
-                                R.string.ui_attention_queued -> secondaryTint
-                                else -> MaterialTheme.colorScheme.primary
-                            },
-                        )
-                    }
-                    if (task.unread == true) {
-                        Text(
-                            stringResource(R.string.ui_unread),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = task.localizedTitle(),
+                    modifier = Modifier.padding(end = CompanionSpacing.small),
+                    fontSize = CompanionType.title,
+                    fontWeight = listWeight(unread),
+                    color = listColor(unread),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (preview != null) ThreadStamp(preview)
+            }
+            if (preview != null) ThreadExcerpt(preview)
+            if (runtime != null) {
+                Text(stringResource(runtime), fontSize = CompanionType.detail, fontWeight = FontWeight.Medium, color = secondaryTint)
             }
             val byline = listOfNotNull(
-                RelativeStamp.updated(task.listStamp, locale = LocalConfiguration.current.locales[0]).takeIf { it.isNotEmpty() },
+                if (preview?.at == null) RelativeStamp.updated(task.listStamp, locale = LocalConfiguration.current.locales[0])
+                    .takeIf { it.isNotEmpty() } else null,
                 if (task.pinned == true) stringResource(R.string.ui_pinned) else null,
                 when {
                     task.closedBy != null -> stringResource(R.string.ui_thread_closer, task.closedBy?.name.orEmpty())
@@ -125,7 +112,7 @@ internal fun BotThreadRow(
             if (byline.isNotEmpty()) {
                 Text(
                     byline,
-                    fontSize = 12.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

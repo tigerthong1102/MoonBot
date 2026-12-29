@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">निर्धारण कैलेंडर</string>
+    <string name="routine_calendar_timezone">खोलने के समय डिवाइस का समय क्षेत्र</string>
+    <string name="routine_calendar_explanation">केवल वास्तविक रन रिकॉर्ड और होस्ट द्वारा बताया गया अगला रन दिखाया जाता है। बाद के आवर्ती रन का अनुमान नहीं लगाया जाता।</string>
+    <string name="routine_calendar_refresh">कैलेंडर रीफ़्रेश करें</string>
+    <string name="routine_calendar_unavailable">कैलेंडर उपलब्ध नहीं है। पेयर किए गए कार्यक्षेत्र से कनेक्ट करके रीफ़्रेश करें।</string>
+    <string name="routine_calendar_snapshot">स्नैपशॉट पढ़ने का समय</string>
+    <string name="routine_calendar_truncated">कैलेंडर के कुछ रिकॉर्ड नहीं दिखाए गए हैं।</string>
+    <string name="routine_calendar_empty">कोई रिपोर्ट किया गया आइटम नहीं</string>
+    <string name="routine_calendar_reported_next">रिपोर्ट किया गया अगला रन</string>
+    <string name="routine_calendar_manual">मैन्युअल रन का रिकॉर्ड</string>
+    <string name="routine_calendar_receipt">रन का रिकॉर्ड</string>
+    <string name="routine_calendar_view">निर्धारण दृश्य</string>
+    <string name="routine_calendar_week">सप्ताह</string>
+    <string name="routine_calendar_day">दिन</string>
+    <string name="routine_calendar_previous">पिछली तारीखें</string>
+    <string name="routine_calendar_next">अगली तारीखें</string>
+    <string name="routine_calendar_today">आज</string>
+    <string name="routine_calendar_queued">कतार में</string>
+    <string name="routine_calendar_unknown">अज्ञात</string>
+</resources>

@@ -52,6 +52,11 @@ struct ThreadShortcuts {
         let title: String
         let created: Double
         let lastActivity: Double
+
+        func displayedTitle(mobile: Bool) -> String {
+            guard case let .bot(bot) = parent else { return title }
+            return HomeChatLaunch.displayThreadTitle(title, threadID: thread, bot: bot, mobile: mobile)
+        }
     }
 
     func entries(_ state: CompanionState, includeRooms: Bool = true) -> [Entry] {
@@ -76,7 +81,7 @@ struct ThreadShortcuts {
                 guard !thread.isEmpty else { return }
                 let id = key(parent, thread: thread)
                 guard seen.insert(id).inserted else { return }
-                let last = max(stamp, updated ?? 0, state.messages[thread]?.last?.at ?? 0)
+                let last = max(stamp, updated ?? 0, state.visibleTranscript(forThread: thread).last?.at ?? 0)
                 result.entries.append(Entry(id: id, parent: parent, thread: thread, title: title,
                                             created: stamp, lastActivity: last))
             }
@@ -112,12 +117,14 @@ struct ThreadShortcuts {
 
 struct RosterShortcuts: View {
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var homeSpeech: SpeechDictation
     @State private var showing = false
     @State private var detent: PresentationDetent = .large
     let open: (Chat) -> Void
 
     var body: some View {
         Button {
+            homeSpeech.stop()
             detent = .large
             showing = true
         } label: {
@@ -186,7 +193,7 @@ private struct ThreadSwitchSheet: View {
         let savedIDs = Set(starred)
         let browsing = expanded || !all.contains { savedIDs.contains($0.id) || recent.contains($0.id) }
         let matches = term.isEmpty ? all : all.filter {
-            $0.title.localizedCaseInsensitiveContains(term) || $0.parent.name.localizedCaseInsensitiveContains(term)
+            $0.displayedTitle(mobile: session.isMobileAccount).localizedCaseInsensitiveContains(term) || $0.parent.name.localizedCaseInsensitiveContains(term)
         }
         let byID = Dictionary(uniqueKeysWithValues: matches.map { ($0.id, $0) })
         let favorites = starred.compactMap { byID[$0] }
@@ -194,8 +201,33 @@ private struct ThreadSwitchSheet: View {
         let visited = browsing ? history : Array(history.prefix(favorites.isEmpty ? 4 : 2))
         let others = browsing ? matches.filter { !savedIDs.contains($0.id) && !recent.contains($0.id) }
             .sorted { $0.created > $1.created } : []
+        let hasWebHistory = current && session.isMobileAccount && !session.state.planOnly && term.isEmpty
         NavigationStack {
             List {
+                if hasWebHistory {
+                    NavigationLink {
+                        AccountTranscriptView(connectionID: connection.id, revision: revision)
+                    } label: {
+                        Label {
+                            Text("Web chats", tableName: "ThreadShortcuts")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(Color.primary)
+                        } icon: {
+                            Image(systemName: "globe")
+                                .foregroundStyle(Color.primary.opacity(0.78))
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("switch.web-history")
+                }
+                if current && term.isEmpty && (session.isMobileAccount ? !session.state.planOnly : session.canAdminister) {
+                    ReviewShelfButton(connectionID: connection.id) { chat in
+                        guard current else { return }
+                        open(chat)
+                    }
+                    .id(revision)
+                    .accessibilityIdentifier("review-shelf")
+                }
                 if !visited.isEmpty {
                     Section {
                         rows(visited, saved: false)
@@ -244,7 +276,7 @@ private struct ThreadSwitchSheet: View {
                 }
             }
             .overlay {
-                if matches.isEmpty {
+                if matches.isEmpty && !hasWebHistory {
                     ContentUnavailableView {
                         Label { Text(term.isEmpty ? "No threads yet" : "No matches", tableName: "ThreadShortcuts") }
                         icon: { Image(systemName: "text.bubble") }
@@ -273,6 +305,7 @@ private struct ThreadSwitchSheet: View {
 
     private func rows(_ entries: [ThreadShortcuts.Entry], saved: Bool, keepExpanded: Bool = false) -> some View {
         ForEach(entries) { entry in
+            let title = entry.displayedTitle(mobile: session.isMobileAccount)
             HStack(spacing: 4) {
                 Button {
                     guard current, let fresh = store.entries(session.state, includeRooms: !session.isMobileAccount).first(where: { $0.id == entry.id }),
@@ -280,8 +313,14 @@ private struct ThreadSwitchSheet: View {
                     open(chat)
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: entry.title).font(.body.weight(.medium)).lineLimit(2)
-                        if entry.title != entry.parent.name {
+                        if let chat = entry.parent.projected(in: session.state, forThread: entry.thread) {
+                            let line = session.state.messageLine(for: chat)
+                            ConversationHeading(title: title, line: line)
+                            ConversationExcerpt(line: line)
+                        } else {
+                            Text(verbatim: title).font(.body.weight(.medium)).lineLimit(2)
+                        }
+                        if title != entry.parent.name {
                             Text(verbatim: entry.parent.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -303,7 +342,7 @@ private struct ThreadSwitchSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(saved ? "Remove from favorites" : "Add to favorites", tableName: "ThreadShortcuts") + Text(verbatim: ", " + entry.title))
+                .accessibilityLabel(Text(saved ? "Remove from favorites" : "Add to favorites", tableName: "ThreadShortcuts") + Text(verbatim: ", " + title))
                 .accessibilityIdentifier("switch.star." + entry.thread)
             }
         }

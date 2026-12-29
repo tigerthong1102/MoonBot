@@ -300,7 +300,9 @@ export function PendingApprovalActions({
   onCancelTurn,
   part,
   tag,
+  singleDecision,
 }: {
+  singleDecision?: { start(): void; failed(): void };
   pending: Pending;
   threadId: string;
   bot?: Bot;
@@ -325,8 +327,10 @@ export function PendingApprovalActions({
     const sha256 = reviewedSkillSha256(item);
     return sha256 ? [[item.stagedId, sha256]] : [];
   })) : undefined;
-  const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false) =>
+  const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false) => {
+    singleDecision?.start();
     dispatch({
+      ...(singleDecision ? { onError: singleDecision.failed } : {}),
       type: "decideRequest",
       threadId,
       requestId: pending.requestId,
@@ -341,6 +345,7 @@ export function PendingApprovalActions({
       always: always && !pending.allowKey && pending.allowSession ? true : undefined,
       rememberCommand: rememberCommand || undefined,
     });
+  };
 
   const allow = askPrimary(bot?.color);
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
@@ -363,7 +368,7 @@ export function PendingApprovalActions({
       </>
     );
   }
-  const always = durableRequest ? null
+  const always = durableRequest || singleDecision ? null
     : bot && pending.allowKey
       ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: isolateLtr(pending.allowKey) }), run: () => decide("allow", true) }
       : canRememberCommand && pending.commandAllowlist

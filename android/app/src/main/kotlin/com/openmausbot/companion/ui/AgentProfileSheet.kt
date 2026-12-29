@@ -47,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -186,8 +187,14 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val owner = if (modelOnly) phoneBotLookOwner(current) else null
+    var savingPortrait by remember(owner) { mutableStateOf(false) }
+    val blockClose by androidx.compose.runtime.rememberUpdatedState(savingPortrait)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { !blockClose || it != androidx.compose.material3.SheetValue.Hidden },
+    )
+    ModalBottomSheet(onDismissRequest = { if (!savingPortrait) onDismiss() }, sheetState = sheetState) {
         Box {
             Column(
                 modifier = Modifier
@@ -198,12 +205,13 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                     TextButton(
                         onClick = onDismiss,
+                        enabled = !savingPortrait,
                         modifier = Modifier.align(Alignment.CenterStart),
                     ) {
                         Text(stringResource(R.string.ui_done))
                     }
                     Text(
-                        text = stringResource(if (modelOnly) R.string.ui_model else R.string.ui_bot_settings),
+                        text = stringResource(if (modelOnly && owner == null) R.string.ui_model else R.string.ui_bot_settings),
                         fontSize = CompanionType.title,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.Center),
@@ -325,7 +333,10 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                     }
                 }
 
-                if (modelOnly) return@Column
+                if (modelOnly) {
+                    if (owner != null) key(owner) { PhoneBotLookEditor(current, owner, savingPortrait) { savingPortrait = it } }
+                    return@Column
+                }
 
                 FormSection(header = stringResource(R.string.ui_avatar), footer = ProfileRules.AVATAR_FOOTER) {
                     Box(

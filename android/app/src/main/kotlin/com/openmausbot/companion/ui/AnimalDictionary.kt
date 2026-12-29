@@ -80,6 +80,13 @@ internal class AnimalDictionary(context: Context) {
     }
     fun text(lang: String, key: String): String = words.getJSONObject("ui").getJSONObject(lang).getString(key)
 
+    fun exactCommandIcon(query: String): String? {
+        val term = clean(query)
+        val candidates = byTerm["vi"]?.get(term).orEmpty() + byTerm["en"]?.get(term).orEmpty()
+        val key = candidates.singleOrNull() ?: return null
+        return "animal-$key".takeIf { it in icons }
+    }
+
     fun matches(query: String, lang: String): List<AnimalIcon> {
         val q = clean(query)
         if (q.isEmpty()) return icons.values.toList()

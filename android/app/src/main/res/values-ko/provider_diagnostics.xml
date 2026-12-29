@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_diagnostics_title">제공업체 진단</string>
+    <string name="provider_diagnostics_explanation">캐시된 기록만 표시합니다. 제공업체 확인, 청구 또는 초기화를 실행하지 않습니다.</string>
+    <string name="provider_diagnostics_read">캐시 데이터 읽기</string>
+    <string name="provider_diagnostics_failed">캐시된 진단을 읽을 수 없습니다. 업데이트된 호스트에 관리자로 연결하세요.</string>
+    <string name="provider_diagnostics_snapshot">스냅샷을 읽은 시간</string>
+    <string name="provider_diagnostics_empty">캐시된 제공업체 데이터 없음</string>
+    <string name="provider_diagnostics_truncated">일부 제공업체는 표시되지 않습니다.</string>
+    <string name="provider_diagnostics_available">상태: 사용 가능</string>
+    <string name="provider_diagnostics_unavailable">상태: 사용 불가</string>
+    <string name="provider_diagnostics_health_stale">상태 기록이 오래되었습니다</string>
+    <string name="provider_diagnostics_health_unknown">상태가 보고되지 않음</string>
+    <string name="provider_diagnostics_usage_stale">사용량 기록이 오래되었습니다</string>
+    <string name="provider_diagnostics_five_hour">5시간 한도 구간</string>
+    <string name="provider_diagnostics_weekly">주간 한도 구간</string>
+    <string name="provider_diagnostics_other_window">기타 구간</string>
+    <string name="provider_diagnostics_used">사용량</string>
+    <string name="provider_diagnostics_reset">보고된 초기화 시간</string>
+    <string name="provider_diagnostics_reset_unknown">초기화 시간이 보고되지 않음</string>
+    <string name="provider_diagnostics_usage_unknown">사용량이 보고되지 않음</string>
+    <string name="provider_diagnostics_recorded">기록 시간</string>
+    <string name="provider_diagnostics_other_provider">기타 제공업체</string>
+</resources>

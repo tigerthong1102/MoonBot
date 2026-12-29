@@ -123,6 +123,8 @@ class ChatActionsTest {
 
     @Test
     fun `a running bot can be interrupted, and cannot be given a second task`() {
+        val unpinned = ChatActions.sheet(Chat.BotChat(bot(busy = true)), false, true, canInterrupt = false)
+        assertFalse(unpinned.any { it.id == ChatActionId.INTERRUPT })
         val actions = sheet(Chat.BotChat(bot(busy = true)))
         val interrupt = actions.last()
         assertEquals(ChatActionId.INTERRUPT, interrupt.id)
@@ -159,7 +161,8 @@ class ChatActionsTest {
             Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false,
             desktopControls = false, canImportText = true,
         )
-        assertFalse(actions.single { it.id == ChatActionId.PHOTOS }.enabled)
+        assertTrue(actions.none { it.id == ChatActionId.PHOTOS })
+        assertTrue(actions.single { it.id == ChatActionId.PDF }.enabled)
         val files = actions.single { it.id == ChatActionId.FILES }
         assertTrue(files.enabled)
         assertEquals(R.string.mobile_import_text, files.title)

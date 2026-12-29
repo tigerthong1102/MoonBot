@@ -68,6 +68,24 @@ it("saves an Android attachment without push and clears pending downloads on sig
   expect(messages.slice(3)).toEqual([{ action: "inboxReady", user: "bob" }]);
 });
 
+it("requires an active, trusted captured touch before granting a mobile hold", () => {
+  vi.stubGlobal("location", new URL("https://inbox.example.test/?mobile=ios"));
+  vi.stubGlobal("webkit", {messageHandlers:{startupbotVoice:{postMessage: vi.fn()}}});
+  vi.stubGlobal("navigator", {userActivation: {isActive:false}});
+  const bridge = connectMobileVoice(vi.fn(), vi.fn());
+  const mic = document.createElement("button");
+  mic.id = "dictate-voice";
+  document.body.append(mic);
+  try {
+    const event = new PointerEvent("pointerdown", { pointerId:1, pointerType:"touch", isPrimary:true, button:0 });
+    mic.hasPointerCapture = () => true;
+    mic.dispatchEvent(event);
+    expect(bridge.requestHeldMicrophone(event)).toBe(false);
+    expect(bridge.requestHeldMicrophone({isTrusted:true})).toBe(false);
+    expect(bridge.requestMicrophone()).toBe(false);
+  } finally { mic.remove(); }
+});
+
 it("resumes out-of-order binary transfers without replaying accepted chunks", async () => {
   localStorage.setItem(key, "initial");
   const parts = Array.from({ length: 7 }, (_, i) => new Blob([String(i)], { type: "application/octet-stream" }));

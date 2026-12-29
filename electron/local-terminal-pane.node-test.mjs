@@ -59,3 +59,40 @@ test("concurrent terminal submissions reach the child as separate complete lines
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("annotation drafts require a live agent, never synchronize panes and never press Enter", async () => {
+  const pane = "17/101/%2";
+  let state = "codex:0:0:off";
+  const writes = [];
+  let reads = 0;
+  const run = async (args, data) => {
+    const [action, ...params] = args.slice(4);
+    if (action === "list-panes") return pane + ":sample\n";
+    if (action === "display-message") { reads++; return pane + ":" + state; }
+    writes.push({action,params,data});
+    return "";
+  };
+  const draft = value => localTerminalPane("/local-test","annotation",pane,value,run);
+  for (const rejected of ["plain", "StartupBot a\r", "StartupBot \x1b[0m", "StartupBot \u202e", "StartupBot \nnext"]) {
+    await assert.rejects(draft(rejected));
+  }
+  for (state of ["bash:0:0:off","codex:1:0:off","codex:0:1:off","claude:0:0:on"]) {
+    await assert.rejects(draft("StartupBot note"));
+  }
+  assert.equal(writes.length,0);
+  state = "codex:0:0:off";
+  reads = 0;
+  await draft("StartupBot note");
+  assert.equal(reads,2);
+  assert.equal(writes[0].data,"StartupBot note");
+  assert.deepEqual(writes.map(w=>w.action),["load-buffer","paste-buffer","delete-buffer"]);
+  assert.ok(writes[1].params.includes("-p"));
+  assert.equal(writes[1].params.at(-1),"%2");
+  writes.length = 0;
+  await assert.rejects(localTerminalPane("/local-test","annotation",pane,"StartupBot note",async (args,data) => {
+    const result = await run(args,data);
+    if (args.includes("load-buffer")) state = "sh:0:0:off";
+    return result;
+  }));
+  assert.deepEqual(writes.map(w=>w.action),["load-buffer","delete-buffer"]);
+});

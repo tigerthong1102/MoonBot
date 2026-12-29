@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_resources">Zasoby obszaru roboczego</string>
+    <string name="workspace_resource_skills">Umiejętności</string>
+    <string name="workspace_resource_enabled">Włączono</string>
+    <string name="workspace_resource_disabled">Wyłączono</string>
+    <string name="workspace_resource_loading">Wczytywanie…</string>
+    <string name="workspace_resource_unavailable">Nie można wczytać</string>
+    <string name="workspace_resource_no_skills">Brak umiejętności</string>
+    <string name="workspace_resource_memory">Pamięć</string>
+    <string name="workspace_resource_vault">Sejf</string>
+    <string name="workspace_resource_files_help">Korzystaj z załączników czatu na tym urządzeniu. Zarządzaj plikami obszaru roboczego na połączonym komputerze.</string>
+    <string name="workspace_resource_line_count">Wiersze: %1$d / %2$d</string>
+    <string name="workspace_resource_byte_count">Bajty: %1$d / %2$d</string>
+    <string name="workspace_resource_secret_count">Zapisane sekrety: %1$d</string>
+    <string name="workspace_resource_login_count">Zapisane dane logowania: %1$d</string>
+    <string name="workspace_resource_skill_status">%1$s • %2$s</string>
+</resources>

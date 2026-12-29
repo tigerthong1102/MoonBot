@@ -11,6 +11,7 @@ describe("StartupBot internal distribution boundary", () => {
     expect(workflow.permissions).toEqual({ contents: "read" });
     expect(workflow.on.workflow_dispatch.inputs.macos_runner.options).toEqual(["macos-26-intel", "macos-26"]);
     expect(workflow.jobs.macos["runs-on"]).toBe("${{ inputs.macos_runner || 'macos-26-intel' }}");
+    expect(workflow.jobs.macos["timeout-minutes"]).toBe("${{ inputs.macos_runner == 'macos-26' && 100 || 130 }}");
     expect(workflow.jobs.package.if).toBe("${{ !inputs.desktop && !inputs.mobile && !inputs.upgrade_baseline }}");
     const upgrade = workflow.jobs["windows-upgrade"];
     expect(upgrade.if).toBe("${{ inputs.upgrade_baseline != '' }}");

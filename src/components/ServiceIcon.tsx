@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { zaloMark } from "../../shared/zalo-mark.mjs";
 import { useState } from "react";
 import { bundledLogo, inkMark, lightTile, tileColour, type AppIconCard } from "@/lib/app-marks";
 import type { AppLogo } from "@/lib/app-logos";
@@ -23,6 +24,13 @@ export function localIconSources(card: IconCard): string[] {
 }
 
 export function AppMark({ logo, className }: { logo: AppLogo; className?: string }) {
+  if (logo === zaloMark) return (
+    <svg viewBox="0 0 32 32" data-app-mark="" data-zalo-logo="" aria-hidden="true" className={cn("shrink-0", className)}>
+      <rect width={32} height={32} rx={8} fill={`#${logo.hex}`} />
+      <path d={zaloMark.bubble} fill="white" />
+      <path d={logo.path} transform="translate(5 2)" fill={`#${logo.hex}`} />
+    </svg>
+  );
   const ink = inkMark(logo);
   return (
     <span data-app-mark="" className={cn("flex items-center justify-center", ink && "text-ink", className)}>

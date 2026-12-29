@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le divayisi.",
     "ios_account_intro": "Ngena ngemvume nge-imeyili yakho ukuze uxoxe lapha. Ungaxhuma kukhompuyutha kamuva.",
     "ios_account_other": "Ngena ngemvume kwenye i-akhawunti",
-    "ios_account_sign_in": "Ngena ngemvume ku-akhawunti yakho"
+    "ios_account_sign_in": "Ngena ngemvume ku-akhawunti yakho",
+    "mobile_connect_title": "Xhuma uhlelo lokusebenza noma i-plugin",
+    "mobile_connect_app_id": "I-ID yohlelo lokusebenza",
+    "mobile_connect_company_code": "Ikhodi yenkampani",
+    "mobile_connect_access_code": "Ikhodi yokuxhuma",
+    "mobile_connect_test": "Hlola ukuxhumeka",
+    "mobile_connect_disclosure": "La makhodi azothunyelwa ku-MISA kanye kuphela ukuze kuqinisekiswe ukuthi unemvume yokufinyelela. Awekho amakhodi noma amathokheni azogcinwa.",
+    "mobile_connect_verified": "Imvume yokufinyelela iqinisekisiwe. Akukho okugciniwe.",
+    "mobile_connect_failed": "Asikwazanga ukuqinisekisa imvume yakho yokufinyelela. Hlola amakhodi bese uzama futhi.",
+    "mobile_connect_productivity": "Ukusebenza kahle",
+    "mobile_connect_developer_tools": "Amathuluzi abathuthukisi bezinhlelo",
+    "mobile_connect_communication": "Ukuxhumana",
+    "mobile_connect_files": "Amafayela",
+    "mobile_connect_sales_and_crm": "Ukuthengisa ne-CRM",
+    "mobile_connect_design": "Ukuklama",
+    "mobile_connect_social": "Izinkundla zokuxhumana",
+    "mobile_connect_marketing": "Ukumaketha",
+    "mobile_connect_analytics": "Ukuhlaziywa kwedatha",
+    "mobile_connect_automation": "Ukuzenzakalela kwemisebenzi",
+    "mobile_connect_other_apps": "Ezinye izinhlelo zokusebenza",
+    "mobile_connect_finance": "Ezezimali",
+    "mobile_connect_computer_only": "Kukhompuyutha kuphela",
+    "mobile_connect_needs_pairing": "Kudingeka ukubhanqa",
+    "mobile_connect_not_connected": "Akuxhunyiwe",
+    "mobile_connect_connect_to_your_computer": "Xhuma kukhompuyutha yakho",
+    "mobile_connect_paste_hint": "Namathisela womathathu amakhodi ngesikhathi esisodwa ngokulandelana okubonisiwe, ikhodi eyodwa emgqeni ngamunye.",
+    "mobile_connect_paste_error": "Qiniseka ukuthi ukopishe womathathu amakhodi, ikhodi eyodwa emgqeni ngamunye.",
+    "mobile_connect_help": "Ngingawatholaphi amakhodi?"
   }
 }

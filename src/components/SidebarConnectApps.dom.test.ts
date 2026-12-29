@@ -3,7 +3,10 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+import { preferZalo } from "@/lib/zalo-market";
 import { initialState } from "@/state/store";
+
+vi.mock("@/lib/zalo-market", () => ({ preferZalo: vi.fn(() => false) }));
 
 const inventory = vi.hoisted(() => ({ services: {} as Record<string, { connected: boolean }> }));
 
@@ -28,8 +31,13 @@ async function pill(services: Record<string, { connected: boolean }>, circle = f
 }
 
 it("asks to connect apps until one is connected, then is simply the way into Apps", async () => {
-  expect(await pill({})).toEqual({ label: "Connect apps", faces: ["gmail", "slack", "notion"] });
-  expect(await pill({ github: { connected: false } }), "an app that is only listed is not connected").toEqual({ label: "Connect apps", faces: ["gmail", "slack", "notion"] });
+  expect(await pill({})).toEqual({ label: "Connect Apps", faces: ["gmail", "slack", "notion"] });
+  expect(await pill({ github: { connected: false } }), "an app that is only listed is not connected").toEqual({ label: "Connect Apps", faces: ["gmail", "slack", "notion"] });
   expect(await pill({ github: { connected: true } })).toEqual({ label: "Apps", faces: ["github", "gmail", "slack"] });
   expect((await pill({ github: { connected: true } }, true)).label, "and on the collapsed rail").toBe("Apps");
+});
+
+it("keeps Zalo first for the Vietnamese market", async () => {
+  vi.mocked(preferZalo).mockReturnValue(true);
+  expect(await pill({})).toEqual({ label: "Connect Apps", faces: ["zalo", "gmail", "slack"] });
 });

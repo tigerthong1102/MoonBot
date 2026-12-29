@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import { Phone as DesktopCallIcon } from "lucide-react";
+import { ZaloOwnerNotice } from "./ZaloOwnerNotice";
 import { BrowserVoiceDialog } from "./BrowserVoice";
 import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
@@ -11,13 +12,14 @@ import { DismissWarning } from "./DismissWarning";
 import { composerOrderStyle } from "@/lib/composer-layout";
 import { ComposerForkError } from "./ComposerFork";
 import { SideQuestionDrawer } from "./SideQuestionDrawer";
-import { Mic, Square } from "lucide-react";
+import { Square } from "lucide-react";
+import { VoiceMessageMic } from "./VoiceMessageMic";
 import { visibleMessages } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { tapHaptic } from "@/lib/haptics";
 import { ELEVATED_CARD, ELEVATED_COMPOSER, ELEVATED_FLOAT } from "./elevated";
 import { activeLocale, t } from "@/lib/i18n";
-import { isDictationToggle, isMacPlatform } from "@/lib/keyboard-shortcuts";
+import { isDictationToggle } from "@/lib/keyboard-shortcuts";
 import { applyComposerListKey } from "@/lib/composer-list";
 import { imeComposing, sendsMessage } from "@/lib/send-key";
 import { alternateSend, alternateSendLabel } from "@/lib/follow-up";
@@ -59,7 +61,7 @@ export function Composer(props: ComposerProps) {
     web, canLearn, webLesson, draftId, group, bot,
     reading, cancelReading, photoOwners, extractText, showLesson, nextText, guest, locked, mediaKind, chooseMedia,
     threadId, state, remoteClient, attachments, busy, blocking,
-    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,
+    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret, startInline,
     armTurn, inputRef, readTurn, pendingImage, removePicture, setAttachmentNotice,
     speechError, dismissSpeechError, side, fork, send, failedSends,
     retryFailedSend, commandListRef, commandMotion, commandCandidates, highlight, pickCommand,
@@ -74,12 +76,13 @@ export function Composer(props: ComposerProps) {
     profile, composerTask, suggestion, composerFocus, members, bots,
     appChoices, teammates, recording, stopDictation, spaceAfterPick, setDismissedAt,
     setDismissedSlashAt, handlePaste, sendKey, threadCommand, commandPickerOpen, slash,
-    mentionPickerOpen, mention, micShown, micClick, hasContent, onEditLast,
+    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, hasContent, onEditLast,
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,
-    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog
+    slot, contextMenu, sendNames, followUpDefault, approvalDialogs, threadCommandDialog, zalo
   } = useComposerController(props);
+  const connectApps = zalo.open ? () => dispatch({ type: "togglePlugins", open: true, surface: "apps" }) : undefined;
   const hasMedia = !!pendingImage || (web && attachments.some(a => a.kind === "paste" && a.webFileName));
   const draftAttachments = (
     <ComposerAttachments
@@ -105,7 +108,7 @@ export function Composer(props: ComposerProps) {
   );
   const phonePlus = singleRow && !locked && (
     <div className="flex shrink-0 items-center">
-      <PhonePlus
+      <PhonePlus onConnectApps={connectApps}
         onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()}
         goal={goal}
         webFind={webFind} teach={canLearn ? teachTask : undefined}
@@ -117,6 +120,7 @@ export function Composer(props: ComposerProps) {
   );
   return (
     <div className={cn("pointer-events-none relative px-4", simpleDock ? "pb-4" : "pb-3")}>
+      {zalo.review && <ZaloOwnerNotice web={web} review={zalo.review} />}
       {canSearch && (searchCommand || /^(?:tìm|tìm kiếm|tra cứu|search|web search|search the web|tìm trên web)(?:[.!?]*$)/iu.test(text.trim())) &&
         <div role="status" data-web-search="" className="pointer-events-auto mx-auto flex max-w-full items-center justify-center gap-2 px-2 text-xs text-ink-secondary">
           {viFollow?"Tìm trên web · OpenAI có thể tính thêm phí":"Web search · OpenAI may charge extra"}
@@ -141,7 +145,7 @@ export function Composer(props: ComposerProps) {
         !attachments.length && !busy && !locked && !blocking && !replyTo && !attachmentPending && channelMode === "chat" &&
         <MobileDraftReceiver key={draftId} receive={editText} />}
       {web && voice && !guest && !locked && !busy && voice.id===draftId && text===voice.base &&
-        <BrowserVoiceDialog mode={voice.mode} close={()=>setVoice(undefined)} insert={(words,read)=>{
+        <BrowserVoiceDialog mode={voice.mode} close={()=>setVoice(undefined)} startInline={startInline} insert={(words,read)=>{
           const next=voice.base && !/\s$/.test(voice.base)?voice.base+" "+words:voice.base+words;
           editText(next);setCaret(next.length);
           armTurn(read?{id:draftId}:undefined);
@@ -235,8 +239,8 @@ export function Composer(props: ComposerProps) {
           {hasMedia && phonePlus}
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
-              <ComposerPlusMenu onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
-              {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
+              <ComposerPlusMenu onConnectApps={connectApps} onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} />
+              {/* Simple mode shows a mode's chip only while it is on, so a choice made in the tools menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
               {modeBot && <PlaceMark bot={modeBot} task={composerTask} />}
@@ -310,7 +314,7 @@ export function Composer(props: ComposerProps) {
                 return;
               }
             }
-            if (micShown && isDictationToggle(e.nativeEvent)) {
+            if (micShown && micClick && isDictationToggle(e.nativeEvent)) {
               e.preventDefault();
               if (!e.nativeEvent.repeat) micClick();
               return;
@@ -362,7 +366,7 @@ export function Composer(props: ComposerProps) {
             )}
           />
           {stacked && (
-            <ComposerAdvancedTools profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
+            <ComposerAdvancedTools onConnectApps={connectApps} profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
               onVoice={openWebVoice} onMedia={onMedia} onAttach={() => fileInput.current?.click()} goal={goal} webFind={webFind} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
               callBotId={callShown && bot && !group && !placed ? bot.id : undefined}
               onPin={pinPlace} />
@@ -387,9 +391,8 @@ export function Composer(props: ComposerProps) {
         )}
         {!locked && <ComposerContextMenu bot={bot} group={group} members={members} handle={contextMenu} className={cn(simpleDock ? "size-7" : "size-8", advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL)} />}
         {micShown && !nextText.pending && (
-          <button
-            onClick={micClick} data-composer-end="mic"
-            aria-label={recording ? t("composer.dictation.stop") : t("composer.dictation.start")}
+          <VoiceMessageMic key={draftId} dictating={recording} toggle={micClick}
+            attach={allowVoiceMessage ? file => void pickFiles([file]) : undefined} error={setAttachmentNotice}
             className={cn(
               "flex shrink-0 items-center justify-center rounded-full",
               simpleDock ? "size-7" : "size-8",
@@ -397,10 +400,7 @@ export function Composer(props: ComposerProps) {
                 ? "animate-pulse bg-danger/20 text-danger"
                 : advanced || singleRow ? "text-ink-secondary hover:bg-raised hover:text-ink" : SIMPLE_CONTROL,
             )}
-            title={recording ? t("composer.dictation.stopHint") : t("composer.dictation.hintKey", { keys: isMacPlatform() ? "⌘D" : "Ctrl+D" })}
-          >
-            <Mic size={16} className="[&_rect]:fill-current" />
-          </button>
+          />
         )}
         {import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && !guest && !locked && !sendable && !nextText.pending && !busy && !placed && (bot || group) &&
           <button type="button" onClick={()=>openWebVoice?.("turns")} title={t("call.mode.menu")} aria-label={t("call.mode.menu")} data-call-root="composer"
@@ -424,6 +424,7 @@ export function Composer(props: ComposerProps) {
       {approvalDialogs}
       </div>
       {threadCommandDialog}
+      {zalo.dialog}
     </div>
   );
 }

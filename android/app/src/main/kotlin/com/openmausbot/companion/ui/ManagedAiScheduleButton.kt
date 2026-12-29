@@ -30,7 +30,7 @@ import java.util.UUID
 private fun usd(micros: Long) = "USD " + BigDecimal.valueOf(micros,6).stripTrailingZeros().toPlainString()
 private fun date(at: Long, zone: String) = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
     .withZone(ZoneId.of(zone)).format(Instant.ofEpochMilli(at))
-private data class Review(val account: String, val id: String, val key: String, val input: CompanionClient.AiInstruction, val quote: CompanionClient.AiQuote)
+private data class Review(val account: String, val id: String, val key: String, val input: CompanionClient.AiInstruction, val quote: CompanionClient.AiQuote, val fromDraft: Boolean)
 
 @Composable
 internal fun ManagedAiScheduleButton(session: Session, connectionId: String) {
@@ -79,7 +79,7 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
         busy=true
         scope.launch { try { work() } finally { busy=false;refresh++ } }
     }
-    fun prepare(user: String, input: CompanionClient.AiInstruction) = perform {
+    fun prepare(user: String, input: CompanionClient.AiInstruction, fromDraft: Boolean = false) = perform {
         val endpoint=session.connection.value?.serverEnvironmentId ?: return@perform
         val key=MessageDigest.getInstance("SHA-256").digest((endpoint+"\u0000"+user).toByteArray()).joinToString("") { "%02x".format(it) }
         val pending=prefs.getString(key,null)
@@ -92,11 +92,12 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
         }
         val q=session.mobileAccountRequest(connectionId){it.aiQuote(user,input)}
         if(q==null) feedback=R.string.ai_schedule_error
-        else {feedback=0;review=Review(user,pending?:UUID.randomUUID().toString(),key,input,q)}
+        else {feedback=0;review=Review(user,pending?:UUID.randomUUID().toString(),key,input,q,fromDraft)}
     }
-    ModalBottomSheet(onDismissRequest=close) {
+    val edited = prompt.isNotBlank() || time != "09:00" || runs != "1"
+    EditableSheet(busy, edited, close) { requestClose ->
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ai_schedule_title),style=MaterialTheme.typography.titleLarge)
+            DismissibleSheetTitle(stringResource(R.string.ai_schedule_title), requestClose, enabled = !busy)
             if (feedback!=0) Text(stringResource(feedback))
             TextButton(enabled=!busy,onClick={refresh++}) { Text(stringResource(R.string.ui_refresh)) }
             val user=account
@@ -128,7 +129,7 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                 OutlinedTextField(runs,{runs=it},enabled=!busy,label={Text(stringResource(R.string.ai_schedule_runs))})
                 Text(zone)
                 Button(enabled=!busy && prompt.isNotBlank() && runs.toIntOrNull() in 1..30 &&
-                    time.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")),onClick={ prepare(user,CompanionClient.AiInstruction(prompt.trim(),time,zone,runs.toInt())) }) {Text(stringResource(R.string.ai_schedule_review))}
+                    time.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")),onClick={ prepare(user,CompanionClient.AiInstruction(prompt.trim(),time,zone,runs.toInt()), fromDraft = true) }) {Text(stringResource(R.string.ai_schedule_review))}
             }
         }
     }
@@ -162,7 +163,11 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                         if (saved == null) feedback = R.string.ai_schedule_error
                         else {
                             prefs.edit().remove(r.key).commit()
-                            prompt = ""
+                            if (r.fromDraft) {
+                                prompt = ""
+                                time = "09:00"
+                                runs = "1"
+                            }
                             feedback = 0
                             list = saved
                         }

@@ -1,0 +1,18 @@
+<resources>
+    <string name="device_memory_personal">Kişisel</string>
+    <string name="device_memory_text">Metin yapıştır</string>
+    <string name="device_memory_save">Kaydet</string>
+    <string name="device_memory_delete">Sil</string>
+    <string name="device_memory_more">Daha fazla göster</string>
+    <string name="device_memory_export">Dışa aktar</string>
+    <string name="device_memory_notice">Veriler bu cihaza kaydedilir. AI Twin metni cihazda arar. Soru sorduğunuzda Ken ve özel sohbetteki botlar ilgili alıntıları alır. Cihaz değiştirirken her kaynağı dışa aktarın ve yeni cihazda aynı bölüme içe aktarın. Dosyaya sahip herkes içeriğini okuyabilir. TXT, MD, DOCX, .sbmemory.json · Kaynak başına 512 KiB metin.</string>
+    <string name="device_memory_error">Kaydedilemedi. Biçimi, boyutu, yinelenen kaynakları ve içe aktarma hedefini kontrol edin.</string>
+    <string name="device_online_draft">Çevrimiçi yapay zekâ ile taslak oluştur</string>
+    <string name="device_draft_notice">Göndermeden önce gözden geçirin. Yalnızca aşağıdaki soru, kaynak adları ve gösterilen alıntılar StartupBot üzerinden varsayılan yapay zekâ modeline gönderilir. Yapay zekâ bakiyeniz kullanılır. Taslak sohbet geçmişine kaydedilmez.</string>
+    <string name="device_draft_question">Örnek soru</string>
+    <string name="device_draft_review">Alıntıları incele</string>
+    <string name="device_draft_send">Bir kez gönder ve taslak oluştur</string>
+    <string name="device_draft_error">İlgili kaynakları, yapay zekâyla paylaşım iznini, bağlantıyı ve bakiyeyi kontrol edin. İstek gönderildiyse bakiyenizden düşülmüş olabilir.</string>
+    <string name="device_memory_sharing">Ken hem kendi kaynaklarını hem de kişisel kaynakları kullanır. Diğer botlar yalnızca kişisel kaynakları kullanır. Özel sohbette eşleşme olmasa bile her iletide kaynak adları, notlar ve Skill yapay zekâya gönderilebilir. Kullanımı durdurmak için kaynağı silin.</string>
+    <string name="device_memory_deletion">Cihazdaki tüm Twin dosyaları, notları ve Skill içerikleri de silinir. Önce her kaynağı dışa aktarın. Ken ve kişisel kaynaklar korunur.</string>
+</resources>

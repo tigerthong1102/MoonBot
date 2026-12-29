@@ -1,3 +1,6 @@
+import { currentTaskBot } from "./current-task-bot";
+export { currentTaskBot };
+import { forDirectSend } from "./direct-memory";
 import type { WebFileParts } from "../../shared/browser-documents";
 import { threadApprovalModes } from "./thread-approval-modes"; export { threadApprovalModes };
 import { used, acceptedModel } from "@/lib/update-events";
@@ -13,6 +16,7 @@ import { loadSnapshotBoundary, normalizeSnapshotFailure, readChatSnapshot } from
 import { openAfterFirstSnapshot } from "./first-snapshot";
 import { appendPeripheralUpdate, peripheralUpdate } from "./peripheral-snapshot";
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
+import { preserveForkDraftRevision, reduceDraftBlockSaved, withMessagePatch, type DraftBlockSaved } from "./draft-block";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
 import { rememberPictures } from "@/lib/browser-sent-pictures";
@@ -362,26 +366,6 @@ export interface BotProject {
 export type ProjectUpdatePatch = { name?: string; emoji?: string | null };
 
 
-export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
-  const task = bot.tasks?.find((candidate) => candidate.threadId === threadId);
-  if (!task) return bot;
-  return {
-    ...bot,
-    threadId,
-    modelSelection: task.modelSelection ?? bot.modelSelection,
-    approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
-    autoApprove: task.autoApprove ?? bot.autoApprove,
-    alwaysAllow: task.alwaysAllow ?? bot.alwaysAllow,
-    activity: task.activity ?? bot.activity,
-    busy: task.busy ?? (task.activity ? task.activity === "working" || task.activity === "waiting-on-you" : bot.busy),
-    unread: task.unread ?? bot.unread,
-    pinnedMessageId: task.pinnedMessageId,
-    turnStartedAt: task.turnStartedAt ?? null,
-    waitingForTeammates: task.waitingForTeammates ?? false,
-  };
-}
-
-
 function openedUnreadDivider(state: AppState, threadId: string, unread: boolean, messages: readonly Message[], lastReadMessageId?: string, hasMore?: boolean): AppState["unreadDivider"] {
   return unread ? unreadDividerFor(threadId, messages, lastReadMessageId, hasMore) : placeUnreadDivider(state.unreadDivider?.threadId === threadId ? state.unreadDivider : null, threadId, messages, Boolean(hasMore));
 }
@@ -691,6 +675,7 @@ export type Action =
   | { type: "createdBotSnapshot"; bot: BotAnnouncement; since: AppState["transcriptGeneration"]; olderSince: AppState["olderPageRevision"]; deletionRevision: number; heldAtStart: readonly Message[] }
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
+  | DraftBlockSaved
   | { type: "optimisticMessageRemoved"; threadId: string; sendId: string; restoreLeafId?: string | null }
   | { type: "computerStart"; botId: string; start: ComputerStart | null }
   | ({ type: "computerControl"; botId: string } & ComputerControlState)
@@ -910,7 +895,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelRefresh": case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
-      return reduceForkPanel(state, action);
+      return reduceForkPanel(state, preserveForkDraftRevision(state, action));
     case "showTeamMap":
     case "showFiles": case "showWebPanel": case "showPublishedApps": case "showSkillBurgers": case "showTeamFiles": case "showAnnouncements": case "showSkills":
       return {
@@ -1245,6 +1230,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       const kept = cleared.groups.find((candidate) => candidate.id === group.id)?.messages ?? [];
       return rewindThreadUpdatedAt(cleared, action.threadId, kept, task?.createdAt ?? group.createdAt, group.hasMore ? optimistic.optimisticThreadOrderAt : undefined);
     }
+    case "draftBlockSaved": return reduceDraftBlockSaved(state, action);
     case "messagePatched": {
       const stamped = movesThreadToTop(action.message) ? bumpThreadUpdatedAt(state, action.threadId, action.message.at, true, action.message.turnCompletedAt ?? action.message.at) : state;
       const bot = stamped.bots.find((b) => b.threadId === action.threadId);
@@ -1253,11 +1239,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         if (!group) return stamped;
         return {
           ...stamped,
-          groups: stamped.groups.map((g) =>
-            g.id === group.id
-              ? { ...g, messages: g.messages.map((m) => (m.id === action.message.id ? action.message : m)) }
-              : g,
-          ),
+          groups: stamped.groups.map((g) => g.id === group.id ? withMessagePatch(g, action.message) : g),
         };
       }
       const motion =
@@ -1269,10 +1251,7 @@ function reduceApp(state: AppState, action: Action): AppState {
               : "working"
           : null;
       const next = motion ? withMascotMotion(stamped, bot.id, motion) : stamped;
-      return updateBot(next, bot.id, (b) => ({
-        ...b,
-        messages: b.messages.map((m) => (m.id === action.message.id ? action.message : m)),
-      }));
+      return updateBot(next, bot.id, (b) => withMessagePatch(b, action.message));
     }
     case "computerStart": {
       const { [action.botId]: _ended, ...others } = state.computerStarts;
@@ -2298,13 +2277,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ? panel.messages : stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
           };
           const endWebTurn = import.meta.env.VITE_STARTUPBOT_BROWSER_APP==="1" ? startBrowserTurn(threadId,sendId) : undefined;
+          const memory = forDirectSend(action, botBeforeSend, () => stateRef.current);
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
-            .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
-                method: "POST",
+            .then(() => sendReconciled(() => memory.post((localMemory, signal) => api(`/api/bots/${action.botId}/messages`, {
+                method: "POST", signal,
                 body: JSON.stringify({ ...(import.meta.env.VITE_STARTUPBOT_BROWSER_APP === "1" && botBeforeSend && { webDocuments: action.webDocuments, webImage: action.webImage, webPhotoHistory: action.webPhotoHistory, webPhotoOnly: action.webPhotoOnly, webBackupModel: botBeforeSend.webBackupModel,
                   webSelection: (action.webImage && botBeforeSend.imageModelSelection) || currentTaskBot(botBeforeSend, threadId).modelSelection }),
-                  text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
-              }), arrived))
+                  localMemory, text: action.text, replyToId: action.replyToId, threadId, sendId, workBotUploadReceipts: action.workBotUploadReceipts, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.apps?.length ? { apps: action.apps } : {}) }),
+              })), arrived))
+            .finally(memory.close)
             .then((sent) => {
               const choice = botBeforeSend?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? botBeforeSend?.modelSelection;
               acceptedModel(choice?.model,stateRef.current.instances.find(i=>i.instanceId===choice?.instanceId)?.access);
@@ -2371,8 +2352,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "decideRequest": {
           const navigationAtDecision = selectionRevision.current;
-          const respond = () =>
-            api(`/api/threads/${action.threadId}/respond`, {
+          const respond = () => api(`/api/threads/${action.threadId}/respond`, {
               method: "POST",
               body: JSON.stringify({
                 requestId: action.requestId,
@@ -2398,6 +2378,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 });
               }
               const response = await respond();
+              if (response?.outcome === "unavailable") return action.onError?.(t("approval.status.expired"));
               if (response?.settlementPending && typeof response.message === "string") {
                 showError(new Error(response.message));
               }

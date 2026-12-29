@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {groupReference} from "./native-group-authority.mjs";
 import {transcriptReply} from "../../shared/account-transcript.mjs";
 
 export function currentTurn(db,owner,thread,last) {
@@ -13,6 +14,7 @@ export async function replyAccountTranscript(ledger,origin,local,identity,input)
   ledger.requireOpen(account);
   const {db}=ledger;
   const {thread,id,prompt,last}=reply;
+  if([thread,id,last].some(value=>groupReference(db,account,value)))return {status:404};
   const receipt=()=>{
     const row=db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(account,id);
     if (!row) return;

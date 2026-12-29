@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_data_title">Таблицы данных</string>
+    <string name="native_data_scope">Просмотр сохранённых на этом компьютере таблиц только для чтения.</string>
+    <string name="native_data_changed">Подключение изменилось. Откройте таблицы данных снова.</string>
+    <string name="native_data_unavailable">Таблицы данных недоступны. Дождитесь завершения операций с данными на компьютере и обновите.</string>
+    <string name="native_data_refresh">Обновить</string>
+    <string name="native_data_back">К списку таблиц</string>
+    <string name="native_data_partial">Некоторые столбцы или таблицы не отображаются.</string>
+    <string name="native_data_no_rows">Нет строк для просмотра.</string>
+    <string name="native_data_omitted">Не отображается</string>
+    <string name="native_data_null">Пустое значение</string>
+    <string name="native_data_more_rows">Другие строки не показаны в этом предпросмотре.</string>
+    <string name="native_data_empty">Нет сохранённых таблиц.</string>
+    <string name="native_data_type_text">Текст</string>
+    <string name="native_data_type_integer">Целое число</string>
+    <string name="native_data_type_decimal">Десятичное число</string>
+    <string name="native_data_type_number">Число</string>
+    <string name="native_data_type_boolean">Логическое значение</string>
+    <string name="native_data_type_date">Дата</string>
+    <string name="native_data_type_datetime">Дата и время</string>
+</resources>

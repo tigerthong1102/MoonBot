@@ -25,6 +25,7 @@ await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 const { shared, mail: mailKeys } = JSON.parse(await readFile(new URL("./catalog-keys.json", import.meta.url), "utf8"));
 const sharedKeys = new Set(shared);
 const messages = {};
+const browserSpeechNotices = {};
 const mail = {};
 const invitationLanguages = Object.fromEntries(JSON.parse(await readFile(new URL("../../../shared/localization/registry.json", import.meta.url), "utf8"))
   .map(({ id, native }) => [id, native]));
@@ -33,6 +34,8 @@ const languageNames = JSON.parse(await readFile(new URL("../../../shared/app-lan
 for (const locale of Object.keys(languageNames)) {
   const path = new URL("../../../src/locales/" + locale + ".json", import.meta.url);
   const catalog = JSON.parse(await readFile(path, "utf8"));
+  if (!catalog["browserVoice.online"]?.trim()) throw Error("Missing browser speech notice for " + locale);
+  browserSpeechNotices[locale] = catalog["browserVoice.online"];
   mail[locale] = Object.fromEntries(mailKeys.map(key => {
     const value = catalog["personalInbox." + key];
     if (!value?.trim()) throw new Error("Missing inbox email text for " + locale + ": " + key);
@@ -104,6 +107,7 @@ await writeFile(new URL("./public/inbox-select-template.js", import.meta.url),
   "export const selectMarkup = " + JSON.stringify(selectMarkup) + ";\n");
 await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
   ["messages", messages], ["languageNames", languageNames], ["invitationLanguages", invitationLanguages],
+  ["browserSpeechNotices", browserSpeechNotices],
 ].map(([name, value]) => "export const " + name + " = " + JSON.stringify(value) + ";").join("\n") + "\n");
 
 

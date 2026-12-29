@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_file_review_title">審閱檔案</string>
+    <string name="native_file_review_select">在原始檔案中選取文字，然後撰寫評論。</string>
+    <string name="native_file_review_note">您的評論</string>
+    <string name="native_file_review_send">將評論傳送給 AI</string>
+    <string name="native_file_review_retry">重試相同評論</string>
+    <string name="native_file_review_unknown">評論尚未確認。重試前請檢查對話。</string>
+    <string name="native_file_review_unavailable">無法審閱此檔案。請從已更新的電腦開啟連結的 Markdown 或文字檔。</string>
+    <string name="native_file_review_scope_changed">連線已變更。重試前請檢查原始對話。</string>
+    <string name="native_file_review_queued">佇列中的項目</string>
+    <string name="native_file_review_privacy">請先在隱私設定中允許與 AI 分享。</string>
+</resources>

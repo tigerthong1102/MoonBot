@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { exportTranscriptMessage } from "../published-page-transcript.ts";
 import { readSourceLines, SOURCE_FILE_MAX } from "../message-source-lines.ts";
 import { userError } from "../user-errors.ts";
 import { basename, join } from "node:path";
@@ -33,7 +34,7 @@ import {
   canOpenOutsideWorkspaceMessageFile, listMessageFolder, MESSAGE_FILE_DOWNLOAD_MAX_BYTES, MESSAGE_FILE_MAX_BYTES, messageAttachmentName, messageFileDisposition, messageFileDownloadName, messageFolderEntryName,
   messageImageTargetAt, messageReferencesFile, openMessageFile, openMessageFolderEntry, openOutsideWorkspaceMessageFile, referencedFileName,
 } from "../message-file.ts";
-import { ownerOrAdmin, resolveRequestAuth, type RequestAuth, type ResolveOptions } from "../request-auth.ts";
+import { fromPairedDevice, ownerOrAdmin, resolveRequestAuth, type RequestAuth, type ResolveOptions } from "../request-auth.ts";
 import type { queuedSteerSnapshot } from "../steer-queue.ts";
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
 import { answerAsleep, backgroundWhileAsleep } from "../cloud-power.ts";
@@ -42,6 +43,25 @@ import { createJobRoutes } from "./jobs.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 const UPLOADED_NAME = /^[A-Za-z0-9-]+\.[A-Za-z0-9]{1,10}$/;
+
+function mobileSearchThreads(store: Pick<Store, "bots" | "groups">, visible: VisibleSet) {
+  const ids = new Set<string>();
+  const add = (task: { threadId: string; private?: boolean; routineRunId?: string; shopReadOnly?: boolean }) => {
+    if (!task.private && task.routineRunId == null && !task.shopReadOnly && visible.thread(task.threadId)) {
+      ids.add(task.threadId);
+    }
+  };
+  for (const bot of store.bots) {
+    if (bot.hidden) continue;
+    if (bot.tasks?.length) bot.tasks.forEach(add);
+    else add(bot);
+  }
+  for (const group of store.groups) {
+    if (group.tasks?.length) group.tasks.forEach(add);
+    else add(group);
+  }
+  return ids;
+}
 
 export type MessagePage = { messages: Array<Message | Record<string, unknown>>; hasMore?: boolean; activeLeafId: string | null };
 
@@ -617,7 +637,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         if (!ids) activePaths.set(threadId, (ids = new Set(store.activePath(threadId).map((m) => m.id))));
         return ids.has(messageId);
       };
-      const found = await searchMessagesAsync(q, visible.everything ? limit : Math.min(limit * 10, 1_000), threadId);
+      const mobile = fromPairedDevice(req, auth) ||
+        (auth.kind === "session" && auth.via === "bearer" && auth.session.deviceKind === "phone");
+      const allowed = mobile ? [...mobileSearchThreads(store, visible)] : undefined;
+      const found = await searchMessagesAsync(q, mobile || visible.everything ? limit : Math.min(limit * 10, 1_000), threadId, allowed, mobile);
       // A scan may outlive a revocation or audience edit: authorize again after the await.
       if (HOSTED_WORKSPACE && auth.kind === "session") {
         const failure = workspaceAccess ? await workspaceAccess.authorize(req, auth)
@@ -632,8 +655,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       if (!current.auth) return json(res, current.status, { error: current.error });
       const currentVisible = visibleTo(viewerFor(current.auth));
       if (threadId && !currentVisible.thread(threadId)) return json(res, 404, { error: "no such conversation" });
+      const eligible = mobile ? mobileSearchThreads(store, currentVisible) : undefined;
       const hits = found
-        .filter((hit) => currentVisible.thread(hit.threadId))
+        .filter((hit) => eligible ? eligible.has(hit.threadId) : currentVisible.thread(hit.threadId))
         .slice(0, limit)
         .map((hit) => {
           const bot = store.botByThread(hit.threadId);
@@ -642,7 +666,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
           const active = onActivePath(hit.threadId, hit.messageId);
           if (bot) {
             const task = store.taskByThread(bot.id, hit.threadId);
-            return { ...hit, botId: bot.id, name: bot.name, task: task?.title, onActivePath: active };
+            const result = bot.hidden || task?.private || task?.routineRunId != null
+              ? { ...hit, previewSafe: false, snippet: "", matchStart: 0, matchLength: 0 }
+              : hit;
+            return { ...result, botId: bot.id, name: bot.name, task: task?.title, onActivePath: active };
           }
           if (group) {
             const task = store.groupTaskByThread(group.id, hit.threadId);
@@ -668,7 +695,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         ? (store.taskByThread(bot.id, threadId)?.title || bot.name)
         : (store.groupTaskByThread(group!.id, threadId)?.title || group!.name);
       const filename = (title.replace(/[^\w\- ]+/g, "").trim() || "conversation").slice(0, 60);
-      const messages = store.activePath(threadId);
+      const messages = store.activePath(threadId).map((message) => exportTranscriptMessage(message, format));
+      // Companion clients must not share an unprojected legacy export.
+      res.setHeader("X-StartupBot-Transcript", "published-page-v1");
+      res.setHeader("Cache-Control", "private, no-store");
       if (format === "json") {
         const slim = messages.map(({ png: _png, mime: _mime, ...rest }) => rest);
         res.writeHead(200, {

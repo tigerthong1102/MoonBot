@@ -100,6 +100,13 @@ enum AnimalCatalog {
         }
     }
     private static let search = Search()
+    static func batchMascot(_ name: String) -> String? {
+        let term = clean(name)
+        let keys = (search.folded["vi"]?[term] ?? []).union(search.folded["en"]?[term] ?? [])
+        guard keys.count == 1, let key = keys.first, ids.contains("animal-" + key) else { return nil }
+        return "animal-" + key
+    }
+
     static func matches(_ query: String, locale: Locale = .current) -> [AnimalIcon] {
         let term = clean(query)
         if term.isEmpty { return items }

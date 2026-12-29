@@ -1,5 +1,5 @@
 {
-  "source": "7dd3138c1220fa9877023a8f63ebcc66b285ecb57dc65e9a0812041c8efccc65",
+  "source": "8c95b0c43230ce3c12693b762d33ecb311c83137c8846616b6ea5f86e188c7f9",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -229,6 +229,33 @@
     "ios_trusted_computer": "ਇਸ ਡੀਵਾਈਸ ਨੂੰ ਕਿਹੜੇ ਭਰੋਸੇਯੋਗ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰਨਾ ਹੈ, ਇਹ ਤੁਸੀਂ ਤੈਅ ਕਰਦੇ ਹੋ।",
     "ios_account_intro": "ਇੱਥੇ ਚੈਟ ਕਰਨ ਲਈ ਆਪਣੀ ਈਮੇਲ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ। ਤੁਸੀਂ ਬਾਅਦ ਵਿੱਚ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰ ਸਕਦੇ ਹੋ।",
     "ios_account_other": "ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ",
-    "ios_account_sign_in": "ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ"
+    "ios_account_sign_in": "ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "mobile_connect_title": "ਐਪ ਜਾਂ ਪਲੱਗਇਨ ਕਨੈਕਟ ਕਰੋ",
+    "mobile_connect_app_id": "ਐਪ ਆਈਡੀ",
+    "mobile_connect_company_code": "ਕੰਪਨੀ ਦਾ ਕੋਡ",
+    "mobile_connect_access_code": "ਕਨੈਕਸ਼ਨ ਕੋਡ",
+    "mobile_connect_test": "ਕਨੈਕਸ਼ਨ ਦੀ ਜਾਂਚ ਕਰੋ",
+    "mobile_connect_disclosure": "ਸਿਰਫ਼ ਪਹੁੰਚ ਦੀ ਪੁਸ਼ਟੀ ਲਈ ਇਹ ਕੋਡ ਇੱਕ ਵਾਰ MISA ਨੂੰ ਭੇਜੋ। ਕੋਈ ਵੀ ਕੋਡ ਜਾਂ ਟੋਕਨ ਸੇਵ ਨਹੀਂ ਕੀਤਾ ਜਾਂਦਾ।",
+    "mobile_connect_verified": "ਪਹੁੰਚ ਦੀ ਪੁਸ਼ਟੀ ਹੋ ਗਈ ਹੈ। ਕੁਝ ਵੀ ਸੇਵ ਨਹੀਂ ਕੀਤਾ ਗਿਆ।",
+    "mobile_connect_failed": "ਪਹੁੰਚ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋ ਸਕੀ। ਕੋਡਾਂ ਦੀ ਜਾਂਚ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "mobile_connect_productivity": "ਉਤਪਾਦਕਤਾ",
+    "mobile_connect_developer_tools": "ਡਿਵੈਲਪਰ ਟੂਲ",
+    "mobile_connect_communication": "ਸੰਚਾਰ",
+    "mobile_connect_files": "ਫ਼ਾਈਲਾਂ",
+    "mobile_connect_sales_and_crm": "ਵਿਕਰੀ ਅਤੇ CRM",
+    "mobile_connect_design": "ਡਿਜ਼ਾਈਨ",
+    "mobile_connect_social": "ਸੋਸ਼ਲ ਮੀਡੀਆ",
+    "mobile_connect_marketing": "ਮਾਰਕੀਟਿੰਗ",
+    "mobile_connect_analytics": "ਡਾਟਾ ਵਿਸ਼ਲੇਸ਼ਣ",
+    "mobile_connect_automation": "ਆਟੋਮੇਸ਼ਨ",
+    "mobile_connect_other_apps": "ਹੋਰ ਐਪਾਂ",
+    "mobile_connect_finance": "ਵਿੱਤ",
+    "mobile_connect_computer_only": "ਸਿਰਫ਼ ਕੰਪਿਊਟਰ ’ਤੇ",
+    "mobile_connect_needs_pairing": "ਪੇਅਰ ਕਰਨ ਦੀ ਲੋੜ ਹੈ",
+    "mobile_connect_not_connected": "ਕਨੈਕਟ ਨਹੀਂ ਹੈ",
+    "mobile_connect_connect_to_your_computer": "ਆਪਣੇ ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰੋ",
+    "mobile_connect_paste_hint": "ਦਿਖਾਏ ਗਏ ਕ੍ਰਮ ਵਿੱਚ ਤਿੰਨੋਂ ਕੋਡ ਇੱਕੋ ਵਾਰ ਪੇਸਟ ਕਰੋ। ਹਰ ਲਾਈਨ ਵਿੱਚ ਇੱਕ ਕੋਡ ਰੱਖੋ।",
+    "mobile_connect_paste_error": "ਪੱਕਾ ਕਰੋ ਕਿ ਤੁਸੀਂ ਤਿੰਨੋਂ ਕੋਡ ਕਾਪੀ ਕੀਤੇ ਹਨ ਅਤੇ ਹਰ ਲਾਈਨ ਵਿੱਚ ਇੱਕੋ ਕੋਡ ਹੈ।",
+    "mobile_connect_help": "ਮੈਨੂੰ ਕੋਡ ਕਿੱਥੋਂ ਮਿਲਣਗੇ?"
   }
 }

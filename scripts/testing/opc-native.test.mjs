@@ -39,6 +39,28 @@ it.each([false,true])("keeps the quote in a separate sales draft with consent=%s
   expect(f.generations).toHaveLength(0);
 });
 
+it("lists and opens more than ten companies across web and native without bypassing review or version checks",async()=>{
+  const index=[];
+  for (let version=0;version<12;version++) {
+    const name="Công ty "+(version+1);
+    const body={action:"create",version,profile:{...profile,name}};
+    const response=version%2===0 ? await phone(body) : await f.call("/opc",web,{account:"alice",...body});
+    expect(response.status).toBe(200);
+    const {id,revision}=await response.json();
+    index.push({id,name,revision});
+  }
+  const last=index.at(-1);
+  expect((await phone({action:"create",version:11,profile})).status).toBe(409);
+  expect((await phone({action:"create",version:12,profile:{...profile,approved:false}})).status).toBe(400);
+  const native=await (await phone({action:"list"})).json();
+  expect(native.version).toBe(12);
+  expect(native.companies).toHaveLength(12);
+  expect(native.companies).toEqual(expect.arrayContaining(index));
+  expect(await (await f.call("/opc",web,{account:"alice",action:"list"})).json()).toEqual(native);
+  expect(await (await phone({action:"visit",id:last.id})).json()).toMatchObject({...last,tasks:[]});
+  expect(f.generations).toHaveLength(0);
+});
+
 it("keeps native company decisions in sync with the web record",async()=>{
   expect((await (await phone()).json()).opcAccount).toBe("alice");
   const index=await (await phone({action:"list"})).json();

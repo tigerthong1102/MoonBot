@@ -2,4 +2,3 @@
 "NSCameraUsageDescription" = "StartupBot usa la fotocamera solo per scansionare i codici QR mostrati sul computer quando abbini un dispositivo o contatti un bot.";
 "NSMicrophoneUsageDescription" = "StartupBot usa il microfono quando detti messaggi o registri messaggi vocali.";
 "NSSpeechRecognitionUsageDescription" = "Con StartupBot puoi dettare messaggi. Se supportato, il riconoscimento vocale avviene su questo dispositivo. In caso contrario, l’audio può essere inviato ad Apple per il riconoscimento vocale.";
-"NSFaceIDUsageDescription" = "Usa Face ID per sbloccare la chat privata di AI Twin su questo telefono.";

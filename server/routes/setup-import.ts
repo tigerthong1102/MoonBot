@@ -25,6 +25,7 @@ import { createZaloClawbotSessionRoutes } from "./zalo-clawbot-session.ts";
 import { createZaloOwnerDiscovery } from "../zalo-owner-discovery.ts";
 import { createZaloOwnerDiscoveryRoutes } from "./zalo-owner-discovery.ts";
 import { createZaloOwnerPairingRoutes } from "./zalo-owner-pairing.ts";
+import { createZaloOwnerChatRoutes } from "./zalo-owner-chat.ts";
 import { createZaloOwnerRuntimeRoutes } from "./zalo-owner-runtime.ts";
 import type { ZaloDesktopCredentials } from "../zalo-desktop-credentials.ts";
 import type { ZaloPersonalDesktopCredentials } from "../zalo-personal-desktop-credentials.ts";
@@ -177,5 +178,29 @@ export function createDesktopImportRoutes(deps: SetupImportRouteDeps): RouteHand
       try { eraseZaloPersonalAccount(db, accountId); } finally { db.close(); } } });
   const discovery = createZaloOwnerDiscovery({ allowed: zaloOwnerDiscoveryEnabled });
   const ownerRuntime = createZaloOwnerRuntimeRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials);
-  return Object.assign([createSetupImportRoutes(deps), ...(personal && personalRuntime ? [createZaloPersonalLoginRoutes(deps.local, personal, personalEnabled), createZaloPersonalRuntimeRoutes(deps.local, runtimeEnabled, personalRuntime, personal, openPersonalDb, lease)] : []), createZaloOfficialRoutes(deps.local), deps.zaloOaConnection ?? createZaloOaConnectionRoutes(deps.local, deps.zaloOaCredentials, undefined, undefined, undefined, deps.zaloOaRuntime?.beginRemoval), ...(deps.zaloOaRuntime ? [createZaloOaRuntimeRoutes(deps.local, deps.zaloOaRuntime)] : []), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials, ownerRuntime), ownerRuntime, createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)], { shutdown: () => { personalRuntime?.shutdown(); personal?.cancel(); } });
+  return Object.assign([
+    createSetupImportRoutes(deps),
+    ...(personal && personalRuntime ? [
+      createZaloPersonalLoginRoutes(deps.local, personal, personalEnabled),
+      createZaloPersonalRuntimeRoutes(deps.local, runtimeEnabled, personalRuntime, personal, openPersonalDb, lease),
+    ] : []),
+    createZaloOfficialRoutes(deps.local),
+    deps.zaloOaConnection ?? createZaloOaConnectionRoutes(deps.local, deps.zaloOaCredentials, undefined, undefined, undefined, deps.zaloOaRuntime?.beginRemoval),
+    ...(deps.zaloOaRuntime ? [createZaloOaRuntimeRoutes(deps.local, deps.zaloOaRuntime)] : []),
+    createZaloPairingRoutes(deps.local),
+    createZaloReplyRoutes(deps.local),
+    createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions),
+    createZaloClawbotSessionRoutes(deps.local, sessions),
+    createZaloOwnerDiscoveryRoutes(deps.local, discovery),
+    createZaloOwnerPairingRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials, ownerRuntime),
+    ownerRuntime,
+    createZaloOwnerChatRoutes(deps.local, discovery, ownerRuntime, deps.zaloCredentials),
+    createZaloWorkflowReviewRoutes(deps.local),
+    createZaloErasureRoutes(deps.local),
+    zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route,
+    createZaloKnowledgeRoutes(deps.local),
+  ], { shutdown: () => {
+    ownerRuntime.shutdown(); discovery.shutdown();
+    personalRuntime?.shutdown(); personal?.cancel();
+  } });
 }

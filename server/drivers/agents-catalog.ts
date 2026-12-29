@@ -127,6 +127,7 @@ const CHIEF_PROFILE_TARGET = " A Chief of Staff may pass for_bot_id (from list_b
 const CHIEF_SKILL_ACTION = "teammates";
 const CHIEF_SKILLS_TARGET = " A Chief of Staff may switch teammates' skills in one go (action teammates).";
 const APPLIES_AT_ONCE = " It applies at once, with an Undo where possible: read the result before saying it did.";
+const NEW_BOT_MASCOT = { type: "string", description: "Create only: requested mascot ID, e.g. animal-dog. Repeats allowed. Omit for random." };
 const APPLIES_OUTCOME = APPLIES_AT_ONCE + " It never raises another bot's execution permissions.";
 
 
@@ -368,6 +369,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         name: { type: "string", description: "Short, unique display name for the specialist." },
+        mascotBody: NEW_BOT_MASCOT,
         role: { type: "string", description: "The specialist's job title or role." },
         instructions: { type: "string", description: "What this specialist is responsible for and how it should work." },
         copy_from_bot_id: { type: "string", description: "To duplicate or replace a bot: its id. Copies its soul, role and model; instructions are added after." },
@@ -398,7 +400,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "propose_team_setup",
-    description: "Chief only: one requested plan using list_team_setup IDs. One op per bot, 40 total, 8 new. Use authorized teams or add a team in newTeams with a specialist. Model changes affect new threads. mcpServers sets an existing bot's MCP servers; no other execution permission changes. CEO plans need review. Otherwise:" + APPLIES_AT_ONCE,
+    description: "Chief only: one requested plan using list_team_setup IDs. Up to 40 ops, 8 creates, or one numbered create with count. Use authorized teams or add a team in newTeams with a specialist. Model changes affect new threads. mcpServers sets an existing bot's MCP servers; no other execution permission changes. CEO plans and numbered batches need review. Otherwise:" + APPLIES_AT_ONCE,
     inputSchema: {
       type: "object", additionalProperties: false,
       properties: {
@@ -409,9 +411,11 @@ const TOOL_DEFINITIONS = [
           properties: {
             action: { type: "string", enum: ["create", "update"] },
             key: { type: "string", description: "create: your short name for the new bot." },
+            count: { type: "integer", minimum: 2, maximum: 100, description: "One create only: repeat the profile, numbering names 1 to count. Requires approval." },
             botId: { type: "string", description: "update: the bot's id from list_team_setup." },
             fields: { type: "object", additionalProperties: false, properties: {
               name: { type: "string", maxLength: 100 }, title: { type: "string", maxLength: 200 },
+              mascotBody: NEW_BOT_MASCOT,
               chiefOfStaff: { type: "boolean", description: "Appoint or remove the team's Chief; one per team, so demote the current one in this plan. Grants no other access." },
               description: { type: "string", maxLength: 4000 }, soul: { type: "string", description: "Create with name, title, soul and modelSelection or CEO modelWorkload." },
               soulAppend: { type: "string", description: "update, instead of soul: text to append." },

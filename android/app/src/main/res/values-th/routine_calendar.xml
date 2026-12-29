@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routine_calendar_title">ปฏิทินกำหนดการ</string>
+    <string name="routine_calendar_timezone">เขตเวลาของอุปกรณ์เมื่อเปิดปฏิทิน</string>
+    <string name="routine_calendar_explanation">แสดงเฉพาะบันทึกรอบการทำงานจริงและรอบถัดไปที่โฮสต์รายงาน ไม่ได้คาดการณ์รอบที่เกิดซ้ำหลังจากนั้น</string>
+    <string name="routine_calendar_refresh">รีเฟรชปฏิทิน</string>
+    <string name="routine_calendar_unavailable">ไม่สามารถใช้ปฏิทินได้ โปรดเชื่อมต่อกับพื้นที่ทำงานที่จับคู่แล้วและรีเฟรช</string>
+    <string name="routine_calendar_snapshot">เวลาที่อ่านสแนปช็อต</string>
+    <string name="routine_calendar_truncated">ไม่แสดงบางรายการในปฏิทิน</string>
+    <string name="routine_calendar_empty">ไม่มีรายการที่รายงาน</string>
+    <string name="routine_calendar_reported_next">รอบถัดไปที่รายงาน</string>
+    <string name="routine_calendar_manual">บันทึกรอบการทำงานแบบแมนนวล</string>
+    <string name="routine_calendar_receipt">บันทึกรอบการทำงาน</string>
+    <string name="routine_calendar_view">มุมมองกำหนดเวลา</string>
+    <string name="routine_calendar_week">สัปดาห์</string>
+    <string name="routine_calendar_day">วัน</string>
+    <string name="routine_calendar_previous">วันที่ก่อนหน้า</string>
+    <string name="routine_calendar_next">วันที่ถัดไป</string>
+    <string name="routine_calendar_today">วันนี้</string>
+    <string name="routine_calendar_queued">อยู่ในคิว</string>
+    <string name="routine_calendar_unknown">ไม่ทราบ</string>
+</resources>

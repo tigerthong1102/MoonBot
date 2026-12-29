@@ -380,7 +380,7 @@ class ConnectedAppsForegroundWiringTest {
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertIsDisplayed()
         compose.onAllNodesWithText("Composio · app.startupbot.ai")[0].assertIsDisplayed()
         compose.onNodeWithText("Connect Zalo").assertIsDisplayed()
-        compose.onNodeWithText("Manage messages, customers and orders.").assertIsDisplayed()
+        compose.onNodeWithText("Manage messages, customers and orders.").assertDoesNotExist()
         compose.onNodeWithText("Google Calendar").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("Zalo")
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
@@ -424,7 +424,7 @@ class ConnectedAppsForegroundWiringTest {
             }
         }
         compose.onNodeWithText("Kết nối Zalo").assertIsDisplayed()
-        compose.onNodeWithText("Nhận tin nhắn, quản lý khách và đơn hàng.").assertIsDisplayed()
+        compose.onNodeWithText("Nhận tin nhắn, quản lý khách và đơn hàng.").assertDoesNotExist()
         compose.onNodeWithTag("shop-open-zalo").assertIsDisplayed().performClick()
         compose.onNodeWithTag("zalo-token-guide").assertIsDisplayed()
         compose.onNodeWithTag("zalo-close").assertIsDisplayed().performClick()

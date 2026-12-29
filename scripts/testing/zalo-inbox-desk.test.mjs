@@ -32,7 +32,8 @@ it.each(["owner","staff"])("keeps a closed parking enquiry and its queued acknow
   const store={save:vi.fn(),publish:vi.fn(),record:vi.fn(),acknowledged:()=>true,
     enqueue:(_row,id)=>pending.add(id),cancelPending:(_row,id)=>pending.delete(id),
     releasePending:vi.fn(),cancelRole:vi.fn(),inventory:{delivered:vi.fn()},
-    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{find:()=>ticket,byId:()=>ticket,put:(_row,item)=>{ticket=item;}}};
+    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{care:{handled:vi.fn(),fulfill:vi.fn(),
+      read:vi.fn(),version:(_row,item)=>item.version},find:()=>ticket,byId:()=>ticket,put:(_row,item)=>{ticket=item;}}};
   const events=shopEvents(store,()=>now,true);
   const send=(text,person={sender:"buyer",chat:"room"})=>events.inbound(row,{
     senderId:person.sender,conversationId:person.chat,timestamp:++now,messageId:String(now),text});
@@ -40,6 +41,7 @@ it.each(["owner","staff"])("keeps a closed parking enquiry and its queued acknow
   send("Chốt DH001-1");
   const order=book.orders[0];
   expect(order.phase).toBe("kitchen");
+  expect(store.inbox.care.fulfill).toHaveBeenCalledWith(row,order.sender,order.items,store.cancelPending);
   send("Có chỗ đậu xe không?");
   expect(ticket.messages.at(-1).from).toBe("ken");
   updateTicket(store,row,{action:"ticketState",id:ticket.id,ticketVersion:ticket.version,authority:1,state:"closed"},now);
@@ -76,12 +78,14 @@ it.each([
   const row={phase:"active",endpoint:"shop",data:{roles:{},book}};
   const pending=new Set([ticket.id]);
   const store={save:vi.fn(),record:vi.fn(),publish:vi.fn(),enqueue:vi.fn(),releasePending:vi.fn(),
+    canResume:vi.fn((current,item)=>current===row && item===order && !!item.hold),
     favorites:{completed:vi.fn()},inventory:{delivered:vi.fn()},
     cancelPending:(_row,id,affected)=>(!affected || affected({text})) && pending.delete(id),
-    inbox:{find:()=>ticket,put:vi.fn()}};
+    inbox:{care:{clear:vi.fn(),restock:vi.fn()},find:()=>ticket,put:vi.fn()}};
   if(change==="collect")syncOrderTicket(store,row,order,[],100);
   else shopEvents(store,()=>100,true).act(row,{id:order.id,orderRevision:1,consent:true,amount:45000,
     action:["resume","cancel"].includes(change)?"step":change,step:change});
+  if(change==="resume")expect(store.canResume).toHaveBeenCalledWith(row,order);
   expect(pending.has(ticket.id)).toBe(!cancel);
   expect(ticket.state).toBe(cancel?"open":"waiting");
   if(cancel)expect(ticket.version).toBe(3);
@@ -155,6 +159,36 @@ it("routes replies only to the consenting customer and rejects stale device acti
   expect((await call({...send,ticketVersion:3,consent:true})).status).toBe(409);
   expect(f.generations).toHaveLength(0);
 });
+it.each([
+  [true,"Nhớ thông tin: Tên: Mai; Địa chỉ: 123 Test Avenue","Quên thông tin"],
+  [true,"Remember my details: Name: Alex; Preference: Delivery.","Forget my profile"],
+  ["manual","Remember my details: Name: Alex; Preference: Home delivery","Forget my profile"],
+  [true,"Remember my details: Name: Mai; Address: 123 Test Avenue","Forget my profile"],
+  ["manual","Nhớ thông tin: Tên: Mai; Địa chỉ: 123 Test Avenue","Quên thông tin"],
+])("keeps profile instructions out of inbox-only tickets and sharing in %s: %s",async(mode,text,forget)=>{
+  const {command,hook,event,bot,f}=await open(mode);
+  await hook(event("guest",text));
+  if(mode===true)await vi.waitFor(()=>expect(bot.sent[0]?.text).toMatch(/chưa lưu hồ sơ|does not save profiles/));
+  else expect(bot.sent).toHaveLength(0);
+  expect((await command("sync")).tickets).toEqual([]);
+  await hook(event("guest",forget));
+  await f.reopen();
+  expect((await command("sync")).tickets).toEqual([]);
+  expect(JSON.stringify(bot.sent)).not.toContain("Test Avenue");
+  expect(f.ledger.db.prepare("SELECT count(*) AS n FROM zalo_care").get().n).toBe(0);
+});
+it.each([true,"manual"])("preserves a redacted payment warning from an inbox-only profile command in %s mode",async mode=>{
+  const {command,hook,event,bot}=await open(mode);
+  const text="Nhớ thông tin: Tên: Mai; Em đã chuyển khoản 85.000 rồi.";
+  await hook(event("guest",text));
+  const inbox=await command("sync");
+  expect(inbox.tickets[0].topic).toBe("payment");
+  expect(JSON.stringify([inbox,bot.sent])).not.toMatch(/Tên: Mai|85\.000/);
+  await command("startSales",{shop:fixture.shop,termsVersion,consent:true,automation:true},inbox);
+  await hook(event("guest","1 cơm gà giao 12 Lê Lợi"));
+  await hook(event("guest","Chốt DH001-1"));
+  expect((await command("sync")).orders[0]).toMatchObject({phase:"review",paymentReview:true});
+});
 it("opens a manual inbox without auto-sending and preserves its encrypted conversations across restarts",async()=>{
   const {command,bot,hook,event,rawEvent,f}=await open("manual");
   await hook(rawEvent("guest","Hello"));
@@ -198,7 +232,7 @@ it("pages concurrent inbox messages without leaking identifiers or duplicating t
 it.each([true,"manual"])("flags a full shift in the owner inbox and respects automatic replies in mode %s",mode=>{
   const row={endpoint:"shop",data:{roles:{},book:{shop:{automatic:true,products:[{name:"Cơm gà",price:45000},{name:"Gia vị",price:3000},{name:"Giá",price:1000},{name:"Giá đỗ",price:2000}]},notes:[],orders:Array.from({length:1000},()=>({phase:"done",items:[]}))}}};
   let ticket;
-  const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),
+  const store={save:vi.fn(),enqueue:vi.fn(),publish:vi.fn(),cancelPending:vi.fn(),atLimit:vi.fn(()=>false),
     favorites:{request:vi.fn()},inbox:{find:()=>ticket,put:(_row,item)=>{ticket=item;}}};
   const events=shopEvents(store,()=>100,mode);
   for(let i=0;i<2;i++)events.inbound(row,{senderId:"a",conversationId:"private",timestamp:100+i,
@@ -260,6 +294,10 @@ it.each([true,"manual"])("flags a full shift in the owner inbox and respects aut
   ticket=undefined;
   send("Thank you.");
   expect(ticket).toBeUndefined();
+  expect(store.enqueue).toHaveBeenCalledTimes(mode===true?5:0);
+  store.atLimit.mockReturnValue(true);
+  send("Giao thiếu 2 hộp, hoàn tiền ngay");
+  expect(ticket).toMatchObject({topic:"support",state:"open"});
   expect(store.enqueue).toHaveBeenCalledTimes(mode===true?5:0);
 });
 

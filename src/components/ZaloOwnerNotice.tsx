@@ -13,6 +13,7 @@ const reasons = {
 };
 
 const topics = {
+  answerReview: ["Chưa rõ khách đã nhận câu trả lời. Kiểm tra để tiếp tục gửi tin.", "Reply delivery is unclear. Check it to resume sending."],
   sendLimit: ["Hết lượt gửi. Kiểm tra đơn đang chờ báo khách.", "Sending limit reached. Check the order awaiting a reply."],
   parking: ["Khách hỏi chỗ đậu xe. Bạn xác nhận giúp Ken.", "The customer asks about parking. Please confirm."],
   price: ["Khách cần báo giá. Bạn xác nhận giá giúp Ken.", "The customer needs a quote. Please confirm the price."],

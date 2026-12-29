@@ -3,6 +3,7 @@ import {handoffLedger} from "./zalo-handoff-ledger.mjs";
 import {inventoryStore} from "./zalo-inventory.mjs";
 import { createHmac,randomUUID } from "node:crypto";
 import { businessPeriod } from "../../shared/zalo-command.mjs";
+import { shopCode } from "./ledger-digest.mjs";
 import { open,seal } from "./ledger-seal.mjs";
 import { Fault } from "./fault.mjs";
 
@@ -65,10 +66,26 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     const a=account(row);
     db.prepare("INSERT INTO zalo_ledgers VALUES(?,?,?,?)").run(a.book,a.owner,a.slot,pack(a,"meta",{name:row.data.name,legacy}));
   }
-  function apply(a,item,previous,at,closed=null) {
+  // Only the short code belongs in the books. Never save the QR image, bank
+  // details, custom note or thread, and do not infer that a payment was sent.
+  function rememberCode(a,code) {
+    const stored=db.prepare("SELECT meta FROM zalo_ledgers WHERE book=?").get(a.book);
+    const meta=unpack(a,"meta",stored.meta);
+    if(meta.paymentCode===code)return;
+    if(meta.paymentCode)changed();
+    db.prepare("UPDATE zalo_ledgers SET meta=? WHERE book=?").run(pack(a,"meta",{...meta,paymentCode:code}),a.book);
+  }
+  function apply(a,item,previous,at,closed=null,code) {
     const prior=previous?read(a,previous):{};
     if(previous && at<previous.at) throw new Fault(409,"shop_clock_changed");
-    if(item.phase==="done") item.completed=prior.completed ?? at;
+    if(item.phase==="done") {
+      item.completed=prior.completed ?? at;
+      if(prior.paymentCode)item.paymentCode=prior.paymentCode;
+      else if(prior.phase!=="done" && code){
+        rememberCode(a,code);
+        item.paymentCode=code;
+      }
+    }
     if(!item.party && prior.party) item.party=prior.party;
     if(JSON.stringify(prior)===JSON.stringify(item)) return;
     const change=movement(prior,item);
@@ -88,6 +105,41 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     handoffs.save(a,o.id,"printState",printState,at);
     handoffs.save(a,o.id,"transfer",transfer,at);
   }
+  function paymentCodeFor(row,o) {
+    const due=debt(o);
+    if(!o.sample && !o.skipQr && !o.hold && !o.paymentReview && !o.contactExpired && row.data.payment?.id &&
+      row.thread && Number.isSafeInteger(due) && due>0 && due<500000000)return shopCode(row.thread);
+  }
+  function restorePaymentCodes(row) {
+    const a=account(row);
+    let restored=false;
+    for(const o of row.data.book.orders){
+      if(o.phase!=="done" || o.paymentCode)continue;
+      const entry=latest.get(a.book,o.id);
+      if(!entry || entry.closed!==null)continue;
+      const item=read(a,entry);
+      if(item.phase!=="done" || !item.paymentCode)continue;
+      o.paymentCode=item.paymentCode;
+      restored=true;
+    }
+    return restored;
+  }
+  function enablePaymentCodes(row) {
+    const a=account(row),at=clock();
+    for(const o of row.data.book.orders) {
+      const paymentCode=paymentCodeFor(row,o);
+      if(!paymentCode)continue;
+      const previous=latest.get(a.book,o.id);
+      if(!previous || previous.closed!==null)continue;
+      const item=read(a,previous);
+      if(item.estimated || item.hold || item.paymentReview || debt(item)!==debt(o))continue;
+      if(!item.paymentCode){
+        rememberCode(a,paymentCode);
+        apply(a,{...item,paymentCode},previous,at);
+      }
+      o.paymentCode=item.paymentCode??paymentCode;
+    }
+  }
   function record(row,o,at=clock(),legacy=false,closed=null) {
     handoff(row,o,at);
     const a=account(row);
@@ -98,7 +150,9 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     if(o.paymentReview)item.paymentReview=true;
     if(legacy) item.estimated=true;
     if(o.sender) item.party="KH-"+createHmac("sha256",key).update(token(a,["party",o.sender])).digest("hex").slice(0,12).toUpperCase();
-    apply(a,item,previous,at,closed);
+    apply(a,item,previous,at,closed,legacy?undefined:paymentCodeFor(row,o));
+    if(item.paymentCode)o.paymentCode=item.paymentCode;
+    else delete o.paymentCode;
   }
   function close(row,orders,at,legacy=false) {
     const a=account(row);
@@ -137,14 +191,16 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     const select="SELECT * FROM zalo_entries WHERE book=? AND at<? AND (until IS NULL OR until>=?) AND ";
     const query=onlyDebts?db.prepare(select+"carried=1 ORDER BY seq DESC").iterate(a.book,p.end,p.end):
       db.prepare(select+"(at>=? OR carried=1) ORDER BY seq DESC").iterate(a.book,p.end,p.end,p.start);
-    const orders=[];
+    const orders=[],pending=new Map();
     for(const r of query) {
       const o=read(a,r);
       if(onlyDebts && !debt(o) && date(p.end-1)!==p.today) continue;
       const closed=r.closed && r.closed<p.end;
       orders.push({...o,version:r.seq,due:debt(o),time:time(o.completed ?? r.at),posted:time(r.at),shift:closed?time(r.closed):"Chưa chốt ca",
         age:o.completed?Math.floor((Date.parse(date(p.end-1))-Date.parse(date(o.completed)))/86400000):0});
+      if(r.carried && o.phase!=="done")pending.set(o.id,orders.at(-1));
     }
+    handoffs.attachTransferCodes(a,p.end,pending);
     return orders;
   }
   function report(owner,value,mode="full",book,handoffBefore) {
@@ -159,10 +215,10 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const closed=mode==="full"?db.prepare("SELECT * FROM zalo_closed WHERE book=? AND at>=? AND at<? ORDER BY at DESC")
         .all(a.book,p.start,p.end).map(c=>({...unpack(a,["shift",c.at],c.payload),time:time(c.at)})):[];
       const latest=mode==="summary"?[]:handoffs.rows(a,p,handoffBefore).map(({at,...entry})=>({...entry,time:time(at)}));
-      return {book:a.book,name:a.name,slot:a.slot,legacy:a.legacy,summary,orders:records,closed,...(latest.length?{handoffs:latest.slice(0,50)}:{}),...(latest.length>50?{olderHandoffs:latest[49].version}:{}),...(handoffBefore?{handoffBefore}:{})};
+      return {book:a.book,name:a.name,slot:a.slot,paymentCode:a.paymentCode,legacy:a.legacy,summary,orders:records,closed,...(latest.length?{handoffs:latest.slice(0,50)}:{}),...(latest.length>50?{olderHandoffs:latest[49].version}:{}),...(handoffBefore?{handoffBefore}:{})};
     });
     return {phase:"statement",period:p.key,label:p.label,today:p.today,current:date(p.end-1)===p.today,totals,accounts:result,
-      sources:list.map(({book,name,slot})=>({book,name,slot})),book,asOf:time(clock())};
+      sources:list.map(({book,name,slot,paymentCode})=>({book,name,slot,paymentCode})),book,asOf:time(clock())};
   }
   function watermark(owner) {
     const latest=db.prepare("SELECT max(seq) stamp FROM zalo_entries WHERE book=?");
@@ -232,6 +288,11 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const live=row.data.book.orders.find(v=>v.id===o.id);
       if(!live || debt(live)!==debt(o)) changed();
       live.settled=(live.settled||0)+b.amount;live.revision++;
+      if(!o.paymentCode && !o.estimated && !o.hold && !o.paymentReview){
+        const code=paymentCodeFor(row,live);
+        if(code){rememberCode(a,code);o.paymentCode=code;}
+      }
+      if(o.paymentCode)live.paymentCode=o.paymentCode;
       handoff(row,live,now);
       active(a.slot,row,live);
     }else if(handoffs.get(a,o.id,"printState")?.value==="checked"){
@@ -239,7 +300,7 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     }
     apply(a,{...o,settled:o.settled+b.amount},prev,now,prev.closed);
   }
-  return {create,record,handoff,close,report,collect,watermark,reconcileOffline,inventory,hasReceipt:handoffs.hasReceipt};
+  return {create,record,restorePaymentCodes,enablePaymentCodes,handoff,close,report,collect,watermark,reconcileOffline,inventory,hasReceipt:handoffs.hasReceipt};
 }
 
 export function financeText(r,english=false) {

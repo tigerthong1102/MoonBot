@@ -17,6 +17,7 @@ class ZaloConnection(
     val thread: String? = null, val desk: ZaloDesk? = null, val profiles: List<OaProfile> = emptyList(),
     val connected: Boolean = false, val attention: ZaloAttention? = null,
     val limit: Int? = null, val accounts: List<ZaloShopSummary> = emptyList(),
+    val maxLimit: Int? = null, val allowPlan: Boolean = false,
 )
 
 @Serializable
@@ -36,7 +37,13 @@ class ZaloDesk(
     val orders: List<Order>, val stock: List<Stock>, val tickets: List<Ticket>, val messages: List<Message>,
     val draftVersions: Map<String, Long> = emptyMap(),
     val sendLimitReached: Boolean = false,
+    val answers: Answers? = null,
+    val phase: String? = null, val canManage: Boolean = false,
+    val answerReview: Boolean = false,
+    val sendingPaused: Boolean = false,
 ) {
+    @Serializable
+    class Answers(val text: String, val automatic: Boolean, val draftOnly: Boolean = false)
     val refreshRevision: Long? get() = revision.takeUnless { sendLimitReached }
 
     @Serializable
@@ -54,6 +61,9 @@ class ZaloDesk(
         val address: String? = null, val instruction: String? = null, val proposedAddress: String? = null,
         val contactExpired: Boolean = false,
         val customerRef: String? = null, val customerDelivery: String? = null,
+        val deliveryFailed: Boolean = false,
+        val canRetryDelivery: Boolean = false, val canWriteOff: Boolean = false, val writtenOff: Boolean = false,
+        val driverDelivery: String? = null,
     ) {
         val hasPricedItems: Boolean get() = total > 0 && items.isNotEmpty() && items.all { it.count > 0 } &&
             phase in listOf("quote", "kitchen", "shipping", "done")
@@ -86,10 +96,14 @@ class ZaloDesk(
     @Serializable
     class Message(val text: String, val from: String? = null, val to: String? = null, val order: String? = null)
     @Serializable
+    class OwnerCheck(val vi: String, val en: String)
+    @Serializable
     class Ticket(
         val id: String, val state: String, val canReply: Boolean, val version: Long, val delivery: String? = null,
         val messages: List<Message>, val suggestions: List<String> = emptyList(),
+        val check: OwnerCheck? = null, val draftOnly: Boolean = false,
     ) {
+        val canKeepDraft: Boolean get() = state != "closed" && (canReply || draftOnly)
         val quickReplies: List<String> get() = if (!canReply) emptyList() else suggestions.asSequence()
             .map { it.trim() }.filter { it.length in 1..1500 }.distinct().take(3).toList()
     }
@@ -99,12 +113,12 @@ class ZaloDesk(
         return drafts.filterKeys { id ->
             val ticket = tickets.firstOrNull { it.id == id }
             val prior = previous.tickets.firstOrNull { it.id == id }
-            if (ticket?.canReply == false || prior?.canReply == false) return@filterKeys false
+            if (ticket?.canKeepDraft == false || prior?.canKeepDraft == false) return@filterKeys false
             if (ticket == null || prior == null) {
                 val version = prior?.version ?: previous.draftVersions[id] ?: return@filterKeys false
                 return@filterKeys version == (ticket?.version ?: draftVersions[id])
             }
-            ticket.version == prior.version && ticket.state == prior.state && prior.canReply &&
+            ticket.version == prior.version && ticket.state == prior.state &&
                 ticket.delivery == prior.delivery && ticket.messages.size == prior.messages.size &&
                 ticket.messages.zip(prior.messages).all { (a, b) ->
                     a.text == b.text && a.from == b.from && a.to == b.to && a.order == b.order
@@ -114,6 +128,15 @@ class ZaloDesk(
 }
 
 sealed interface ZaloRequest {
+    enum class Control(val action: String) : Edit {
+        PAUSE("pause"), RECONNECT("reconnect"), DISCONNECT("disconnect");
+        fun allowed(desk: ZaloDesk) = desk.canManage && desk.active == (desk.phase == "active") && when (this) {
+            PAUSE -> desk.phase == "active"
+            RECONNECT -> desk.phase == "paused" || desk.phase == "repair"
+            DISCONNECT -> desk.phase in listOf("active", "paused", "repair", "disconnecting")
+        }
+    }
+    class Answers(val text: String, val automatic: Boolean, val authority: Long) : Edit
     class Attention(val binding: String?) : ZaloRequest
     class Add(val name: String, val price: Long, val limit: Double, val unit: String) : Edit
     class OA(val owner: ZaloConnection, val action: String, val id: String? = null, val version: String? = null, val token: String? = null) : ZaloRequest
@@ -131,7 +154,7 @@ sealed interface ZaloRequest {
     class Reply(val ticket: ZaloDesk.Ticket, val text: String) : Edit
     data object ListBots : ZaloRequest
     class Verify(val owner: ZaloConnection, val token: String, val vi: Boolean) : ZaloRequest
-    class Approve(val owner: ZaloConnection, val candidate: ZaloConnection) : ZaloRequest
+    class Approve(val owner: ZaloConnection, val candidate: ZaloConnection, val dailyLimit: Int? = null) : ZaloRequest
 }
 
 internal fun ZaloRequest.payload() = buildJsonObject {
@@ -166,14 +189,19 @@ internal fun ZaloRequest.payload() = buildJsonObject {
             put("ticketPage", input.page)
             input.focusTicket?.let {
                 require(it.matches(Regex("YC-[a-zA-Z0-9-]{1,64}")))
-                put("focusTicket", it)
+                if (!it.startsWith("YC-held-")) put("focusTicket", it)
             }
             if (input.draftIds.isNotEmpty()) put("draftIds", JsonArray(input.draftIds.take(128).map { JsonPrimitive(it) }))
             input.known?.let { put("revision", it) }
         }
         is ZaloRequest.Change -> {
             val desk = input.desk
-            require(desk.active && input.owner.accounts.any { it.slot == desk.slot && it.thread == desk.thread && it.phase == "active" })
+            val clear = input.edit is ZaloRequest.Answers && input.edit.text.isEmpty() && !input.edit.automatic
+            val shop = requireNotNull(input.owner.accounts.singleOrNull { it.slot == desk.slot && it.thread == desk.thread })
+            val phase = desk.phase ?: shop.phase
+            require(desk.active == (phase == "active"))
+            if (input.edit is ZaloRequest.Control) require(input.edit.allowed(desk))
+            else require(desk.active || clear && phase == "paused")
             put("binding", requireNotNull(input.owner.binding))
             put("slot", desk.slot)
             put("thread", desk.thread)
@@ -183,6 +211,14 @@ internal fun ZaloRequest.payload() = buildJsonObject {
             if (input.draftIds.isNotEmpty()) put("draftIds", JsonArray(input.draftIds.take(128).map { JsonPrimitive(it) }))
             put("consent", true)
             when (val change = input.edit) {
+                is ZaloRequest.Control -> put("action", change.action)
+                is ZaloRequest.Answers -> {
+                    require(desk.answers != null && desk.authority == change.authority && change.text.length <= 6000)
+                    val clearing = change.text.isBlank()
+                    put("action", "answers")
+                    put("text", if (clearing) "" else change.text)
+                    put("automatic", !clearing && change.automatic)
+                }
                 is ZaloRequest.Add -> {
                     require(desk.pricing && change.name.isNotBlank() && change.price in 1L..1_000_000_000L)
                     require(change.limit > 0 && change.limit <= 100_000)
@@ -229,10 +265,21 @@ internal fun ZaloRequest.payload() = buildJsonObject {
                     put("amount", order.total - order.paid)
                 }
                 is ZaloRequest.Step -> {
-                    require(change.order in desk.orders && !change.order.hold)
+                    require(change.order in desk.orders)
+                    if (change.step == "cancel" || change.step == "writeOff") {
+                        require(change.order.phase == "shipping" && !change.order.pickup && (!change.order.dispatched || change.order.deliveryFailed))
+                        put("stopped", true)
+                        if (change.step == "writeOff") {
+                            require(change.order.canWriteOff)
+                            put("writeOff", true)
+                        } else if (change.order.deliveryFailed) put("restocked", true)
+                    } else if (change.step == "resume") {
+                        require(change.order.canRetryDelivery)
+                        put("retryDelivery", true)
+                    } else require(!change.order.hold)
                     put("action", "step")
                     put("id", change.order.id)
-                    put("step", change.step)
+                    put("step", if (change.step == "writeOff") "cancel" else change.step)
                     put("orderRevision", change.order.revision)
                     put("orderAt", change.order.at)
                     if (change.step == "delivered" && change.skipQr) put("skipQr", true)
@@ -264,7 +311,13 @@ internal fun ZaloRequest.payload() = buildJsonObject {
             put("id", requireNotNull(candidate.id))
             put("accountId", requireNotNull(candidate.accountId))
             put("termsVersion", requireNotNull(candidate.termsVersion))
-            put("providerPlan", requireNotNull(candidate.providerPlan))
+            val plan = requireNotNull(candidate.providerPlan)
+            put("providerPlan", plan && input.dailyLimit == null)
+            input.dailyLimit?.let {
+                require(it in 1..requireNotNull(candidate.maxLimit) && (!plan || candidate.allowPlan))
+                put("dailyLimit", it)
+                put("acceptLimit", true)
+            }
             put("consent", true)
         }
     }

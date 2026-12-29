@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -101,7 +101,6 @@ class MultiComputerSessionTest {
         val store = RegistryStore(ConnectionRegistry(listOf(mobile, computer), mobile.id, listOf(link)))
         val tokens = Tokens(mapOf(mobile.id to "sb_mobile_fixture", computer.id to "desktop-fixture"))
         val requests = java.util.concurrent.ConcurrentLinkedQueue<okhttp3.Request>()
-        val greetings = Channel<String>(Channel.BUFFERED)
         var workspace = "unrelated"
         var health = "stale"
         var resultCode = 200
@@ -120,6 +119,7 @@ class MultiComputerSessionTest {
                 .code(if (inventory) resultCode else 200).message("Fixture")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
+        val greeted = Channel<String>()
         val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val session = Session(jobs, store, tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
@@ -128,14 +128,13 @@ class MultiComputerSessionTest {
                 },
                 eventsFn = { client, _, _ -> flow {
                     emit(StreamFrame(Frame.Hello("greeting:1", false), 1))
-                    greetings.send(client.connection.id)
+                    greeted.send(client.connection.id)
                     awaitCancellation()
                 } },
                 hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) }, instancesFn = { emptyList() },
                 metadataFn = { throw APIError.Status(404) })
             suspend fun live(id: String) = withTimeout(5_000) {
-                // StateFlow can conflate Live → Connecting → Live during a fast switch.
-                assertEquals(id, greetings.receive())
+                assertEquals(id, greeted.receive())
                 assertEquals(id, session.connection.value?.id)
                 assertEquals(Session.Status.Live, session.status.value)
             }

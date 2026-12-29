@@ -2,6 +2,101 @@ import CompanionCore
 import CryptoKit
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
+
+private struct ZaloAnswersEditor: View {
+    struct Draft {
+        var text: String? { didSet { rejected = false } }
+        var automatic: Bool?
+        var rejected = false
+    }
+    let saved: ZaloConnection.Answers
+    let vi, busy: Bool
+    @Binding var draft: Draft
+    let save: (String, Bool) -> Void
+    private struct Bundle: Decodable {
+        struct Lesson: Decodable { let question, answer: String }
+        let version: Int
+        let name: String
+        let lessons: [Lesson]
+    }
+    @State private var options: [String] = []
+    @State private var selecting = false
+    @State private var invalid = false
+    private func tr(_ vn: String, _ en: String) -> String { vi ? vn : en }
+    private var text: String { draft.text ?? saved.text }
+    private var enabled: Bool { draft.automatic ?? saved.automatic }
+    var body: some View {
+        DisclosureGroup {
+            Text(tr("Chọn tệp startupbot-twin.json đã xuất từ AI Twin. Chỉ câu bạn chọn và lưu mới được dùng cho Bot này. Bản công khai giữ nguyên khi bạn sửa hoặc xóa bài học gốc.",
+                    "Choose startupbot-twin.json exported from AI Twin. Only answers you select and save are shared with this bot. Changing or deleting the original lesson does not update this public copy."))
+                .foregroundStyle(.secondary)
+            Button(tr("Chọn từ AI Twin", "Choose from AI Twin"), systemImage: "doc.badge.plus") { selecting = true }
+                .buttonStyle(.borderless).frame(minHeight: 44)
+            if !options.isEmpty {
+                ForEach(options.indices, id: \.self) { i in
+                    Button {
+                        let next = (text.isEmpty ? "" : text + "\n") + options[i]
+                        if next.utf16.count <= 6000 { draft.text = next; invalid = false }
+                        else { invalid = true }
+                    } label: {
+                        Label(options[i], systemImage: "plus.circle").multilineTextAlignment(.leading)
+                    }.buttonStyle(.borderless).disabled(text.components(separatedBy: "\n").contains(options[i]))
+                }
+                Button(tr("Đóng danh sách", "Close list")) { options = [] }.buttonStyle(.borderless)
+            }
+            TextField(tr("Câu hỏi = câu trả lời công khai", "Question = public answer"),
+                      text: Binding(get: { text }, set: { draft.text = $0; invalid = false }), axis: .vertical)
+                .lineLimit(3...8).accessibilityIdentifier("zalo-answers")
+            if invalid || text.utf16.count > 6000 {
+                Text(tr("Kiểm tra tệp bài học AI Twin và giới hạn 6.000 ký tự cho các câu đã chọn.", "Check the AI Twin lessons file and the 6,000-character selection limit."))
+                    .foregroundStyle(.red)
+            }
+            if draft.rejected {
+                Text(tr("Chưa lưu. Mỗi dòng cần một câu hỏi riêng theo mẫu “Câu hỏi = Câu trả lời”. Chỉ dùng thông tin cố định, không ghi giá, thanh toán hay thao tác đơn.",
+                        "Not saved. Use a unique question = answer on each line. Include only fixed facts, leaving out prices, payments and order actions."))
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("zalo-answers-rejected")
+            }
+            if saved.draftOnly != true {
+                Toggle(tr("Tự trả lời khi khớp", "Auto-reply on a match"), isOn: Binding(get: { enabled }, set: { draft.automatic = $0 }))
+            }
+            Text(enabled
+                ? tr("Chỉ tự trả lời thông tin cố định như giờ mở cửa, địa chỉ hoặc liên hệ. Câu khác cần bạn duyệt.", "Auto-replies are for fixed facts such as hours, location or contact details. Review other replies yourself.")
+                : tr("Ken chỉ gợi ý để bạn duyệt.", "Ken only suggests replies for review."))
+                .foregroundStyle(.secondary)
+            Button(tr("Lưu cho Bot này", "Save for this bot")) { save(text, enabled) }
+                .buttonStyle(.borderless).frame(minHeight: 44)
+                .disabled(busy || draft.rejected || text.utf16.count > 6000 || (text == saved.text && enabled == saved.automatic))
+        } label: {
+            Label(tr("Câu trả lời công khai", "Public answers"), systemImage: "book")
+        }
+        .onDisappear { options = [] }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in options = [] }
+        .fileImporter(isPresented: $selecting, allowedContentTypes: [.json]) { result in
+            guard case let .success(url) = result else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let file = try FileHandle(forReadingFrom: url)
+                defer { try? file.close() }
+                options = []
+                guard let data = try file.read(upToCount: 1048577), data.count <= 1048576 else { invalid = true; return }
+                let bundle = try JSONDecoder().decode(Bundle.self, from: data)
+                guard bundle.version == 1, !bundle.name.isEmpty, bundle.lessons.count <= 1000 else { invalid = true; return }
+                options = bundle.lessons.compactMap { lesson in
+                    let question = lesson.question.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let answer = lesson.answer.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !question.isEmpty, !answer.isEmpty, question.utf16.count <= 250, answer.utf16.count <= 750,
+                          question.rangeOfCharacter(from: CharacterSet(charactersIn: "|=")) == nil,
+                          (question + answer).rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+                    return question + " = " + answer
+                }
+                invalid = options.isEmpty
+            } catch { invalid = true }
+        }
+    }
+}
 
 func zaloPaperLabel(name: String?, thread: String) -> String {
     let title = (name ?? "").components(separatedBy: .controlCharacters)
@@ -25,12 +120,6 @@ func zaloShopLabel(name: String?, thread: String?, choices: [(String?, String?)]
     return label + " · " + zaloPaperLabel(name: nil, thread: thread)
 }
 
-extension ZaloConnection {
-    func shopLabel(_ shop: Shop) -> String {
-        zaloShopLabel(name: shop.name, thread: shop.thread, choices: (accounts ?? []).map { ($0.name, $0.thread) })
-    }
-}
-
 struct ZaloDashboard: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scene
@@ -46,14 +135,19 @@ struct ZaloDashboard: View {
     @State private var item = ZaloNewProduct()
     @State private var adding = false
     @State private var desk: ZaloConnection.Desk?
+    @State private var disconnected = false
+    @State private var checkingDisconnect = false
+    private var currentPhase: String { desk?.phase ?? shop.phase }
     @State private var section = 0
     @State private var query = ""
     @State private var changedPage = false
     @State private var busy = false
+    @State private var writing = false
     @State private var warning: String?
     @State private var change: ZaloConnection.Change?
     @State private var asked = false
     @State private var drafts: [String: String] = [:]
+    @State private var answerDraft = ZaloAnswersEditor.Draft()
     private var draftIds: [String] { drafts.compactMap { $0.value.isEmpty ? nil : $0.key }.sorted() }
     @State private var sending: Task<Void, Never>?
     private var vi: Bool { AppLanguage.currentLocale.language.languageCode?.identifier == "vi" }
@@ -128,15 +222,27 @@ struct ZaloDashboard: View {
             msg.from == "owner" ? tr("Bạn", "You") : "Ken"
         return author + " · " + msg.text
     }
-    private func sharing(_ text: String) -> some View {
-        ZaloShareTools(text: text, vi: vi)
-    }
+    private func sharing(_ text: String) -> some View { ZaloShareTools(text: text, vi: vi) }
 
     var body: some View {
         List {
+            if disconnected { Text(tr("Đã ngắt kết nối. Sổ kinh doanh vẫn được lưu.", "Disconnected. Business records have been kept.")) }
             if let warning { Text(verbatim: warning).foregroundStyle(.secondary) }
             if let desk {
-                if !desk.active { Text(tr("Chỉ xem · Cần kết nối lại", "Read only · Reconnect to manage")) }
+                if !desk.active {
+                    Text(currentPhase == "paused" ? tr("Đã tạm dừng", "Paused") :
+                        currentPhase == "disconnecting" ? tr("Chưa xác nhận ngắt kết nối. Kiểm tra trong Sổ ca.", "Disconnection unconfirmed. Check Shift.") :
+                        tr("Chỉ xem · Cần kết nối lại", "Read only · Reconnect to manage"))
+                }
+                if desk.answerReview == true {
+                    ZaloAnswerReview(vi: vi)
+                } else if desk.sendingPaused == true {
+                    Label(tr("Cửa hàng tạm dừng gửi vì có tin chưa rõ kết quả. Đừng gửi lại. Trên StartupBot bản web, mở Zalo, chọn cửa hàng này rồi chọn “Đối chiếu tin chưa rõ kết quả”.",
+                             "Sending is paused because a message is unconfirmed. Don’t resend. In StartupBot on the web, open Zalo, select this shop and choose “Review uncertain receipts”."),
+                          systemImage: "exclamationmark.bubble")
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("zalo-sending-paused")
+                }
                 if desk.sendLimitReached == true {
                     Label(tr("Đã hết lượt gửi. Kiểm tra các tin đang chờ trước khi báo khách.", "Sending limit reached. Check queued messages before contacting customers."), systemImage: "exclamationmark.bubble")
                         .foregroundStyle(.red)
@@ -152,17 +258,30 @@ struct ZaloDashboard: View {
                                 .accessibilityLabel(section == 2 ? tr("Tìm mặt hàng", "Search items") :
                                     tr("Tìm đơn, khách, hàng", "Search orders, customers, items"))
                         }
-
                     }
                 }
                 if section == 0 && desk.active { printSettings(desk) }
                 switch section {
                 case 1: inbox(desk)
                 case 2: stock(desk)
-                case 3: balances(desk.totals)
+                case 3:
+                    balances(desk.totals)
+                    if desk.canManage == true {
+                        Section(tr("Kết nối Zalo", "Zalo connection")) {
+                            ForEach([ZaloConnection.Control.pause, .reconnect, .disconnect], id: \.rawValue) { control in
+                                if control.allowed(in: desk) {
+                                    Button(controlLabel(control), role: control == .disconnect ? .destructive : nil) {
+                                        change = .control(control)
+                                        asked = true
+                                    }.disabled(busy || warning != nil)
+                                    .accessibilityIdentifier("zalo-" + control.rawValue)
+                                }
+                            }
+                        }
+                    }
                 default: orders(desk)
                 }
-            } else if warning == nil {
+            } else if warning == nil && !disconnected {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
@@ -177,7 +296,7 @@ struct ZaloDashboard: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { requestRefresh(desk?.ticketPage ?? 0) } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel(tr("Làm mới", "Refresh")).disabled(busy)
+                    .accessibilityLabel(tr("Làm mới", "Refresh")).disabled(busy || disconnected)
             }
         }
         .onAppear { if focus?.hasPrefix("YC-") == true { section = 1 } }
@@ -195,7 +314,7 @@ struct ZaloDashboard: View {
         }
         .task(id: scene) {
             guard scene == .active else { return }
-            while !Task.isCancelled {
+            while !Task.isCancelled && !disconnected {
                 await refresh()
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
@@ -249,7 +368,7 @@ struct ZaloDashboard: View {
                         }.frame(minHeight: 44)
                     }
                     .buttonStyle(.borderless)
-                    .disabled(mode == option || busy || warning != nil || shop.phase != "active")
+                    .disabled(mode == option || busy || warning != nil || currentPhase != "active")
                 }
             } else if data.printBlock == nil {
                 Text(verbatim: tr("Để in trực tiếp, mở đơn đã chốt và chọn AirPrint. Để tự in, ghép máy in tại quầy.", "For direct printing, open a confirmed order and select AirPrint. For automatic printing, pair a counter printer."))
@@ -289,7 +408,7 @@ struct ZaloDashboard: View {
                 Image(systemName: "printer").frame(width: 44, height: 44)
             }
             .buttonStyle(.borderless)
-            .disabled(busy || warning != nil || shop.phase != "active")
+            .disabled(busy || warning != nil || currentPhase != "active")
             .accessibilityLabel(tr("In tại quầy · ", "Print at counter · ") + o.id)
             .accessibilityIdentifier("zalo-print-" + o.id)
         } else if let state = o.printState, !o.unsentToCounter {
@@ -312,23 +431,32 @@ struct ZaloDashboard: View {
         }
     }
 
+    private func controlLabel(_ control: ZaloConnection.Control) -> String {
+        switch control {
+        case .pause: tr("Tạm dừng Bot", "Pause bot")
+        case .reconnect: tr("Kiểm tra và bật lại Bot", "Verify and resume bot")
+        case .disconnect: tr("Ngắt kết nối Bot", "Disconnect bot")
+        }
+    }
+
     private var confirmationTitle: String {
         switch change {
+        case let .control(control): controlLabel(control)
         case .printSlip, .printMode: tr("In phiếu", "Print slips")
         case .receipt: tr("Ghi nhận tiền đã thu", "Record payment")
         case .refund: tr("Đối chiếu tiền hoàn", "Check refund")
         case .step: tr("Cập nhật đơn hàng", "Update order")
         case .product: tr("Thêm mặt hàng", "Add item")
+        case .answers: tr("Câu trả lời công khai", "Public answers")
         case .reply: tr("Trả lời khách", "Reply to customer")
         case nil: ""
         }
     }
 
-    private func matches(_ text: String) -> Bool {
-        query.isEmpty || text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-    }
-
+    private func matches(_ text: String) -> Bool { query.isEmpty || text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     private func status(_ o: ZaloConnection.Order) -> String {
+        if o.writtenOff == true { return tr("Đã hủy · Đã ghi giảm kho", "Cancelled · Stock written off") }
+        if o.hold && o.deliveryFailed == true { return tr("Giao không thành công", "Delivery failed") }
         if o.hold { return tr("Cần kiểm tra", "Needs review") }
         switch o.phase {
         case "missing": return tr("Chờ thông tin", "Missing details")
@@ -336,7 +464,8 @@ struct ZaloDashboard: View {
         case "kitchen": return tr("Đang chuẩn bị", "Preparing")
         case "shipping":
             if o.pickup { return tr("Chờ khách lấy", "Ready for pickup") }
-            return o.dispatched ? tr("Đang giao", "Out for delivery") : tr("Chờ giao", "Ready for delivery")
+            if o.deliveryFailed == true { return tr("Chờ giao lại", "Awaiting redelivery") }
+            return o.dispatched && o.driverDelivery == nil ? tr("Đang giao", "Out for delivery") : tr("Chờ giao", "Awaiting delivery")
         case "done": return tr("Hoàn tất", "Completed")
         case "cancelled": return tr("Đã hủy", "Cancelled")
         default: return tr("Cần kiểm tra", "Needs review")
@@ -345,6 +474,16 @@ struct ZaloDashboard: View {
 
     private var prompt: String {
         switch change {
+        case let .control(control):
+            let name = owner.shopLabel(shop) + "\n"
+            switch control {
+            case .pause: return name + tr("Dừng nhận tin và hủy tin chờ? Tin đang chuyển vẫn có thể tới khách.",
+                                          "Pause incoming messages and cancel queued replies? Messages in transit may still arrive.")
+            case .reconnect: return name + tr("Kiểm tra kết nối và nhận lại tin mới theo cài đặt của Bot? Zalo có thể tính phí.",
+                                               "Verify the connection and resume new messages with this bot’s settings? Zalo fees may apply.")
+            case .disconnect: return name + tr("Ngừng nhận tin, xóa lịch sử trò chuyện và liên hệ? Sổ kinh doanh và công nợ vẫn được lưu.",
+                                                "Stop receiving messages and delete chats and contacts? Business records and balances will be kept.")
+            }
         case let .printSlip(order):
             return tr("In một phiếu tại quầy cho đơn ", "Print one slip at the counter for ") + order.id + " · " + money(order.total) + "?"
         case let .printMode(mode):
@@ -358,6 +497,24 @@ struct ZaloDashboard: View {
             return o.id + " · " + tr("Bạn đã kiểm tra và nhận đủ ", "Have you verified receipt of ") +
                 money(o.total - o.paid) + tr("? Chỉ ghi sổ, không chuyển tiền.", "? This records the payment only.")
         case let .step(o, step, skipQr):
+            if step == "resume" {
+                return o.id + tr(" · Đã xác nhận với khách và tài xế? Ken sẽ gửi lại địa chỉ và số tiền cần thu cho tài xế đã kết nối.",
+                                 " · Checked with the customer and driver? Ken will send the address and amount due to the connected driver.")
+            }
+            if step == "cancel" || step == "writeOff" {
+                let notify = o.contactExpired == true ? tr(" Chỉ ghi sổ.", " Records only.") :
+                    tr(" Ken sẽ báo khách và tài xế đã kết nối.", " Ken will notify the customer and any connected driver.")
+                if step == "writeOff" {
+                    return o.id + tr(" · Toàn bộ hàng hỏng hoặc mất và tài xế chưa thu thêm tiền? Hủy đơn sẽ ghi giảm kho. Không tự hoàn tiền.",
+                                     " · All items lost or unsellable and no additional payment collected? Cancel and write off stock. No automatic refund.") + notify
+                }
+                if o.deliveryFailed == true {
+                    return o.id + tr(" · Bạn đã nhận lại hàng còn bán được và tài xế chưa thu thêm tiền? Hủy đơn sẽ trả hàng về kho.",
+                                     " · All goods returned in sellable condition and no additional payment collected? Cancelling will release the stock.") + notify
+                }
+                return o.id + tr(" · Tài xế chưa đi giao và chưa thu thêm tiền? Hủy đơn sẽ trả hàng về kho.",
+                                 " · Has the driver confirmed no dispatch or extra collection? Cancelling will release the stock.") + notify
+            }
             let action = step == "ready" ? tr("Đã chuẩn bị xong", "Ready") : step == "dispatch" ?
                 tr("Bắt đầu giao", "Start delivery") : o.pickup ? tr("Khách đã lấy", "Picked up") : tr("Đã giao", "Delivered")
             if o.contactExpired == true {
@@ -365,6 +522,11 @@ struct ZaloDashboard: View {
             }
             let qr = step == "delivered" && o.offerQr && !skipQr ? tr(" kèm QR ", " with QR for ") + money(o.total - o.paid) : ""
             return o.id + " · " + action + tr(". Báo khách", ". Notify the customer") + qr + "?"
+        case let .answers(text, automatic, _):
+            return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? tr("Xóa toàn bộ câu trả lời của Bot này?", "Clear this bot’s saved answers?")
+                : automatic ? tr("Cho phép Ken dùng các câu vừa xem để tự trả lời khách?", "Allow Ken to auto-reply using the reviewed answers?")
+                : tr("Chỉ lưu để gợi ý khi bạn trả lời?", "Save for suggestions only?")
         case let .product(name, price, limit, unit):
             let detail = name + " · " + money(price) + " · " + quantity(limit, unit.isEmpty ? nil : unit)
             return detail + "\n" + (desk?.automatic == true
@@ -401,7 +563,7 @@ struct ZaloDashboard: View {
             guard order.paid > 0 else { return nil }
             return (order.refunded == true ? tr("Đã hoàn ", "Refunded ") : tr("Cần hoàn ", "Refund due ")) + money(order.paid)
         }
-        guard !order.hold, ["quote", "kitchen", "shipping", "done"].contains(order.phase),
+        guard ["quote", "kitchen", "shipping", "done"].contains(order.phase),
               order.paid > 0 || order.phase == "done" else { return nil }
         return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
     }
@@ -421,9 +583,7 @@ struct ZaloDashboard: View {
         if order.fee > 0 { lines.append(tr("Phí giao ", "Delivery ") + money(order.fee)) }
         lines.append(tr("Tổng ", "Total ") + money(order.total))
         if let payment { lines.append(payment) }
-        if let code = order.confirmationCode {
-            lines.append(tr("Trả lời “Chốt \(code)” để xác nhận.", "Reply “Confirm \(code)” to confirm."))
-        }
+        if let code = order.confirmationCode { lines.append(tr("Trả lời “Chốt \(code)” để xác nhận.", "Reply “Confirm \(code)” to confirm.")) }
         return lines.joined(separator: "\n")
     }
 
@@ -466,6 +626,12 @@ struct ZaloDashboard: View {
                         }
                     }.font(CompanionType.content.weight(.semibold))
                     Text(verbatim: status(o)).foregroundStyle(.secondary)
+                    if let state = o.driverDelivery {
+                        let notice = state == "unknown" ? tr("Chưa rõ tài xế đã nhận tin. Hãy gọi xác nhận.", "Driver message unconfirmed. Call to check.") :
+                            state == "cancelled" ? tr("Tin cho tài xế đã bị hủy. Hãy gọi xác nhận.", "Driver message cancelled. Call to check.") :
+                            tr("Tin cho tài xế đang chờ gửi. Hãy gọi xác nhận.", "Message to driver pending. Call to check.")
+                        Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    }
                     if let delivery = o.customerDelivery, delivery != "cancelled" {
                         Label(delivery == "unknown" ? tr("Chưa rõ khách đã nhận. Kiểm tra trước khi gửi lại.", "Delivery unconfirmed. Check before resending.") :
                             tr("Tin cho khách đang chờ gửi", "Message to customer pending"), systemImage: "clock")
@@ -486,7 +652,24 @@ struct ZaloDashboard: View {
                     ZaloBuyerHistory(orders: related, vi: vi)
                 }
                 printAction(o)
-                if data.active && shop.phase == "active" && !o.hold && ["kitchen", "shipping"].contains(o.phase) {
+                if data.active && currentPhase == "active" && o.phase == "shipping" && !o.pickup && (!o.dispatched || o.deliveryFailed == true) {
+                    if o.canRetryDelivery == true {
+                        Button(tr("Đã kiểm tra, giao lại", "Verified, retry delivery"), systemImage: "truck.box") {
+                            change = .step(o, "resume"); asked = true
+                        }.disabled(busy || warning != nil).accessibilityIdentifier("zalo-retry-" + o.id)
+                    }
+                    let label = o.deliveryFailed == true ? tr("Nhận lại hàng và hủy đơn", "Restock and cancel") : tr("Hủy trước khi giao", "Cancel before dispatch")
+                    Button(label, systemImage: "xmark.circle", role: .destructive) {
+                        change = .step(o, "cancel")
+                        asked = true
+                    }.disabled(busy || warning != nil).accessibilityIdentifier("zalo-cancel-" + o.id)
+                    if o.canWriteOff == true {
+                        Button(tr("Hàng hỏng hoặc mất", "Damaged or lost goods"), systemImage: "shippingbox", role: .destructive) {
+                            change = .step(o, "writeOff"); asked = true
+                        }.disabled(busy || warning != nil).accessibilityIdentifier("zalo-loss-" + o.id)
+                    }
+                }
+                if data.active && currentPhase == "active" && !o.hold && ["kitchen", "shipping"].contains(o.phase) {
                     if o.phase == "shipping" && !o.pickup && !o.dispatched {
                         Button(tr("Bắt đầu giao", "Start delivery"), systemImage: "truck.box") {
                             change = .step(o, "dispatch")
@@ -509,7 +692,7 @@ struct ZaloDashboard: View {
                         }.disabled(busy || warning != nil)
                     }
                 }
-                if data.active && shop.phase == "active" && o.phase == "done" && !o.hold &&
+                if data.active && currentPhase == "active" && o.phase == "done" && !o.hold &&
                     o.paymentReview != true && o.total > o.paid {
                     Button {
                         change = .receipt(o)
@@ -519,7 +702,7 @@ struct ZaloDashboard: View {
                     }
                     .disabled(busy || warning != nil).accessibilityIdentifier("zalo-receipt-" + o.id)
                 }
-                if data.active && shop.phase == "active" && o.phase == "cancelled" &&
+                if data.active && currentPhase == "active" && o.phase == "cancelled" &&
                     o.paymentReview == false && o.refunded == false && o.paid > 0 {
                     Button {
                         change = .refund(o)
@@ -558,15 +741,42 @@ struct ZaloDashboard: View {
     }
 
     @ViewBuilder private func inbox(_ data: ZaloConnection.Desk) -> some View {
-        if let focus, focus.hasPrefix("YC-"), !changedPage, !data.tickets.contains(where: { $0.id == focus }) {
+        if !data.active, currentPhase == "paused", data.answers?.text.isEmpty == false {
+            Button(role: .destructive) {
+                change = .answers("", false, data.authority)
+                asked = true
+            } label: {
+                Label(tr("Xóa câu trả lời công khai", "Clear public answers"), systemImage: "trash")
+            }.disabled(busy || warning != nil)
+        }
+        if let answers = data.answers, data.active, currentPhase == "active" {
+            if !draftIds.isEmpty {
+                Text(tr("Gửi hoặc xóa bản nháp trước khi lưu câu trả lời công khai.", "Send or clear reply drafts before saving public answers."))
+                    .foregroundStyle(.secondary)
+            }
+            ZaloAnswersEditor(saved: answers, vi: vi, busy: busy || warning != nil || !draftIds.isEmpty, draft: $answerDraft) { text, automatic in
+                change = .answers(text, automatic, data.authority)
+                asked = true
+            }
+            .id(data.thread + "-" + String(data.authority))
+            .disabled(writing)
+        }
+        if focus?.hasPrefix("YC-held-") == true && !changedPage {
+            if data.answerReview != true { Text(tr("Không còn câu trả lời tự động cần đối chiếu.", "No auto-replies need review.")) }
+        } else if let focus, focus.hasPrefix("YC-"), !changedPage, !data.tickets.contains(where: { $0.id == focus }) {
             Text(tr("Hội thoại này không còn khả dụng.", "This conversation is no longer available."))
-        } else if data.tickets.isEmpty && data.messages.isEmpty { Text(tr("Chưa có tin nhắn", "No messages yet")) }
+        } else if data.answerReview != true && data.tickets.isEmpty && data.messages.isEmpty { Text(tr("Chưa có tin nhắn", "No messages yet")) }
         ForEach(focused(data.tickets)) { ticket in
             Section {
                 Text(verbatim: ticketTitle(ticket)).font(CompanionType.content.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 if ticket.id == focus && ticket.state == "open" {
                     Label(tr("Khách đang chờ", "Customer waiting"), systemImage: "bell.badge").foregroundStyle(.red)
+                }
+                if let check = ticket.check {
+                    Label(tr("Ken · Cần đối chiếu", "Ken · Verify details"), systemImage: "checklist")
+                        .font(CompanionType.content.weight(.semibold))
+                    Text(verbatim: tr(check.vi, check.en))
                 }
                 ForEach(ticket.messages.indices, id: \.self) { i in
                     let msg = ticket.messages[i]
@@ -575,9 +785,9 @@ struct ZaloDashboard: View {
                 if let delivery = ticket.delivery {
                     Text(verbatim: deliveryLabel(delivery)).foregroundStyle(.secondary)
                 }
-                if data.active && shop.phase == "active" && ticket.canReply {
-                    if (drafts[ticket.id] ?? "").isEmpty, let options = ticket.suggestions, !options.isEmpty {
-                        Text(tr("Ken gợi ý", "Ken suggests")).font(CompanionType.detail).foregroundStyle(.secondary)
+                if data.active && currentPhase == "active" && (ticket.canReply || (ticket.draftOnly == true && drafts[ticket.id] != nil)) {
+                    if ticket.canReply, (drafts[ticket.id] ?? "").isEmpty, let options = ticket.suggestions, !options.isEmpty {
+                        Text(tr("Chạm để soạn nháp, chưa gửi", "Tap to draft without sending")).font(CompanionType.detail).foregroundStyle(.secondary)
                         ForEach(options.prefix(3), id: \.self) { draft in
                             Button {
                                 guard drafts[ticket.id, default: ""].isEmpty else { return }
@@ -588,15 +798,22 @@ struct ZaloDashboard: View {
                             }
                             .buttonStyle(.borderless).disabled(busy || warning != nil)
                             .accessibilityIdentifier("zalo-draft-" + ticket.id)
+                            .accessibilityHint(tr("Điền vào bản nháp, chưa gửi.", "Fills the draft without sending."))
                         }
                     }
                     TextField(tr("Trả lời khách", "Reply to customer"), text: Binding(
                         get: { drafts[ticket.id] ?? "" }, set: { drafts[ticket.id] = $0 }
-                    ), axis: .vertical)
+                    ), axis: .vertical).lineLimit(1...8).disabled(writing)
                     let text = drafts[ticket.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
+                    let excess = text.utf16.count - 1500
+                    if excess > 0 {
+                        Text(verbatim: tr("Vượt \(excess) ký tự. Tối đa 1.500 ký tự.",
+                                          "\(excess) \(excess == 1 ? "character" : "characters") over the 1,500 limit."))
+                            .foregroundStyle(.red)
+                    }
                     Button(tr("Gửi", "Send"), systemImage: "paperplane") { change = .reply(ticket, text); asked = true }
                         .accessibilityValue(Text(verbatim: ticketTitle(ticket)))
-                        .disabled(busy || warning != nil || text.isEmpty || text.utf16.count > 1500)
+                        .disabled(!ticket.canReply || busy || warning != nil || text.isEmpty || excess > 0)
                 }
                 if !ticket.messages.isEmpty { sharing(ticket.messages.map(messageLine).joined(separator: "\n")) }
             }
@@ -635,7 +852,7 @@ struct ZaloDashboard: View {
     }
 
     @ViewBuilder private func stock(_ data: ZaloConnection.Desk) -> some View {
-        if data.active && data.pricing == true && shop.phase == "active" {
+        if data.active && data.pricing == true && currentPhase == "active" {
             DisclosureGroup(isExpanded: $adding) {
                 ZaloProductFields(item: $item, vi: vi) { draft in change = draft; asked = true }
                     .disabled(busy || warning != nil)
@@ -689,7 +906,7 @@ struct ZaloDashboard: View {
     }
 
     private func refresh(_ page: Int? = nil) async {
-        guard !asked, change == nil else { return }
+        guard !asked, change == nil, !disconnected else { return }
         await load(.desk(owner: owner, shop: shop, page: page ?? desk?.ticketPage ?? 0,
                          known: page == nil && desk?.sendLimitReached != true ? desk?.revision : nil, draftIds: draftIds,
                          focusTicket: changedPage ? nil : focus))
@@ -704,18 +921,52 @@ struct ZaloDashboard: View {
                       beforePrinting: (order: ZaloConnection.Order, authority: Int)? = nil) async {
         guard !busy, scene == .active, revision == session.clientRevision else { return }
         busy = true
-        defer { busy = false }
+        if case .change = request { writing = true }
+        defer { writing = false; busy = false }
         do {
             let client = try session.reviewClient(revision)
+            if case .change(_, _, .control(.disconnect), _) = request {
+                checkingDisconnect = true
+                endPreview()
+                airPrintResult = nil
+                drafts.removeAll()
+                answerDraft = .init()
+                desk = nil
+                query = ""
+                item = ZaloNewProduct()
+                adding = false
+            } else if checkingDisconnect {
+                let list = try await client.zaloConnection(.list)
+                try Task.checkCancellation()
+                _ = try session.reviewClient(revision)
+                guard list.phase == "overview", list.binding == owner.binding, let accounts = list.accounts else { throw APIError.badURL }
+                if !accounts.contains(where: { $0.slot == shop.slot && $0.thread == shop.thread }) {
+                    disconnected = true
+                    warning = nil
+                    return
+                }
+            }
             let result = try await client.zaloConnection(request)
             try Task.checkCancellation()
             _ = try session.reviewClient(revision)
             if case .desk = request, asked || change != nil { return }
+            if case .change(_, _, .answers, _) = request, result.phase == "invalid_answers" {
+                answerDraft.rejected = true
+                return
+            }
+            if case .change(_, _, .control(.disconnect), _) = request, result.phase == "disconnected",
+               result.slot == shop.slot, result.thread == shop.thread {
+                warning = nil
+                disconnected = true
+                return
+            }
             if result.phase == "unchanged", desk != nil, beforePrinting == nil { warning = nil; return }
             guard let next = result.desk, next.slot == shop.slot, next.thread == shop.thread else { throw APIError.badURL }
+            checkingDisconnect = false
             asked = false
             change = nil
             drafts = next.retainedReplies(from: desk, drafts: drafts)
+            if !next.canRetainAnswerDraft(from: desk) { answerDraft = .init() }
             if case .change(_, _, .reply(let ticket, _), _) = request { drafts[ticket.id] = nil }
             if case .change(_, _, .product, _) = request { item = ZaloNewProduct(); adding = false; query = "" }
             desk = next

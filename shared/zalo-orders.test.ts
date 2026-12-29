@@ -1,10 +1,205 @@
 import { remindWaiting, runLunch, shiftReport, shiftText } from "./zalo-shift.ts";
-import { collection, serviceAnswer, settle } from "./zalo-orders.ts";
+import { catalogPurchase, collection, hasOrderDetails, hasPreparation, mentionsPayment, normalizeOrderText, serviceAnswer, settle } from "./zalo-orders.ts";
 import { expect, it } from "vitest";
 import {
-  changeDestination, confirmation, demoShop, editOrder, newOrderBook, receiveOrder, reconcile, stepOrder, used,
+  changeDestination, confirmation, holdPrivateChange, demoShop, editOrder, newOrderBook, receiveOrder, reconcile, stepOrder, used,
 } from "./zalo-orders.ts";
 import { lunchShift, sampleMessage, supplement } from "./zalo-order-samples.ts";
+
+it("includes tea in a delivery estimate and does not bury extras in the address",()=>{
+  const book=newOrderBook();
+  for(const extra of ["kèm nước ngọt","kem canh","với 1 bánh","và cà phê"])
+    expect(serviceAnswer(book,"2 cơm gà giao 12 Lê Lợi "+extra+" bao nhiêu?")).toBeUndefined();
+  expect(serviceAnswer(book,"2 trà tắc giao 12 Lê Lợi hết bao nhiêu?")).toContain("Tổng");
+  expect(serviceAnswer(book,"2 cơm gà + 1 trà tắc giao 12 Lê Lợi hết bao nhiêu?")).toContain("Tổng");
+  expect(book.orders).toEqual([]);
+});
+
+it.each(["confirm","cancel","revise"])("checks a disputed item after a quote · %s",action=>{
+  const book=newOrderBook();
+  const event={sender:"buyer",customer:"Mai",text:"2 cơm gà tự lấy",at:1,id:"1"};
+  const order=receiveOrder(book,event)!;
+  expect(order.phase).toBe("quote");
+  const text=action==="confirm"?confirmation(order):action==="cancel"?"Hủy đơn":"Đổi thành 3";
+  receiveOrder(book,{...event,text,at:2,id:"2"},item=>item.name==="Cơm gà");
+  expect(order.phase).toBe(action==="cancel"?"cancelled":"review");
+  expect(used(book,"Cơm gà")).toBe(0);
+  expect(book.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
+it("skips inventory reads for a general question regardless of catalog size",()=>{
+  const book=newOrderBook();
+  const order=sampleMessage(book,"1 cơm gà tự lấy")!;
+  let reads=0;
+  const phase=order.phase;
+  Object.defineProperty(order,"phase",{get(){reads++;return phase;}});
+  expect(serviceAnswer(book,"Mấy giờ mở cửa?")).toBeUndefined();
+  expect(reads).toBe(0);
+  expect(serviceAnswer(book,"Giá cơm gà")).toContain("45.000");
+  expect(reads).toBe(1);
+});
+
+it.each(["Em tự lấy nha","mình ghé lấy","em qua lấy nhé","Mình tự lấy","tôi đến lấy ạ"])(
+  "retains a stand-alone pickup choice before the item · %s",text=>{
+    const book=newOrderBook();
+    expect(hasOrderDetails(text,book.shop.products)).toBe(true);
+    expect(hasOrderDetails(text+" chìa khóa",book.shop.products)).toBe(false);
+    const o=sampleMessage(book,text)!;
+    sampleMessage(book,"1 cơm gà",o);
+    expect(o).toMatchObject({phase:"quote",pickup:true,fee:0,total:45000});
+  });
+
+it.each(["Tuyệt đối đừng để lẫn đậu phộng","Nhớ đừng có cho lạc nha","Đậu phộng làm bé khó thở",
+  "Bé ăn tôm sẽ bị sưng môi","Ăn đậu phộng là bé bị nổi mề đay","Bé nhà em phản ứng nặng với đậu phộng",
+  "Đừng có thêm trứng","Đừng để hành vào","Cho hành riêng nha","Dặn bếp tách nước sốt ra giúp em","Chuyển cho bảo vệ nhé",
+])("holds an order with an unresolved preparation or delivery instruction · %s",text=>{
+  const b=newOrderBook();
+  expect(hasPreparation(normalizeOrderText(text))).toBe(true);
+  const o=receiveOrder(b,{id:"1",at:1,sender:"buyer",customer:"Test",text:"1 cơm gà giao 12 Lê Lợi",
+    checkPreparation:hasPreparation(normalizeOrderText(text))})!;
+  expect(o.phase).toBe("review");
+  receiveOrder(b,{id:"2",at:2,sender:o.sender,customer:o.customer,text:confirmation(o)});
+  expect(b.notes.some(n=>n.to==="kitchen" || n.to==="driver")).toBe(false);
+  expect(used(b,"Cơm gà")).toBe(0);
+});
+
+it.each(["chuyển cho bảo vệ nhé","chuyển cho lễ tân","em sẽ trả bằng tiền mặt khi nhận","trả bằng tiền mặt"])(
+  "keeps delivery or cash instructions separate from a payment claim · %s",text=>{
+    expect(mentionsPayment(text)).toBe(false);
+    const o=sampleMessage(newOrderBook(),"1 cơm gà giao 12 Lê Lợi "+text)!;
+    expect(o).toMatchObject({phase:"review",address:""});
+    expect(o.paymentReview).not.toBe(true);
+    expect(mentionsPayment(text+", em đã chuyển 60k rồi")).toBe(true);
+  });
+
+it.each(["đã trả bằng tiền mặt","trả bằng tiền mặt rồi","chuyển cho bảo vệ 60k","chuyển cho lễ tân rồi","60k chuyển cho bảo vệ",
+  "Em trả tiền mặt rồi","Em vừa đưa 60.000 đồng cho shipper rồi","Tôi đã đưa tiền cho tài xế rồi",
+  "Em đã đưa cho anh giao hàng 60k","Em đã đưa ship 60k rồi","Em đã chuyển 1 phần rồi còn lại em gửi sau",
+  "Em đưa 60k cho anh shipper rồi","Em đưa 60k cho anh tài xế rồi","Em đưa 60k cho chị tài xế rồi",
+  "Tài xế thu em 60k rồi","Shipper đã thu của em 60k","Em trả shipper 60k rồi","Em đã đưa shipper 60k",
+  "Em mới gửi shipper 60.000 đồng","Tài xế thu tiền của em rồi","Em đưa anh shipper 60k rồi",
+  "Tài xế nhận 60k rồi","Em đưa 60.000đ cho tài xế rồi","Shipper lấy tiền rồi",
+  "em đã chuyển cho bảo vệ","trả bằng chuyển khoản","chuyển cho shop rồi",
+  "Em trả bằng tiền mặt, tài xế đã nhận 60k rồi.","Shipper thu 60.000đ rồi. Em trả bằng tiền mặt."])(
+  "retains evidence of payment in delivery instructions · %s",text=>{
+    expect(mentionsPayment(text)).toBe(true);
+  });
+
+it("does not mistake an item receipt for a cash receipt",()=>{
+  expect(mentionsPayment("Em đã nhận hàng. Lần sau em sẽ trả bằng tiền mặt.")).toBe(false);
+  expect(mentionsPayment("Em trả bằng tiền mặt, tài xế đã thu rồi.")).toBe(true);
+  expect(mentionsPayment("Em trả bằng tiền mặt, tài xế đã nhận rồi.")).toBe(true);
+  expect(mentionsPayment("Em đã gửi 3 phần cho tài xế rồi.")).toBe(false);
+  expect(mentionsPayment("Em đã đưa 3 phần cho tài xế rồi.")).toBe(false);
+  expect(mentionsPayment("Em sẽ đưa 60k cho tài xế khi nhận hàng.")).toBe(false);
+  expect(mentionsPayment("Tài xế nhận hàng rồi.")).toBe(false);
+  for(const text of ["Em sẽ trả shipper 60k","Em đưa shipper 2 hộp rồi","Tài xế vừa thu của em 1000 tem",
+    "Em đã đưa shipper 1000 tờ","Em vừa đưa cho anh tài xế 1000ml","Tài xế đã nhận 1000 tem","Em đã gửi 1000 tờ cho tài xế rồi","Em đã gửi 1.000 tờ rồi","Em vừa đưa 1000ml cho tài xế"]){
+    expect(mentionsPayment(text),text).toBe(false);
+    expect(mentionsPayment(text+". Khách đưa 60000 rồi"),text).toBe(true);
+  }
+  expect(mentionsPayment("Tài xế sẽ thu 60.000 đồng khi nhận hàng.")).toBe(false);
+  expect(mentionsPayment("Tài xế thu 60.000 rồi.")).toBe(true);
+  expect(mentionsPayment("I sent 60000 to the driver")).toBe(true);
+  expect(mentionsPayment("Em đã gửi 60.000 về tài khoản của shop rồi")).toBe(true);
+  expect(mentionsPayment("Em đã đưa 60000 ở quầy rồi")).toBe(true);
+  expect(mentionsPayment("Tài xế đã thu 60000 ở cửa rồi")).toBe(true);
+  expect(mentionsPayment("I sent 1000 sheets to the driver")).toBe(false);
+  expect(mentionsPayment("I sent 2 boxes to the bank.")).toBe(false);
+  expect(mentionsPayment("Em đã trả\n2 vé cho tài xế rồi.")).toBe(false);
+  expect(mentionsPayment("Tài xế đã thu\nđủ 60.000 đồng rồi.")).toBe(true);
+  expect(mentionsPayment("Em đã trả 2 vé còn lại cho tài xế rồi.")).toBe(false);
+  for(const text of ["Tiền em đã chuyển. 2 phần cơm giao chung nhé.","Tiền em đã chuyển, 2 phần cơm giao chung nhé.",
+    "Em đã chuyển 1 phần qua Momo rồi","Em đã chuyển 1 phần còn nợ rồi","Em đã chuyển 1 phần còn phải trả rồi"]){
+    expect(mentionsPayment(text),text).toBe(true);
+  }
+  expect(mentionsPayment("Em đã chuyển 60000 phần tiền còn lại rồi")).toBe(true);
+  expect(mentionsPayment("Em đã gửi 60.000 phần còn thiếu qua Momo rồi")).toBe(true);
+  expect(mentionsPayment("Em đã gửi 1000 phần cơm cho tài xế rồi")).toBe(false);
+});
+
+it("keeps a catalog item and a request to hand over keys out of special instructions",()=>{
+  const b=newOrderBook({...demoShop(),products:[{name:"Sầu riêng",price:65000,limit:5}]});
+  expect(sampleMessage(b,"Cho em 1 sầu riêng tự lấy")).toMatchObject({phase:"quote",total:65000});
+  expect(hasPreparation(normalizeOrderText("Chuyển cho lễ tân bộ chìa khóa"))).toBe(false);
+});
+
+it.each(["Mực","Cá","Tôm","Hạt điều","Thịt heo"])("distinguishes kilogram quantities from restrictions for %s",name=>{
+  const book=()=>newOrderBook({...demoShop(),products:[{name,unit:"kg",price:40000,limit:10}]});
+  const order=(text:string)=>receiveOrder(book(),{sender:"buyer",id:"1",at:1,customer:"Test",text});
+  expect(serviceAnswer(book(),"Giá 1 ký "+name+"?")).toContain("40.000");
+  for(const measure of ["1 ký","1 ky","một kí"])
+    expect(order(measure+" "+name+" tự lấy")).toMatchObject({phase:"quote",total:40000});
+  expect(order("1 ký "+name+", bé kỵ "+name+" tự lấy")?.phase).toBe("review");
+  expect(order("1 kỵ "+name+" tự lấy")?.phase).toBe("review");
+  const draft=book();
+  const send=(text:string,at:number)=>receiveOrder(draft,{sender:"buyer",id:String(at),at,customer:"Test",text});
+  expect(send("1 ký "+name+" tự lấy",1)?.phase).toBe("quote");
+  expect(send("Đổi thành 2 ký "+name,2)).toMatchObject({phase:"quote",total:80000});
+  expect(send("Đổi thành 3 kỵ "+name,3)?.phase).toBe("review");
+});
+
+it.each(["Miến tôm","Miến hải sản","Bột tôm"])("quotes the exact catalog name %s without dropping extra restrictions",name=>{
+  const order=(text:string)=>receiveOrder(newOrderBook({...demoShop(),products:[{name,price:40000,limit:10}]}),
+    {sender:"buyer",id:"1",at:1,customer:"Test",text});
+  expect(order("1 "+name.toLowerCase()+" tự lấy")).toMatchObject({phase:"quote",total:40000});
+  expect(order("1 "+name+", miễn tôm tự lấy")?.phase).toBe("review");
+});
+
+it.each([["Miến tôm","miễn tôm"],["Bột tôm","bớt tôm"],["Cơm bò trứng","cơm bỏ trứng"]])(
+  "retains menu accents in price enquiries for %s", (name,restriction)=>{
+    const book=newOrderBook({...demoShop(),products:[{name,price:40000,limit:10}]});
+    expect(serviceAnswer(book,"Giá 1 "+name+"?")).toContain("40.000");
+    expect(serviceAnswer(book,("Cho em hỏi 1 "+name+" bao nhiêu ạ?").normalize("NFD"))).toContain("40.000");
+    expect(serviceAnswer(book,"Price for 2 "+name.toUpperCase()+" please?")).toContain("80,000 VND");
+    expect(serviceAnswer(book,"Giá "+restriction+"?")).toBeUndefined();
+    expect(serviceAnswer(book,restriction+" còn hàng không?")).toBeUndefined();
+    expect(serviceAnswer(book,"Giá 1 "+restriction+"?")).toBeUndefined();
+    expect(serviceAnswer(book,"Giá 1 "+name+", "+restriction+"?")).toBeUndefined();
+  });
+
+it.each([["Cơm bò hành","cơm bỏ hành"],["Cơm bò tỏi","cơm bỏ tỏi"],["Cơm bò trứng","cơm bỏ trứng"],
+  ["Miến tôm","miễn tôm"],["Bột tôm","bớt tôm"]])(
+  "keeps customer spelling when parsing English pickup and changes to %s", (name,restriction)=>{
+    const shop={...demoShop(),products:[{name,price:45000,limit:10}]};
+    for(const suffix of [" pickup",", pick up, please"," PICK-UP!"]){
+      const b=newOrderBook(shop);
+      const text=("1 "+restriction+suffix).normalize("NFD");
+      expect(catalogPurchase(text,b.shop.products)).toBe(false);
+      const o=sampleMessage(b,text)!;
+      expect(o.phase,text).toBe("review");
+      sampleMessage(b,confirmation(o),o);
+      expect(used(b,name)).toBe(0);
+      expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+      const exact=("1 "+name.toLowerCase()+suffix).normalize("NFD");
+      expect(catalogPurchase(exact,b.shop.products)).toBe(true);
+      const valid=sampleMessage(b,exact)!;
+      expect(valid).toMatchObject({phase:"quote",pickup:true,total:45000,replyLanguage:"en"});
+      sampleMessage(b,"Đổi thành 2 "+name,valid);
+      expect(valid).toMatchObject({phase:"quote",total:90000});
+      sampleMessage(b,"Đổi thành 3 "+restriction,valid);
+      expect(valid.phase).toBe("review");
+    }
+  });
+
+it("keeps an explicit food restriction out of alternative weight quotes",()=>{
+  const b=newOrderBook({...demoShop(),products:[
+    {name:"Tôm sú",unit:"kg",price:90000,limit:5},{name:"Tôm hùm",unit:"kg",price:800000,limit:5},
+  ]});
+  expect(serviceAnswer(b,"Giá 1 ký tôm")?.split("\n")).toHaveLength(2);
+  for(const word of ["kỵ","kị"])expect(serviceAnswer(b,"Giá 1 "+word+" tôm")).toBeUndefined();
+});
+
+it("distinguishes an exact beef dish from an instruction to remove eggs",()=>{
+  const order=(text:string)=>{
+    const b=newOrderBook({...demoShop(),products:[{name:"Cơm bò trứng",price:60000,limit:10}]});
+    return receiveOrder(b,{sender:"buyer",id:"1",at:1,customer:"Test",text});
+  };
+  expect(order("1 Cơm bò trứng tự lấy")).toMatchObject({phase:"quote",total:60000});
+  expect(order("1 cơm BÒ TRỨNG giao 12 Lê Lợi")).toMatchObject({phase:"quote",items:[{name:"Cơm bò trứng"}]});
+  for(const text of ["1 cơm bỏ trứng tự lấy","1 Cơm bò trứng, bỏ trứng tự lấy","1 Cơm bò trứng giao 12 Lê Lợi, dị ứng tôm"])
+    expect(order(text)?.phase,text).toBe("review");
+});
 
 it("checks availability again when pickup is selected and keeps the original reply in the journal",()=>{
   const book=newOrderBook();
@@ -70,7 +265,12 @@ it.each(["2 ga 1 suon","2 ga nuong","2 cmo ga","2 ga 1suon","2 bánh mì","2 nư
   expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
 });
 
-it.each(["kiêng đậu phộng","kieng lac","ko hành","ko lấy nữa","k lấy nữa","k hanh","trừ lạc","tránh đậu phộng"])("keeps a note or cancellation out of the delivery address · %s",note=>{
+it.each(["kiêng đậu phộng","kieng lac","ko hành","ko lấy nữa","k lấy nữa","k hanh","trừ lạc","tránh đậu phộng",
+  "khỏi cho đậu phộng nha","khoi cho hanh","khoan giao","chừa nước sốt riêng","tránh hải sản",
+  "cấm cho đậu phộng","khỏi đậu phộng nha","khỏi hành nha","chưa giao nha","dừng giao","chờ em báo mới giao","khoan đã","tạm dừng",
+  "tránh gluten","no eggs","đã c.k rồi","2 trứng","mai giao","12pm","thu hộ 90",
+  "con mình mẫn cảm với đậu phộng","nhạy cảm với lạc","be man cam dau phong","em bi du ung","bé không dung nạp sữa",
+])("keeps a note or cancellation out of the delivery address · %s",note=>{
   for(const separate of [false,true]){
     const b=newOrderBook(),address="12 Lê Lợi "+note;
     const o=sampleMessage(b,separate?"2 cơm gà":"2 cơm gà giao "+address)!;
@@ -79,6 +279,26 @@ it.each(["kiêng đậu phộng","kieng lac","ko hành","ko lấy nữa","k lấ
     sampleMessage(b,confirmation(o),o);
     expect(b.notes.some(n=>n.to==="kitchen" || n.to==="driver")).toBe(false);
   }
+});
+
+it.each(["mình chuyển đủ 60 ngàn rồi nha","chuyển rồi","chuyen du roi","mình vừa chuyển 60000",
+  "em vừa chuyển tiền","chuyển 60.000đ rồi","đã chuyển","mình gửi tiền rồi","chuyen xong roi",
+  "mình vừa chuyển cho shop rồi","moi chuyen qua ngan hang roi","em chuyển qua tk shop",
+  "em đã bank rồi","mình trả online rồi","mình quét qr rồi","chuyển qua rồi",
+])("requires reconciliation rather than COD on a transfer claim · %s",claim=>{
+  for(const separate of [false,true]){
+    const b=newOrderBook(),address="12 Lê Lợi "+claim;
+    const o=sampleMessage(b,separate?"1 cơm gà":"1 cơm gà giao "+address)!;
+    if(separate)sampleMessage(b,address,o);
+    expect(o).toMatchObject({paymentReview:true,phase:"review",address:""});
+    sampleMessage(b,confirmation(o),o);
+    expect(b.notes.some(n=>n.to==="kitchen" || n.to==="driver")).toBe(false);
+    expect(used(b,"Cơm gà")).toBe(0);
+  }
+});
+
+it.each(["12 Lạc Long Quân","12 Trần Quang Khải","12 Lê Lợi, Quận 1"])("keeps ordinary delivery addresses · %s",address=>{
+  expect(sampleMessage(newOrderBook(),"1 cơm gà giao "+address)).toMatchObject({address,phase:"quote",total:60000});
 });
 
 it.each(["2 ngày nữa","12 trưa nhé","12 Lê Lợi k hạt điều","12 Lê Lợi bé dịứng tôm","12 Lê Lợi 2 kem dừa",
@@ -152,9 +372,47 @@ it("carries compatible units forward and refuses to convert bottles into glasses
   expect(right).toMatchObject({phase:"quote",total:60000,items:[{count:2,unit:"ly"}]});
 });
 
+it("prices alternative dishes separately, respecting the requested count and committed stock",()=>{
+  const b=newOrderBook();
+  const answer=serviceAnswer(b,"Price for 2 cơm")!;
+  expect(answer.split("\n").sort()).toEqual(["2 Cơm gà · 90,000 VND","2 Cơm sườn · 100,000 VND","2 Cơm chay · 70,000 VND"].sort());
+  expect(b.orders).toEqual([]);
+  expect(serviceAnswer(b,"Price for 2 cmo ga")).toContain("Price for 2 Cơm gà");
+  b.shop.products.find(p=>p.name==="Cơm chay")!.limit=10;
+  const last=sampleMessage(b,"9 cơm chay tự lấy")!;
+  sampleMessage(b,confirmation(last),last);
+  expect(used(b,"Cơm chay")).toBe(9);
+  expect(serviceAnswer(b,"Giá 2 cơm")).toContain("2 Cơm chay · không đủ số lượng");
+  expect(b.orders).toHaveLength(1);
+});
+
+it("quotes fractional stock for each alternative unless a weight was requested",()=>{
+  const b=newOrderBook({...demoShop(),products:[
+    {name:"Táo đỏ",price:40000,unit:"kg",limit:0.75},{name:"Táo xanh",price:60000,unit:"kg",limit:0.5},
+  ]});
+  expect(serviceAnswer(b,"Price for táo")!.split("\n").sort()).toEqual([
+    "Táo đỏ 40,000 VND/kg · Available 0.75 kg","Táo xanh 60,000 VND/kg · Available 0.5 kg",
+  ].sort());
+  expect(serviceAnswer(b,"Giá táo")!.split("\n").sort()).toEqual([
+    "Táo đỏ 40.000 ₫/kg · Hiện còn 0,75 kg","Táo xanh 60.000 ₫/kg · Hiện còn 0,5 kg",
+  ].sort());
+  expect(serviceAnswer(b,"Price for 1 kg táo")!.match(/Not enough in stock/g)).toHaveLength(2);
+  expect(serviceAnswer(b,"Giá 1kg táo")!.match(/không đủ số lượng/g)).toHaveLength(2);
+  expect(serviceAnswer(b,"Price for 750g táo")).toContain("0.75 kg Táo đỏ · 30,000 VND");
+  expect(serviceAnswer(b,"Price for 750g táo")).toContain("0.75 kg Táo xanh · Not enough in stock");
+  expect(b.orders).toEqual([]);
+});
+
+it.each(["Combo Hôm nay","Combo Nhẹ","Combo Please"])("checks full catalog names before trimming a price question · %s",name=>{
+  const b=newOrderBook({...demoShop(),products:[{name:"Combo",price:50000,limit:10},{name,price:100000,limit:10}]});
+  expect(serviceAnswer(b,"Giá 2 "+name)).toContain("200.000");
+  expect(serviceAnswer(b,"Price for 2 "+name)).toContain("200,000 VND");
+});
+
 it.each(["Combo A","Combo Nhà"])("keeps product names ending in a possible chat particle · %s",name=>{
   const b=newOrderBook({...demoShop(),products:[{name:"Combo",price:50000,limit:10},{name,price:100000,limit:10}]});
   expect(serviceAnswer(b,"Giá 2 "+name)).toContain("200.000");
+  expect(serviceAnswer(b,"Price for 2 "+name)).toContain("200,000 VND");
   expect(sampleMessage(b,"cho e 2 "+name+" tự lấy")).toMatchObject({phase:"quote",total:200000,items:[{name,count:2}]});
   expect(sampleMessage(b,"2 "+name+" nhé giao 12 Lê Lợi")).toMatchObject({phase:"quote",total:215000,items:[{name,count:2}]});
   const plain=sampleMessage(b,"2 Combo tự lấy")!;
@@ -266,6 +524,40 @@ it("prevents overselling the last item and refuses unknown or fabricated unit pr
   expect(editOrder(b,d.id,d.revision,[{name:"Cơm sườn",count:1,price:1}],"",true)).toBe(false);
   expect(stepOrder(b,a.id,a.revision,"cancel")).toBe(true);
   expect(used(b,"Cơm gà")).toBe(0);
+});
+
+it("retires a stale address challenge until payment is checked and a new code is issued",()=>{
+  const b=newOrderBook(),o=sampleMessage(b,"2 cơm gà giao 12 Lê Lợi")!;
+  sampleMessage(b,confirmation(o),o);
+  sampleMessage(b,"đổi sang 41 Lê Lợi",o);
+  expect(changeDestination(b,o.id,o.revision,"41 Lê Lợi")).toBe(true);
+  const old=confirmation(o);
+  holdPrivateChange(b,o,true);
+  expect(o.question).toBe("");
+  expect(o.proposedAddress).toBeUndefined();
+  sampleMessage(b,old,o);
+  sampleMessage(b,confirmation(o),o);
+  expect(o.address).toBe("12 Lê Lợi");
+  expect(stepOrder(b,o.id,o.revision,"ready")).toBe(false);
+  expect(reconcile(b,o.id,o.revision,85000)).toBe(true);
+  expect(changeDestination(b,o.id,o.revision,"41 Lê Lợi")).toBe(true);
+  sampleMessage(b,old,o);
+  expect(o.address).toBe("12 Lê Lợi");
+  sampleMessage(b,confirmation(o),o);
+  expect(o.address).toBe("41 Lê Lợi");
+  expect(stepOrder(b,o.id,o.revision,"ready")).toBe(true);
+});
+it.each(["Em đã chuyển 1 phần rồi còn 30k","Em đã trả 1 phần rồi, còn lại trả khi giao",
+  "Em đã chuyển 1 phần rồi, 30k còn lại giao hàng em trả","Em da chuyen 1 phan, con lai 30.000 dong"])("blocks driver collection until a partial payment is reconciled: %s",text=>{
+  const book=newOrderBook(),order=sampleMessage(book,"1 cơm gà giao 12 Lê Lợi")!;
+  sampleMessage(book,confirmation(order),order);
+  expect(stepOrder(book,order.id,order.revision,"ready")).toBe(true);
+  sampleMessage(book,text,order);
+  expect(order.paymentReview).toBe(true);
+  expect(stepOrder(book,order.id,order.revision,"resume")).toBe(false);
+  expect(reconcile(book,order.id,order.revision,30000)).toBe(true);
+  expect(stepOrder(book,order.id,order.revision,"resume")).toBe(true);
+  expect(book.notes.filter(n=>n.to==="driver").at(-1)?.text).toContain("Thu hộ 30.000 ₫");
 });
 
 it("requires verification for payment claims and never forwards the old address or kitchen instructions to the driver",()=>{
@@ -490,7 +782,7 @@ it.each(["ga","mon nao cung dc","suon","3 nuong","nuong va ga","khong lay nua"])
   expect(b.notes.some(n=>n.to==="kitchen"||n.to==="driver")).toBe(false);
 });
 
-it.each([["cmo ga","Đúng rồi"],["coom ga","dung roi"],["com ag","Đúng"]])("asks about %s before pricing and still needs a fresh order confirmation",(typo,reply)=>{
+it.each([["cmo ga","Đúng rồi"],["coom ga","dung roi"],["com ag","Đúng"],["com gaa","Đúng ạ"]])("asks about %s before pricing and still needs a fresh order confirmation",(typo,reply)=>{
   const b=newOrderBook();
   const o=sampleMessage(b,"cho e 2 "+typo+" tu lay")!;
   expect(o).toMatchObject({phase:"missing",items:[],total:0,loose:2,pickup:true});
@@ -509,8 +801,49 @@ it.each([["cmo ga","Đúng rồi"],["coom ga","dung roi"],["com ag","Đúng"]])(
 it.each(["dừng","đừng","dung","không","ok","đúng nhưng 3 phần"])("does not turn %s into consent to a guessed name",answer=>{
   const b=newOrderBook(),o=sampleMessage(b,"2 cmo ga tu lay")!;
   sampleMessage(b,answer,o);
-  expect(o).toMatchObject({phase:"review",total:0});
-  expect(b.notes.some(n=>n.to==="owner")).toBe(true);
+  expect(o.total).toBe(0);
+  if(answer==="không"){
+    expect(o.phase).toBe("missing");
+    expect(o.question).toContain("gửi lại tên món");
+    expect(o.spelling).toBeUndefined();
+    expect(o.choices).toBeUndefined();
+    expect(o.loose).toBeUndefined();
+    sampleMessage(b,"Đúng rồi",o);
+    expect(o.total).toBe(0);
+  }else{
+    expect(o.phase).toBe("review");
+    expect(b.notes.some(n=>n.to==="owner")).toBe(true);
+  }
+  expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+it("lets the customer reject a typo and start over with no inherited delivery or quantity",()=>{
+  for(const direct of [true,false]){
+    const b=newOrderBook(),o=sampleMessage(b,"2 cmo ga giao 12 Lê Lợi")!;
+    expect(o.question).toContain("Cơm gà");
+    if(!direct)sampleMessage(b,"Không phải",o);
+    sampleMessage(b,(direct?"Không, ":"")+"1 cơm chay tự lấy",o);
+    expect(o).toMatchObject({phase:"quote",total:35000,items:[{name:"Cơm chay",count:1}],pickup:true,address:""});
+    expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+    sampleMessage(b,confirmation(o),o);
+    expect(b.notes.filter(n=>n.to==="kitchen")).toHaveLength(1);
+  }
+});
+it("asks for the intended item in English when several pickup options match",()=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Phở gà",price:65000,limit:5});
+  const o=sampleMessage(b,"2 ga pickup")!;
+  expect(o).toMatchObject({phase:"missing",total:0,pickup:true,replyLanguage:"en"});
+  expect(o.question).toMatch(/Which did you mean.*Cơm gà.*Phở gà/);
+  sampleMessage(b,"Phở gà",o);
+  expect(o).toMatchObject({phase:"quote",total:130000,pickup:true});
+  expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+it("asks in English on a pickup typo and never uses yes as final checkout",()=>{
+  const b=newOrderBook(),o=sampleMessage(b,"2 com gaa pickup")!;
+  expect(o.question).toContain("Did you mean 2 × Cơm gà?");
+  sampleMessage(b,"Yes",o);
+  expect(o).toMatchObject({phase:"quote",total:90000,replyLanguage:"en"});
+  expect(o.question).toContain("Confirm DH001-2");
   expect(b.notes.some(n=>n.to==="kitchen")).toBe(false);
 });
 it("does not guess numeric product codes, modifiers, allergies or change a price enquiry into an order",()=>{
@@ -534,6 +867,30 @@ it.each(["1 cơm gà no pickup","1 cơm gà pickup?","1 cơm gà giao 12 Lê L�
     expect(o.pickup).toBe(false);
     expect(used(b,"Cơm gà")).toBe(0);
   });
+
+it("keeps fulfillment open when a short choice includes a catalog pickup suffix",()=>{
+  const b=newOrderBook();
+  b.shop.products=[{name:"Cơm gà Pickup",price:55000,limit:5},{name:"Phở gà",price:40000,limit:5}];
+  const o=sampleMessage(b,"2 ga pickup")!;
+  expect(o).toMatchObject({phase:"missing",pickup:false,loose:2,total:0});
+  expect(sampleMessage(b,"Cơm gà Pickup",o)).toMatchObject({phase:"missing",pickup:false,items:[{count:2}]});
+  expect(sampleMessage(b,"Pickup",o)).toMatchObject({phase:"quote",pickup:true,total:110000});
+  expect(used(b,"Cơm gà Pickup")).toBe(0);
+});
+
+it.each(["Pizza","Pizza Pickup"])("asks which item a misspelled pickup suffix means before quoting %s",name=>{
+  const b=newOrderBook();
+  b.shop.products.push({name:"Pizza",price:30000,limit:10},{name:"Pizza Pickup",price:50000,limit:10});
+  const draft=sampleMessage(b,"2 piza pickup")!;
+  expect(draft).toMatchObject({phase:"missing",pickup:false,total:0,loose:2,replyLanguage:"en"});
+  expect(draft.question).toContain("Pizza or Pizza Pickup");
+  const question=draft.question;
+  expect(sampleMessage(b,"Yes",draft)).toMatchObject({phase:"missing",total:0,question,pickup:false});
+  expect(b.notes.at(-1)).toMatchObject({to:"customer",text:question});
+  expect(sampleMessage(b,name,draft)).toMatchObject({phase:"missing",pickup:false,items:[{name,count:2}]});
+  expect(sampleMessage(b,"Pickup",draft)).toMatchObject({phase:"quote",pickup:true,total:name==="Pizza"?60000:100000});
+  expect(used(b,name)).toBe(0);
+});
 
 it("keeps a catalog suffix named Pickup instead of quoting the shorter item",()=>{
   const b=newOrderBook();

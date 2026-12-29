@@ -4,6 +4,7 @@ import { antigravityRateModel } from "./drivers/antigravity-models.ts";
 import { codexTierOf } from "./drivers/codex-tier.ts";
 import { deepseekRateModel } from "./drivers/deepseek-rate-model.ts";
 import { currentPrices } from "./model-manifest/manifest.ts";
+import { capTokens } from "./cap-tokens.ts";
 import { billableFor } from "./prices.ts";
 
 export interface ListPrice extends ModelPrice {
@@ -59,5 +60,5 @@ export function ledgerCost(
 export function measuredSpend(model: string, driverKind: string, usage: { input?: number; output?: number; costUsd?: number; cachedInput?: number } | null, prices: PriceList | null) {
   if (usage?.input === undefined || usage.output === undefined) return { tokens: null, usd: usage?.costUsd ?? null };
   const usd = ledgerCost({ model, driverKind, input: usage.input, output: usage.output, cachedInput: usage.cachedInput, costUsd: usage.costUsd }, prices).costUsd;
-  return { tokens: usage.input + usage.output, usd };
+  return { tokens: capTokens({ input: usage.input, output: usage.output, cachedInput: usage.cachedInput }), usd };
 }

@@ -1,4 +1,5 @@
 import {termsVersion} from "../../apps/ai-pilot/zalo-authorization.js";
+import {shopCode} from "../../apps/ai-pilot/ledger-digest.mjs";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {paymentPhoto,paymentSettings,previewTransfer,renderTransfer,qrPng} from "../../apps/ai-pilot/zalo-payment.mjs";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
@@ -36,11 +37,19 @@ it("validates static transfers, strips unrelated pixels and refuses unverified, 
   }
 });
 it("at send time rechecks ownership, balance including deposits, contact and payment configuration",()=>{
-  const order={id:"DH001",phase:"done",total:115000,paid:20000,settled:20000,sender:JSON.stringify(["A","B"])};
+  const order={id:"DH001",paymentCode:shopCode("shop-one"),phase:"done",total:115000,paid:20000,settled:20000,sender:JSON.stringify(["A","B"])};
   function send(patch={},role="customer",dest="B",ref="one",payment={...cfg,id:"one"}){
-    return paymentPhoto({data:{payment,book:{orders:[{...order,...patch}]}}},{role,orderId:"DH001"},dest,ref,"Xong");
+    return paymentPhoto({thread:"shop-one",data:{payment,book:{orders:[{...order,...patch}]}}},{role,orderId:"DH001"},dest,ref,"Xong");
   }
   expect(send().caption).toContain("75.000 ₫");
+  expect(send({replyLanguage:"en"}).caption).toMatch(/Amount due 75,000 VND.*Transfer reference: DH001 [A-F0-9]{10} Bep may.*do not pay again/s);
+  expect(send({paymentCode:undefined}).caption).toContain("Nội dung chuyển khoản: DH001 Bep may\n");
+  expect(send({paymentCode:"A1B2C3D4E5"}).caption).toContain("DH001 A1B2C3D4E5 Bep may");
+  const forShop=thread=>paymentPhoto({thread,data:{payment:{...cfg,id:"one",note:""},book:{orders:[{...order,paymentCode:shopCode(thread)}]}}},
+    {role:"customer",orderId:order.id},"B","one","Xong").caption;
+  expect(forShop("shop-one")).toEqual(forShop("shop-one"));
+  expect(forShop("shop-one")).not.toEqual(forShop("shop-two"));
+  expect(forShop("shop-two")).not.toContain("shop-two");
   for(const patch of [{phase:"shipping"},{phase:"cancelled"},{skipQr:true},{hold:true},{contactExpired:true},{settled:95000},{total:500040000}]){
     expect(send(patch)).toBeUndefined();
   }
@@ -77,7 +86,9 @@ it("uploads one private PNG with the final message and no QR in the ledger or ot
   const last=bot.sent.at(-1);
   expect(last.chat_id).toBe("room-buyer");
   expect(last.text).toContain("90.000 ₫");
-  expect(last.text).toContain("DH001 Bep may");
+  const {paymentCode}=await command("sync");
+  expect(paymentCode).toMatch(/^[A-F0-9]{10}$/);
+  expect(last.text).toContain("DH001 "+paymentCode+" Bep may");
   expect(Buffer.from(await last.photo.arrayBuffer())).toEqual(qrPng(bits));
   expect(JSON.stringify(await command("report",{period:"month"}))).not.toMatch(/Bep may|TESTONLY/);
   const s=await command("sync");

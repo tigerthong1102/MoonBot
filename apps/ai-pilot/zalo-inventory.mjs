@@ -61,7 +61,7 @@ export function inventoryStore(db,key,clock){
        b.authority!==row.data.authority || b.revision!==row.revision)invalid();
     if(b.operation==="enable"){
       if(inventory?.enabled)invalid();
-      row.data.inventory={enabled:true,settings:(inventory?.settings??[]).filter(p=>book.shop.products.some(x=>same(p,x)))};
+      row.data.inventory={enabled:true,checks:inventory?.checks,settings:(inventory?.settings??[]).filter(p=>book.shop.products.some(x=>same(p,x)))};
       log(row,"opening",stockRows(row.data).map(({name,unit,onHand})=>({name,unit,count:onHand})));
       return;
     }
@@ -86,6 +86,8 @@ export function inventoryStore(db,key,clock){
       const limit=(scaled(product.limit)+delta)/1000;
       if(!validStock((scaled(limit)-scaled(sold))/1000,unit)||scaled(limit)<scaled(held)+scaled(sold))invalid();
       product.limit=limit;
+      // A physical recount also confirms the SKU when the count is unchanged.
+      (inventory.checks??={})[JSON.stringify([name,unit])]=row.data.authority+1;
     }
     if(operation==="settings" || (operation==="in" && cost!==undefined)){
       if(operation==="settings" && !validStock(minimum,unit))invalid();
@@ -101,6 +103,22 @@ export function inventoryStore(db,key,clock){
   function delivered(row,o){
     if(!row.data.inventory?.enabled)return;
     log(row,"sale",o.items.map(({name,unit,count})=>({name,unit,count:-count})),o.id);
+  }
+  function writeOff(row,o) {
+    if(o.phase!=="cancelled" || o.writtenOff || !o.items.length)invalid();
+    const rows=stockRows(row.data);
+    const lines=o.items.map(i=>{
+      const stock=rows.find(r=>same(r,i));
+      if(!stock || scaled(i.count)<=0 || scaled(stock.available)<scaled(i.count))invalid();
+      return {name:i.name,unit:i.unit,count:-i.count,onHand:(scaled(stock.onHand)-scaled(i.count))/1000};
+    });
+    if(new Set(lines.map(i=>i.name)).size!==lines.length)invalid();
+    for(const line of lines) {
+      const product=row.data.book.shop.products.find(p=>same(p,line));
+      product.limit=(scaled(product.limit)-scaled(-line.count))/1000;
+    }
+    o.writtenOff=true;
+    if(row.data.inventory?.enabled)log(row,"out",lines,o.id);
   }
   function catalog(row,products,source=[]){
     if(!row.data.inventory?.enabled){
@@ -144,5 +162,5 @@ export function inventoryStore(db,key,clock){
       delivered(row,o);
     }
   }
-  return {view,change,catalog,delivered,carry,offlineSale,history:(a,before)=>view(archived(a),before)};
+  return {view,change,catalog,delivered,writeOff,carry,offlineSale,history:(a,before)=>view(archived(a),before)};
 }

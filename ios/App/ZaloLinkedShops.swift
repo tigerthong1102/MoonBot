@@ -1,6 +1,12 @@
 import CompanionCore
 import SwiftUI
 
+extension ZaloConnection {
+    func shopLabel(_ shop: Shop) -> String {
+        zaloShopLabel(name: shop.name, thread: shop.thread, choices: (accounts ?? []).map { ($0.name, $0.thread) })
+    }
+}
+
 struct ZaloLinkedShops: View {
     let revision: UUID
     let owner: ZaloConnection
@@ -9,7 +15,7 @@ struct ZaloLinkedShops: View {
         Section {
             if let shops = owner.accounts, owner.binding != nil {
                 ForEach(shops, id: \.slot) { shop in
-                    if ["active", "paused", "repair"].contains(shop.phase), shop.thread != nil {
+                    if shop.canOpenDesk {
                         NavigationLink {
                             ZaloDashboard(revision: revision, owner: owner, shop: shop)
                         } label: {
@@ -19,8 +25,10 @@ struct ZaloLinkedShops: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(verbatim: owner.shopLabel(shop)).font(CompanionType.content.weight(.medium))
                                         .fixedSize(horizontal: false, vertical: true)
-                                    Text(verbatim: "Zalo · " + status(shop))
-                                        .font(CompanionType.detail).foregroundStyle(.secondary)
+                                    if let notice = status(shop) {
+                                        Text(verbatim: notice)
+                                            .font(CompanionType.detail).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                             .frame(minHeight: CompanionSpacing.tapTarget)
@@ -33,9 +41,11 @@ struct ZaloLinkedShops: View {
         }
     }
 
-    private func status(_ shop: ZaloConnection.Shop) -> String {
+    private func status(_ shop: ZaloConnection.Shop) -> String? {
         let vi = AppLanguage.currentLocale.language.languageCode?.identifier == "vi"
+        if shop.phase == "paused" { return vi ? "Đã tạm dừng" : "Paused" }
+        if shop.phase == "disconnecting" { return vi ? "Chưa xác nhận ngắt kết nối" : "Disconnection unconfirmed" }
         if shop.phase != "active" { return vi ? "Chỉ xem" : "Read only" }
-        return vi ? "Mở cửa hàng" : "Open shop"
+        return nil
     }
 }

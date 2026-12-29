@@ -310,8 +310,7 @@ private fun ScopedConnectDirectory(
                     }
                 }
                 if (zaloEntry.isNotEmpty()) {
-                    val intro = if (vi) "Nhận tin nhắn, quản lý khách và đơn hàng." else "Manage messages, customers and orders."
-                    shopRows(zaloEntry, intro) { showZalo = true }
+                    shopRows(zaloEntry, showConnectTitle = true) { showZalo = true }
                 }
                 if (shopsFirst) shopRows(shops) { showZalo = true }
                 item(key = "notice") {
@@ -656,14 +655,13 @@ private fun openCatalogTab(context: Context, url: String) {
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(
-    services: List<Pair<String, String>>, zaloIntro: String? = null, openZalo: () -> Unit,
+    services: List<Pair<String, String>>, showConnectTitle: Boolean = false, openZalo: () -> Unit,
 ) {
     items(services, key = { "shop-open-${it.first}" }) { (id, label) ->
         val context = LocalContext.current
         val webUrl = MobileConnectorDirectory.counterUrl(id)
         if (webUrl == null && id != "zalo") return@items
         val connect = stringResource(R.string.ui_connect, label)
-        val subtitle = if (webUrl != null) stringResource(R.string.mobile_device_open) else zaloIntro
         Row(
             Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET).testTag("shop-open-$id")
                 .clickable(role = Role.Button, onClickLabel = connect) {
@@ -686,8 +684,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.shopRows(
                 Image(painterResource(mark), null, modifier = Modifier.size(28.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (zaloIntro != null) connect else label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                if (subtitle != null) Text(subtitle, color = secondaryTint, style = MaterialTheme.typography.bodySmall)
+                Text(if (showConnectTitle) connect else label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                if (webUrl != null) Text(stringResource(R.string.mobile_device_open), color = secondaryTint, style = MaterialTheme.typography.bodySmall)
             }
             Box(Modifier.size(MIN_TOUCH_TARGET), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Add, null)

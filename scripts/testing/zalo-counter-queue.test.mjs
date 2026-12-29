@@ -201,7 +201,9 @@ it.each([{hold:"review"},{paymentReview:true},{phase:"cancelled"},{instruction:"
       if(init.method==="GET")return Response.json({products:[{title:"Cháo",variants:[{id:1,sku:"C",price:20000}]}]});
       posts++;
       Object.assign(o,change);
-      return Response.json({order:{id:22,note:o.id,total_price:o.total,financial_status:"pending"}});
+      const {note}=JSON.parse(init.body).order;
+      expect(note).toBe(o.id+" "+createHash("sha256").update(shop.thread).digest("hex").slice(0,10).toUpperCase());
+      return Response.json({order:{id:22,note,total_price:o.total,financial_status:"pending"}});
     }};
     const ask=(action,fields)=>businessRequest(ctx,{action,version:1,provider:"sapo",consent:true,...fields});
     const {id:link}=await (await ask("connect",{store:"shop",key:"demo",secret:"fixture"})).json();

@@ -99,3 +99,31 @@ it("uses distinct models from one family only for a saved board and keeps ballot
   expect(notices).toHaveLength(2);
   expect(prompts).toHaveLength(5);
 });
+
+it.each([true, false])("waits for receipts only for a metered council (serialize=%s)", async serialize => {
+  let active = 0, peak = 0;
+  const members = seats.map(seat => ({ id: seat, model: seat, seat, ask: async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    active--;
+    return "Checked";
+  } }));
+  const phases: string[] = [];
+  await runCouncil({ members, serialize, question: "Check", signal: new AbortController().signal, critique: true,
+    post: (_, phase) => { phases.push(phase); }, notice: () => {} });
+  expect(peak).toBe(serialize ? 1 : 3);
+  expect(phases).toEqual(["answer", "answer", "answer", "critique", "critique", "critique", "summary"]);
+});
+
+it("drops queued calls when the owner cancels", async () => {
+  const controller = new AbortController();
+  let started = 0;
+  const members = seats.map(seat => ({ id: seat, model: seat, seat, ask: async () => {
+    started++;
+    controller.abort();
+    return "Cancelled";
+  } }));
+  await runCouncil({ members, serialize: true, question: "Check", signal: controller.signal, critique: true,
+    post: () => { throw Error("Unexpected post"); }, notice: () => {} });
+  expect(started).toBe(1);
+});

@@ -4,6 +4,7 @@ import type { BotRecord, Store } from "../store.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { boardChair, boardLeader, runCouncil, type CouncilMember } from "../room-council.ts";
 import { serverLine } from "../server-lines.ts";
+import { RunBudgetReached } from "../cap-tokens.ts";
 import { measuredSpend } from "../model-prices.ts";
 import type { PriceList } from "../prices.ts";
 import type { UsageRow, UsageTrigger } from "../usage-ledger.ts";
@@ -35,7 +36,7 @@ export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs 
       input.checkBudget(writer.bot.id);
       const cap = input.cap();
       if ((cap?.tokens && (councilUsage.tokens === null || councilUsage.tokens >= cap.tokens)) ||
-          (cap?.usd && (councilUsage.usd === null || councilUsage.usd >= cap.usd))) throw new Error("Council budget reached");
+          (cap?.usd && (councilUsage.usd === null || councilUsage.usd >= cap.usd))) throw new RunBudgetReached("Council budget reached");
     };
     checkBudget();
     let reported = false;
@@ -100,7 +101,8 @@ export async function invokeRoomCouncil(input: CouncilInput) {
   }
 
   for (const candidate of candidates) input.botIds.add(candidate.id);
-  await runCouncil({ ...input.question, status: checkpoint?.facts, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
+  const cap = input.cap();
+  await runCouncil({ ...input.question, serialize: !!(cap?.tokens || cap?.usd), status: checkpoint?.facts, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
     notice: body => { input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId, tool: { name: body, ok: false } }); },
     post: (member, phase, body) => {
       checkStatus();

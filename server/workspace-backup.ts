@@ -793,6 +793,7 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       if (!record(review) || typeof review.revision !== "number" || review.revision < 0 || !Number.isSafeInteger(review.revision + 1))
         throw new Error("Invalid review revision in workspace backup.");
       // Keep the evidence, but require fresh consent even when restoring to the same desktop.
+      if (review.state === "running" && review.latest) review.failure = "interrupted";
       if (review.state === "waiting" || review.state === "running") review.state = "paused";
       review.key = randomUUID();
       review.revision++;

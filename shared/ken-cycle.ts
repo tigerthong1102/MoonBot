@@ -19,6 +19,10 @@ export type Mandate = {
 };
 
 export type Inaction = { noAction?: number; withoutOrders?: { cover: string | null; expected: number } };
+export type FundingSwitch = {
+  days: number[]; pick: number; spareCash: number; netDelta: number; baselineDelta?: number; signals?: string[];
+  opportunity?: { pick: number; cost: number };
+};
 type Report = {
   asOf: number; source: string; headroom: number;
   decision: { pick: number | null; basis: string; next: string; reverse: string };
@@ -29,16 +33,21 @@ type Report = {
   };
   evidence: {
     combined?: (Inaction & { ids: string[]; days: number; byPick: number[] })[];
-    options?: { pick: number; spareCash: number }[];
+    options?: { pick: number; spareCash: number; fundingGap?: number }[];
     checks: {
       id: string; days: number; protect: number | null; alternative: number;
-      cases: (Observation & Inaction & { origin: string; net: number | null })[];
+      cases: (Observation & Inaction & { conflict?: boolean; asOf?: number; origin: string; net: number | null })[];
     }[];
   };
   accounts: { warning: string };
   operations: { constraint: string };
   forecasts: Pick<Adviser, "id" | "model">[];
-  advice: { id: string; reason: string; critique?: { reason: string } }[];
+  advice: { id: string; pick?: number; reason: string; critique?: { pick?: number; reason: string } }[];
+  delay?: {
+    spareCash: number; warning: number;
+    switches: FundingSwitch[];
+  };
+  change?: { from: number; to: number; cashDelta: number; expectedDelta: number[] };
 };
 
 export type Snapshot = {

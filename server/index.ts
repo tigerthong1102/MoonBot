@@ -227,10 +227,10 @@ import { onKeyRejectionChange } from "./key-rejections.ts";
 import { budgetRoot, createRequestBudgets } from "./request-budget.ts";
 import { appendRoomInput, noteAbsentRoomMembers, roomTurnTarget, type StartGroupTurnOptions } from "./host/room-turn-input.ts";
 import { MEMBER_STATUS_RULE, prepareMemberStatus, watchRoomStatus } from "./ken-room-status.ts";
-import { connectionApprovals, startKenReviews } from "./routes/ken-reviews.ts";
+import { connectionApprovals, kenRunCap, startKenReviews } from "./routes/ken-reviews.ts";
 import { invokeRoomCouncil } from "./host/room-council.ts";
 import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat } from "./room-council.ts";
-import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
+import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { capTokens, personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
 import { fleetAvailable, fleetSocketPath } from "./fleet-client.ts";
 import { HOSTED_CONTRACT_HEADER, HOSTED_CONTRACT_METADATA, HOSTED_CONTRACT_VERSION } from "./hosted-contract.ts";
 import { cliProbeEnvironment, testCliBinary } from "./cli-probe.ts";
@@ -1505,7 +1505,7 @@ function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported 
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, operatorPrices()) : { costUsd: null };
   if (!row.usageId && cfg.usageCaps?.run && !registry.get(row.instanceId)?.adapter.capabilities.requestMetering && budgetRoot(coordinator, row.botId, row.threadId)) {
     const meter = makeRequestBudget(row.botId, false, () => budgetRoot(coordinator, row.botId, row.threadId));
-    meter.record(tokensReported ? row.input + row.output : cfg.usageCaps.run.tokens ?? 0, cost.costUsd ?? cfg.usageCaps.run.usd ?? 0);
+    meter.record(tokensReported ? capTokens(row) : cfg.usageCaps.run.tokens ?? 0, cost.costUsd ?? cfg.usageCaps.run.usd ?? 0);
     meter.finish();
   }
   const booked = attributeUsage({ ...row, ...cost, billing: row.billing ?? registry.lastSnapshot(row.instanceId)?.billing, ...trace, at: new Date().toISOString() });
@@ -11931,7 +11931,7 @@ if (LOCAL_MANAGED_DESKTOP) ROUTES.push(startKenReviews({
   assertBudget(id, personWaiting, thread) { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, personWaiting, threadLanguage(thread)); },
   meter: (room, threadId) => ({
     threadId, trigger: { kind: "routine", label: "Ken" }, eligible: id => councilWriter(id, true, store.group(room.id), threadId),
-    cap: () => cfg.usageCaps && (cfg.usageCaps.run ?? {}), prices: operatorPrices, book: bookTurnUsage,
+    cap: () => kenRunCap(cfg.usageCaps, cfg.budgets?.monthlyUsd), prices: operatorPrices, book: bookTurnUsage,
     refreshUsage: () => flushUsageLedger(DATA_DIR).then(() => groupUsageReader.refresh()).catch(() => {}),
   }),
 }));

@@ -1,3 +1,4 @@
+import { RunBudgetReached } from "./cap-tokens.ts";
 import { books, DAY, reconcile, type Books, type Review, type Adviser } from "./ken-economics.ts";
 import { mandate, reviewPeriod, type Dispatch, type Mandate, type Result } from "./ken-review.ts";
 
@@ -56,16 +57,23 @@ export function nextReviewAt(s: Schedule) {
   return s.followUp && s.latest ? Math.min(s.due, s.latest.asOf) : s.due;
 }
 
+export function needsRetryConsent(s: Schedule) {
+  return !!s.latest && (s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
+}
+
 export function ingest(s: Schedule, input: unknown, now: number) {
   if (s.state === "running") throw new Error("Review running");
   const b = books.parse(input);
-  const followUp = (s.state === "paused" || s.state === "blocked") && now < s.due &&
+  const followUp = now < s.due &&
     !s.reassign && s.results.at(-1)?.decision.pick === null;
   const earliest = (followUp ? now : s.due) - DAY;
   if (b.asOf > now || b.asOf < earliest || b.asOf <= (records(s).at(-1)?.asOf ?? 0) ||
       b.unit !== s.config.unit || records(s).some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
   if (s.latest && s.state === "waiting") throw new Error("Statement pending");
-  if (s.state === "blocked") {
+  if (needsRetryConsent(s)) {
+    // Replacing a pending statement cannot authorize another metered attempt.
+    if (statementFailure(b, now)) throw new Error("Correct the statement before retrying");
+  } else if (s.state === "blocked") {
     s.failure = statementFailure(b, now);
     if (!s.failure) s.state = "paused";
   }
@@ -116,8 +124,10 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     catch (error) { Object.assign(s, before); throw error; }
     host.publish?.(result);
     return result;
-  } catch {
-    if (s.state === "running" && s.revision === revision) block("review");
+  } catch (error) {
+    const capped = error instanceof RunBudgetReached ||
+      (typeof error === "object" && error !== null && "code" in error && error.code === "spend_cap");
+    if (s.state === "running" && s.revision === revision) block(capped ? "budget" : "review");
     else if (s.state !== "paused") throw new Error("Could not publish review");
   }
 }

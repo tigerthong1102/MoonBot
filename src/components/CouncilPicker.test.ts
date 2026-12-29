@@ -168,6 +168,7 @@ it("offers only removal for archived reviews even when the last snapshot predate
     expect(document.querySelectorAll("dialog footer button")).toHaveLength(1);
     flushSync(() => review.querySelector("button")!.click());
     expect(review.querySelectorAll("button")).toHaveLength(2);
+    expect([...review.querySelectorAll("button")].map(b => b.textContent)).toEqual(["Cancel", "Confirm · Delete · Record"]);
   } finally {
     root.unmount();
     vi.unstubAllGlobals();
@@ -329,13 +330,30 @@ it("counts distinct adviser models against the chosen panel size and shows the p
       config: { chair: "ken", staff: ["finance", "ops"], advisers: ["a", "b", "same"], goal: "Margin",
         unit: "USD", warning: 10, everyDays: 14, seats: 3 },
       last: { asOf: Date.now(), headroom: 70, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
-        evidence: { checks: [], options: [{ pick: 0, spareCash: 10 }] },
-        analysis: { options: [{ jobs: ["A"], expected: [1, 2, 3] }], risks: [], costsOfInaction: [0, 0, 0] } },
+        delay: { spareCash: -60, warning: 10, switches: [
+          { pick: 1, days: [30], spareCash: 40, netDelta: 58, baselineDelta: -7, signals: ["DOCK"] },
+          { pick: 1, days: [90, 365], spareCash: 40, netDelta: -7, opportunity: { pick: 2, cost: 6 } },
+          { pick: 2, days: [30], spareCash: 50, netDelta: -1 },
+        ] },
+        evidence: { checks: [], options: [{ pick: 0, spareCash: 10, fundingGap: 60 }] },
+        analysis: { options: [{ jobs: ["A"], expected: [1, 2, 3] }, { jobs: ["SAFE"], expected: [-6, -5, -4] },
+          { jobs: [], cover: "A", expected: [0, 1, 2] }], risks: [], costsOfInaction: [0, 0, 0] } },
     } });
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "demo", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
-    await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("10 USD"));
+    await vi.waitFor(() => expect(node.textContent).toContain("10 USD"));
+    expect(node.querySelector('[role="status"]')?.textContent).toContain("60 USD");
+    expect(node.textContent).toContain("-60 ≤ 10 USD");
+    expect(node.textContent).toContain("Financial comparison only. Verify approval before switching.");
+    expect(node.textContent).toContain("Maximum expected gain over inaction");
+    const cashChanges = [...node.querySelectorAll("p")].filter(p => p.textContent?.includes("Cash change vs Ken"));
+    expect(cashChanges.map(p => p.querySelector("bdi")?.textContent)).toEqual(["+100 USD", "+110 USD"]);
+    expect(cashChanges[0]!.parentElement!.querySelector("details")?.textContent).toMatch(/Opportunity cost · 6 USD.*Risk control · A/);
+    expect(cashChanges[1]!.parentElement!.querySelector("details")).toBeNull();
+    expect(cashChanges[0]!.parentElement!.textContent).toMatch(/SAFE.*30 days.*DOCK.*\+58 USD.*90 days.*365 days.*-7 USD/);
+    expect(node.textContent).toContain("Risk control · A");
+    expect(node.textContent).toMatch(/SAFE.*40 USD.*Estimates from the statement.*-7 USD.*If this rate applies.*DOCK.*\+58 USD/);
     flushSync(() => node.querySelector("button")!.click());
     const submit = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(submit.disabled).toBe(true);
@@ -388,6 +406,88 @@ it("marks the last report as historical when a newer statement is blocked and di
     expect(historical.textContent).toContain("69 USD");
     expect(historical.textContent).toContain("-67 USD");
     expect(historical.textContent).toContain("-160 USD");
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it.each(["budget", "interrupted", "review"])("requires separate consent for the cost of retrying a review after %s", async failure => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: { key: "frozen", revision: 4, state: failure === "interrupted" ? "paused" : "blocked",
+      failure, pending: true, config: { goal: "Trial", unit: "CAD" } } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "orders", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    const click = (label: string) => flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === label)!.click());
+    const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
+    await vi.waitFor(() => expect(node.textContent).toContain("Retry review"));
+    if (failure === "budget") expect(node.textContent).toContain("Usage cap reached");
+    for (const label of ["Delete · New statement", "Delete · Scheduled reviews"]) {
+      click(label);
+      expect(document.activeElement?.textContent).toBe("Cancel");
+      click("Cancel");
+      expect(posts()).toHaveLength(0);
+    }
+    const original = [...node.querySelectorAll("button")].find(b => b.textContent === "Retry review")!;
+    click("Retry review");
+    expect(original.isConnected).toBe(false);
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    const confirm = [...node.querySelectorAll("button")].find(b => b.textContent === "Confirm · Retry review")!;
+    flushSync(() => confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })));
+    expect(posts()).toHaveLength(0);
+    expect(node.textContent).toContain("Earlier usage still counts. This may incur additional charges.");
+    click("Cancel");
+    expect(node.textContent).not.toContain("additional charges");
+    click("Retry review");
+    expect(posts()).toHaveLength(0);
+    click("Confirm · Retry review");
+    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0]![1].body)).toMatchObject({ key: "frozen", revision: 4, action: "resume", data: { retry: true } });
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("traces independent proposals to Ken without carrying the statement across tasks", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  const render = (threadId: string) => flushSync(() => root.render(createElement(KenCycle, {
+    group: { id: "team" } as Group, threadId, closed: false,
+  })));
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: { key: "one", state: "waiting", count: 1, ratings: [],
+      config: { unit: "CAD", warning: 5 }, members: [], due: Date.now(), last: {
+        asOf: Date.now(), source: "Private ledger", headroom: 20, accounts: { warning: "Matched" },
+        operations: { constraint: "One slot" }, decision: { pick: 1, basis: "Verified", next: "Check", reverse: "Delay" },
+        analysis: { risks: [], costsOfInaction: [0.003, 0.0001, 0], options: [
+          { jobs: ["ORDER"], expected: [5, 7, 9] }, { jobs: ["SAFE"], expected: [5.003, 6.999999, 9] },
+        ] }, evidence: { checks: [] }, forecasts: [{ id: "a", model: "Expert" }],
+        advice: [{ id: "a", pick: 0, reason: "Margin", critique: { pick: 1, reason: "Liquidity" } }],
+        change: { from: 0, to: 1, expectedDelta: [0.003, -0.000001, 0], cashDelta: 10 },
+      } } });
+    render("task-one");
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.textContent).toContain("Private ledger"));
+    expect(node.textContent).toMatch(/Expert.*ORDER.*Margin.*SAFE.*Liquidity.*Operations · ORDER.*Ken · SAFE/);
+    expect(node.textContent).toMatch(/Expected net change.*\+0\.003 CAD.*-0\.000001 CAD.*0 CAD/);
+    expect(node.textContent).not.toContain("Accounting and operations · ORDER");
+    expect(node.querySelector("table")?.textContent).toContain("Maximum expected gain over inaction0.0030.00010");
+    expect(JSON.parse(node.querySelector("pre")!.textContent!)).toMatchObject({ unit: "CAD", statement: null });
+    render("task-two");
+    expect(node.textContent).not.toContain("Private ledger");
+    expect(node.querySelector("details")!.open).toBe(false);
+    expect(save.mock.calls.every(call => call[1]?.method !== "POST")).toBe(true);
   } finally {
     root.unmount();
     node.remove();

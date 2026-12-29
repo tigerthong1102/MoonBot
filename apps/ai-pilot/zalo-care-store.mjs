@@ -30,10 +30,34 @@ export function careStore(db,key,clock,put,find){
     if(!grant)return;
     const data=db.prepare("SELECT content FROM zalo_care WHERE endpoint=? AND peer=? AND expires=?")
       .get(row.endpoint,peer,grant.expires);
-    if(!data)return;
-    const state=JSON.parse(open(key,scope(row,peer),data.content));
+    if(data)return decode(row,peer,data.content);
+  }
+  function decode(row,peer,content){
+    const state=JSON.parse(open(key,scope(row,peer),content));
     if(state.denials)state.denials=state.denials.filter(w=>w.version===stockVersion(row,w));
     return state;
+  }
+  // One indexed lookup for the visible quotes, including when a busy shop
+  // has hundreds. Keep the hold transient so a recount restores the quote.
+  function disputedQuotes(row,orders){
+    const quotes=new Map(),disputed=new Set();
+    for(const o of orders){
+      if(o.phase!=="quote" || o.hold || !o.sender || o.sample || o.contactExpired)continue;
+      const peer=peerOf(row,o.sender);
+      if(!quotes.has(peer))quotes.set(peer,[]);
+      quotes.get(peer).push(o);
+    }
+    if(!quotes.size)return disputed;
+    const records=db.prepare("SELECT peer,expires,content FROM zalo_care WHERE endpoint=? AND peer IN (SELECT value FROM json_each(?))")
+      .all(row.endpoint,JSON.stringify([...quotes.keys()]));
+    for(const {peer,expires,content} of records){
+      if(permission(row,peer)?.expires!==expires)continue;
+      const {denials}=decode(row,peer,content);
+      if(denials?.length)for(const o of quotes.get(peer)){
+        if(o.items.some(line=>denials.some(w=>w.name===line.name && w.unit===line.unit)))disputed.add(o.id);
+      }
+    }
+    return disputed;
   }
   function remove(row,customer){
     db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND peer=?").run(row.endpoint,peerOf(row,customer));
@@ -393,7 +417,7 @@ export function careStore(db,key,clock,put,find){
     write(row,state);
     return ticket.id;
   }
-  return {read,remember,noteReply,reviewStock,clear,fulfill,replaceQuantity,cancelStockReplies,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
+  return {read,disputedQuotes,remember,noteReply,reviewStock,clear,fulfill,replaceQuantity,cancelStockReplies,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

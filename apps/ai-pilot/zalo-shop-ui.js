@@ -87,6 +87,7 @@ function holdMessage(o){
   if(o.contactExpired)return "Contact is no longer available. Review this order manually.";
   if(o.proposedAddress)return "Waiting for the customer to confirm the new address.";
   if(o.paymentReview)return "Verify the transaction before recording payment.";
+  if(/đối chiếu tồn kho/.test(o.hold))return "The shop reported a shortage. Check stock before confirming this order.";
   if(/hết hàng|Không đủ số lượng/.test(o.hold))return "Insufficient stock. Check with the customer before substituting.";
   if(/chưa đặt giá|Thành tiền/.test(o.hold))return "Check unit prices and quantities before sending a quote.";
   if(/Tin đến muộn/.test(o.hold))return "Messages may be out of order. Check the latest request with your team.";

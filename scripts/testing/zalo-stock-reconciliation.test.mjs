@@ -1,4 +1,6 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import {mobileZaloConnection} from "../../apps/ai-pilot/mobile-zalo-connection.mjs";
+import {orderText} from "../../apps/ai-pilot/zalo-share-ui.js";
 import {shopFixture} from "./zalo-shop-fixture.mjs";
 import {stockReplyStatus} from "../../apps/ai-pilot/zalo-care.mjs";
 
@@ -222,6 +224,43 @@ describe("stock checks for a returning customer",()=>{
     await release();
     expect(messages().at(-1)).toMatch(/không còn bán đủ|unavailable/);
     expect(messages().some(t=>/Muốn đặt lại|to reorder/.test(t))).toBe(false);
+  });
+  it.each(["correction","recount"])("withdraws a disputed slip on web and mobile until %s",async mode=>{
+    await say(q);
+    await count(chicken,2);
+    const quote=(await say("2 cơm gà tự lấy")).orders[0];
+    const code="Chốt "+quote.id+"-"+quote.revision;
+    expect(orderText(quote)).toContain(code);
+    await reply("Cơm gà hết rồi.");
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain("hết rồi"));
+    await test.f.reopen();
+    const {slot,thread,orders}=await sync();
+    const mobile=async()=> (await mobileZaloConnection({action:"desk",binding:"b".repeat(64),slot,thread},
+      async({binding:_binding,...body})=>(await test.call(body)).json())).desk.orders.find(o=>o.id===quote.id);
+    expect(orders[0]).toMatchObject({hold:expect.stringContaining("tồn kho"),canResume:false,question:""});
+    expect(orderText(orders[0])).toBe("");
+    expect(await mobile()).toMatchObject({hold:true});
+    if(mode==="correction")await reply("Dạ cơm gà có đủ 2 suất rồi.");
+    else await count(chicken,2);
+    expect(orderText((await sync()).orders[0])).toContain(code);
+    expect(await mobile()).toMatchObject({hold:false});
+    expect((await say(code)).orders[0].phase).toBe("kitchen");
+  });
+  it("rejects edits that reissue a disputed code but accepts a replacement and an independent buyer",async()=>{
+    await say(q);
+    await count(chicken,2);
+    await count(vegan,3);
+    const quote=(await say("2 cơm gà tự lấy")).orders[0];
+    await reply("Cơm gà hết rồi.");
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain("hết rồi"));
+    const row=await sync();
+    const edit=name=>test.command("edit",{id:quote.id,orderAt:quote.at,orderRevision:quote.revision,authority:row.authority,
+      items:[{name,count:1}],address:"",pickup:true,instruction:"",paid:0,consent:true},row);
+    await expect(edit(chicken)).rejects.toThrow("shop_changed");
+    const next=(await edit(vegan)).orders[0];
+    expect(orderText(next)).toContain("Chốt "+quote.id+"-"+(quote.revision+1));
+    const other=(await say("2 cơm gà tự lấy","second")).orders[0];
+    expect(orderText(other)).toContain("Chốt "+other.id);
   });
   it("removes a pending confirmation prompt when the shop reports a shortage",async()=>{
     await say(q);

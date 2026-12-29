@@ -451,6 +451,8 @@ export function shopEvents(store,clock,desk=false) {
         store.publish(row,"Sửa đơn "+o.id,"Chủ đã xác nhận dừng phiếu cũ. Chờ khách chốt lại.");
       }
       ok=editOrder(book,o.id,o.revision,items,body.address,body.pickup,body.instruction,body.paid);
+      // An edit may replace the missing item, but must not send an unusable code.
+      if(ok && store.inbox.care.disputedQuotes(row,[o]).has(o.id))bad();
     } else if (body.action==="destination" && typeof body.address==="string") {
       if(o.kitchenPaused && store.unsettledSend(row,o.id))bad();
       ok=changeDestination(book,o.id,o.revision,body.address);

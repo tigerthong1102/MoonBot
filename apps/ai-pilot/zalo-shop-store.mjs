@@ -8,7 +8,7 @@ import { randomUUID, randomBytes, timingSafeEqual } from "node:crypto";
 import { digest,shopCode } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
 import { open, seal } from "./ledger-seal.mjs";
-import { cancelDriverRetry, newOrderBook } from "../../shared/zalo-orders.ts";
+import { cancelDriverRetry, newOrderBook, stockHold } from "../../shared/zalo-orders.ts";
 
 export function eventReceipt(event){
   return {
@@ -195,13 +195,16 @@ export function shopStore(ledger,key,clock,slot,books) {
     for(const o of book.orders) {
       if(o.sender && !o.sample && !o.contactExpired && (!customers.has(o.sender)||Number(customers.get(o.sender).slice(2))>Number(o.id.slice(2))))customers.set(o.sender,o.id);
     }
+    const disputed=inbox.care.disputedQuotes(row,book.orders);
     const messages=page===undefined?{}:inbox.page(row,page,delivery,focusTicket);
     return {...messages,slot,assistant:row.data.assistant,authority:row.data.authority,phase:row.phase,bot:row.bot,name,thread:row.thread,revision:row.revision,limit,used:daily(row),queue:queue(row),held,
       authorization:row.data.authorization,seller:row.data.seller,
       paymentCode:shopCode(row.thread),payment:row.data.payment?{bits:row.data.payment.bits,note:row.data.payment.note}:undefined,
       roles:Object.keys(roles),binding:invitation && invitation.expires>clock()?{
         id:invitation.id,role:invitation.role,expires:invitation.expires,candidate:invitation.candidate?.sender.slice(-6)}:undefined,
-      shop:book.shop,orders:book.orders.map(o=>({...handoffView(o),...(o.hold?{canResume:canResume(row,o,unsettled)}:{}),
+      shop:book.shop,orders:book.orders.map(o=>({...handoffView(o),
+        ...(disputed.has(o.id)?{hold:stockHold,question:"",canResume:false}:{}),
+        ...(o.hold?{canResume:canResume(row,o,unsettled)}:{}),
         ...(!o.sample && !o.contactExpired && customers.has(o.sender)?{customerRef:customers.get(o.sender)}:{}),delivery:delivery.get(o.id)})),
       messages:book.notes.slice(-100).map(({target:_target,...n})=>n)};
   }

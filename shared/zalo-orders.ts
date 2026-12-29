@@ -365,7 +365,7 @@ function missing(o: Order) {
   return fields;
 }
 
-const stockHold="Chủ cửa hàng báo thiếu hàng. Cần đối chiếu tồn kho trước khi chốt đơn.";
+export const stockHold="Chủ cửa hàng báo thiếu hàng. Cần đối chiếu tồn kho trước khi chốt đơn.";
 function quote(b: OrderBook,o: Order,choices?:string[],disputed?: (item: Item) => boolean) {
   o.hold = "";
   o.fee = o.pickup ? 0 : b.shop.fee;

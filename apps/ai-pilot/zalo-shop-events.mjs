@@ -6,7 +6,7 @@ import {complaint,namesClosedOrder,paymentForCompletedOrder} from "./zalo-compla
 import {verificationHint} from "./zalo-work.mjs";
 import {answerFor,autoTopic} from "./zalo-knowledge.mjs";
 import {afterSaleFollowUp,captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply,newOrderClause,syncOrderTicket,ticketMentionsPayment} from "./zalo-tickets.mjs";
-import {admitCustomer,cancelStockReply,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -184,10 +184,9 @@ export function shopEvents(store,clock,desk=false) {
       }
       let reply=request.reply;
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
-      if(request.cancel){
-        store.cancelPending(row,id,payload=>payload.replyScope?.stockAlert || payload.replyScope?.watch);
-        cancelStockReply(store,row,customer);
-        care.stop(row,customer,e.timestamp);
+      if(request.cancel && care.stop(row,customer,e.timestamp,store)){
+        // Don't tell the customer every alert was stopped after a newer opt-in.
+        store.save(row);return true;
       }
       if((request.watch || request.satisfied) && care.cancelled(row,customer,e.timestamp)){store.save(row);return true;}
       const saved=(request.card || request.watch || request.satisfied)?care.remember(row,customer,e,request):true;

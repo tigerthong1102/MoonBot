@@ -32,7 +32,7 @@ it.each(["owner","staff"])("keeps a closed parking enquiry and its queued acknow
   const store={save:vi.fn(),publish:vi.fn(),record:vi.fn(),acknowledged:()=>true,
     enqueue:(_row,id)=>pending.add(id),cancelPending:(_row,id)=>pending.delete(id),
     releasePending:vi.fn(),cancelRole:vi.fn(),inventory:{delivered:vi.fn()},
-    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{care:{handled:vi.fn(),clear:vi.fn(),
+    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{care:{handled:vi.fn(),fulfill:vi.fn(),
       read:vi.fn(),version:(_row,item)=>item.version},find:()=>ticket,byId:()=>ticket,put:(_row,item)=>{ticket=item;}}};
   const events=shopEvents(store,()=>now,true);
   const send=(text,person={sender:"buyer",chat:"room"})=>events.inbound(row,{
@@ -41,6 +41,7 @@ it.each(["owner","staff"])("keeps a closed parking enquiry and its queued acknow
   send("Chốt DH001-1");
   const order=book.orders[0];
   expect(order.phase).toBe("kitchen");
+  expect(store.inbox.care.fulfill).toHaveBeenCalledWith(row,order.sender,order.items,store.cancelPending);
   send("Có chỗ đậu xe không?");
   expect(ticket.messages.at(-1).from).toBe("ken");
   updateTicket(store,row,{action:"ticketState",id:ticket.id,ticketVersion:ticket.version,authority:1,state:"closed"},now);

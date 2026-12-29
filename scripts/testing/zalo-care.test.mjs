@@ -606,7 +606,7 @@ async function queueOwnerReply(text){
   const row=await sync(),ticket=row.tickets[0];
   return test.command("ticketReply",{id:ticket.id,authority:row.authority,ticketVersion:ticket.version,text,consent:true},row);
 }
-it("restores unaffected items from all superseded messages in the same thread",async()=>{
+it.each([false,true])("restores unaffected items from all superseded messages · complaint %s",async complaint=>{
   const one="Khi nào có cơm gà báo em nhé";
   await veganStock(0);
   await say(one);
@@ -615,17 +615,19 @@ it("restores unaffected items from all superseded messages in the same thread",a
   await veganStock(1);
   await blockDelivery();
   await queueOwnerReply("Gà và chay đều có rồi.");
+  if(complaint)await say("Đơn hôm qua giao thiếu");
   await stock(0);
   await say(one);
   await stock(1);
   await queueOwnerReply("Gà có rồi.");
+  if(complaint)await say("Thiếu cơm.");
   await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
   const row=await releaseDelivery();
   expect(row.tickets[0].check.vi).toContain("Cơm chay");
   expect((await alerts()).count).toBe(1);
   expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà và chay đều có rồi.");
   expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà có rồi.");
-  expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);
+  expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(complaint?1:0);
 });
 it("keeps the original request visible if all five slots fill while a reply is queued",async()=>{
   const extras=["Cơm cá","Cơm bò","Cơm vịt","Cơm tôm"];
@@ -646,6 +648,48 @@ it("keeps the original request visible if all five slots fill while a reply is q
   expect((await alerts()).count).toBe(1);
   await releaseDelivery();
   expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà và chay đều có rồi.");
+});
+it("recovers a coalesced in-stock answer with the customer's question",async()=>{
+  await stock(1);
+  await blockDelivery();
+  for(let i=0;i<2;i++)await say("Khi nào có cơm gà báo em nhé");
+  await stock(0);
+  const row=await releaseDelivery();
+  expect(row.ticketOpen).toBe(1);
+  expect(row.tickets[0].messages).toHaveLength(1);
+  expect(row.tickets[0].messages[0].text).toContain("cơm gà");
+  expect(row.tickets[0].check.vi).toContain("hiện không còn đủ");
+  expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);
+});
+it.each([0,1])("keeps just the current reply when stock changes between equal requests · %s",async available=>{
+  await stock(available);
+  await blockDelivery();
+  await say("Khi nào có cơm gà báo em nhé");
+  await stock(1-available);
+  await say("Khi nào có cơm gà báo em nhé");
+  const row=await releaseDelivery();
+  expect(row.ticketOpen).toBe(0);
+  const sent=test.bot.sent.filter(m=>m.chat_id==="room-first");
+  expect(sent).toHaveLength(1);
+  expect(sent[0].text).toContain(available?"báo chủ":"Hiện có đủ");
+});
+it.each([false,true])("keeps the right ticket after restoring the first of two queued stock answers · complaint %s",async complaint=>{
+  await veganStock(0);
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Khi nào có cơm chay báo em nhé");
+  await stock(1);
+  await blockDelivery();
+  await queueOwnerReply("Gà đã có rồi.");
+  await veganStock(1);
+  await queueOwnerReply("Chay đã có rồi.");
+  if(complaint)await say("Đơn hôm qua giao thiếu");
+  await stock(0);
+  const row=await releaseDelivery();
+  expect(row.tickets[0].check.vi).toContain("Cơm gà hiện không còn đủ");
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Gà đã có rồi.");
+  const cancelled=await say("Hủy nhắc hàng");
+  expect(cancelled.ticketOpen).toBe(complaint?1:0);
+  expect((await alerts()).count).toBe(complaint?1:0);
 });
 it("closes a cancelled stock-only reply after a profile edit",async()=>{
   await say("Khi nào có cơm gà báo em nhé");
@@ -685,4 +729,42 @@ it("does not restore stopped reminders when queued availability becomes stale",a
   const row=await releaseDelivery();
   expect(row.ticketTotal).toBe(0);
   expect(test.bot.sent.filter(m=>m.chat_id==="room-first").map(m=>m.text)).toEqual([expect.stringContaining("Đã hủy")]);
+});
+it.each([false,true])("applies a late cancellation only to older reminders · pending owner reply %s",async queued=>{
+  await veganStock(0);
+  await say("Khi nào có cơm gà báo em nhé");
+  const stop=test.event("first","Hủy nhắc hàng",{date:++now});
+  now+=5000;
+  await say("Khi nào có cơm chay báo em nhé");
+  if(queued){
+    await stock(1);
+    await veganStock(1);
+    await blockDelivery();
+    await queueOwnerReply("Có gà và chay.");
+  }
+  expect((await test.hook(stop)).status).toBe(200);
+  if(queued)await releaseDelivery();
+  else{await stock(1);await veganStock(1);}
+  const row=await sync();
+  expect(row.ticketOpen).toBe(1);
+  expect(row.tickets[0].check.vi).toContain("Cơm chay");
+  expect(row.tickets[0].check.vi).not.toContain("Cơm gà");
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Có gà và chay.");
+  expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);
+});
+it("does not reopen an empty ticket when both items in a queued owner reply are superseded",async()=>{
+  await veganStock(0);
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Khi nào có cơm chay báo em nhé");
+  await stock(1);
+  await veganStock(1);
+  await blockDelivery();
+  await queueOwnerReply("Có gà và chay.");
+  await say("Khi nào có cơm chay báo em nhé");
+  await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  const row=await releaseDelivery();
+  expect(row.ticketOpen).toBe(0);
+  expect((await alerts()).count).toBe(0);
+  expect(test.bot.sent.map(m=>m.text)).not.toContain("Có gà và chay.");
+  expect((await stock(2)).tickets[0].check.vi).toContain("2 Cơm gà");
 });

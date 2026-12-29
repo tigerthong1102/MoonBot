@@ -45,11 +45,16 @@ export function careStore(db,key,clock,put,find){
       "ON CONFLICT(endpoint,peer) DO UPDATE SET expires=excluded.expires,pending=excluded.pending,content=excluded.content")
       .run(row.endpoint,peer,grant.expires,pending,seal(key,scope(row,peer),JSON.stringify(state)));
   }
-  function stop(row,customer,at){
+  function stop(row,customer,at,store){
     const grant=permission(row,peerOf(row,customer));
     if(!grant)return;
-    grant.stockStoppedAt=Math.max(grant.stockStoppedAt??0,at);
-    clear(row,customer);
+    const cutoff=grant.stockStoppedAt=Math.max(grant.stockStoppedAt??0,at);
+    // A delayed opt-out still cancels all earlier requests, including ties.
+    // A later explicit opt-in for another item belongs to the new conversation.
+    const newer=clear(row,customer,false,undefined,cutoff);
+    const reopened=retireReplies(row,customer,store.cancelPending,w=>!(w.at>cutoff));
+    if(reopened)store.publish(row,reopened,"Đã hủy tin nhắc hàng. Cần trả lời phần còn lại của khách.");
+    return newer;
   }
   function cancelled(row,customer,at){
     return at<=(permission(row,peerOf(row,customer))?.stockStoppedAt??0);
@@ -113,20 +118,23 @@ export function careStore(db,key,clock,put,find){
   }
   function replaceQuantity(row,customer,request,at,cancelPending){
     const next=request.satisfied??request.watch;
-    retireReplies(row,customer,cancelPending,w=>w.name===next.name && w.unit===next.unit &&
-      w.count!==next.count && !(w.at>at));
+    const sameItem=w=>w.name===next.name && w.unit===next.unit && !(w.at>at);
+    // Refresh queued automatic replies even when recentAnswer would coalesce
+    // the text. A manually written reply still applies if its facts agree.
+    retireReplies(row,customer,cancelPending,w=>sameItem(w) &&
+      (w.count!==next.count || !!w.ready!==!!request.satisfied),sameItem);
   }
-  function retireReplies(row,customer,cancelPending,matches){
+  function retireReplies(row,customer,cancelPending,matches,automatic=matches){
     const peer=peerOf(row,customer);
     if(!permission(row,peer))return;
     cancelPending(row,"favorites-"+peer.slice(0,16),({replyScope:scope})=>
-      scope?.stockAlert?.items.some(matches) || (scope?.watch && matches(scope.watch)));
+      scope?.stockAlert?.items.some(automatic) || (scope?.watch && automatic(scope.watch)));
     const ticket=find(row,customer);
     if(!ticket)return;
     const cancelled=cancelStockReplies(row,ticket,cancelPending,matches);
     if(!cancelled)return;
     if(cancelled.items.length)recoverStock(row,cancelled,ticket.id);
-    else settleCancelledReminder(row,ticket,cancelled);
+    else if(settleCancelledReminder(row,ticket,cancelled) && cancelled.mixed)return ticket.id;
   }
   // A single owner message may answer several requests, and several messages
   // may still be queued. Preserve every unaffected item, newest version first.
@@ -143,7 +151,7 @@ export function careStore(db,key,clock,put,find){
     const items=replies.flatMap(a=>a.items.filter(w=>!matches(w)));
     return {...replies[0],mixed:replies.some(a=>a.mixed),items};
   }
-  function clear(row,customer,all=false,fulfilled){
+  function clear(row,customer,all=false,fulfilled,cutoff=Infinity){
     const grant=permission(row,peerOf(row,customer));
     if(!grant)return;
     if(!fulfilled)grant.noStockAlerts=true;
@@ -153,11 +161,14 @@ export function careStore(db,key,clock,put,find){
     if(all){delete state.card;delete state.cardTimes;delete state.cardAt;}
     const ready=state.watches.filter(w=>w.notified);
     const size=state.watches.length;
-    state.watches=fulfilled?state.watches.filter(w=>!fulfills(fulfilled,w)):[];
+    state.watches=state.watches.filter(w=>fulfilled?!fulfills(fulfilled,w):w.at>cutoff);
     if(!cardRemoved && size===state.watches.length && (fulfilled || !state.stockTimes))return;
-    if(!fulfilled)delete state.stockTimes;
+    if(!fulfilled && state.stockTimes){
+      for(const [id,at] of Object.entries(state.stockTimes))if(at<=cutoff)delete state.stockTimes[id];
+    }
     if(cardRemoved || ready.some(w=>!state.watches.includes(w)))withdraw(row,state);
     write(row,state);
+    return !!state.stockTimes;
   }
   function withdraw(row,state){
     const ticket=find(row,state.customer);
@@ -243,9 +254,8 @@ export function careStore(db,key,clock,put,find){
     if(!customer || !permission(row,peerOf(row,customer)))return;
     const state=read(row,customer)??{customer,watches:[]};
     const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
-    if(alert.mixed && (ticket.id!==id || ticket.state!=="waiting"))return;
-    const owned=!alert.mixed && ticket.id===id && (alert.version===ticket.version ||
-      (waitingOnStock(ticket) && ticket.stockReplyVersion===alert.version));
+    if(alert.mixed && (ticket.id!==id || ticket.state==="closed"))return;
+    const owned=!alert.mixed && ticket.id===id && (alert.version===ticket.version || waitingOnStock(ticket));
     if(!owned && ticket.state==="closed"){
       for(const m of ticket.messages)m.resolved=true;
       ticket.topic="message";
@@ -259,6 +269,10 @@ export function careStore(db,key,clock,put,find){
       state.watches.push({...w,notified:true});
       restored.push(w);
     }
+    if(!restored.length && !overflow.length){
+      if(ticket.id===id)settleCancelledReminder(row,ticket,alert);
+      return;
+    }
     // The five reminder slots may have filled while a reply was queued.
     // Resurface the original requests for manual review instead of dropping them.
     if(overflow.length){
@@ -270,7 +284,7 @@ export function careStore(db,key,clock,put,find){
       ticket.messages=ticket.messages.slice(-24);
     }
     if(!overflow.length && restored.length && (owned || ticket.state==="closed" || state.ownAlert===ticket.version))state.ownAlert=ticket.version+1;
-    ticket.state="open";
+    if(ticket.state!=="working")ticket.state="open";
     ticket.updated=clock();
     ticket.version++;
     put(row,ticket);

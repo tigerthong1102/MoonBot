@@ -23,7 +23,6 @@ export async function mobileZaloConnection(input, call, counter) {
     const identity = await call({action:"identity"});
     if (!valid(identity.binding,/^[a-f0-9]{64}$/) || !identity.account) throw new Fault(503,"unavailable");
     const result = await call({action:"overview",binding:identity.binding});
-    // A missing link is used to reconcile a lost disconnect response. An incomplete row is not proof of removal.
     if (result.phase !== "overview" || !Array.isArray(result.accounts) ||
         result.accounts.some(a=>!valid(a?.slot,/^[a-z][a-z0-9_-]{0,39}$/) ||
           (a.phase!=="off" && !valid(a.thread,/^[a-zA-Z0-9_-]{1,128}$/)))) throw new Fault(503,"unavailable");

@@ -59,8 +59,6 @@ export function careStore(db,key,clock,put,find){
       changed=prior.notified;
     }
     if(request?.card){
-      // Mobile events may arrive out of sequence. A new name says
-      // nothing about the freshness of a separately corrected phone.
       state.cardTimes??=Object.fromEntries(Object.keys(state.card??{}).map(k=>[k,state.cardAt??0]));
       delete state.cardAt;
       const updates=Object.entries(request.card).filter(([k])=>event.timestamp>=(state.cardTimes[k]??0));
@@ -93,6 +91,35 @@ export function careStore(db,key,clock,put,find){
     write(row,state);
     return true;
   }
+  function fulfills(items,w){
+    return items.some(i=>i.name===w.name && i.unit===w.unit && i.count>=w.count);
+  }
+  function fulfill(row,customer,items,cancelPending){
+    const peer=peerOf(row,customer);
+    if(!permission(row,peer))return;
+    const matches=w=>fulfills(items,w);
+    cancelPending(row,"favorites-"+peer.slice(0,16),({replyScope:scope})=>
+      scope?.stockAlert?.items.some(matches) || (scope?.watch && matches(scope.watch)));
+    const ticket=find(row,customer);
+    let cancelled;
+    if(ticket)cancelPending(row,ticket.id,({replyScope})=>{
+      const alert=replyScope?.stockAlert;
+      if(!alert?.items.some(matches))return false;
+      cancelled=alert;
+      return true;
+    });
+    clear(row,customer,false,items);
+    if(!cancelled)return;
+    const remaining=cancelled.items.filter(w=>!matches(w));
+    if(cancelled.mixed || remaining.length){
+      recoverStock(row,{...cancelled,items:remaining},ticket.id);
+    }else if(ticket.state==="waiting" && ticket.version===cancelled.version){
+      ticket.state="closed";
+      ticket.updated=clock();
+      ticket.version++;
+      put(row,ticket);
+    }
+  }
   function clear(row,customer,all=false,fulfilled){
     const grant=permission(row,peerOf(row,customer));
     if(!grant)return;
@@ -103,7 +130,7 @@ export function careStore(db,key,clock,put,find){
     if(all){delete state.card;delete state.cardTimes;delete state.cardAt;}
     const ready=state.watches.filter(w=>w.notified);
     const size=state.watches.length;
-    state.watches=fulfilled?state.watches.filter(w=>!fulfilled.some(i=>i.name===w.name && i.unit===w.unit && i.count>=w.count)):[];
+    state.watches=fulfilled?state.watches.filter(w=>!fulfills(fulfilled,w)):[];
     if(!cardRemoved && size===state.watches.length)return;
     if(cardRemoved || ready.some(w=>!state.watches.includes(w)))withdraw(row,state);
     write(row,state);
@@ -214,7 +241,7 @@ export function careStore(db,key,clock,put,find){
     put(row,ticket);
     write(row,state);
   }
-  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,version,recoverStock,reopenMixed,
+  return {read,remember,clear,fulfill,stop,cancelled,restock,remove,handled,taking,version,recoverStock,reopenMixed,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

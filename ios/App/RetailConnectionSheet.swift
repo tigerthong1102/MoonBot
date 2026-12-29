@@ -538,7 +538,6 @@ struct RetailConnectionSheet: View {
     private func start(_ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         busy = true
-        // A catalog read cannot settle an earlier write. Keep its receipt or warning until refresh succeeds.
         if !uncertain { problem = nil; notice = nil }
         operation = Task { @MainActor in
             defer { busy = false }
@@ -553,7 +552,6 @@ struct RetailConnectionSheet: View {
                 }
             }
             catch is CancellationError where !uncertain {
-                // A missing mobile client can also cancel the first read while the sheet is still visible.
                 guard !Task.isCancelled, session.clientRevision == revision, session.isMobileAccount,
                       inventory == nil, kind != "printer" else { return }
                 problem = tr("Chưa tải được kết nối. Bấm Làm mới để thử lại.",
@@ -561,7 +559,6 @@ struct RetailConnectionSheet: View {
             }
             catch {
                 proof = nil
-                // A later read failure cannot invalidate an acknowledged write.
                 if uncertain, notice != nil, problem != nil { return }
                 if uncertain && pos {
                     problem = tr("Chưa xác nhận được kết quả chuyển đơn. Đừng gửi lại. Làm mới và kiểm tra bên nhận.",

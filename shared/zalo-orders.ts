@@ -196,7 +196,6 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
     const qualified=name.replace(/(?<![\p{L}\p{N}])(?:bò|miến|bột)(?![\p{L}\p{N}])/gu,"ingredient");
     if(qualified!==name)preparationInput=preparationInput.replace(name,()=>qualified);
   }
-  // The original spelling distinguishes the unit “ký” from the restriction “kỵ”.
   const prepText=normalizeOrderText(preparationInput).replace(
     /\b(\d{1,5}(?:[.,]\d{1,2})?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s*k[iy]\b/g,"$1 kg");
   const unhandled=instruction?prepText.replace(/\bit (?:da|duong)\b/,""):prepText;
@@ -261,8 +260,6 @@ function paymentClaim(text:string) {
     /\b(?:tien (?:da )?(?:vao|ve)|bien lai|giao dich thanh cong|gui du tien|nhan (?:du |duoc )?tien|thu (?:du |duoc )?tien roi)\b/.test(text);
 }
 
-// Money plus a completion marker in the same clause distinguishes a
-// reported payment from giving the driver items or arranging future COD.
 const paymentAmount=String.raw`(?:\d{1,3}(?:[., ]\d{3})+|\d{4,}|\d+(?:[.,]\d+)? ?(?:k|d|dong|vnd|nghin|ngan|trieu))`;
 const collectionActor="(?:(?:anh|chi|ban) )?(?:tai xe|shipper|nguoi giao hang|ben giao hang|nguoi giao|giao hang|ship)";
 const cashValue="(?:du |duoc )?(?:tien(?: mat)?|cod|phi|coc|"+paymentAmount+")";
@@ -287,8 +284,6 @@ export function paymentText(raw:string) {
       if(!/^(?:gui|thu|lay|nhan|tra|dua|nop|chuyen|sent|wired)$/.test(verb) &&
         !driverHandoff.test(normalizeOrderText(source.slice(Math.max(0,offset-72),offset+word.length))))return match;
       if(!handoffUnit(unit,verb==="sent" || verb==="wired"))return match;
-      // An explicit money subject still stands when the next clause
-      // starts with a quantity, even without sentence punctuation.
       const subject=normalizeOrderText(source.slice(Math.max(0,offset-72),offset)
         .replace(/(?<!\p{L})tiện(?!\p{L})/gu,"convenient"));
       if(/\b(?:tien(?: (?:hang|coc|ship|giao hang|com|don hang|an|nha|phi|dich vu|xe|do an|mon|nuoc))?|khoan nay)(?: (?:em|minh|anh|chi|toi|khach|shop|tai xe|shipper|da|moi|vua|thi)){0,4}$/.test(subject))return match;
@@ -314,13 +309,10 @@ export function mentionsPayment(raw:string) {
 
 export function paymentEvidence(text:string) {
   if(/\b(?:da|vua|moi|tien|\d+(?: ?(?:k|d|dong|nghin|ngan|trieu|vnd))?) (?:chuyen cho|tra bang)\b/.test(text))return true;
-  // A bare amount may be VND. Require a payment context so that a
-  // street number, item count or future COD request is not a receipt.
   if(/\bgui (?:du |duoc )?(?:\d{4,}|\d{1,3}(?:[., ]\d{3})+)\b/.test(text) &&
     /\b(?:(?:da|vua|moi) gui|roi|momo|zalopay|ngan hang|tai khoan|bank)\b/.test(text))return true;
   if(collectedByDriver.test(text) || tendered.test(text) || completedCash.test(text))return true;
   if(/\b(?:tai xe|shipper|nguoi giao hang|ben giao hang) (?:da |vua |moi )?thu (?:du |duoc )?(?:\d[\d., ]*(?:k|d|dong|vnd|nghin|ngan|trieu)? )?roi\b/.test(text))return true;
-  // A cash preference can be followed by evidence of a completed collection.
   if(/\b(?:tien mat|chuyen cho (?:le tan|bao ve))\b/.test(text)) {
     const collected=/\b(?:thu|nhan|lay) (?:du |duoc )?(?:\d[\d., ]*(?:k|d|dong|vnd|nghin|ngan|trieu)|\d{4,}|\d{1,3}(?:[., ]\d{3})+)\b/;
     const receipt=/\b(?:(?:da|vua|moi) (?:nhan|thu|lay) (?:du |duoc )?(?:tien|phi|cod|coc)|(?:thu|(?:tai xe|shipper|le tan|bao ve) (?:da |vua |moi )?(?:nhan|lay)) (?:du |duoc )?roi)\b/;
@@ -548,7 +540,6 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     !o.paid && !o.instruction && !o.measure && !o.paymentReview;
   const reply=withoutCourtesy(e.text).trim();
   const agrees=/^(?:đúng(?: rồi)?|dung roi|yes|that['’]s right)[.!]?$/iu.test(reply);
-  // "Yes" cannot distinguish two products or authorize a sale.
   if(agrees && o.question && (o.phase==="quote" || (o.phase==="missing" && (o.choices?.length ?? 0)>1))){
     note(b,o,"customer",o.question);
     return o;
@@ -673,7 +664,6 @@ export function reconcile(b:OrderBook,id:string,revision:number,paid:number) {
   const o=b.orders.find(entry=>entry.id===id);
   if (!o || o.revision!==revision || !o.paymentReview || (!committed(o) && o.phase!=="cancelled") || o.phase==="done" ||
       !Number.isSafeInteger(paid) || paid<0 || paid>(o.phase==="cancelled"?Math.max(o.total,1e9):o.total)) return false;
-  // An older saved order can still have an obsolete address challenge.
   if(o.proposedAddress){o.proposedAddress=undefined;o.question="";}
   o.paid=paid;o.paymentReview=false;o.revision++;
   note(b,o,"owner","Đã đối soát "+money(paid)+".");
@@ -694,7 +684,6 @@ export function stepOrder(b: OrderBook,id: string,revision: number,action: Order
   if (action==="resume" && o.hold && !o.paymentReview && !o.proposedAddress && committed(o)) {
     if(o.driverPaused && o.phase==="shipping" && !o.pickup) {
       delete o.driverPaused;
-      // Without dispatch confirmation the driver can still be holding the goods.
       if(o.dispatched)delete o.deliveryFailed;
       delete o.deliveryReview;
       note(b,o,"driver","Tiếp tục "+o.id+" · "+o.address+" · "+collection(o));

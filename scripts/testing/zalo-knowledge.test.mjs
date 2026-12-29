@@ -216,7 +216,6 @@ it("keeps availability questions with evergreen-looking answers in review",async
     expect(autoTopic(q),q).toBe(false);
     await chat("Guest"+i,q,true);
   }
-  // The inbox returns only 32 tickets per page.
   expect(await fixture.command("sync")).toMatchObject({ticketTotal:questions.length,ticketOpen:questions.length});
   expect(fixture.bot.sent).toEqual([]);
 });

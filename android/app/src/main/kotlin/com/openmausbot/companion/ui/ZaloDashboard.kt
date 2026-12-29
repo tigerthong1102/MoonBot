@@ -223,7 +223,6 @@ internal fun ZaloDashboard(
                 item = ZaloItemDraft()
                 adding = false
             } else if (checkingDisconnect) {
-                // A lost response must only trigger reads, even if this slot has been reused.
                 val shops = session.zaloConnection(epoch, ZaloRequest.ListBots)
                 if (shops?.phase != "overview" || shops.binding != owner.binding) {
                     warning = tr("Chưa xác nhận được dữ liệu. Làm mới để kiểm tra.", "Unconfirmed result. Refresh to check.")

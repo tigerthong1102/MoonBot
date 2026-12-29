@@ -19,8 +19,6 @@ function safe(text) {
     !/\b(?:dh\d+|chot|huy|xac nhan|dat hang|dat lich|doi tra|don hang|thanh tien|con hang|het hang|ton kho|bao gia|gia bao nhieu|gia tien|mat khau|otp|password|confirm|cancel|order|refund|payment|price|in stock|sold out)\b/.test(key(text));
 }
 
-// Public answers are for stable facts. Payments, quotes, order state and
-// inventory must come from their respective workflows at reply time.
 const month="(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const namedDate=new RegExp("\\b(?:"+month+"\\.? \\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)? (?:of )?"+month+")\\b");
 function scheduleDate(value) {
@@ -34,7 +32,6 @@ function scheduleDate(value) {
 const scheduleTopic=/\b(?:nghi|dong cua|mo cua|mo lai|gio (?:lam viec|hoat dong|mo|dong)|open(?:ing|s)?|clos(?:e[ds]?|ing)|shut|reopen(?:s|ing)?|hours|holiday)\b/;
 function temporarySchedule(schedule) {
   if(scheduleDate(schedule) || namedDate.test(schedule))return true;
-  // "Mai" can also be a shop name, and "mốt" folds to the number one.
   if(/(?:^|[.!?;] )(?:mai\b|mot[, ]+(?:co|shop|quan|tiem|ben|cua hang|mo|dong|nghi|may gio|gio mo|gio dong|luc)\b)/.test(schedule) ||
     /\b(?:ngay|vao) (?:mai|mot)\b|\b(?:nghi|mo cua|dong cua|sang|trua|chieu|toi) (?:mai|mot)(?:$|[.!?,]| (?:shop|quan|tiem|co|mo|dong|nghi|may gio)\b)/.test(schedule))return true;
   if(/\b(?:tam thoi|cho den khi|until further notice|for the time being|for the rest of (?:the|this) (?:day|week|month|year)|indefinitely)\b/.test(schedule))return true;
@@ -165,8 +162,6 @@ function seatingFact(q) {
 }
 
 export function autoTopic(text) {
-  // Only stable public subjects may bypass owner review. A matching lesson
-  // alone does not turn an arbitrary request into an automatic action.
   const q=key(text).replace(/\bcua hang\b/g,"shop");
   if(hasPreparation(q) || temporary(q) || !parkingFact(q) || !seatingFact(q) || /\b(?:da |dang )?(?:kin|day) chua\b/.test(q))return false;
   if(/\bsecure\b/.test(q) && !/\bparking\b/.test(q))return false;

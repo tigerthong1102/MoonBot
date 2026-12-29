@@ -67,7 +67,6 @@ export function handoffLedger(ledger,pack,unpack,receiptKey){
     if(value===undefined)return;
     const previous=get(a,id,kind);
     if(kind==="transfer" && value.state!=="skipped" && previous && previous.value.state!=="skipped"){
-      // Older transfers may have been sent with only the order ID.
       value={...value,shopCode:previous.value.shopCode};
     }
     if(previous){

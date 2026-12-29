@@ -464,6 +464,48 @@ it.each(["sold","Hủy nhắc hàng","Quên món","Quên thông tin"])(
     expect((await alerts()).count).toBe(1);
   });
 
+it.each(["automatic","owner","mixed","available"])(
+  "retires only fulfilled queued reminders on confirmation · %s",async source=>{
+    const request="Khi nào có cơm gà báo em nhé",reply="Cơm gà đã có lại rồi.";
+    if(source==="automatic"){
+      await stock(1);
+      await blockDelivery();
+      await say(request);
+    }else{
+      await say(request);
+      if(source==="mixed")await say("Đơn hôm qua giao thiếu");
+      const ready=await stock(source==="available"?2:1),ticket=ready.tickets[0];
+      await blockDelivery();
+      await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+        text:reply,consent:true},ready);
+    }
+    expect((await say("1 cơm gà tự lấy")).orders[0].phase).toBe("quote");
+    expect((await say("Chốt DH001-1")).orders[0].phase).toBe("kitchen");
+    const row=await releaseDelivery();
+    expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+    expect(test.bot.sent.some(m=>m.text.includes("Hiện có đủ"))).toBe(false);
+    expect((await alerts()).count).toBe(source==="mixed"?1:0);
+    if(source==="mixed")expect(row.tickets[0]).toMatchObject({state:"open",delivery:"cancelled"});
+    expect(row.tickets.some(t=>t.check?.vi?.includes("đã nhờ báo"))).toBe(false);
+    expect(test.f.generations).toHaveLength(0);
+  });
+
+it("keeps the larger request when the same buyer orders fewer items before dispatch",async()=>{
+  await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  const ready=await stock(2),ticket=ready.tickets[0];
+  await blockDelivery();
+  const reply="Có đủ hai suất rồi.";
+  await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+    text:reply,consent:true},ready);
+  await say("1 cơm gà tự lấy");
+  await say("Chốt DH001-1");
+  const row=await releaseDelivery();
+  expect(row.orders[0].phase).toBe("kitchen");
+  expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+  expect(row.tickets[0].check.vi).toContain("2 Cơm gà hiện không còn đủ");
+  expect((await alerts()).count).toBe(1);
+});
+
 it("does not restore stopped reminders when queued availability becomes stale",async()=>{
   await stock(2);
   await blockDelivery();

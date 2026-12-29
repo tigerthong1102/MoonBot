@@ -129,8 +129,6 @@ export async function businessRequest({command,fetcher,kv,key,authorize},b){
     const claim=await rpc("saleClaim",{...ref,...guard,total:order.total,orderRevision:order.revision,orderAt:order.at,
       destination:{store:link.store,branch:b.branch,name:plan.branch}});
     if(!claim.ok){
-      // A stale claim was refused before submission. Once accepted, an
-      // uncertain outcome must still be checked at the destination.
       if(claim.status===409 && (await claim.clone().json().catch(()=>null))?.error?.code==="shop_changed")
         return failure("refresh");
       return claim;

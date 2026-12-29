@@ -936,7 +936,6 @@ struct ZaloDashboard: View {
                 item = ZaloNewProduct()
                 adding = false
             } else if checkingDisconnect {
-                // A lost response must only trigger reads, even if this slot has been reused.
                 let list = try await client.zaloConnection(.list)
                 try Task.checkCancellation()
                 _ = try session.reviewClient(revision)

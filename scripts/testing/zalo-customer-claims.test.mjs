@@ -430,8 +430,6 @@ async function outForDeliveryWithPastOrder(){
     await hook(event(role,invite.code));
     await command("approveRole",{role,consent:true},await command("sync"));
   }
-  // The webhook acknowledges ingress before dispatching notifications.
-  // A simulated staff member cannot act on a slip they have not received.
   const sent=fixture.f.ledger.db.prepare("SELECT status FROM zalo_shop_outbox WHERE role=? AND orderId=? ORDER BY rowid DESC LIMIT 1");
   async function staff(role,action,id){
     const receipt=await vi.waitUntil(()=>{

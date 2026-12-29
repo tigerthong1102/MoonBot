@@ -288,7 +288,6 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
       const live=row.data.book.orders.find(v=>v.id===o.id);
       if(!live || debt(live)!==debt(o)) changed();
       live.settled=(live.settled||0)+b.amount;live.revision++;
-      // A partial payment can bring the remaining balance below the QR ceiling.
       if(!o.paymentCode && !o.estimated && !o.hold && !o.paymentReview){
         const code=paymentCodeFor(row,live);
         if(code){rememberCode(a,code);o.paymentCode=code;}

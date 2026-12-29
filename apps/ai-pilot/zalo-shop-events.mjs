@@ -202,7 +202,7 @@ export function shopEvents(store,clock,desk=false) {
       }
       if(!store.recentAnswer(row,e.conversationId,reply) && !(desk && store.atLimit(row))){
         const scope=request.satisfied?{stockAlert:{customer,items:[{...request.satisfied,explicit:true,
-          at:e.timestamp,text:admitted.slice(0,300),ready:true}]}}:request.watch?{watch:true}:undefined;
+          at:e.timestamp,text:admitted.slice(0,300),ready:true}]}}:request.watch?{watch:request.watch}:undefined;
         store.enqueue(row,id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,scope);
       }
       store.save(row);return true;
@@ -303,7 +303,6 @@ export function shopEvents(store,clock,desk=false) {
     }
     if(active && autoTopic(admitted) && tryGuide())return true;
     const ticket=!active && store.inbox.find(row,customer);
-    // A full ticket can have older instructions outside its retained history.
     const pending=ticket && ticket.state!=="closed"?ticket:undefined;
     const unresolved=pending?.messages.filter(m=>!m.resolved)??[];
     const turns=unresolved.filter(m=>m.from==="customer");
@@ -332,7 +331,7 @@ export function shopEvents(store,clock,desk=false) {
     book.seen.length=0;
     if (!o) return false;
     if(quoted && o.phase==="kitchen"){
-      care.clear(row,o.sender,false,o.items);
+      care.fulfill(row,o.sender,o.items,store.cancelPending);
       prepareReceipt(row.data,o,clock(),e.timestamp,receivedAt);
     }
     const acknowledge=desk===true && o.hold && !alreadyHeld && !o.contactExpired && !book.notes.slice(n).some(note=>note.to==="customer");
@@ -422,7 +421,6 @@ export function shopEvents(store,clock,desk=false) {
       ok=o.phase==="done"?settle(book,o,body.amount):reconcile(book,o.id,o.revision,body.amount);
     }
     if (!ok) bad();
-    // Payment reconciliation must not invalidate a failure report already sent by the paused driver.
     if (!(body.action==="payment" && o.phase==="shipping" && o.driverPaused))
       o.handoffAt=Math.max(o.handoffAt ?? 0,clock());
     emit(row,o,n,"Chủ cửa hàng · "+o.id,body.action==="step"?body.step:undefined,retry);

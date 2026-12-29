@@ -146,10 +146,7 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     if (!held || body.id!==held.id) throw new Fault(409,"shop_changed");
     db.prepare("UPDATE zalo_shop_outbox SET status=? WHERE endpoint=? AND id=? AND status='unknown'").run(body.verdict==="received"?"resolved":"cancelled",row.endpoint,held.id);
     if (body.verdict==="cancel" && held.orderId==="answers") {
-      // Independent public replies share a type, never a customer or order.
       const item=db.prepare("SELECT rowid AS position,id,content FROM zalo_shop_outbox WHERE endpoint=? AND id=?").get(row.endpoint,held.id);
-      // An opt-out or expiry erases the payload but must not leave the
-      // owner's unresolved delivery blocking other customers.
       const request=item?.content?.byteLength ? store.unpack(row,item).replyScope?.guide : undefined;
       recoverAnswer(row,request,item?.position);
     } else if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) {

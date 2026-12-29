@@ -513,3 +513,15 @@ it("keeps an anonymous delivery warning for the original task after unlink durin
   expect((await f.call(undefined, other)).data.stopped).toBeUndefined();
   expect(f.client.reply).toHaveBeenCalledOnce();
 }, 10000);
+
+it("keeps a warning after unlink when Linq has accepted a reply without confirming it", async () => {
+  const f = await fixture();
+  await f.arm();
+  f.items.push({ id: "one", from: peer, text: "Hello", spaceId: "chat", at: Date.now() });
+  f.wake();
+  await vi.waitFor(() => expect(f.client.reply).toHaveBeenCalledOnce(), { timeout: 4500 });
+  expect((await f.call()).data.session?.lastReply).toBe("accepted");
+  await f.call({ action: "unlink" });
+  expect((await f.call()).data.stopped).toBe("uncertain");
+  expect(f.client.reply).toHaveBeenCalledOnce();
+}, 10000);

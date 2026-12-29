@@ -126,7 +126,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
       if (data.action === "unlink") {
         clear(bot);
         // Keep no address, proof, line or content. Only the originating task gets the warning.
-        if (live?.stopped === "uncertain") slots.set(bot, { thread: live.thread, stopped: "uncertain" });
+        if (live?.stopped === "uncertain" || live?.lastReply === "accepted") slots.set(bot, { thread: live.thread, stopped: "uncertain" });
       } else if (live) { live.pending?.abort(); live.session?.stop(); live.proof = live.offer = undefined; }
       return json(res, 200, { configured: Boolean(service) });
     }

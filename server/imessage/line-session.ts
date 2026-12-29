@@ -72,7 +72,7 @@ export function lineSession(client: SessionClient,
     controller.abort();
     waiting.clear();
     history = [];
-    finished(sending || pending ? "uncertain" : reason);
+    finished(sending || (pending && !status.remaining) ? "uncertain" : reason);
   }
   function guard() {
     controller.signal.throwIfAborted();

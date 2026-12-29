@@ -557,6 +557,55 @@ it.each(["Hủy nhắc hàng","Stop stock alerts","Quên món","Quên thông tin
     expect(test.f.generations).toHaveLength(0);
   });
 
+it.each(["automatic","owner","mixed","decrease"])(
+  "supersedes a queued stock answer for a different quantity · %s",async source=>{
+    const one="Khi nào có cơm gà báo em nhé",two="Khi nào có đủ 2 suất cơm gà báo em nhé";
+    const reply="Có đủ rồi nhé.";
+    if(source==="automatic" || source==="decrease"){
+      await stock(source==="decrease"?2:1);
+      await blockDelivery();
+      await say(source==="decrease"?two:one);
+    }else{
+      await say(one);
+      if(source==="mixed")await say("Đơn hôm qua giao thiếu");
+      const ready=await stock(1),ticket=ready.tickets[0];
+      await blockDelivery();
+      await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+        text:reply,consent:true},ready);
+    }
+    await say(one,"second");
+    await say(source==="decrease"?one:two);
+    const row=await releaseDelivery();
+    const answers=user=>test.bot.sent.filter(m=>m.chat_id==="room-"+user).map(m=>m.text);
+    expect(answers("first")).not.toContain(reply);
+    expect(answers("first").filter(m=>m.includes("Hiện có đủ"))).toHaveLength(source==="decrease"?1:0);
+    expect(answers("second").filter(m=>m.includes("Hiện có đủ"))).toHaveLength(1);
+    if(source==="mixed")expect(row.tickets[0].state).toBe("open");
+    if(source!=="decrease")expect((await stock(2)).tickets[0].check.vi).toContain("2 Cơm gà");
+  });
+
+it("closes a stock-only ticket when a second item arrives during a queued reply and the buyer opts out",async()=>{
+  const count=async(operation,amount)=>{
+    const row=await sync();
+    return test.command("inventory",{operation,amount,consent:true,authority:row.authority,name:"Cơm chay"},row);
+  };
+  await count("count",0);
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Khi nào có cơm chay báo em nhé");
+  const ready=await stock(1),ticket=ready.tickets[0];
+  await blockDelivery();
+  const reply="Cơm gà đã về.";
+  await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+    text:reply,consent:true},ready);
+  const next=await count("count",1);
+  expect(next.tickets[0].check.vi).toContain("Cơm chay");
+  expect(next.ticketOpen).toBe(1);
+  expect((await say("Hủy nhắc hàng")).ticketOpen).toBe(0);
+  await releaseDelivery();
+  expect((await alerts()).count).toBe(0);
+  expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+});
+
 it("does not restore stopped reminders when queued availability becomes stale",async()=>{
   await stock(2);
   await blockDelivery();

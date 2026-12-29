@@ -313,6 +313,7 @@ export function updateTicket(store,row,b,now){
     const reminders=profile?.watches.filter(w=>w.notified);
     if(reminders?.length)scope.stockAlert={customer:item.customer,version:item.version+1,mixed:profile.ownAlert!==item.version,
       items:reminders.map(w=>({...w,ready:!!available(row.data.book,w)}))};
+    if(scope.stockAlert && !scope.stockAlert.mixed)item.stockReplyVersion=scope.stockAlert.version;
     store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,scope);
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);

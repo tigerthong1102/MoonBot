@@ -95,9 +95,17 @@ export function careStore(db,key,clock,put,find){
     return items.some(i=>i.name===w.name && i.unit===w.unit && i.count>=w.count);
   }
   function fulfill(row,customer,items,cancelPending){
+    clear(row,customer,false,items);
+    retireReplies(row,customer,cancelPending,w=>fulfills(items,w));
+  }
+  function replaceQuantity(row,customer,request,at,cancelPending){
+    const next=request.satisfied??request.watch;
+    retireReplies(row,customer,cancelPending,w=>w.name===next.name && w.unit===next.unit &&
+      w.count!==next.count && !(w.at>at));
+  }
+  function retireReplies(row,customer,cancelPending,matches){
     const peer=peerOf(row,customer);
     if(!permission(row,peer))return;
-    const matches=w=>fulfills(items,w);
     cancelPending(row,"favorites-"+peer.slice(0,16),({replyScope:scope})=>
       scope?.stockAlert?.items.some(matches) || (scope?.watch && matches(scope.watch)));
     const ticket=find(row,customer);
@@ -108,7 +116,6 @@ export function careStore(db,key,clock,put,find){
       cancelled=alert;
       return true;
     });
-    clear(row,customer,false,items);
     if(!cancelled)return;
     const remaining=cancelled.items.filter(w=>!matches(w));
     if(cancelled.mixed || remaining.length){
@@ -162,7 +169,8 @@ export function careStore(db,key,clock,put,find){
       if(!ready.length)continue;
       const customer=state.customer;
       const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
-      if(ticket.state==="closed" || state.ownAlert===ticket.version){
+      const stockOnly=ticket.state==="waiting" && ticket.stockReplyVersion===ticket.version;
+      if(ticket.state==="closed" || stockOnly || state.ownAlert===ticket.version){
         if(ticket.state==="closed")for(const m of ticket.messages)m.resolved=true;
         for(const w of ready)ticket.messages.push({from:"customer",text:w.text,at:w.at,resolved:true});
         ticket.messages=ticket.messages.slice(-24);
@@ -236,7 +244,7 @@ export function careStore(db,key,clock,put,find){
     put(row,ticket);
     write(row,state);
   }
-  return {read,remember,clear,fulfill,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
+  return {read,remember,clear,fulfill,replaceQuantity,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

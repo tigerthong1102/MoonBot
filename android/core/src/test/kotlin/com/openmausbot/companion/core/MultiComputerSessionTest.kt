@@ -128,6 +128,7 @@ class MultiComputerSessionTest {
                 hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) }, instancesFn = { emptyList() },
                 metadataFn = { throw APIError.Status(404) })
             suspend fun live(id: String) = withTimeout(5_000) {
+                if (id == mobile.id) session.companyReadScope.first { it != null }
                 session.status.first { it == Session.Status.Live && session.connection.value?.id == id }
             }
             session.awaitRestored()

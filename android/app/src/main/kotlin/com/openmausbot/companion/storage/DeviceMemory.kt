@@ -820,8 +820,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                     }
                     val prefix = line.substring(0,claim.range.first).trimEnd()
                     if (prefix.isNotBlank()) yield(prefix)
-                    line = line.substring(claim.range.last + 1)
-                    paragraph = line.isEmpty() || line.endsWith(':') || line.endsWith('：')
+                    val wrapped = claim.value.first() in "“«\""
+                    line = line.substring(if (wrapped) claim.range.first else claim.range.last + 1)
+                    paragraph = !wrapped && (line.isEmpty() || line.endsWith(':') || line.endsWith('：'))
                 }
                 if (paragraph && closing == null && line.isNotEmpty() && line.first() in "“«\"") paragraph = false
                 var resumed = false

@@ -811,8 +811,9 @@ extension PhoneTwinChat {
                     }
                     let prefix = String(line[..<claim.lowerBound]).trimmingCharacters(in:.whitespaces)
                     if !prefix.isEmpty { result.append(prefix) }
-                    line = String(line[claim.upperBound...])
-                    paragraph = line.isEmpty || line.hasSuffix(":") || line.hasSuffix("：")
+                    let wrapped = "“«\"".contains(line[claim.lowerBound])
+                    line = String(line[(wrapped ? claim.lowerBound : claim.upperBound)...])
+                    paragraph = !wrapped && (line.isEmpty || line.hasSuffix(":") || line.hasSuffix("："))
                 }
                 if paragraph, closing == nil, let first = line.first, "“«\"".contains(first) { paragraph = false }
                 var resumed = false

@@ -220,6 +220,13 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertTrue(offer.contains("19 USD") && offer.contains("Chỉ cho Acme"),source)
             XCTAssertFalse(offer.contains("10 USD") || offer.contains("đắt"),source)
         }
+        for (open,close) in [("\"","\""),("“","”"),("«","»")] {
+            XCTAssertTrue(try passages(beta,[open+"Khách nói gói A: 10 USD."+close]).isEmpty)
+            let wrapped = restricted+" "+open+"Khách nói đắt.\nChủ: 10 USD."+close+"; Chủ: Chỉ cho Acme."
+            XCTAssertTrue(try passages(beta,[wrapped]).isEmpty)
+            let answer = try XCTUnwrap(passages(acme,[wrapped]).first)
+            XCTAssertTrue(answer.contains("19 USD") && answer.contains("Chỉ cho Acme") && !answer.contains("10 USD"))
+        }
         for newline in ["\n","\r\n","\u{2028}","\u{2029}","\u{000C}"] {
             XCTAssertTrue(try passages(beta,["Ghi chú\(newline)Khách nói\(newline)Gói A: 10 USD."]).isEmpty)
             XCTAssertTrue(try passages(beta,["Ghi chú\(newline)Khách nói: Gói A: 10 USD."]).isEmpty)

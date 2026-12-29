@@ -87,6 +87,10 @@ test("a buyer example cannot set the price or remove an owner restriction",()=>{
       price+"\nChỉ cho Acme; giá bán gói B: 29 USD.",
       price+"\nChỉ cho Acme； giá bán gói B: 29 USD.",
     ];
+    for (const [open,close] of [['"','"'],["“","”"],["«","»"]]) {
+      assert.equal(facts(open+"Khách nói gói A: 10 USD."+close),undefined);
+      limits.push(price+" "+open+"Khách nói đắt.\nChủ: 10 USD."+close+"; Chủ: Chỉ cho Acme.");
+    }
     for (const note of limits) {
       const kept=facts(note);
       assert.match(kept,/Chỉ cho Acme/u);

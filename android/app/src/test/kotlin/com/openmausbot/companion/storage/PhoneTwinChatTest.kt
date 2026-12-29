@@ -1073,6 +1073,21 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun quotedCustomerLabelsDoNotHideOwnerConditions() {
+        for ((index,marks) in listOf("\"\"", "“”", "«»").withIndex()) {
+            PhoneTwinChat(File(temp.root,"label-$index.db")).use { chat ->
+                val memory = chat.memory
+                memory.addDocument("Buyer", marks.first().toString()+"Khách nói gói A: 10 USD."+marks.last())
+                assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
+                memory.addDocument("Offer", "Giá bán gói A: 19 USD. "+marks.first()+
+                    "Khách nói đắt.\nChủ: 10 USD."+marks.last()+"; Chủ: Chỉ cho Acme.")
+                assertTrue(memory.draftPassages("Giá bán gói A cho Beta?").isEmpty())
+                val offer = memory.draftPassages("Giá bán gói A cho Acme?").single()
+                assertTrue("19 USD" in offer && "Chỉ cho Acme" in offer && "10 USD" !in offer)
+            }
+        }
+    }
+
     @Test fun vietnameseSaleSectionsKeepRestrictionsBeforeASemicolonAndAnotherPlan() {
         PhoneTwinChat(File(temp.root, "sale-restriction-clause.db")).use { chat ->
             val memory = chat.memory

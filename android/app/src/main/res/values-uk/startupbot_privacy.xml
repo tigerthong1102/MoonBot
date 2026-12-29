@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">Продовжуючи, ви приймаєте умови StartupBot.</string>
     <string name="startupbot_sign_in_with_ai">Дозволити ШІ й увійти</string>
     <string name="startupbot_sign_in_without_ai">Увійти без ШІ</string>
-    <string name="startupbot_chat_disclosure">Для відповідей StartupBot надсилає ваші повідомлення та нещодавню історію чату стороннім постачальникам ШІ. Використання ШІ може витрачати кредити. Змінити вибір можна в розділі «Конфіденційність».</string>
+    <string name="startupbot_chat_disclosure">Ваш ШІ (як-от ChatGPT, Claude чи Grok) отримує повідомлення й іноді збережений контекст. StartupBot зберігає чати для синхронізації. Можуть списуватися кредити. Дозвіл діє до виходу з акаунта або вимкнення в розділі «Конфіденційність».</string>
     <string name="startupbot_sharing">Дозволити передавання даних постачальникам ШІ та інструментам</string>
     <string name="startupbot_allow_and_send">Дозволити й надіслати</string>
+    <string name="startupbot_chat_recipient">%1$s отримує повідомлення й іноді збережений контекст. StartupBot зберігає чати для синхронізації. Можуть списуватися кредити. Дозвіл діє до виходу з акаунта або вимкнення в розділі «Конфіденційність».</string>
+    <string name="startupbot_message_dot">Крапка біля непрочитаних повідомлень</string>
+    <string name="startupbot_message_sound">Звук нових повідомлень</string>
+    <string name="startupbot_paired_disclosure">Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання?</string>
+    <string name="startupbot_paired_examples">Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання? (наприклад, ChatGPT, Claude або Grok)</string>
 </resources>

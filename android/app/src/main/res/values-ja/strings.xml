@@ -265,6 +265,12 @@
     <string name="ui_snooze">%1$s をスヌーズ</string>
     <string name="ui_something_went_wrong">エラーが発生しました</string>
     <string name="ui_speak_replies">返信を読み上げる</string>
+    <string name="ui_voice_mic_access">音声入力にはマイクへのアクセスが必要です。「設定」→「StartupBot」で許可してください。</string>
+    <string name="ui_voice_no_recognizer">この言語では音声入力を利用できません。</string>
+    <string name="ui_voice_start_failed">マイクを起動できませんでした。</string>
+    <string name="ui_voice_transcribe_failed">文字起こしができませんでした。</string>
+    <string name="ui_retry_original_model">前回の送信を確認できません。チャット履歴を確認し、元のモデルを選んでから再試行してください。</string>
+    <string name="ui_send_unconfirmed_limit">サーバーの確認待ちのメッセージが 20 件あるため、新規送信を一時停止しています。チャット履歴と利用状況を確認してください。アプリを再起動すると再送を識別する ID が失われ、二重に請求される可能性があります。再送する場合は、同じチャットで内容もこのデバイスの下書き保存設定も変えずに送信してください。サーバーが 1 件確認するたびに、もう 1 件送信できます。不明な場合は再送前にサポートにお問い合わせください。</string>
     <string name="ui_start_dictation">音声入力を開始</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">状態</string>

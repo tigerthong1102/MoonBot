@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Tego modelu nie ma już na liście. Wybierz inny model.</string>
     <string name="ui_discard_changes">Odrzucić niezapisane zmiany?</string>
     <string name="ui_discard_edits">Odrzuć zmiany</string>
+    <string name="phone_connect_ai">Połącz z AI</string>
+    <string name="phone_subscriptions">Subskrypcje</string>
+    <string name="phone_home_hint">Połącz się z AI, aby zacząć</string>
+    <string name="provider_subscription_hint">Masz subskrypcję? Połącz ją na komputerze, a potem sparuj telefon.</string>
+    <string name="updates_empty_title">Nic nie wymaga Twojej uwagi</string>
+    <string name="updates_empty_description">Gdy bot czeka na odpowiedź, wykonuje zadanie lub kończy pracę, zobaczysz go tutaj.</string>
 </resources>

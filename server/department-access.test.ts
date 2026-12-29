@@ -176,7 +176,6 @@ describe("who may change a department's people and brief", () => {
   const deps = (): SidebarSectionRouteDeps => ({
     store: { sections: ["Sales", "Support"], bot: () => undefined, updateTeamMembers: (section: string, add: string[], remove: string[]) => { moves.push([section, add, remove]); return { ok: true, bots: [] }; } } as unknown as SidebarSectionRouteDeps["store"],
     teamComputers: {} as SidebarSectionRouteDeps["teamComputers"],
-    maxBots: 100,
     assertTeamComputerChangeIdle: () => {},
     wireBot: (record) => record as never,
     visibleFor: () => ({ everything: false, member: true, sections: () => ["Sales"] }),
@@ -238,6 +237,21 @@ describe("who may change a department's people and brief", () => {
     expect(readDepartmentMembers("Sales")[2]).toMatchObject({ email: OUTSIDER, role: "Contractor" });
     expect(inDepartment(OUTSIDER, "Sales")).toBe(false);
     expect(inDepartment(LEO, "Sales")).toBe(true);
+  });
+
+  it("limits each department change to 100 IDs per list, even across multiple requests", async () => {
+    const auth = session(LEO, ["admin", "client"]);
+    const route = createSidebarSectionRoutes(deps());
+    const ids = Array.from({ length: 101 }, (_, i) => `bot-${i}`);
+    const move = (addBotIds: string[], removeBotIds: string[] = []) =>
+      callRoute(route, { method: "PUT", path: "/api/sidebar-sections?section=Sales", auth, body: { addBotIds, removeBotIds } });
+    expect((await callRoute(route, { method: "POST", path: "/api/sidebar-sections", auth, body: { name: "New", botIds: ids } })).status).toBe(400);
+    expect((await move(ids)).status).toBe(400);
+    expect((await move([], ids)).status).toBe(400);
+    expect(moves).toEqual([]);
+    expect((await move(ids.slice(0, 100))).status).toBe(200);
+    expect((await move(ids.slice(100))).status).toBe(200);
+    expect(moves.flatMap(([, add]) => add)).toEqual(ids);
   });
 
   it("lets a Lead move bots they can edit into and out of their own department, and nothing else", async () => {

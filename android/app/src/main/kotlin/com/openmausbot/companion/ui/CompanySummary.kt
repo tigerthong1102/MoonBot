@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -27,18 +28,20 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 @Composable
-internal fun CompanySummaryPanel(summary: Session.CompanySummary, lifecycle: Lifecycle, enabled: Boolean) {
-    var open by remember { mutableStateOf(false) }
+internal fun CompanySummaryPanel(summary: Session.CompanySummary, lifecycle: Lifecycle, enabled: Boolean, initiallyOpen: Boolean = false) {
+    var open by remember { mutableStateOf(initiallyOpen) }
     var index by remember { mutableStateOf<CompanyIndex?>(null) }
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var ticket by remember { mutableIntStateOf(0) }
+    var query by remember(summary.scopeKey) { mutableStateOf("") }
     fun clear() {
         ticket++
         open = false
         index = null
         failed = false
         loading = false
+        query = ""
     }
     // Company records are not retained while hidden, on a different account, or when the app is backgrounded.
     DisposableEffect(lifecycle) {
@@ -80,10 +83,19 @@ internal fun CompanySummaryPanel(summary: Session.CompanySummary, lifecycle: Lif
             if (failed) Text(stringResource(R.string.company_index_unavailable))
             index?.let { value ->
                 if (value.reviewOnly) Text(stringResource(R.string.company_index_review_only), style = MaterialTheme.typography.bodySmall)
+                if (value.companies.size > 4) {
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.ui_search) + " · " + stringResource(R.string.company_index_title)) },
+                        singleLine = true)
+                }
+                val labels = remember(value.companies) { NewGroupRules.companyLabels(value.companies) }
+                val visible = if (value.companies.size > 4) value.companies.filter { NewGroupRules.matchesLabel(labels.getValue(it.id), query) }
+                    else value.companies
                 if (value.companies.isEmpty()) Text(stringResource(R.string.company_index_empty))
-                value.companies.forEach { company ->
+                else if (visible.isEmpty()) Text(stringResource(R.string.ui_nothing_matches))
+                visible.forEach { company ->
                     // Plain text only, not a clickable link and no ID/account information in the UI.
-                    Text(company.name, Modifier.padding(vertical = 6.dp))
+                    Text(labels.getValue(company.id), Modifier.padding(vertical = 6.dp))
                 }
             }
             TextButton(enabled = enabled && !loading, onClick = { if (!loading && enabled) ticket++ }) { Text(stringResource(R.string.company_index_refresh)) }

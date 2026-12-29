@@ -16,6 +16,8 @@ import com.openmausbot.companion.core.Reaction
 import com.openmausbot.companion.core.Room
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.chat
+import com.openmausbot.companion.core.allowsListPreview
+import com.openmausbot.companion.core.forTask
 import com.openmausbot.companion.core.TranscriptRow
 import com.openmausbot.companion.core.webhookContent
 
@@ -38,7 +40,11 @@ object ThreadResolution {
         when (destination) {
             is Destination.Chat -> when (val target = destination.target) {
                 is ChatTarget.Bot -> state.chat(target)
-                is ChatTarget.Room -> state.rooms.firstOrNull { it.id == target.roomId }?.let(Chat::RoomChat)
+                is ChatTarget.Room -> state.rooms.singleOrNull { it.id == target.roomId }?.let { room ->
+                    if (destination.pinRoomThread) {
+                        room.forTask(target.threadId)?.let(Chat::RoomChat)?.takeIf { it.allowsListPreview }
+                    } else Chat.RoomChat(room)
+                }
             }?.let(Result::Open) ?: unknown(state)
             is Destination.Thread -> resolve(state, destination.threadId)
         }
@@ -138,7 +144,7 @@ object SearchPolicy {
     }
 }
 
-enum class ChatActionId { PHOTOS, FILES, PDF, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
+enum class ChatActionId { PHOTOS, FILES, PDF, DICTATE, CONNECT_APPS, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
 
 data class ChatAction(
     val id: ChatActionId,
@@ -150,6 +156,19 @@ data class ChatAction(
 )
 
 object ChatActions {
+    fun homeTools(desktop: Boolean, canAttach: Boolean, canImport: Boolean, canDictate: Boolean): List<ChatAction> =
+        buildList {
+            if (desktop) {
+                add(ChatAction(ChatActionId.FILES, R.string.chat_choose_file, R.string.chat_add_a_document_from_files, enabled = canAttach))
+                add(ChatAction(ChatActionId.PHOTOS, R.string.chat_photo_library, R.string.chat_add_a_photo_to_this_message, enabled = canAttach))
+            } else {
+                add(ChatAction(ChatActionId.FILES, R.string.mobile_import_text, R.string.mobile_import_text_description, enabled = canImport))
+                add(ChatAction(ChatActionId.PDF, R.string.pdf_preview, R.string.pdf_description, enabled = canImport))
+            }
+            add(ChatAction(ChatActionId.DICTATE, R.string.ui_start_dictation, R.string.ui_voice, enabled = canDictate))
+            add(ChatAction(ChatActionId.CONNECT_APPS, R.string.ui_connected_apps, R.string.mobile_connect_title))
+        }
+
     fun sheet(
         chat: Chat,
         hasPendingApproval: Boolean,
@@ -160,7 +179,7 @@ object ChatActions {
     ): List<ChatAction> {
         val bot = (chat as? Chat.BotChat)?.bot
         val out = mutableListOf<ChatAction>()
-        out += ChatAction(
+        if (desktopControls) out += ChatAction(
             id = ChatActionId.PHOTOS,
             title = R.string.chat_photo_library,
             subtitle = R.string.chat_add_a_photo_to_this_message,
@@ -252,11 +271,12 @@ object RosterLayout {
     fun memberBots(state: CompanionState, room: Room): List<Bot> =
         room.memberIds.mapNotNull { state.bot(it) }
 
-    fun headerSubtitle(connectionName: String?, status: Session.Status, standalone: Boolean = false): String? {
+    fun headerSubtitle(connectionName: String?, status: Session.Status, standalone: Boolean = false,
+                       connected: String = "connected"): String? {
         if (standalone) return null
         val name = connectionName ?: NOT_PAIRED
         return when (status) {
-            Session.Status.Live -> "$name · connected"
+            Session.Status.Live -> "$name · $connected"
             Session.Status.Connecting -> "$name · connecting…"
             is Session.Status.Offline -> "$name · offline"
             Session.Status.Unauthorized -> "$name · unpaired"

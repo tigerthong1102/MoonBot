@@ -31,7 +31,13 @@ struct AccountTranscriptView: View {
                         NavigationLink {
                             AccountTranscriptView(connectionID: connectionID, revision: revision, thread: row.id)
                         } label: {
-                            Text(verbatim: row.title).lineLimit(3)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: row.title).lineLimit(2).foregroundStyle(Color.primary)
+                                if row.updated > 0 {
+                                    Text(Date(timeIntervalSince1970: Double(row.updated) / 1000), format: .dateTime.month().day().hour().minute())
+                                        .font(.caption).foregroundStyle(Color.primary.opacity(0.68))
+                                }
+                            }
                         }
                     }
                 } else if let lines = page.messages {
@@ -62,7 +68,7 @@ struct AccountTranscriptView: View {
                 }
             } else { ProgressView() }
         }
-        .navigationTitle("Chats")
+        .navigationTitle(Text("Web chats", tableName: "ThreadShortcuts"))
         .refreshable { refresh += 1 }
         .task(id: "\(active)-\(before ?? "")-\(refresh)") {
             page = nil

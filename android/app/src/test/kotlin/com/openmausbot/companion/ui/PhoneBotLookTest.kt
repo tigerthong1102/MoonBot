@@ -50,10 +50,15 @@ class PhoneBotLookTest {
             assertNull(PhoneBotLooks.read(context, target.copy(agent = "other")))
             assertFails { PhoneBotLooks.portrait(byteArrayOf(1, 2)) }
             PhoneBotLooks.save(context, target, "animal-dog".toByteArray()) { true }
+            val second = target.copy(agent = "other")
+            PhoneBotLooks.save(context, second, "animal-dog".toByteArray()) { true }
             assertEquals("animal-dog", PhoneBotLooks.read(context, target)?.mascot)
+            assertEquals("animal-dog", PhoneBotLooks.read(context, second.copy(epoch = 4))?.mascot)
             assertNull(PhoneBotLooks.read(context, target)?.image)
             PhoneBotLooks.save(context, target, null) { true }
             assertNull(PhoneBotLooks.read(context, target))
+            assertEquals("animal-dog", PhoneBotLooks.read(context, second)?.mascot)
+            PhoneBotLooks.save(context, second, null) { true }
             PhoneBotLooks.save(context, target, jpeg) { true }
         } finally {
             PhoneBotLooks.forget(context, account)

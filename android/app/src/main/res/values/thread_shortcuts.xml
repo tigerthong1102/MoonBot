@@ -8,4 +8,6 @@
     <string name="switch_empty">No threads yet</string>
     <string name="switch_no_match">No matches</string>
     <string name="switch_more">More threads</string>
+    <string name="switch_web_chats">Web chats</string>
+    <string name="home_recent_chats">Recent chats</string>
 </resources>

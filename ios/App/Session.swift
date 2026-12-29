@@ -72,6 +72,21 @@ final class Session: ObservableObject {
     }
 
     @Published private(set) var accountWorkspaceHistoryRevision = UUID()
+    private var rosterGeneration: (client: UUID, generation: Int)?
+
+    func verifyRosterGeneration(_ generation: Int?, scope: AccountWorkspaceScope) throws {
+        guard scope == accountWorkspaceScope else { throw CancellationError() }
+        let prior = rosterGeneration.flatMap { $0.client == clientRevision ? $0.generation : nil }
+        guard let generation else {
+            if prior != nil { throw CancellationError() }
+            return
+        }
+        guard generation >= (prior ?? 0) else { throw CancellationError() }
+        rosterGeneration = (clientRevision, generation)
+        if let prior, generation != prior {
+            accountWorkspaceHistoryRevision = UUID()
+        }
+    }
     var accountWorkspaceIdentity: AccountWorkspaceIdentity? {
         guard isMobileAccount, status != .unauthorized, status != .unpaired,
               let connection, let client, client.connection.id == connection.id else { return nil }
@@ -89,11 +104,15 @@ final class Session: ObservableObject {
 
     @Published private(set) var status: Status = .unpaired {
         didSet {
+            if status != .live { pairedRecipients.removeAll() }
             if status != oldValue { workspaceLiveRevision = UUID() }
             if status != .live && !workspaceAccessSuspended { workspaceAccessSuspended = true }
             cancelAccountOutageCheck()
             if status == .unauthorized {
-                if isMobileAccount, let connection { PhoneBotLooks.shared.forget(connection) }
+                if let connection {
+                    if isMobileAccount { PhoneBotLooks.shared.forget(connection) }
+                    LinkedAIComputer.unlink(connection, from: registry.connections)
+                }
                 notificationChat = nil
                 pendingNotification = nil
                 pendingSwitches.removeAll()
@@ -110,6 +129,7 @@ final class Session: ObservableObject {
     @Published private(set) var notificationAuthorization: UNAuthorizationStatus = .notDetermined
     @Published private(set) var notificationAuthorizationResolved = false
     @Published private(set) var steeringInstanceIds: Set<String> = []
+    @Published private(set) var pairedRecipients: [String: [String: String]] = [:]
     @Published private(set) var pairingInvite: PairingInvite?
     /// Pairing can be opened while another computer remains connected. The
     /// working session is only replaced after the new credential commits.
@@ -143,13 +163,35 @@ final class Session: ObservableObject {
         return RoutineRunScope(connectionID: connection.id, revision: clientRevision, stream: stream)
     }
     @Published private(set) var aiPermission: UUID?
+    private var sharingRevision = UUID()
     var allowsAI: Bool { aiPermission == clientRevision && client != nil }
 
     func allowAI(_ allowed: Bool, for revision: UUID) {
         guard revision == clientRevision else { return }
         guard client != nil, !allowed || status != .unauthorized else { return }
+        if !allowed { sharingRevision = UUID() }
         aiPermission = allowed ? revision : nil
         savedSharing?.setAllowed(allowed)
+    }
+
+    var liveChatRevision: UUID? { status == .live ? workspaceLiveRevision : nil }
+
+    func approveChatSend(for revision: UUID, liveRevision: UUID) -> Bool {
+        guard revision == clientRevision, liveRevision == liveChatRevision, !allowsAI else { return false }
+        allowAI(true, for: revision)
+        return allowsAI
+    }
+
+    private struct SharingRevokedBeforeDispatch: Error {}
+
+    private func chatAuthorization(for client: CompanionClient, approvedLiveRevision: UUID? = nil) -> @MainActor @Sendable () -> Bool {
+        let revision = clientRevision, permission = sharingRevision, generation = runtimeGeneration
+        return { [weak self] in
+            guard let self else { return false }
+            return self.allowsAI && self.sharingRevision == permission && self.clientRevision == revision
+                && (approvedLiveRevision == nil || approvedLiveRevision == self.liveChatRevision)
+                && self.isCurrent(client, generation: generation)
+        }
     }
 
     private var savedSharing: AccountSharingPreference? {
@@ -169,11 +211,14 @@ final class Session: ObservableObject {
             pairedReadStreamLive = false
             pageReviewRequests = .init()
             stopSteeringRead()
+            pairedRecipients.removeAll()
             if oldValue?.connection.id != client?.connection.id {
+                attachmentSendIDs = .init()
                 steeringInstanceIds = []
                 notificationChat = nil
             }
             mobileSendIDs = .init()
+            focusedMessageId = nil
             nativeReviewAttempts.removeAll()
             routineRunStreamEpoch = nil
             iconSync = AccountIconSync()
@@ -402,7 +447,10 @@ final class Session: ObservableObject {
         mobileSendIDs.needsModeConfirmation
     }
 
-    private var attachmentSendIDs: [AttachmentDraftKey: String] = [:]
+    @MainActor private final class MessageDispatch {
+        var started = false
+    }
+    private var attachmentSendIDs = PairedSendIDs<AttachmentDraftKey>()
     /// A saved connection exists, but its token could not be read yet. Keeps
     /// "the keychain is locked" from being mistaken for "not paired".
     private var restorePending = false
@@ -427,8 +475,12 @@ final class Session: ObservableObject {
 #if DEBUG && targetEnvironment(simulator)
     private var isFixture = false
 
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil, streamingSession: URLSession? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil, streamingSession: URLSession? = nil, fixtureComputers: [Connection] = []) {
         isFixture = true
+        if !fixtureComputers.isEmpty {
+            registry = CompanionConnectionRegistry(connections: fixtureComputers + [fixtureClient.connection],
+                                                   activeConnectionID: fixtureClient.connection.id)
+        }
         self.streamingSession = streamingSession
         token = fixtureToken
         client = fixtureClient
@@ -507,7 +559,7 @@ final class Session: ObservableObject {
             }
             connection = preview
 #if MOBILE_CHAT_FIXTURE
-            if standalone && arguments.contains("-deletion-preview") {
+            if standalone && (arguments.contains("-deletion-preview") || arguments.contains("-history-preview") || arguments.contains("-consent-preview")) {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [DeletionPreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "fixture", session: URLSession(configuration: config))
@@ -529,6 +581,10 @@ final class Session: ObservableObject {
                 connections = [preview]
             }
             var initialFleet = fleet
+            if standalone, arguments.contains("-deepseek-thread-preview"),
+               let index = initialFleet.bots.first?.tasks?.firstIndex(where: { $0.threadId == "preview-icloud" }) {
+                initialFleet.bots[0].tasks?[index].modelSelection = ModelSelection(instanceId: "startupbot-text", model: "deepseek/deepseek-chat")
+            }
             if arguments.contains("-quiet-home-preview"), previewResource == "ComputerPreview" {
                 initialFleet.groups = []
                 if arguments.contains("-empty-home-preview") {
@@ -565,6 +621,16 @@ final class Session: ObservableObject {
                 initialFleet.groups = []
             }
             state.hydrate(initialFleet)
+            if arguments.contains("-five-replies-preview"), previewResource == "ThreadPreview",
+               let index = state.bots.first?.tasks?.firstIndex(where: { $0.threadId == "preview-icloud" }) {
+                let messages = (0...5).map { i in
+                    ["id": "cloud-\(i)", "role": "bot", "kind": "text", "at": 1_789_088_500_000 + i * 60_000,
+                     "text": i == 5 ? "Your iCloud inbox is ready for review." : "Earlier reply \(i)"] as [String: Any]
+                }
+                state.bots[0].tasks?[index].lastReadMessageId = "cloud-0"
+                state.messages["preview-icloud"] = try? JSONDecoder().decode([Message].self, from: JSONSerialization.data(withJSONObject: messages))
+                state.hasMore["preview-icloud"] = false
+            }
 #if targetEnvironment(simulator)
             if !standalone, arguments.contains("-queue-preview"), let bot = initialFleet.bots.first {
                 steeringInstanceIds = [bot.modelSelection.instanceId]
@@ -618,6 +684,7 @@ final class Session: ObservableObject {
         }
         guard let stored else {
             ThreadShortcuts(saved).forget()
+            LinkedAIComputer.unlink(saved, from: registry.connections)
             PhoneBotLooks.shared.forget(saved)
             AccountSharingPreference.forget(saved.id)
             LocalChatDrafts.forget(saved.id)
@@ -640,6 +707,8 @@ final class Session: ObservableObject {
         deviceName: String,
         pairRequestId: String
     ) async throws {
+        let source = liveAIAccount
+        let revision = clientRevision
         var invited = connection
         // QR invites already carry this policy. Manual entry reaches the
         // session as a parsed Connection, so establish the same consent
@@ -665,7 +734,8 @@ final class Session: ObservableObject {
             if let existing = registry.matchingConnection(for: stored) {
                 stored.id = existing.id
             }
-            try commitPairing(stored, token: paired.token)
+            guard revision == clientRevision, !Task.isCancelled else { throw CancellationError() }
+            try commitPairing(stored, token: paired.token, owner: source == liveAIAccount ? source?.owner : nil)
             return
         }
         let outcome = try await CompanionClient.pairFirstReachable(
@@ -694,7 +764,8 @@ final class Session: ObservableObject {
         if let existing = registry.matchingConnection(for: stored) {
             stored.id = existing.id
         }
-        try commitPairing(stored, token: paired.token, winner: winner)
+        guard revision == clientRevision, !Task.isCancelled else { throw CancellationError() }
+        try commitPairing(stored, token: paired.token, winner: winner, owner: source == liveAIAccount ? source?.owner : nil)
     }
 
     func signInToMobile(_ connection: Connection, email: String, code: String, allowDrafts: Bool, aiSharing: Bool = false) async throws {
@@ -728,12 +799,14 @@ final class Session: ObservableObject {
     }
 
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
-    private func commitPairing(_ paired: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+    private func commitPairing(_ paired: Connection, token: String, winner: CompanionEndpoint? = nil, owner: PhoneTwinOwner? = nil) throws {
         let stored = paired.forNewPairing()
         try Keychain.save(token, for: stored.id)
         if let previous = registry.connections.first(where: { $0.id == stored.id }) {
             ThreadShortcuts(previous).forget()
+            LinkedAIComputer.forget(previous)
         }
+        if let owner { LinkedAIComputer.remember(stored, for: owner) }
         AccountSharingPreference.forget(stored.id)
         LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty
@@ -814,8 +887,15 @@ final class Session: ObservableObject {
         )
     }
 
-    func switchComputer(to id: String) {
+    func switchComputer(to id: String, verified: LinkedAIComputer? = nil) {
         guard let saved = registry.connection(id: id) else { return }
+        let verifiedRoutes: CandidateRotation?
+        if let verified {
+            guard isLinked(verified), let routes = verified.verifiedRotation(for: saved) else { return }
+            verifiedRoutes = routes
+        } else {
+            verifiedRoutes = nil
+        }
         if connection?.id == id {
             restartStream()
             connect()
@@ -840,7 +920,7 @@ final class Session: ObservableObject {
         registry.select(id: id)
         persistRegistry()
         connections = registry.connections
-        configureActiveConnection(saved, token: stored)
+        configureActiveConnection(saved, token: stored, verifiedRoutes: verifiedRoutes)
         connect()
     }
 
@@ -856,6 +936,7 @@ final class Session: ObservableObject {
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         ThreadShortcuts(forgotten).forget()
+        LinkedAIComputer.unlink(forgotten, from: registry.connections)
         ChiefAvatarPreferences.shared.forget(forgotten)
         PhoneBotLooks.shared.forget(forgotten)
         AccountSharingPreference.forget(id)
@@ -915,18 +996,19 @@ final class Session: ObservableObject {
         state = CompanionState()
         resetAvatarCache()
         resetAttachmentCache()
-        attachmentSendIDs.removeAll()
+        attachmentSendIDs = .init()
         NotificationCoordinator.shared.setBadge(0)
         status = .unpaired
     }
 
-    private func configureActiveConnection(_ saved: Connection, token stored: String) {
+    private func configureActiveConnection(_ saved: Connection, token stored: String,
+                                           verifiedRoutes: CandidateRotation? = nil) {
         connection = saved
         token = stored
         // New connections honor the desktop's transport policy. Automatic
         // walking is credential-safe: protected routes stay protected, while
         // a legacy/local route is only tried when it was the exact saved route.
-        rotation = CandidateRotation(endpoints: saved.orderedEndpoints)
+        rotation = verifiedRoutes ?? CandidateRotation(endpoints: saved.orderedEndpoints)
         let first = rotation.currentEndpoint.map(saved.dialing) ?? saved
         client = CompanionClient(connection: first, token: stored)
         restoreAccountSharing()
@@ -955,7 +1037,7 @@ final class Session: ObservableObject {
         state = CompanionState()
         resetAvatarCache()
         resetAttachmentCache()
-        attachmentSendIDs.removeAll()
+        attachmentSendIDs = .init()
         NotificationCoordinator.shared.setBadge(0)
     }
 
@@ -976,6 +1058,10 @@ final class Session: ObservableObject {
     }
 
     func connect() {
+#if DEBUG && MOBILE_CHAT_FIXTURE
+        if connection?.id == "preview-current", connection?.host == "mobile.example.invalid",
+           ProcessInfo.processInfo.arguments.contains("-store-preview") { return }
+#endif
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the
         // app is on screen, so the phone is in someone's hand and unlocked.
@@ -1330,6 +1416,8 @@ final class Session: ObservableObject {
                 let since = needsSnapshot ? nil : state.cursor
                 let feed = try client.events(since: since, screens: screenWatchers > 0, streamingSession: streamingSession)
                 recoverAccount(using: client, revision: revision)
+                var replies = LiveReplyNotices()
+                var lastSequence: Int?
                 for try await frame in feed {
                     guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                     if !isMobileAccount { reconnectDelay = 0 }
@@ -1346,6 +1434,10 @@ final class Session: ObservableObject {
                             try await hydrate(using: client)
                             guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
+                        }
+                        lastSequence = cursor.split(separator: ":").last.flatMap { Int($0) }
+                        if isMobileAccount, replies.refresh(state, now: Date.now.timeIntervalSince1970 * 1_000) {
+                            NotificationCoordinator.shared.playReplySound()
                         }
                         needsSnapshot = false
                         if liveSince == nil { liveSince = .now }
@@ -1387,9 +1479,12 @@ final class Session: ObservableObject {
                         }
                     }
                     if case let .notify(notification) = frame.frame {
-                        NotificationCoordinator.shared.deliver(notification, sequence: frame.seq, connectionID: client.connection.id, computerName: client.connection.name)
+                        NotificationCoordinator.shared.deliver(notification, sequence: frame.seq, connectionID: client.connection.id,
+                                                               computerName: client.connection.name,
+                                                               live: LiveReplyNotices.isLive(sequence: frame.seq, after: lastSequence))
                     }
-                    NotificationCoordinator.shared.setBadge(state.unreadCount)
+                    if let seq = frame.seq, let prior = lastSequence, seq > prior { lastSequence = seq }
+                    NotificationCoordinator.shared.setBadge(state.messageNotices().badgeCount(unreadConversations: state.unreadCount))
                     state.advance(to: frame.seq)
                 }
                 guard !Task.isCancelled, generation == streamGeneration, revision == clientRevision else { return }
@@ -1472,13 +1567,14 @@ final class Session: ObservableObject {
                 continue
             }
             if recovery && status == .live && state.streaming.isEmpty &&
-                state.bots == fleet.bots && state.rooms == fleet.groups && state.planOnly == fleet.planOnly { return }
+                state.bots == fleet.bots && state.rooms == fleet.groups && state.planOnly == fleet.planOnly &&
+                state.hasSameSectionOrder(as: fleet) { return }
             guard state.hydrate(fleet, waitingThreads: waiting,
                                 ifCursorMatches: expectedCursor, retainingAccountHistory: isMobileAccount,
                                 preservingLiveDraftEdits: live) else { continue }
             warmWorkspace(using: client, generation: generation)
             log.info("hydrated \(fleet.bots.count, privacy: .public) bots, \(fleet.groups.count, privacy: .public) rooms")
-            NotificationCoordinator.shared.setBadge(state.unreadCount)
+            NotificationCoordinator.shared.setBadge(state.messageNotices().badgeCount(unreadConversations: state.unreadCount))
             if recovery {
                 state.streaming.removeAll()
                 if status == .live { return }
@@ -1490,6 +1586,9 @@ final class Session: ObservableObject {
                 let engines = (try? await client.instances()) ?? []
                 guard let self, self.streamGeneration == generation,
                       self.isCurrent(client, generation: runtime) else { return }
+                self.pairedRecipients = Dictionary(grouping: engines, by: \.instanceId).compactMapValues {
+                    $0.count == 1 ? $0.first?.pairedModelRecipients : nil
+                }
                 self.steeringInstanceIds = Set(
                     engines.filter { $0.capabilities?.queueing == true }.map(\.instanceId)
                 )
@@ -1615,15 +1714,20 @@ final class Session: ObservableObject {
 
     func send(_ text: String, to chat: Chat) async {
         guard allowsAI else { return }
+        if isMobileAccount, case let .bot(bot) = chat, bot.chiefOfStaff == true, AccountAgentBatch.attempted(text) { return }
         let generation = runtimeGeneration
         await perform { client in
+            let authorized = self.chatAuthorization(for: client)
+            let beforeDispatch: @Sendable () async throws -> Void = {
+                guard await authorized() else { throw CancellationError() }
+            }
             let queueRevision = chat.isBot ? self.state.botQueueRevision : nil
             let receipt: SendReceipt
             switch chat {
             case let .bot(bot):
-                receipt = try await client.send(text: text, toBot: bot.id, threadId: bot.threadId)
+                receipt = try await client.send(text: text, toBot: bot.id, threadId: bot.threadId, beforeDispatch: beforeDispatch)
             case let .room(room):
-                receipt = try await client.send(text: text, toRoom: room.id, threadId: room.threadId)
+                receipt = try await client.send(text: text, toRoom: room.id, threadId: room.threadId, beforeDispatch: beforeDispatch)
             }
             try self.requireCurrent(client, generation: generation)
             self.record(receipt, text: text, fallbackThreadId: chat.threadId, botQueueRevision: queueRevision)
@@ -1645,6 +1749,7 @@ final class Session: ObservableObject {
         to chat: Chat,
         draftScope: CompanionClient.DraftScope? = nil,
         expectedRevision: UUID? = nil,
+        approvedLiveRevision: UUID? = nil,
         prepareScopedSend: (() -> Bool)? = nil,
         scopeRefused: (() -> Void)? = nil,
         scopeUnavailable: (() -> Void)? = nil,
@@ -1653,6 +1758,7 @@ final class Session: ObservableObject {
     ) async -> Bool {
         let revision = clientRevision
         guard allowsAI, !chat.shopReadOnly else { return false }
+        if isMobileAccount, case let .bot(bot) = chat, bot.chiefOfStaff == true, AccountAgentBatch.attempted(text) { return false }
         let hintRevision = questionConsent?.profile.revision
         let mobileSend = isMobileAccount || draftScope != nil
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
@@ -1662,7 +1768,22 @@ final class Session: ObservableObject {
         }
         let generation = runtimeGeneration
         let attempt = UUID()
+        let authorized = chatAuthorization(for: client, approvedLiveRevision: approvedLiveRevision)
+        guard authorized() else { return false }
+        let beforeDispatch: @Sendable () async throws -> Void = {
+            guard await authorized() else { throw SharingRevokedBeforeDispatch() }
+        }
         var pendingDraft: AttachmentDraftKey?
+        let dispatch = MessageDispatch()
+        defer {
+            if let pendingDraft, !dispatch.started {
+                if mobileSend {
+                    _ = mobileSendIDs.confirmUnadmitted(pendingDraft, scope: draftScope, revision: revision, attempt: attempt)
+                } else {
+                    attachmentSendIDs.confirmUnadmitted(pendingDraft, attempt: attempt)
+                }
+            }
+        }
         actionError = nil
         do {
             try AttachmentPolicy.validate(attachments)
@@ -1704,27 +1825,32 @@ final class Session: ObservableObject {
                 textBytes: Data(text.utf8),
                 attachmentIDs: attachments.map(\.id)
             )
+            let fullMessage = AppLanguage.message(LocalizedStringResource("New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges.", table: "StartupBotMobile"))
             var pairedID: String?
             if !mobileSend {
-                if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
-                    attachmentSendIDs.removeAll(keepingCapacity: true)
+                guard let reserved = attachmentSendIDs.reserve(draftKey, attempt: attempt) else {
+                    actionError = fullMessage
+                    return false
                 }
-                let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
-                attachmentSendIDs[draftKey] = sendID
-                pairedID = sendID
+                pendingDraft = draftKey
+                pairedID = reserved
+            } else if !mobileSendIDs.canReserve(draftKey, scope: draftScope, revision: revision) {
+                actionError = fullMessage
+                return false
             }
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
                 try Task.checkCancellation()
-                guard allowsAI, clientRevision == revision else { return false }
+                guard authorized() else { return false }
                 let mime = AttachmentPolicy.normalizedMIME(attachment.mime)
                 switch attachment.kind {
                 case .image:
                     let path = try await client.uploadImage(
                         data: attachment.data,
                         mime: mime,
-                        uploadId: attachment.id.uuidString
+                        uploadId: attachment.id.uuidString,
+                        beforeDispatch: beforeDispatch
                     )
                     try requireCurrent(client, generation: generation)
                     uploaded.append(SharedAttachmentReference(
@@ -1737,7 +1863,8 @@ final class Session: ObservableObject {
                         data: attachment.data,
                         name: attachment.name,
                         mime: mime,
-                        uploadId: attachment.id.uuidString
+                        uploadId: attachment.id.uuidString,
+                        beforeDispatch: beforeDispatch
                     )
                     try requireCurrent(client, generation: generation)
                     uploaded.append(SharedAttachmentReference(
@@ -1754,11 +1881,12 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
-            guard allowsAI, clientRevision == revision else { return false }
+            guard authorized() else { return false }
             if prepareScopedSend != nil {
                 guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
             }
             let sendID: String
+            var approvedModel: String?
             let reconcilePersonal = personalApproved && mobileSendIDs.isRetry(draftKey, scope: draftScope, revision: revision)
             if mobileSend {
                 guard revision == clientRevision else { return false }
@@ -1767,29 +1895,36 @@ final class Session: ObservableObject {
                     actionError = Self.oversizedMessage
                     return false
                 case .full:
-                    actionError = AppLanguage.message(LocalizedStringResource("New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges.", table: "StartupBotMobile"))
+                    actionError = fullMessage
                     return false
                 case .ready: break
                 }
+                if isMobileAccount, case let .bot(bot) = chat {
+                    approvedModel = bot.tasks?.first(where: { $0.threadId == bot.threadId })?.modelSelection?.approvedMobileModel
+                }
+                guard mobileSendIDs.permitsModel(approvedModel, message: draftKey, scope: draftScope, revision: revision) else {
+                    actionError = AppLanguage.message(LocalizedStringResource("The previous send is unconfirmed. Check chat history and select the original model to retry.", table: "AccountWorkspace"))
+                    return false
+                }
                 guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
-                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision, attempt: attempt) else { return false }
+                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision,
+                                                           attempt: attempt, approvedModel: approvedModel) else { return false }
                 pendingDraft = draftKey
-                sendID = reserved
+                sendID = reserved.id
+                approvedModel = reserved.approvedModel
             } else {
                 guard let pairedID else { return false }
                 sendID = pairedID
             }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
-            guard allowsAI, clientRevision == revision else { return false }
+            guard authorized() else { return false }
             if mobileSend { refreshBufferedAccount(using: client, revision: revision, delay: 1) }
             let receipt: SendReceipt
             if personalApproved {
                 guard isMobileAccount, case let .bot(bot) = chat, chat.personalOpenAI, attachments.isEmpty else { return false }
+                dispatch.started = true
                 receipt = try await client.sendPersonalText(message, bot: bot.id, thread: bot.threadId, id: sendID,
-                    scope: draftScope, retry: reconcilePersonal, authorize: { [weak self] in
-                        guard let self else { return false }
-                        return self.allowsAI && self.clientRevision == revision && self.isCurrent(client, generation: generation)
-                    })
+                    scope: draftScope, retry: reconcilePersonal, authorize: authorized)
             } else {
                 guard !chat.personalOpenAI else { return false }
                 if mobileSend, case let .bot(bot) = chat, let scope = phoneTwinScope, attachments.isEmpty,
@@ -1798,23 +1933,27 @@ final class Session: ObservableObject {
                     let references = await Task.detached {
                         (try? scope.owner.chatReferences(message, chief: chief)) ?? []
                     }.value
-                    guard phoneTwinScope == scope, allowsAI, clientRevision == revision else { return false }
-                    try requireCurrent(client, generation: generation)
+                    guard phoneTwinScope == scope, authorized() else { throw SharingRevokedBeforeDispatch() }
                     receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
-                        requireAcknowledgement: true, localMemory: references) { [weak self] in
+                        requireAcknowledgement: true, approvedModel: approvedModel, localMemory: references) { [weak self] in
                         if !references.isEmpty {
-                            guard (try? scope.owner.chatReferences(message, chief: chief)) == references else { throw CancellationError() }
+                            guard (try? scope.owner.chatReferences(message, chief: chief)) == references else { throw SharingRevokedBeforeDispatch() }
                         }
                         try Task.checkCancellation()
                         guard let self else { throw CancellationError() }
                         try await MainActor.run {
-                            guard self.phoneTwinScope == scope, self.allowsAI, self.clientRevision == revision,
-                                  self.isCurrent(client, generation: generation) else { throw CancellationError() }
+                            guard self.phoneTwinScope == scope, authorized() else { throw SharingRevokedBeforeDispatch() }
+                            dispatch.started = true
                         }
                     }
                 } else {
                     receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope,
-                                                    requireAcknowledgement: mobileSend)
+                                                    requireAcknowledgement: mobileSend, approvedModel: approvedModel) {
+                        try await MainActor.run {
+                            guard authorized() else { throw SharingRevokedBeforeDispatch() }
+                            dispatch.started = true
+                        }
+                    }
                 }
             }
             try requireCurrent(client, generation: generation)
@@ -1838,8 +1977,8 @@ final class Session: ObservableObject {
             if mobileSend {
                 mobileSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
                 refreshBufferedAccount(using: client, revision: revision, delay: 0)
-            } else if attachmentSendIDs[draftKey] == sendID {
-                attachmentSendIDs.removeValue(forKey: draftKey)
+            } else {
+                attachmentSendIDs.acknowledge(sendID, message: draftKey)
             }
             actionError = nil
             return true
@@ -1852,7 +1991,15 @@ final class Session: ObservableObject {
             return false
         } catch {
             guard isCurrent(client, generation: generation) else { return false }
-            let unadmitted = error is CompanionClient.ScopedSendRefusal
+            let personalFailure = error as? CompanionClient.PersonalSendNotDispatched
+            let notDispatched = error is SharingRevokedBeforeDispatch || personalFailure != nil
+            if !mobileSend, error is CompanionClient.PairedSendRefusal, let pendingDraft {
+                attachmentSendIDs.confirmUnadmitted(pendingDraft, attempt: attempt)
+            }
+            let unadmitted = !dispatch.started || notDispatched || error is CompanionClient.ScopedSendRefusal
+            if unadmitted, let pendingDraft, draftScope == nil || sendUnadmitted == nil {
+                _ = mobileSendIDs.confirmUnadmitted(pendingDraft, scope: draftScope, revision: revision, attempt: attempt)
+            }
             let needsScopeCheck: Bool
             if case APIError.status(let code, _) = error { needsScopeCheck = code == 404 || code == 409 }
             else { needsScopeCheck = unadmitted }
@@ -1862,7 +2009,7 @@ final class Session: ObservableObject {
                     guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
                     if current != draftScope {
                         scopeRefused?()
-                    } else if unadmitted, let pendingDraft,
+                    } else if unadmitted, let pendingDraft, sendUnadmitted != nil,
                               mobileSendIDs.confirmUnadmitted(pendingDraft, scope: draftScope, revision: revision, attempt: attempt) {
                         sendUnadmitted?()
                     }
@@ -1871,10 +2018,12 @@ final class Session: ObservableObject {
                     scopeUnavailable?()
                 }
             }
-            if isMobileAccount, case APIError.status(402, _) = error {
+            if notDispatched && personalFailure?.cause == nil { return false }
+            let failure: Error = personalFailure?.cause ?? error
+            if isMobileAccount, case APIError.status(402, _) = failure {
                 actionError = AppLanguage.message(LocalizedStringResource("Not enough StartupBot credit for this chat. Your personal API balance is separate.", table: "StartupBotMobile"))
             } else {
-                actionError = error.localizedDescription
+                actionError = failure.localizedDescription
             }
             return false
         }
@@ -2449,11 +2598,21 @@ final class Session: ObservableObject {
         }
     }
 
-    func markRead(_ chat: Chat) async {
+    func markRead(_ chat: Chat, throughId: String? = nil) async {
+        if case .room = chat, let throughId {
+            guard !isMobileAccount, state.unreadRoomTail(for: chat) == throughId else { return }
+        } else if let throughId {
+            guard isMobileAccount, case let .bot(bot) = chat,
+                  state.bot(bot.id)?.tasks?.contains(where: {
+                      $0.threadId == bot.threadId && $0.unreadThroughId == throughId && $0.unread == true
+                  }) == true,
+                  state.visibleTranscript(forThread: bot.threadId).contains(where: { $0.id == throughId && $0.role == .bot })
+            else { return }
+        } else if isMobileAccount { return }
         await perform(quietly: true) {
             switch chat {
-            case let .bot(bot): try await $0.markRead(botId: bot.id, threadId: bot.threadId)
-            case let .room(room): try await $0.markRead(roomId: room.id, threadId: room.threadId)
+            case let .bot(bot): try await $0.markRead(botId: bot.id, threadId: bot.threadId, throughId: throughId)
+            case let .room(room): try await $0.markRead(roomId: room.id, threadId: room.threadId, throughId: throughId)
             }
         }
     }
@@ -2499,32 +2658,46 @@ final class Session: ObservableObject {
         }
     }
 
-    func open(_ hit: SearchHit) async -> Chat? {
+    func open(_ hit: SearchHit, stillVisible: @MainActor () -> Bool = { true }) async -> Chat? {
         let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
+        guard let client, stillVisible(), !Task.isCancelled else { return nil }
         do {
             if let botId = hit.botId, var bot = state.bot(botId) {
                 if bot.threadId != hit.threadId {
                     bot = try currentResult(try await switchBotTask(using: client, botId: bot.id, threadId: hit.threadId), using: client, generation: requestGeneration)
+                    guard stillVisible() else { return nil }
                 }
                 if !hit.onActivePath {
                     let leaf = try currentResult(try await client.setActiveBranch(botId: bot.id, messageId: hit.messageId, threadId: hit.threadId), using: client, generation: requestGeneration)
+                    guard stillVisible() else { return nil }
                     state.apply(.thread(threadId: hit.threadId, activeLeafId: leaf))
                 }
                 try await connectSearchHistory(hit, using: client, generation: requestGeneration)
+                guard stillVisible(), isCurrent(client, generation: requestGeneration), state.allowsSearchTarget(hit),
+                      let target = state.bot(forThread: hit.threadId), target.id == botId else { return nil }
                 focusedMessageId = hit.messageId
-                return state.bot(forThread: hit.threadId).map(Chat.bot)
+                return .bot(target)
             }
-            if let groupId = hit.groupId,
-               var room = state.rooms.first(where: { $0.id == groupId }) {
-                if room.threadId != hit.threadId {
-                    room = try await switchRoomTask(using: client, room: room, threadId: hit.threadId)
+            if let groupId = hit.groupId {
+                let revision = state.clearRevisions[hit.threadId]
+                let epoch = clientRevision
+                func targetRoom() -> Room? {
+                    guard stillVisible(), clientRevision == epoch, isCurrent(client, generation: requestGeneration),
+                          state.clearRevisions[hit.threadId] == revision else { return nil }
+                    return state.rooms.first { $0.id == groupId }?.projected(forThread: hit.threadId)
                 }
+                guard targetRoom() != nil else { return nil }
+                let leaf = state.activeLeafIds[hit.threadId]
+                let latest = try await client.messages(threadId: hit.threadId)
+                guard targetRoom() != nil, !latest.messages.isEmpty else { return nil }
+                let landing = SearchLanding(threadID: hit.threadId, messageID: hit.messageId)
+                state = landing.mergeSnapshot(latest, into: state, leafAtRequest: leaf)
                 try await connectSearchHistory(hit, using: client, generation: requestGeneration)
+                guard let room = targetRoom(), state.allowsSearchTarget(hit) else { return nil }
                 focusedMessageId = hit.messageId
-                return state.rooms.first(where: { $0.id == groupId }).map(Chat.room)
+                return .room(room)
             }
-        } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription } }
+        } catch { if stillVisible(), isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription } }
         return nil
     }
 
@@ -3549,7 +3722,7 @@ final class Session: ObservableObject {
         }
         _ = await NotificationCoordinator.shared.requestAuthorization()
         await refreshNotificationAuthorization()
-        NotificationCoordinator.shared.setBadge(state.unreadCount)
+        NotificationCoordinator.shared.setBadge(state.messageNotices().badgeCount(unreadConversations: state.unreadCount))
     }
 
     var notificationStatusText: String {
@@ -3712,32 +3885,42 @@ enum Chat: Identifiable, Hashable {
 
 struct ChatSummary: Identifiable, Hashable {
     let chat: Chat
-    let preview: String
-    let lastActivity: Double
+    let line: MessageLine
+    let notice: MessageNotice
     let pinned: Bool
+
+    var preview: String { line.text }
+    var lastActivity: Double { line.at }
 
     var id: String { chat.id }
 }
 
 extension CompanionState {
-    func chatSummaries(activity: ActivityDetail = .full) -> [ChatSummary] {
-        let bots = self.bots.filter { $0.hidden != true }.map(Chat.bot)
-        let rooms = self.rooms.map(Chat.room)
-        return (bots + rooms)
-            .map { chat in
-                let messages = visibleTranscript(forThread: chat.threadId)
-                return ChatSummary(
-                    chat: chat,
-                    preview: rosterPreview(messages, detail: activity),
-                    lastActivity: messages.last?.at ?? 0,
-                    pinned: Self.pinned(chat)
-                )
+    func chatSummaries(for selected: [Bot]? = nil) -> [ChatSummary] {
+        let chats = (selected ?? bots).filter { $0.hidden != true }.map(Chat.bot)
+            + (selected == nil ? rooms.map(Chat.room) : [])
+        return chats.map { chat in
+            var target = chat
+            var line = messageLine(for: chat)
+            var notice = line.notice
+            if case let .bot(bot) = chat {
+                notice = notices(tasks: bot.tasks, threadID: bot.threadId, unread: bot.unread)
+                for task in bot.visibleTasks where task.threadId != bot.threadId && task.archivedAt == nil &&
+                    task.closedAt == nil && task.closedBy == nil && task.snoozedUntil == nil && messages[task.threadId] != nil {
+                    let candidate = messageLine(threadID: task.threadId, task: task, unread: false)
+                    if candidate.at > line.at, let selected = bot.projected(forThread: task.threadId) {
+                        target = .bot(selected)
+                        line = candidate
+                    }
+                }
             }
-            .sorted { left, right in
-                if left.pinned != right.pinned { return left.pinned }
-                if left.chat.unread != right.chat.unread { return left.chat.unread }
-                return left.lastActivity > right.lastActivity
-            }
+            return ChatSummary(chat: target, line: line, notice: notice, pinned: Self.pinned(chat))
+        }
+        .sorted { left, right in
+            if left.pinned != right.pinned { return left.pinned }
+            if left.notice.isUnread != right.notice.isUnread { return left.notice.isUnread }
+            return left.lastActivity > right.lastActivity
+        }
     }
 
     private static func pinned(_ chat: Chat) -> Bool {

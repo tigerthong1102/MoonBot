@@ -1264,7 +1264,7 @@ export class Store {
         const createdAt = Date.now();
         const modelSelection = this.newBotSelection(operation.fields.modelSelection);
         next = { id: operation.botId, threadId: operation.threadId, name: operation.fields.name,
-          title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), mascotBody: personalLook(nextBots, botOwner(chief)).mascotBody, unread: false,
+          title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), mascotBody: operation.fields.mascotBody ?? personalLook(nextBots, botOwner(chief)).mascotBody, unread: false,
           resumeCursors: {}, createdAt, ...operation.fields, ...avatar, modelSelection,
           ...workBotPermissions.bot,
           ...(!request.workBotOffer && newBotApproval ? { approvalMode: newBotApproval, autoApprove: newBotApproval === "auto" } : {}),

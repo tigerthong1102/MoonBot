@@ -8,4 +8,6 @@
     <string name="switch_empty">Aún no hay conversaciones</string>
     <string name="switch_no_match">Sin resultados</string>
     <string name="switch_more">Más conversaciones</string>
+    <string name="switch_web_chats">Chats en la web</string>
+    <string name="home_recent_chats">Chats recientes</string>
 </resources>

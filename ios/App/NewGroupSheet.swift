@@ -13,6 +13,7 @@ struct NewGroupSheet: View {
     private var bots: [Bot] { session.state.bots.filter { $0.hidden != true } }
 
     var body: some View {
+        let labels = AgentDirectory.qualifiers(bots: bots)
         NavigationStack {
             List {
                 Section {
@@ -25,7 +26,7 @@ struct NewGroupSheet: View {
                         .textCase(nil)
                         .accessibilityAddTraits(.isHeader)
                 }
-                Section("Bots") {
+                Section {
                     ForEach(bots) { bot in
                         Button {
                             if members.contains(bot.id) { members.remove(bot.id) } else { members.insert(bot.id) }
@@ -35,8 +36,9 @@ struct NewGroupSheet: View {
                                 BotAvatarView(bot: bot, size: 36, state: .idle, animated: false)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(bot.name).font(CompanionType.content.weight(.semibold)).foregroundStyle(Color.primary)
-                                    if !bot.title.isEmpty {
-                                        Text(bot.title).font(CompanionType.detail).foregroundStyle(Color.secondary)
+                                    let detail = [labels[bot.id], bot.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                                    if !detail.isEmpty {
+                                        Text(verbatim: detail).font(CompanionType.detail).foregroundStyle(Color.secondary)
                                     }
                                 }
                                 Spacer()
@@ -46,31 +48,39 @@ struct NewGroupSheet: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(members.contains(bot.id) ? .isSelected : [])
                     }
                 }
+                header: { Text(verbatim: AgentDirectory.title).textCase(nil) }
             }
+            .disabled(creating)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(creating)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
+                        let ordered = bots.map(\.id).filter(members.contains)
+                        guard !creating, !ordered.isEmpty, ordered.count == members.count else { return }
+                        let revision = session.clientRevision
                         creating = true
                         Task {
-                            let ordered = bots.map(\.id).filter(members.contains)
-                            if let room = await session.createRoom(name: name, memberIds: ordered) {
+                            if let room = await session.createRoom(name: name, memberIds: ordered),
+                               revision == session.clientRevision {
                                 Haptics.success()
                                 created(room)
                             }
                             creating = false
                         }
                     }
-                    .disabled(members.isEmpty || creating)
+                    .disabled(members.isEmpty || creating || !members.isSubset(of: bots.map(\.id)))
                 }
             }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(creating)
         .presentationDragIndicator(.visible)
     }
 }

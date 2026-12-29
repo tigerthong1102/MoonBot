@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Цієї моделі більше немає в списку. Виберіть іншу модель.</string>
     <string name="ui_discard_changes">Скасувати незбережені зміни?</string>
     <string name="ui_discard_edits">Скасувати зміни</string>
+    <string name="phone_connect_ai">Підключити ШІ</string>
+    <string name="phone_subscriptions">Підписки</string>
+    <string name="phone_home_hint">Підключіть ШІ, щоб почати</string>
+    <string name="provider_subscription_hint">Маєте підписку? Підключіть її на комп’ютері, а потім прив’яжіть телефон.</string>
+    <string name="updates_empty_title">Ваші дії не потрібні</string>
+    <string name="updates_empty_description">Тут видно, коли бот чекає на відповідь, виконує завдання чи завершує роботу.</string>
 </resources>

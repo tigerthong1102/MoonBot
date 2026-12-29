@@ -49,6 +49,7 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var lastCreated by remember { mutableStateOf<String?>(null) }
     val bots = remember(state) { SectionRules.selectable(state) }
+    val labels = remember(bots) { NewGroupRules.agentLabels(bots) }
 
     val trimmed = name.trim()
     val joinsExisting = remember(state, trimmed) { SectionRules.joinsExistingSection(state, trimmed) }
@@ -146,7 +147,7 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
                         }
 
                         Text(
-                            text = stringResource(R.string.ui_bots),
+                            text = AI_AGENTS_TITLE,
                             fontSize = CompanionType.detail,
                             fontWeight = FontWeight.SemiBold,
                             color = secondaryTint,
@@ -169,6 +170,7 @@ internal fun NewSectionSheet(onDismiss: () -> Unit) {
                 items(bots, key = { it.id }) { bot ->
                     BotPickRow(
                         bot = bot,
+                        label = labels.getValue(bot.id),
                         selected = bot.id in selected,
                         onToggle = {
                             val next = SectionRules.toggle(selected, bot.id)

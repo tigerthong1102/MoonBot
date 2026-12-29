@@ -8,4 +8,6 @@
     <string name="switch_empty">Chưa có cuộc trò chuyện nào</string>
     <string name="switch_no_match">Không có kết quả</string>
     <string name="switch_more">Cuộc trò chuyện khác</string>
+    <string name="switch_web_chats">Trò chuyện trên web</string>
+    <string name="home_recent_chats">Trò chuyện gần đây</string>
 </resources>

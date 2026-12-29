@@ -83,7 +83,7 @@ export function isVideoAttachment(path: string): boolean {
 }
 
 export function isAudioAttachment(path: string): boolean {
-  return /\.(?:mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(fileIdentity(path));
+  return /\.(?:mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i.test(fileIdentity(path));
 }
 
 type MessageAttachmentEntry = { path: string; kind?: string; name?: string; source?: string };
@@ -442,7 +442,7 @@ export function VideoAttachment({ file, message, firstFrame, bare = false }: { f
   );
 }
 
-const AUDIO_MIMES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/opus", "audio/flac", "audio/x-flac"];
+const AUDIO_MIMES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/wave", "audio/ogg", "audio/opus", "audio/flac", "audio/x-flac", "audio/webm"];
 
 export function loadMessageAudio(
   file: GalleryFile,

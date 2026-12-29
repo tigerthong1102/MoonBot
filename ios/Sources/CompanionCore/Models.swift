@@ -380,6 +380,21 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var from: Sender?
     public var reactions: [Reaction]?
     public var comm: CommChip?
+    struct SourceMarker: Codable, Hashable, Sendable {
+        init(from _: Decoder) {}
+    }
+    var inbox: SourceMarker?
+    var relay: SourceMarker?
+    var peerAsk: SourceMarker?
+    var peerPost: SourceMarker?
+    var reaction: SourceMarker?
+    var webhookContent: SourceMarker?
+    var automated: Bool?
+    var relayed: Bool?
+    var aside: Bool?
+    var webhookPost: Bool?
+    var turnId: String?
+    var turnTerminal: Bool?
     /// Screen messages in the paged shape: the pixels live behind
     /// `/api/threads/:threadId/messages/:id/image` rather than inline.
     public var hasImage: Bool?
@@ -411,6 +426,36 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
 
 
 public struct ModelSelection: Codable, Hashable, Sendable {
+    public var approvedMobileModel: String? {
+        instanceId == "startupbot-text" && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? model : nil
+    }
+
+    public var accountRecipient: String? {
+        switch instanceId {
+        case "openai-direct", "openai-personal": return "OpenAI"
+        case "startupbot-text":
+            let parts = model.lowercased().split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count == 2, !parts[1].isEmpty else { return "OpenRouter" }
+            let family: String
+            switch parts[0] {
+            case "deepseek": family = "DeepSeek"
+            case "openai": family = "OpenAI"
+            case "anthropic": family = "Claude"
+            case "google": family = parts[1].hasPrefix("gemini") ? "Gemini" : "Google"
+            case "x-ai": family = "Grok"
+            case "mistralai": family = "Mistral AI"
+            case "qwen": family = "Qwen"
+            case "meta-llama": family = "Llama"
+            case "moonshotai": family = parts[1].hasPrefix("kimi") ? "Kimi" : "Moonshot AI"
+            case "minimax": family = "MiniMax"
+            case "z-ai": family = "Z.ai"
+            default: return "OpenRouter"
+            }
+            return family + " (OpenRouter)"
+        default: return nil
+        }
+    }
+
     public var instanceId: String
     public var model: String
     /// Optional reasoning effort passed through to engines that support it.
@@ -458,6 +503,7 @@ public struct KenBrief: Codable, Hashable, Sendable {
 
 public struct BotTask: Codable, Hashable, Sendable {
     public var shopReadOnly: Bool?
+    public var `private`: Bool?
     public var kenBrief: KenBrief?
     public var kenPulse: String?
     public var working: Bool?
@@ -474,6 +520,11 @@ public struct BotTask: Codable, Hashable, Sendable {
     /// Optional runtime state for tasks on computers that report background approvals.
     public var activity: String?
     public var unread: Bool?
+    public var lastReadMessageId: String?
+    public var heldUnread: String?
+    public var unreadCount: Int?
+    public var unreadThroughId: String?
+    public var unreadThroughAt: Double?
     public var approvalMode: String?
     public var autoApprove: Bool?
     public var alwaysAllow: [String]?
@@ -652,6 +703,7 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
     public var defaultResponder: GroupResponder
     public var bulletin: String
     public var unread: Bool
+    public var lastReadMessageId: String?
     public var createdAt: Double
     public var dm: Bool?
     public var councilAvailable: Bool?
@@ -672,6 +724,7 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
         let task = tasks?.first(where: { $0.threadId == selectedThreadId })
         guard task != nil || threadId == selectedThreadId else { return nil }
         var view = self
+        view.lastReadMessageId = threadId == selectedThreadId ? lastReadMessageId ?? task?.lastReadMessageId : task?.lastReadMessageId
         view.unread = task?.unread ?? (tasks == nil && threadId == selectedThreadId ? unread : false)
         if threadId != selectedThreadId {
             view.threadId = selectedThreadId
@@ -695,15 +748,17 @@ private struct Lossy<Element: Decodable>: Decodable {
 public struct Fleet: Decodable, Sendable {
     public var bots: [Bot]
     public var groups: [Room]
+    public var sections: [String]
     public var botQueuedMessages: [String: [QueuedSend]]?
 
     public private(set) var planOnly = false
 
-    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages, planOnly }
+    private enum CodingKeys: String, CodingKey { case bots, groups, sections, botQueuedMessages, planOnly }
 
-    public init(bots: [Bot], groups: [Room], botQueuedMessages: [String: [QueuedSend]]? = nil) {
+    public init(bots: [Bot], groups: [Room], botQueuedMessages: [String: [QueuedSend]]? = nil, sections: [String] = []) {
         self.bots = bots
         self.groups = groups
+        self.sections = sections
         self.botQueuedMessages = botQueuedMessages
     }
 
@@ -712,6 +767,7 @@ public struct Fleet: Decodable, Sendable {
         bots = try container.decodeIfPresent([Lossy<Bot>].self, forKey: .bots)?.compactMap(\.value) ?? []
         groups = try container.decodeIfPresent([Lossy<Room>].self, forKey: .groups)?.compactMap(\.value) ?? []
         planOnly = (try? container.decode(Bool.self, forKey: .planOnly)) == true
+        sections = (try? container.decode([String].self, forKey: .sections)) ?? []
         botQueuedMessages = try? container.decodeIfPresent([String: [QueuedSend]].self, forKey: .botQueuedMessages)
     }
 }
@@ -736,6 +792,7 @@ public struct SearchHit: Codable, Hashable, Identifiable, Sendable {
     public var name: String
     public var task: String?
     public var onActivePath: Bool
+    public var previewSafe: Bool?
 
     public var id: String { "\(threadId):\(messageId)" }
 }
@@ -872,6 +929,8 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var authenticated: Bool?
     public var version: String?
     public var billing: String? = nil
+    public var chatgptPlan: Bool? = nil
+    public var freeFallback: Bool? = nil
     public var unverified: Bool? = nil
 
     public var isAvailable: Bool { state == "available" }
@@ -910,6 +969,7 @@ public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var label: String
     public var tokenRates: ModelTokenRates? = nil
     public var priceApplicable: Bool? = nil
+    public var custom: Bool? = nil
     public var orgBlocked: Bool? = nil
     public var needsCliUpdate: String? = nil
     public var unavailableInChat: Bool? = nil
@@ -918,7 +978,7 @@ public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
         orgBlocked == true || needsCliUpdate != nil || unavailableInChat == true
     }
 
-    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, orgBlocked, needsCliUpdate, unavailableInChat, effortLevels }
+    private enum CodingKeys: String, CodingKey { case id, label, tokenRates, priceApplicable, custom, orgBlocked, needsCliUpdate, unavailableInChat, effortLevels }
 
     public init(id: String, label: String, tokenRates: ModelTokenRates? = nil) {
         self.id = id
@@ -932,6 +992,8 @@ public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
         label = try values.decode(String.self, forKey: .label)
         tokenRates = try? values.decodeIfPresent(ModelTokenRates.self, forKey: .tokenRates)
         priceApplicable = try? values.decodeIfPresent(Bool.self, forKey: .priceApplicable)
+        do { custom = try values.decodeIfPresent(Bool.self, forKey: .custom) }
+        catch { custom = true }
         do { orgBlocked = try values.decodeIfPresent(Bool.self, forKey: .orgBlocked) }
         catch { orgBlocked = true }
         do { needsCliUpdate = try values.decodeIfPresent(String.self, forKey: .needsCliUpdate) }
@@ -974,6 +1036,68 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var capabilities: InstanceCapabilities? = nil
     public var access: String? = nil
     public var modelsUnconfirmed: Bool? = nil
+    public var readOnly: Bool? = nil
+
+    private struct Override: Codable, Hashable, Sendable {
+        init(from decoder: Decoder) throws {}
+    }
+    private var url: String? = nil
+    private var customHeaders: Override? = nil
+    private var managed: Override? = nil
+    private var managedModels: Override? = nil
+    private var policy: Override? = nil
+    private var claudeBedrock: Override? = nil
+    private var claudeEndpoint: Override? = nil
+    private var codexEndpoint: Override? = nil
+    private var placeholderKey: Bool? = nil
+
+    public var pairedModelRecipients: [String: String] {
+        guard let name = pairedRecipient else { return [:] }
+        let options = models.options + (models.otherModels ?? [])
+        let localPrefixes = ["omlx-", "ollama-", "local_ollama-", "local-ollama-", "exo-", "lmstudio-", "unsloth-", "rapid_mlx-"]
+        return Dictionary(grouping: options, by: \.id).compactMapValues { matches in
+            guard matches.count == 1, let option = matches.first, !option.isBlockedForChat,
+                  option.custom != true, !option.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !option.id.contains("::"), !localPrefixes.contains(where: option.id.lowercased().hasPrefix) else { return nil }
+            return name
+        }
+    }
+
+    public var pairedRecipient: String? {
+        guard readOnly != true, policy == nil, !instanceId.isEmpty, hasConfirmedModelCatalog, snapshot.authenticated != false,
+              snapshot.freeFallback != true, placeholderKey != true, access != "custom",
+              managed == nil, managedModels == nil, customHeaders == nil,
+              claudeBedrock == nil, claudeEndpoint == nil, codexEndpoint == nil else { return nil }
+        if let url {
+            switch url.hasSuffix("/") ? String(url.dropLast()) : url {
+            case "https://openrouter.ai/api/v1": return "OpenRouter"
+            case "https://api.openai.com/v1": return "OpenAI"
+            case "https://api.anthropic.com/v1": return "Claude"
+            case "https://api.deepseek.com", "https://api.deepseek.com/v1": return "DeepSeek"
+            case "https://generativelanguage.googleapis.com/v1beta/openai": return "Gemini"
+            case "https://api.x.ai/v1": return "Grok"
+            default: return nil
+            }
+        }
+        switch driverKind {
+        case "codex":
+            return snapshot.chatgptPlan == true && snapshot.authenticated == true ? "ChatGPT" : "OpenAI"
+        case "openai": return "OpenAI"
+        case "claude", "anthropic", "claudeAgent": return "Claude"
+        case "deepseek", "deepseekAgent": return "DeepSeek"
+        case "openrouter": return "OpenRouter"
+        case "gemini", "geminiAgent", "antigravityAgent": return "Gemini"
+        case "xai", "grok", "grokAgent", "grokBuild": return "Grok"
+        case "kimiAgent": return "Kimi"
+        case "qwenAgent": return "Qwen"
+        case "mistral", "mistralVibeAgent": return "Mistral AI"
+        case "minimax", "minimaxCodeAgent": return "MiniMax"
+        case "groq": return "Groq"
+        case "cerebras": return "Cerebras"
+        case "copilotAgent": return "GitHub Copilot"
+        default: return nil
+        }
+    }
 
     /// Retain a saved model identity, but never offer a stale/unverified account catalog as a new choice.
     public var hasConfirmedModelCatalog: Bool {

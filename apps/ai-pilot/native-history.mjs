@@ -15,7 +15,10 @@ export function nativeHistory(db,look = () => ({color:"cyan"})) {
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
   const groupTurns = db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('mobile_account_group_turns','mobile_account_group_threads')").get()?.n===2;
   const groupTurnStates = new Set(["running","stopping","complete","limited","stopped","interrupted"]);
-  const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,t.state AS turn_state,u.model,
+  const hasReplyTimes = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_reply_times'").get();
+  const replyTime = hasReplyTimes
+    ? "coalesce((SELECT replied_at FROM mobile_reply_times rt WHERE rt.owner=t.owner AND rt.turn=t.id),t.created)" : "t.created";
+  const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,${replyTime} AS replied_at,t.state AS turn_state,u.model,
     ${groupTurns ? "gt.group_id,gt.responder_id,gt.responder_name," : "NULL AS group_id,NULL AS responder_id,NULL AS responder_name,"}
     t.state='computer_needed' AND NOT EXISTS (
       SELECT 1 FROM mobile_handoff_attempts a WHERE a.owner=t.owner AND a.source=t.id AND a.received=1
@@ -61,7 +64,7 @@ export function nativeHistory(db,look = () => ({color:"cyan"})) {
       if (turn.answer) {
         parentId = turn.id + "-answer";
         const speaker=turn.responder_id?{from:{botId:turn.responder_id,name:turn.responder_name,...look(owner,turn.responder_id)}}:from;
-        messages.push({ ...source,...speaker,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created, computerNeeded:Boolean(turn.computerNeeded) });
+        messages.push({ ...source,...speaker,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.replied_at, computerNeeded:Boolean(turn.computerNeeded) });
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,
@@ -73,8 +76,18 @@ export function nativeHistory(db,look = () => ({color:"cyan"})) {
     return { messages:messages.slice(start,end), activeLeafId, hasMore:start > 0 };
   }
   db.exec("CREATE INDEX IF NOT EXISTS mobile_native_search_order ON mobile_turns(owner,created,id)");
-  const searchRows = db.prepare(`SELECT id,thread,prompt,answer,created FROM mobile_turns
-    WHERE owner=? AND state<>'zalo_shop' AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 16`);
+  if (hasReplyTimes) db.exec("CREATE INDEX IF NOT EXISTS mobile_reply_search_order ON mobile_reply_times(owner,replied_at,turn)");
+  const searchTurns = `SELECT t.id,t.thread,t.prompt,${hasReplyTimes ? "CASE WHEN rt.turn IS NULL THEN t.answer END" : "t.answer"} AS answer,
+    t.created AS at,0 AS reply FROM mobile_turns t
+    ${hasReplyTimes ? "LEFT JOIN mobile_reply_times rt ON rt.owner=t.owner AND rt.turn=t.id" : ""}
+    WHERE t.owner=:owner AND t.state<>'zalo_shop' AND (t.created,t.id,0)<(:at,:id,:reply)
+    ORDER BY t.created DESC,t.id DESC LIMIT 16`;
+  const searchRows = db.prepare(!hasReplyTimes ? searchTurns : `WITH turns AS (${searchTurns}), replies AS (
+    SELECT t.id,t.thread,NULL AS prompt,t.answer,rt.replied_at AS at,1 AS reply
+    FROM mobile_reply_times rt JOIN mobile_turns t ON t.owner=rt.owner AND t.id=rt.turn
+    WHERE rt.owner=:owner AND t.state<>'zalo_shop' AND (rt.replied_at,rt.turn,1)<(:at,:id,:reply)
+    ORDER BY rt.replied_at DESC,rt.turn DESC LIMIT 16
+  ) SELECT * FROM turns UNION ALL SELECT * FROM replies ORDER BY at DESC,id DESC,reply DESC LIMIT 16`);
   function search(owner, query, limit, groups) {
     const term = query?.trim() ?? "";
     if (term.length < 2) return [];
@@ -83,27 +96,33 @@ export function nativeHistory(db,look = () => ({color:"cyan"})) {
     const threads = new Map();
     for (const [botId,tasks] of groups) {
       const name = profileSender?.get(owner,tasks[0].id)?.name ?? mobileBotName((tasks.find(t => t.id === botId) ?? tasks[0]).title);
-      for (const task of tasks) threads.set(task.id,{botId,name,task:task.title});
+      for (const task of tasks) threads.set(task.id,{botId,name,task:task.title,
+        previewSafe:!task.shopReadOnly && !task.preferences?.private && task.preferences?.routineRunId == null});
     }
     const hits = [];
-    let created = Number.MAX_SAFE_INTEGER, id = "";
+    let at = Number.MAX_SAFE_INTEGER, id = "", reply = 1;
     while (hits.length < limit) {
-      const rows = searchRows.all(owner,created,id);
+      const rows = searchRows.all({owner,at,id,reply});
       if (!rows.length) break;
       for (const row of rows) {
         // Group threads cannot serve as bot navigation targets for legacy clients.
         if (groupTurns && db.prepare("SELECT 1 FROM mobile_account_group_threads WHERE owner=? AND thread=?").get(owner,row.thread)) continue;
         for (const [role,text,messageId] of [["bot",row.answer,row.id+"-answer"],["user",row.prompt,row.id]]) {
+          if (!text) continue;
           const match = pattern.exec(text);
           if (!match) continue;
+          const target = threads.get(row.thread);
+          const previewSafe = target?.previewSafe === true &&
+            !/<(?:attached-|file-ref)|\/api\/(?:published-pages|owner-page-files)\/|omb_page_code=/iu.test(text);
           const start = Math.max(0,match.index-60);
           const end = Math.min(text.length,match.index+match[0].length+90);
-          hits.push({...threads.get(row.thread),threadId:row.thread,messageId,at:row.created,role,kind:"text",
-            snippet:text.slice(start,end),matchStart:match.index-start,matchLength:match[0].length,onActivePath:true});
+          hits.push({...target,threadId:row.thread,messageId,at:row.at,role,kind:"text",previewSafe,
+            snippet:previewSafe ? text.slice(start,end) : "",matchStart:previewSafe ? match.index-start : 0,
+            matchLength:previewSafe ? match[0].length : 0,onActivePath:true});
           if (hits.length === limit) return hits;
         }
       }
-      ({created,id} = rows.at(-1));
+      ({at,id,reply} = rows.at(-1));
     }
     return hits;
   }

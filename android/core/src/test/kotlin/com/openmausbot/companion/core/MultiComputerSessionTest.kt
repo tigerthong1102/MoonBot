@@ -14,6 +14,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -36,6 +41,148 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MultiComputerSessionTest {
+    private fun signedInDesktopFixture() = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+        id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+    )
+
+    @Test
+    fun accountDesktopRejectsMissingOwnerUnknownPairingAlternateRouteAndAmbiguity() {
+        val mobile = signedInDesktopFixture()
+        val owner = requireNotNull(PhoneTwinOwner.from(mobile))
+        val computer = requireNotNull(Connection.parse("https://desk.example.invalid"))
+            .establishingRoutePolicyFromInvite().forNewPairing().copy(companionDeviceId = "first-device")
+        val link = requireNotNull(AccountDesktopLink.create(owner.directoryKey, computer))
+        val registry = ConnectionRegistry(listOf(mobile, computer), mobile.id, listOf(link))
+        assertEquals(computer, registry.normalized().linkedComputer(owner))
+        val otherRoute = requireNotNull(Connection.parse("https://another.example.invalid")?.activeEndpoint)
+        val changed = registry.upsert(computer.resettingRoutePolicy(otherRoute), false)
+        assertTrue(changed.accountDesktops.isEmpty())
+        assertNull(changed.upsert(computer, false).linkedComputer(owner))
+        assertNull(registry.upsert(computer.copy(companionDeviceId = "different"), false).linkedComputer(owner))
+        assertNull(registry.upsert(computer.copy(companionDeviceId = null), false).linkedComputer(owner))
+        val admin = computer.copy(serverEnvironmentId = "studio", serverScopes = listOf("admin"), companionDeviceId = null)
+        assertNull(registry.upsert(admin, false).linkedComputer(owner))
+        val adminLink = requireNotNull(AccountDesktopLink.create(owner.directoryKey, admin))
+        assertFalse(adminLink.matches(admin.copy(serverEnvironmentId = "different")))
+        assertFalse(adminLink.matches(admin.copy(serverScopes = listOf("client"))))
+        assertFalse(adminLink.matches(admin.copy(companionDeviceId = "conflict")))
+        assertTrue(computer.acceptsDesktopCredential("device-fixture"))
+        assertFalse(computer.acceptsDesktopCredential("omb_sess_fixture"))
+        assertFalse(admin.acceptsDesktopCredential("device-fixture"))
+        assertTrue(admin.acceptsDesktopCredential("omb_sess_fixture"))
+        for (invalid in listOf("", "sb_mobile_fixture", "omb_pair_fixture")) {
+            assertFalse(computer.acceptsDesktopCredential(invalid))
+            assertFalse(admin.acceptsDesktopCredential(invalid))
+        }
+        assertNull(registry.copy(accountDesktops = emptyList()).linkedComputer(owner))
+        assertNull(registry.copy(accountDesktops = listOf(link.copy(owner = "other"))).linkedComputer(owner))
+        assertNull(registry.copy(accountDesktops = listOf(link.copy(desktopId = "other"))).linkedComputer(owner))
+        assertNull(registry.copy(accountDesktops = listOf(link.copy(pairingId = "stale"))).linkedComputer(owner))
+        assertNull(registry.copy(accountDesktops = listOf(link, link.copy(desktopId = "other"))).linkedComputer(owner))
+        assertNull(registry.upsert(computer.copy(allowedRouteKinds = null), false).linkedComputer(owner))
+        assertNull(registry.upsert(computer.copy(serverEnvironmentId = "team", serverScopes = listOf("client")), false).linkedComputer(owner))
+        val lan = requireNotNull(CompanionEndpoint.direct("192.168.1.20", 8080, priority = 0))
+        assertNull(registry.upsert(computer.copy(activeEndpoint = lan), false).linkedComputer(owner))
+        assertTrue(registry.upsert(computer.forNewPairing(), false).accountDesktops.isEmpty())
+        assertTrue(registry.remove(computer.id).accountDesktops.isEmpty())
+        assertTrue(registry.remove(mobile.id).accountDesktops.isEmpty())
+        assertTrue(registry.removingLinksFor(mobile).accountDesktops.isEmpty())
+        assertTrue(registry.removingLinksFor(computer).accountDesktops.isEmpty())
+    }
+
+    @Test
+    fun accountDesktopIsNeverSelectedDuringProbeAndRequiresTheSameLiveOwnerOnTap() = runBlocking {
+        val mobile = signedInDesktopFixture()
+        val owner = requireNotNull(PhoneTwinOwner.from(mobile))
+        val computer = requireNotNull(Connection.parse("https://desk.example.invalid"))
+            .establishingRoutePolicyFromInvite().forNewPairing().copy(serverEnvironmentId = "studio", serverScopes = listOf("admin"))
+        val link = requireNotNull(AccountDesktopLink.create(owner.directoryKey, computer))
+        val store = RegistryStore(ConnectionRegistry(listOf(mobile, computer), mobile.id, listOf(link)))
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_fixture", computer.id to "desktop-fixture"))
+        val requests = java.util.concurrent.ConcurrentLinkedQueue<okhttp3.Request>()
+        var workspace = "unrelated"
+        var health = "stale"
+        var resultCode = 200
+        var afterHealth: (() -> Unit)? = null
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            if (request.url.host == "desk.example.invalid") requests.add(request)
+            val identity = if (request.url.host == "mobile.example.invalid") mobile.serverEnvironmentId else workspace
+            val inventory = request.url.encodedPath == "/api/provider-diagnostics"
+            if (inventory) afterHealth?.invoke()
+            val now = System.currentTimeMillis()
+            val body = if (!inventory) """{"environmentId":"$identity","label":"Fixture"}""" else
+                """{"version":1,"cachedAt":$now,"truncated":false,"providers":[{"provider":"Codex","ordinal":1,
+                  "healthState":"$health","healthAt":$now,"usageState":"unknown","windows":[]}]}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if (inventory) resultCode else 200).message("Fixture")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val session = Session(jobs, store, tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+                pairFn = { invited, _, _, _ ->
+                    PairingOutcome(PairResponse("desktop-new", PairedDevice("device", "Pixel", 1.0, 1.0), "Studio"), invited)
+                },
+                eventsFn = { _, _, _ -> flow { emit(StreamFrame(Frame.Hello("greeting:1", false), 1)); awaitCancellation() } },
+                hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) }, instancesFn = { emptyList() },
+                metadataFn = { throw APIError.Status(404) })
+            suspend fun live(id: String) = withTimeout(5_000) {
+                session.status.first { it == Session.Status.Live && session.connection.value?.id == id }
+            }
+            session.awaitRestored()
+            session.connect()
+            live(mobile.id)
+            val current = requireNotNull(session.phoneTwinScope)
+            assertNull(session.accountDesktop(current) { false })
+            assertNull(session.accountDesktop(current.copy(clientEpoch = current.clientEpoch + 1)) { true })
+            assertNull(session.accountDesktop(current) { true })
+            assertTrue(requests.isEmpty())
+            tokens.save(computer.id, "omb_sess_fixture")
+            assertNull(session.accountDesktop(current) { true })
+            assertEquals("/.well-known/openmausbot/environment", requests.single().url.encodedPath)
+            assertNull(requests.single().header("Authorization"))
+            workspace = "studio"
+            assertNull(session.accountDesktop(current) { true })
+            health = "available"
+            val verified = assertNotNull(session.accountDesktop(current) { true })
+            assertEquals(mobile.id, store.registry.activeConnectionId)
+            assertTrue(requests.all { it.url.isHttps && it.method == "GET" &&
+                if (it.url.encodedPath == "/api/provider-diagnostics") it.header("Authorization") == "Bearer omb_sess_fixture"
+                else it.url.encodedPath == "/.well-known/openmausbot/environment" && it.header("Authorization") == null })
+            assertFalse(session.selectAccountDesktop(verified) { false })
+            val idle = java.util.concurrent.atomic.AtomicBoolean(true)
+            afterHealth = { idle.set(false) }
+            assertFalse(session.selectAccountDesktop(verified) { idle.get() })
+            assertEquals(mobile.id, store.registry.activeConnectionId)
+            afterHealth = { tokens.tokens[computer.id] = "sb_mobile_wrong" }
+            assertFalse(session.selectAccountDesktop(verified) { true })
+            assertEquals(mobile.id, store.registry.activeConnectionId)
+            afterHealth = null
+            tokens.save(computer.id, "omb_sess_fixture")
+            health = "unavailable"
+            assertFalse(session.selectAccountDesktop(verified) { true })
+            assertTrue(session.isAccountDesktopSaved(verified))
+            health = "available"
+            assertEquals(mobile.id, store.registry.activeConnectionId)
+            assertTrue(session.selectAccountDesktop(verified) { true })
+            live(computer.id)
+            session.switchComputer(mobile.id)
+            live(mobile.id)
+            assertFalse(session.isAccountDesktopSaved(verified))
+            assertFalse(session.selectAccountDesktop(verified) { true })
+            resultCode = 401
+            assertNull(session.accountDesktop(requireNotNull(session.phoneTwinScope)) { true })
+            assertTrue(store.registry.accountDesktops.isEmpty())
+            val fresh = requireNotNull(Connection.parse("https://new.example.invalid"))
+            session.pair(fresh, "123456")
+            assertEquals(owner.directoryKey, store.registry.accountDesktops.single().owner)
+            assertEquals(store.registry.activeConnection?.localPairingId, store.registry.accountDesktops.single().pairingId)
+            session.pair(fresh, "234567")
+            assertTrue(store.registry.accountDesktops.isEmpty())
+        } finally { jobs.cancel() }
+    }
+
     private val air = Connection(id = "air", name = "MacBook Air", host = "air.local", port = 8810)
     private val pro = Connection(id = "pro", name = "MacBook Pro", host = "pro.local", port = 8810)
 
@@ -83,6 +230,7 @@ class MultiComputerSessionTest {
         val session = Session(
             scope = backgroundScope,
             connectionStore = connections,
+            mobileSharing = approvedPairedSharing(pro, "pro-token"),
             tokenStore = tokens,
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
@@ -103,6 +251,7 @@ class MultiComputerSessionTest {
         val session = Session(
             scope = backgroundScope,
             connectionStore = connections,
+            mobileSharing = approvedPairedSharing(pro, "pro-token"),
             tokenStore = tokens,
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
@@ -176,6 +325,7 @@ class MultiComputerSessionTest {
         val session = Session(
             scope = backgroundScope,
             connectionStore = connections,
+            mobileSharing = approvedPairedSharing(air, "air-token"),
             tokenStore = tokens,
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
@@ -210,6 +360,7 @@ class MultiComputerSessionTest {
         val session = Session(
             scope = backgroundScope,
             connectionStore = connections,
+            mobileSharing = approvedPairedSharing(air, "air-token"),
             tokenStore = tokens,
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },

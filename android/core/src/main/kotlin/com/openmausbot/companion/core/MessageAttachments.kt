@@ -46,6 +46,14 @@ object AttachmentPolicy {
         "application/vnd.oasis.opendocument.presentation",
     )
 
+    private val audioExtensions = mapOf(
+        "audio/mpeg" to "mp3", "audio/mp4" to "m4a", "audio/x-m4a" to "m4a",
+        "audio/aac" to "aac", "audio/ogg" to "ogg", "audio/opus" to "opus",
+        "audio/wav" to "wav", "audio/x-wav" to "wav", "audio/wave" to "wav",
+        "audio/flac" to "flac", "audio/x-flac" to "flac", "audio/webm" to "webm",
+    )
+    val PICKER_MIME_TYPES = IMAGE_MIME_TYPES + DOCUMENT_MIME_TYPES + audioExtensions.keys + "audio/vnd.wave"
+
     const val TOO_MANY_ITEMS: String = "Attach up to 4 items at a time."
     const val TOTAL_TOO_LARGE: String = "Those attachments are larger than 50 MB together."
     const val INVALID_NAME: String = "That file doesn't have a valid filename."
@@ -65,6 +73,26 @@ object AttachmentPolicy {
         return null
     }
 
+    fun documentMime(name: String, value: String): String {
+        val mime = normalizedMime(value)
+        val suffix = name.substringAfterLast('.', "").lowercase()
+        return when {
+            mime == "audio/vnd.wave" && suffix == "wav" -> "audio/wav"
+            mime == "audio/ogg" && suffix == "opus" -> "audio/opus"
+            else -> mime
+        }
+    }
+
+    fun kindForDocument(name: String, value: String): PendingMessageAttachment.Kind? {
+        val mime = documentMime(name, value)
+        val extension = name.substringAfterLast('.', "").lowercase().let { if (it == "weba") "webm" else it }
+        if (mime !in audioExtensions && extension !in audioExtensions.values) return kindForMime(mime)
+        if (audioExtensions[mime] != extension || !validDisplayName(name) ||
+            name.substringBeforeLast('.').isBlank()
+        ) return null
+        return PendingMessageAttachment.Kind.FILE
+    }
+
     fun validate(attachments: List<PendingMessageAttachment>) {
         if (attachments.size > MAXIMUM_ITEMS) throw AttachmentPolicyException(TOO_MANY_ITEMS)
         if (attachments.sumOf { it.data.size.toLong() } > MAXIMUM_TOTAL_BYTES) {
@@ -82,7 +110,9 @@ object AttachmentPolicy {
                     }
                 }
                 PendingMessageAttachment.Kind.FILE -> {
-                    if (mime !in DOCUMENT_MIME_TYPES) throw AttachmentPolicyException(unsupportedType(name))
+                    if (kindForDocument(name, mime) != PendingMessageAttachment.Kind.FILE || attachment.data.isEmpty()) {
+                        throw AttachmentPolicyException(unsupportedType(name))
+                    }
                     if (attachment.data.size > MAXIMUM_FILE_BYTES) {
                         throw AttachmentPolicyException(itemTooLarge(name, 25))
                     }

@@ -228,44 +228,50 @@ describe("importing a whole team", () => {
   });
 });
 
-describe("importing past five bots, and the workspace's ceiling", () => {
-  const withBots = async (bots: number, maxBots?: number) => {
+describe("importing into an existing workspace", () => {
+  const withBots = async (bots: number) => {
     const app = await installation();
-    for (let i = 0; i < bots; i++) app.store.createBot({ name: `Bot ${i}` });
-    return { ...app, deps: { ...app.deps, ...(maxBots === undefined ? {} : { maxBots }) } };
+    const { batchSaves } = await import("./save-batch.ts");
+    batchSaves(() => {
+      for (let i = 0; i < bots; i++) app.store.createBot({ name: `Bot ${i}` }, { seedMessages: false });
+    });
+    return app;
   };
   const team = (app: { parsePackageDocument: (input: unknown) => PackageDocument }) => app.parsePackageDocument(fixture("full-team.v2.json"));
 
   it("adds a whole team to a Cloud that already has five or more bots", async () => {
-    const app = await withBots(5, 100);
+    const app = await withBots(5);
     const result = app.importer.importPackageDocument(team(app), { trust: "file", mode: "add" }, app.deps);
     if (result.alreadyAdded) throw new Error("unexpected");
     expect(result.bots).toHaveLength(3);
     expect(app.store.bots).toHaveLength(8);
   });
 
-  it("adds a template's manifest past five bots", async () => {
-    const app = await withBots(19, 100);
+  it("adds a template's manifest when the workspace already has 100 bots", async () => {
+    const app = await withBots(100);
     const { parseTeamManifest } = await import("./team-manifest.ts");
     const manifest = parseTeamManifest({ format: "openmaus.team", version: 2, team: { name: "Desk", members: [{ key: "helper", name: "Helper", appearance: { color: "blue" } }] } });
     app.importer.importTeamManifest(manifest, { mode: "add", cwd: null }, app.deps);
-    expect(app.store.bots).toHaveLength(20);
+    expect(app.store.bots).toHaveLength(101);
   });
 
-  it("refuses a team past the workspace's ceiling before writing anything, in words that name no plan", async () => {
-    const app = await withBots(98, 100);
-    const before = app.snapshot();
-    expect(() => app.importer.importPackageDocument(team(app), { trust: "file", mode: "add" }, app.deps))
-      .toThrow(expect.objectContaining({ code: "too_many_bots", status: 409, message: "This adds 3 bots, and this workspace is limited to 100 bots." }));
-    expect(app.snapshot()).toBe(before);
-    expect(app.events).toEqual([]);
+  it("imports every member and keeps the existing bots when a team crosses 100", async () => {
+    const app = await withBots(98);
+    const before = app.store.bots.map(bot => bot.id);
+    const result = app.importer.importPackageDocument(team(app), { trust: "file", mode: "add" }, app.deps);
+    if (result.alreadyAdded) throw new Error("unexpected");
+    expect(result.bots).toHaveLength(3);
+    expect(new Set(app.store.bots.map(bot => bot.id))).toEqual(new Set([...before, ...result.bots.map(bot => bot.id)]));
+    expect(app.store.bots).toHaveLength(101);
+    expect(app.events.filter(kind => kind === "bot")).toHaveLength(3);
   });
 
-  it("registers a preset library at the ceiling: it makes no bot", async () => {
-    const app = await withBots(5, 5);
+  it("registers a preset library without creating a bot", async () => {
+    const app = await withBots(5);
     const library = app.parsePackageDocument(fixture("library-only.v2.json"));
     const presets = { register: vi.fn(() => ({ added: [], existing: [], skipped: [] })) };
     expect(() => app.importer.importPackageDocument(library, { trust: "file", mode: "add" }, { ...app.deps, presets: presets as never })).not.toThrow();
     expect(presets.register).toHaveBeenCalledOnce();
+    expect(app.store.bots).toHaveLength(5);
   });
 });

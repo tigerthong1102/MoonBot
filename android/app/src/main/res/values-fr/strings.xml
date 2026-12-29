@@ -265,6 +265,12 @@
     <string name="ui_snooze">Mettre %1$s en veille</string>
     <string name="ui_something_went_wrong">Une erreur est survenue</string>
     <string name="ui_speak_replies">Lire les réponses à voix haute</string>
+    <string name="ui_voice_mic_access">La dictée nécessite l’accès au micro. Activez-le dans Réglages → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">La dictée n’est pas disponible dans cette langue.</string>
+    <string name="ui_voice_start_failed">Impossible d’activer le micro.</string>
+    <string name="ui_voice_transcribe_failed">Transcription impossible.</string>
+    <string name="ui_retry_original_model">L’envoi précédent n’est pas confirmé. Vérifiez l’historique de la discussion et sélectionnez le modèle initial pour réessayer.</string>
+    <string name="ui_send_unconfirmed_limit">Envoi de nouveaux messages suspendu. Le serveur n’a pas encore confirmé 20 envois. Vérifiez l’historique des discussions et votre consommation. Redémarrer l’app efface les identifiants qui servent à reconnaître les nouvelles tentatives et peut entraîner une double facturation. Pour réessayer, ne changez ni le message, ni la discussion, ni le réglage d’enregistrement local des brouillons. Chaque confirmation du serveur libère une place. En cas de doute, contactez l’assistance avant tout nouvel essai.</string>
     <string name="ui_start_dictation">Démarrer la dictée</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Statut</string>

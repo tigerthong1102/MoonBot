@@ -1,5 +1,6 @@
 import CompanionCore
 import Speech
+import SwiftUI
 import XCTest
 @testable import StartupBot
 
@@ -31,6 +32,27 @@ final class ThreadShortcutTests: XCTestCase {
         XCTAssertFalse(options.contains(Locale(identifier: "zh-Hans-CN")))
         XCTAssertFalse(options.contains(Locale(identifier: "en-US")))
         XCTAssertTrue(InboxVoiceCaption.candidates("", supported: locales).isEmpty)
+    }
+
+    @MainActor
+    func testPairedUnreadReplyBecomesEligibleOnActivationWithoutAnotherUnreadTransition() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        typealias Receipt = ChatView.PairedBotReceipt
+        let revision = UUID()
+        bot.unread = false
+        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
+        bot.unread = true
+        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: false, phase: .inactive))
+        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: false, phase: .background))
+        let active = try XCTUnwrap(Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
+        XCTAssertEqual(active.threadID, bot.threadId)
+        XCTAssertEqual(active.botID, bot.id)
+        XCTAssertEqual(active, Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
+        XCTAssertNotEqual(active, Receipt(.bot(bot), revision: UUID(), mobile: false, phase: .active))
+        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: true, phase: .active))
+        bot.threadId = "another"
+        XCTAssertNotEqual(active, Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
     }
 
     func testHomeOrdersVisibleThreadsByActivityAndOmitsHiddenBots() throws {

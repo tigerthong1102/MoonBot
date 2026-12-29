@@ -34,7 +34,7 @@ public struct PublishedPagePreview: Codable, Equatable, Hashable, Sendable {
         publicURL = link
     }
 
-    fileprivate static func containsOwnerAddress(_ text: String) -> Bool {
+    static func containsOwnerAddress(_ text: String) -> Bool {
         let value = text.lowercased()
         return value.contains("/api/published-pages/") || value.contains("/api/owner-page-files/") || value.contains("omb_page_code=")
     }
@@ -62,6 +62,7 @@ public struct PublishedPagePreview: Codable, Equatable, Hashable, Sendable {
 extension SearchHit {
     public func displayedPublishedPageSnippet(knownMessage: Message?) -> String {
         if knownMessage?.id == messageId, let receipt = knownMessage?.publishedPage { return receipt.title }
+        if knownMessage?.id == messageId, let text = knownMessage?.text, PublishedPagePreview.containsOwnerAddress(text) { return "" }
         return PublishedPagePreview.containsOwnerAddress(snippet) ? "" : snippet
     }
 }

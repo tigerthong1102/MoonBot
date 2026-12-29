@@ -13,7 +13,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
     state: { ...original.initialState, bots: [bot], instances: [{
-      instanceId: "fake", driverKind: "claude", displayName: "Fake", capabilities: {},
+      instanceId: "fake", driverKind: "claude", displayName: "Fake", capabilities: {}, models: { options: [] },
     }] },
     dispatch: fixture.dispatch,
   }) };
@@ -56,6 +56,7 @@ describe("native dictation in the real composer", () => {
   const hear = (text: string) => flushSync(() => transcript({ text, partial: true }));
 
   beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", {status:404})));
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
     speechStop = vi.fn().mockResolvedValue(undefined);
@@ -83,6 +84,74 @@ describe("native dictation in the real composer", () => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("finishes once on mic stop, accepts the final correction, and waits for explicit Send", () => {
+    flushSync(() => end({ code: 0 }));
+    const speechFinish = vi.fn(async () => {});
+    window.ogb!.speechFinish = speechFinish;
+    click(t("composer.dictation.start"));
+    expect(speechStart).toHaveBeenLastCalledWith({ fallbackLanguage: "en-US" });
+    hear("xin");
+    click(t("composer.dictation.stop"));
+    click(t("composer.dictation.stop"));
+    expect(speechFinish).toHaveBeenCalledOnce();
+    expect(speechStop).not.toHaveBeenCalled();
+    hear("xin chào");
+    flushSync(() => transcript({text:"xin chào", partial:false}));
+    flushSync(() => end({code:0}));
+    expect(input().value).toBe("xin chào");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
+    click(t("composer.send.message"));
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({type:"send", text:"xin chào"}));
+  });
+
+  it("dictates browser speech into an existing draft after disclosure and never sends on its own", async () => {
+    hear("Existing");
+    flushSync(() => end({code:0}));
+    vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+    vi.stubGlobal("isSecureContext", true);
+    const engines: {onresult(e: unknown): void; onend(): void}[] = [];
+    const finish = vi.fn();
+    vi.stubGlobal("SpeechRecognition", class {
+      onresult!: (event: unknown) => void;
+      onend!: () => void;
+      start() { engines.push(this); }
+      stop = finish;
+      abort = vi.fn();
+    });
+    flushSync(() => root.render(createElement(Composer, {bot})));
+    click(t("composer.dictation.start"));
+    expect(engines).toHaveLength(0);
+    const optIn = document.querySelector<HTMLButtonElement>("[data-voice-device]");
+    expect(optIn).not.toBeNull();
+    flushSync(() => optIn!.click());
+    await Promise.resolve();
+    const say = (transcript: string) => flushSync(() => engines.at(-1)!.onresult({results:[[{transcript}]]}));
+    say("new");
+    expect(input().value).toBe("Existing new");
+    click(t("composer.dictation.stop"));
+    expect(finish).toHaveBeenCalledOnce();
+    say("new words");
+    flushSync(() => engines.at(-1)!.onend());
+    expect(input().value).toBe("Existing new words");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
+    click(t("composer.dictation.start"));
+    await Promise.resolve();
+    expect(document.querySelector("[data-voice-device]")).toBeNull();
+    say("more");
+    expect(input().value).toBe("Existing new words more");
+    const change = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    flushSync(() => {
+      change.call(input(), "Edited by hand");
+      input().dispatchEvent(new Event("input", {bubbles:true}));
+    });
+    say("late");
+    expect(input().value).toBe("Edited by hand");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({type:"send"}));
+    click(t("composer.send.message"));
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({type:"send", text:"Edited by hand"}));
   });
 
   it("does not erase dictated text on empty partial/final callbacks", () => {

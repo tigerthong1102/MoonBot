@@ -16,7 +16,7 @@ export const MESSAGE_MEDIA_RANGE_MAX_BYTES = 8 * 1024 * 1024;
 /** What the chat's players accept; anything else is never handed a link. */
 export const STREAMABLE_MEDIA_MIMES: ReadonlySet<string> = new Set([
   "video/mp4", "video/webm", "video/quicktime", "video/x-m4v",
-  "audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/opus", "audio/flac",
+  "audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/opus", "audio/flac", "audio/webm",
 ]);
 
 export function cappedMediaRange(range: AudioRange): AudioRange {

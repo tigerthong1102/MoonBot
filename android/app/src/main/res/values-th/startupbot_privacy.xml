@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">เมื่อดำเนินการต่อ แสดงว่าคุณยอมรับข้อกำหนดของ StartupBot</string>
     <string name="startupbot_sign_in_with_ai">อนุญาต AI และลงชื่อเข้าใช้</string>
     <string name="startupbot_sign_in_without_ai">ลงชื่อเข้าใช้โดยไม่ใช้ AI</string>
-    <string name="startupbot_chat_disclosure">StartupBot จะส่งข้อความและประวัติแชทล่าสุดของคุณไปยังผู้ให้บริการ AI ภายนอกเพื่อสร้างคำตอบ การใช้ AI อาจใช้เครดิต เปลี่ยนได้ในความเป็นส่วนตัว</string>
+    <string name="startupbot_chat_disclosure">AI ที่คุณใช้ (เช่น ChatGPT, Claude หรือ Grok) จะได้รับข้อความและอาจได้รับบริบทที่บันทึกไว้ด้วย StartupBot บันทึกแชตไว้เพื่อซิงค์ อาจใช้เครดิต การแชร์จะเปิดอยู่จนกว่าคุณจะออกจากระบบหรือปิดในเมนูความเป็นส่วนตัว</string>
     <string name="startupbot_sharing">อนุญาตให้แชร์ข้อมูลกับผู้ให้บริการ AI และเครื่องมือ</string>
     <string name="startupbot_allow_and_send">อนุญาตและส่ง</string>
+    <string name="startupbot_chat_recipient">%1$s จะได้รับข้อความและอาจได้รับบริบทที่บันทึกไว้ด้วย StartupBot บันทึกแชตไว้เพื่อซิงค์ อาจใช้เครดิต การแชร์จะเปิดอยู่จนกว่าคุณจะออกจากระบบหรือปิดในเมนูความเป็นส่วนตัว</string>
+    <string name="startupbot_message_dot">จุดแสดงข้อความที่ยังไม่ได้อ่าน</string>
+    <string name="startupbot_message_sound">เสียงข้อความใหม่</string>
+    <string name="startupbot_paired_disclosure">แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม</string>
+    <string name="startupbot_paired_examples">แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม (เช่น ChatGPT, Claude หรือ Grok)</string>
 </resources>

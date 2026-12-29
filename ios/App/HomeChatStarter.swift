@@ -1,3 +1,4 @@
+import AVFoundation
 import CompanionCore
 import SwiftUI
 
@@ -80,6 +81,9 @@ struct HomeChatLaunch: Hashable {
     let context: Context
     let reviewOnly: Bool
     let payload: Payload
+    enum FileSource { case files, photos }
+    var fileSource: FileSource?
+    var openAttachments: Bool { fileSource != nil }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -91,7 +95,12 @@ struct HomeChatLaunch: Hashable {
     }
 
     static func displayThreadTitle(_ title: String, threadID: String, bot: Bot, mobile: Bool) -> String {
-        legacyRootDisplayTitle(title, threadID: threadID, botID: bot.id, botName: bot.name,
+        if mobile, bot.chiefOfStaff == true, threadID == bot.id, !bot.name.isEmpty,
+           title == AppLanguage.message("Untitled thread"),
+           (bot.tasks?.first { $0.threadId == threadID }?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return bot.name
+        }
+        return legacyRootDisplayTitle(title, threadID: threadID, botID: bot.id, botName: bot.name,
                                botTitle: bot.title, isChief: bot.chiefOfStaff == true, mobile: mobile)
     }
 
@@ -150,15 +159,27 @@ struct HomeChatStarter: View {
     @Environment(\.colorScheme) private var scheme
     let focused: FocusState<Bool>.Binding
     @State private var launching = false
+    @EnvironmentObject private var dictation: SpeechDictation
+    @State private var speechContext: HomeChatLaunch.Context?
+    @Binding var importing: ImportTarget?
+
+    struct ImportTarget: Identifiable {
+        let id = UUID()
+        let context: HomeChatLaunch.Context
+    }
+
     @Binding var draft: String
     @Binding var draftContext: HomeChatLaunch.Context?
+    let connectApps: () -> Void
     let open: (HomeChatLaunch) -> Void
 
+    private var capturing: Bool { dictation.isStarting || dictation.isListening }
+    private var ready: Bool {
+        !launching && !capturing && importing == nil && phase == .active && session.status == .live
+            && session.homeLaunchContext != nil && !(session.isMobileAccount && session.homeChief?.currentTaskBusy == true)
+    }
     private var canReview: Bool {
-        guard !launching, phase == .active, session.status == .live,
-              let chief = session.homeChief, session.homeLaunchContext != nil,
-              !(session.isMobileAccount && chief.currentTaskBusy == true) else { return false }
-        return !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        ready && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     private var requiresReview: Bool {
         HomeChatLaunch.requiresReview(draft: draft, bound: draftContext, current: session.homeLaunchContext)
@@ -206,7 +227,33 @@ struct HomeChatStarter: View {
                     .foregroundStyle(.secondary)
             }
 
+            if let error = dictation.error, speechContext == session.homeLaunchContext {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
             HStack(alignment: .bottom, spacing: CompanionSpacing.tight) {
+                Menu {
+                    Button("Connect Apps", systemImage: "link") {
+                        focused.wrappedValue = false
+                        connectApps()
+                    }
+                    if session.isMobileAccount {
+                        Button("Import text", systemImage: "doc.text") { addAttachment(.files) }
+                    } else {
+                        Button("Choose File", systemImage: "doc") { addAttachment(.files) }
+                        Button("Photo Library", systemImage: "photo.on.rectangle") { addAttachment(.photos) }
+                    }
+                    Button("Start dictation", systemImage: "mic", action: toggleDictation)
+                } label: {
+                    Image(systemName: "paperclip")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Color.primary)
+                        .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("home-chat-attach")
+                .disabled(!ready || requiresReview)
                 if focused.wrappedValue {
                     Button {
                         focused.wrappedValue = false
@@ -237,6 +284,19 @@ struct HomeChatStarter: View {
                     .submitLabel(.send)
                     .onSubmit { launch() }
                     .accessibilityIdentifier("home-chat-input")
+                    .disabled(capturing)
+                if !focused.wrappedValue || capturing {
+                    Button(action: toggleDictation) {
+                        Image(systemName: capturing ? "stop.fill" : "mic")
+                            .foregroundStyle(capturing ? Color.red : Color.primary)
+                            .frame(width: CompanionSpacing.tapTarget, height: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(capturing ? "Stop dictation" : "Start dictation")
+                    .accessibilityIdentifier("home-chat-mic")
+                    .disabled(!capturing && (!ready || requiresReview))
+                }
                 Button { launch() } label: {
                     Image(systemName: "arrow.up")
                         .font(.body.weight(.semibold))
@@ -251,7 +311,7 @@ struct HomeChatStarter: View {
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("home-chat-send")
             }
-            .padding(.leading, focused.wrappedValue ? CompanionSpacing.tight : CompanionSpacing.row)
+            .padding(.leading, CompanionSpacing.tight)
             .padding(.trailing, CompanionSpacing.tight)
             .padding(.vertical, 3)
             .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 26))
@@ -275,7 +335,7 @@ struct HomeChatStarter: View {
                 .accessibilityIdentifier("home-chat-review-draft")
             }
         }
-        .padding(.horizontal, CompanionLayout.listInset)
+        .padding(.horizontal, CompanionSpacing.row)
         .padding(.vertical, CompanionSpacing.small)
         .frame(maxWidth: CompanionLayout.rosterWidth)
         .frame(maxWidth: .infinity)
@@ -283,10 +343,64 @@ struct HomeChatStarter: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-chat-starter")
         .onAppear { launching = false }
+        .onDisappear { stopDictation() }
+        .onChange(of: phase) { _, next in
+            if next == .background || (next != .active && dictation.isListening) { stopDictation() }
+        }
+        .onChange(of: session.homeLaunchContext) { _, _ in
+            stopDictation()
+            importing = nil
+        }
+        .onChange(of: session.status) { _, status in
+            if status != .live { stopDictation() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
+            if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue == AVAudioSession.InterruptionType.began.rawValue {
+                stopDictation()
+            }
+        }
+        .onReceive(dictation.$transcript.dropFirst()) { words in
+            guard !words.isEmpty, phase == .active, session.status == .live,
+                  let speechContext, speechContext == session.homeLaunchContext else { return }
+            draft = Dictation.draft(base: dictation.base, transcript: words)
+        }
+        .sheet(item: $importing) { target in
+            MobileTextImportSheet { text in
+                guard phase == .active, session.isMobileAccount, session.status == .live,
+                      target.id == importing?.id, target.context == session.homeLaunchContext,
+                      !requiresReview, !capturing, !launching else { return }
+                draft = try MobileTextDraft.appending(text, to: draft)
+                importing = nil
+            }
+        }
     }
 
-    private func launch(reviewOnly: Bool = false) {
-        guard (reviewOnly ? canReview && requiresReview : canLaunch),
+    private func stopDictation() {
+        dictation.stop()
+        speechContext = nil
+    }
+
+    private func toggleDictation() {
+        if capturing { dictation.finish(); return }
+        guard ready, !requiresReview, let context = session.homeLaunchContext else { return }
+        focused.wrappedValue = false
+        speechContext = context
+        dictation.toggle(capturing: draft)
+    }
+
+    private func addAttachment(_ source: HomeChatLaunch.FileSource) {
+        guard ready, !requiresReview, let context = session.homeLaunchContext else { return }
+        if session.isMobileAccount {
+            focused.wrappedValue = false
+            importing = ImportTarget(context: context)
+        } else {
+            launch(reviewOnly: true, fileSource: source)
+        }
+    }
+
+    private func launch(reviewOnly: Bool = false, fileSource: HomeChatLaunch.FileSource? = nil) {
+        guard (fileSource != nil ? ready && !requiresReview && !session.isMobileAccount
+               : reviewOnly ? canReview && requiresReview : canLaunch),
               let chief = session.homeChief, let context = session.homeLaunchContext else { return }
         let submitted = draft
         let binding = $draft
@@ -300,15 +414,16 @@ struct HomeChatStarter: View {
         draftContext = context
         launching = true
         focused.wrappedValue = false
-        open(HomeChatLaunch(chat: .bot(chief), context: context, reviewOnly: reviewOnly, payload: payload))
+        open(HomeChatLaunch(chat: .bot(chief), context: context, reviewOnly: reviewOnly, payload: payload, fileSource: fileSource))
     }
 }
 
 struct HomeChiefWelcome: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var homeSpeech: SpeechDictation
     @State private var editingAvatar = false
     var compact = false
+    var needsAI = false
 
     var body: some View {
         Group {
@@ -332,17 +447,20 @@ struct HomeChiefWelcome: View {
                         .frame(minHeight: CompanionSpacing.tapTarget)
                     }
                 } else {
-                    VStack(spacing: CompanionSpacing.row) {
-                        avatar(chief, size: 76)
+                    VStack(spacing: CompanionSpacing.small) {
+                        avatar(chief, size: needsAI ? 64 : 76)
                         Text(verbatim: chief.name)
                             .font(.title2.weight(.semibold))
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
-                        Text("Build your team of AI Agents", tableName: "ChiefAvatar")
-                            .font(CompanionType.content)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .foregroundStyle(scheme == .dark ? Color.secondary : Color(white: 0.42))
-                            .multilineTextAlignment(.center)
+                        Group {
+                            if needsAI { Text("Connect AI to get started", tableName: "DirectChat") }
+                            else { Text("Build your team of AI Agents", tableName: "ChiefAvatar") }
+                        }
+                        .font(CompanionType.content)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                        .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -363,7 +481,7 @@ struct HomeChiefWelcome: View {
             }
         }
         .padding(.horizontal, CompanionLayout.listInset)
-        .padding(.vertical, compact ? CompanionSpacing.small : CompanionSpacing.section)
+        .padding(.vertical, compact || needsAI ? CompanionSpacing.small : CompanionSpacing.section)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-chief-welcome")
         .sheet(isPresented: $editingAvatar) {
@@ -389,7 +507,10 @@ struct HomeChiefWelcome: View {
     @ViewBuilder
     private func avatar(_ chief: Bot, size: CGFloat) -> some View {
         if session.isMobileAccount {
-            Button { editingAvatar = true } label: {
+            Button {
+                homeSpeech.stop()
+                editingAvatar = true
+            } label: {
                 ChatAvatarView(chat: .bot(chief), size: size).accessibilityHidden(true)
             }
             .buttonStyle(.plain)

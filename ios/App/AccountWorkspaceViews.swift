@@ -6,7 +6,11 @@ struct AccountAgentCreateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var directory: AccountAgentDirectory
     let scope: AccountWorkspaceScope
-    let created: (Bot) -> Void
+    let created: (Bot, AccountWorkspaceScope) -> Void
+    private var verifiedScope: AccountWorkspaceScope? {
+        guard let live = directory.current(session, for: scope), live.agents.separateAgentCreation else { return nil }
+        return live.scope
+    }
     @State private var name = ""
     @State private var busy = false
     @State private var failed = false
@@ -35,7 +39,7 @@ struct AccountAgentCreateSheet: View {
                     if busy { ProgressView() }
                     else {
                         Button { submit() } label: { if directory.pendingAgent == nil { Text("Create") } else { Text("Retry") } }
-                            .disabled(scope != session.accountWorkspaceScope || AccountWorkspaceContract.validName(name) == nil)
+                            .disabled(verifiedScope == nil || AccountWorkspaceContract.validName(name) == nil)
                             .accessibilityIdentifier("account-agent-create")
                     }
                 }
@@ -51,14 +55,14 @@ struct AccountAgentCreateSheet: View {
     }
 
     private func submit() {
-        guard !busy, scope == session.accountWorkspaceScope else { return }
+        guard !busy, let scope = verifiedScope else { return }
         busy = true; failed = false
         Task { @MainActor in
             defer { busy = false }
             do {
                 let bot = try await directory.createAgent(name: name, session, scope: scope)
                 guard scope == session.accountWorkspaceScope else { return }
-                Haptics.success(); created(bot)
+                Haptics.success(); created(bot, scope)
                 await directory.refresh(session, scope: scope)
             } catch { if scope == session.accountWorkspaceScope { failed = true } }
         }
@@ -70,21 +74,25 @@ struct AccountGroupCreateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var directory: AccountAgentDirectory
     let scope: AccountWorkspaceScope
-    let created: (AccountGroupDescriptor) -> Void
+    let created: (AccountGroupDescriptor, AccountWorkspaceScope) -> Void
+    private var verified: AccountAgentDirectory.Snapshot? { directory.current(session, for: scope) }
     @State private var name = ""
     @State private var members = Set<String>()
     @State private var responder = ""
+    @State private var addingAgent = false
     @State private var busy = false
     @State private var failed = false
     @State private var confirmingClose = false
-    private var edited: Bool { directory.pendingGroup == nil && (!name.isEmpty || !members.isEmpty) }
+    private var edited: Bool {
+        directory.pendingGroup == nil && (!name.isEmpty || (!members.isEmpty && !(agents.count == 1 && members.first == agents.first?.id)))
+    }
 
-    private var agents: [Bot] { directory.current(session)?.agents.bots.filter { $0.hidden != true } ?? [] }
+    private var agents: [Bot] { verified?.agents.bots.filter { $0.hidden != true } ?? [] }
     private var locked: Bool { busy || directory.pendingGroup != nil }
     private var ordered: [String] { directory.pendingGroup?.members ?? agents.map(\.id).filter(members.contains) }
     private var eligible: Bool {
-        scope == session.accountWorkspaceScope && directory.current(session)?.groups?.supported == true &&
-        AccountWorkspaceContract.validName(name) != nil && (2...12).contains(ordered.count) && ordered.contains(responder)
+        verified?.groups?.supported == true &&
+        AccountWorkspaceContract.validName(name) != nil && ordered.count >= 2 && ordered.contains(responder)
     }
 
     var body: some View {
@@ -96,14 +104,22 @@ struct AccountGroupCreateSheet: View {
                         .accessibilityIdentifier("account-group-name")
                 }
                 Section {
+                    if verified?.agents.separateAgentCreation == true {
+                        Button { addingAgent = true } label: {
+                            Label { Text("New AI Agent", tableName: "AccountWorkspace") } icon: { Image(systemName: "plus") }
+                        }
+                        .disabled(locked)
+                        .accessibilityIdentifier("group-add-agent")
+                    }
+                    let labels = AgentDirectory.displayNames(agents)
                     ForEach(agents) { bot in
                         Button {
                             if members.contains(bot.id) { members.remove(bot.id) }
-                            else if members.count < 12 { members.insert(bot.id) }
+                            else { members.insert(bot.id) }
                         } label: {
                             HStack(spacing: CompanionSpacing.row) {
                                 BotAvatarView(bot: bot, size: 34, state: .idle, animated: false)
-                                Text(verbatim: bot.name).foregroundStyle(.primary)
+                                Text(verbatim: labels[bot.id] ?? bot.name).foregroundStyle(.primary)
                                 Spacer()
                                 Image(systemName: members.contains(bot.id) ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(members.contains(bot.id) ? Color.accentColor : Color.secondary)
@@ -112,16 +128,17 @@ struct AccountGroupCreateSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(locked || (!members.contains(bot.id) && members.count >= 12))
+                        .disabled(locked)
                         .accessibilityIdentifier("account-group-member-" + bot.id)
                         .accessibilityAddTraits(members.contains(bot.id) ? .isSelected : [])
                     }
-                } header: { Text(verbatim: "AI Agents") }
-                footer: { Text("Select 2–12 AI Agents.", tableName: "AccountWorkspace") }
-                if !members.isEmpty {
+                } header: { Text(verbatim: AgentDirectory.title).textCase(nil) }
+                footer: { if members.count < 2 { Text("Select at least 2 AI Agents.", tableName: "AccountWorkspace") } }
+                if !ordered.isEmpty && verified != nil {
                     Picker(selection: $responder) {
+                        let labels = AgentDirectory.displayNames(agents)
                         ForEach(ordered, id: \.self) { id in
-                            Text(verbatim: agents.first(where: { $0.id == id })?.name ?? "AI Agent").tag(id)
+                            Text(verbatim: labels[id] ?? "AI Agent").tag(id)
                         }
                     } label: { Text("Default responder", tableName: "AccountWorkspace") }
                     .disabled(locked)
@@ -146,13 +163,24 @@ struct AccountGroupCreateSheet: View {
                 }
             }
         }
+        .sheet(isPresented: $addingAgent) {
+            AccountAgentCreateSheet(directory: directory, scope: scope) { bot, live in
+                guard live.identity == scope.identity, session.accountWorkspaceScope == live else { return }
+                members.insert(bot.id)
+                addingAgent = false
+            }
+        }
+        .onChange(of: ordered) { _, selection in
+            guard verified != nil else { return }
+            if !selection.contains(responder) { responder = selection.first ?? "" }
+        }
         .onAppear {
             if let pending = directory.pendingGroup {
                 name = pending.name; members = Set(pending.members); responder = pending.responder
+            } else if agents.count == 1, let only = agents.first, members.isEmpty {
+                members.insert(only.id)
+                responder = only.id
             }
-        }
-        .onChange(of: members) { _, value in
-            if !value.contains(responder) { responder = ordered.first ?? "" }
         }
         .interactiveDismissDisabled(busy || edited)
         .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"), isPresented: $confirmingClose, titleVisibility: .visible) {
@@ -162,7 +190,7 @@ struct AccountGroupCreateSheet: View {
         .presentationDetents([.large])
     }
     private func submit() {
-        guard eligible, !busy else { return }
+        guard eligible, !busy, let scope = verified?.scope else { return }
         let ids = ordered; let selected = responder
         busy = true; failed = false
         Task { @MainActor in
@@ -170,7 +198,7 @@ struct AccountGroupCreateSheet: View {
             do {
                 let group = try await directory.createGroup(name: name, members: ids, responder: selected, session, scope: scope)
                 guard scope == session.accountWorkspaceScope else { return }
-                Haptics.success(); created(group)
+                Haptics.success(); created(group, scope)
                 await directory.refresh(session, scope: scope)
             } catch { if scope == session.accountWorkspaceScope { failed = true } }
         }
@@ -194,7 +222,7 @@ struct AccountGroupDestination: View {
             if let current = route.rebound(in: directory.current(session)) {
                 AccountGroupChatView(directory: directory, model: directory.conversation(current.id), route: current)
                     .id(current.scope)
-            } else if route.historyChanged(in: directory.current(session)) {
+            } else if route.historyWasErased(for: session.accountWorkspaceIdentity) || route.historyChanged(in: directory.current(session)) {
                 ChangedGroupHistory()
             } else if let live = session.accountWorkspaceScope, directory.refreshingScope == live {
                 ProgressView("Loading…")
@@ -285,8 +313,9 @@ struct AccountGroupChatView: View {
                                 .frame(minHeight: CompanionSpacing.tapTarget)
                         }
                         if model.messages.isEmpty && !group.busy { Text("Start a conversation", tableName: "AccountWorkspace").foregroundStyle(.secondary) }
+                        let labels = AgentDirectory.qualifiers(bots: agents)
                         ForEach(model.messages) { message in
-                            messageRow(message, group: group).id(message.id)
+                            messageRow(message, group: group, labels: labels).id(message.id)
                         }
                         if model.pendingAwaitingLedger && !model.sending {
                             HStack(spacing: CompanionSpacing.small) { ProgressView().controlSize(.small); Text("Awaiting settlement") }
@@ -370,14 +399,18 @@ struct AccountGroupChatView: View {
         presentationReady = model.verifiedScope == route.scope
     }
 
-    private func messageRow(_ message: Message, group: AccountGroupDescriptor) -> some View {
+    private func messageRow(_ message: Message, group: AccountGroupDescriptor, labels: [String: String]) -> some View {
         let user = message.role == .user
         return HStack {
             if user { Spacer(minLength: CompanionSpacing.section) }
             VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
                 if !user {
-                    if let from = message.from, group.memberIds.contains(from.botId) {
-                        Text(verbatim: from.name).font(CompanionType.detail.weight(.semibold)).foregroundStyle(.primary)
+                    if message.role == .bot, let from = message.from, group.memberIds.contains(from.botId) {
+                        let qualifier = labels[from.botId].flatMap { label in
+                            agents.contains { $0.id == from.botId && $0.name == from.name } ? label : nil
+                        }
+                        Text(verbatim: [from.name, qualifier].compactMap { $0 }.joined(separator: " · "))
+                            .font(CompanionType.detail.weight(.semibold)).foregroundStyle(.primary)
                     } else {
                         Text(verbatim: "AI Agent").font(CompanionType.detail.weight(.semibold)).foregroundStyle(.secondary)
                     }
@@ -401,8 +434,9 @@ struct AccountGroupChatView: View {
         VStack(alignment: .leading, spacing: CompanionSpacing.small) {
             HStack {
                 Picker(selection: $model.responder) {
+                    let labels = AgentDirectory.displayNames(agents)
                     ForEach(group.memberIds, id: \.self) { id in
-                        Text(verbatim: agents.first(where: { $0.id == id })?.name ?? "AI Agent").tag(id)
+                        Text(verbatim: labels[id] ?? "AI Agent").tag(id)
                     }
                 } label: { Text("Responder", tableName: "AccountWorkspace") }
                 .disabled(!membersVerified || model.pending != nil || model.sending || group.busy)
@@ -533,5 +567,106 @@ struct AccountGroupChatView: View {
             focused = false
             await model.send(intent, session, scope: route.scope, consent: result)
         }
+    }
+}
+
+struct AgentCreationMenu: View {
+    enum Action { case group, agent, section, twin, council(Room) }
+
+    @EnvironmentObject private var session: Session
+    @ObservedObject var directory: AccountAgentDirectory
+    let creating: Bool
+    let rooms: [Room]
+    let prepare: () -> Void
+    let select: (Action) -> Void
+    @State private var showing = false
+    @State private var pending: Action?
+    @ScaledMetric(relativeTo: .subheadline) private var width: CGFloat = 192
+
+    var body: some View {
+        GlassButton(systemImage: "plus") {
+            prepare()
+            showing = true
+        }
+        .accessibilityLabel("Create")
+        .accessibilityIdentifier("agents-create-menu")
+        .popover(isPresented: $showing) {
+            let revision = session.clientRevision
+            let identity = session.accountWorkspaceIdentity
+            ViewThatFits(in: .vertical) {
+                actions.fixedSize(horizontal: false, vertical: true)
+                ScrollView { actions }
+            }
+            .frame(width: min(width, 252))
+            .presentationCompactAdaptation(.popover)
+            .onDisappear {
+                defer { pending = nil }
+                guard let pending, revision == session.clientRevision, identity == session.accountWorkspaceIdentity else { return }
+                select(pending)
+            }
+        }
+        .onChange(of: session.clientRevision) { _, _ in pending = nil; showing = false }
+        .onChange(of: session.accountWorkspaceIdentity) { _, _ in pending = nil; showing = false }
+    }
+
+    private func choose(_ action: Action) {
+        guard showing, pending == nil else { return }
+        pending = action
+        showing = false
+    }
+
+    private func row(_ label: Text, _ icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 21, height: 18)
+                .accessibilityHidden(true)
+            label.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var actions: some View {
+        let mobile = session.isMobileAccount
+        let roster = directory.current(session)
+        return VStack(spacing: 0) {
+            if !mobile || roster?.agents.supportsGroups != false {
+                Button { choose(.group) } label: { row(Text("New group"), "person.2") }
+                    .accessibilityIdentifier("account-group-new")
+            }
+            if mobile || session.canAdminister {
+                Button { choose(.agent) } label: {
+                    row(Text("New AI Agent", tableName: "AccountWorkspace"), "person.crop.circle.badge.plus")
+                }
+                .disabled(mobile ? roster?.agents.separateAgentCreation != true : creating)
+                .accessibilityIdentifier("account-agent-new")
+            }
+            if !mobile && session.canAdminister && !session.state.unsectionedBots.isEmpty {
+                Button { choose(.section) } label: { row(Text("New section"), "folder.badge.plus") }
+                    .accessibilityIdentifier("agents-organize-section")
+            }
+            Divider().padding(.horizontal, 14).padding(.vertical, 3)
+            Button { choose(.twin) } label: { row(Text("AI Twin"), "sparkles") }
+                .accessibilityIdentifier("agents-twin")
+            if !mobile && !rooms.isEmpty {
+                Menu {
+                    let labels = AgentDirectory.qualifiers(rooms.map { ($0.id, $0.name, $0.section) })
+                    ForEach(rooms) { room in
+                        Button { choose(.council(room)) } label: {
+                            Text(verbatim: [room.name, labels[room.id]].compactMap { $0 }.joined(separator: " · "))
+                        }
+                    }
+                } label: { row(Text("AI council"), "person.3") }
+                .accessibilityIdentifier("agents-council")
+            }
+        }
+        .font(.subheadline)
+        .buttonStyle(.plain)
+        .tint(.primary)
+        .padding(.vertical, 5)
     }
 }

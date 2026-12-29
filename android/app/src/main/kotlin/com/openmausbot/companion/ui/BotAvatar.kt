@@ -27,6 +27,9 @@ import com.openmausbot.companion.avatar.AvatarImageRules
 import com.openmausbot.companion.core.AvatarCrop
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.Connection
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 
 // Avatar attachment requests are authenticated to the paired computer.
 @Composable
@@ -38,9 +41,8 @@ internal fun BotAvatar(
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val selected = LocalAccountIcons.current?.mascot?.takeIf {
-        bot.chiefOfStaff == true && bot.hidden != true && bot.section.isNullOrBlank()
-    }
+    val isChief = bot.chiefOfStaff == true && bot.hidden != true && bot.section.isNullOrBlank()
+    val selected = LocalAccountIcons.current?.mascot?.takeIf { isChief }
     val custom = phoneBotLook(phoneBotLookOwner(bot))
     val crop = if (selected != null) AvatarCrop.MASCOT else bot.avatarCrop ?: AvatarCrop.MASCOT
     val path = bot.avatarUrl
@@ -85,9 +87,14 @@ internal fun BotAvatar(
             modifier = named.size(size).clip(BotAvatarRules.shape(crop, size)),
         )
     } else {
+        val body = selected ?: custom?.mascot ?: bot.mascotBody
+        val fallback = if (isChief && body == null) {
+            val connection by session.connection.collectAsState()
+            remember(connection, bot.id) { connection?.let { BotAvatarRules.defaultChief(it, bot.id) } }
+        } else null
         MausAvatar(
             color = bot.color,
-            bodyId = selected ?: custom?.mascot ?: bot.mascotBody,
+            bodyId = body ?: fallback,
             size = size,
             state = state,
             animated = animated,
@@ -125,6 +132,24 @@ internal fun ChatAvatar(
 }
 
 internal object BotAvatarRules {
+    private val chiefAnimals = listOf(
+        "animal-cat", "animal-fox", "animal-panda", "animal-tiger", "animal-rabbit", "animal-owl",
+        "animal-dog", "animal-bear", "animal-dragon", "animal-lion", "animal-koala", "animal-otter",
+    )
+
+    fun defaultChief(connection: Connection, botId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        fun identity(vararg parts: String): String {
+            val scope = parts.joinToString("") { it.toByteArray().size.toString() + ":" + it }
+            return digest.digest(scope.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+        val pairing = if (connection.isMobileAccount) "" else connection.localPairingId ?: connection.companionDeviceId.orEmpty()
+        val account = identity("chief-avatar-v1", connection.id, connection.serverEnvironmentId.orEmpty(), pairing)
+        val hash = digest.digest(("chief.avatar." + account + identity(botId)).toByteArray())
+        val index = ByteBuffer.wrap(hash).int.toUInt() % chiefAnimals.size.toUInt()
+        return chiefAnimals[index.toInt()]
+    }
+
     fun identity(avatarUrl: String?, crop: AvatarCrop): String =
         "${avatarUrl.orEmpty()}|${crop.name.lowercase()}"
 

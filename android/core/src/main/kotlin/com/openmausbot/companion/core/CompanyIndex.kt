@@ -36,12 +36,21 @@ private fun companyName(value: String): Boolean {
     }
 }
 
-internal fun decodeCompanyIndex(bytes: ByteArray): CompanyIndex {
-    require(bytes.size in 1..16_384)
+internal const val COMPANY_INDEX_PAGE_BYTES = 16_384
+
+internal data class CompanyIndexPage(
+    val version: Long,
+    val companies: List<CompanyIndex.Entry>,
+    val reviewOnly: Boolean,
+    val nextAfter: String?,
+)
+
+internal fun decodeCompanyIndex(bytes: ByteArray, after: String? = null): CompanyIndexPage {
+    require(bytes.size in 1..COMPANY_INDEX_PAGE_BYTES)
     val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
     val root = CompanionJson.parseToJsonElement(text) as? JsonObject ?: error("Invalid company index")
-    require(root.keys.all { it in setOf("version", "companies", "reviewOnly") })
+    require(root.keys.all { it in setOf("version", "companies", "reviewOnly", "nextAfter") })
     fun JsonObject.number(key: String): Long =
         ((get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull ?: error("Invalid index number"))
     fun JsonObject.string(key: String): String =
@@ -49,17 +58,20 @@ internal fun decodeCompanyIndex(bytes: ByteArray): CompanyIndex {
     val version = root.number("version")
     require(version in 0..MAX_VERSION)
     val list = root["companies"] as? JsonArray ?: error("Invalid companies")
-    require(list.size <= 8)
-    val seen = mutableSetOf<String>()
+    require(after == null || list.isNotEmpty())
+    var previous = after.orEmpty()
     val companies = list.map {
         val row = it as? JsonObject ?: error("Invalid company")
         require(row.keys == setOf("id", "revision", "name"))
         val id = row.string("id")
         val name = row.string("name")
-        require(companyId.matches(id) && seen.add(id) && row.number("revision") in 1..MAX_VERSION && companyName(name))
+        require(companyId.matches(id) && id > previous && row.number("revision") in 1..MAX_VERSION && companyName(name))
+        previous = id
         CompanyIndex.Entry(id, name)
     }
     val reviewOnly = if (!root.containsKey("reviewOnly")) false else
         (root["reviewOnly"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: error("Invalid review status")
-    return CompanyIndex(version, companies, reviewOnly)
+    val nextAfter = if ("nextAfter" in root) root.string("nextAfter") else null
+    require(nextAfter == null || nextAfter == companies.lastOrNull()?.id)
+    return CompanyIndexPage(version, companies, reviewOnly, nextAfter)
 }

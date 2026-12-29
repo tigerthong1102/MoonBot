@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">Dieses Modell ist nicht mehr aufgeführt. Wähle ein anderes Modell.</string>
     <string name="ui_discard_changes">Ungespeicherte Änderungen verwerfen?</string>
     <string name="ui_discard_edits">Änderungen verwerfen</string>
+    <string name="phone_connect_ai">KI verbinden</string>
+    <string name="phone_subscriptions">Abonnements</string>
+    <string name="phone_home_hint">Zum Starten KI verbinden</string>
+    <string name="provider_subscription_hint">Du nutzt ein Abo? Verbinde es zuerst am Computer und kopple dann dein Smartphone.</string>
+    <string name="updates_empty_title">Kein Handlungsbedarf</string>
+    <string name="updates_empty_description">Hier siehst du, wenn ein Bot auf deine Antwort wartet, an einer Aufgabe arbeitet oder etwas abgeschlossen hat.</string>
 </resources>

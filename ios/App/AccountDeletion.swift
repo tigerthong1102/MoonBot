@@ -25,6 +25,16 @@ final class DeletionPreviewProtocol: URLProtocol, @unchecked Sendable {
         switch (request.httpMethod, url.path) {
         case ("GET", "/.well-known/openmausbot/environment"):
             body = #"{"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}"#
+        case ("GET", "/api/account-history") where ProcessInfo.processInfo.arguments.contains("-history-preview"):
+            if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "thread" }) == true {
+                body = #"{"messages":[{"id":"one","role":"user","text":"Keep the orchard notes","at":1789088800000}]}"#
+            } else {
+                body = #"{"threads":[{"id":"b34a1fad-a9f6-4691-88de-35c5319c1b50","title":"Orchard plans","updated":1789088800000}]}"#
+            }
+        case ("GET", "/api/threads/preview-icloud/messages") where ProcessInfo.processInfo.arguments.contains("-consent-preview"):
+            body = #"{"messages":[],"hasMore":false}"#
+        case ("POST", "/api/bots/preview-pepper/messages") where ProcessInfo.processInfo.arguments.contains("-consent-preview"):
+            body = #"{"ok":true,"threadId":"preview-icloud"}"#
         case ("GET", "/api/mobile-history"):
             body = #"{"account":"preview","historyGeneration":1}"#
         case ("POST", "/api/account-deletion/preflight") where ProcessInfo.processInfo.arguments.contains("-deletion-available"):

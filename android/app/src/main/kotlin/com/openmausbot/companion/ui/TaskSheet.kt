@@ -55,6 +55,8 @@ import com.openmausbot.companion.core.ThreadFolderMoveScope
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.BotThreadGroup
 import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.ThreadDigest
+import com.openmausbot.companion.core.threadDigests
 import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.forTask
@@ -76,6 +78,7 @@ fun TaskSheet(
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     val state by session.state.collectAsState()
+    val digests = remember(state) { state.threadDigests() }
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
     val epoch by session.clientEpoch.collectAsState()
@@ -262,6 +265,7 @@ fun TaskSheet(
                         items(group.tasks, key = { it.threadId }) { task ->
                             TaskRow(
                                 task = task,
+                                preview = digests[task.threadId],
                                 chat = current,
                                 enabled = !saving,
                                 now = now,
@@ -308,6 +312,7 @@ fun TaskSheet(
                         items(archived, key = { it.threadId }) { task ->
                             TaskRow(
                                 task = task,
+                                preview = digests[task.threadId],
                                 chat = current,
                                 enabled = !saving,
                                 now = now,
@@ -477,6 +482,7 @@ internal fun snoozeTarget(bot: Bot?, threadId: String): BotTask? =
 @Composable
 private fun TaskRow(
     task: BotTask,
+    preview: ThreadDigest?,
     chat: Chat,
     enabled: Boolean,
     now: Long,
@@ -501,6 +507,7 @@ private fun TaskRow(
     ) {
         BotThreadRow(
             task,
+            preview = preview,
             selected = current,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clickable(enabled = canSwitch, onClick = onSwitch),

@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
@@ -29,6 +30,8 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionP1Test {
@@ -94,12 +97,72 @@ class SessionP1Test {
     }
 
     @Test
+    fun dismissedRoomSearchDoesNotMergeDelayedHistoryOrFocusTheResult() = runTest {
+        val session = session { Fleet(emptyList(), listOf(room("team", "group", "group"))) }
+        session.openNotification(target("asker", "group"))
+        val arrived = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                arrived.complete(Unit)
+                check(release.await(5, TimeUnit.SECONDS))
+                return json("""{"messages":[{"id":"stale","role":"bot","kind":"text","at":2,"text":"stale"}],"hasMore":false}""")
+            }
+        }
+        var visible = true
+        val hit = SearchHit(threadId = "group", messageId = "stale", at = 2.0, role = Message.Role.BOT,
+            kind = Message.Kind.TEXT, snippet = "stale", matchStart = 0, matchLength = 5,
+            groupId = "team", name = "Team", onActivePath = true)
+        val opening = async { session.open(hit) { visible } }
+        try {
+            arrived.await()
+            visible = false
+        } finally { release.countDown() }
+        assertNull(opening.await())
+        assertNull(session.focusedMessageId.value)
+        assertTrue(session.state.value.transcript("group").isEmpty())
+        assertNull(session.actionError)
+    }
+
+    @Test
+    fun slowFirstSearchCannotDisplaceTheSecondHitOrShowAnError() = runTest {
+        val session = session { Fleet(listOf(bot("b1", "first", "first", "second")), emptyList()) }
+        session.openNotification(target("b1", "first"))
+        val arrived = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val id = if (request.path!!.contains("/first/")) "first" else "second"
+                if (id == "first") {
+                    arrived.complete(Unit)
+                    check(release.await(5, TimeUnit.SECONDS))
+                }
+                return json("""{"messages":[{"id":"$id","role":"bot","kind":"text","at":2,"text":"match"}],"hasMore":false}""")
+            }
+        }
+        fun hit(id: String) = SearchHit(threadId = id, messageId = id, at = 2.0, role = Message.Role.BOT,
+            kind = Message.Kind.TEXT, snippet = "match", matchStart = 0, matchLength = 5,
+            botId = "b1", name = "Ken", onActivePath = true)
+        val first = async { session.open(hit("first")) }
+        try {
+            arrived.await()
+            assertEquals("second", session.open(hit("second"))?.threadId)
+        } finally { release.countDown() }
+        assertNull(first.await())
+        assertEquals("second", session.focusedMessageId.value)
+        assertTrue(session.state.value.transcript("first").isEmpty())
+        assertNull(session.actionError)
+    }
+
+    @Test
     fun aCachedSearchHitFocusesWithoutRequiringANewHttpPage() = runTest {
         val message = Message("cached", Message.Role.BOT, Message.Kind.TEXT, 1.0, text = "Cached reply")
-        val shown = bot("b1", "task-a", "task-a").copy(activeLeafId = message.id)
+        val activity = message.copy(id = "activity", kind = Message.Kind.ACTIVITY, parentId = message.id, at = 2.0)
+        val app = message.copy(id = "page", kind = Message.Kind.APP, parentId = activity.id, at = 3.0)
+        val shown = bot("b1", "task-a", "task-a").copy(activeLeafId = app.id)
         val session = session { Fleet(listOf(shown), emptyList()) }
         session.openNotification(target("b1", "task-a"))
-        server.enqueue(json(CompanionJson.encodeToString(ThreadPage(listOf(message), activeLeafId = message.id))))
+        server.enqueue(json(CompanionJson.encodeToString(ThreadPage(listOf(message, activity, app), activeLeafId = app.id))))
         session.loadThreadIfNeeded("task-a")
         assertEquals(1, server.requestCount)
         val hit = SearchHit(threadId = "task-a", messageId = message.id, at = 1.0,
@@ -107,6 +170,11 @@ class SessionP1Test {
             matchLength = 6, botId = "b1", name = "Fixture", onActivePath = true)
         assertIs<Chat.BotChat>(session.open(hit))
         assertEquals(message.id, session.focusedMessageId.value)
+        for (item in listOf(activity, app)) {
+            val withheld = hit.copy(messageId = item.id, kind = item.kind, snippet = "", matchLength = 0, previewSafe = false)
+            assertIs<Chat.BotChat>(session.open(withheld))
+            assertEquals(item.id, session.focusedMessageId.value)
+        }
         assertEquals(1, server.requestCount)
     }
 
@@ -142,6 +210,427 @@ class SessionP1Test {
         assertTrue(pending.await())
         assertTrue(session.state.value.pendingQueued.isEmpty())
         assertNull(session.actionError)
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedSpeechPreparationAndPlaybackRespectRevocation() = runTest {
+        val session = session(approved = false)
+        val sharing = session.mobileSharing
+        assertFailsWith<CancellationException> { session.prepareSpeech("Question", null) }
+        assertFailsWith<CancellationException> { session.speak("Question", null) }
+        assertEquals(0, server.requestCount)
+        assertTrue(sharing.set(requireNotNull(sharing.choice.value), true))
+        server.enqueue(json("""{"ready":true,"utterances":["Approved"]}"""))
+        session.prepareSpeech("Approved", null)
+        assertEquals("/api/tts/prepare", server.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS)?.path)
+        assertTrue(sharing.set(requireNotNull(sharing.choice.value), false))
+        assertFailsWith<CancellationException> { session.speak("Approved", null) }
+        assertFailsWith<CancellationException> { session.prepareSpeech("Another", null) }
+        assertEquals(1, server.requestCount)
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedAudioAndCallsRequirePermissionBeforeSendingOrUploading() = runTest {
+        val chief = bot("b1", "task-a", "task-a")
+        val session = session(approved = false) { Fleet(listOf(chief), emptyList()) }
+        session.openNotification(target("b1", "task-a"))
+        val chat = Chat.BotChat(chief)
+        val clip = PendingMessageAttachment(
+            data = byteArrayOf(1), name = "note.m4a", mime = "audio/mp4", kind = PendingMessageAttachment.Kind.FILE,
+        )
+        assertFalse(session.send("spoken question", chat))
+        assertFalse(session.send("", listOf(clip), chat))
+        val sharing = session.mobileSharing
+        assertTrue(sharing.set(requireNotNull(sharing.choice.value), true))
+        assertTrue(sharing.set(requireNotNull(sharing.choice.value), false))
+        assertFalse(session.send("spoken question", chat))
+        assertFalse(session.send("", listOf(clip), chat))
+        assertEquals(0, server.requestCount)
+        session.disconnect()
+    }
+
+    @Test
+    fun mobileSendChecksTheTrimmedUtf8PayloadBeforeReservingOrConnecting() = runTest {
+        val session = session(mobile = true)
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val boundary = "🐕".repeat(2048)
+        val received = java.util.concurrent.CopyOnWriteArrayList<String>()
+        messageResponses { text, _ ->
+            received.add(text)
+            json("""{"ok":true,"threadId":"task-a"}""")
+        }
+        repeat(21) {
+            assertFalse(session.send(boundary + it, chat))
+            assertEquals(Session.MOBILE_MESSAGE_TOO_LONG, session.actionError)
+            assertFalse(session.send("\uFEFF".repeat(it + 1) + " \n\uFEFF", chat))
+        }
+        assertEquals(0, server.requestCount)
+        assertTrue(session.send("\uFEFF  $boundary\n\uFEFF", chat), session.actionError)
+        assertEquals(listOf(boundary), received.toList())
+        session.disconnect()
+    }
+
+    private fun refusal(id: String, thread: String = "task-a", status: Int = 400, message: String =
+        "Hãy kiểm tra tin nhắn và rút gọn nếu cần.") = json(
+        """{"error":"$message","unadmitted":{"sendId":"$id","threadId":"$thread"}}""", status,
+    )
+
+    @Test
+    fun twentyVerifiedMobileRefusalsDoNotBlockTheNextDraft() = runTest {
+        val session = session(mobile = true)
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val busy = "Wait for the current chat request to finish, then try again."
+        val full = "Start a new conversation to continue."
+        val credit = "Not enough StartupBot credit for this chat. Your personal API balance is separate."
+        messageResponses { text, id ->
+            when {
+                text == "funded" -> json("""{"ok":true,"threadId":"task-a"}""")
+                text == "credit" -> refusal(id, status = 402, message = credit)
+                text.startsWith("busy") -> refusal(id, status = 409, message = busy)
+                else -> refusal(id, status = 409, message = full)
+            }
+        }
+        repeat(20) {
+            val isBusy = it % 2 == 0
+            assertFalse(session.send(if (isBusy) "busy-$it" else "full-$it", chat))
+            assertEquals(if (isBusy) busy else full, session.actionError)
+        }
+        assertFalse(session.send("credit", chat))
+        assertEquals(credit, session.actionError)
+        assertTrue(session.send("funded", chat), session.actionError)
+        session.disconnect()
+    }
+
+    @Test
+    fun verifiedModelRefusalLetsTheSameDraftUseAnAvailableModel() = runTest {
+        val session = session(mobile = true)
+        val agent = bot("b1", "task-a", "task-a")
+        fun chat(model: String) = Chat.BotChat(agent.copy(tasks = listOf(
+            BotTask("task-a", "Task", 1.0, ModelSelection("startupbot-text", model)),
+        )))
+        val ids = java.util.concurrent.CopyOnWriteArrayList<String>()
+        messageResponses { _, id ->
+            ids.add(id)
+            if (ids.size == 1) refusal(id, status = 409,
+                message = "The selected AI model is unavailable. Check its connection or choose another model and ask again.")
+            else json("""{"ok":true,"threadId":"task-a"}""")
+        }
+        assertFalse(session.send("same draft", chat("retired/model")))
+        assertTrue(session.send("same draft", chat("available/model")), session.actionError)
+        assertTrue(ids[0] != ids[1])
+        session.disconnect()
+    }
+
+    @Test
+    fun mobileInvalidMessageReleasesOnlyFreshRejectionsAndRetainsAmbiguousIds() = runTest {
+        val session = session(mobile = true)
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val ids = java.util.concurrent.CopyOnWriteArrayList<String>()
+        suspend fun sendWith(response: (String) -> MockResponse): Boolean {
+            messageResponses { _, id ->
+                ids.add(id)
+                response(id)
+            }
+            return session.send("same draft", chat)
+        }
+        fun accepted() = json("""{"ok":true,"threadId":"task-a"}""")
+        assertFalse(sendWith { refusal(it) })
+        assertEquals("Hãy kiểm tra tin nhắn và rút gọn nếu cần.", session.actionError)
+        assertTrue(sendWith { accepted() }, session.actionError)
+        assertTrue(ids[0] != ids[1])
+        val failures = listOf<(String) -> MockResponse>(
+            { json("""{"ok":true}""") },
+            { json("""{"ok":true,"threadId":"other"}""") },
+            { json("{}", 400) },
+            { json("""{"error":"invalid_message"}""", 400) },
+            { json("""{"error":"Start a new conversation to continue."}""", 409) },
+            { refusal(it, status = 500) },
+            { refusal("wrong-id", status = 409) },
+            { refusal(it, thread = "wrong-thread") },
+            { json("""{"error":"Conflict","unadmitted":{"sendId":"$it","threadId":"task-a","scope":{}}}""", 409) },
+        )
+        for (ambiguous in failures) {
+            val start = ids.size
+            assertFalse(sendWith(ambiguous))
+            assertFalse(sendWith { refusal(it) })
+            assertTrue(sendWith { accepted() }, session.actionError)
+            assertEquals(3, ids.size - start)
+            assertEquals(1, ids.drop(start).distinct().size)
+        }
+        session.disconnect()
+    }
+
+    @Test
+    fun accountGroupRefusalRestoresOnlyASingleFreshDraft() {
+        val origin = "https://mobile.example.invalid"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(
+            id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
+        )
+        val scope = AccountWorkspaceScope(mobile.id, requireNotNull(PhoneTwinOwner.from(mobile)), 1, 1)
+        fun id() = java.util.UUID.randomUUID().toString()
+        val responder = id()
+        val group = AccountGroup(
+            id(), "Team", 1.0, listOf(responder, id()), id(), GroupResponder("member", responder),
+            true, listOf("member"), false, durableGroupTurnState = true,
+            groupConsentVersion = AccountGroupConsent.VERSION, groupConsentScope = "group",
+        )
+        val agents = AccountAgentCapabilities(
+            1, emptyList(), true, true, listOf("member"), false, true, AccountGroupConsent.VERSION, "group",
+        )
+        val workspace = AccountAgentWorkspace(scope, "fixture", 1, agents, listOf(group), true)
+        val intents = AccountOperationIntents()
+        intents.activate(workspace)
+        requireNotNull(intents.observe(workspace, AccountGroupPage(group, emptyList())))
+        fun begin(text: String): AccountGroupSend? {
+            requireNotNull(intents.edit(workspace, group, text, responder))
+            return intents.beginSend(workspace, group, text, responder)
+        }
+        assertNull(begin("\uFEFF"))
+        val fresh = requireNotNull(begin("Hello"))
+        assertTrue(intents.markDispatch(workspace, group, fresh))
+        intents.rejectSend(workspace, group, fresh)
+        assertNull(intents.chat(workspace, group)?.attempt)
+        assertEquals("Hello", intents.chat(workspace, group)?.draft)
+        val next = requireNotNull(begin("Hello"))
+        assertTrue(next.sendId != fresh.sendId)
+        repeat(2) { assertTrue(intents.markDispatch(workspace, group, next)) }
+        intents.rejectSend(workspace, group, next)
+        assertEquals(next, intents.chat(workspace, group)?.attempt)
+    }
+
+    @Test
+    fun mobileRejectionCannotReleaseAnOverlappingUnconfirmedAttempt() = runTest {
+        val session = session(mobile = true)
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val arrived = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val ids = java.util.concurrent.CopyOnWriteArrayList<String>()
+        messageResponses { _, id ->
+            ids.add(id)
+            when (ids.size) {
+                1 -> {
+                    arrived.complete(Unit)
+                    check(release.await(5, TimeUnit.SECONDS))
+                    json("{}", 500)
+                }
+                2 -> refusal(id, status = 409, message = "Start a new conversation to continue.")
+                else -> json("""{"ok":true,"threadId":"task-a"}""")
+            }
+        }
+        val first = async { session.send("overlap", chat) }
+        try {
+            arrived.await()
+            assertFalse(session.send("overlap", chat))
+        } finally {
+            release.countDown()
+        }
+        assertFalse(first.await())
+        assertTrue(session.send("overlap", chat), session.actionError)
+        assertEquals(3, ids.size)
+        assertEquals(1, ids.distinct().size)
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedBotAndRoomRefusalsDoNotConsumeTheTwentyUnconfirmedSlots() = runTest {
+        val session = session()
+        val bot = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val room = Chat.RoomChat(room("g1", "room-a"))
+        messageResponses { text, id ->
+            when {
+                text == "accepted" -> json("""{"ok":true,"threadId":"task-a"}""", 202)
+                text.startsWith("@AITwin") -> json(
+                    """{"error":"Not approved","pairedUnadmitted":{"sendId":"$id","groupId":"g1","threadId":"room-a"}}""", 409,
+                )
+                else -> json(
+                    """{"error":"Busy","code":"restarting","pairedUnadmitted":{"sendId":"$id","botId":"b1","threadId":"task-a"}}""", 409,
+                )
+            }
+        }
+        repeat(21) {
+            assertFalse(session.send("@AITwin question $it", room))
+            assertEquals("Not approved", session.actionError)
+            assertFalse(session.send("try $it", bot))
+            assertEquals("Busy", session.actionError)
+        }
+        assertTrue(session.send("accepted", bot), session.actionError)
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedRefusalDoesNotReleaseAnEarlierUncertainAttemptOrAnUnrelatedDestination() = runTest {
+        val session = session()
+        val room = Chat.RoomChat(room("g1", "room-a"))
+        val ids = java.util.concurrent.CopyOnWriteArrayList<String>()
+        fun rejected(id: String, group: String = "g1", thread: String = "room-a", key: String = "groupId",
+                     status: Int = 409, extra: String = "") = json(
+            """{"error":"Refused","pairedUnadmitted":{"sendId":"$id","$key":"$group","threadId":"$thread"}$extra}""", status,
+        )
+        suspend fun sendWith(response: (String) -> MockResponse): Boolean {
+            messageResponses { _, id -> ids.add(id); response(id) }
+            return session.send("same", room)
+        }
+        val failures = listOf<(String) -> MockResponse>(
+            { rejected("wrong") }, { rejected(it, group = "g2") }, { rejected(it, thread = "other") },
+            { rejected(it, key = "botId") }, { rejected(it, status = 500) }, { rejected(it, extra = ""","ok":true""") },
+            { refusal(it, thread = "room-a") }, { json("""{"error":"Not approved"}""", 409) },
+        )
+        for (ambiguous in failures) {
+            val start = ids.size
+            assertFalse(sendWith(ambiguous))
+            assertFalse(sendWith { rejected(it) })
+            assertTrue(sendWith { json("""{"ok":true,"threadId":"room-a"}""", 202) }, session.actionError)
+            assertEquals(3, ids.size - start)
+            assertEquals(1, ids.drop(start).distinct().size)
+        }
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedSendDoesNotInheritMobileSizeOrRejectionPolicy() = runTest {
+        val session = session()
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val ids = java.util.concurrent.CopyOnWriteArrayList<String>()
+        messageResponses { _, id ->
+            ids.add(id)
+            if (ids.size == 1) refusal(id)
+            else json("""{"ok":true,"threadId":"task-a"}""")
+        }
+        val text = "a".repeat(8193)
+        assertFalse(session.send(text, chat))
+        assertTrue(session.send(text, chat), session.actionError)
+        assertEquals(ids[0], ids[1])
+        session.disconnect()
+    }
+
+    @Test
+    fun fullPendingQueueRejectsNewFilesBeforeUploadButAllowsTheSameSendIdToRetry() = runTest {
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val session = session()
+        val file = PendingMessageAttachment(
+            data = byteArrayOf(1), name = "note.txt", mime = "text/plain", kind = PendingMessageAttachment.Kind.FILE,
+        )
+        val failUpload = java.util.concurrent.atomic.AtomicBoolean(true)
+        val confirmSend = java.util.concurrent.atomic.AtomicBoolean(false)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl?.encodedPath) {
+                "/api/files" -> if (failUpload.get()) json("{}", 500)
+                    else json("""{"path":"/files/note.txt","name":"note.txt","mime":"text/plain","bytes":1}""", 201)
+                "/api/bots/b1/messages" -> if (confirmSend.get()) json("""{"ok":true,"threadId":"task-a"}""")
+                    else json("{}", 500)
+                else -> json("{}", 404)
+            }
+        }
+        fun next() = requireNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+        assertFalse(session.send("never sent", listOf(file), chat))
+        assertEquals("/api/files", next().requestUrl?.encodedPath)
+        failUpload.set(false)
+        assertFalse(session.send("pending", listOf(file), chat))
+        val firstUpload = next().path
+        val sendId = body(next()).getValue("sendId")
+        repeat(19) { index ->
+            assertFalse(session.send("unconfirmed-$index", chat))
+            assertEquals("/api/bots/b1/messages", next().path)
+        }
+        val before = server.requestCount
+        assertFalse(session.send("new", listOf(file), chat))
+        assertEquals(Session.UNCONFIRMED_SEND_LIMIT, session.actionError)
+        assertEquals(before, server.requestCount)
+
+        failUpload.set(true)
+        assertFalse(session.send("pending", listOf(file), chat))
+        assertEquals(firstUpload, next().path)
+        failUpload.set(false)
+        confirmSend.set(true)
+        assertTrue(session.send("pending", listOf(file), chat), session.actionError)
+        assertEquals(firstUpload, next().path)
+        assertEquals(sendId, body(next()).getValue("sendId"))
+        assertTrue(session.send("new", listOf(file), chat), session.actionError)
+        assertEquals("/api/files", next().requestUrl?.encodedPath)
+        assertTrue(sendId != body(next()).getValue("sendId"))
+        session.disconnect()
+    }
+
+    @Test
+    fun fullPendingComputerAllowsAnotherToSendAndSurvivesSwitchAndSignOut() = runTest {
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        val session = session(otherComputer = true, streamFrames = MutableSharedFlow())
+        val ids = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl?.encodedPath != "/api/bots/b1/messages") return json("{}", 404)
+                ids.add(body(request).getValue("sendId"))
+                return if (ids.size <= 20) json("{}", 500) else json("""{"ok":true,"threadId":"task-a"}""")
+            }
+        }
+        fun approve(id: String) {
+            runCurrent()
+            assertEquals(id, session.connection.value?.id)
+            assertTrue(session.mobileSharing.set(requireNotNull(session.mobileSharing.choice.value), true))
+        }
+        repeat(20) { assertFalse(session.send("draft-$it", chat)) }
+        assertFalse(session.send("draft-20", chat))
+        assertEquals(Session.UNCONFIRMED_SEND_LIMIT, session.actionError)
+        assertEquals(20, ids.size)
+
+        session.switchComputer("other")
+        approve("other")
+        assertTrue(session.send("draft-0", chat), session.actionError)
+        assertTrue(ids[20] != ids[0])
+        session.switchComputer("fixture")
+        approve("fixture")
+        assertTrue(session.send("draft-0", chat), session.actionError)
+        assertEquals(ids[0], ids[21])
+
+        session.switchComputer("other")
+        approve("other")
+        session.signOutAndAwait()
+        approve("fixture")
+        assertEquals(listOf("fixture"), session.connections.value.map { it.id })
+        assertTrue(session.send("draft-1", chat), session.actionError)
+        assertEquals(ids[1], ids[22])
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedAudioUsesRawFileUploadAndSendsOnlyTheReturnedReference() = runTest {
+        val chief = bot("b1", "task-a", "task-a")
+        val session = session { Fleet(listOf(chief), emptyList()) }
+        session.openNotification(target("b1", "task-a"))
+        val clip = PendingMessageAttachment(
+            data = byteArrayOf(0, 1, 2, -1), name = "note.m4a", mime = "audio/mp4", kind = PendingMessageAttachment.Kind.FILE,
+        )
+        server.enqueue(json("""{"path":"/files/stored.m4a","name":"note.m4a","mime":"audio/mp4","bytes":4}""", 201))
+        server.enqueue(json("""{"ok":true,"threadId":"task-a"}"""))
+        assertTrue(session.send("", listOf(clip), Chat.BotChat(chief)), session.actionError)
+        val upload = server.takeRequest()
+        assertEquals("POST", upload.method)
+        assertEquals("/api/files?name=note.m4a&uploadId=" + clip.id, upload.path)
+        assertEquals("audio/mp4", upload.getHeader("Content-Type"))
+        assertTrue(clip.data.contentEquals(upload.body.readByteArray()))
+        val send = server.takeRequest()
+        assertEquals("/api/bots/b1/messages", send.path)
+        val message = body(send)
+        assertEquals("task-a", message["threadId"])
+        assertEquals("""<attached-file path="/files/stored.m4a" name="note.m4a" />""", message["text"])
+        assertEquals(2, server.requestCount)
+        session.disconnect()
+    }
+
+    @Test
+    fun failedReadAcknowledgementStaysQuietAndCanBeRetried() = runTest {
+        val session = session()
+        val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(json("{}"))
+        assertEquals(false, session.markRead(chat))
+        assertNull(session.actionError)
+        assertEquals(1, server.requestCount)
+        assertTrue(session.markRead(chat))
+        val attempts = List(2) { server.takeRequest() }
+        assertEquals(listOf("task-a", "task-a"), attempts.map { body(it)["threadId"] })
         session.disconnect()
     }
 
@@ -700,15 +1189,12 @@ class SessionP1Test {
     }
 
     @Test
-    fun roomSearchHitSwitchesItsTaskBeforeLoadingTheMatchedPage() = runTest {
-        val room = room("room-1", "room-task-1", "room-task-1", "room-task-2")
-        val switched = room.copy(threadId = "room-task-2")
+    fun roomSearchPreservesSharedTaskAndUnreadStateOnFailureAndSuccess() = runTest {
+        val initial = room("room-1", "room-task-1", "room-task-1", "room-task-2")
+        val room = initial.copy(tasks = initial.tasks?.map { it.copy(unread = it.threadId == "room-task-2") })
         val session = session { Fleet(emptyList(), listOf(room)) }
         assertIs<Chat.RoomChat>(session.openNotification(target("asker", "room-task-1")))
-        server.enqueue(json("""{"group":${CompanionJson.encodeToString(switched)}}"""))
-        server.enqueue(json("""{"messages":[{"id":"matched","role":"user","kind":"text","at":2,"text":"needle"}],"hasMore":false}"""))
-
-        val opened = session.open(SearchHit(
+        val hit = SearchHit(
             threadId = "room-task-2",
             messageId = "matched",
             at = 2.0,
@@ -720,16 +1206,21 @@ class SessionP1Test {
             groupId = "room-1",
             name = "room-1",
             onActivePath = true,
-        ))
-
+        )
+        server.enqueue(json("{}", code = 503))
+        assertNull(session.open(hit))
+        assertEquals(room, session.state.value.rooms.single())
+        assertEquals(1, server.requestCount)
+        server.enqueue(json("""{"messages":[{"id":"latest","role":"bot","kind":"text","at":3,"text":"new reply"}],"hasMore":true}"""))
+        server.enqueue(json("""{"messages":[{"id":"matched","role":"user","kind":"text","at":2,"text":"needle"}],"hasMore":false}"""))
+        val opened = session.open(hit)
         assertEquals("room-task-2", assertIs<Chat.RoomChat>(opened).threadId)
-        assertEquals(listOf("matched"), session.state.value.transcript("room-task-2").map(Message::id))
+        assertEquals(room, session.state.value.rooms.single())
+        assertEquals(listOf("matched", "latest"), session.state.value.transcript("room-task-2").map(Message::id))
+        assertEquals(3, server.requestCount)
         assertEquals(
-            listOf(
-                "POST /api/groups/room-1/tasks/room-task-2",
-                "GET /api/threads/room-task-2/messages?limit=50&around=matched",
-            ),
-            List(2) { server.takeRequest().let { "${it.method} ${it.path}" } },
+            List(2) { "GET /api/threads/room-task-2/messages?limit=50" } + "GET /api/threads/room-task-2/messages?limit=50&around=matched",
+            List(3) { server.takeRequest().let { "${it.method} ${it.path}" } },
         )
     }
 
@@ -871,12 +1362,43 @@ class SessionP1Test {
         assertTrue(session.actionError!!.contains("computer"))
     }
 
+    private fun messageResponses(reply: (String, String) -> MockResponse) {
+        val origin = server.url("/").toString().trimEnd('/')
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl?.encodedPath) {
+                "/.well-known/openmausbot/environment" ->
+                    json("""{"environmentId":"startupbot-mobile:$origin","label":"QA"}""")
+                "/api/bots/b1/messages", "/api/groups/g1/messages" -> {
+                    val payload = body(request)
+                    reply(payload.getValue("text"), payload.getValue("sendId"))
+                }
+                else -> json("{}", 404)
+            }
+        }
+    }
+
     private suspend fun TestScope.session(
         otherComputer: Boolean = false,
+        approved: Boolean = true,
         streamFrames: Flow<StreamFrame> = emptyFlow(),
+        mobile: Boolean = false,
         hydrate: suspend () -> Fleet = { Fleet(emptyList(), emptyList()) },
     ): Session {
-        val connection = requireNotNull(Connection.parse(server.url("/").toString())).copy(id = "fixture")
+        val transport = if (mobile) {
+            val certificate = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+            val host = HandshakeCertificates.Builder().heldCertificate(certificate).build()
+            val trust = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+            server.shutdown()
+            server = MockWebServer().apply {
+                useHttps(host.sslSocketFactory(), false)
+                start()
+            }
+            http.newBuilder().sslSocketFactory(trust.sslSocketFactory(), trust.trustManager).build()
+        } else http
+        val origin = server.url("/").toString().trimEnd('/')
+        val connection = requireNotNull(Connection.parse(origin)).copy(
+            id = "fixture", serverEnvironmentId = if (mobile) "startupbot-mobile:$origin" else null,
+        )
         return Session(
             scope = backgroundScope,
             connectionStore = object : ConnectionStore {
@@ -894,15 +1416,18 @@ class SessionP1Test {
             tokenStore = object : TokenStore {
                 override suspend fun save(connectionId: String, token: String) = Unit
                 override suspend fun read(connectionId: String): TokenStore.ReadResult =
-                    TokenStore.ReadResult.Found("device-token")
+                    TokenStore.ReadResult.Found(if (mobile) "sb_mobile_fixture" else "device-token")
                 override suspend fun remove(connectionId: String) = Unit
             },
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
-            httpClient = http,
+            httpClient = transport,
             eventsFn = { _, _, _ -> streamFrames },
             hydrateFn = { _, _ -> hydrate() },
-        ).also { it.awaitRestored() }
+        ).also {
+            it.awaitRestored()
+            if (approved) assertTrue(it.mobileSharing.set(requireNotNull(it.mobileSharing.choice.value), true))
+        }
     }
 
     private fun target(botId: String, threadId: String): NotificationTarget =

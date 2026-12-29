@@ -268,7 +268,8 @@ internal fun MobileEmailLogin(
         TextButton(modifier = actionSize, enabled = !busy, onClick = {
             try { browser.openUri("https://startupbot.ai/$edition/terms/") }
             catch (_: Exception) { error = context.getString(R.string.mobile_browser_unavailable) }
-        }) { Text(stringResource(R.string.startupbot_account_terms), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall) }
+        }) { Text(stringResource(R.string.startupbot_account_terms), textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
     }
 
     dialog(close,
@@ -294,8 +295,11 @@ internal fun MobileEmailLogin(
                             choosing = true
                         }
                     }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)) {
-                        Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center, fontSize = CompanionType.title)
+                        containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center,
+                            fontSize = CompanionType.title, fontWeight = FontWeight.Bold)
                     }
                     if (onConnect != null) ProviderChoices(onConnect) { emailFocus.requestFocus() }
                     accountTerms()

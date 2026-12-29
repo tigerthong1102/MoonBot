@@ -5,6 +5,7 @@ import XCTest
 
 private final class ApprovalRequestStub: URLProtocol {
     static var environmentBody: Data?
+    static var environmentStatus: Int?
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
     static var responseBody = Data()
@@ -19,14 +20,15 @@ private final class ApprovalRequestStub: URLProtocol {
         Self.paths.append(request.url!.path)
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
+        let environment = request.url?.path == "/.well-known/openmausbot/environment"
+        let status = request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status,
+            statusCode: environment ? Self.environmentStatus ?? status : status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        let environment = request.url?.path == "/.well-known/openmausbot/environment"
         client?.urlProtocol(self, didLoad: environment ? Self.environmentBody ?? Self.responseBody : Self.responseBody)
         client?.urlProtocolDidFinishLoading(self)
     }
@@ -57,6 +59,7 @@ final class ApprovalClientTests: XCTestCase {
     override func setUp() {
         super.setUp()
         ApprovalRequestStub.environmentBody = nil
+        ApprovalRequestStub.environmentStatus = nil
         ApprovalRequestStub.status = 200
         ApprovalRequestStub.paths = []
         ApprovalRequestStub.capturedRequest = nil
@@ -281,6 +284,25 @@ final class ApprovalClientTests: XCTestCase {
         }
     }
 
+    func testNativeCompanyIndexKeepsEveryEntryAndReviewStatus() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let entries = (1...100).map { ["id": "studio-\($0)", "name": "Công ty \($0)"] }
+        ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: [
+            "version": 100, "companies": entries, "reviewOnly": true
+        ])
+        let index = try await mobile.companies(account: "alice")
+        XCTAssertEqual(index.version, 100)
+        XCTAssertEqual(index.reviewOnly, true)
+        XCTAssertEqual(index.companies.map(\.id), entries.compactMap { $0["id"] })
+        XCTAssertEqual(index.companies.last?.name, "Công ty 100")
+    }
+
     func testNativeTodayCompanyReviewBindsTheDisplayedRecord() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))
@@ -381,6 +403,25 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.paths, ["/.well-known/openmausbot/environment"])
     }
 
+    func testApprovedModelTravelsWithBothMobileMessageFormats() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "fixture", session: session)
+        ApprovalRequestStub.responseBody = Data("""
+        {"ok":true,"threadId":"thread","environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        """.utf8)
+        let selected = ModelSelection(instanceId: "startupbot-text", model: "anthropic/claude-sonnet")
+        let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 1, threadInstance: UUID())
+        for draft in [nil, scope] {
+            _ = try await mobile.send(text: "sample", to: .bot(id: "bot", threadId: "thread"),
+                sendId: UUID().uuidString, draftScope: draft, requireAcknowledgement: true, approvedModel: selected.approvedMobileModel)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String:Any])
+            XCTAssertEqual(body["model"] as? String, selected.model)
+        }
+        XCTAssertNil(ModelSelection(instanceId: "custom", model: "anthropic/claude-sonnet").approvedMobileModel)
+    }
+
     func testScopedMobileSendKeepsTheChatDeadline() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))
@@ -395,12 +436,46 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.timeoutInterval, 120)
     }
 
+    func testMobileModelRefusalRequiresMatchingProofEvenWithoutDraftScope() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentStatus = 200
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        """.utf8)
+        let id = UUID().uuidString
+        for field in ["exact", "sendId", "threadId", "scope", "missing", "unavailable", "paired"] {
+            var evidence: [String: Any] = ["sendId": id, "threadId": "thread"]
+            if field == "sendId" || field == "threadId" { evidence[field] = "other" }
+            if field == "scope" {
+                evidence["scope"] = ["account": "alice", "historyGeneration": 2, "threadInstance": UUID().uuidString] as [String: Any]
+            }
+            var payload: [String: Any] = ["error": "Model unavailable"]
+            if field != "missing" { payload["unadmitted"] = evidence }
+            ApprovalRequestStub.status = field == "unavailable" ? 503 : 409
+            ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: payload)
+            let sender = field == "paired" ? try XCTUnwrap(client) : mobile
+            do {
+                _ = try await sender.send(text: "draft", to: .bot(id: "bot", threadId: "thread"), sendId: id,
+                                          requireAcknowledgement: true, approvedModel: field == "paired" ? nil : "old-model")
+                XCTFail("Unexpected acknowledgement")
+            } catch is CompanionClient.ScopedSendRefusal {
+                XCTAssertEqual(field, "exact")
+            } catch APIError.status(let status, _) {
+                XCTAssertEqual(status, ApprovalRequestStub.status)
+                XCTAssertNotEqual(field, "exact")
+            }
+        }
+    }
+
     func testScopedRefusalRequiresTheExactAttemptAndAuthority() async throws {
         let id = UUID().uuidString, instance = UUID()
         let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 2, threadInstance: instance)
         let original: [String: Any] = ["sendId": id, "threadId": "thread", "scope": [
             "account": "alice", "historyGeneration": 2, "threadInstance": instance.uuidString] as [String: Any]]
-        for responseStatus in [409, 402] {
+        for responseStatus in [400, 409, 402] {
             for field in ["exact", "sendId", "threadId", "account", "historyGeneration", "threadInstance", "legacy"] {
                 var evidence = original
                 if field == "sendId" || field == "threadId" { evidence[field] = "other" }
@@ -484,6 +559,78 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
         _ = try await client.send(text: "ordinary", to: .bot(id: "bot", threadId: "thread"), sendId: UUID().uuidString)
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
+    }
+
+    func testPairedUploadsAndMessagesHonorRevocationAfterCheckingServerIdentity() async throws {
+        var connection = try XCTUnwrap(Connection.parse("https://paired.example.invalid"))
+        connection.serverEnvironmentId = "test-environment"
+        let paired = CompanionClient(connection: connection, token: "fixture-only", session: session)
+        ApprovalRequestStub.environmentBody = Data(#"{"environmentId":"test-environment","label":"Fixture"}"#.utf8)
+        let revoked: @Sendable () async throws -> Void = { throw CancellationError() }
+        do {
+            _ = try await paired.uploadImage(data: Data([1]), mime: "image/png", beforeDispatch: revoked)
+            XCTFail("Revoked image upload reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await paired.uploadFile(data: Data([1]), name: "sample.weba", mime: "audio/webm", beforeDispatch: revoked)
+            XCTFail("Revoked file upload reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await paired.send(text: "fixture", to: .room(id: "room", threadId: "thread"),
+                                      sendId: UUID().uuidString, beforeDispatch: revoked)
+            XCTFail("Revoked room message reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await paired.send(text: "fixture", toBot: "bot", beforeDispatch: revoked)
+            XCTFail("Revoked bot message reached the server")
+        } catch is CancellationError {}
+        do {
+            _ = try await paired.send(text: "fixture", toRoom: "room", beforeDispatch: revoked)
+            XCTFail("Revoked room message reached the server")
+        } catch is CancellationError {}
+        XCTAssertEqual(ApprovalRequestStub.paths, Array(repeating: "/.well-known/openmausbot/environment", count: 5))
+    }
+
+    func testPersonalQuoteFailurePreservesTheCauseAndAuthenticationRejection() async throws {
+        let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 1, threadInstance: UUID())
+        for status in [409, 503, 401] {
+            ApprovalRequestStub.paths = []
+            ApprovalRequestStub.status = status
+            ApprovalRequestStub.responseBody = Data(#"{"error":"skill_paused"}"#.utf8)
+            do {
+                _ = try await client.sendPersonalText("sample", bot: "bot", thread: "thread", id: UUID().uuidString,
+                                                      scope: scope, retry: false, authorize: { true })
+                XCTFail("A failed quote cannot authorize a send")
+            } catch let failure as CompanionClient.PersonalSendNotDispatched {
+                XCTAssertNotEqual(status, 401)
+                guard case let .status(code, message)? = failure.cause else { return XCTFail("Missing quote error") }
+                XCTAssertEqual(code, status)
+                XCTAssertEqual(message, "skill_paused")
+            } catch APIError.status(let code, _) {
+                XCTAssertEqual(status, 401)
+                XCTAssertEqual(code, status)
+            }
+            XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot/personal-quote"])
+        }
+    }
+
+    func testPersonalQuoteRevokedAtDispatchCannotSubmitADraft() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        """.utf8)
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        do {
+            _ = try await mobile.sendPersonalText("sample", bot: "bot", thread: "thread", id: UUID().uuidString,
+                                                scope: scope, retry: false, authorize: { false })
+            XCTFail("Revocation must stop the quote")
+        } catch is CompanionClient.PersonalSendNotDispatched {}
+        XCTAssertEqual(ApprovalRequestStub.paths, ["/.well-known/openmausbot/environment"])
     }
 
     func testPlanRequestsHonorRevocationAfterCheckingServerIdentity() async throws {
@@ -846,8 +993,13 @@ final class ApprovalClientTests: XCTestCase {
         try assertTarget("/api/bots/bot-1/interrupt")
         try await client.markRead(botId: "bot-1", threadId: "thread-a")
         try assertTarget("/api/bots/bot-1/read")
-        try await client.markRead(roomId: "channel-1", threadId: "thread-a")
+        try await client.markRead(botId: "bot-1", threadId: "thread-a", throughId: "fifth-answer")
+        let seen = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: seen), ["threadId":"thread-a","throughId":"fifth-answer"])
+        try await client.markRead(roomId: "channel-1", threadId: "thread-a", throughId: "last-visible")
         try assertTarget("/api/groups/channel-1/read")
+        let receipt = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: receipt), ["threadId":"thread-a","throughId":"last-visible"])
         try await client.cancelQueued("queued-a", to: .bot(id: "bot-1", threadId: "thread-a"))
         try assertTarget("/api/bots/bot-1/queue/queued-a")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.httpMethod, "DELETE")

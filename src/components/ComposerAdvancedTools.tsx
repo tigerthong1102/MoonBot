@@ -7,11 +7,7 @@ import { PhonePlus } from "./PhonePlus";
 import { PlaceChip } from "./PlaceChip";
 import type { ApprovalChoice } from "./thread-approval";
 
-/**
- * The start of Advanced mode's footer under the field: one + holding every tool, the model, and a chip only for what
- * this conversation changes: Work until done while it is on, an approval level other than the bot's own, a pinned place.
- */
-export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient, onAttach, onMedia, onVoice, onConnectZalo, goal, webFind, teach, approval, callBotId, onPin }: {
+export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient, onAttach, onMedia, onVoice, onConnectApps, goal, webFind, teach, approval, callBotId, onPin }: {
   profile?: Bot;
   /** The bot as this conversation runs it; undefined in a room. */
   bot?: Bot;
@@ -19,7 +15,7 @@ export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient
   locked: boolean;
   remoteClient: boolean;
   onAttach: () => void;
-  onConnectZalo?: () => void;
+  onConnectApps?: () => void;
   onVoice?: (mode:import("@/lib/browser-voice").VoiceMode)=>void;
   onMedia?: (type:"image"|"video"|"screen")=>void;
   goal?: { on: boolean; onToggle: () => void; solo?: boolean };
@@ -34,7 +30,7 @@ export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient
   return (
     <div data-composer-tools className="flex min-w-0 flex-wrap items-center gap-1">
       {!locked && (
-        <PhonePlus quiet onConnectZalo={onConnectZalo} onVoice={onVoice} onMedia={onMedia} onAttach={onAttach} goal={goal} webFind={webFind} teach={teach} callBotId={callBotId}
+        <PhonePlus quiet onConnectApps={onConnectApps} onVoice={onVoice} onMedia={onMedia} onAttach={onAttach} goal={goal} webFind={webFind} teach={teach} callBotId={callBotId}
           approval={approval && bot && { name: bot.name, choice: approval }} place={place} />
       )}
       {bot && (isPlaceId(bot.id) ? <PlacedModelPill bot={bot} quiet /> : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} quiet />)}

@@ -231,6 +231,23 @@ struct TemporaryChatText {
     }
 }
 
+struct PairedSendIDs<Message: Hashable> {
+    private let pairing = UUID()
+    private var ledger = MobileSendIDs<Message>()
+
+    mutating func reserve(_ message: Message, attempt: UUID) -> String? {
+        ledger.reserve(message, scope: nil, revision: pairing, attempt: attempt)?.id
+    }
+
+    mutating func confirmUnadmitted(_ message: Message, attempt: UUID) {
+        _ = ledger.confirmUnadmitted(message, scope: nil, revision: pairing, attempt: attempt)
+    }
+
+    mutating func acknowledge(_ id: String, message: Message) {
+        ledger.acknowledge(id, message: message, scope: nil, revision: pairing)
+    }
+}
+
 struct MobileSendIDs<Message: Hashable> {
     private struct Key: Hashable {
         let revision: UUID
@@ -238,8 +255,13 @@ struct MobileSendIDs<Message: Hashable> {
         let message: Message
     }
 
-    private struct Pending {
+    struct Reservation: Equatable {
         let id: String
+        let approvedModel: String?
+    }
+
+    private struct Pending {
+        let reservation: Reservation
         var state: State
         enum State: Equatable {
             case unadmitted
@@ -271,20 +293,31 @@ struct MobileSendIDs<Message: Hashable> {
         return entry.state != .unadmitted
     }
 
+    func permitsModel(_ model: String?, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
+        guard let previous = pending[Key(revision: revision, scope: scope, message: message)],
+              previous.state != .unadmitted else { return true }
+        return previous.reservation.approvedModel == model
+    }
+
     mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
-                          attempt: UUID = UUID()) -> String? {
+                          attempt: UUID = UUID(), approvedModel: String? = nil) -> Reservation? {
         let key = Key(revision: revision, scope: scope, message: message)
         if pending[key] == nil, pending.count >= 20 {
             guard let available = pending.first(where: { $0.value.state == .unadmitted }) else { return nil }
             pending.removeValue(forKey: available.key)
         }
-        var entry = pending[key] ?? Pending(id: UUID().uuidString, state: .unadmitted)
-        entry.state = entry.state == .unadmitted ? .attempting(attempt) : .uncertain
-        pending[key] = entry
-        return entry.id
+        if var existing = pending[key], existing.state != .unadmitted {
+            guard existing.reservation.approvedModel == approvedModel else { return nil }
+            existing.state = .uncertain
+            pending[key] = existing
+            return existing.reservation
+        }
+        let reservation = Reservation(id: pending[key]?.reservation.id ?? UUID().uuidString, approvedModel: approvedModel)
+        pending[key] = Pending(reservation: reservation, state: .attempting(attempt))
+        return reservation
     }
 
-    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID,
+    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
                                     attempt: UUID) -> Bool {
         let key = Key(revision: revision, scope: scope, message: message)
         guard pending[key]?.state == .attempting(attempt) else { return false }
@@ -294,6 +327,6 @@ struct MobileSendIDs<Message: Hashable> {
 
     mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) {
         let key = Key(revision: revision, scope: scope, message: message)
-        if pending[key]?.id == id { pending[key] = nil }
+        if pending[key]?.reservation.id == id { pending[key] = nil }
     }
 }

@@ -10,6 +10,8 @@ struct CompanyWorkspaceView: View {
     let revision: UUID
     let account: String
     @State private var index: CompanyIndex?
+    @State private var companyQuery: String
+    @State private var selection: AgentDirectory.NamedRow<CompanyIndex.Entry>?
     @State private var record: CompanyRecord?
     @State private var setup = CompanySetup()
     @State private var companyLanguage: AppLanguage = .system
@@ -21,6 +23,13 @@ struct CompanyWorkspaceView: View {
     @State private var busy = false
     @State private var ticket = UUID()
     @State private var preparedID: String?
+
+    init(connectionID: String, revision: UUID, account: String, search: String = "") {
+        self.connectionID = connectionID
+        self.revision = revision
+        self.account = account
+        _companyQuery = State(initialValue: search)
+    }
 
     private var current: Bool {
         session.isMobileAccount && session.connection?.id == connectionID && session.clientRevision == revision
@@ -39,17 +48,15 @@ struct CompanyWorkspaceView: View {
                         } else if let record {
                             company(record)
                         } else if let index {
-                            ForEach(index.companies) { entry in
-                                Button { run(.visit(entry.id)) } label: { Text(verbatim: entry.name) }
-                            }
+                            companyPicker(index)
                             if index.reviewOnly == true {
                                 Text("Ken is temporarily unavailable. Check your allowance or try again later.")
-                            } else if index.companies.count < 8 {
+                            } else {
                                 Button("Create") {
                                     if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
                                     editing = true
                                 }
-                            } else { Text("Limit of 8 companies reached.") }
+                            }
                         }
                         if busy { ProgressView() }
                     }
@@ -94,11 +101,40 @@ struct CompanyWorkspaceView: View {
                 ticket = UUID()
                 if busy { failed = true; editing = false; preview = false }
                 busy = false
+                selection = nil
                 record = nil
                 if !editing { index = nil }
             }
         }
         .onDisappear { ticket = UUID() }
+    }
+
+    @ViewBuilder private func companyPicker(_ index: CompanyIndex) -> some View {
+        let rows = AgentDirectory.namedRows(index.companies, name: \.name, matching: companyQuery)
+        if index.companies.count > 1 || !companyQuery.isEmpty {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search", text: $companyQuery)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("company-search")
+                if !companyQuery.isEmpty {
+                    Button("Clear", systemImage: "xmark.circle.fill") { companyQuery = "" }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+            }
+        }
+        if rows.isEmpty && !companyQuery.isEmpty {
+            ContentUnavailableView.search(text: companyQuery)
+        }
+        ForEach(rows) { row in
+            Button {
+                selection = row
+                run(.visit(row.id))
+            } label: {
+                Text(verbatim: row.title)
+            }
+        }
     }
 
     @ViewBuilder private func companySetup(_ index: CompanyIndex) -> some View {
@@ -145,7 +181,11 @@ struct CompanyWorkspaceView: View {
 
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
-            Text(verbatim: value.name).font(.headline)
+            if let selection, selection.id == value.id, selection.item.name == value.name {
+                Text(verbatim: selection.title).font(.headline)
+            } else {
+                Text(verbatim: value.name).font(.headline)
+            }
             if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
                 LabeledContent("Language") { Text(language.label) }
             }
@@ -295,6 +335,7 @@ struct CompanyWorkspaceView: View {
                     }
                     guard ticket == request, current else { return }
                     index = next
+                    selection = nil
                     record = nil
                 }
             } catch {
@@ -307,6 +348,7 @@ struct CompanyWorkspaceView: View {
                     kenLimited = true
                     return
                 }
+                selection = nil
                 record = nil
                 index = nil
                 failed = true
@@ -625,6 +667,203 @@ private struct KenPlanSection: View {
             if manualModel == nil, let previousModel = previous?.model {
                 manualModel = offer.models.contains(previousModel) ? previousModel : ""
             }
+        }
+    }
+}
+
+struct AgentWorkspaceDirectory: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.locale) private var locale
+    @State private var filter = ""
+    @State private var verifying = false
+    @State private var failed = false
+    @State private var company: CompanyScope?
+    private struct CompanyScope: Identifiable {
+        let id: String
+        let account: String
+        let search: String
+    }
+    let revision: UUID
+    let open: (Chat) -> Void
+
+    private var current: Bool { phase == .active && revision == session.clientRevision }
+
+    private var companyQuery: String {
+        let term = filter.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(localized: "My company", locale: locale).localizedCaseInsensitiveCompare(term) == .orderedSame ? "" : term
+    }
+
+    private func matches(_ value: String) -> Bool {
+        filter.isEmpty || value.localizedCaseInsensitiveContains(filter)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if current {
+                    if session.isMobileAccount, let id = session.connection?.id {
+                        Button { verifyCompany(id) } label: {
+                            HStack {
+                                Label("My company", systemImage: "building.2")
+                                Spacer()
+                                if verifying {
+                                    ProgressView()
+                                } else if !companyQuery.isEmpty {
+                                    Label { Text(verbatim: companyQuery).lineLimit(1) } icon: {
+                                        Image(systemName: "magnifyingglass")
+                                    }.foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("agents-company")
+                        .disabled(verifying || session.status != .live)
+                        if failed { Text("Could not load today’s activity.").foregroundStyle(.secondary) }
+                    }
+                    if session.connections.count > 1 {
+                        Section {
+                            ForEach(session.connections.filter { matches(AgentDirectory.workspaceName($0, among: session.connections)) }) { saved in
+                                let selected = saved.id == session.connection?.id
+                                Button {
+                                    guard current, session.connections.contains(saved), !selected else { return }
+                                    dismiss()
+                                    session.switchComputer(to: saved.id)
+                                } label: {
+                                    Label { Text(verbatim: AgentDirectory.workspaceName(saved, among: session.connections)) } icon: {
+                                        Image(systemName: selected ? "checkmark" : "arrow.left.arrow.right")
+                                    }
+                                }
+                                .disabled(selected)
+                            }
+                        }
+                    }
+                    let labels = AgentDirectory.displayNames(session.state.bots)
+                    let rooms = session.state.sidebarSections.flatMap(\.channels)
+                    let roomLabels = AgentDirectory.qualifiers(rooms.map { ($0.id, $0.name, nil) })
+                    departments(labels, roomLabels: roomLabels)
+                    projects(labels)
+                    if !filter.isEmpty && !hasMatches(labels, roomLabels: roomLabels) {
+                        ContentUnavailableView.search(text: filter)
+                    }
+                }
+            }
+            .navigationTitle("Workspace")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .always))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
+            }
+            .sheet(item: $company) { value in
+                CompanyWorkspaceView(connectionID: value.id, revision: revision, account: value.account, search: value.search)
+            }
+        }
+    }
+
+    private func roomName(_ room: Room, _ labels: [String: String]) -> String {
+        [room.name, labels[room.id]].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func hasMatches(_ labels: [String: String], roomLabels: [String: String]) -> Bool {
+        if session.isMobileAccount && session.connection != nil { return true }
+        if session.connections.count > 1 && session.connections.contains(where: {
+            matches(AgentDirectory.workspaceName($0, among: session.connections))
+        }) { return true }
+        if session.state.sidebarSections.contains(where: { section in
+            matches(section.name) || (section.chiefs + section.bots).contains { matches(labels[$0.id] ?? $0.name) }
+                || section.channels.contains { matches(roomName($0, roomLabels)) }
+        }) { return true }
+        return session.state.bots.contains { bot in
+            bot.hidden != true && bot.projects?.isEmpty == false &&
+                bot.localizedThreadGroups(matching: matches(labels[bot.id] ?? bot.name) ? "" : filter).contains { $0.project != nil }
+        }
+    }
+
+    private func departments(_ labels: [String: String], roomLabels: [String: String]) -> some View {
+        Section {
+            ForEach(session.state.sidebarSections) { section in
+                let members = section.chiefs + section.bots
+                let full = matches(section.name)
+                let bots = members.filter { full || matches(labels[$0.id] ?? $0.name) }
+                let rooms = section.channels.filter { full || matches(roomName($0, roomLabels)) }
+                if !bots.isEmpty || !rooms.isEmpty {
+                    DisclosureGroup {
+                        ForEach(bots) { bot in
+                            Button {
+                                guard current, let latest = session.state.bot(bot.id), latest.hidden != true else { return }
+                                open(.bot(latest))
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: labels[bot.id] ?? bot.name)
+                                    if !bot.title.isEmpty {
+                                        Text(verbatim: bot.title).font(CompanionType.detail).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        ForEach(rooms) { room in
+                            Button {
+                                guard current, let latest = session.state.sidebarSections.first(where: { $0.id == section.id })?
+                                    .channels.first(where: { $0.id == room.id }) else { return }
+                                open(.room(latest))
+                            } label: { Text(verbatim: roomName(room, roomLabels)) }
+                        }
+                    } label: {
+                        HStack {
+                            Label { Text(verbatim: section.name) } icon: { Image(systemName: "person.3") }
+                            Spacer()
+                            Text(members.count + section.channels.count, format: .number).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func projects(_ labels: [String: String]) -> some View {
+        Section {
+            ForEach(session.state.bots.filter { $0.hidden != true && $0.projects?.isEmpty == false }) { bot in
+                ForEach(bot.localizedThreadGroups(matching: matches(labels[bot.id] ?? bot.name) ? "" : filter)) { group in
+                    if let project = group.project {
+                        DisclosureGroup {
+                            ForEach(group.tasks, id: \.threadId) { task in
+                                Button {
+                                    guard current, let latest = session.state.bot(bot.id), latest.hidden != true,
+                                          latest.tasks?.contains(where: { $0.threadId == task.threadId && $0.projectId == project.id }) == true,
+                                          let target = latest.projected(forThread: task.threadId) else { return }
+                                    open(.bot(target))
+                                } label: { Text(verbatim: task.displayTitle(untitled: String(localized: "Untitled thread"))) }
+                                .accessibilityIdentifier("directory-thread." + task.threadId)
+                            }
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: project.name)
+                                    Text(verbatim: labels[bot.id] ?? bot.name).font(CompanionType.detail).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: "folder") }
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+
+    private func verifyCompany(_ id: String) {
+        guard current, !verifying, session.isMobileAccount, session.status == .live, session.connection?.id == id else { return }
+        let search = companyQuery
+        verifying = true
+        failed = false
+        Task {
+            defer { verifying = false }
+            let since = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+            let result = try? await session.mobileToday(connectionID: id, since: Int64(since * 1000))
+            guard current, session.isMobileAccount, session.status == .live, session.connection?.id == id else { return }
+            guard let account = result?.0.opcAccount, account == result?.1.account else { failed = true; return }
+            company = CompanyScope(id: id, account: account, search: search)
         }
     }
 }

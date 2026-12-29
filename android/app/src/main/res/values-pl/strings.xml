@@ -265,6 +265,12 @@
     <string name="ui_snooze">Odłóż %1$s</string>
     <string name="ui_something_went_wrong">Coś się nie udało</string>
     <string name="ui_speak_replies">Czytaj odpowiedzi na głos</string>
+    <string name="ui_voice_mic_access">Dyktowanie wymaga dostępu do mikrofonu. Włącz go w sekcji Ustawienia → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">Dyktowanie jest niedostępne w tym języku.</string>
+    <string name="ui_voice_start_failed">Nie udało się uruchomić mikrofonu.</string>
+    <string name="ui_voice_transcribe_failed">Nie udało się zamienić mowy na tekst.</string>
+    <string name="ui_retry_original_model">Nie potwierdzono poprzedniej wysyłki. Sprawdź historię czatu i wybierz pierwotny model, aby spróbować ponownie.</string>
+    <string name="ui_send_unconfirmed_limit">Wstrzymano wysyłanie nowych wiadomości, ponieważ serwer nie potwierdził jeszcze wysłania 20 wiadomości. Sprawdź historię czatu i dane o zużyciu. Po ponownym uruchomieniu aplikacja traci identyfikatory służące do rozpoznawania ponownych prób wysłania, więc opłata może zostać pobrana dwa razy. Jeśli chcesz ponowić wysyłanie, użyj tego samego czatu i nie zmieniaj wiadomości ani ustawienia zapisu szkiców na urządzeniu. Każde potwierdzenie serwera zwalnia miejsce na jedną wiadomość. W razie wątpliwości przed kolejną próbą skontaktuj się z pomocą techniczną.</string>
     <string name="ui_start_dictation">Rozpocznij dyktowanie</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Status</string>

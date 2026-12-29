@@ -265,6 +265,12 @@
     <string name="ui_snooze">Отложить %1$s</string>
     <string name="ui_something_went_wrong">Что-то не так</string>
     <string name="ui_speak_replies">Озвучивать ответы</string>
+    <string name="ui_voice_mic_access">Для диктовки нужен доступ к микрофону. Разрешите его в разделе «Настройки» → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">Диктовка для этого языка недоступна.</string>
+    <string name="ui_voice_start_failed">Не удалось включить микрофон.</string>
+    <string name="ui_voice_transcribe_failed">Не удалось распознать речь.</string>
+    <string name="ui_retry_original_model">Предыдущая отправка не подтверждена. Проверьте историю чата и выберите исходную модель для повторной попытки.</string>
+    <string name="ui_send_unconfirmed_limit">Отправка новых сообщений приостановлена. Сервер не подтвердил 20 отправок. Проверьте историю чатов и данные об использовании ИИ. При перезапуске приложения теряются идентификаторы повторных отправок, поэтому плата может списаться дважды. Чтобы повторить отправку, не меняйте само сообщение, чат и настройку сохранения черновиков на устройстве. Каждое подтверждение сервера освобождает место для одного сообщения. Если сомневаетесь, перед повторной отправкой обратитесь в поддержку.</string>
     <string name="ui_start_dictation">Начать диктовку</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Статус</string>

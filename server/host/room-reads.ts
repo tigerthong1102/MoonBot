@@ -133,11 +133,13 @@ export function createPersonRooms(deps: PersonRoomsDeps) {
       const path = deps.store().activePath(task.threadId);
       const readUpTo = task.threadId === group.threadId ? currentRead : reads.readUpTo(group.id, person, task.threadId);
       const unread = roomUnreadFor(path, readUpTo, task.unread ?? false, atOf(task.threadId));
-      return { ...task, unread };
+      if (unread === task.unread && readUpTo === task.lastReadMessageId) return task;
+      const { lastReadMessageId: _sharedTask, ...fields } = task;
+      return { ...fields, unread, ...(readUpTo ? { lastReadMessageId: readUpTo } : {}) };
     });
     const unread = tasks ? tasks.some((task) => task.unread) : roomUnreadFor(currentPath, currentRead, group.unread, atOf(group.threadId));
     if (unread === group.unread && currentRead === group.lastReadMessageId &&
-      (!tasks || tasks.every((task, index) => task.unread === group.tasks?.[index]?.unread))) return group;
+      (!tasks || tasks.every((task, index) => task === group.tasks?.[index]))) return group;
     const { lastReadMessageId: _shared, ...rest } = group;
     return { ...rest, tasks, unread, ...(currentRead ? { lastReadMessageId: currentRead } : {}) };
   }

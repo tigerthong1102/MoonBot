@@ -265,6 +265,12 @@
     <string name="ui_snooze">พักเธรด %1$s ไว้ก่อน</string>
     <string name="ui_something_went_wrong">เกิดข้อผิดพลาด</string>
     <string name="ui_speak_replies">อ่านคำตอบออกเสียง</string>
+    <string name="ui_voice_mic_access">การป้อนตามคำบอกต้องใช้สิทธิ์เข้าถึงไมโครโฟน เปิดสิทธิ์ได้ที่การตั้งค่า → StartupBot</string>
+    <string name="ui_voice_no_recognizer">ภาษานี้ไม่รองรับการป้อนตามคำบอก</string>
+    <string name="ui_voice_start_failed">เปิดไมโครโฟนไม่ได้</string>
+    <string name="ui_voice_transcribe_failed">ถอดเสียงเป็นข้อความไม่ได้</string>
+    <string name="ui_retry_original_model">ยังไม่ได้รับการยืนยันการส่งครั้งก่อน โปรดตรวจสอบประวัติแชทและเลือกรุ่นเดิมเพื่อลองอีกครั้ง</string>
+    <string name="ui_send_unconfirmed_limit">ระบบระงับการส่งข้อความใหม่ชั่วคราวเพราะเซิร์ฟเวอร์ยังไม่ยืนยันการส่ง 20 รายการ ตรวจสอบประวัติแชทและการใช้งาน หากเริ่มแอปใหม่ ID ที่ใช้ระบุการส่งซ้ำจะหายไปและคุณอาจถูกเรียกเก็บเงินสองครั้ง หากต้องการลองอีกครั้ง ให้ส่งข้อความเดิมโดยไม่แก้ไขในแชทเดิมและใช้การตั้งค่าเดิมสำหรับบันทึกฉบับร่างในเครื่อง เมื่อเซิร์ฟเวอร์ยืนยันแต่ละรายการ คุณจะส่งข้อความเพิ่มได้อีก 1 ข้อความ หากไม่แน่ใจ โปรดติดต่อฝ่ายสนับสนุนก่อนส่งซ้ำ</string>
     <string name="ui_start_dictation">เริ่มการป้อนตามคำบอก</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">สถานะ</string>

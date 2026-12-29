@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The phone composer: a round + beside one pill, in Simple and Advanced mode. The buttons Advanced shows in a row
-// (attach, approval level, where the bot works, Finish together) are entries of that +, and the call button is inverse.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -69,6 +67,7 @@ function openPlus() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json({}));
   fixture.advanced = false;
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width: 767.98px"), addEventListener() {}, removeEventListener() {} }));
   fixture.liveCall = null;
@@ -92,16 +91,16 @@ afterEach(() => {
 });
 
 describe("the phone composer", () => {
-  it("shows only the + and the pill in Simple mode, with an inverse voice button", () => {
+  it("shows only the paperclip and the pill in Simple mode, with an inverse voice button", () => {
     render({ bot });
-    expect(plus()).not.toBeNull();
+    expect(plus()?.querySelector(".lucide-paperclip")).toBeTruthy();
     expect(fixture.call).toMatchObject({ placement: "composer", inverse: true });
     expect(fixture.call?.fill).toBeUndefined();
     openPlus();
     expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).not.toContain("place");
   });
 
-  it.each([false, true])("keeps plain canvas behind the whole row in both modes (advanced: %s), the + as well as the pill", (advanced) => {
+  it.each([false, true])("keeps plain canvas behind the whole row in both modes (advanced: %s), the paperclip as well as the pill", (advanced) => {
     fixture.advanced = advanced;
     render({ bot });
     const backdrop = container.querySelector("[data-composer-backdrop]")!.className.split(" ");
@@ -109,8 +108,9 @@ describe("the phone composer", () => {
     expect(backdrop).not.toContain("top-1/2");
   });
 
-  it("moves Advanced mode's row of buttons into the +", () => {
+  it("moves Advanced mode's row of buttons into the paperclip", () => {
     fixture.advanced = true;
+    vi.stubGlobal("ogb", { remoteClient: { active: false } });
     render({ bot });
     expect(container.querySelector('button[aria-label="Attach a file"]')).toBeNull();
     expect(container.querySelector('[aria-label^="Ask for approval for"]')).toBeNull();
@@ -120,9 +120,11 @@ describe("the phone composer", () => {
     const keys = [...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"));
     expect(keys).toEqual(expect.arrayContaining(["attach", "teach", "place", "approval", "call:turns", "call:live"]));
     expect(item("place")?.textContent).toContain("Works on");
+    click(item("apps"));
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: true, surface: "apps" });
   });
 
-  it("gives Advanced mode on a wider screen its quiet footer + instead of the round one", () => {
+  it("gives Advanced mode on a wider screen its quiet footer paperclip instead of the round one", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: !query.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
     fixture.advanced = true;
     render({ bot });

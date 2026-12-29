@@ -8,4 +8,6 @@
     <string name="switch_empty">尚無對話</string>
     <string name="switch_no_match">找不到相符項目</string>
     <string name="switch_more">更多對話</string>
+    <string name="switch_web_chats">網頁版對話</string>
+    <string name="home_recent_chats">最近的聊天</string>
 </resources>

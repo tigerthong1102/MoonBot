@@ -265,6 +265,12 @@
     <string name="ui_snooze">Adiar %1$s</string>
     <string name="ui_something_went_wrong">Algo deu errado</string>
     <string name="ui_speak_replies">Ler respostas em voz alta</string>
+    <string name="ui_voice_mic_access">O ditado precisa de acesso ao microfone. Ative o acesso em Ajustes → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">O ditado não está disponível para este idioma.</string>
+    <string name="ui_voice_start_failed">Não foi possível iniciar o microfone.</string>
+    <string name="ui_voice_transcribe_failed">Não foi possível transcrever isso.</string>
+    <string name="ui_retry_original_model">O envio anterior não foi confirmado. Confira o histórico da conversa e escolha o modelo original para tentar novamente.</string>
+    <string name="ui_send_unconfirmed_limit">O envio de novas mensagens está pausado porque o servidor ainda não confirmou 20 envios. Confira o histórico de conversas e o uso. Se você reiniciar o app, ele perderá os identificadores usados para reconhecer novas tentativas e você poderá pagar duas vezes. Para tentar novamente, reenvie a mensagem sem alterações, na mesma conversa e com a mesma configuração de salvamento local de rascunhos. Cada confirmação do servidor libera espaço para mais uma mensagem. Em caso de dúvida, fale com o suporte antes de tentar novamente.</string>
     <string name="ui_start_dictation">Iniciar o ditado</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Status</string>

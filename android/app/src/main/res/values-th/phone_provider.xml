@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">โมเดลนี้ไม่อยู่ในรายการแล้ว โปรดเลือกโมเดลอื่น</string>
     <string name="ui_discard_changes">ทิ้งการเปลี่ยนแปลงที่ยังไม่ได้บันทึกไหม</string>
     <string name="ui_discard_edits">ทิ้งการเปลี่ยนแปลง</string>
+    <string name="phone_connect_ai">เชื่อมต่อ AI</string>
+    <string name="phone_subscriptions">การสมัครใช้บริการ</string>
+    <string name="phone_home_hint">เชื่อมต่อ AI เพื่อเริ่มต้น</string>
+    <string name="provider_subscription_hint">มีแพ็กเกจอยู่แล้วใช่ไหม เชื่อมต่อบนคอมพิวเตอร์ก่อน แล้วจับคู่กับโทรศัพท์</string>
+    <string name="updates_empty_title">ไม่มีรายการที่ต้องดำเนินการ</string>
+    <string name="updates_empty_description">เมื่อบอตหยุดรอคำตอบ กำลังทำงาน หรือทำงานเสร็จ สถานะจะแสดงที่นี่</string>
 </resources>

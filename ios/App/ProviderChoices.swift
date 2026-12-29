@@ -1,95 +1,94 @@
+import CompanionCore
 import SwiftUI
 
+struct AIProviderCatalog: Decodable {
+    struct Entry: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let driverKind: String?
+        let direct: String?
+        var logo: String? = nil
+        var access: String? = nil
+
+        var api: DirectProvider? { direct.flatMap(DirectProvider.init(rawValue:)) }
+
+        func matches(_ query: String) -> Bool {
+            query.isEmpty || name.localizedStandardContains(query) || id.localizedStandardContains(query)
+                || direct?.localizedStandardContains(query) == true
+        }
+    }
+
+    let featured: [Entry]
+    let providers: [Entry]
+
+    static let current: Self = {
+        guard let url = Bundle.main.url(forResource: "mobile-ai-providers", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(Self.self, from: data) else {
+            return Self(featured: [], providers: [])
+        }
+        return catalog
+    }()
+
+    var shortcuts: [Entry] {
+        featured.compactMap { shortcut in
+            guard let entry = providers.first(where: { $0.id == shortcut.id }) else { return nil }
+            return Entry(id: shortcut.id, name: shortcut.name, driverKind: entry.driverKind, direct: entry.direct, logo: entry.logo, access: entry.access)
+        }
+    }
+
+    var registrationKeys: [Entry] {
+        let available = keys
+        return shortcuts.compactMap { shortcut in
+            let source = shortcut.id == "chatgpt" ? DirectProvider.openAI : shortcut.api
+            return available.first { $0.api == source }
+        }
+    }
+
+    var keys: [Entry] {
+        var seen = Set<DirectProvider>()
+        let ordered = providers.filter { $0.id == "openai" } + shortcuts + providers
+        let known = ordered.compactMap { entry -> Entry? in
+            guard let api = entry.api, seen.insert(api).inserted else { return nil }
+            return Entry(id: entry.id, name: api.rawValue, driverKind: entry.driverKind, direct: api.rawValue, logo: entry.logo)
+        }
+        return known + DirectProvider.allCases.filter { !seen.contains($0) }.map {
+            Entry(id: $0.rawValue, name: $0 == .glm ? "Z.ai" : $0.rawValue, driverKind: nil, direct: $0.rawValue)
+        }
+    }
+}
+
+private typealias Provider = AIProviderCatalog.Entry
+
+private struct SubscriptionGuidance: View {
+    var body: some View {
+        Text("Using a subscription? Connect on your computer first, then pair your phone.", tableName: "DirectChat")
+            .font(CompanionType.detail)
+            .foregroundStyle(Color.primary.opacity(0.72))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct ProviderChoices: View {
+    @EnvironmentObject private var session: Session
     let onConnect: () -> Void
     let signIn: () -> Void
     @State private var expanded = false
-    @State private var query = ""
     @State private var selection: Provider?
-    @State private var catalogSelection: Provider?
-    @EnvironmentObject private var session: Session
-
-    private struct Provider: Identifiable {
-        let id: String
-        let tint: Color
-        var direct: DirectProvider? {
-            if id == "Z.ai" { return .glm }
-            return DirectProvider(rawValue: id)
-        }
-        init(_ name: String, _ tint: Color = .primary) {
-            id = name
-            self.tint = tint
-        }
-    }
-
-    private static let featured = [
-        Provider("ChatGPT"), Provider("Claude", Color(red: 0.86, green: 0.44, blue: 0.30)), Provider("Gemini"),
-        Provider("OpenRouter"), Provider("Grok"), Provider("DeepSeek", .blue)
-    ]
-    private static let catalog = [Provider("OpenAI")] + featured + [
-        Provider("MiniMax"), Provider("Mistral"),
-        Provider("Qwen Code"), Provider("Kimi"),
-        Provider("Groq"), Provider("Z.ai"),
-        Provider("Qwen"), Provider("GitHub Copilot"),
-        Provider("Antigravity"), Provider("Cerebras"),
-        Provider("Cline"), Provider("Command Code"),
-        Provider("Devin"), Provider("Droid"),
-        Provider("Fireworks AI"), Provider("Greenference"),
-        Provider("Grok Build"), Provider("Hermes Agent"),
-        Provider("Kiro"), Provider("Meta"),
-        Provider("Mistral Vibe"), Provider("ModelGo"),
-        Provider("Muse Code"), Provider("OMP"),
-        Provider("OpenCode Go"), Provider("OpenCode Zen"),
-        Provider("Pi"), Provider("Qoder CLI"),
-        Provider("Wallaby"), Provider("OpenAI-compatible")
-    ]
-
-    private var results: [Provider] {
-        Self.catalog.filter { query.isEmpty || $0.id.localizedCaseInsensitiveContains(query) }
-    }
-
-    @ViewBuilder private func setup(_ provider: Provider, standalone: Bool = false) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CompanionSpacing.row) {
-                HStack {
-                    Text(verbatim: provider.id).font(CompanionType.title)
-                    if standalone {
-                        Spacer()
-                        SheetCloseButton { selection = nil }
-                            .accessibilityIdentifier("provider-setup-close")
-                    }
-                }
-                if provider.id == "OpenRouter" {
-                    DirectChatButton(initialProvider: .openRouter) { DirectChatLabel() }
-                        .buttonStyle(.bordered)
-                    Label { HStack(spacing: 0) { Text("Settings"); Text(verbatim: " → OpenRouter") } } icon: { Image(systemName: "gearshape") }
-                    Button {
-                        selection = nil
-                        expanded = false
-                        signIn()
-                    } label: {
-                        Text("Sign up or sign in", tableName: "StartupBotMobile").frame(maxWidth: .infinity, minHeight: 44)
-                    }.buttonStyle(.borderedProminent)
-                }
-                ComputerHelp()
-                Button {
-                    selection = nil
-                    expanded = false
-                    onConnect()
-                } label: {
-                    Text("Connect computer").bold().frame(maxWidth: .infinity, minHeight: 44)
-                }.buttonStyle(.bordered)
-            }.padding(CompanionSpacing.section)
-        }
-    }
 
     private func pill(_ provider: Provider) -> some View {
-        Button { selection = provider } label: {
+        let asset = provider.api == .openAI ? "chatgpt" : provider.name.lowercased()
+        let tint: Color = switch provider.api {
+        case .claude: Color(red: 0.86, green: 0.44, blue: 0.30)
+        case .deepSeek: .blue
+        default: .primary
+        }
+        return Button { selection = provider } label: {
             HStack(spacing: CompanionSpacing.tight) {
-                Image("provider_" + provider.id.lowercased())
+                Image("provider_" + asset)
                     .resizable().scaledToFit().frame(width: 14, height: 14)
-                    .foregroundStyle(provider.tint).accessibilityHidden(true)
-                Text(verbatim: provider.id).font(CompanionType.detail)
+                    .foregroundStyle(tint).accessibilityHidden(true)
+                Text(verbatim: provider.name).font(CompanionType.detail)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.primary)
@@ -102,112 +101,395 @@ struct ProviderChoices: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("mobile-provider-" + provider.name)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Or connect with").font(CompanionType.detail).foregroundStyle(.secondary)
+            Text(verbatim: "API").font(CompanionType.detail).foregroundStyle(Color.primary.opacity(0.72))
             ProviderGridLayout {
-                ForEach(Self.featured) { pill($0) }
+                ForEach(AIProviderCatalog.current.registrationKeys) { pill($0) }
             }
-            Button { query = ""; expanded = true } label: {
+            Button { expanded = true } label: {
                 Text("See more")
-                    .font(CompanionType.detail)
-                    .foregroundStyle(.secondary)
+                    .font(CompanionType.detail.weight(.medium))
+                    .foregroundStyle(ComputerHelp.actionTint)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain)
             .accessibilityIdentifier("mobile-provider-more")
+            SubscriptionGuidance()
+                .accessibilityIdentifier("mobile-subscription-help")
+                .padding(.bottom, CompanionSpacing.small)
             Button(action: onConnect) {
                 HStack(spacing: CompanionSpacing.small) {
                     Image(systemName: "laptopcomputer").accessibilityHidden(true)
                     Text("Connect computer").fixedSize(horizontal: false, vertical: true)
                 }
-                    .font(CompanionType.title)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, CompanionSpacing.small).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
-                    .background(Color(red: 0.04, green: 0.36, blue: 0.78), in: RoundedRectangle(cornerRadius: CompanionSpacing.section, style: .continuous))
-                    .contentShape(Rectangle())
+                .font(CompanionType.title.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(CompanionSpacing.small)
+                .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(ComputerHelp.buttonBlue,
+                            in: RoundedRectangle(cornerRadius: CompanionSpacing.section, style: .continuous))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.top, CompanionSpacing.tight)
             .accessibilityIdentifier("mobile-connect-computer")
         }
         .multilineTextAlignment(.center)
+        .accessibilityHidden(expanded || selection != nil)
         .sheet(item: $selection) { provider in
-            if let source = provider.direct, provider.id != "OpenRouter" {
-                DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), initialProvider: source)
-            } else {
-                setup(provider, standalone: true).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-            }
+            DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), initialProvider: provider.api)
+                .id(session.clientRevision)
         }
         .sheet(isPresented: $expanded) {
             NavigationStack {
-                List(results) { provider in
-                    if provider.direct != nil && provider.id != "OpenRouter" {
-                        Button { catalogSelection = provider } label: {
-                            Text(verbatim: provider.id).frame(minHeight: CompanionSpacing.tapTarget)
-                        }
-                        .accessibilityIdentifier("mobile-provider-" + provider.id)
-                    } else {
-                        NavigationLink { setup(provider) } label: {
-                            Text(verbatim: provider.id).frame(minHeight: CompanionSpacing.tapTarget)
+                AIConnections(onConnect: { expanded = false; onConnect() }, signIn: { expanded = false; signIn() })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            SheetCloseButton { expanded = false }
                         }
                     }
-                }
-                .sheet(item: $catalogSelection) { item in
-                    DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), initialProvider: item.direct)
-                }
-                .searchable(text: $query, prompt: Text("Search"))
-                .overlay {
-                    if results.isEmpty { ContentUnavailableView.search(text: query) }
-                }
-                .navigationTitle("Or connect with")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { expanded = false }
-                    }
-                }
             }
         }
     }
 }
 
-// Pick one column count for the entire set. Measuring the widest label
-// also accounts for Bold Text, Dynamic Type and substituted fonts.
-struct ProviderGridLayout: Layout {
-    static func columns(width: CGFloat, item: CGFloat) -> Int {
-        for count in [3, 2] {
-            let gaps = CGFloat(count - 1) * CompanionSpacing.small
-            if CGFloat(count) * ceil(item) + gaps <= width { return count }
+struct AIProviderLogo: View {
+    let name: String
+    let file: String?
+    var size: CGFloat = 26
+
+    var body: some View {
+        Group {
+            if let file {
+                Image("provider_" + file)
+                    .renderingMode(.template).resizable().scaledToFit()
+                    .foregroundStyle(Color.primary).padding(size * 0.12)
+            } else {
+                Text(verbatim: String(name.prefix(1)).uppercased())
+                    .font(.system(size: size * 0.55, weight: .semibold, design: .rounded))
+                    .frame(width: size, height: size)
+                    .background(.primary.opacity(0.08), in: Circle())
+            }
         }
-        return 1
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+struct AIConnectionsLink: View {
+    @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
+
+    var body: some View {
+        NavigationLink {
+            AIConnections().id(session.clientRevision)
+        } label: {
+            Label {
+                Text("Connect AI", tableName: "DirectChat")
+            } icon: { Image(systemName: "sparkles") }
+            if let saved = home.available, saved.scope == session.providerHomeScope {
+                Spacer()
+                Text(verbatim: saved.provider.rawValue).font(CompanionType.detail).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityIdentifier("connect-ai")
+    }
+}
+
+struct ProviderGridLayout: Layout {
+    static func widths(in width: CGFloat, labels: [CGFloat]) -> [CGFloat] {
+        for count in [3, 2] {
+            let available = width - CGFloat(count - 1) * CompanionSpacing.small
+            var needed = Array(repeating: CompanionSpacing.tapTarget, count: count)
+            for (index, label) in labels.enumerated() {
+                needed[index % count] = max(needed[index % count], ceil(label))
+            }
+            guard needed.reduce(0, +) <= available else { continue }
+            var remaining = available
+            var result = needed
+            for (offset, index) in needed.indices.sorted(by: { needed[$0] > needed[$1] }).enumerated() {
+                result[index] = max(needed[index], remaining / CGFloat(count - offset))
+                remaining -= result[index]
+            }
+            return result
+        }
+        return [max(0, width)]
     }
 
-    private func metrics(_ width: CGFloat, _ views: Subviews) -> (columns: Int, cell: CGSize) {
-        let widest = views.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        let columns = Self.columns(width: width, item: widest)
-        let available = width - CGFloat(columns - 1) * CompanionSpacing.small
-        let cellWidth = max(0, available / CGFloat(columns))
-        let proposal = ProposedViewSize(width: cellWidth, height: nil)
-        let height = views.map { $0.sizeThatFits(proposal).height }.max() ?? 0
-        return (columns, CGSize(width: cellWidth, height: height))
+    private func metrics(_ width: CGFloat, _ views: Subviews) -> (widths: [CGFloat], height: CGFloat) {
+        let widths = Self.widths(in: width, labels: views.map { $0.sizeThatFits(.unspecified).width })
+        let height = views.enumerated().map { index, view in
+            view.sizeThatFits(ProposedViewSize(width: widths[index % widths.count], height: nil)).height
+        }.max() ?? 0
+        return (widths, height)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 460
-        let (columns, cell) = metrics(width, subviews)
-        return CGSize(width: width, height: cell.height * CGFloat((subviews.count + columns - 1) / columns))
+        let (widths, height) = metrics(width, subviews)
+        return CGSize(width: width, height: height * CGFloat((subviews.count + widths.count - 1) / widths.count))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (columns, cell) = metrics(bounds.width, subviews)
+        let (widths, height) = metrics(bounds.width, subviews)
         for (index, view) in subviews.enumerated() {
-            let x = bounds.minX + CGFloat(index % columns) * (cell.width + CompanionSpacing.small)
-            let y = bounds.minY + CGFloat(index / columns) * cell.height
-            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(cell))
+            let column = index % widths.count
+            let x = bounds.minX + widths.prefix(column).reduce(0, +) + CGFloat(column) * CompanionSpacing.small
+            let y = bounds.minY + CGFloat(index / widths.count) * height
+            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: widths[column], height: height))
+        }
+    }
+}
+
+struct HomeAIChoices: View {
+    @EnvironmentObject private var session: Session
+    @EnvironmentObject private var homeSpeech: SpeechDictation
+    @Binding var enteringKey: Bool
+    @Binding var showingComputers: Bool
+    let showsHint: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CompanionSpacing.row) {
+            keyButton
+            if showsHint {
+                Group {
+                    if session.connections.contains(where: { $0.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true }) {
+                        Button { homeSpeech.stop(); showingComputers = true } label: { subscriptionHint }
+                    } else {
+                        Button { homeSpeech.stop(); session.beginPairing() } label: { subscriptionHint }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home-subscription-help")
+            }
+        }
+        .padding(.horizontal, CompanionLayout.listInset)
+        .frame(maxWidth: 520)
+    }
+
+    private var keyButton: some View {
+        Button { homeSpeech.stop(); enteringKey = true } label: {
+            HStack(spacing: CompanionSpacing.small) {
+                Image(systemName: "key").accessibilityHidden(true)
+                Text("API key", tableName: "DirectChat")
+                    .font(CompanionType.content.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget)
+            .padding(.horizontal, CompanionSpacing.small)
+            .background(Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-api-key")
+    }
+
+    private var subscriptionHint: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CompanionSpacing.small) {
+            Image(systemName: "laptopcomputer").accessibilityHidden(true)
+            SubscriptionGuidance()
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).accessibilityHidden(true)
+        }
+        .font(CompanionType.detail)
+        .foregroundStyle(Color.primary.opacity(0.72))
+        .frame(minHeight: CompanionSpacing.tapTarget)
+        .contentShape(Rectangle())
+    }
+}
+
+struct AIConnections: View {
+    var onConnect: (() -> Void)?
+    var signIn: (() -> Void)?
+    @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
+    @State private var query = ""
+    @State private var selection: Provider?
+    @State private var paired: [Instance] = []
+    @State private var expanded = false
+    @State private var computerChoice = false
+    private let catalog = AIProviderCatalog.current
+
+    var body: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let providers = catalog.providers.filter { $0.matches(term) }
+        let aliases = Set(providers.compactMap(\.api))
+        let keys = catalog.keys.filter { $0.matches(term) || $0.api.map(aliases.contains) == true }
+        let subscriptions = providers.filter { $0.access == "subscription" }
+        let other = providers.filter { $0.access != "subscription" && $0.api == nil }
+        let ready = paired.filter { term.isEmpty || ($0.displayName ?? $0.instanceId).localizedStandardContains(term) }
+        List {
+            if !ready.isEmpty {
+                Section("Current computer") {
+                    ForEach(ready) { engine in
+                        NavigationLink {
+                            List(engine.chatChoices(includeDefault: true).sorted(), id: \.self) { model in
+                                Text(verbatim: model)
+                            }.navigationTitle("Model")
+                        } label: {
+                            Label { Text(verbatim: engine.displayName ?? engine.instanceId) } icon: { Image(systemName: "desktopcomputer") }
+                        }
+                    }
+                }
+            }
+            if !keys.isEmpty {
+                Section {
+                    ForEach(keys) { provider in providerRow(provider, computer: false) }
+                } header: {
+                    Text("API key", tableName: "DirectChat")
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                }
+            }
+            if !subscriptions.isEmpty {
+                Section {
+                    ForEach(visiblePlans(subscriptions, filtering: !term.isEmpty)) { provider in
+                        providerRow(provider, computer: true)
+                    }
+                    if term.isEmpty && subscriptions.count > 3 {
+                        Button { expanded.toggle() } label: {
+                            HStack {
+                                Text("See more")
+                                Spacer()
+                                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            }
+                            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.tapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("ai-see-more")
+                    }
+                } header: {
+                    (Text("Subscriptions", tableName: "DirectChat") + Text(verbatim: " · ") + Text("Computer only"))
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                }
+            }
+            if !other.isEmpty {
+                Section {
+                    ForEach(other) { provider in providerRow(provider, computer: true) }
+                } header: {
+                    Text("Computer").foregroundStyle(Color.primary.opacity(0.72))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .listRowSpacing(0)
+        .overlay {
+            if keys.isEmpty && providers.isEmpty && ready.isEmpty { ContentUnavailableView.search(text: term) }
+        }
+        .navigationTitle(Text("Connect AI", tableName: "DirectChat"))
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
+        .sheet(item: $selection) { provider in
+            ProviderSetup(provider: provider, onConnect: onConnect, signIn: signIn, computerChoice: computerChoice)
+        }
+        .onChange(of: session.providerHomeScope) { _, _ in selection = nil }
+        .task(id: session.status == .live) {
+            paired = []
+            guard session.status == .live, session.connection != nil, !session.isMobileAccount else { return }
+            let engines = await session.modelInstances()
+            guard !Task.isCancelled else { return }
+            paired = engines.filter { $0.hasConfirmedModelCatalog && !$0.chatChoices(includeDefault: true).isEmpty }
+        }
+    }
+
+    private func visiblePlans(_ entries: [Provider], filtering: Bool) -> [Provider] {
+        guard !filtering else { return entries }
+        let featured = catalog.featured.map(\.id)
+        let first = featured.compactMap { id in entries.first { $0.id == id } }.prefix(3)
+        guard expanded else { return Array(first) }
+        return Array(first) + entries.filter { entry in !first.contains { $0.id == entry.id } }
+    }
+
+    private func providerRow(_ provider: Provider, computer: Bool) -> some View {
+        Button {
+            computerChoice = computer
+            selection = provider
+        } label: {
+            HStack(spacing: CompanionSpacing.row) {
+                AIProviderLogo(name: provider.name, file: provider.logo)
+                Text(verbatim: provider.name).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                Spacer()
+                if !computer, let saved = home.available, saved.scope == session.providerHomeScope, saved.provider == provider.api {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(Text("Connected"))
+                }
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .frame(minHeight: CompanionSpacing.tapTarget)
+            .contentShape(Rectangle())
+        }
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .accessibilityIdentifier(computer ? "desktop-provider-" + provider.id : "mobile-provider-" + provider.name)
+    }
+}
+
+struct ProviderSetup: View {
+    let provider: AIProviderCatalog.Entry
+    let onConnect: (() -> Void)?
+    let signIn: (() -> Void)?
+    var computerChoice = false
+    @EnvironmentObject private var providerHome: ProviderHome
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if !computerChoice, let source = provider.api, source != .openRouter {
+            DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), initialProvider: source)
+                .id(session.clientRevision)
+        } else {
+            NavigationStack {
+                List {
+                    if !computerChoice, let source = provider.api {
+                        Section {
+                            DirectChatButton(initialProvider: source) {
+                                Label { Text("API key", tableName: "DirectChat") } icon: { Image(systemName: "key") }
+                                    .frame(minHeight: CompanionSpacing.tapTarget)
+                            }
+                            if source == .openRouter {
+                                if session.isMobileAccount, !session.state.planOnly, let id = session.connection?.id {
+                                    NavigationLink { PersonalRouterView(connectionID: id) } label: {
+                                        Label {
+                                            if let scope = session.providerHomeScope, providerHome.routerConnected(for: scope) {
+                                                Text("Connected")
+                                            } else { Text("Sign in to your account", tableName: "StartupBotMobile") }
+                                        } icon: { Image(systemName: "person.crop.circle") }
+                                            .frame(minHeight: CompanionSpacing.tapTarget)
+                                    }
+                                    .accessibilityIdentifier("hub-openrouter")
+                                } else if let signIn {
+                                    Button { dismiss(); signIn() } label: {
+                                        Text("Sign up or sign in", tableName: "StartupBotMobile")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Section {
+                        Button {
+                            dismiss()
+                            if let onConnect { onConnect() } else { session.beginPairing() }
+                        } label: { Label("Connect computer", systemImage: "laptopcomputer") }
+                        .frame(minHeight: CompanionSpacing.tapTarget)
+                        .accessibilityIdentifier("provider-pair")
+                        ComputerHelp()
+                    } header: {
+                        Text("Computer").foregroundStyle(Color.primary.opacity(0.72))
+                    }
+                }
+                .tint(ComputerHelp.actionTint)
+                .navigationTitle(Text(verbatim: provider.name))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton { dismiss() }.accessibilityIdentifier("provider-setup-close")
+                    }
+                }
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
     }
 }

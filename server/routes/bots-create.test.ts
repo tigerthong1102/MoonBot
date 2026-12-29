@@ -9,6 +9,9 @@ import { DATA_DIR, type AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { BOTS_FILE } from "../registry-store.ts";
 import type { RequestAuth } from "../request-auth.ts";
+import { roomResponders } from "../room-responders.ts";
+import { sameNameRefusal } from "../same-name-mentions.ts";
+import { batchSaves } from "../save-batch.ts";
 import { Store, type BotRecord } from "../store.ts";
 import { createBotCreateRoutes, type BotCreateRouteDeps } from "./bots-create.ts";
 import { PASS, type RouteContext } from "./table.ts";
@@ -30,7 +33,6 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
     hostedWorkspace: false,
     hostedFullAccessRefusal: "",
     desktopManaged: true,
-    maxWorkspaceBots: 100,
     paused: () => false,
     cloudOwnerKey: null,
     hostedModels: null,
@@ -67,6 +69,23 @@ function fixture(options: { newBotComputer?: BotCreateRouteDeps["newBotComputer"
   };
   return { create, post, asked, store };
 }
+
+it("creates same-name bots past 100 and delivers an @mention only to the picked ID", async () => {
+  const { store, create, post } = fixture();
+  batchSaves(() => {
+    for (let i = 0; i < 100; i++) store.createBot({ name: `Bot ${i}` }, { seedMessages: false });
+  });
+  const first = await create({ name: "Marlowe" });
+  const second = await create({ name: "Marlowe", id: "imported-marlowe" });
+  expect(second.id).toBe("imported-marlowe");
+  expect(first.id).not.toBe(second.id);
+  const line = "@Marlowe please review";
+  expect(sameNameRefusal(line, store.bots, [], "en")).not.toBeNull();
+  expect(sameNameRefusal(line, store.bots, [second.id], "en")).toBeNull();
+  expect(roomResponders(line, store.bots, { kind: "mentions" }, [second.id]).map(bot => bot.id)).toEqual([second.id]);
+  expect((await post({ name: "Third", id: second.id.toUpperCase() })).status).toBe(409);
+  expect(store.bots).toHaveLength(102);
+});
 
 describe("where a new bot works", () => {
   it("is This computer on the desktop app when nothing names a place, asked for the bot's own model", async () => {

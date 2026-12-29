@@ -94,7 +94,7 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertFalse(pending.confirmed(by: nil))
     }
 
-    func testDirectChatSurvivesTransportChangesOnlyWithinOneClient() {
+    func testBrowserConnectorRetainsOnlyTheSameAuthorizedClient() {
         let revision = UUID()
         let owner = ConnectorChatOwner(connectionID: "test", revision: revision, status: .live)
         XCTAssertNotNil(owner)
@@ -120,14 +120,13 @@ final class ConnectorDirectoryTests: XCTestCase {
         XCTAssertTrue(ConnectorAPIMatches("Tài chính", locale: Locale(identifier: "vi")).accounting)
     }
 
-    func testAPISearchMatchesOnlyTheRequestedProvider() {
-        XCTAssertTrue(ConnectorAPIMatches("api").any)
+    func testAppSearchKeepsAccountingSeparateFromAIProviders() {
+        XCTAssertTrue(ConnectorAPIMatches("api").accounting)
         XCTAssertTrue(ConnectorAPIMatches("misa ke toan").accounting)
-        XCTAssertFalse(ConnectorAPIMatches("misa").direct)
-        XCTAssertFalse(ConnectorAPIMatches("notion").any)
-        XCTAssertFalse(ConnectorAPIMatches("openai gemini").any)
+        XCTAssertFalse(ConnectorAPIMatches("notion").accounting)
         for provider in DirectProvider.allCases {
-            XCTAssertTrue(ConnectorAPIMatches(provider.rawValue).direct)
+            XCTAssertFalse(ConnectorAPIMatches(provider.rawValue).accounting)
+            XCTAssertTrue(AIProviderCatalog.current.keys.contains { $0.api == provider && $0.matches(provider.rawValue) })
         }
     }
 

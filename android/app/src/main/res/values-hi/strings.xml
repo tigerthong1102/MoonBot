@@ -265,6 +265,12 @@
     <string name="ui_snooze">%1$s को बाद के लिए टालें</string>
     <string name="ui_something_went_wrong">कुछ गलत हो गया</string>
     <string name="ui_speak_replies">जवाब बोलकर सुनाएँ</string>
+    <string name="ui_voice_mic_access">बोलकर लिखने के लिए माइक्रोफ़ोन की अनुमति चाहिए। इसे सेटिंग्स → StartupBot में चालू करें।</string>
+    <string name="ui_voice_no_recognizer">इस भाषा में बोलकर लिखने की सुविधा उपलब्ध नहीं है।</string>
+    <string name="ui_voice_start_failed">माइक्रोफ़ोन चालू नहीं हो सका।</string>
+    <string name="ui_voice_transcribe_failed">आवाज़ को टेक्स्ट में नहीं बदल सके।</string>
+    <string name="ui_retry_original_model">पिछला संदेश भेजे जाने की पुष्टि नहीं हुई है। चैट का इतिहास देखें और फिर से कोशिश करने के लिए पहले वाला मॉडल चुनें।</string>
+    <string name="ui_send_unconfirmed_limit">सर्वर ने 20 संदेश भेजे जाने की पुष्टि नहीं की है, इसलिए नए संदेश भेजना रोक दिया गया है। चैट का इतिहास और उपयोग देखें। ऐप रीस्टार्ट करने पर दोबारा की गई कोशिशों की पहचान करने वाली आईडी खो जाती हैं और दो बार शुल्क लग सकता है। फिर से भेजने के लिए उसी चैट में वही संदेश बिना बदलाव के भेजें और इस डिवाइस पर ड्राफ़्ट सेव करने की सेटिंग न बदलें। सर्वर की हर पुष्टि से एक और संदेश के लिए जगह खाली होती है। संदेह हो तो दोबारा कोशिश करने से पहले सहायता टीम से संपर्क करें।</string>
     <string name="ui_start_dictation">बोलकर लिखना शुरू करें</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">स्थिति</string>

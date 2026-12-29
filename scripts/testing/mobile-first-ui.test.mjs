@@ -107,6 +107,69 @@ it("keeps the polling secret out of browser links and requires device approval",
   expect(el("email").readOnly).toBe(false);
 });
 
+it("acknowledges only visible completed replies, including streamed answers, after rendering", async () => {
+  const turns = ["complete","limited","running"].map(state=>({
+    id:crypto.randomUUID(),prompt:"Question",answer:"Reply",state,
+  }));
+  const scope = {account:"alice",historyGeneration:3};
+  const frames = new Map(), reads = [];
+  let frame = 0, sent;
+  vi.stubGlobal("requestAnimationFrame",callback=>{ frames.set(++frame,callback); return frame; });
+  const paint = () => {
+    const pending = Array.from(frames.values());
+    frames.clear();
+    for (const callback of pending) callback(0);
+  };
+  const hidden = vi.spyOn(document,"hidden","get").mockReturnValue(true);
+  vi.stubGlobal("fetch",async (path,init)=>{
+    if (path==="/mobile/threads") return Response.json({...scope,threads:[{id:saved,title:"Chat",provider:"managed"}]});
+    if (path==="/mobile/history") return Response.json({turns});
+    if (path==="/mobile/sync") return Response.json({unchanged:true});
+    if (path==="/mobile/read") { reads.push(JSON.parse(init.body)); return Response.json({ok:true}); }
+    if (path==="/mobile/send") {
+      sent=JSON.parse(init.body).id;
+      return new Response('{"text":"Delivered"}\n{"state":"complete"}\n');
+    }
+    throw Error("Unexpected route: "+path);
+  });
+  try {
+    await import("../../apps/ai-pilot/mobile-ui.js");
+    await idle();
+    const history = el("history");
+    history.getBoundingClientRect = () => ({top:10,bottom:200,height:190});
+    const answers = el("transcript").querySelectorAll("[data-answer]");
+    expect(answers).toHaveLength(3);
+    const visible = () => ({top:40,bottom:100,height:60});
+    answers[0].getBoundingClientRect = visible;
+    answers[1].getBoundingClientRect = () => ({top:150,bottom:240,height:90});
+    answers[2].getBoundingClientRect = visible;
+    paint();
+    expect(reads).toEqual([]);
+    hidden.mockReturnValue(false);
+    history.dispatchEvent(new Event("scroll"));
+    expect(reads).toEqual([]);
+    paint();
+    expect(reads).toEqual([{...scope,thread:saved,throughId:turns[0].id+"-answer"}]);
+    answers[1].getBoundingClientRect = visible;
+    history.dispatchEvent(new Event("scroll"));
+    paint();
+    expect(reads.at(-1).throughId).toBe(turns[1].id+"-answer");
+    el("prompt").value="Next question";
+    el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+    await idle();
+    expect(reads).toHaveLength(2);
+    el("transcript").querySelector('[data-through-id="'+sent+'-answer"]').getBoundingClientRect = visible;
+    paint();
+    expect(reads.at(-1)).toEqual({...scope,thread:saved,throughId:sent+"-answer"});
+    history.dispatchEvent(new Event("scroll"));
+    paint();
+    expect(reads).toHaveLength(3);
+  } finally {
+    hidden.mockRestore();
+    window.dispatchEvent(new Event("pagehide"));
+  }
+});
+
 it("restores a continuous page after another device adds more than a page of messages", async () => {
   const turn = n => ({id:crypto.randomUUID(), prompt:String(n), answer:"ok", state:"complete", created:n});
   const turns = Array.from({length:26}, (_,i)=>turn(i));

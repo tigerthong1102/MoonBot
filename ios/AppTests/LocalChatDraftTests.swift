@@ -4,6 +4,57 @@ import CompanionCore
 @testable import StartupBot
 
 final class LocalChatDraftTests: XCTestCase {
+    func testCompanyPickerKeepsDistinctTargetsWhenFilteringAndReorderingDuplicateNames() throws {
+        var entries = (1...120).map { ["id": String(format: "%03d", $0), "name": "Mây Studio"] }
+        entries.append(["id": "121", "name": "Hà Nội"])
+        let data = try JSONSerialization.data(withJSONObject: ["version": 1, "companies": entries])
+        let index = try JSONDecoder().decode(CompanyIndex.self, from: data)
+        let roster = AgentDirectory.namedRows(index.companies, name: \.name, matching: "")
+        XCTAssertEqual(roster.map(\.id), index.companies.map(\.id))
+        XCTAssertEqual(Set(roster.map(\.title)).count, 121)
+        XCTAssertEqual(roster.last?.title, "Hà Nội")
+        let filtered = AgentDirectory.namedRows(Array(index.companies.reversed()), name: \.name, matching: "  MAY STUDIO ")
+        XCTAssertEqual(filtered.count, 120)
+        XCTAssertEqual(filtered.first?.title, "Mây Studio · #120")
+        let target = AgentDirectory.namedRows(Array(index.companies.reversed()), name: \.name, matching: "#12")
+        XCTAssertEqual(target.map(\.id), ["012"])
+        XCTAssertEqual(target.first?.title, "Mây Studio · #12")
+        XCTAssertTrue(AgentDirectory.namedRows(index.companies, name: \.name, matching: "missing").isEmpty)
+    }
+
+    func testCouncilRoomLabelsOnlyDisambiguateMatchingNamesInIDOrder() {
+        let rooms = [("z", "Studio", "Design"), ("a", " STUDIO ", "Sales"), ("b", "Finance", nil)]
+        let labels = AgentDirectory.qualifiers(rooms)
+        XCTAssertEqual(labels, ["a": "#1 · Sales", "z": "#2 · Design"])
+        XCTAssertEqual(labels, AgentDirectory.qualifiers(Array(rooms.reversed())))
+    }
+
+    @MainActor
+    func testDirectoryKeepsOneResultPerVisibleAgentAcrossTenWorkspaces() throws {
+        for workspace in 1...10 {
+            var state = CompanionState()
+            state.bots = try (0...100).map { index in
+                let json = """
+                {"id":"agent-\(index)","threadId":"thread-\(workspace)-\(index)","name":"An","title":"Design","description":"","notifications":false,
+                 "color":"blue","unread":false,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0,"hidden":\(index == 100),
+                 "section":"Studio \(workspace)","tasks":[{"threadId":"first","title":"One","createdAt":0},{"threadId":"second","title":"Two","createdAt":1}]}
+                """
+                return try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+            }
+            let rows = state.chatSummaries()
+            let matches = AgentDirectory.matches(rows + rows, name: "an")
+            XCTAssertEqual(matches.count, 100)
+            XCTAssertEqual(Set(matches.map(\.id)).count, 100)
+            XCTAssertTrue(matches.allSatisfy { $0.chat.threadId.hasPrefix("thread-\(workspace)-") })
+            let labels = AgentDirectory.qualifiers(matches)
+            XCTAssertEqual(Set(labels.values).count, 100)
+            XCTAssertTrue(labels.values.allSatisfy { $0.hasPrefix("#") && $0.hasSuffix(" · Studio \(workspace)") })
+            XCTAssertEqual(AgentDirectory.qualifiers(Array(matches.reversed())), labels)
+            let names = AgentDirectory.displayNames(state.bots)
+            XCTAssertEqual(names.filter { $0.value.localizedCaseInsensitiveContains("#100") }.count, 1)
+        }
+    }
+
     @MainActor
     func testHomeHandoffDoesNotSurviveClearingAccountHistoryWithReusedIdentifiers() {
         let revision = UUID()
@@ -109,6 +160,27 @@ final class LocalChatDraftTests: XCTestCase {
     }
 
     @MainActor
+    func testChiefWithoutARootTaskUsesItsNameAndPreservesAssignedTitles() throws {
+        let data = """
+        {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,
+         "color":"blue","unread":false,"modelSelection":{"instanceId":"test","model":"test"},"createdAt":0}
+        """
+        var bot = try JSONDecoder().decode(Bot.self, from: Data(data.utf8))
+        bot.chiefOfStaff = true
+        let untitled = AppLanguage.message("Untitled thread")
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), "Ken")
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: false), untitled)
+        XCTAssertEqual(HomeChatLaunch.displayThreadTitle("Project", threadID: "root", bot: bot, mobile: true), "Project")
+        var task = try XCTUnwrap(bot.threadGroups().first?.tasks.first)
+        task.title = untitled
+        bot.tasks = [task]
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), untitled)
+        bot.tasks = nil
+        bot.threadId = "other"
+        XCTAssertEqual(ChatView.displayedThreadTitle(.bot(bot), mobile: true), untitled)
+    }
+
+    @MainActor
     func testShopReadOnlyFollowsOnlyTheSelectedTask() throws {
         let json = """
         {"id":"root","threadId":"root","name":"Ken","title":"CEO","description":"","notifications":false,
@@ -170,6 +242,23 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertEqual(accepted.commandQuery, "/s")
         XCTAssertNil(Approval.take(&pending, id: original.id, context: context))
         XCTAssertNil(pending)
+    }
+
+    @MainActor
+    func testPersonalSendWaitsForFreshApprovalAfterOfflineDraft() throws {
+        typealias Approval = ChatView.SendApproval
+        let request = ChatView.DraftRequest(store: nil, revision: UUID(), thread: "thread", active: true, retry: 0)
+        var context = Approval.Context(request: request, scope: nil, conversation: "bot:one:thread",
+                                       draft: Data("draft".utf8), attachments: [], council: .off)
+        XCTAssertNil(Approval.personal(context: context, explicitText: nil, commandQuery: nil))
+        context.liveRevision = UUID()
+        let first = try XCTUnwrap(Approval.personal(context: context, explicitText: nil, commandQuery: nil))
+        var pending: Approval? = first
+        context.liveRevision = UUID()
+        XCTAssertNil(Approval.take(&pending, id: first.id, context: context))
+        let fresh = try XCTUnwrap(Approval.personal(context: context, explicitText: nil, commandQuery: nil))
+        XCTAssertEqual(fresh.context.draft, Data("draft".utf8))
+        XCTAssertNotEqual(first.id, fresh.id)
     }
 
     @MainActor
@@ -374,6 +463,56 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertNil(try read(2))
     }
 
+    func testRetryKeepsItsModelUntilAcknowledgedOrProvenUnadmitted() throws {
+        for model: String? in [nil, "first"] {
+            var ids = MobileSendIDs<Int>()
+            let revision = UUID(), attempt = UUID()
+            let first = try XCTUnwrap(ids.reserve(1, scope: nil, revision: revision, approvedModel: model))
+            XCTAssertFalse(ids.permitsModel("second", message: 1, scope: nil, revision: revision))
+            XCTAssertNil(ids.reserve(1, scope: nil, revision: revision, approvedModel: "second"))
+            if model != nil { XCTAssertNil(ids.reserve(1, scope: nil, revision: revision)) }
+            XCTAssertEqual(ids.reserve(1, scope: nil, revision: revision, approvedModel: model), first)
+            ids.acknowledge(first.id, message: 1, scope: nil, revision: revision)
+            let next = try XCTUnwrap(ids.reserve(1, scope: nil, revision: revision, attempt: attempt, approvedModel: "second"))
+            XCTAssertNotEqual(first.id, next.id)
+            XCTAssertEqual(next.approvedModel, "second")
+            XCTAssertTrue(ids.confirmUnadmitted(1, scope: nil, revision: revision, attempt: attempt))
+            XCTAssertEqual(ids.reserve(1, scope: nil, revision: revision, approvedModel: model)?.approvedModel, model)
+        }
+    }
+
+    func testPairedRetryKeepsIDsAcrossTransportAttemptsUntilThePairingEnds() throws {
+        var ids = PairedSendIDs<Int>()
+        let originals = try (0..<20).map { try XCTUnwrap(ids.reserve($0, attempt: UUID())) }
+        XCTAssertNil(ids.reserve(20, attempt: UUID()))
+        for (draft, previous) in originals.enumerated() {
+            XCTAssertEqual(ids.reserve(draft, attempt: UUID()), previous)
+        }
+        ids.acknowledge(originals[1], message: 1)
+        XCTAssertNotNil(ids.reserve(20, attempt: UUID()))
+        ids = .init()
+        let next = try XCTUnwrap(ids.reserve(0, attempt: UUID()))
+        XCTAssertNotEqual(next, originals[0])
+        ids.acknowledge(originals[0], message: 0)
+        XCTAssertEqual(ids.reserve(0, attempt: UUID()), next)
+    }
+
+    func testRevokedUnsentMessagesWithoutDraftStorageDoNotConsumeRetrySlots() throws {
+        var ids = MobileSendIDs<String>()
+        let revision = UUID()
+        for i in 0..<25 {
+            let attempt = UUID(), text = "draft-\(i)"
+            XCTAssertNotNil(ids.reserve(text, scope: nil, revision: revision, attempt: attempt))
+            XCTAssertTrue(ids.confirmUnadmitted(text, scope: nil, revision: revision, attempt: attempt))
+            XCTAssertFalse(ids.needsModeConfirmation)
+        }
+        let first = UUID()
+        let id = try XCTUnwrap(ids.reserve("uncertain", scope: nil, revision: revision, attempt: first))
+        XCTAssertEqual(ids.reserve("uncertain", scope: nil, revision: revision), id)
+        XCTAssertFalse(ids.confirmUnadmitted("uncertain", scope: nil, revision: revision, attempt: first))
+        XCTAssertTrue(ids.needsModeConfirmation)
+    }
+
     func testUnadmittedAttemptsKeepTheirIDAndNeverCertifyAnOverlappingOrUnknownAttempt() throws {
         var ids = MobileSendIDs<String>()
         let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
@@ -398,7 +537,7 @@ final class LocalChatDraftTests: XCTestCase {
         let revision = UUID()
         for recoverable in [0, 1, 20] {
             var ids = MobileSendIDs<Int>()
-            var original: [String] = []
+            var original: [MobileSendIDs<Int>.Reservation] = []
             for message in 0..<20 {
                 let attempt = UUID()
                 let id = try XCTUnwrap(ids.reserve(message, scope: scope, revision: revision, attempt: attempt))
@@ -475,17 +614,17 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertNil(ids.reserve(20, scope: nil, revision: revision))
         XCTAssertTrue(ids.needsModeConfirmation)
         XCTAssertEqual(ids.reserve(0, scope: nil, revision: revision), first)
-        ids.acknowledge(first, message: 0, scope: nil, revision: revision)
+        ids.acknowledge(first.id, message: 0, scope: nil, revision: revision)
         XCTAssertEqual(ids.admission(text: "new", message: 20, scope: nil, revision: revision), .ready)
         let next = try XCTUnwrap(ids.reserve(0, scope: nil, revision: revision))
-        ids.acknowledge(first, message: 0, scope: nil, revision: revision)
+        ids.acknowledge(first.id, message: 0, scope: nil, revision: revision)
         XCTAssertEqual(ids.reserve(0, scope: nil, revision: revision), next)
         for i in 1..<20 {
             let id = try XCTUnwrap(ids.reserve(i, scope: nil, revision: revision))
-            ids.acknowledge(id, message: i, scope: nil, revision: revision)
+            ids.acknowledge(id.id, message: i, scope: nil, revision: revision)
         }
         XCTAssertTrue(ids.needsModeConfirmation)
-        ids.acknowledge(next, message: 0, scope: nil, revision: revision)
+        ids.acknowledge(next.id, message: 0, scope: nil, revision: revision)
         XCTAssertFalse(ids.needsModeConfirmation)
     }
 
@@ -501,7 +640,7 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertFalse(ids.needsModeConfirmation)
         let probe = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
         XCTAssertTrue(ids.needsModeConfirmation)
-        ids.acknowledge(probe, message: 0, scope: a, revision: revision)
+        ids.acknowledge(probe.id, message: 0, scope: a, revision: revision)
         XCTAssertFalse(ids.needsModeConfirmation)
         let first = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
         for i in 1..<20 { XCTAssertNotNil(ids.reserve(i, scope: a, revision: revision)) }
@@ -509,10 +648,10 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertFalse(ids.canReserve(20, scope: a, revision: revision))
         XCTAssertNil(ids.reserve(20, scope: a, revision: revision))
         XCTAssertEqual(ids.reserve(0, scope: a, revision: revision), first)
-        ids.acknowledge(first, message: 0, scope: a, revision: revision)
+        ids.acknowledge(first.id, message: 0, scope: a, revision: revision)
         let next = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
         XCTAssertNotEqual(first, next)
-        ids.acknowledge(first, message: 0, scope: a, revision: revision)
+        ids.acknowledge(first.id, message: 0, scope: a, revision: revision)
         XCTAssertEqual(ids.reserve(0, scope: a, revision: revision), next)
         ids = .init()
         let old = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))

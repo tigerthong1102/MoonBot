@@ -3,10 +3,68 @@ import SwiftUI
 
 struct HomeChats: View {
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date.now
+    @State private var linked: LinkedAIComputer?
+    @State private var openingComputer: UUID?
+    @State private var enteringKey = false
+    @State private var showingComputers = false
     let store: ThreadShortcuts
-    let activity: ActivityDetail
+    var canSwitch: () -> Bool = { true }
+
+    private var allowsSwitch: Bool {
+        canSwitch() && !enteringKey && !showingComputers && scenePhase == .active
+    }
+
+    private struct Lookup: Hashable {
+        let owner: PhoneTwinScope
+        let revision: UUID
+        let connections: [Connection]
+    }
+
+    private var lookup: Lookup? {
+        guard scenePhase == .active, let scope = session.liveAIAccount else { return nil }
+        return Lookup(owner: scope, revision: session.workspaceLiveRevision, connections: session.connections)
+    }
+
+    @ViewBuilder private func pairedSource(_ match: LinkedAIComputer) -> some View {
+        Button {
+            guard allowsSwitch, openingComputer == nil else { return }
+            openingComputer = UUID()
+        } label: {
+            HStack(spacing: CompanionSpacing.small) {
+                Image(systemName: "laptopcomputer").accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: match.computer.name).font(CompanionType.content.weight(.medium))
+                    Text("Tap to switch").font(CompanionType.detail)
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if openingComputer != nil { ProgressView() }
+                else { Image(systemName: "chevron.forward").font(CompanionType.detail).accessibilityHidden(true) }
+            }
+            .padding(.horizontal, CompanionSpacing.row)
+            .padding(.vertical, CompanionSpacing.small)
+            .frame(minHeight: CompanionSpacing.primaryControl)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-linked-computer")
+        .disabled(!allowsSwitch || openingComputer != nil)
+        .padding(.horizontal, CompanionLayout.listInset)
+        .task(id: openingComputer) {
+            guard let attempt = openingComputer else { return }
+            let fresh = await session.linkedAIComputer(for: match.scope)
+            guard openingComputer == attempt, !Task.isCancelled else { return }
+            openingComputer = nil
+            guard allowsSwitch, linked == match else { return }
+            guard fresh == match else { linked = nil; return }
+            session.switchComputer(to: match.computer.id, verified: match)
+        }
+    }
 
     var body: some View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
@@ -18,14 +76,31 @@ struct HomeChats: View {
                   session.state.messages[entry.thread] != nil else { return true }
             return !session.state.visibleTranscript(forThread: entry.thread).isEmpty
         }
+        let current = linked.flatMap { saved in
+            saved.isCurrent(account: lookup?.owner, revision: session.workspaceLiveRevision, computers: session.connections) ? saved : nil
+        }
+        let routerWorkspace = scenePhase == .active && !session.state.planOnly ? session.accountWorkspaceScope : nil
         GeometryReader { geometry in
             ScrollView {
                 if entries.isEmpty {
-                    HomeChiefWelcome()
-                        .frame(minHeight: geometry.size.height)
+                    let needsAI = session.isMobileAccount && session.status == .live && !session.state.planOnly
+                        && session.homeChief != nil && home.available == nil && !home.routerConnected(for: session.providerHomeScope)
+                        && !(session.homeChief?.tasks ?? []).contains { $0.modelSelection?.instanceId == "openai-direct" }
+                    VStack(spacing: CompanionSpacing.row) {
+                        HomeChiefWelcome(needsAI: needsAI)
+                            .disabled(openingComputer != nil)
+                        if needsAI {
+                            HomeAIChoices(enteringKey: $enteringKey, showingComputers: $showingComputers, showsHint: current == nil)
+                        }
+                        if let current { pairedSource(current) }
+                    }
+                    .padding(.bottom, CompanionSpacing.section)
+                    .frame(minHeight: geometry.size.height)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         HomeChiefWelcome(compact: true)
+                            .disabled(openingComputer != nil)
+                        if let current { pairedSource(current) }
                         if entries.count > 1 {
                             Text("Recent chats", tableName: "ThreadShortcuts")
                                 .font(.title3.bold())
@@ -34,7 +109,7 @@ struct HomeChats: View {
                                 .padding(.vertical, CompanionSpacing.small)
                         }
                         ForEach(entries) { entry in
-                            HomeChatRow(entry: entry, activity: activity, last: entry.id == entries.last?.id)
+                            HomeChatRow(entry: entry, last: entry.id == entries.last?.id)
                         }
                     }
                     .padding(.bottom, CompanionSpacing.row)
@@ -42,6 +117,39 @@ struct HomeChats: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await session.refresh() }
+        }
+        .sheet(isPresented: $enteringKey) {
+            DirectChatView(store: DirectKeychain(connectionID: session.connection?.id), detectOnEntry: true)
+                .id(session.clientRevision)
+        }
+        .navigationDestination(isPresented: $showingComputers) { ConnectedComputersView() }
+        .onChange(of: session.clientRevision) { _, _ in
+            enteringKey = false
+            showingComputers = false
+        }
+        .onChange(of: allowsSwitch) { _, allowed in if !allowed { openingComputer = nil } }
+        .onDisappear { openingComputer = nil }
+        .task(id: routerWorkspace) {
+            guard let workspace = routerWorkspace else { return }
+            let id = workspace.identity.connectionID
+            let scope = ProviderHome.Scope(connectionID: id, revision: workspace.identity.clientRevision)
+            await home.refreshRouterIfNeeded(for: scope, isCurrent: {
+                session.accountWorkspaceScope == workspace && session.providerHomeScope == scope && !session.state.planOnly
+            }, account: {
+                try await session.mobileAccountRequest(connectionID: id) { try await $0.mobileHistoryScope().account }
+            }, status: { owner in
+                let router = try await session.mobileAccountRequest(connectionID: id) {
+                    try await $0.personalRouter(account: owner, operation: .status)
+                }
+                return router.enabled == true && router.connected == true
+            })
+        }
+        .task(id: lookup) {
+            openingComputer = nil
+            linked = nil
+            guard let scope = lookup?.owner, let match = await session.linkedAIComputer(for: scope),
+                  !Task.isCancelled, lookup?.owner == match.scope else { return }
+            linked = match
         }
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
         .task(id: snapshot.nextSnooze) {
@@ -60,48 +168,28 @@ struct HomeChats: View {
 
 private struct HomeChatRow: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.dynamicTypeSize) private var textSize
+    @AppStorage(PrefKey.messageDot) private var messageDot = true
     let entry: ThreadShortcuts.Entry
-    let activity: ActivityDetail
     let last: Bool
 
     var body: some View {
         if let chat = entry.parent.projected(in: session.state, forThread: entry.thread) {
-            let date = Date(timeIntervalSince1970: entry.lastActivity / 1_000)
+            let line = session.state.messageLine(for: chat)
             let displayTitle: String = {
                 if case let .bot(bot) = chat {
                     return HomeChatLaunch.displayThreadTitle(entry.title, threadID: entry.thread, bot: bot, mobile: session.isMobileAccount)
                 }
                 return entry.title
             }()
-            let preview = session.state.messages[entry.thread] == nil ? "" :
-                rosterPreview(session.state.visibleTranscript(forThread: entry.thread), detail: activity)
             NavigationLink(value: chat) {
                 HStack(spacing: CompanionLayout.rowGap) {
                     ChatAvatarView(chat: chat, size: 44).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(verbatim: displayTitle).font(.body.weight(.semibold))
-                                .lineLimit(textSize.isAccessibilitySize ? nil : 2)
-                            Spacer(minLength: 6)
-                            if entry.lastActivity > 0 && !textSize.isAccessibilitySize {
-                                Text(date, style: Calendar.current.isDateInToday(date) ? .time : .date)
-                                    .font(.caption).foregroundStyle(.secondary).fixedSize()
-                            }
-                        }
-                        HStack(spacing: 6) {
-                            if displayTitle != chat.name {
-                                Text(verbatim: chat.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            if chat.unread {
-                                Circle().fill(Color.accentColor).frame(width: 7, height: 7).accessibilityLabel("Unread")
-                            }
-                        }
-                        if !preview.isEmpty {
-                            Text(verbatim: preview).font(.subheadline).lineLimit(1).foregroundStyle(.secondary)
-                        }
+                    VStack(alignment: .leading, spacing: 3) {
+                        ConversationHeading(title: displayTitle, line: line, showsDot: messageDot,
+                                            subtitle: displayTitle == chat.name ? "" : chat.name)
+                        ConversationExcerpt(line: line)
                     }
-                    .padding(.vertical, CompanionLayout.rowGap)
+                    .padding(.vertical, CompanionSpacing.small)
                     .overlay(alignment: .bottom) { if !last { Divider().opacity(0.62) } }
                 }
                 .contentShape(Rectangle())

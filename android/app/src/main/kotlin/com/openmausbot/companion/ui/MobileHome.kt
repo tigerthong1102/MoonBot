@@ -5,18 +5,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.openmausbot.companion.core.AccountDesktop
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.CompanionState
+import com.openmausbot.companion.core.Session
 
 internal enum class HubTab { HOME, AGENTS, CONNECT }
 
@@ -75,27 +77,42 @@ internal class HomeDraftModel : ViewModel() {
 internal class HomeComposer(
     val drafts: ChatDraftHolder,
     val current: () -> Boolean,
-    val welcome: @Composable () -> Unit,
+    val openApps: () -> Unit,
+    val welcome: @Composable (() -> Boolean) -> Unit,
 )
 
 @Composable
 internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubTab) -> Unit,
                        drafts: HomeDraftModel, generation: Int, owner: HomeOwner?, state: CompanionState,
-                       retainedPlan: MutableState<PlanConversation?>?, homeSelected: () -> Boolean) {
+                       retainedPlan: MutableState<PlanConversation?>?, currentTab: () -> Boolean = { true },
+                       homeSelected: () -> Boolean) {
     val session = LocalCompanion.current.session
     val chief = state.bots.homeChief()
     val connection by session.connection.collectAsState()
     val planConnection = connection?.takeIf { it.isMobileAccount && state.planOnly }
     val epoch by session.clientEpoch.collectAsState()
-    val accountId = connection?.takeIf { it.isMobileAccount }?.id
+    val status by session.status.collectAsState()
+    val providerOwner = connection?.takeIf { status != Session.Status.Unauthorized }?.id
+    val accountId = providerOwner?.takeIf { connection?.isMobileAccount == true }
     val phoneDrafts: PhoneDraftModel = viewModel()
-    var provider by remember(session, accountId, epoch) {
+    var provider by rememberSaveable(session, accountId, epoch) {
         mutableStateOf(accountId != null && phoneDrafts.active(session, accountId, epoch) != null)
+    }
+    var choosingAI by rememberSaveable(session, providerOwner, epoch) { mutableStateOf(false) }
+    if (choosingAI && providerOwner != null) {
+        ConnectAI(providerOwner, epoch) { choosingAI = false }
+        return
     }
     if (provider && accountId != null) {
         PhoneProviderHome(null, accountId, onExit = { provider = false })
         return
     }
+    val modelStatus = if (accountId != null && tab == HubTab.HOME) rememberSavedPhoneModel(accountId, epoch) else null
+    val savedModel = modelStatus?.saved
+    val fresh = modelStatus != null && state.showFreshProviderChoices(savedModel)
+    val openHomeAI: (() -> Unit)? = if (accountId == null || (savedModel == null && !state.planOnly)) null else ({
+        if (savedModel == null) choosingAI = true else provider = true
+    })
     var search by remember { mutableStateOf(false) }
     val hasHome = owner != null || planConnection != null
     val active = when {
@@ -116,7 +133,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                         MausAvatar(color = "chrome", bodyId = LocalAccountIcons.current?.mascot, size = 76.dp, animated = false)
                     }
                     AccountUsageButton(session, planConnection.id, stringResource(R.string.ui_chat), retainedPlan)
-                    TextButton(onClick = { provider = true }) { Text(stringResource(R.string.phone_provider_key)) }
+                    if (openHomeAI != null) ConnectAIRow(Modifier.padding(horizontal = 16.dp), savedModel, openHomeAI)
                     TextButton(onClick = { navigator.push(Destination.Settings) }) { Text(stringResource(R.string.ui_settings)) }
                 }
                 active == HubTab.HOME && owner != null && chief != null -> key(owner) {
@@ -128,18 +145,27 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                             navigator.current == Destination.Roster &&
                             session.state.value.homeOwner(session.connection.value?.id, session.clientEpoch.value) == owner
                     }
-                    LoadedChat(chat, state, onBack = { select(HubTab.AGENTS) },
-                        onOpenComputer = { navigator.push(Destination.Computer(it)) },
-                        onOpenOverview = { navigator.push(Destination.Overview(it)) },
-                        retainsDraft = { true }, onSelectTask = { navigator.push(Destination.Chat(it)) },
-                        onOpenChat = navigator::open,
-                        home = HomeComposer(holder, current) {
-                            Welcome(chief, onProvider = if (accountId == null) null else ({ provider = true }), onSearch = { search = true; select(HubTab.AGENTS) },
-                                onOpen = { if (current()) navigator.open(chat) },
-                                onSettings = { navigator.push(Destination.Settings) })
-                        })
+                    RosterScreen(navigator, currentTab = currentTab, home = { create ->
+                        LoadedChat(chat, state, onBack = { select(HubTab.AGENTS) },
+                            onOpenComputer = { navigator.push(Destination.Computer(it)) },
+                            onOpenOverview = { navigator.push(Destination.Overview(it)) },
+                            retainsDraft = { true }, onSelectTask = { navigator.push(Destination.Chat(it)) },
+                            onOpenChat = navigator::open,
+                            home = HomeComposer(holder, current, openApps = { select(HubTab.CONNECT) }) { idle ->
+                                val presented = { current() && !provider && !choosingAI }
+                                val desktop = if (accountId == null) null else rememberHomeDesktop(session, epoch, status, presented, idle)
+                                val choices: (@Composable () -> Unit)? = if (desktop == null || !fresh) null else ({
+                                    HomeProviderChoices(owner, desktop, presented, idle) { if (presented()) provider = true }
+                                })
+                                HomeWelcome(chief, savedModel, choices, onProvider = openHomeAI, onSearch = { search = true; select(HubTab.AGENTS) },
+                                    onOpen = { if (current()) navigator.open(chat) },
+                                    onOpenChat = { if (current()) navigator.openRecent(it) },
+                                    onSettings = { navigator.push(Destination.Settings) }, desktop = desktop, create = create)
+                            })
+                    })
                 }
-                else -> RosterScreen(navigator, initialSearch = search, onSearchHandled = { search = false })
+                else -> RosterScreen(navigator, initialSearch = search, onSearchHandled = { search = false },
+                    agentsTab = true, currentTab = currentTab)
             }
         }
         Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp),
@@ -159,7 +185,7 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                     BotAvatar(chief, 28.dp, animated = false)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("AI Agents", fontWeight = FontWeight.SemiBold)
+                Text(AI_AGENTS_TITLE, fontWeight = FontWeight.SemiBold)
             }
             HubButton(active == HubTab.CONNECT, stringResource(R.string.hub_home_connect), { select(HubTab.CONNECT) }) {
                 ConnectMark()
@@ -180,28 +206,100 @@ private fun HubButton(selected: Boolean, label: String?, action: () -> Unit, con
     }
 }
 
+internal fun CompanionState.showFreshProviderChoices(saved: PhoneModelSummary?): Boolean =
+    saved == null && !planOnly && messages.values.all { it.isEmpty() } && bots.none { bot ->
+        bot.modelSelection.instanceId != "startupbot-text" || bot.tasks.orEmpty().any { task ->
+            task.modelSelection?.instanceId?.let { it != "startupbot-text" } == true ||
+                task.lastReadMessageId != null || task.unread == true
+        }
+    }
+
+internal class HomeDesktopAction(val name: String?, val enabled: Boolean, val checking: Boolean,
+                                 val failed: Boolean = false, val open: () -> Unit)
+
 @Composable
-private fun Welcome(chief: Bot, onProvider: (() -> Unit)?, onSearch: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            PersonalInboxButton(compact = true)
-            if (onProvider != null) IconButton(onClick = onProvider) {
-                Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = stringResource(R.string.phone_provider_key))
+internal fun HomeProviderChoices(owner: HomeOwner, desktop: HomeDesktopAction, current: () -> Boolean,
+                                 idle: () -> Boolean, enterKey: () -> Unit) {
+    val session = LocalCompanion.current.session
+    fun canPair() = current() && idle() && !session.pairingRequested.value &&
+        session.connection.value?.let { it.id == owner.connection && it.isMobileAccount } == true &&
+        session.clientEpoch.value == owner.epoch && session.status.value != Session.Status.Unauthorized
+    ProviderChooser(connectComputer = { if (canPair()) session.beginPairing() }, canPair = canPair(),
+        enterKey = enterKey, desktop = desktop, direct = null)
+}
+
+@Composable
+private fun rememberHomeDesktop(session: Session, epoch: Long, status: Session.Status,
+                                presented: () -> Boolean, idle: () -> Boolean): HomeDesktopAction {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val phase by lifecycle.currentStateAsState()
+    val window = LocalWindowInfo.current
+    val awake = phase == Lifecycle.State.RESUMED && window.isWindowFocused && presented()
+    val connections by session.connections.collectAsState()
+    val owner = if (status == Session.Status.Live) session.phoneTwinScope else null
+    val active by rememberUpdatedState(presented)
+    val draftIdle by rememberUpdatedState(idle)
+    fun current() = lifecycle.currentState == Lifecycle.State.RESUMED && window.isWindowFocused &&
+        session.clientEpoch.value == epoch && active()
+    val scope = rememberCoroutineScope()
+    var verified by remember(session, owner, connections, awake) { mutableStateOf<AccountDesktop?>(null) }
+    var checking by remember(session, owner, connections, awake) { mutableStateOf(awake && owner != null) }
+    var failed by remember(session, owner, connections, awake) { mutableStateOf(false) }
+    LaunchedEffect(session, owner, connections, awake) {
+        val atEntry = active
+        if (owner == null || !awake || !current()) return@LaunchedEffect
+        try { verified = session.accountDesktop(owner) { scope.isActive && current() && atEntry() } }
+        finally { checking = false }
+    }
+    return HomeDesktopAction(verified?.name, awake && idle() && !checking, checking, failed) {
+        val source = verified
+        if (source != null && current() && draftIdle() && !checking) {
+            val atTap = draftIdle
+            scope.launch {
+                checking = true
+                failed = false
+                try {
+                    if (!session.selectAccountDesktop(source) { isActive && current() && atTap() && draftIdle() }) {
+                        if (!session.isAccountDesktopSaved(source)) verified = null
+                        else failed = true
+                    }
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { failed = true }
+                finally { checking = false }
             }
+        }
+    }
+}
+
+@Composable
+internal fun HomeWelcome(chief: Bot, savedModel: PhoneModelSummary?, choices: (@Composable () -> Unit)?,
+                    onProvider: (() -> Unit)?, onSearch: () -> Unit,
+                    onOpen: () -> Unit, onOpenChat: (Chat) -> Unit, onSettings: () -> Unit,
+                    desktop: HomeDesktopAction? = null, create: @Composable () -> Unit = {}) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(CompanionSpacing.tight), verticalAlignment = Alignment.CenterVertically) {
+            PersonalInboxButton(compact = true)
             Spacer(Modifier.weight(1f))
-            ChromeButton(icon = Icons.Filled.Search, contentDescription = stringResource(R.string.ui_search), onClick = onSearch)
-            ChromeButton(icon = Icons.Filled.Settings, contentDescription = stringResource(R.string.ui_settings), onClick = onSettings)
+            RosterActions(create, onSearch, onSettings)
         }
         StatusBanner()
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Column(Modifier.clickable(role = Role.Button, onClick = onOpen).padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                BotAvatar(chief, 76.dp)
-                Text(chief.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        if (onProvider != null && savedModel != null) ConnectAIRow(Modifier.padding(horizontal = 16.dp), savedModel, onProvider)
+        HomeRecentChats(chief, onOpenChat, Modifier.weight(1f), connecting = choices != null) { compact ->
+            val showingChoices = !compact && savedModel == null && choices != null
+            Column(Modifier.fillMaxWidth().padding(if (compact) 8.dp else 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Column(Modifier.clickable(role = Role.Button, onClick = onOpen).padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    BotAvatar(chief, if (compact) 48.dp else if (showingChoices) 64.dp else 76.dp)
+                    Text(chief.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                }
+                if (showingChoices) choices()
+                else {
+                    Text(stringResource(R.string.hub_home_slogan), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    if (desktop?.name != null) LinkedComputerButton(desktop)
+                }
             }
-            Text(stringResource(R.string.hub_home_slogan), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

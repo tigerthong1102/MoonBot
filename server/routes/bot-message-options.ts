@@ -1,10 +1,25 @@
 // Modified for StartupBot.
 import { APP_MENTIONS_MAX, parseAppMentions } from "../../shared/app-mentions.ts";
+import { personWait } from "../../shared/person-wait.ts";
+import type { Message } from "../store.ts";
 import { parseFollowUp } from "../../shared/follow-up.ts";
 import { parseMentionPicks } from "../../shared/room-mentions.ts";
 
 /** Plain-send option: `answer: "never"` keeps the line from answering a card, and refuses while one waits. */
 const ANSWER_NEVER = "never";
+
+const WAITING_CARD_KINDS: ReadonlySet<string> = new Set(["question", "approval", "password", "sign-in"]);
+/** A question, approval, sign-in or credential request still open in this conversation. */
+export const waitsOnCard = (messages: readonly Message[]): boolean =>
+  messages.some((message) => {
+    const wait = personWait(message);
+    return wait !== null && WAITING_CARD_KINDS.has(wait.kind);
+  });
+
+export const CARD_WAITING_BODY = {
+  error: "a question, approval, sign-in or credential request is waiting in this conversation, so nothing was sent; answer it, then send again",
+  code: "card_waiting",
+};
 
 function invalid(error: string) {
   return { ok: false as const, error };

@@ -33,6 +33,13 @@ final class StructuredQuestionUITests: XCTestCase {
         if !today.isHittable { app.swipeUp() }
         today.tap()
         XCTAssertTrue(submit.isEnabled)
+        let switcher = app.buttons["thread-switcher"].firstMatch
+        let heading = app.descendants(matching: .any)["pending-card-heading"].firstMatch
+        XCTAssertTrue(switcher.waitForExistence(timeout: 3))
+        XCTAssertTrue(heading.waitForExistence(timeout: 3))
+        if heading.frame.minY < switcher.frame.maxY { app.swipeDown() }
+        XCTAssertGreaterThanOrEqual(heading.frame.minY, switcher.frame.maxY)
+        XCTAssertLessThan(heading.frame.maxY, basic.frame.minY)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Structured questions with multiple selections"
         attachment.lifetime = .keepAlways

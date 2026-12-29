@@ -265,6 +265,12 @@
     <string name="ui_snooze">%1$s 미루기</string>
     <string name="ui_something_went_wrong">오류가 발생했습니다</string>
     <string name="ui_speak_replies">답변 읽어 주기</string>
+    <string name="ui_voice_mic_access">받아쓰기에는 마이크 접근 권한이 필요합니다. 설정 → StartupBot에서 마이크 접근을 허용하세요.</string>
+    <string name="ui_voice_no_recognizer">이 언어는 받아쓰기를 지원하지 않습니다.</string>
+    <string name="ui_voice_start_failed">마이크를 켤 수 없습니다.</string>
+    <string name="ui_voice_transcribe_failed">음성을 텍스트로 변환할 수 없습니다.</string>
+    <string name="ui_retry_original_model">이전 전송이 확인되지 않았습니다. 채팅 기록을 확인하고 원래 모델을 선택한 후 다시 시도하세요.</string>
+    <string name="ui_send_unconfirmed_limit">서버에서 전송 20건을 확인하지 않아 새 메시지 전송이 일시 중지되었습니다. 채팅 기록과 사용량을 확인하세요. 앱을 다시 시작하면 재전송 여부를 확인하는 ID가 사라져 요금이 두 번 청구될 수 있습니다. 다시 보내려면 같은 채팅에서 이 기기의 초안 저장 설정과 메시지 내용을 변경하지 않고 전송하세요. 서버에서 한 건을 확인할 때마다 메시지를 한 건 더 보낼 수 있습니다. 확실하지 않으면 다시 보내기 전에 지원팀에 문의하세요.</string>
     <string name="ui_start_dictation">받아쓰기 시작</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">상태</string>

@@ -142,9 +142,9 @@ describe("an older server's refusal, when the page's count was stale", () => {
 
   it("any other refusal is still an error", async () => {
     await mount(five().slice(1), STARTER);
-    created = () => json({ error: "this workspace is limited to 100 bots" }, 409);
+    created = () => json({ error: "a bot with this id already exists here" }, 409);
     await send({ type: "duplicateBot", botId: "b1" });
-    await vi.waitFor(() => expect(seen.error).toBe("this workspace is limited to 100 bots"));
+    await vi.waitFor(() => expect(seen.error).toBe("a bot with this id already exists here"));
     expect(botLimitShown()).toBe(false);
   });
 

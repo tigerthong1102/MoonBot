@@ -472,6 +472,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
         role,
         instructions,
         ...(copyFrom ? { copyFromBotId: copyFrom } : {}),
+        ...(args.mascotBody !== undefined ? { mascotBody: args.mascotBody } : {}),
         ...(args.modelSelection !== undefined ? { modelSelection: args.modelSelection } : {}),
         ...(typeof args.cwd === "string" ? { cwd: args.cwd.trim() } : {}),
       }),

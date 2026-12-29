@@ -21,6 +21,7 @@ struct PersonalRouterView: View {
 }
 
 private struct RouterForm: View {
+    @EnvironmentObject private var home: ProviderHome
     @EnvironmentObject private var session: Session
     @Environment(\.webAuthenticationSession) private var browser
     @Environment(\.scenePhase) private var phase
@@ -105,6 +106,7 @@ private struct RouterForm: View {
                 Button(role: .destructive) {
                     run {
                         catalog = try await fetch(.disconnect)
+                        rememberConnection(false)
                         choice = nil
                         prompt = ""
                         receipt = nil
@@ -143,6 +145,11 @@ private struct RouterForm: View {
         }
     }
 
+    private func rememberConnection(_ connected: Bool) {
+        guard let scope = session.providerHomeScope, scope.revision == revision, scope.connectionID == connectionID else { return }
+        home.setRouterConnected(connected, for: scope)
+    }
+
     private func refresh() async throws {
         guard revision == session.clientRevision else { throw CancellationError() }
         let owner = try await session.mobileAccountRequest(connectionID: connectionID) { client in
@@ -157,10 +164,12 @@ private struct RouterForm: View {
             catalog = nil
             choice = nil
             unavailable = true
+            rememberConnection(false)
             return
         }
         unavailable = false
         catalog = status
+        rememberConnection(status.enabled == true && status.connected == true)
         if status.enabled == true, status.connected == true {
             catalog = try await fetch(.models)
         }

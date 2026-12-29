@@ -10,6 +10,7 @@ import { localizeCodeField } from "./catalog-i18n.js";
 import { installInboxSelects } from "./inbox-select.js";
 import { installReminders } from "./mobile-reminder-ui.js";
 import { copyText } from "./clipboard-write.js";
+import { agentBatchCommand, agentBatchKey } from "./mobile-agent-batch.js";
 
 let callback = location.pathname === "/mobile/callback" ? new URLSearchParams(location.search) : null;
 if (callback) history.replaceState(null, "", "/mobile");
@@ -32,6 +33,7 @@ if (catalog) {
 }
 let zaloOnly=false, transferFromHistory = false, device, trialAvailable = false, shopThreads=[];
 let historyGeneration, account, thread, busy = false, active, pending, connection;
+let agentBatch;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 let usageVersion = 0;
 let paidDraft = {};
@@ -81,6 +83,7 @@ function signedOut() {
   active?.abort();
   status();
   historyGeneration = undefined;
+  agentBatch = undefined;
   transferFromHistory = false;
   trialAvailable = false;
   el("zaloTrial").hidden = true;
@@ -146,6 +149,7 @@ function applyList(data) {
   if (account && account !== data.account) { location.reload(); return; }
   if (historyGeneration !== undefined && historyGeneration !== data.historyGeneration) { location.reload(); return []; }
   historyGeneration = data.historyGeneration;
+  agentBatch = data.agentBatch;
   transferFromHistory = data.transferFromHistory === true;
   trialAvailable = data.zaloTrial === true && !data.zaloShop;
   account = data.account;
@@ -343,6 +347,37 @@ function addTransferButton(answer,source) {
   reset();
   answer.parentElement.append(controls);
 }
+const displayedReplies = new WeakSet();
+let readFrame;
+function scheduleRead() {
+  if (readFrame || pageClosed || document.hidden || !account || !thread || el("chat").hidden) return;
+  readFrame = requestAnimationFrame(() => {
+    readFrame = undefined;
+    if (pageClosed || document.hidden || !account || !thread || !Number.isSafeInteger(historyGeneration) || el("chat").hidden) return;
+    const bounds = el("history").getBoundingClientRect();
+    const top = Math.max(0,bounds.top), bottom = Math.min(window.innerHeight,bounds.bottom);
+    const answers = el("transcript").querySelectorAll("[data-through-id]");
+    for (let i = answers.length - 1; i >= 0; i--) {
+      const answer = answers[i], rect = answer.getBoundingClientRect();
+      if (rect.height <= 0 || rect.bottom <= top || rect.bottom > bottom) continue;
+      if (displayedReplies.has(answer)) return;
+      displayedReplies.add(answer);
+      api("read",{thread,throughId:answer.dataset.throughId}).catch(() => displayedReplies.delete(answer));
+      return;
+    }
+  });
+}
+function trackReply(answer,id,state,hasText) {
+  if (!hasText || !["complete","limited","computer_needed"].includes(state)) {
+    delete answer.dataset.throughId;
+    return;
+  }
+  answer.dataset.throughId = id+"-answer";
+  scheduleRead();
+}
+el("history").addEventListener("scroll", scheduleRead, {passive:true});
+window.addEventListener("scroll", scheduleRead, {passive:true});
+window.addEventListener("resize", scheduleRead);
 function renderAnswer(answer, turn) {
   answer.parentElement.querySelector("[data-transfer]")?.remove();
   answer.parentElement.querySelector("[data-computer-options]")?.remove();
@@ -354,6 +389,7 @@ function renderAnswer(answer, turn) {
   answer.dataset.state = turn.state;
   answer.dataset.draftReceived = String(Boolean(turn.draftReceived));
   if (turn.state === "computer_needed" && !turn.draftReceived) computerOptions(answer,turn.id);
+  trackReply(answer,turn.id,turn.state,Boolean(turn.answer));
 }
 function appendTurns(turns, container) {
   for (const turn of turns) {
@@ -449,10 +485,10 @@ async function refreshAccountChat() {
     }
     if (version === viewVersion) syncRevision = data.revision;
   } catch { delay = 12000; }
-  finally { syncing = false; scheduleSync(delay); }
+  finally { syncing = false; scheduleRead(); scheduleSync(delay); }
 }
-document.addEventListener("visibilitychange", () => scheduleSync(0));
-window.addEventListener("focus", () => scheduleSync(0));
+document.addEventListener("visibilitychange", () => { scheduleRead(); scheduleSync(0); });
+window.addEventListener("focus", () => { scheduleRead(); scheduleSync(0); });
 async function openChat() {
   el("retry").hidden = true;
   let threads;
@@ -663,6 +699,48 @@ el("zaloTrial").onclick = () => action(async () => {
   el("history").scrollTop = el("history").scrollHeight;
   el("prompt").focus();
 });
+async function createAgents(command, submitted) {
+  if (!command) return status(t("invalid_message"));
+  const owner = account, generation = historyGeneration, source = thread, version = viewVersion;
+  const current = () => !pageClosed && owner === account && generation === historyGeneration && source === thread && version === viewVersion;
+  const unchanged = () => current() && el("prompt").value === submitted;
+  const first = source === newThread;
+  if (!owner || !source || !Number.isSafeInteger(generation) || !agentBatch || zaloOnly) return status(t("runtime_unavailable"));
+  if (shopThreads.includes(source) || (!first && !agentBatch.threads.includes(source))) return status(t("agentAskKen"));
+  const {count, mascotBody, appearance} = command;
+  const key = await agentBatchKey(owner,generation,command);
+  if (!unchanged()) return;
+  if (!navigator.locks?.request) return status(t("runtime_unavailable"));
+  const summary = t("agentCount").replace("{count}",count.toLocaleString(locale))+" · "+appearance;
+  const requestId = await navigator.locks.request(key, () => {
+    if (!unchanged()) return;
+    const prior = localStorage.getItem(key);
+    if (first && !agentBatch.first && !prior) return status(t("agentAskKen"));
+    if (!window.confirm(t("agentCreate")+" "+summary+"?") || !unchanged()) return;
+    const latest = localStorage.getItem(key);
+    if (prior && latest && prior !== latest) return status(t("interrupted"));
+    const id = prior || latest || crypto.randomUUID();
+    localStorage.setItem(key,id);
+    return id;
+  });
+  if (!requestId || !unchanged()) return;
+  status(t("waiting"));
+  const result = await (await api("agent-batch",{thread:first ? null : source,count,mascotBody,requestId})).json();
+  if (result?.requestId !== requestId || result.createdCount !== count) throw Error(t("interrupted"));
+  await navigator.locks.request(key, () => {
+    if (localStorage.getItem(key) === requestId) localStorage.removeItem(key);
+  });
+  if (!current()) return;
+  if (unchanged()) {
+    el("prompt").value = "";
+    pending = undefined;
+    drafts.delete(source);
+  }
+  await list().catch(() => { el("retry").hidden = false; });
+  if (!current()) return;
+  if (first && !el("prompt").value && agentBatch?.threads.length) await show(agentBatch.threads[0]);
+  status(t("agentDone")+" · "+summary);
+}
 el("stop").onclick = () => active?.abort();
 el("compose").onsubmit = event => {
   event.preventDefault();
@@ -672,6 +750,8 @@ el("compose").onsubmit = event => {
     const submitted = el("prompt").value;
     const prompt = submitted.trim();
     if (!prompt) return;
+    const batch = agentBatchCommand(prompt,catalog.agentAnimals);
+    if (batch !== undefined) return createAgents(batch,submitted);
     if (shop.command(prompt)) {
       if(newThread===thread)explicitNew=true;
       el("prompt").value="";
@@ -765,7 +845,10 @@ el("compose").onsubmit = event => {
         }
       }
       if (computerNeeded) renderAnswer(answer, { id, answer:answer.textContent, state:"computer_needed" });
-      else if (answer.textContent) formatAnswer(answer, answer.textContent);
+      else if (answer.textContent) {
+        formatAnswer(answer, answer.textContent);
+        trackReply(answer,id,state,true);
+      }
       pending = undefined;
       const notice = state === "complete" ? "" : t(state) || t("interrupted");
       const reply = state === "complete" || state === "limited" ? answer.textContent.trim() : "";

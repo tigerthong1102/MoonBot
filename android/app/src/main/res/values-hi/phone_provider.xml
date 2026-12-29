@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">यह मॉडल अब सूची में नहीं है। दूसरा मॉडल चुनें।</string>
     <string name="ui_discard_changes">बिना सेव किए बदलाव हटा दें?</string>
     <string name="ui_discard_edits">बदलाव हटाएँ</string>
+    <string name="phone_connect_ai">AI से कनेक्ट करें</string>
+    <string name="phone_subscriptions">सदस्यताएँ</string>
+    <string name="phone_home_hint">शुरू करने के लिए AI कनेक्ट करें</string>
+    <string name="provider_subscription_hint">सदस्यता है? पहले कंप्यूटर पर कनेक्ट करें, फिर फ़ोन को उससे जोड़ें।</string>
+    <string name="updates_empty_title">फ़िलहाल आपको कुछ नहीं करना है</string>
+    <string name="updates_empty_description">जब बॉट किसी जवाब के लिए रुकता है, किसी काम में लगा होता है या काम पूरा करता है, तो वह यहाँ दिखता है।</string>
 </resources>

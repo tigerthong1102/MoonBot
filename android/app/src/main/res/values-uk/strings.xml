@@ -265,6 +265,12 @@
     <string name="ui_snooze">Відкласти %1$s</string>
     <string name="ui_something_went_wrong">Щось пішло не так</string>
     <string name="ui_speak_replies">Озвучувати відповіді</string>
+    <string name="ui_voice_mic_access">Для диктування потрібен доступ до мікрофона. Увімкніть його в меню «Параметри» → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">Диктування цією мовою недоступне.</string>
+    <string name="ui_voice_start_failed">Не вдалося ввімкнути мікрофон.</string>
+    <string name="ui_voice_transcribe_failed">Не вдалося розпізнати мовлення.</string>
+    <string name="ui_retry_original_model">Попереднє надсилання не підтверджено. Перевірте історію чату й виберіть початкову модель, щоб повторити спробу.</string>
+    <string name="ui_send_unconfirmed_limit">Надсилання нових повідомлень призупинено. Сервер ще не підтвердив 20 надсилань. Перевірте історію чатів і дані про використання. Після перезапуску застосунок втратить ID повторних спроб, тому кошти можуть списати двічі. Для повторної спроби надішліть повідомлення без змін у тому самому чаті з тим самим налаштуванням збереження чернеток на пристрої. Кожне підтвердження сервера звільняє місце для одного повідомлення. Якщо сумніваєтеся, перед повторною спробою зверніться до служби підтримки.</string>
     <string name="ui_start_dictation">Почати диктування</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Статус</string>

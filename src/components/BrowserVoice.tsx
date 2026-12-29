@@ -59,7 +59,7 @@ export function BrowserVoiceSettings({botId}:{botId?:string}) {
   </SettingsGroup>;
 }
 
-export function BrowserVoiceDialog({mode,close,insert}:{mode:VoiceMode;close:()=>void;insert:(text:string,readReply:boolean)=>void}) {
+export function BrowserVoiceDialog({mode,close,insert,startInline}:{mode:VoiceMode;close:()=>void;insert:(text:string,readReply:boolean)=>void;startInline?:()=>void}) {
   const instances=useStoreSelector(s=>s.instances);
   const access=instances.some(i=>i.instanceId==="openai");
   const loading=!instances.length;
@@ -100,6 +100,11 @@ export function BrowserVoiceDialog({mode,close,insert}:{mode:VoiceMode;close:()=
     if (action.current) return;
     problem(undefined);display("");setMute(false);
     speaker.stop();
+    if (kind === "dictation" && service === "native" && startInline) {
+      close();
+      startInline();
+      return;
+    }
     action.current=startVoice(service,{
       status:show,preview:display,
       transcript(text){insert(text,turns && localSystemVoicesAvailable());close();},

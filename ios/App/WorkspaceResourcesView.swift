@@ -8,11 +8,11 @@ struct WorkspaceResourcesView: View {
     var body: some View {
         List {
             if session.allowsWorkspaceResources(scope) {
-                Section("AI Agents") {
+                Section {
                     ForEach(session.state.bots.filter { session.allowsWorkspaceResources(scope, botID: $0.id) }) { bot in
                         NavigationLink(bot.name) { WorkspaceBotResourcesView(bot: bot, scope: scope) }
                     }
-                }
+                } header: { Text(verbatim: AgentDirectory.title).textCase(nil) }
                 Section("Vault") {
                     NavigationLink("Saved credentials") { WorkspaceVaultSummaryView(scope: scope) }
                 }

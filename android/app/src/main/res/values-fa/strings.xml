@@ -265,6 +265,12 @@
     <string name="ui_snooze">به تعویق انداختن ⁨%1$s⁩</string>
     <string name="ui_something_went_wrong">مشکلی پیش آمد</string>
     <string name="ui_speak_replies">خواندن پاسخ‌ها با صدای بلند</string>
+    <string name="ui_voice_mic_access">تایپ صوتی به دسترسی به میکروفون نیاز دارد. در تنظیمات، بخش StartupBot، این دسترسی را فعال کنید.</string>
+    <string name="ui_voice_no_recognizer">تایپ صوتی برای این زبان در دسترس نیست.</string>
+    <string name="ui_voice_start_failed">میکروفون فعال نشد.</string>
+    <string name="ui_voice_transcribe_failed">تبدیل صدا به متن ممکن نشد.</string>
+    <string name="ui_retry_original_model">ارسال قبلی تأیید نشده است. تاریخچهٔ گفتگو را بررسی کنید و برای تلاش دوباره مدل قبلی را انتخاب کنید.</string>
+    <string name="ui_send_unconfirmed_limit">ارسال پیام‌های جدید موقتاً متوقف شده چون سرور هنوز ۲۰ ارسال را تأیید نکرده است. سابقهٔ گفت‌وگوها و میزان مصرف را بررسی کنید. با راه‌اندازی دوبارهٔ برنامه، شناسه‌های تشخیص ارسال تکراری از دست می‌روند و ممکن است هزینه دو بار کسر شود. برای تلاش دوباره، پیام را بدون تغییر در همان گفت‌وگو و با همان تنظیم ذخیرهٔ پیش‌نویس‌ها روی دستگاه بفرستید. با هر تأیید سرور می‌توانید یک پیام دیگر بفرستید. اگر مطمئن نیستید، پیش از تلاش دوباره با پشتیبانی تماس بگیرید.</string>
     <string name="ui_start_dictation">شروع تایپ صوتی</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">وضعیت</string>

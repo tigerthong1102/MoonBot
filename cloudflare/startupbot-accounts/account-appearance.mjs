@@ -3,7 +3,9 @@ import catalog from "../../public/animals/catalog.json" with { type:"json" };
 
 const choices = {
   home: new Set(["", ...homes.designs.map(d => d.region + ":" + d.variant)]),
-  mascot: new Set(["", ...catalog.animals.map(a => a.id)]),
+  mascot: new Set(["", ...catalog.animals
+    .filter(({id,key}) => id === "animal-" + key)
+    .flatMap(({id}) => [id, id + "-2", id + "-3"])]),
 };
 const reply = (data,status=200) => Response.json(data, {status,headers:{"cache-control":"private, no-store"}});
 

@@ -265,6 +265,12 @@
     <string name="ui_snooze">Tunda %1$s</string>
     <string name="ui_something_went_wrong">Terjadi kesalahan</string>
     <string name="ui_speak_replies">Bacakan balasan</string>
+    <string name="ui_voice_mic_access">Dikte memerlukan akses mikrofon. Aktifkan di Pengaturan → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">Dikte tidak tersedia untuk bahasa ini.</string>
+    <string name="ui_voice_start_failed">Mikrofon tidak dapat diaktifkan.</string>
+    <string name="ui_voice_transcribe_failed">Rekaman tidak dapat diubah menjadi teks.</string>
+    <string name="ui_retry_original_model">Pengiriman sebelumnya belum dikonfirmasi. Periksa riwayat obrolan dan pilih model semula untuk mencoba lagi.</string>
+    <string name="ui_send_unconfirmed_limit">Pengiriman pesan baru dijeda karena server belum mengonfirmasi 20 pengiriman. Periksa riwayat chat dan penggunaan. Jika aplikasi dimulai ulang, ID untuk mengenali pengiriman ulang akan hilang dan Anda bisa dikenai biaya dua kali. Untuk mencoba lagi, kirim pesan tanpa perubahan di chat yang sama dengan pengaturan penyimpanan draf lokal yang sama. Setiap konfirmasi server memungkinkan Anda mengirim satu pesan lagi. Jika ragu, hubungi tim dukungan sebelum mencoba lagi.</string>
     <string name="ui_start_dictation">Mulai dikte</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Status</string>

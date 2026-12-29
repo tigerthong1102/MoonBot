@@ -19,6 +19,12 @@ struct AccountGroupRoute: Hashable {
     let id: String
     let threadID: String
 
+    func historyWasErased(for identity: AccountWorkspaceIdentity?) -> Bool {
+        guard let identity, identity.connectionID == scope.identity.connectionID,
+              identity.clientRevision == scope.identity.clientRevision else { return false }
+        return identity.historyRevision != scope.identity.historyRevision
+    }
+
     @MainActor func historyChanged(in snapshot: AccountAgentDirectory.Snapshot?) -> Bool {
         guard let snapshot, snapshot.scope.identity == scope.identity, snapshot.agents.supportsGroups,
               let roster = snapshot.groups, roster.supported,
@@ -51,7 +57,7 @@ struct ScopedAccountGroupConsent: Equatable {
 
 extension Session {
     // Account authority can expire during issuer validation.
-    fileprivate func workspaceDispatch(_ scope: AccountWorkspaceScope, requiresAI: Bool = false) -> @Sendable () async throws -> Void {
+    func workspaceDispatch(_ scope: AccountWorkspaceScope, requiresAI: Bool = false) -> @Sendable () async throws -> Void {
         { [weak self] in
             guard let self else { throw CancellationError() }
             try await self.checkWorkspaceDispatch(scope, requiresAI: requiresAI)
@@ -144,6 +150,11 @@ final class AccountAgentDirectory: ObservableObject {
         return snapshot
     }
 
+    func current(_ session: Session, for draft: AccountWorkspaceScope) -> Snapshot? {
+        guard let live = current(session), live.scope.identity == draft.identity else { return nil }
+        return live
+    }
+
     func refresh(_ session: Session, scope: AccountWorkspaceScope?) async {
         updateIdentity(session.accountWorkspaceIdentity)
         guard let scope, scope == session.accountWorkspaceScope else { snapshot = nil; return }
@@ -154,6 +165,11 @@ final class AccountAgentDirectory: ObservableObject {
         do {
             let agents = try await session.accountWorkspaceRequest(scope) { try await $0.accountAgentRoster(beforeDispatch: session.workspaceDispatch(scope)) }
             guard !Task.isCancelled, nonce == refreshNonce, scope == session.accountWorkspaceScope else { return }
+            try session.verifyRosterGeneration(agents.historyGeneration, scope: scope)
+            guard scope == session.accountWorkspaceScope else {
+                updateIdentity(session.accountWorkspaceIdentity)
+                return
+            }
             var groups: AccountGroupRoster?
             if agents.supportsGroups {
                 groups = try? await session.accountWorkspaceRequest(scope) { try await $0.accountGroupRoster(beforeDispatch: session.workspaceDispatch(scope)) }
@@ -200,7 +216,7 @@ final class AccountAgentDirectory: ObservableObject {
                      scope: AccountWorkspaceScope) async throws -> AccountGroupDescriptor {
         guard !creatingGroup, let certified = current(session), certified.groups?.supported == true,
               scope == session.accountWorkspaceScope, let name = AccountWorkspaceContract.validName(raw),
-              (2...12).contains(members.count), Set(members).count == members.count, members.contains(responder),
+              members.count >= 2, Set(members).count == members.count, members.contains(responder),
               pendingGroup != nil || Set(members).isSubset(of: Set(certified.agents.bots.filter { $0.hidden != true }.map(\.id))) else { throw CancellationError() }
         let attempt = pendingGroup ?? .init(name: name, members: members, responder: responder, requestID: UUID())
         guard attempt.name == name, attempt.members == members, attempt.responder == responder else { throw CancellationError() }
@@ -419,6 +435,7 @@ final class AccountGroupConversation: ObservableObject {
               group.id == intent.groupID, group.threadId == intent.threadID, group.memberIds.contains(intent.responder),
               AccountWorkspaceContract.validText(intent.text),
               !group.busy, pending == nil ? (draft.utf8.elementsEqual(intent.text.utf8) && responder == intent.responder) : (pending == intent && !pendingAwaitingLedger) else { return }
+        let firstAttempt = pending == nil
         activeSend = intent.sendID; sending = true; failedSend = false; threadChanged = false
         defer { if activeSend == intent.sendID { activeSend = nil; sending = false } }
         do {
@@ -440,6 +457,14 @@ final class AccountGroupConversation: ObservableObject {
                     session.actionError = AppLanguage.message(LocalizedStringResource("Unable to verify group sharing. Choose again.", table: "AccountWorkspace"))
                 }
                 return
+            }
+            if firstAttempt, let refusal = error as? CompanionClient.ScopedSendRefusal,
+               verified(session, scope), activeSend == intent.sendID, self.group?.threadId == intent.threadID,
+               confirmedOwnTurn != intent, ownRowEvidence?.present != true,
+               !messages.contains(where: { $0.id == intent.sendID.uuidString.lowercased() }) {
+                pending = nil
+                preparedConsentIntent = nil
+                session.actionError = refusal.localizedDescription
             }
             failedSend = true
             if scope == session.accountWorkspaceScope {

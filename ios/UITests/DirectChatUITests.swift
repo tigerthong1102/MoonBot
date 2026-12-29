@@ -3,6 +3,68 @@ import XCTest
 final class DirectChatUITests: XCTestCase {
     #if MOBILE_CHAT_FIXTURE
     @MainActor
+    func testReturningAccountOpensSavedAIWithoutReenteringKey() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO", "-store-preview", "-computer-help-preview",
+            "-standalone-threads-preview", "-chief-empty-home-preview", "-AppleLanguages", "(en)",
+            "-companion.prefs.language", "en", "-companion.prefs.islandIntro", "never",
+            "-companion.onboarding.welcomeSeen", "YES", "-companion.onboarding.notificationsSeen", "YES",
+            "--isolated-api-home-test", "-consent-preview", "--fresh-account-provider-fixture"
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let draft = app.textFields["direct-chat-draft"]
+        let key = app.secureTextFields["direct-chat-key"]
+        let intro = app.buttons["home-api-key"]
+        XCTAssertTrue(intro.waitForExistence(timeout: 8))
+        intro.tap()
+        XCTAssertTrue(key.waitForExistence(timeout: 6))
+        key.tap()
+        key.typeText("fixture-local-only")
+        let selector = app.buttons["direct-chat-choose-provider"]
+        XCTAssertTrue(selector.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        selector.tap()
+        app.buttons["OpenAI"].tap()
+        app.buttons["direct-chat-save"].tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        app.launchArguments.removeAll { $0 == "--fresh-account-provider-fixture" }
+        app.launch()
+        XCTAssertTrue(draft.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
+        XCTAssertFalse(key.exists)
+        XCTAssertFalse(intro.exists)
+        XCTAssertFalse(app.textFields["mobile-login-email"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Restored-account-AI"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.buttons["home-account-source"].tap()
+        XCTAssertTrue(app.buttons["home-api-source"].waitForExistence(timeout: 5))
+        XCTAssertFalse(intro.exists)
+        app.buttons["home-api-source"].tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.tap()
+        draft.typeText("Keep this draft")
+        let privacy = app.buttons["direct-chat-privacy"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Allow and send"].exists)
+        let permission = app.switches["privacy-ai-sharing"]
+        for button in [privacy, app.buttons["direct-chat-send"]] {
+            button.tap()
+            XCTAssertTrue(permission.waitForExistence(timeout: 6))
+            XCTAssertEqual(permission.value as? String, "0")
+            app.buttons["Done"].tap()
+            XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+            XCTAssertEqual(draft.value as? String, "Keep this draft")
+        }
+    }
+
+    @MainActor
     func testSavedKeyOpensHomeAndUnchangedModelKeepsDraft() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -14,11 +76,11 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mobile-provider-OpenAI"].waitForExistence(timeout: 10))
         app.buttons["mobile-provider-OpenAI"].tap()
         let key = app.secureTextFields["direct-chat-key"]
-        if key.waitForExistence(timeout: 4) {
-            key.tap()
-            key.typeText("fixture-local-only")
-            app.buttons["direct-chat-save"].tap()
-        }
+        XCTAssertTrue(key.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["No StartupBot account or computer needed."].exists)
+        key.tap()
+        key.typeText("fixture-local-only")
+        app.buttons["direct-chat-save"].tap()
         let draft = app.textFields["direct-chat-draft"]
         XCTAssertTrue(draft.waitForExistence(timeout: 8))
         XCTAssertTrue(app.navigationBars["Home"].exists)
@@ -32,18 +94,37 @@ final class DirectChatUITests: XCTestCase {
         draft.typeText("Unsent")
         app.buttons["Hide keyboard"].tap()
         let details = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
-                                                       "home-api-details", "OpenAI · gpt-5.4-mini")).firstMatch
+                                                       "home-api-details", "API key")).firstMatch
         XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertFalse(details.label.contains("qa-new-chat-model"))
+        XCTAssertTrue(app.staticTexts["home-api-recipient"].label.contains("qa-new-chat-model"))
         details.tap()
         let editModel = app.buttons["home-api-model"]
+        XCTAssertTrue(editModel.waitForExistence(timeout: 5))
+        app.buttons["Replace key"].tap()
+        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        key.tap()
+        key.typeText("sk-ant-local-fixture")
+        let replacement = app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@",
+                                                           "direct-chat-model-picker", "claude-opus-5-6")).firstMatch
+        XCTAssertTrue(replacement.waitForExistence(timeout: 5))
+        if app.buttons["Hide keyboard"].isHittable { app.buttons["Hide keyboard"].tap() }
+        let cancel = app.buttons["Cancel"].firstMatch
+        if !cancel.isHittable { app.swipeUp() }
+        cancel.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "Unsent")
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        if !editModel.exists { details.tap() }
         XCTAssertTrue(editModel.waitForExistence(timeout: 5))
         editModel.tap()
         let select = app.buttons["direct-chat-model-picker"]
         XCTAssertTrue(select.waitForExistence(timeout: 6))
+        XCTAssertEqual(select.value as? String, "qa-new-chat-model")
         select.tap()
         XCTAssertTrue(app.buttons["qa-new-chat-model"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["gpt-5.4-nano"].exists)
-        app.buttons["gpt-5.4-mini"].tap()
+        app.buttons["qa-new-chat-model"].tap()
         app.buttons["direct-chat-save"].tap()
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         XCTAssertEqual(draft.value as? String, "Unsent")
@@ -54,14 +135,48 @@ final class DirectChatUITests: XCTestCase {
     func testCloseProviderSetupReturnsToWelcome() {
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome"]
         app.launch()
         defer { app.terminate() }
-        let provider = app.buttons["ChatGPT"]
+        let provider = app.buttons["mobile-provider-OpenAI"]
         XCTAssertTrue(provider.waitForExistence(timeout: 12))
+        let providers = ["OpenAI", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"]
+        let tiles = providers.map { app.buttons["mobile-provider-" + $0] }
+        let more = app.buttons["mobile-provider-more"]
+        for (index, tile) in tiles.enumerated() {
+            XCTAssertTrue(tile.exists, providers[index])
+            XCTAssertGreaterThanOrEqual(tile.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(tile.frame.width, 44)
+            XCTAssertLessThanOrEqual(tile.frame.maxY, more.frame.minY)
+            for other in tiles.prefix(index) {
+                XCTAssertFalse(tile.frame.insetBy(dx: 1, dy: 1).intersects(other.frame))
+            }
+        }
+        XCTAssertFalse(app.buttons["mobile-provider-ChatGPT"].exists)
+        let pair = app.buttons["mobile-connect-computer"]
+        let email = app.buttons["mobile-login-send"]
+        XCTAssertTrue(pair.isEnabled)
+        XCTAssertGreaterThanOrEqual(pair.frame.height, 55)
+        XCTAssertEqual(pair.frame.width, email.frame.width, accuracy: 1)
+        let help = app.staticTexts["mobile-subscription-help"]
+        XCTAssertTrue(help.exists)
+        XCTAssertTrue(help.label.contains("Connect on your computer first"))
+        XCTAssertGreaterThanOrEqual(help.frame.minY, more.frame.maxY)
+        XCTAssertGreaterThanOrEqual(pair.frame.minY, help.frame.maxY)
+        for index in 0..<6 {
+            XCTAssertEqual(tiles[index].frame.midY, tiles[index < 3 ? 0 : 3].frame.midY, accuracy: 1)
+        }
+        XCTAssertLessThanOrEqual(tiles[2].frame.maxY, tiles[3].frame.minY)
+        XCTAssertLessThanOrEqual(tiles[5].frame.maxY - tiles[0].frame.minY, 96)
+        XCTAssertTrue(app.staticTexts["API"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "New welcome"
+        shot.lifetime = .keepAlways
+        add(shot)
         if !provider.isHittable { app.swipeUp() }
         provider.tap()
-        let close = app.buttons["provider-setup-close"]
+        let close = app.buttons["direct-chat-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         XCTAssertEqual(close.label, "Close")
         XCTAssertGreaterThanOrEqual(close.frame.width, 44)
@@ -69,6 +184,11 @@ final class DirectChatUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["mobile-provider-more"].waitForExistence(timeout: 5))
+        if !pair.isHittable { app.swipeUp() }
+        XCTAssertTrue(pair.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        pair.tap()
+        XCTAssertTrue(app.buttons["Scan QR code"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields["direct-chat-key"].exists)
     }
 
     @MainActor
@@ -81,15 +201,18 @@ final class DirectChatUITests: XCTestCase {
         let more = app.buttons["mobile-provider-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 12))
         more.tap()
-        app.buttons["mobile-provider-OpenAI"].tap()
+        XCTAssertTrue(app.navigationBars["Connect AI"].waitForExistence(timeout: 5))
+        let choices = app.buttons.matching(identifier: "mobile-provider-OpenAI")
+        XCTAssertEqual(choices.count, 1)
+        choices.element.tap()
         let input = app.secureTextFields["direct-chat-key"]
         XCTAssertTrue(input.waitForExistence(timeout: 8))
         let menu = app.buttons["direct-chat-model-picker"]
-        XCTAssertEqual(menu.value as? String, "gpt-5.4-mini")
+        XCTAssertEqual(menu.value as? String, "gpt-6.3-astra")
         input.tap()
         input.typeText("sk-ant-local-fixture")
         let detected = app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@",
-                                                        "direct-chat-model-picker", "claude-haiku-4-5")).firstMatch
+                                                        "direct-chat-model-picker", "claude-opus-5-6")).firstMatch
         XCTAssertTrue(detected.waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["direct-chat-model-refresh"].exists)
         XCTAssertFalse(app.buttons["direct-chat-send"].exists)
@@ -125,6 +248,7 @@ final class DirectChatUITests: XCTestCase {
         }
         XCTAssertEqual(email.value as? String, "invalid")
         XCTAssertTrue(submit.isEnabled)
+        XCTAssertTrue(submit.wait(for: \.isHittable, toEqual: true, timeout: 5))
         submit.tap()
         XCTAssertTrue(app.staticTexts["Enter a valid email address."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["mobile-login-code"].exists)
@@ -174,13 +298,13 @@ final class DirectChatUITests: XCTestCase {
         let claude = try XCTUnwrap(choices.allElementsBoundByIndex.first(where: { $0.isHittable }))
         claude.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        XCTAssertEqual(menu.value as? String, "claude-haiku-4-5")
+        XCTAssertEqual(menu.value as? String, "claude-opus-5-6")
         menu.tap()
         XCTAssertTrue(app.buttons["claude-sonnet-4-6"].waitForExistence(timeout: 5))
         XCTAssertFalse(mini.exists)
         app.buttons["Model ID"].tap()
         XCTAssertTrue(app.textFields["direct-chat-model"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["direct-chat-model"].placeholderValue, "claude-haiku-4-5")
+        XCTAssertEqual(app.textFields["direct-chat-model"].placeholderValue, "claude-opus-5-6")
         XCTAssertTrue(app.secureTextFields["direct-chat-key"].exists)
         XCTAssertTrue(app.textFields["direct-chat-model"].exists)
 
@@ -190,12 +314,17 @@ final class DirectChatUITests: XCTestCase {
         key.tap()
         key.typeText("short")
         XCTAssertFalse(save.isEnabled)
+        XCTAssertTrue(app.descendants(matching: .any)["direct-chat-provider-destination"].waitForExistence(timeout: 5))
+        XCTAssertTrue(model.wait(for: \.isHittable, toEqual: true, timeout: 5))
         model.tap()
         model.typeText("claude-haiku-4-5")
+        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
         XCTAssertTrue(save.isEnabled)
         save.tap()
         XCTAssertTrue(app.staticTexts["Check your API key and model ID."].waitForExistence(timeout: 5))
-        XCTAssertTrue(key.exists)
+        XCTAssertTrue(key.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
         XCTAssertTrue(model.exists)
     }
 }

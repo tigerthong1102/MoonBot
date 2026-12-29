@@ -553,6 +553,22 @@ class CompanionClient(
             body = jsonBody("name" to input.name, "requestId" to input.requestId)), confirm).bot
     }
 
+    internal suspend fun createAccountAgentBatch(
+        workspace: AccountAgentWorkspace, command: AgentBatchCommand, request: java.util.UUID,
+        confirm: suspend () -> Unit,
+    ): Boolean {
+        require(hasAccountExportSession && workspace.scope.connectionId == connection.id &&
+            workspace.agents.agentCreationSupported && workspace.account.isNotBlank() && workspace.historyGeneration >= 0)
+        val receipt = accountRequest<AgentBatchReceipt>(makeRequest("POST", "/api/account-agents", body = buildJsonObject {
+            put("account", workspace.account)
+            put("historyGeneration", workspace.historyGeneration)
+            put("count", command.count)
+            command.mascotBody?.let { put("mascotBody", it) }
+            put("requestId", request.toString())
+        }), confirm)
+        return receipt.confirms(command, request)
+    }
+
     suspend fun createAccountGroup(input: AccountCreateGroup, confirm: suspend () -> Unit = {}): AccountGroup {
         require(AccountAgentRules.name(input.name) == input.name && AccountAgentRules.id(input.requestId) &&
             AccountAgentRules.members(input.memberIds) && input.responderId in input.memberIds)
@@ -919,12 +935,23 @@ class CompanionClient(
     suspend fun send(
         text: String, to: MessageDestination, sendId: String, beforeDispatch: (suspend () -> Unit)? = null,
         localMemory: List<DeviceSource> = emptyList(),
+        selectedModel: ModelSelection? = null,
     ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
             is MessageDestination.Room -> "/api/groups/${safeRouteId(to.id)}/messages"
         }
         if (!isSafeRouteId(to.threadId) || !isSafeSendId(sendId)) throw APIError.BadUrl
+        val pairedEvidence = if (connection.isMobileAccount || token.isNullOrBlank() || token.startsWith("sb_mobile_")) null else {
+            buildJsonObject {
+                put("sendId", sendId)
+                put("threadId", to.threadId)
+                when (to) {
+                    is MessageDestination.Bot -> put("botId", to.id)
+                    is MessageDestination.Room -> put("groupId", to.id)
+                }
+            }
+        }
         return sendForReceipt(makeRequest(
             "POST",
             route,
@@ -932,13 +959,19 @@ class CompanionClient(
                 put("text", text)
                 put("threadId", to.threadId)
                 put("sendId", sendId)
+                if (connection.isMobileAccount && to is MessageDestination.Bot && selectedModel?.instanceId == "startupbot-text") {
+                    if (!selectedModel.model.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.:-]*(/[A-Za-z0-9][A-Za-z0-9_.:-]*)*"))) {
+                        throw APIError.BadUrl
+                    }
+                    put("model", selectedModel.model)
+                }
                 if (connection.isMobileAccount && to is MessageDestination.Bot && localMemory.isNotEmpty() && ChatMemory.allowed(text)) {
                     put("localMemory", kotlinx.serialization.json.JsonArray(localMemory.filter { it.scope=="ken" || it.scope=="personal" }.map {
                         jsonBody("scope" to it.scope,"name" to it.name,"kind" to it.kind,"text" to it.text)
                     }))
                 }
             },
-        ), beforeDispatch)
+        ), beforeDispatch, pairedEvidence)
     }
 
     // Quotes and notes must never follow another origin or be replayed by the transport.
@@ -1155,12 +1188,14 @@ class CompanionClient(
         makeRequest("POST", "/api/bots/${segment(botId)}/computer/join"),
     )
 
-    suspend fun markBotRead(botId: String, threadId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/read", body = jsonBody("threadId" to threadId)))
+    suspend fun markBotRead(botId: String, threadId: String? = null, throughId: String? = null) {
+        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/read", body = jsonBody(
+            "threadId" to threadId, "throughId" to throughId?.takeIf { connection.isMobileAccount },
+        )))
     }
 
-    suspend fun markRoomRead(roomId: String, threadId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId)))
+    suspend fun markRoomRead(roomId: String, threadId: String? = null, throughId: String? = null) {
+        sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId, "throughId" to throughId)))
     }
 
     @Serializable data class AiSchedule(val id: String, val prompt: String, val time: String, val timeZone: String,
@@ -1223,16 +1258,37 @@ class CompanionClient(
     internal suspend fun mobileCompanyIndex(account: String, stillCurrent: suspend () -> Boolean): CompanyIndex {
         require(connection.isMobileAccount && token?.matches(Regex("sb_mobile_[A-Za-z0-9_-]{43}")) == true && validCompanyAccount(account))
         // The bearer is valid only at the verified standalone gateway.
-        val request = makeRequest("POST", "/api/opc", body = buildJsonObject {
-            put("action", "list")
-            put("account", account)
-        })
         val reader = actionClient.newBuilder().retryOnConnectionFailure(false)
             .followRedirects(false).followSslRedirects(false).build()
-        val raw = perform(request, reader, maximumBytes = 16_384, beforeDispatch = { require(stillCurrent()) { "Company scope changed" } })
-        check(raw)
-        require(raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true)
-        return decodeCompanyIndex(raw.data)
+        suspend fun page(previous: CompanyIndexPage? = null): CompanyIndexPage {
+            val after = previous?.nextAfter
+            val request = makeRequest("POST", "/api/opc", body = buildJsonObject {
+                put("action", "list")
+                put("account", account)
+                put("paged", true)
+                if (previous != null) {
+                    put("after", requireNotNull(after))
+                    put("version", previous.version)
+                }
+            })
+            val raw = perform(request, reader, maximumBytes = COMPANY_INDEX_PAGE_BYTES.toLong(), beforeDispatch = {
+                require(stillCurrent()) { "Company scope changed" }
+            })
+            currentCoroutineContext().ensureActive()
+            require(stillCurrent()) { "Company scope changed" }
+            check(raw)
+            require(raw.headers["Content-Type"]?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true)
+            val result = decodeCompanyIndex(raw.data, after)
+            require(previous == null || (result.version == previous.version && result.reviewOnly == previous.reviewOnly))
+            return result
+        }
+        var current = page()
+        val companies = current.companies.toMutableList()
+        while (current.nextAfter != null) {
+            current = page(current)
+            companies.addAll(current.companies)
+        }
+        return CompanyIndex(current.version, companies, current.reviewOnly)
     }
 
     @Serializable
@@ -1710,12 +1766,23 @@ class CompanionClient(
 
     private suspend fun sendForReceipt(
         request: Request, beforeDispatch: (suspend () -> Unit)? = null,
+        pairedEvidence: JsonObject? = null,
     ): SendReceipt {
-        val base = if (beforeDispatch == null) actionClient else nativeDataClient
+        val base = if (beforeDispatch == null && pairedEvidence == null) actionClient else nativeDataClient
         val client = if (token?.startsWith("sb_mobile_") == true) {
             base.newBuilder().callTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
         } else base
         val raw = perform(request, client, beforeDispatch = { beforeDispatch?.invoke() })
+        if (pairedEvidence != null && (raw.code == 400 || raw.code == 409)) {
+            val body = runCatching { kotlinx.serialization.json.Json.decodeFromString<JsonObject>(raw.data.toString(Charsets.UTF_8)) }.getOrNull()
+            val reason = body?.get("error") as? JsonPrimitive
+            val code = body?.get("code") as? JsonPrimitive
+            if (body != null && body["pairedUnadmitted"] == pairedEvidence && reason?.isString == true && reason.content.isNotBlank() &&
+                (body.size == 2 || (body.size == 3 && raw.code == 409 && code?.isString == true &&
+                    code.content in setOf("spend_cap", "restarting", "moved")))) {
+                throw PairedSendRefusal(raw.code, reason.content)
+            }
+        }
         check(raw)
         return try {
             val data = raw.data.toString(Charsets.UTF_8)
@@ -1796,10 +1863,28 @@ class CompanionClient(
         return buffer.readByteArray()
     }
 
+    internal class PairedSendRefusal(code: Int, message: String) : APIError.Status(code, message)
+
+    internal class UnadmittedSend(code: Int, message: String, private val evidence: JsonObject) :
+        APIError.Status(code, message) {
+        fun matches(sendId: String, threadId: String): Boolean =
+            evidence == jsonBody("sendId" to sendId, "threadId" to threadId)
+    }
+
     private fun check(response: RawResponse) {
         if (response.code in 200..299) return
+        val data = response.data.toString(Charsets.UTF_8)
+        if (connection.isMobileAccount && token?.startsWith("sb_mobile_") == true &&
+            (response.code == 400 || response.code == 402 || response.code == 409)) {
+            val body = runCatching { kotlinx.serialization.json.Json.decodeFromString<JsonObject>(data) }.getOrNull()
+            val evidence = body?.get("unadmitted") as? JsonObject
+            val reason = body?.get("error") as? JsonPrimitive
+            if (body?.size == 2 && evidence != null && reason?.isString == true && reason.content.isNotBlank()) {
+                throw UnadmittedSend(response.code, reason.content, evidence)
+            }
+        }
         val message = runCatching {
-            CompanionJson.decodeFromString<APIErrorBody>(response.data.toString(Charsets.UTF_8)).error
+            CompanionJson.decodeFromString<APIErrorBody>(data).error
         }.getOrNull()
         throw APIError.Status(response.code, message)
     }

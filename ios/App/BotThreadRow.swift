@@ -16,8 +16,8 @@ extension Bot {
 
 struct BotThreadRow: View {
     let task: BotTask
+    @EnvironmentObject private var session: Session
     var selected = false
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var runtime: (title: LocalizedStringKey, icon: String, color: Color)? {
         switch task.activity {
@@ -42,45 +42,35 @@ struct BotThreadRow: View {
         if let runtime {
             status(runtime.title, icon: runtime.icon, color: runtime.color)
         }
-        if task.unread == true {
-            status("Unread", icon: "circle.fill", color: .accentColor)
-        }
-        if task.createdAt > 0 || task.openedBy != nil {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                if task.createdAt > 0 {
-                    Text(RelativeStamp.list(task.createdAt))
-                }
-                if let opener = task.openedBy {
-                    if task.createdAt > 0 { Text("·").accessibilityHidden(true) }
-                    Text("opened by \(opener.name)")
-                }
-            }
-            .font(CompanionType.detail)
-            .foregroundStyle(Color.primary.opacity(0.68))
+        if let opener = task.openedBy {
+            Text("opened by \(opener.name)")
+                .font(CompanionType.detail)
+                .foregroundStyle(Color.primary.opacity(0.68))
         }
     }
 
     var body: some View {
+        let line = session.state.messageLine(threadID: task.threadId, task: task, unread: false)
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     if task.archivedAt != nil {
                         Image(systemName: "archivebox").accessibilityLabel(Text("Archived", tableName: "StartupBotMobile"))
                     } else if task.pinned == true {
                         Image(systemName: "pin.fill").accessibilityLabel(Text("Pinned"))
                     }
-                    Text(verbatim: task.localizedDisplayTitle)
-                        .font(CompanionType.content.weight(task.unread == true ? .semibold : .regular))
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    ConversationHeading(title: task.localizedDisplayTitle, line: line)
                 }
+                ConversationExcerpt(line: line)
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) { details }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 4) { details }
+                if runtime != nil || task.openedBy != nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) { details }
+                            .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 4) { details }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -95,5 +85,180 @@ struct BotThreadRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct UnreadMessageCount: View {
+    let notice: MessageNotice
+
+    var body: some View {
+        if let count = notice.count {
+            Text(count, format: .number)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.primary)
+                .padding(.horizontal, 7)
+                .frame(minWidth: 24, minHeight: 24)
+                .background(Color.primary.opacity(0.09), in: Capsule())
+                .fixedSize()
+                .accessibilityLabel(Text("Unread") + Text(verbatim: " ") + Text(count, format: .number))
+        }
+    }
+}
+
+struct ConversationHeading: View {
+    let title: String
+    let line: MessageLine
+    var aggregate: MessageNotice?
+    var showsDot = false
+    var subtitle = ""
+    var showsMetadata = true
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var notice: MessageNotice { aggregate ?? line.notice }
+
+    private var name: some View {
+        Text(verbatim: title)
+            .font(.body.weight(notice.isUnread ? .semibold : .regular))
+            .foregroundStyle(Color.primary.opacity(notice.isUnread ? 1 : 0.82))
+            .lineLimit(size.isAccessibilitySize ? nil : 2)
+            .multilineTextAlignment(.leading)
+            .accessibilityLabel(notice.isUnread && notice.count == nil
+                ? Text(verbatim: title + ", ") + Text("Unread") : Text(verbatim: title))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var metadataContent: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            if showsDot && notice.isUnread {
+                Circle()
+                    .fill(Color.red)
+                    .frame(width: 9, height: 9)
+                    .alignmentGuide(.firstTextBaseline) { $0.height }
+                    .accessibilityHidden(true)
+            }
+            UnreadMessageCount(notice: notice)
+            if line.at.isFinite, line.at > 0 {
+                let date = Date(timeIntervalSince1970: line.at / 1_000)
+                Text(verbatim: RelativeStamp.list(line.at))
+                    .font(CompanionType.detail)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.primary.opacity(0.68))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: RelativeStamp.separator(date)))
+            }
+        }.fixedSize()
+    }
+
+    @ViewBuilder private var metadata: some View {
+        if showsMetadata { metadataContent }
+    }
+
+    private var detail: some View {
+        Text(verbatim: subtitle)
+            .font(CompanionType.detail)
+            .foregroundStyle(Color.primary.opacity(0.68))
+            .lineLimit(size.isAccessibilitySize ? nil : 2)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var headline: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            name
+            Spacer(minLength: 0)
+            metadata
+        }
+    }
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 3) {
+                name
+                if !subtitle.isEmpty { detail }
+                if notice.isUnread || line.at > 0 { metadata }
+            }
+        } else if subtitle.isEmpty {
+            headline
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: CompanionSpacing.small) {
+                    name.fixedSize()
+                    detail.fixedSize()
+                    Spacer(minLength: 0)
+                    metadata
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    headline
+                    detail
+                }
+            }
+        }
+    }
+}
+
+struct ConversationExcerpt: View {
+    let line: MessageLine
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        if !line.text.isEmpty {
+            Text(verbatim: line.text)
+                .font(.subheadline.weight(.regular))
+                .foregroundStyle(Color.primary.opacity(line.notice.isUnread ? 1 : 0.68))
+                .lineLimit(size.isAccessibilitySize ? 3 : 2)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+extension CompanionState {
+    func unreadRoomTail(for chat: Chat) -> String? {
+        guard case let .room(room) = chat, hasLoadedPage(forThread: room.threadId),
+              let selected = rooms.first(where: { $0.id == room.id })?.projected(forThread: room.threadId),
+              selected.unread, let tail = visibleTranscript(forThread: room.threadId).last?.id,
+              activeLeafIds[room.threadId].map({ $0 == tail }) ?? true else { return nil }
+        return tail
+    }
+
+    func messageLine(for chat: Chat) -> MessageLine {
+        switch chat {
+        case .bot(let bot):
+            let task = bot.tasks?.first { $0.threadId == bot.threadId }
+            return messageLine(threadID: bot.threadId, task: task, unread: bot.unread)
+        case .room(let room):
+            let task = room.tasks?.first { $0.threadId == room.threadId }
+            return messageLine(threadID: room.threadId, task: task, unread: room.unread, roomCursor: room.lastReadMessageId)
+        }
+    }
+}
+
+struct VisibleReplyReceipt: View {
+    let id: String
+    let chat: Chat
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var phase: ScenePhase
+    @State private var visible = false
+
+    var body: some View {
+        Color.clear
+            .onGeometryChange(for: Bool.self) { proxy in
+                guard let viewport = proxy.bounds(of: .scrollView) else { return false }
+                return viewport.intersection(CGRect(origin: .zero, size: proxy.size)).height >= min(24, proxy.size.height)
+                    && proxy.size.height > 0
+            } action: { visible = $0 }
+            .task(id: visible) {
+                guard visible, phase == .active, !Task.isCancelled else { return }
+                if case .room = chat {
+                    let revision = session.clientRevision
+                    do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                    guard !Task.isCancelled, visible, phase == .active, session.clientRevision == revision,
+                          session.status == .live,
+                          session.state.unreadRoomTail(for: chat) == id else { return }
+                }
+                await session.markRead(chat, throughId: id)
+            }
     }
 }

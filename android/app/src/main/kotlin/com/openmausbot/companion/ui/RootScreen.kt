@@ -233,6 +233,7 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.CHATS -> key(connection?.id) {
+                            if (connection?.isMobileAccount == true) MobileReplySound()
                             val epoch by session.clientEpoch.collectAsState()
                             val links = remember(session, epoch) { Channel<String>(Channel.CONFLATED) }
                             Column(Modifier.fillMaxSize()) {
@@ -332,7 +333,9 @@ private fun PairedScreen(
 
     when (val destination = navigator.current) {
         Destination.Roster -> key(hubEpoch) {
-            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft) {
+            val shownTab = hubTab
+            MobileHub(navigator, shownTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft,
+                currentTab = { hubTab == shownTab }) {
                 hubTab == HubTab.HOME
             }
         }
@@ -378,7 +381,15 @@ private fun ActionErrorDialog(session: Session) {
     AlertDialog(
         onDismissRequest = { session.actionError = null },
         title = { Text(stringResource(if (text == Session.TRANSCRIPT_SHARE_FAILED) R.string.chat_share_transcript else R.string.ui_something_went_wrong)) },
-        text = { Text(if (text == Session.TRANSCRIPT_SHARE_FAILED) stringResource(R.string.ui_something_went_wrong) else text) },
+        text = {
+            Text(when (text) {
+                Session.TRANSCRIPT_SHARE_FAILED -> stringResource(R.string.ui_something_went_wrong)
+                Session.UNCONFIRMED_SEND_LIMIT -> stringResource(R.string.ui_send_unconfirmed_limit)
+                Session.MOBILE_MESSAGE_TOO_LONG -> stringResource(R.string.share_too_much_text)
+                Session.UNCONFIRMED_SEND_MODEL_CHANGED -> stringResource(R.string.ui_retry_original_model)
+                else -> text
+            })
+        },
         confirmButton = {
             TextButton(onClick = { session.actionError = null }) { Text("OK") }
         },

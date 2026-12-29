@@ -340,7 +340,7 @@ private fun ScopedConnectDirectory(
                     item(key = "category-$category") {
                         Text(labels.getValue(category), fontWeight = FontWeight.SemiBold, color = secondaryTint,
                             style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(vertical = CompanionSpacing.small).semantics { heading() })
+                            modifier = Modifier.padding(top = CompanionSpacing.small, bottom = 2.dp).semantics { heading() })
                     }
                     if (category == "Finance" && accountingFirst && api != null) {
                         item(key = "api-misa") { MisaConnectorRow(session, api, liveEpoch) }

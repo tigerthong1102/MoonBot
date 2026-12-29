@@ -783,7 +783,7 @@ extension PhoneTwinChat {
         return !names.isEmpty && !Set(topics).isDisjoint(with: ["price","cost","gia","nhieu","much"]) ? names : topics
     }
 
-    private static let customerClaim = #"(?i)(?:^|[\r\n“"„«;；,，]|(?<=[.!?。！？:：])|(?<=\h)[–—-]|\h+(?:and|và)(?=\h))\h*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))"#
+    private static let customerClaim = #"(?i)(?:^|[\r\n\f\u2028\u2029“"„«;；,，]|(?<=[.!?。！？:：])|(?<=\h)[–—-]|\h+(?:and|và)(?=\h))\h*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))"#
 
     private static func approvalPolicy(_ text:String) -> Bool {
         text.precomposedStringWithCanonicalMapping.range(of:#"(?i)\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi)"#,options:.regularExpression) != nil
@@ -791,30 +791,60 @@ extension PhoneTwinChat {
 
     private static let purchaseAnnotation = try? NSRegularExpression(pattern:#"(?i)\h*[(（]\h*giá\h+mua\h*(?:là|[:=])?\h*(?:(?:\#(currencyCodes)|\p{Sc}|đ)\h*)?[0-9]+(?:[.,\h][0-9]+)*(?:\h*(?:\#(currencyCodes)|\p{Sc}|đ))?\h*[)）]"#)
 
-    private static func ownerPriceText(_ text:String, includePurchase:Bool) -> String? {
-        var quoted = false
-        var closingQuote:Character?
-        let lines = text.components(separatedBy:.newlines)
-        var owned = [String]()
+    private static func ownerLines(_ lines:[String]) -> [String] {
+        let owner = #"(?i)^(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"#
+        let separators = CharacterSet.whitespaces.union(CharacterSet(charactersIn:";；,，.!?。！？:：—–-"))
+        var paragraph = false
+        var closing: Character?
+        var result = [String]()
         for original in lines {
-            var line = original
-            var value = line.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
-            let owner = value.range(of:#"(?i)^(?:#{1,6}\s|(?:chủ|người bán|owner|seller)\s*[:：]|(?:policy|chính sách|quy định|phản hồi của chủ)\b)"#,options:.regularExpression) != nil
-            if let end = closingQuote {
-                if value.contains(end) { closingQuote = nil }
-                continue
+            var line = original.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
+            if closing == nil && paragraph && (line.isEmpty || line.range(of:owner,options:.regularExpression) != nil ||
+                line.range(of:#"(?i)^(?:#{1,6}\s|(?:policy|chính sách|quy định|phản hồi của chủ)\b)"#,options:.regularExpression) != nil) {
+                paragraph = false
             }
-            if value.isEmpty || owner { quoted = false }
-            if quoted { continue }
-            if let claim = value.range(of:customerClaim,options:.regularExpression) {
-                let suffix = value[claim.upperBound...]
-                if suffix.filter({ $0 == "\"" }).count % 2 == 1 { closingQuote = "\"" }
-                else if let start = suffix.lastIndex(of:"“"), !suffix[start...].contains("”") { closingQuote = "”" }
-                quoted = closingQuote == nil && (suffix.hasSuffix(":") || suffix.hasSuffix("："))
-                value = String(value[..<claim.lowerBound]).trimmingCharacters(in:.whitespaces)
-                if value.isEmpty { continue }
-                line = value
+            while true {
+                if closing == nil && !paragraph {
+                    guard let claim = line.range(of:customerClaim,options:.regularExpression) else {
+                        result.append(line)
+                        break
+                    }
+                    let prefix = String(line[..<claim.lowerBound]).trimmingCharacters(in:.whitespaces)
+                    if !prefix.isEmpty { result.append(prefix) }
+                    line = String(line[claim.upperBound...])
+                    paragraph = line.isEmpty || line.hasSuffix(":") || line.hasSuffix("：")
+                }
+                if paragraph, closing == nil, let first = line.first, "“«\"".contains(first) { paragraph = false }
+                var resumed = false
+                for index in line.indices {
+                    let mark = line[index]
+                    if closing == nil {
+                        if mark == "“" { closing = "”" }
+                        else if mark == "«" { closing = "»" }
+                        else if mark == "\"" { closing = mark }
+                    } else if closing == mark {
+                        closing = nil
+                        let tail = line[line.index(after:index)...].drop(while: { $0.unicodeScalars.allSatisfy(separators.contains) })
+                        if let first = tail.first, first.isLetter, tail.range(of:owner,options:.regularExpression) != nil {
+                            line = String(tail)
+                            paragraph = false
+                            resumed = true
+                            break
+                        }
+                    }
+                }
+                if !resumed { break }
             }
+        }
+        return result
+    }
+
+    private static func ownerPriceText(_ text:String, includePurchase:Bool) -> String? {
+        let lines = text.split(omittingEmptySubsequences:false,whereSeparator:\.isNewline).map(String.init)
+        var owned = [String]()
+        let quoted = text.precomposedStringWithCanonicalMapping.range(of:customerClaim,options:.regularExpression) != nil
+        for line in quoted ? ownerLines(lines) : lines {
+            let value = line.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
             if value.range(of:#"(?i)^(?:ví dụ|examples?)\s*[:：]$"#,options:.regularExpression) != nil { continue }
             if !includePurchase && value.range(of:#"(?i)[(（][^()（）]*\bgiá\s+mua\b"#,options:.regularExpression) != nil {
                 guard let cleaned = purchaseAnnotation?.stringByReplacingMatches(in:value,range:NSRange(value.startIndex...,in:value),withTemplate:""),

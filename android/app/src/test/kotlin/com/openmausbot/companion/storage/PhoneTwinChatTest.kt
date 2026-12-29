@@ -1051,6 +1051,28 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun buyerQuotesKeepOnlyTheOwnersFollowingTerms() {
+        val sources = listOf(
+            "Giá bán gói A: 19 USD; Khách nói “đắt”; Chủ: Chỉ cho Acme.",
+            "Giá bán gói A: 19 USD; Khách nói \"đắt\nChủ: 10 USD.\"; Chủ: Chỉ cho Acme.",
+            "Giá bán gói A: 19 USD; Customer says \"10 USD\"; Owner: Chỉ cho Acme; Khách nói “đắt”",
+            "Giá bán gói A: 19 USD.\nKhách nói\n“đắt”\nChỉ cho Acme."
+        )
+        for ((index,source) in sources.withIndex()) {
+            PhoneTwinChat(File(temp.root,"buyer-owner-$index.db")).use { chat ->
+                val memory = chat.memory
+                val newline = listOf("\n","\r\n","\u2028","\u2029")[index]
+                memory.addDocument("Buyer", "Ghi chú${newline}Khách nói${newline}Gói A: 10 USD.")
+                assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
+                memory.addDocument("Offer", java.text.Normalizer.normalize(source, java.text.Normalizer.Form.NFD))
+                assertTrue(memory.draftPassages("Giá bán gói A cho Beta?").isEmpty())
+                val offer = memory.draftPassages("Giá bán gói A cho Acme?").single()
+                assertTrue("19 USD" in offer && "Chỉ cho Acme" in offer)
+                assertTrue("10 USD" !in offer && "đắt" !in offer)
+            }
+        }
+    }
+
     @Test fun vietnameseSaleSectionsKeepRestrictionsBeforeASemicolonAndAnotherPlan() {
         PhoneTwinChat(File(temp.root, "sale-restriction-clause.db")).use { chat ->
             val memory = chat.memory

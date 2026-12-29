@@ -27,12 +27,15 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val recipientIntro = Regex("""^\s*cho\s+khách(?:\s+hàng)?(?:\s+[\p{L}\p{N}_.-]+)?(?:\s+biết)?\s*""")
         private val sectionHeading = Regex("""^#{1,6}\s|[:：]$""")
         private val exampleHeading = Regex("""^(?:#{1,6}\s+)?(?:ví\s+dụ|examples?)\s*[:：]$""")
-        private val ownerSection = Regex("""^(?:#{1,6}\s|(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：])""")
+        private const val OWNER_LABEL = """(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"""
+        private val ownerSection = Regex("""^(?:#{1,6}\s|$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
+        private val ownerAfterQuote = Regex("""[\s;；,，.!?。！？:：—–-]*(?=$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
+        private val paragraphBreak = Regex("""\r\n|[\r\n\f\u2028\u2029]""")
         private val priceHeading = Regex("""^(?:#{1,6}\s*)?(?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*(?:[(（]\s*[a-z]{3}\s*[)）]|[a-z]{3}))?\s*(?:[:：]|$)""", RegexOption.IGNORE_CASE)
         private val annotation = Regex("""\s*(?:\([^()（）]*\)|（[^()（）]*）)""")
         private val costValue = Regex("""giá\s+mua\s*[:=]?\s*(?:(?:[a-z]{3}|\p{Sc})\s*)?[0-9]+(?:[.,][0-9]+)*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?""")
         private val offerSeparator = Regex("""[;!?。！？；\r\n]|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+""", RegexOption.IGNORE_CASE)
-        private val customerClaim = Regex("""(?:^|[“"]|${offerSeparator.pattern})\s*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))""", RegexOption.IGNORE_CASE)
+        private val customerClaim = Regex("""(?:^|[“"«\f\u2028\u2029]|${offerSeparator.pattern})\s*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))""", RegexOption.IGNORE_CASE)
         private val policyStatement = Regex("""(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))""")
         private val banSpellings = Regex("""(?<![\p{L}\p{N}])b[aáàảãạăắằẳẵặâấầẩẫậ]n(?![\p{L}\p{N}])""")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
@@ -803,31 +806,46 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
     }
 
     private fun ownerLines(body: String): Sequence<String> = sequence {
-        var inCustomer = false
+        var paragraph = false
         var closing: Char? = null
-        for (raw in body.lineSequence()) {
-            val source = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
-            val line = source.lowercase().trim()
-            val end = closing
-            if (end != null) {
-                if (end in source) closing = null
-                continue
-            }
-            if (line.isBlank() || ownerSection.containsMatchIn(line)) inCustomer = false
-            if (inCustomer) continue
-            val claim = customerClaim.find(source)
-            val owner = if (claim == null) source else {
-                val suffix = source.substring(claim.range.last + 1)
-                closing = when {
-                    suffix.count { it == '"' } % 2 == 1 -> '"'
-                    suffix.lastIndexOf('“') > suffix.lastIndexOf('”') -> '”'
-                    else -> null
+        for (raw in body.splitToSequence(paragraphBreak)) {
+            var line = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC).trim()
+            if (closing == null && paragraph && (line.isBlank() || ownerSection.containsMatchIn(line))) paragraph = false
+            while (true) {
+                if (closing == null && !paragraph) {
+                    val claim = customerClaim.find(line)
+                    if (claim == null) {
+                        if (line.isNotBlank()) yield(line)
+                        break
+                    }
+                    val prefix = line.substring(0,claim.range.first).trimEnd()
+                    if (prefix.isNotBlank()) yield(prefix)
+                    line = line.substring(claim.range.last + 1)
+                    paragraph = line.isEmpty() || line.endsWith(':') || line.endsWith('：')
                 }
-                val rest = suffix.trimEnd()
-                inCustomer = closing == null && (rest.isEmpty() || rest.endsWith(':') || rest.endsWith('：'))
-                source.substring(0, claim.range.first)
+                if (paragraph && closing == null && line.isNotEmpty() && line.first() in "“«\"") paragraph = false
+                var resumed = false
+                for ((index,mark) in line.withIndex()) {
+                    if (closing == null) {
+                        closing = when (mark) {
+                            '“' -> '”'
+                            '«' -> '»'
+                            '"' -> '"'
+                            else -> null
+                        }
+                    } else if (closing == mark) {
+                        closing = null
+                        val separator = ownerAfterQuote.matchAt(line,index + 1)
+                        if (separator != null) {
+                            line = line.substring(separator.range.last + 1)
+                            paragraph = false
+                            resumed = true
+                            break
+                        }
+                    }
+                }
+                if (!resumed) break
             }
-            if (owner.isNotBlank()) yield(owner)
         }
     }
 

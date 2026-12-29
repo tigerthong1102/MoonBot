@@ -70,7 +70,18 @@ test("a buyer example cannot set the price or remove an owner restriction",()=>{
       assert.equal(offerSupports(offer,undefined,[plan],new Map(),[],"Giá bán gói A cho "+name+"?"),expected);
     }
     assert.equal(facts(price+"\nKhách nói:\nGói A: 15 USD.\nGói A: 12 USD."),price);
+    for (const br of ["\n","\r\n","\u2028","\u2029","\f"]) {
+      assert.equal(facts(["Ghi chú","Khách nói","Gói A: 10 USD."].join(br)),undefined);
+      assert.equal(facts(["Ghi chú","Khách nói: Gói A: 10 USD."].join(br)),undefined);
+    }
+    assert.equal(facts("Customer says  \nGói A: 10 USD."),undefined);
+    assert.equal(facts("Khách nói\nGói A: 10 USD.\nChủ: "+price),"Chủ: "+price);
+    assert.equal(facts('Khách nói “Chủ: Giá bán gói A: 10 USD.”'),undefined);
     const limits=[
+      "Giá bán gói A: 19 USD; Khách nói “đắt”; Chủ: Chỉ cho Acme.",
+      price+"\nKhách nói\n“đắt”\nChỉ cho Acme.",
+      'Giá bán gói A: 19 USD; Khách nói "đắt\nChủ: Cần hóa đơn."; Chủ: Chỉ cho Acme.',
+      price+' Customer says "10 USD"; Owner: Chỉ cho Acme; Khách nói “Cần hóa đơn.”',
       price+"\nKhách nói:\nCần hóa đơn.\n\nChủ: Chỉ cho Acme.",
       price+"\nChỉ cho Acme; giá bán gói B: 29 USD.\nKhách nói đắt.",
       price+"\nChỉ cho Acme; giá bán gói B: 29 USD.",
@@ -79,7 +90,7 @@ test("a buyer example cannot set the price or remove an owner restriction",()=>{
     for (const note of limits) {
       const kept=facts(note);
       assert.match(kept,/Chỉ cho Acme/u);
-      assert.doesNotMatch(kept,/gói B|Cần hóa đơn/u);
+      assert.doesNotMatch(kept,/gói B|Cần hóa đơn|đắt|10 USD/u);
       assert.equal(offerSupports(kept,undefined,[plan],new Map(),[],"Giá bán gói A cho Beta?"),false);
       assert.equal(offerSupports(kept,undefined,[plan],new Map(),[],"Giá bán gói A cho Acme?"),true);
     }

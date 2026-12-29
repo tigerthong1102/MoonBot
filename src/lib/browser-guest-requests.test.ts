@@ -13,7 +13,8 @@ it("only releases note titles to the still-bound, freshly verified browser sessi
   try {
     expect(await confirmedBrowserStorageOwner()).toBe("account");
     expect(read).toHaveBeenCalledWith("/api/auth/session",expect.objectContaining({cache:"no-store",redirect:"error"}));
-    for (const change of [{id:"other"},{environmentId:"different"},{expiresAt:1}]) {
+    for (const change of [{id:"other"},{environmentId:"different"},{expiresAt:1},
+      {expiresAt:String(active.expiresAt)},{expiresAt:null},{kind:"guest"}]) {
       read.mockResolvedValueOnce(Response.json({...active,...change}));
       expect(await confirmedBrowserStorageOwner()).toBeUndefined();
     }

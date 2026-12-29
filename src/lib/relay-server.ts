@@ -68,9 +68,14 @@ export async function confirmedBrowserStorageOwner() {
     credentials:"same-origin", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(10_000),
   });
   if (!response.ok) return;
-  const session=await response.json();
-  if (id===browserSession && owner===storageOwner && session?.kind==="session" &&
-      session.id===id && session.environmentId===owner && session.expiresAt>Date.now()) return owner;
+  const session: unknown = await response.json();
+  if (!session || typeof session !== "object" ||
+      !("kind" in session) || session.kind !== "session" ||
+      !("id" in session) || session.id !== id ||
+      !("environmentId" in session) || session.environmentId !== owner ||
+      !("expiresAt" in session) || typeof session.expiresAt !== "number" ||
+      !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) return;
+  if (id === browserSession && owner === storageOwner) return owner;
 }
 
 export function bindBrowserSession(id: string, owner?: string) { browserSession = id; storageOwner = owner; }

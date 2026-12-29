@@ -212,6 +212,20 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertTrue(offer.contains(restricted) && offer.contains("Chỉ cho Acme"),suffix)
             XCTAssertFalse(offer.contains("hóa đơn") || offer.contains("29 USD"),suffix)
         }
+        for source in ["Giá bán gói A: 19 USD; Khách nói “đắt”; Chủ: Chỉ cho Acme.",
+                       "Giá bán gói A: 19 USD; Khách nói \"đắt\nChủ: 10 USD.\"; Chủ: Chỉ cho Acme.",
+                       "Giá bán gói A: 19 USD; Customer says \"10 USD\"; Owner: Chỉ cho Acme; Khách nói “đắt”"] {
+            XCTAssertTrue(try passages(beta,[source]).isEmpty,source)
+            let offer = try XCTUnwrap(passages(acme,[source.decomposedStringWithCanonicalMapping]).first,source)
+            XCTAssertTrue(offer.contains("19 USD") && offer.contains("Chỉ cho Acme"),source)
+            XCTAssertFalse(offer.contains("10 USD") || offer.contains("đắt"),source)
+        }
+        for newline in ["\n","\r\n","\u{2028}","\u{2029}","\u{000C}"] {
+            XCTAssertTrue(try passages(beta,["Ghi chú\(newline)Khách nói\(newline)Gói A: 10 USD."]).isEmpty)
+            XCTAssertTrue(try passages(beta,["Ghi chú\(newline)Khách nói: Gói A: 10 USD."]).isEmpty)
+        }
+        XCTAssertTrue(try passages(beta,[restricted+"\nKhách nói\n“đắt”\nChỉ cho Acme."]).isEmpty)
+        XCTAssertTrue(try passages(beta,["Customer says  \nGói A: 10 USD."]).isEmpty)
         let cost = "Thông tin gói A.\nGói B (giá mua 12 USD):\nGiá bán: 19 USD.\nKhách nói gói A 12 USD."
         XCTAssertTrue(try passages("Giá bán gói A?",[cost]).isEmpty)
         XCTAssertEqual(try passages("Giá bán gói B?",[cost]),["Gói B:\nGiá bán: 19 USD."])

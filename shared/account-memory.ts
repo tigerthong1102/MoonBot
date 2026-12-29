@@ -154,27 +154,42 @@ export function hasPlanCondition(text:string, label:string) {
 // Strip a standalone buyer heading with its quoted paragraph, never just
 // the attribution. This applies equally to examples inside Skills.
 function ownerLines(value:string) {
-  let quote=false;
+  const owner=/^(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]/iu;
+  let paragraph=false;
   let closing="";
   const owned:string[]=[];
-  for (const line of value.split(/\r\n?|[\n\f\u2028\u2029]/u)) {
-    if (!line.trim() || /^\s*(?:#{1,6}\s|(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：])/iu.test(line)) quote=false;
-    if (closing) {
-      if (line.includes(closing)) closing="";
-      continue;
+  for (const raw of value.split(/\r\n?|[\n\f\u2028\u2029]/u)) {
+    let line=raw;
+    if (!closing && paragraph && (!line.trim() || /^\s*#{1,6}\s/u.test(line) || owner.test(line.trimStart()))) paragraph=false;
+    while (true) {
+      if (!closing && !paragraph) {
+        const claim=customerStatement.exec(line);
+        if (!claim) { owned.push(line); break; }
+        const prefix=line.slice(0,claim.index).trimEnd();
+        if (prefix) owned.push(prefix);
+        line=line.slice(claim.index+claim[0].length).trimEnd();
+        paragraph=!line || /[:：]$/u.test(line);
+      }
+      // Resume only at an explicit owner label outside the buyer's quotation.
+      if (paragraph && !closing && /^\s*["“«]/u.test(line)) paragraph=false;
+      let resumed=false;
+      for (const mark of line.matchAll(/["“”«»]/gu)) {
+        const char=mark[0];
+        if (!closing) {
+          closing=char==="“" ? "”" : char==="«" ? "»" : char==='"' ? '"' : "";
+        } else if (char===closing) {
+          closing="";
+          const tail=line.slice(mark.index+1).replace(/^[\s;；,，.!?。！？:：—–-]+/u,"");
+          if (owner.test(tail)) {
+            line=tail;
+            paragraph=false;
+            resumed=true;
+            break;
+          }
+        }
+      }
+      if (!resumed) break;
     }
-    if (quote) continue;
-    const claim=customerStatement.exec(line);
-    if (claim) {
-      // Preserve an owner clause before an attribution, then remove the
-      // entire customer suffix, including any punctuation inside the quote.
-      const prefix=line.slice(0,claim.index).trimEnd();
-      if (prefix) owned.push(prefix);
-      const rest=line.slice(claim.index+claim[0].length);
-      if (rest.split('"').length%2===0) closing='"';
-      else if (/“[^”]*$/u.test(rest)) closing="”";
-      quote=!closing && /[:：]\s*$/u.test(rest);
-    } else owned.push(line);
   }
   return owned.join("\n").trim();
 }

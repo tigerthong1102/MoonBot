@@ -11932,7 +11932,7 @@ if (LOCAL_MANAGED_DESKTOP) ROUTES.push(startKenReviews({
   assertBudget(id, personWaiting, thread) { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, personWaiting, threadLanguage(thread)); },
   meter: (room, threadId) => ({
     threadId, trigger: { kind: "routine", label: "Ken" }, eligible: id => councilWriter(id, true, store.group(room.id), threadId),
-    cap: () => kenRunCap(cfg.usageCaps, cfg.budgets?.monthlyUsd), prices: operatorPrices, book: bookTurnUsage,
+    cap: () => kenRunCap(cfg.usageCaps, spendState(cfg, DATA_DIR)?.monthlyUsd), prices: operatorPrices, book: bookTurnUsage,
     refreshUsage: () => flushUsageLedger(DATA_DIR).then(() => groupUsageReader.refresh()).catch(() => {}),
   }),
 }));

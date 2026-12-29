@@ -27,6 +27,11 @@ export async function lock(folder,name,fn){
 export const safe=z.string().trim().min(1).max(380).refine(s=>!/(https?:|www\.|[\p{Cc}\u202a-\u202e\u2066-\u2069]|<|>|sk-[a-z\d_-]{12,})/iu.test(s))
 const tag=z.enum(['material','watch','noise','unclear'])
 const cheap='gpt-6.1-terra'
+export function matchesNewsGeneration(e){
+ const expected=e.stage==='triage'?cheap:e.stage==='impact'?top:null
+ return expected&&e.id==='us-news'&&e.ok===true&&e.model===expected&&e.usage?.model===expected&&
+  typeof e.cacheKey==='string'&&e.cacheKey.startsWith('v1_'+e.stage+'_')
+}
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0,24)
 const clip=(v,n)=>String(v??'').replace(/<[^>]*>/g,' ').replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069\s]+/gu,' ').trim().slice(0,n)
 const significant=/earnings (?:beat|miss|surprise|restat)|(?:updat\w*|rais\w*|lower\w*|withdraw\w*) (?:\w+ ){0,2}guidance|profit warning|revise[ds]? outlook|10-[kq]\b|8-k\b|bankrupt|fraud|breach|recall|downgrad|upgrad|merger|acqui[rs]|regulator|antitrust|sanction|indict|dividend cut|layoff|ceo resign|halts? trading|rate decision/i

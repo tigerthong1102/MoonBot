@@ -7,7 +7,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-import {folder,us,crypto,json,z,root,hours,lock,packet,appendReceipt} from './news.mjs'
+import {folder,us,crypto,json,z,root,hours,lock,packet,appendReceipt,matchesNewsGeneration} from './news.mjs'
 import {storage,company,isolated,top} from '../Paper-6M-runtime-806269f174/evals/ken-paper/company.mjs'
 import {connect} from '../Paper-6M-runtime-806269f174/monitor/alpaca.mjs'
 import {audit} from '../Paper-6M-runtime-806269f174/monitor/broker.mjs'
@@ -50,10 +50,10 @@ export function periodUsage(places,since,now){
   const activeCalls=receipts.filter(e=>completedAt(e)>since)
   for(const r of activeCalls)rows.push(r)
   if(existsSync(join(p,generations)))missingReport||=Object.entries(json(p,generations)).some(([key,at])=>
-   at>since&&at<=now&&!activeCalls.some(e=>briefCall(e,key)&&successful(e)))
+   at>since&&at<=now&&!activeCalls.some(e=>briefCall(e,key)&&successful(e)&&completedAt(e)===at))
   if(existsSync(join(p,newsGenerations))){
-   const paid=new Set(activeCalls.filter(e=>e.id==='us-news'&&e.ok===true&&e.model&&e.model===e.usage?.model).map(e=>e.cacheKey))
-   missingNews||=Object.entries(json(p,newsGenerations)).some(([key,at])=>at>since&&at<=now&&!paid.has(key))
+   const paid=new Set(activeCalls.filter(matchesNewsGeneration).map(e=>completedAt(e)+':'+e.cacheKey))
+   missingNews||=Object.entries(json(p,newsGenerations)).some(([key,at])=>at>since&&at<=now&&!paid.has(at+':'+key))
   }
   const incomplete=['ledger','daily','intraday','journal'].some(name=>{
    const file=join(p,name+'.json')
@@ -255,7 +255,8 @@ export async function brief(mode,now=Date.now(),{store:provided,capture=context,
   const words=await compose(store,key,limited,generate)
   const receipts=meter(store.root).filter(x=>briefCall(x,key))
   const cost=usage(receipts)
-  if(!receipts.some(successful)){
+  const generatedAt=store.has(generations)?store.get(generations)[key]:undefined
+  if(!receipts.some(r=>successful(r)&&(generatedAt===undefined||completedAt(r)===generatedAt))){
    recordGeneration(store,key,Date.now())
    incompleteReport(cost)
   }

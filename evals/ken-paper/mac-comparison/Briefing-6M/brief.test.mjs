@@ -448,15 +448,27 @@ test('A cached news analysis needs a successful matching receipt within the repo
  const totals=()=>periodUsage([s.root],90,100)
  assert.deepEqual(periodUsage([s.root],90,99).all,usage([]))
  assert.deepEqual(periodUsage([s.root],100,110).news,usage([]))
- for(const patch of [{id:'other'},{cacheKey:'other'},{ok:false},{start:97},{model:'other'}]){
+ for(const patch of [{id:'other'},{cacheKey:'other'},{ok:false},{start:97},{start:95},{model:'other'},{stage:'triage'}]){
   s.write('meter.ndjson',JSON.stringify({...receipt,...patch})+'\n')
   assert.equal(totals().all.usd,null)
+  assert.equal(periodUsage([s.root],90,101).news.usd,null)
   assert.equal(totals().news.tokens,null)
   assert.equal(totals().news.missingNews,true)
  }
  s.write('meter.ndjson',JSON.stringify(receipt)+'\n')
  assert.equal(totals().all.usd,.5)
  assert.equal(totals().news.usd,.5)
+})
+test('Receipt dates must match the owner report even when the later call is inside the window',t=>{
+ const s=base(t)
+ const receipt={id:'strong-ken',day:'slot_90',stage:'ownerBrief',model:top,usage:{model:top,input:2,output:3},ok:true,start:96,ms:4,apiEquivalentUSD:.5}
+ s.put('brief-generations.json',{slot_90:100})
+ for(const ms of [3,4,5]){
+  s.write('meter.ndjson',JSON.stringify({...receipt,ms})+'\n')
+  const {all}=periodUsage([s.root],90,110)
+  assert.equal(all.usd,ms===4 ? .5 : null)
+  assert.equal(all.knownUSD,.5)
+ }
 })
 test('A cached news analysis survives a failed receipt write without a new generation or zero total',async t=>{
  const s=base(t),items=normalize([row(1,'Routine calendar')],['MSFT'],now)

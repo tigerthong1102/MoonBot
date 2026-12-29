@@ -43,7 +43,7 @@ export function missingReceipts(root,history,calls,arm){
  for(const r of calls){
   if(r.ok===false)continue
   const key=r.id+'_'+r.day,name=key+'_'+r.stage+'.json'
-  const at=r.start===undefined?-Infinity:completedAt(r)
+  const at=completedAt(r)
   if(at===undefined)continue
   if(r.stage==='ceo'||r.stage==='screen')reviews.set(key,Math.min(at,reviews.get(key)??Infinity))
   receipted.set(name,Math.min(at,receipted.get(name)??Infinity))
@@ -78,9 +78,10 @@ export function readMeter(root,history,meterBytes,asOf=Infinity){
  if(!Number.isSafeInteger(meterBytes)||meterBytes<0||meterBytes>data.length||
   (meterBytes>0&&meterBytes<data.length&&data[meterBytes-1]!==10))throw Error('Invalid meter snapshot boundary')
  const rows=data.subarray(0,meterBytes).toString('utf8').trim().split('\n').filter(Boolean).map(JSON.parse)
- const calls=reconcileCalls(rows.filter(r=>r.start===undefined||completedAt(r)<=asOf))
+ const undated=rows.some(r=>completedAt(r)===undefined)
+ const calls=reconcileCalls(rows.filter(r=>completedAt(r)<=asOf||!Number.isFinite(asOf)&&r.start===undefined))
  const {ai,knownAI,unpriced}=costs(calls)
- const missingMeter=calls.some(r=>r.duplicateReceipt)||missingReceipts(root,history,calls)
+ const missingMeter=undated||calls.some(r=>r.duplicateReceipt)||missingReceipts(root,history,calls)
  return {calls,meterBytes,summary:{calls:calls.length,knownAI,unpriced,missingMeter,ai:missingMeter?null:ai}}
 }
 function usable(s,now,missing){

@@ -89,18 +89,14 @@ export function opportunities(b: Books, warning?: number) {
     plans.reduce((x, y) => y.expected[i]! > x.expected[i]! ? y : x)) : [];
   const best = winners(ranked);
   const liquid = warning === undefined ? [] : ranked.filter(p => p.cash - b.floor > warning);
-  // A local loss rate changes the relative value of covers, never the margin ranking within a cover.
   const buffered = new Map<string | null, Plan>();
   for (const p of liquid) if (!buffered.has(p.cover)) buffered.set(p.cover, p);
   const prepaid = b.offers.some(o => o.eligible && (o.advance || o.credit));
-  // If advances arrive late, a different cover can win under a local loss rate.
   const funded = new Map<string | null, Plan>();
   const protectedCash = new Map<string | null, Plan>();
   if (prepaid) for (const p of ranked) {
     const delayed = cashWithoutFunding(b, p);
     if (delayed < b.floor) continue;
-    // Preserve both cash thresholds even when the highest-margin funded plan
-    // leaves nothing above the floor. Equal margins favor actual delayed cash.
     for (const candidates of [funded, protectedCash]) {
       if (candidates === protectedCash && (warning === undefined || delayed - b.floor <= warning)) continue;
       const prior = candidates.get(p.cover);
@@ -125,8 +121,6 @@ export function performance(reviews: Review[], person: Adviser, warning: number)
     v.instance === person.instance && v.connection === person.connection));
   return horizons.map((days, index) => {
     let cursor = 0, abstained = 0, pending = 0, missed = 0;
-    // Corrections may share a close. Score the latest eligible forecast once per
-    // outcome and horizon. A later abstention cannot erase an earlier prediction.
     const errors = new Map<number, number>();
     const unscored = new Set<number>();
     for (const [i, f] of predictions.entries()) {

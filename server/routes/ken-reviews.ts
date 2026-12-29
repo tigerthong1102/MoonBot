@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { writeFileAtomic } from "../atomic.ts";
-import { capsFromEnv } from "../usage-caps.ts";
+import { CAP_FIELDS, effectiveCaps } from "../usage-caps.ts";
 import type { UsageCapsConfig } from "../usage-caps-config.ts";
 import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
@@ -15,11 +15,11 @@ import { meteredCouncil, type Meter } from "../host/room-council.ts";
 import type { GroupRecord, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
 
-// Empty run limits still signal a day, month or per-bot cap. Wait for each
-// receipt before checking the next seat against the shared remaining budget.
 export function kenRunCap(caps?: UsageCapsConfig, monthlyUsd?: number, env = process.env) {
-  if (caps) return caps.run ?? {};
-  return monthlyUsd || Object.keys(capsFromEnv(env).server).length ? {} : undefined;
+  if (caps?.run?.tokens || caps?.run?.usd) return caps.run;
+  const { server, bots } = effectiveCaps(caps, env);
+  const limited = [server, ...Object.values(bots)].some(limits => CAP_FIELDS.some(({ field }) => (limits[field] ?? 0) > 0));
+  return limited || (monthlyUsd ?? 0) > 0 ? {} : undefined;
 }
 
 type Room = Pick<Store, "group" | "groupTaskByThread" | "roomPulse" | "boundedActivePath" | "onChange">;

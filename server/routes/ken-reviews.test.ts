@@ -424,6 +424,9 @@ it("allows fresh evidence after deferral only on explicit resume, keeping the ne
 
 it("recognizes shared limits even without a per-run cap", () => {
   expect(kenRunCap(undefined, undefined, {})).toBeUndefined();
+  expect(kenRunCap({ run: { tokens: 0 }, bots: {} }, 0, { OMB_USAGE_CAP_DAILY_USD: "0" })).toBeUndefined();
+  expect(kenRunCap({ server: { dailyUsd: 5 } }, undefined, { OMB_USAGE_CAP_DAILY_USD: "0" })).toBeUndefined();
+  expect(kenRunCap({ bots: { one: { monthlyTokens: 5 } } }, undefined, {})).toEqual({});
   expect(kenRunCap(undefined, 50, {})).toEqual({});
   expect(kenRunCap(undefined, undefined, { OMB_USAGE_CAP_DAILY_USD: "10" })).toEqual({});
   expect(kenRunCap({ server: { monthlyTokens: 100 } })).toEqual({});

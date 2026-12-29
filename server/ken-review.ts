@@ -7,7 +7,6 @@ export const directorMandate = "Evaluate 30, 90 and 365 days separately. Include
 export const chairMandate = "Ken owns the decision. You may reject every recommendation. Name the decisive evidence and what would reverse the decision. Compare the downside of waiting with acting. Never treat consensus or a model name as proof. Identify the single unknown most likely to flip the decision. Give the cheapest reversible check, owner, deadline and measurable stop rule.";
 export const twinMandate = "Use only the owner's approved lessons. Distinguish growth goals, risk limits, past mistakes and current exceptions. Name a precedent only if it matches the current signal. Say exactly which action or threshold changes because of it. Explain conflicts and when to ignore it. Never infer consent or take a lesson as a current fact.";
 
-// Challenge authority inside existing calls, without a second model or extra disclosure.
 const authorityCheck = "Eligibility tests feasibility, not permission. Flag conflicting authority, changed beneficiaries, shared-source confirmations and data misuse. Require independent verification of material red flags. ";
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 
@@ -62,6 +61,36 @@ async function complete<T extends unknown[]>(tasks: [...T]) {
   catch (error) { await Promise.allSettled(tasks); throw error; }
 }
 
+function reassessPriorStudies(previous: Result | undefined, evidence: Result["evidence"], b: Books, twin: Mandate["twin"]) {
+  const currentStudies = evidence.checks.flatMap(c => c.cases.map(v => ({ key: studyKey(v), value: v })));
+  const corrections = currentPrecedents(b, twin).map(v => ({ key: studyKey(v), value: v }));
+  const priorCases = previous?.evidence.checks.flatMap(c => c.cases) ?? [];
+  const priorConflicts = new Set<string>();
+  const counts = new Map<string, string>();
+  for (const v of priorCases) {
+    if (!v.signal || !v.source || !v.asOf || !v.days) continue;
+    const key = studyKey(v);
+    const claim = v.affected + "/" + v.trials;
+    if (v.conflict || counts.has(key) && counts.get(key) !== claim) priorConflicts.add(key);
+    counts.set(key, claim);
+  }
+  const withdrawn = new Set<string>();
+  let omitPriorText = false;
+  for (const c of previous?.evidence.checks ?? []) {
+    for (const v of c.cases) {
+      const key = v.signal && v.source && v.asOf && v.days ? studyKey(v) : undefined;
+      if (!key || priorConflicts.has(key) || corrections.some(({ key: candidate, value }) => candidate === key &&
+          (value.affected !== v.affected || value.trials !== v.trials)) || currentStudies.some(({ key: candidate, value }) => candidate === key &&
+          (value.conflict || value.affected !== v.affected || value.trials !== v.trials ||
+            v.origin === "ledger" && value.origin === "ledger" && v.condition === "confirmed" && value.condition === "uncertain"))) {
+        omitPriorText = true;
+        if (v.origin === "ledger") withdrawn.add(c.id + ":" + c.days);
+      }
+    }
+  }
+  return { withdrawn, omitPriorText };
+}
+
 export async function reviewPeriod(m: Mandate, b: Books, history: Result[], dispatch: Dispatch): Promise<Result> {
   if (m.twin?.sharedId && !dispatch.shared) throw new Error("Approved lesson missing");
   const numbers = reconcile(b);
@@ -86,39 +115,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   if (m.advisers.length && panel.length !== m.seats) throw new Error("Independent board unavailable");
   const previous = dispatch.reassign ? undefined : history.at(-1);
   const evidence = evidenceReview(b, analysis, m.twin);
-  // A revision may rename the mitigation without changing the underlying study.
-  // Drop dependent scenarios as a unit, without rewriting the prior report.
-  // Several mitigations can use one study with different confirmation states.
-  // Review every applicable row, independent of the order in the statement.
-  const currentStudies = evidence.checks.flatMap(c => c.cases.map(v => ({ key: studyKey(v), value: v })));
-  // A correction can invalidate a prior study even if it cannot be assigned to one current mitigation.
-  const corrections = currentPrecedents(b, m.twin).map(v => ({ key: studyKey(v), value: v }));
-  // A saved review can predate cross-mitigation conflict detection.
-  const priorCases = previous?.evidence.checks.flatMap(c => c.cases) ?? [];
-  const priorConflicts = new Set<string>();
-  const counts = new Map<string, string>();
-  for (const v of priorCases) {
-    if (!v.signal || !v.source || !v.asOf || !v.days) continue;
-    const key = studyKey(v);
-    const claim = v.affected + "/" + v.trials;
-    if (v.conflict || counts.has(key) && counts.get(key) !== claim) priorConflicts.add(key);
-    counts.set(key, claim);
-  }
-  const withdrawn = new Set<string>();
-  let omitPriorText = false;
-  for (const c of previous?.evidence.checks ?? []) {
-    for (const v of c.cases) {
-      const key = v.signal && v.source && v.asOf && v.days ? studyKey(v) : undefined;
-      if (!key || priorConflicts.has(key) || corrections.some(({ key: candidate, value }) => candidate === key &&
-          (value.affected !== v.affected || value.trials !== v.trials)) || currentStudies.some(({ key: candidate, value }) => candidate === key &&
-          (value.conflict || value.affected !== v.affected || value.trials !== v.trials ||
-            v.origin === "ledger" && value.origin === "ledger" && v.condition === "confirmed" && value.condition === "uncertain"))) {
-        omitPriorText = true;
-        // Only a ledger observation supplies the rate in a prior numeric scenario.
-        if (v.origin === "ledger") withdrawn.add(c.id + ":" + c.days);
-      }
-    }
-  }
+  const { withdrawn, omitPriorText } = reassessPriorStudies(previous, evidence, b, m.twin);
   const priorPick = previous?.decision.pick;
   const plan = priorPick == null ? undefined : previous?.analysis.options[priorPick];
   const scenarios = priorPick == null ? [] : [...previous?.evidence.combined ?? [], ...previous?.evidence.single ?? []].flatMap(({ days, ids, byPick }) => {
@@ -171,7 +168,6 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const disputed = new Set(evidence.checks.filter(c => c.cases.some(v => v.origin === "ledger" && v.conflict)).map(c => c.id));
   const risks = analysis.risks.map(r => disputed.has(r.id) ? { ...r, local: undefined } : r);
   // For grids larger than the 12-offer input limit, name warning IDs once.
-  // Keep absolute cash and the floor so every comparison remains auditable.
   const warningPicks = table.filter(p => p.cashWarning).map(p => p.pick);
   const compact = table.length > 12;
   const promptTable = table.map(({ delayedCash, cashAboveFloor, cashWarning, ...row }) => ({
@@ -200,7 +196,6 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       const { signal: _signal, days: _days, overturns, triggerThresholdPct, ...metrics } = v;
       if (!v.conflict) return { ...metrics, overturns: overturns || undefined,
         triggerThresholdPct: v.condition === "confirmed" ? undefined : triggerThresholdPct };
-      // Retain both disputed figures in the audit trail only.
       const { source, origin, asOf, conflict } = v;
       return { source, origin, asOf, conflict };
     }) })),
@@ -257,8 +252,6 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     "Distinguish changed inputs from changed assumptions. Never reconstruct an old threshold from current prices. If history is absent, say so. " : "";
   const conditions = [...evidence.single ?? [], ...evidence.combined];
   const pivots = decisionPivots(table, conditions, context.warningAt);
-  // Never infer a pause from translated prose. A bare empty plan can mean
-  // "wait for evidence" rather than deliberately sitting out a full period.
   const idlePlan = table.find(p => !p.jobs.length && !p.cover);
   const explicitIdle = (table.length > 1 || b.offers.length > 0 || b.risks.length > 0) && idlePlan != null;
   const { idle, ...decision } = await call(chair, "decision", ruling.extend({ idle: z.union([z.literal("cleared"), z.boolean()]).optional() }), continuity + policy + chairMandate + chairHistory +

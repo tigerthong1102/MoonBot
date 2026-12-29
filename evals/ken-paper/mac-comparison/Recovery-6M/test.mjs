@@ -208,7 +208,7 @@ for(const failure of ['quotes','balances'])test('A failed '+failure+' write cann
  assert.deepEqual(recentPlans(after),[])
  // An older receipt or a paid desk cannot account for the missing CEO receipt.
  c.store.put('strong-both_qa_ceo.json',sample.plan)
- const receipt={id:'strong-both',day:'qa',stage:'ceo',ok:true,apiEquivalentUSD:.05}
+ const receipt={id:'strong-both',day:'qa',stage:'ceo',ok:true,apiEquivalentUSD:.05,start:sample.completed-1,ms:1}
  c.store.append({...receipt,day:'prior'})
  c.store.append({...receipt,stage:'desk0'})
  const partial=snapshot(c,Date.now())
@@ -219,6 +219,11 @@ for(const failure of ['quotes','balances'])test('A failed '+failure+' write cann
  const complete=snapshot(c,Date.now())
  assert.equal(complete.missingMeter,false)
  assert(Math.abs(complete.ai-.15)<1e-8)
+ c.store.append({...receipt,start:undefined})
+ const ambiguous=snapshot(c,Date.now())
+ assert.equal(ambiguous.missingMeter,true)
+ assert.equal(ambiguous.ai,null)
+ assert(Math.abs(ambiguous.knownAI-.15)<1e-8)
 })
 test('Contradictory holds and preview targets are never committed decisions',()=>{
  const hold={action:'hold',weights:{},grounds:{},reason:'Wait'}

@@ -49,7 +49,6 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   }
   const current = currentPrecedents(b, owner);
   const matched = current.filter(v => a.risks.filter(r => signalKey(r.signal) === signalKey(v.signal)).length === 1);
-  // Identify the study before selecting a risk or filtering by confirmation.
   // Separate mitigation IDs must not turn contradictory figures into evidence.
   const figures = new Map<string, Set<string>>();
   for (const v of [...current, ...a.risks.flatMap(r => r.local ? [{ ...r.local, signal: r.signal }] : [])]) {
@@ -74,7 +73,6 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   const conditional = horizons.flatMap((days, i) => {
     const eligible = a.risks.filter(r => r.local?.days === days && r.local.condition === "confirmed" &&
       !observations(r, days).some(v => v.origin === "ledger" && v.conflict));
-    // Exclude overlapping signals, not unrelated observations at the same horizon.
     const keys = eligible.map(r => signalKey(r.signal));
     const rows = eligible.filter((_, k) => keys.indexOf(keys[k]!) === keys.lastIndexOf(keys[k]!));
     if (!rows.length) return [];
@@ -126,7 +124,6 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
 type ScenarioPlan = { pick: number; cash: number; delayedCash: number; expected: number[]; fundingGap?: number };
 type Condition = { days: number; byPick: number[] };
 
-// Price the selected plan, even when Ken declined the highest expected return.
 export function fundingDelay(
   selected: ScenarioPlan | null, table: ScenarioPlan[], conditions: (Condition & { ids: string[] })[], floor: number, warning: number,
 ) {
@@ -139,7 +136,6 @@ export function fundingDelay(
     const net = (p: ScenarioPlan) => local?.byPick[p.pick] ?? p.expected[index]!;
     const best = (a: ScenarioPlan, b: ScenarioPlan) =>
       net(b) > net(a) || (net(b) === net(a) && b.delayedCash > a.delayedCash) ? b : a;
-    // The floor binds. A larger cushion is a separate trade-off, not a veto.
     if (!funded.length) return;
     const benchmark = funded.reduce(best);
     const choices = [benchmark];
@@ -161,7 +157,6 @@ export function fundingDelay(
 }
 
 // A switch is a counterfactual, never a new probability or authority to execute.
-// Shortlisting preserves the best plan per cover with and without advance funding.
 export function decisionPivots(
   table: ScenarioPlan[],
   conditions: Condition[],
@@ -177,7 +172,6 @@ export function decisionPivots(
     const leader = table.reduce(best);
     const threatened = warningAt !== undefined && leader.delayedCash <= warningAt && leader.cash > warningAt;
     if (!leader.fundingGap && baseline === leader && !threatened) return [];
-    // Idling remains feasible even if every advance and credit line fails.
     const safer = (a: typeof baseline, b: typeof baseline) =>
       net(b) > net(a) || (net(b) === net(a) && b.delayedCash > a.delayedCash) ? b : a;
     const fallback = leader.fundingGap ? table.filter(p => !p.fundingGap).reduce(safer) : undefined;

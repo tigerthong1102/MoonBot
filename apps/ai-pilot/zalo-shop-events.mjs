@@ -277,11 +277,15 @@ export function shopEvents(store,clock,desk=false) {
       profile==="sales"?"Chào bạn! Bạn muốn đặt món nào? ":"Chào bạn, mình là Ken, trợ lý của cửa hàng. ";
     const englishHello=/^(?:hi|hello)[!. ]*$/.test(text);
     const shortages=[];
+    let availability;
     const info=book.shop.automatic && (englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
       : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest,(p,count)=>{
         if(!active && p.price && shortages.length<5)shortages.push({name:p.name,unit:p.unit,count});
-      }));
+      },(p,count)=>{availability={name:p.name,unit:p.unit,count};}));
     if (info) {
+      if(availability && care.checkStock(row,customer,e,availability)){
+        captureTicket(store,row,customer,e,admitted,clock(),false,{unclearStock:true});return true;
+      }
       if(shortages.length)care.remember(row,customer,e,undefined,shortages);
       if(info.length+automaticLabel.length>2000){
         captureTicket(store,row,customer,e,admitted,clock(),desk===true && !store.atLimit(row));return true;

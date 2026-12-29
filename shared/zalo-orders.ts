@@ -737,7 +737,8 @@ function serviceQuery(input:string) {
 }
 const statusQuery=/^(?:don(?: hang)?(?: cua (?:minh|toi|em))? (?:den dau|toi dau|xong chua|sao roi)|da giao chua|bao gio giao|kiem tra don|xem don)(?: roi| a| chua)?$/;
 export const asksOrderStatus=(input:string)=>statusQuery.test(serviceQuery(input));
-export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:(product:Product,count:number)=>void) {
+export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:(product:Product,count:number)=>void,
+  onAvailability?:(product:Product,count:number)=>void) {
   if(explicitRestriction.test(input.normalize("NFC")))return;
   const q=serviceQuery(input);
   const menu=/^(?:(?:cho minh|cho em|xin|xem|gui minh) )?(?:thuc don|menu|bang gia|hom nay co gi|con mon gi|con hang gi|price list)(?: (?:trang|page) (\d{1,3}))?(?: nhe)?$/.exec(q);
@@ -772,6 +773,7 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
     }
     if(prefix || ["con hang khong","con bao nhieu","con bao nhieu "+unit,"con may "+unit].includes(rest)){
       if(stock<=0 || stock<requested)onShortage?.(p,requested || 1);
+      else onAvailability?.(p,requested || 1);
       return prefix+p.name+" hiện còn "+stock.toLocaleString("vi-VN")+" "+(p.unit ?? "phần")+".";
     }
     if(["gia bao nhieu mot "+unit,"bao nhieu tien mot "+unit,"bao nhieu mot "+unit].includes(rest)){

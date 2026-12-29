@@ -55,21 +55,43 @@ export function careStore(db,key,clock,put,find){
   }
   // Keep the owner's correction with this conversation, not in the outbox.
   // A receipt can retire the message before the customer asks again.
-  function noteReply(row,state,text){
-    const items=new Map();
-    for(const w of state.watches)if(w.notified)items.set(stockKey(w),w);
-    for(const w of state.denials??[])if(!items.has(stockKey(w)))items.set(stockKey(w),w);
-    if(!items.size)return;
-    const known=[...items.values()];
+  function noteReply(row,state,text,question){
     const denials=new Map(state.denials?.map(w=>[stockKey(w),w]));
-    for(const w of known){
-      const status=stockReplyStatus(text,"",{...w,explicit:true},known);
-      if(status==="review")denials.set(stockKey(w),{name:w.name,unit:w.unit,count:w.count,version:stockVersion(row,w)});
-      if(status==="confirmed")denials.delete(stockKey(w));
+    const active=new Map(state.watches.filter(w=>w.notified).map(w=>[stockKey(w),w]));
+    // Re-opened reminders need the same cancellation and delivery checks
+    // as the original. Historical conflicts are not active conversation topics.
+    for(const [key,w] of denials){
+      if(w.question && !question?.resolved && question?.at===w.at && w.question===question.text.slice(0,300)){
+        const {version:_version,question:text,...item}=w;
+        active.set(key,{...item,text});
+      }
     }
-    if(!denials.size && !state.denials?.length)return;
-    state.denials=[...denials.values()];
+    if(!active.size && !denials.size)return [];
+    const items=new Map([...denials,...active]),known=[...items.values()];
+    for(const [id,w] of items){
+      const unnamed=active.size===1 && active.has(id) && (question?.at===w.at || question?.text===w.text);
+      const status=stockReplyStatus(text,"",{...w,explicit:true},known,unnamed);
+      if(status==="review")denials.set(id,{name:w.name,unit:w.unit,count:w.count,
+        explicit:w.explicit,at:w.at,version:stockVersion(row,w)});
+      if(status==="confirmed")denials.delete(id);
+    }
+    if(denials.size || state.denials?.length){
+      state.denials=[...denials.values()];
+      write(row,state);
+    }
+    return [...active.values()];
+  }
+  function conflict(state,event,item,explicit){
+    const denied=state.denials?.find(w=>w.name===item.name && w.unit===item.unit);
+    if(!denied)return false;
+    if(!(denied.at>event.timestamp))Object.assign(denied,{at:event.timestamp,count:item.count,explicit,question:event.text.slice(0,300)});
+    return true;
+  }
+  function checkStock(row,customer,event,item){
+    const state=read(row,customer);
+    if(!state || !conflict(state,event,item,false))return false;
     write(row,state);
+    return true;
   }
   function stop(row,customer,at,store){
     const grant=permission(row,peerOf(row,customer));
@@ -139,9 +161,9 @@ export function careStore(db,key,clock,put,find){
     }
     if(requested)(state.stockTimes??={})[stockKey(requested)]=event.timestamp;
     if(changed)withdraw(row,state);
+    const review=request?.satisfied && conflict(state,event,request.satisfied,true);
     write(row,state);
-    if(request?.satisfied && state.denials?.some(w=>stockKey(w)===stockKey(request.satisfied)))return "review";
-    return true;
+    return review?"review":true;
   }
   function fulfills(items,w){
     return items.some(i=>i.name===w.name && i.unit===w.unit && i.count>=w.count);
@@ -207,8 +229,9 @@ export function careStore(db,key,clock,put,find){
     if(!fulfilled)grant.noStockAlerts=true;
     const state=read(row,customer);
     if(!state)return;
-    const removedDenial=!fulfilled && state.denials?.length;
-    if(removedDenial)delete state.denials;
+    const before=state.denials?.length??0;
+    if(!fulfilled && before)state.denials=state.denials.filter(w=>w.explicit && w.at>cutoff);
+    const removedDenial=before>(state.denials?.length??0);
     const cardRemoved=all && !!state.card;
     if(all){delete state.card;delete state.cardTimes;delete state.cardAt;}
     const ready=state.watches.filter(w=>w.notified);
@@ -220,7 +243,7 @@ export function careStore(db,key,clock,put,find){
     if(!fulfilled && state.stockTimes){
       for(const [id,at] of Object.entries(state.stockTimes))if(at<=cutoff)delete state.stockTimes[id];
     }
-    if(cardRemoved || ready.some(w=>!state.watches.includes(w)))withdraw(row,state);
+    if(removedDenial || cardRemoved || ready.some(w=>!state.watches.includes(w)))withdraw(row,state);
     write(row,state);
     return retained || !!state.stockTimes;
   }
@@ -279,8 +302,9 @@ export function careStore(db,key,clock,put,find){
     const alerts=state?.watches.filter(w=>w.notified)??[];
     // Recovered replies can outnumber the five normal reminder slots. Keep
     // the revision a safe integer even when the availability mask would not fit.
-    if(alerts.length>12){
-      const snapshot=[ticket.version,alerts.map(w=>!!available(row.data.book,w))];
+    if(alerts.length>12 || state?.denials?.length){
+      const snapshot=[ticket.version,alerts.map(w=>!!available(row.data.book,w)),
+        state?.denials?.map(w=>[stockKey(w),w.count,w.at,!!available(row.data.book,w)])];
       return 2**52+Number.parseInt(digest(JSON.stringify(snapshot)).slice(0,13),16);
     }
     const mask=alerts.reduce((bits,w,index)=>available(row.data.book,w)?bits:bits|(1<<index),0);
@@ -350,7 +374,7 @@ export function careStore(db,key,clock,put,find){
     put(row,ticket);
     write(row,state);
   }
-  return {read,remember,noteReply,clear,fulfill,replaceQuantity,cancelStockReplies,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
+  return {read,remember,noteReply,checkStock,clear,fulfill,replaceQuantity,cancelStockReplies,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

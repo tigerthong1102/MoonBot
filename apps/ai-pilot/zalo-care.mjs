@@ -106,23 +106,32 @@ export function careRequest(input,book,read,active=false){
 
 // Resolve whole product names before parsing the predicate. In particular,
 // "không còn" (out of stock) and "không cồn" (alcohol-free) fold identically.
-function stockClauses(text,item,items){
+function stockClauses(text,item,items,allowUnnamed){
   const name=fold(item.name);
   const names=[...new Set([name,...items.map(w=>fold(w.name))].filter(Boolean))].sort((a,b)=>b.length-a.length);
   const results=[];
   for(const sentence of text.split(/[!;\n]|(?<!\d)\.|\.(?!\d)/).map(fold)){
-    if(/\b(?:neu|if|whether|khi nao)\b/.test(sentence) || /,\s*(?:dung khong|phai khong|right)\b/.test(sentence))continue;
+    if(/,\s*(?:dung khong|phai khong|right)\b/.test(sentence))continue;
     // Keep a list of subjects across commas until its predicate arrives.
-    let subjects=[];
-    for(const [index,part] of sentence.split(/(?<!\d),|,(?!\d)/).entries()){
+    let subjects=[],intro=true,previous=false;
+    for(const part of sentence.split(/(?<!\d),|,(?!\d)/)){
       let words=part.trim();
-      if(!words)continue;
-      if(/[?？]|\b(?:thi bao|hay khong|hoac)\b/.test(words)){subjects=[];continue;}
+      if(!words || /^(?:da|vang|yes|okay|ok)$/.test(words))continue;
+      const unnamed=allowUnnamed && intro;
+      intro=false;
+      if(/[?？]|\b(?:thi bao|hay khong|hoac|neu|if|whether|khi nao)\b/.test(words)){
+        subjects=[];previous=false;continue;
+      }
       const head=()=>names.find(n=>words===n || words.startsWith(n+" ") || words.startsWith(n+":"));
       while(!head()){
         const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the) /,"");
         if(next===words)break;
         words=next;
+      }
+      // The monitored noun may come last in an explicitly plural subject.
+      if(!head() && /\b(?:deu|are)\b/.test(words)){
+        const tail=words.split(/\s+(?:and|va)\s+/).at(-1);
+        if(names.some(n=>tail.startsWith(n+" ")))words=tail;
       }
       // In "bên chị hết cơm gà rồi", the product follows the verb.
       const inverted=!head() && /^(?:(?:da |vua )?(?:het|chua co|khong con|khong co|co san|con hang)) /.exec(words);
@@ -139,7 +148,8 @@ function stockClauses(text,item,items){
         if(!head())words=words.replace(/^[\p{L}\p{N} ]{1,80}? (?=(?:deu|are) )/u,"");
       }
       if(!words && subjects.length && !inverted)continue;
-      const applies=subjects.length?subjects.includes(name):items.length===1 && index===0;
+      const applies=subjects.length?subjects.includes(name):unnamed || (previous && /^(?:nhung )?(?:chua du|khong du|not enough)\b/.test(words));
+      previous=subjects.includes(name);
       if(applies)results.push({named:subjects.length>0,words:(inverted?inverted[0]+words:words).trim()});
       subjects=[];
     }
@@ -147,20 +157,21 @@ function stockClauses(text,item,items){
   return results;
 }
 
-export function stockReplyStatus(text,answer,item,items){
+export function stockReplyStatus(text,answer,item,items,allowUnnamed=items.length===1){
   if(!text?.trim())return;
   if(text.trim()===answer)return "confirmed";
   let status;
-  for(const {words,named} of stockClauses(text,item,items)){
-    const predicate=words.replace(/^(?:is |are |deu |da |vua |hien )+(?:both )?/,"");
-    const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock))\b/.exec(predicate);
+  for(const {words,named} of stockClauses(text,item,items,allowUnnamed)){
+    const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"");
+    const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock|enough))\b/.exec(predicate);
     if(denial){
       const rest=predicate.slice(denial[0].length).trim();
+      if(denial[0].endsWith(" du") && quantity(rest.replace(/ roi\b.*$/,""),item.unit)>0)return "review";
       if(!rest || /^(?:roi|hang|nhe|nha|a|ban|em|anh|chi|nen|vi|today|now|until|and|so)\b/.test(rest))return "review";
       continue;
     }
-    if(!item.explicit || /\b(?:khong|chua|not|no)\b/.test(predicate))continue;
-    const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|ve|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
+    if(!item.explicit || /\b(?:khong|chua|not|no|ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
+    const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
     if(!match)continue;
     const rest=predicate.slice(match[0].length).trim();
     if(match[0]==="co du"){

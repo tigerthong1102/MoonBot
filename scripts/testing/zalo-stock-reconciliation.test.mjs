@@ -62,6 +62,60 @@ describe("stock checks for a returning customer",()=>{
     await say(q);
     await vi.waitFor(()=>expect(messages().at(-1)).toContain("Hiện có đủ 2 Cơm gà"));
   });
+  it.each(["sold","stopped","cancelledDraft"])("rechecks a shop correction · %s",async mode=>{
+    await say(q);
+    await count(chicken,2);
+    await reply("Cơm gà hết rồi, khi nào có lại chị báo.");
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain("hết rồi"));
+    const row=await say(q);
+    const ticket=row.tickets[0];
+    expect(ticket.state).toBe("open");
+    const correction="Cơm gà có đủ 2 suất rồi.";
+    if(mode==="cancelledDraft"){
+      await say("Hủy nhắc hàng");
+      await expect(test.command("ticketReply",{id:ticket.id,authority:row.authority,ticketVersion:ticket.version,
+        text:correction,consent:true},row)).rejects.toThrow("shop_changed");
+      return;
+    }
+    test.bot.lose=true;
+    await say("Menu","blocker");
+    test.bot.lose=false;
+    await vi.waitFor(async()=>expect((await sync()).held).toBeTruthy());
+    await reply(correction);
+    if(mode==="stopped")await say("Hủy nhắc hàng");
+    else await count(chicken,0);
+    const blocked=await sync();
+    await test.command("resolve",{id:blocked.held.id,verdict:"received",consent:true},blocked);
+    await vi.waitFor(async()=>expect((await sync()).queue.pending??0).toBe(0));
+    expect(messages()).not.toContain(correction);
+  });
+  it("keeps a denial across a late stop, inventory toggles and an unrelated reply",async()=>{
+    const old=test.event("first","Hủy nhắc hàng",{date:++now});
+    now+=3000;
+    await say(q);
+    await count(chicken,2);
+    await reply("Dạ, hết rồi.");
+    await vi.waitFor(()=>expect(messages()).toContain("Dạ, hết rồi."));
+    for(const operation of ["disable","enable"]){
+      const row=await sync();
+      await test.command("inventory",{operation,consent:true,name:chicken,authority:row.authority},row);
+    }
+    await test.hook(old);
+    await say("Có chỗ đậu xe không?");
+    await reply("Có rồi nhé.");
+    await vi.waitFor(()=>expect(messages()).toContain("Có rồi nhé."));
+    expect((await say(q)).tickets[0].state).toBe("open");
+    expect(messages().filter(t=>t.includes("Hiện có đủ"))).toHaveLength(0);
+  });
+  it("holds a direct inventory enquiry after a delivered stock denial",async()=>{
+    await say(q);
+    await count(chicken,2);
+    await reply("Cơm gà không đủ 2 suất.");
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain("không đủ"));
+    const row=await say("Có đủ 2 suất cơm gà không?");
+    expect(row.tickets[0].state).toBe("open");
+    expect(messages().at(-1)).toContain("không đủ");
+  });
 });
 
 it.each([
@@ -93,4 +147,19 @@ it.each([
 ])("recognizes a shared predicate with a single tracked item · %s",(name,text)=>{
   const item={name,count:1,explicit:true};
   expect(stockReplyStatus(text,"",item,[item])).toBe("confirmed");
+});
+
+it.each([
+  ["Cơm chay","Cả cơm gà và cơm chay đều hết rồi nhé.","review"],
+  ["Tea","Coffee and tea are sold out.","review"],
+  ["Tea","Coffee and tea are available.","confirmed"],
+  ["Cơm chay","Cơm chay về ngày mai.",undefined],
+  ["Cơm chay","Cơm chay có rồi, chưa đủ.","review"],
+  ["Cơm chay","Dạ, hết rồi.","review"],
+  ["Cơm chay","Cơm chay hết rồi, khi nào có lại chị báo.","review"],
+  ["Cơm chay","Cơm chay không đủ 2 suất.","review"],
+  ["Cơm chay","Cơm gà, có rồi.",undefined],
+])("preserves context when only one product is tracked · %s · %s",(name,text,expected)=>{
+  const item={name,count:2,explicit:true};
+  expect(stockReplyStatus(text,"",item,[item])).toBe(expected);
 });

@@ -61,7 +61,7 @@ export function inventoryStore(db,key,clock){
        b.authority!==row.data.authority || b.revision!==row.revision)invalid();
     if(b.operation==="enable"){
       if(inventory?.enabled)invalid();
-      row.data.inventory={enabled:true,settings:(inventory?.settings??[]).filter(p=>book.shop.products.some(x=>same(p,x)))};
+      row.data.inventory={enabled:true,checks:inventory?.checks,settings:(inventory?.settings??[]).filter(p=>book.shop.products.some(x=>same(p,x)))};
       log(row,"opening",stockRows(row.data).map(({name,unit,onHand})=>({name,unit,count:onHand})));
       return;
     }

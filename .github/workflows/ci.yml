@@ -126,7 +126,14 @@ jobs:
       - name: Offline skill and workspace regression suites
         if: contains(steps.scope.outputs.jobs, '"vitest"') || steps.scope.outputs.linux_lanes
         run: |
-          ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          apt_dir=$(mktemp -d /tmp/startupbot-ffmpeg.XXXXXXXX)
+          trap 'rm -f "$apt_dir/ubuntu.sources" "$apt_dir/mirrors.txt"; rmdir "$apt_dir"' EXIT
+          printf '%s\n' https://mirrors.edge.kernel.org/ubuntu https://mirror.math.princeton.edu/pub/ubuntu https://archive.ubuntu.com/ubuntu > "$apt_dir/mirrors.txt"
+          sed -E '/^URIs:/s#([[:space:]])(https?://azure\.archive\.ubuntu\.com/ubuntu/?|mirror\+file:/+etc/apt/apt-mirrors\.txt)([[:space:]]|$)#\1mirror+file:'"$apt_dir"'/mirrors.txt\3#g' \
+            /etc/apt/sources.list.d/ubuntu.sources > "$apt_dir/ubuntu.sources"
+          chmod 644 "$apt_dir/ubuntu.sources" "$apt_dir/mirrors.txt"
+          chmod 755 "$apt_dir"
+          ubuntu_sources=(-o Dir::Etc::sourcelist="$apt_dir/ubuntu.sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=2)
           sudo apt-get "${ubuntu_sources[@]}" update
           sudo apt-get "${ubuntu_sources[@]}" install -y ffmpeg
           node --test 'skills/catalog/**/*.test.mjs' server/bot-workspace-id.node-test.mjs deploy/e2e/ssh-install-archives.node-test.mjs

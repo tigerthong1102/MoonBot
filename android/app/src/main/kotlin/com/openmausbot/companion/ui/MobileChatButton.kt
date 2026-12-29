@@ -352,7 +352,7 @@ internal fun MobileEmailLogin(
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
                             capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters))
                     if (!validReferral) {
-                        Text("A–Z · 0–9  (10)", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Text("A–Z · 0–9  (10)  /  a–f · 0–9  (24)", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     } else if (referral.isNotEmpty()) {
                         Text(invitation["refNotice"], style = MaterialTheme.typography.bodySmall)
                     }

@@ -21,7 +21,13 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
     companion object {
         fun invitationCode(input: String): String {
             val text = input.trim()
-            val code = text.lowercase().removePrefix("https://app.startupbot.ai/").ifEmpty { text }
+            val prefix = "https://app.startupbot.ai/"
+            val code = if (text.startsWith(prefix, ignoreCase = true)) {
+                val path = text.drop(prefix.length).lowercase().removeSuffix("/")
+                if (path.matches(Regex("invite/[a-f0-9]{24}/[a-z-]{2,10}"))) return path.split("/")[1]
+                if (path.length != 10) return text
+                path
+            } else text
             return if (code.length == 10) code.uppercase() else code.lowercase()
         }
 

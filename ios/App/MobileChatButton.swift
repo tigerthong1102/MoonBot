@@ -260,7 +260,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                         .autocorrectionDisabled().textInputAutocapitalization(.characters)
                         .disabled(submitting)
                     if !referral.isEmpty && ui.link(referral).isEmpty {
-                        Label { Text(verbatim: "A–Z · 0–9  (10)") } icon: { Image(systemName: "exclamationmark.circle") }
+                        Label { Text(verbatim: "A–Z · 0–9  (10)  /  a–f · 0–9  (24)") } icon: { Image(systemName: "exclamationmark.circle") }
                             .font(.footnote).foregroundStyle(.red)
                     } else if !referral.isEmpty {
                         Text(verbatim: ui["refNotice"])

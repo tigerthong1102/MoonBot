@@ -8,6 +8,17 @@ const key = "startupbot.referrals.verifier";
 const issuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/referrals";
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 
+async function openReport(route: string, destination: string) {
+  if (destination !== route) {
+    const access = await fetch(destination, {
+      method: "HEAD", credentials: "same-origin", redirect: "error", cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => null);
+    if (access?.ok) { location.replace(destination); return; }
+  }
+  location.replace(route);
+}
+
 // Keep the verifier in this tab. A different tab, an expired ticket or a
 // blocked storage API must fall back to the regular sign-in without a loop.
 async function continueAccount(route: string, fragment: string, destination: string) {
@@ -26,7 +37,7 @@ async function continueAccount(route: string, fragment: string, destination: str
         if (result.ok) {
           const check = await hasSession(route);
           if (check === "authenticated") {
-            location.replace(destination);
+            await openReport(route, destination);
             return true;
           }
         }
@@ -68,7 +79,7 @@ export async function referralSignIn() {
   history.replaceState(null, "", route + (overview ? (route.includes("?") ? "&" : "?") + "view=overview" : ""));
   const state = await hasSession(route);
   if (state === "authenticated") {
-    location.replace(destination);
+    await openReport(route, destination);
     return null;
   }
   if (state !== "signed-out" && await continueAccount(route, fragment, destination)) return null;

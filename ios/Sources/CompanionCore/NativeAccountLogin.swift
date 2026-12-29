@@ -8,8 +8,15 @@ public struct NativeAccountLogin: Sendable {
     public static func invitationCode(_ input: String) -> String {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = "https://app.startupbot.ai/"
-        let value = text.lowercased().hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
-        guard !value.isEmpty else { return text }
+        var value = text
+        if text.lowercased().hasPrefix(prefix) {
+            value = String(text.dropFirst(prefix.count)).lowercased()
+            if value.hasSuffix("/") { value.removeLast() }
+            if value.range(of: #"\Ainvite/[a-f0-9]{24}/[a-z-]{2,10}\z"#, options: .regularExpression) != nil {
+                return String(value.split(separator: "/")[1])
+            }
+            guard value.count == 10 else { return text }
+        }
         return value.count == 10 ? value.uppercased() : value.lowercased()
     }
 

@@ -28,13 +28,17 @@ it.each(["2 cơm gà ship 23 Lê Lợi hết nhiêu?","2 com ga giao 23 le loi h
   });
 it.each([[true,"Chốt DH001-1"],[false,"Confirm DH001-1"]])("flags a confirmation after a price-only reply without selling · desk %s",async(desk,confirmation)=>{
   const {hook,event,command,f}=await setup(desk);
-  await hook(event("ask","2 cơm gà giao 12 Lê Lợi hết nhiêu"));
+  const customer="buyer";
+  await hook(event(customer,"2 cơm gà giao 12 Lê Lợi hết nhiêu"));
   expect((await command("sync")).orders).toEqual([]);
   expect((await command("attention")).count).toBe(0);
-  const message=event("confirm",confirmation);
+  const message=event(customer,confirmation);
   await hook(message);
   await hook(message);
-  expect((await command("sync")).orders).toEqual([]);
+  const {orders,tickets}=await command("sync");
+  expect(orders).toEqual([]);
+  expect(tickets).toHaveLength(1);
+  expect(tickets[0].messages.filter(m=>m.from==="customer").map(m=>m.text)).toEqual([confirmation]);
   expect((await command("attention")).count).toBe(1);
   expect(f.generations).toHaveLength(0);
 });

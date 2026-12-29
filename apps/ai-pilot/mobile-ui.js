@@ -360,10 +360,9 @@ function scheduleRead() {
     for (let i = answers.length - 1; i >= 0; i--) {
       const answer = answers[i], rect = answer.getBoundingClientRect();
       if (rect.height <= 0 || rect.bottom <= top || rect.bottom > bottom) continue;
-      if (displayedReplies.has(answer)) return;
+      if (displayedReplies.has(answer)) continue;
       displayedReplies.add(answer);
       api("read",{thread,throughId:answer.dataset.throughId}).catch(() => displayedReplies.delete(answer));
-      return;
     }
   });
 }

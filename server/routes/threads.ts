@@ -640,7 +640,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const mobile = fromPairedDevice(req, auth) ||
         (auth.kind === "session" && auth.via === "bearer" && auth.session.deviceKind === "phone");
       const allowed = mobile ? [...mobileSearchThreads(store, visible)] : undefined;
-      const found = await searchMessagesAsync(q, mobile || visible.everything ? limit : Math.min(limit * 10, 1_000), threadId, allowed);
+      const found = await searchMessagesAsync(q, mobile || visible.everything ? limit : Math.min(limit * 10, 1_000), threadId, allowed, mobile);
       // A scan may outlive a revocation or audience edit: authorize again after the await.
       if (HOSTED_WORKSPACE && auth.kind === "session") {
         const failure = workspaceAccess ? await workspaceAccess.authorize(req, auth)

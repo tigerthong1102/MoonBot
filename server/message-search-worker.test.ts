@@ -29,16 +29,39 @@ it("retains navigation without exposing a clipped attachment path or routed text
     { text: '<ATTACHED-file path="' + path + '"/>' },
     { text: path + " ".repeat(120) + '<file-ref id="fixture"/>' },
     { text: path, automated: true as const },
-    { text: path, turnId: "busy" },
+    { text: path, turnId: "busy", aside: true as const },
   ];
   rows.forEach((row, index) => insertMessage("a", { id: "held-" + index, at: 3 + index, role: "bot", kind: "text", ...row }));
   const hits = await searchMessagesAsync("receipt.pdf");
   expect(hits).toEqual(searchMessages("receipt.pdf"));
+  expect(await searchMessagesAsync("receipt.pdf", 40, undefined, ["a"], true)).toEqual(hits);
   expect(hits.map(hit => hit.messageId)).toEqual(["held-3", "held-2", "held-1", "held-0"]);
   for (const hit of hits) {
     expect(hit).toMatchObject({threadId:"a", previewSafe:false, snippet:"", matchStart:0, matchLength:0});
   }
   expect(await searchMessagesAsync("needle")).toMatchObject([{messageId:"m1", previewSafe:true, matchLength:6}]);
+});
+
+it("keeps safe tool and intermediate text spans on desktop without reusing a mobile preview policy between worker calls", async () => {
+  insertMessage("b", { id: "progress", at: 3, role: "bot", kind: "text", text: "Checking hello now", turnId: "turn" });
+  insertMessage("b", { id: "done", at: 4, role: "bot", kind: "text", text: "Final Hello", turnId: "turn", turnTerminal: true });
+  const desktop = searchMessages("hello", 40, "b");
+  expect(desktop).toMatchObject([
+    { messageId: "done", snippet: "Final Hello", matchStart: 6, matchLength: 5 },
+    { messageId: "progress", snippet: "Checking hello now", matchStart: 9, matchLength: 5 },
+    { messageId: "m2", snippet: "Run HELLO migration", matchStart: 4, matchLength: 5 },
+  ]);
+  const [phone, browser] = await Promise.all([
+    searchMessagesAsync("hello", 40, "b", ["b"], true),
+    searchMessagesAsync("hello", 40, "b", ["b"]),
+  ]);
+  expect(browser).toEqual(desktop);
+  expect(phone).toMatchObject([
+    { messageId: "done", previewSafe: true, snippet: "Final Hello", matchStart: 6, matchLength: 5 },
+    { messageId: "progress", previewSafe: false, snippet: "", matchStart: 0, matchLength: 0 },
+    { messageId: "m2", previewSafe: false, snippet: "", matchStart: 0, matchLength: 0 },
+  ]);
+  expect(await searchMessagesAsync("hello", 40, "b", ["a"], true)).toEqual([]);
 });
 
 it("sees committed writes and deletions without restarting the worker", async () => {

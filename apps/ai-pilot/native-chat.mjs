@@ -258,10 +258,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   function botDefault(owner,id,config) {
     return db.prepare("SELECT model FROM mobile_bot_models WHERE owner=? AND bot=?").get(owner,id)?.model ?? config.model;
   }
-  function addTask(owner, id, threads, title) {
+  function addTask(owner, id, threads, title, config = models.readCatalog()) {
     const thread = transaction(() => {
       const created = create(owner,title);
-      const config = models.readCatalog();
       models.save.run(owner,created.id,id ? botDefault(owner,id,config) : config.model);
       assign.run(owner,created.id,id ?? created.id);
       select.run(owner,id ?? created.id,created.id);
@@ -270,12 +269,12 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     threads.unshift(thread);
     return thread;
   }
-  function ensureChief(owner,groups) {
+  function ensureChief(owner,groups,config) {
     const saved = chief(owner);
     if (saved) return saved;
     if (!groups.size) {
       const tasks = [];
-      const root = addTask(owner,null,tasks);
+      const root = addTask(owner,null,tasks,undefined,config);
       groups.set(root.id,tasks);
     }
     if (groups.size !== 1) throw new Fault(409,"chief_unverified");
@@ -286,7 +285,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
       .run(owner,id,mobileBotName(root.title),"chief",root.updated);
     return chief(owner);
   }
-  function agentFactory(owner, chiefMascot) {
+  function agentFactory(owner, chiefMascot, config = models.readCatalog()) {
     const used = db.prepare("SELECT color,mascotBody FROM mobile_agent_looks WHERE owner=?").all(owner);
     const reserved = chiefMascot ? [chiefMascot] : [
       "animal-cat","animal-fox","animal-panda","animal-tiger","animal-rabbit","animal-owl",
@@ -296,7 +295,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const save = db.prepare("INSERT INTO mobile_account_agents VALUES(?,?,?,?,?,?)");
     const appearance = db.prepare("INSERT INTO mobile_agent_looks VALUES(?,?,?,?)");
     return (name, requestId, tasks, mascot) => {
-      const created = addTask(owner,null,tasks,name);
+      const created = addTask(owner,null,tasks,name,config);
       const choice = freshLook(used);
       if (mascot) choice.mascotBody = mascot;
       save.run(owner,created.id,name,"agent",created.updated,requestId);
@@ -319,8 +318,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     } else {
       if (db.prepare("SELECT 1 FROM mobile_account_agents WHERE owner=? AND request_id=?").get(owner,requestId))
         throw new Fault(409,"request_conflict");
-      const leader = ensureChief(owner,groups);
-      const make = agentFactory(owner,chiefMascot);
+      const config = models.readCatalog();
+      const leader = ensureChief(owner,groups,config);
+      const make = agentFactory(owner,chiefMascot,config);
       const names = new Set(profiles(owner).map(row=>row.name));
       let number = 1;
       for (let i=0; i<body.count; i++) {

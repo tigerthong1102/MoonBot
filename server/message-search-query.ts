@@ -33,7 +33,7 @@ function matchSpan(text: string, needle: string): { start: number; length: numbe
 }
 
 export function searchMessagesInDatabase(
-  database: DatabaseSync, query: string, limit = 40, threadId?: string, allowedThreads?: readonly string[],
+  database: DatabaseSync, query: string, limit = 40, threadId?: string, allowedThreads?: readonly string[], mobile = false,
 ): SearchHit[] {
   const needle = query.trim().toLowerCase();
   if (!needle || allowedThreads?.length === 0 || (threadId && allowedThreads && !allowedThreads.includes(threadId))) return [];
@@ -54,7 +54,8 @@ export function searchMessagesInDatabase(
       "json_extract(json, '$.webhookContent') IS NULL AND NOT coalesce(json_extract(json, '$.automated'),0) AND " +
       "NOT coalesce(json_extract(json, '$.relayed'),0) AND NOT coalesce(json_extract(json, '$.aside'),0) AND " +
       "NOT coalesce(json_extract(json, '$.webhookPost'),0) AND " +
-      "(role <> 'bot' OR json_extract(json, '$.turnId') IS NULL OR json_extract(json, '$.turnTerminal') IS 1) " +
+      "(? = 0 OR (kind <> 'activity' AND " +
+      "(role <> 'bot' OR json_extract(json, '$.turnId') IS NULL OR json_extract(json, '$.turnTerminal') IS 1))) " +
       "END AS preview_safe, " +
       "CASE WHEN NOT json_valid(json) THEN NULL WHEN json_type(json, '$.publishedPage') IS NOT NULL THEN " +
       "CASE WHEN json_type(json, '$.publishedPage.title') = 'text' THEN omb_page_title(json_extract(json, '$.publishedPage.title')) END " +
@@ -63,7 +64,7 @@ export function searchMessagesInDatabase(
       "ORDER BY at DESC LIMIT ?",
   );
   const scopeArgs = threadId ? [threadId] : allowedThreads ? [JSON.stringify(allowedThreads)] : [];
-  const rows = statement.all(...scopeArgs, pattern, limit) as Array<{
+  const rows = statement.all(mobile ? 1 : 0, ...scopeArgs, pattern, limit) as Array<{
     thread_id: string;
     id: string;
     at: number;

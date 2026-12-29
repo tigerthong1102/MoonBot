@@ -55,6 +55,35 @@ final class ThreadShortcutTests: XCTestCase {
         XCTAssertNotEqual(active, Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
     }
 
+    @MainActor
+    func testHomeKeepsTheChiefUntilItsRootPageIsKnownToBeEmpty() throws {
+        let store = ThreadShortcuts(Connection(id: "chief-test", name: "Demo", host: "127.0.0.1", port: 443))
+        var chief = try JSONDecoder().decode(Bot.self, from: Data("""
+        {"id":"chief","threadId":"chief","chiefOfStaff":true,"name":"Ken","title":"CEO","description":"",
+         "notifications":true,"color":"blue","unread":true,"createdAt":1,"modelSelection":{"instanceId":"test","model":"test"},
+         "tasks":[{"threadId":"chief","title":"StartupBot","createdAt":1,"unread":true}]}
+        """.utf8))
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [chief], groups: []))
+        XCTAssertFalse(state.hasLoadedPage(forThread: chief.id))
+        XCTAssertEqual(state.messages[chief.id]?.count, 0)
+        let recent = HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: chief)
+        XCTAssertEqual(recent.map(\.thread), [chief.id])
+        XCTAssertEqual(state.unreadCount, 1)
+        chief.unread = false
+        chief.tasks?[0].unread = false
+        chief.messages = []
+        state.hydrate(Fleet(bots: [chief], groups: []))
+        XCTAssertTrue(state.hasLoadedPage(forThread: chief.id))
+        XCTAssertTrue(HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: chief).isEmpty)
+        XCTAssertEqual(HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: nil).map(\.thread), [chief.id])
+        chief.messages = try JSONDecoder().decode([Message].self, from: Data("""
+        [{"id":"reply","role":"bot","kind":"text","text":"Ready","at":2}]
+        """.utf8))
+        state.hydrate(Fleet(bots: [chief], groups: []))
+        XCTAssertEqual(HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: chief).map(\.thread), [chief.id])
+    }
+
     func testHomeOrdersVisibleThreadsByActivityAndOmitsHiddenBots() throws {
         let connection = Connection(id: "test", name: "Demo", host: "127.0.0.1", port: 443)
         let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))

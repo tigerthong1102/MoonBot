@@ -16,6 +16,7 @@ export function BotPickerList({
   allBots,
   picked,
   onToggle,
+  isToggleDisabled,
   emptyHint,
   onSearchChange,
   hasOtherMatches = false,
@@ -24,6 +25,7 @@ export function BotPickerList({
   allBots: Bot[];
   picked: Set<string>;
   onToggle: (id: string) => void;
+  isToggleDisabled?: (id: string) => boolean;
   emptyHint: string;
   onSearchChange?: (query: string) => void;
   hasOtherMatches?: boolean;
@@ -43,11 +45,12 @@ export function BotPickerList({
       {visible.map((b) => <div key={b.id} className="flex items-center gap-1">
         <button
           type="button"
+          disabled={isToggleDisabled?.(b.id)}
           onClick={() => onToggle(b.id)}
           role="checkbox"
           aria-label={`${teamBotName(b, team)}${usernames.has(b.id) ? ` @${usernames.get(b.id)}` : ""}`}
           aria-checked={picked.has(b.id)}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-raised/50"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-raised/50 disabled:opacity-40"
         >
           <BotAvatar bot={b} state="happy" size={28} animated={false} />
           <span className="min-w-0 flex-1"><span className="block truncate text-[14px] text-ink">{teamBotName(b, team)}</span>{usernames.has(b.id) && <span title={`@${usernames.get(b.id)}`} className="block break-all text-[12px] text-ink-secondary">@{usernames.get(b.id)}</span>}</span>

@@ -7,9 +7,14 @@ import androidx.test.core.app.ActivityScenario
 import com.openmausbot.companion.core.PendingMessageAttachment
 import androidx.compose.ui.graphics.vector.PathParser
 import com.openmausbot.companion.core.Bot
+import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.CompanionState
+import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.Fleet
+import com.openmausbot.companion.core.Message
 import com.openmausbot.companion.core.ModelSelection
 import com.openmausbot.companion.core.PhoneProvider
+import com.openmausbot.companion.storage.ThreadShortcuts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -82,6 +87,28 @@ class MobileHomeTest {
     }
     private val chief = Bot("bot", "thread", "My chief", "CEO", "", false, "", false,
         ModelSelection("startupbot-text", "fixture"), 0.0, chiefOfStaff = true)
+
+    @Test fun recentChatsKeepTheChiefUntilItsRootPageIsKnownToBeEmpty() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("chief-test", Context.MODE_PRIVATE)
+        val store = ThreadShortcuts(prefs, Connection(id = "chief-test", name = "Demo", host = "127.0.0.1", port = 443))
+        val task = BotTask(chief.id, "StartupBot", 1.0, unread = true)
+        val root = chief.copy(threadId = chief.id, name = "Ken", unread = true, tasks = listOf(task))
+        fun hydrate(bot: Bot) = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
+        val pending = hydrate(root)
+        assertFalse(pending.hasLoadedPage(root.id))
+        assertTrue(pending.messages.getValue(root.id).isEmpty())
+        val entry = store.homeEntries(pending, root, mobile = true, now = 2L).single()
+        assertEquals(root.id, entry.chat.threadId)
+        assertEquals("Ken", entry.title)
+        assertTrue(entry.line?.unread == true)
+        val empty = root.copy(unread = false, tasks = listOf(task.copy(unread = false)), messages = emptyList())
+        val loaded = hydrate(empty)
+        assertTrue(loaded.hasLoadedPage(root.id))
+        assertTrue(store.homeEntries(loaded, empty, mobile = true, now = 2L).isEmpty())
+        assertEquals(root.id, store.homeEntries(loaded, empty, mobile = false, now = 2L).single().chat.threadId)
+        val populated = root.copy(messages = listOf(Message("reply", Message.Role.BOT, Message.Kind.TEXT, 2.0, "Ready")))
+        assertEquals(root.id, store.homeEntries(hydrate(populated), populated, mobile = true, now = 2L).single().chat.threadId)
+    }
 
     @Test fun chiefIsARoleAndDraftCannotMoveToAnotherAccountOrHistory() {
         val namedKen = chief.copy(name = "Ken", chiefOfStaff = false, id = "other")

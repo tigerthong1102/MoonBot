@@ -64,4 +64,24 @@ it("limits paired search after excluding hidden, private and routine matches but
   const desktop = await search("desktop", "&limit=3");
   expect(desktop.map(hit => hit.threadId)).toEqual([hidden.threadId, personal.threadId, routine.threadId]);
   expect(desktop.every(hit => hit.previewSafe === false && hit.snippet === "")).toBe(true);
+
+  const turn = { role: "bot" as const, turnId: "turn-fixture" };
+  insertMessage(ordinary, { ...turn, id: "tool", at: 405, kind: "activity", tool: { name: "Check needle inventory", ok: true } });
+  insertMessage(ordinary, { ...turn, id: "intermediate", at: 406, kind: "text", text: "Found needle" });
+  insertMessage(ordinary, { ...turn, id: "attachment", at: 407, kind: "text", text: 'needle <file-ref id="private"/>' });
+  insertMessage(ordinary, { ...turn, id: "tool-private", at: 408, kind: "activity", tool: { name: "needle /api/owner-page-files/private", ok: true } });
+  insertMessage(ordinary, { ...turn, id: "terminal", at: 409, kind: "text", text: "Sent needle", turnTerminal: true });
+  const scope = "&threadId=" + ordinary;
+  const redacted = { previewSafe: false, snippet: "", matchStart: 0, matchLength: 0 };
+  for (const client of ["desktop", "companion", "phone"] as const) {
+    const hits = await search(client, scope + "&mobile=0");
+    expect(hits).toMatchObject([
+      { messageId: "terminal", previewSafe: true, snippet: "Sent needle", matchStart: 5, matchLength: 6 },
+      { messageId: "tool-private", ...redacted },
+      { messageId: "attachment", ...redacted },
+      { messageId: "intermediate", ...(client === "desktop" ? { snippet: "Found needle", matchStart: 6, matchLength: 6 } : redacted) },
+      { messageId: "tool", ...(client === "desktop" ? { snippet: "Check needle inventory", matchStart: 6, matchLength: 6 } : redacted) },
+      { messageId: "hit-1", snippet: "fixture needle" },
+    ]);
+  }
 });

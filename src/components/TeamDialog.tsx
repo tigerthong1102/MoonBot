@@ -10,6 +10,14 @@ import { imeComposing } from "@/lib/send-key";
 import { usePersonalBotControls } from "@/lib/personal-bot-controls";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 
+const MAX_SECTION_BOT_IDS = 100;
+
+function memberChanges(initial: Set<string>, selected: Set<string>) {
+  const addBotIds = [...selected].filter(id => !initial.has(id));
+  const removeBotIds = [...initial].filter(id => !selected.has(id));
+  return { addBotIds, removeBotIds, tooMany: Math.max(addBotIds.length, removeBotIds.length) > MAX_SECTION_BOT_IDS };
+}
+
 export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   section?: string;
   rename?: boolean;
@@ -38,12 +46,15 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   const personal = usePersonalBotControls();
   const lead = useOwnerOrAdmin() === false && !personal;
   const candidates = state.bots.filter((bot) => !bot.hidden && !bot.defaultBot?.person && (managing || !moving || (bot.section?.trim() ?? "") !== section) && (!lead || !managing || bot.yourAccess === "edit"));
-  const addBotIds = [...picked].filter(id => !initialMembers.current.has(id));
-  const removeBotIds = [...initialMembers.current].filter(id => !picked.has(id));
+  const { addBotIds, removeBotIds, tooMany } = memberChanges(initialMembers.current, picked);
+  const isToggleDisabled = (id: string) => {
+    const member = initialMembers.current.has(id);
+    return member === picked.has(id) && (member ? removeBotIds : addBotIds).length >= MAX_SECTION_BOT_IDS;
+  };
   const unchanged = managing ? !addBotIds.length && !removeBotIds.length : moving && !picked.size;
   /** Saves the dialog's changes and closes it; `then` runs once they are saved. */
   const save = async (then?: () => void) => {
-    if (saving || (!moving && !name.trim()) || unchanged) return;
+    if (saving || (!moving && !name.trim()) || unchanged || tooMany) return;
     if (section === undefined && [...(state.sections ?? []), ...state.bots.map((bot) => bot.section), ...state.groups.map((group) => group.section)].includes(name.trim())) {
       setError(t("team.duplicate"));
       return;
@@ -111,18 +122,23 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
             <Plus size={14} />{t("sidebar.newBot")}
           </button>}
           <fieldset disabled={saving}>
-            <legend className="mb-1 text-[12px] font-medium text-ink-secondary">{t("team.existingBots")}</legend>
-            <BotPickerList bots={candidates} allBots={state.bots} picked={picked} emptyHint={t("team.noBots")} onToggle={(id) => setPicked((previous) => {
+            <legend className="mb-1 text-[12px] font-medium text-ink-secondary">
+              {t("team.existingBots")}
+              {candidates.length > MAX_SECTION_BOT_IDS && <span role="status" className="ms-2 tabular-nums" dir="ltr">
+                +{addBotIds.length}/{MAX_SECTION_BOT_IDS}{managing && ` · −${removeBotIds.length}/${MAX_SECTION_BOT_IDS}`}
+              </span>}
+            </legend>
+            <BotPickerList bots={candidates} allBots={state.bots} picked={picked} isToggleDisabled={isToggleDisabled} emptyHint={t("team.noBots")} onToggle={(id) => setPicked((previous) => {
               const next = new Set(previous);
               if (next.has(id)) next.delete(id); else next.add(id);
-              return next;
+              return memberChanges(initialMembers.current, next).tooMany ? previous : next;
             })} />
           </fieldset>
         </>}
         {error && <p role="alert" className="mt-3 text-[13px] text-danger">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button disabled={saving} onClick={onClose} className="ui-button ui-button-md rounded-full px-4">{t("common.cancel")}</button>
-          <button disabled={saving || (!moving && !name.trim()) || unchanged} onClick={() => void save()}
+          <button disabled={saving || (!moving && !name.trim()) || unchanged || tooMany} onClick={() => void save()}
             className="ui-button ui-button-md ui-button-primary rounded-full px-4">
             {saving ? t("team.saving") : rename ? t("folder.saveName") : managing ? t("common.save") : moving ? picked.size ? t(picked.size === 1 ? "team.moveOne" : "team.moveMany", { count: picked.size }) : t("team.moveSelected") : t("team.create")}
           </button>

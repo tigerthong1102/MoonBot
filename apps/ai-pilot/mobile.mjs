@@ -415,6 +415,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       else error.unadmitted = nativeMessage;
       return error;
     }
+    function validateMessage(sendId, work) {
+      try {
+        return work();
+      } catch (error) {
+        if (nativeMessage && error instanceof Fault && error.status === 400 && error.message === "invalid_message")
+          throw unadmitted("invalid_message",400,sendId);
+        throw error;
+      }
+    }
     function requireThreadScope() {
       if (scope) native.requireThreadScope(owner,scope);
     }
@@ -984,15 +993,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         });
         return json(receipt.status,receipt.value);
       }
-      const route = () => {
-        try {
-          return native.route({ req, res, json, path, body, owner, session, authorizePreview, transferMessages, shop, chiefMascot });
-        } catch (error) {
-          if (nativeMessage && error instanceof Fault && error.status === 400 && error.message === "invalid_message")
-            throw unadmitted("invalid_message",400,nativeMessage.sendId);
-          throw error;
-        }
-      };
+      const route = () => validateMessage(body?.sendId, () =>
+        native.route({ req, res, json, path, body, owner, session, authorizePreview, transferMessages, shop, chiefMascot }));
       const input = path === "/api/events" ? route() : admitHistory(route);
       if (!input || input.events) return input?.events;
       if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))
@@ -1160,7 +1162,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         : exportKind ? (shopEnglish?"Check the totals and download the Zalo ledger here. ":"Kiểm tra tổng tiền và chọn tải sổ Zalo tại ")+origin.origin+"/mobile#zalo-export-"+exportKind
         : shopLink && shopEnglish ? "Open Zalo in this StartupBot account to manage your orders or connect a bot. Enter the Bot Manager token only in the secure field, never in chat.\n"+origin.origin+"/mobile#zalo"
         : shopLink ? "Bạn có thể kết nối trên điện thoại, không cần máy tính. Mở liên kết bằng tài khoản StartupBot này. Ken sẽ kiểm tra bot và chờ bạn đồng ý. Nếu chưa ghép bot, nhập mã Bot Manager trong ô bảo mật, không gửi vào chat.\n"+origin.origin+"/mobile#zalo"
-        : trialAnswer(body.prompt,body.language || preferredMobileLanguage(req.headers["accept-language"])) : undefined;
+        : validateMessage(body.id, () => trialAnswer(body.prompt,body.language || preferredMobileLanguage(req.headers["accept-language"])))
+      : undefined;
     if (trialOnly && !trial) throw new Fault(409,"runtime_unavailable");
     if (!trial && needsDesktop(body.prompt, body.runtime, settings.mobileAccountChat === true)) {
       if (groupRun) throw new Fault(409,"runtime_unavailable");

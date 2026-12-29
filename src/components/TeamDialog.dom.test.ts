@@ -50,6 +50,49 @@ afterEach(() => {
 });
 
 describe("a department's dialogs", () => {
+  it("keeps every candidate reachable but sends at most 100 moves when creating a department", async () => {
+    const bots = Array.from({ length: 101 }, (_, i) => bot(`agent-${i}`, `Agent ${i}`));
+    fixture.state = { ...acme(), bots };
+    draw(createElement(TeamDialog, { onClose: vi.fn() }));
+    const name = document.querySelector<HTMLInputElement>('input:not([type="search"])')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Research");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const boxes = [...document.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+    expect(boxes).toHaveLength(101);
+    act(() => { for (const box of boxes.slice(0, 100)) box.click(); });
+    expect(boxes[100]!.disabled).toBe(true);
+    expect(boxes[0]!.disabled).toBe(false);
+    act(() => boxes[0]!.click());
+    expect(boxes[100]!.disabled).toBe(false);
+    act(() => boxes[100]!.click());
+    await act(async () => { document.querySelector<HTMLButtonElement>("button.ui-button-primary")!.click(); });
+    expect(fixture.calls).toEqual([["/api/sidebar-sections", { name: "Research", botIds: bots.slice(1).map(b => b.id) }]]);
+  });
+
+  it("bounds additions and removals independently in an existing department with over 100 members", async () => {
+    const members = Array.from({ length: 101 }, (_, i) => bot(`in-${i}`, `Member ${i}`, { section: "Marketing" }));
+    const others = Array.from({ length: 101 }, (_, i) => bot(`out-${i}`, `Other ${i}`));
+    fixture.state = { ...acme(), bots: [...members, ...others] };
+    draw(createElement(TeamDialog, { section: "Marketing", onClose: vi.fn() }));
+    const boxes = [...document.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+    expect(boxes).toHaveLength(202);
+    act(() => { for (const box of boxes.slice(101, 201)) box.click(); });
+    expect(boxes[201]!.disabled).toBe(true);
+    expect(boxes[0]!.disabled).toBe(false);
+    act(() => { for (const box of boxes.slice(0, 100)) box.click(); });
+    expect(boxes[100]!.disabled).toBe(true);
+    expect(boxes[101]!.disabled).toBe(false);
+    act(() => boxes[0]!.click());
+    expect(boxes[100]!.disabled).toBe(false);
+    expect(boxes[201]!.disabled).toBe(true);
+    await act(async () => { document.querySelector<HTMLButtonElement>("button.ui-button-primary")!.click(); });
+    expect(fixture.calls).toEqual([["/api/sidebar-sections?section=Marketing", {
+      addBotIds: others.slice(0, 100).map(b => b.id), removeBotIds: members.slice(1, 100).map(b => b.id),
+    }]]);
+  });
+
   it("offer every bot but the person's own MausBot, as square checkboxes, with no warning and no General", () => {
     draw(createElement(TeamDialog, { section: "Marketing", onClose: () => {} }));
     const boxes = [...document.querySelectorAll<HTMLElement>('[role="checkbox"]')];

@@ -108,9 +108,10 @@ it("keeps the polling secret out of browser links and requires device approval",
 });
 
 it("acknowledges only visible completed replies, including streamed answers, after rendering", async () => {
-  const turns = ["complete","limited","running"].map(state=>({
+  const turns = ["complete","limited","running","complete"].map(state=>({
     id:crypto.randomUUID(),prompt:"Question",answer:"Reply",state,
   }));
+  turns[3].answer = "Zalo Bot demo";
   const scope = {account:"alice",historyGeneration:3};
   const frames = new Map(), reads = [];
   let frame = 0, sent;
@@ -138,18 +139,21 @@ it("acknowledges only visible completed replies, including streamed answers, aft
     const history = el("history");
     history.getBoundingClientRect = () => ({top:10,bottom:200,height:190});
     const answers = el("transcript").querySelectorAll("[data-answer]");
-    expect(answers).toHaveLength(3);
+    expect(answers).toHaveLength(4);
     const visible = () => ({top:40,bottom:100,height:60});
     answers[0].getBoundingClientRect = visible;
     answers[1].getBoundingClientRect = () => ({top:150,bottom:240,height:90});
     answers[2].getBoundingClientRect = visible;
+    answers[3].getBoundingClientRect = visible;
     paint();
     expect(reads).toEqual([]);
     hidden.mockReturnValue(false);
     history.dispatchEvent(new Event("scroll"));
     expect(reads).toEqual([]);
     paint();
-    expect(reads).toEqual([{...scope,thread:saved,throughId:turns[0].id+"-answer"}]);
+    expect(reads).toHaveLength(2);
+    expect(reads).toContainEqual({...scope,thread:saved,throughId:turns[3].id+"-answer"});
+    expect(reads).toContainEqual({...scope,thread:saved,throughId:turns[0].id+"-answer"});
     answers[1].getBoundingClientRect = visible;
     history.dispatchEvent(new Event("scroll"));
     paint();
@@ -157,13 +161,13 @@ it("acknowledges only visible completed replies, including streamed answers, aft
     el("prompt").value="Next question";
     el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
     await idle();
-    expect(reads).toHaveLength(2);
+    expect(reads).toHaveLength(3);
     el("transcript").querySelector('[data-through-id="'+sent+'-answer"]').getBoundingClientRect = visible;
     paint();
     expect(reads.at(-1)).toEqual({...scope,thread:saved,throughId:sent+"-answer"});
     history.dispatchEvent(new Event("scroll"));
     paint();
-    expect(reads).toHaveLength(3);
+    expect(reads).toHaveLength(4);
   } finally {
     hidden.mockRestore();
     window.dispatchEvent(new Event("pagehide"));

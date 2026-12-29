@@ -66,16 +66,20 @@ struct HomeChats: View {
         }
     }
 
+    static func recentChats(_ snapshot: ThreadShortcuts.Snapshot, state: CompanionState,
+                            mobileChief: Bot?) -> [ThreadShortcuts.Entry] {
+        snapshot.recentChats.filter { entry in
+            guard let chief = mobileChief, entry.thread == chief.id, chief.threadId == chief.id,
+                  case let .bot(bot) = entry.parent, bot.id == chief.id,
+                  state.hasLoadedPage(forThread: entry.thread) else { return true }
+            return !state.visibleTranscript(forThread: entry.thread).isEmpty
+        }
+    }
+
     var body: some View {
         let snapshot = store.snapshot(session.state, includeRooms: !session.isMobileAccount,
                                       now: now.timeIntervalSince1970 * 1_000)
-        let entries = snapshot.recentChats.filter { entry in
-            guard session.isMobileAccount, let chief = session.homeChief,
-                  entry.thread == chief.id, chief.threadId == chief.id,
-                  case let .bot(bot) = entry.parent, bot.id == chief.id,
-                  session.state.messages[entry.thread] != nil else { return true }
-            return !session.state.visibleTranscript(forThread: entry.thread).isEmpty
-        }
+        let entries = Self.recentChats(snapshot, state: session.state, mobileChief: session.isMobileAccount ? session.homeChief : nil)
         let current = linked.flatMap { saved in
             saved.isCurrent(account: lookup?.owner, revision: session.workspaceLiveRevision, computers: session.connections) ? saved : nil
         }

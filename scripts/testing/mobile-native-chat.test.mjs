@@ -798,7 +798,15 @@ it("upgrades old looks and creates a hundred dogs once without changing existing
     expect((await post({...body,...payload})).status).toBe(400);
   expect((await post({...body,historyGeneration:1})).status).toBe(409);
   expect((await request(await signIn("other-dogs"),path,body)).status).toBe(409);
-  expect(await (await post(body)).json()).toEqual({createdCount:100,requestId:body.requestId});
+  const catalogPath = fixture.settings.catalog;
+  const catalogRead = vi.fn(() => catalogPath);
+  Object.defineProperty(fixture.settings, "catalog", { configurable:true, get:catalogRead });
+  try {
+    expect(await (await post(body)).json()).toEqual({createdCount:100,requestId:body.requestId});
+    expect(catalogRead).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(fixture.settings, "catalog", { configurable:true, writable:true, value:catalogPath });
+  }
   await fixture.reopen();
   expect((await post(body)).status).toBe(200);
   expect((await post({...body,mascotBody:"animal-cat"})).status).toBe(409);
@@ -1293,6 +1301,7 @@ it.each(["interrupted","stopped"])("does not infer a legacy preference from a ne
 });
 
 it("binds localized native refusals to the unadmitted send and thread without certifying an existing turn", async () => {
+  fixture.settings.mobileAccountChat = true;
   const token = await signIn("alice");
   const {bots:[bot]} = await (await request(token,"/api/bots")).json();
   const path = "/api/bots/"+bot.id+"/messages";
@@ -1313,6 +1322,8 @@ it("binds localized native refusals to the unadmitted send and thread without ce
   }
   await refused({...body,text:"\uFEFF"},400,"invalid_message");
   await refused({...body,text:"🐕".repeat(2048)+"x"},400,"invalid_message");
+  await refused({...body,text:"Zalo demo:"},400,"invalid_message");
+  await refused({...body,text:"Zalo demo: one\ntwo"},400,"invalid_message");
   await refused(body,402,"personal_credit_exhausted");
   const malformed = await request(token,path,{...body,sendId:"invalid"});
   expect(malformed.status).toBe(400);
@@ -1335,6 +1346,7 @@ it("binds localized native refusals to the unadmitted send and thread without ce
 });
 
 it("only certifies a scoped invalid message for the verified thread and an unused send ID", async () => {
+  fixture.settings.mobileAccountChat = true;
   const token = await signIn("alice");
   const {bots:[bot]} = await (await request(token,"/api/bots")).json();
   const threadId = bot.threadId, sendId = randomUUID();
@@ -1342,7 +1354,7 @@ it("only certifies a scoped invalid message for the verified thread and an unuse
   const page = await (await request(token,"/api/threads/"+threadId+"/messages?limit=1")).json();
   const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
   const input = {...scope,threadId,sendId,text:"\uFEFF"};
-  for (const text of [input.text,"🐕".repeat(2048)+"x"]) {
+  for (const text of [input.text,"🐕".repeat(2048)+"x","Zalo demo:","Zalo demo: one\ntwo"]) {
     const response = await request(token,path,{...input,text});
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({error:mobileCatalog("en").messages.invalid_message,

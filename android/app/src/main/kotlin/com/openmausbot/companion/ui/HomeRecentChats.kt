@@ -28,9 +28,9 @@ import com.openmausbot.companion.core.target
 import com.openmausbot.companion.core.threadDigests
 import com.openmausbot.companion.storage.ThreadShortcuts
 
-private data class HomeEntry(val chat: Chat, val title: String, val line: ThreadDigest?, val last: Double)
+internal data class HomeEntry(val chat: Chat, val title: String, val line: ThreadDigest?, val last: Double)
 
-private fun ThreadShortcuts.homeEntries(
+internal fun ThreadShortcuts.homeEntries(
     state: CompanionState, chief: Bot, mobile: Boolean, now: Long,
 ): List<HomeEntry> {
     val lines = state.threadDigests()
@@ -38,7 +38,7 @@ private fun ThreadShortcuts.homeEntries(
         val chat = state.chat(entry.target)?.takeIf { it.allowsListPreview } ?: return@mapNotNull null
         val thread = chat.threadId
         val root = mobile && chat is Chat.BotChat && chat.id == chief.id && thread == chief.id
-        if (root && chief.threadId == thread && thread in state.messages && state.visibleTranscript(thread).isEmpty()) {
+        if (root && chief.threadId == thread && state.hasLoadedPage(thread) && state.visibleTranscript(thread).isEmpty()) {
             return@mapNotNull null
         }
         val title = if (root && entry.title == "StartupBot" && chief.name == "Ken" && chief.title == "CEO")

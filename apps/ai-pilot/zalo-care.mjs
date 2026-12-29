@@ -155,7 +155,8 @@ function stockClauses(text,item,items,allowUnnamed){
         if(!head())words=words.replace(/^[\p{L}\p{N} ]{1,80}? (?=(?:deu|are) )/u,"");
       }
       if(!words && subjects.length && !inverted)continue;
-      const applies=subjects.length?subjects.includes(name):unnamed || (previous && /^(?:nhung )?(?:chua du|khong du|not enough)\b/.test(words));
+      const continuation=/^(?:nhung |but |chua du\b|khong du\b|not enough\b|chi (?:co|du|con)\b|con dung\b|only\b)/.test(words);
+      const applies=subjects.length?subjects.includes(name):unnamed || (previous && continuation);
       previous=applies;
       if(applies)results.push({named:subjects.length>0,words:(inverted?inverted[0]+words:words).trim()});
       subjects=[];
@@ -165,28 +166,58 @@ function stockClauses(text,item,items,allowUnnamed){
 }
 
 export function stockReplyStatus(text,answer,item,items,allowUnnamed=items.length===1){
+  const result=stockStatement(text,answer,item,items,allowUnnamed);
+  // A different amount is not a duplicate of the customer's exact request.
+  if(result?.status==="confirmed" && result.count!==undefined && result.count!==item.count)return;
+  return result?.status;
+}
+
+// Keep the amount the shop actually stated for the final delivery check.
+export function stockStatement(text,answer,item,items,allowUnnamed){
   if(!text?.trim())return;
-  if(text.trim()===answer)return "confirmed";
-  let status;
+  if(text.trim()===answer)return {status:"confirmed"};
+  const review={status:"review"};
+  let result;
   for(const {words,named} of stockClauses(text,item,items,allowUnnamed)){
     const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"");
     const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock|enough))\b/.exec(predicate);
     if(denial){
       const rest=predicate.slice(denial[0].length).trim();
-      if(denial[0].endsWith(" du") && quantity(rest.replace(/ roi\b.*$/,""),item.unit)>0)return "review";
-      if(!rest || /^(?:roi|hang|nhe|nha|a|ban|em|anh|chi|nen|vi|today|now|until|and|so)\b/.test(rest))return "review";
+      if(denial[0].endsWith(" du") && quantity(rest.replace(/ roi\b.*$/,""),item.unit)>0)return review;
+      if(!rest || /^(?:roi|hang|nhe|nha|a|ban|em|anh|chi|nen|vi|today|now|until|and|so)\b/.test(rest))return review;
       continue;
     }
-    if(!item.explicit || /\b(?:khong|chua|not|no|ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
+    if(/\b(?:ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
+    if(/\b(?:khong du|chua du|not enough|da dat|dat truoc|reserved)\b/.test(predicate))return review;
+    const limited=/(?:^| )(?:chi (?:co|du|con)|con dung|only) (.+)$/.exec(predicate);
+    const amount=words=>quantity(words.replace(/ (?:roi|thoi|left)\b.*$/,""),item.unit);
+    if(limited){
+      const count=amount(limited[1]);
+      if(!count || count<item.count)return review;
+      if(item.explicit)result={status:"confirmed",count};
+      continue;
+    }
+    if(!item.explicit || /\b(?:khong|chua|not|no)\b/.test(predicate))continue;
+    const bare=/^(?:co|con) (.+)$/.exec(predicate);
+    const stated=bare && amount(bare[1]);
+    if(stated>0){
+      if(stated<item.count)return review;
+      result={status:"confirmed",count:stated};
+      continue;
+    }
     const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
     if(!match)continue;
     const rest=predicate.slice(match[0].length).trim();
-    if(match[0]==="co du"){
-      if(quantity(rest.replace(/ roi\b.*$/,""),item.unit)!==item.count)continue;
-    }else if(!named && rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())continue;
-    status="confirmed";
+    const count=amount(rest);
+    if(count>0){
+      if(count<item.count)return review;
+      result={status:"confirmed",count};
+    }else if(match[0]!=="co du" && !/\d/.test(rest) &&
+        (named || !rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())){
+      result={status:"confirmed"};
+    }
   }
-  return status;
+  return result;
 }
 
 export function careHint(state,book){

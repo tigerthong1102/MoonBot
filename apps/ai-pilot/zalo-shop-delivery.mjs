@@ -1,3 +1,4 @@
+import {serviceAnswer} from "../../shared/zalo-orders.ts";
 import { paymentPhoto } from "./zalo-payment.mjs";
 import {available,stockAmount} from "./zalo-care.mjs";
 import { Fault } from "./fault.mjs";
@@ -36,6 +37,18 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       return true;
     });
   }
+  // A direct stock question is not a reminder. Recalculate the same product
+  // before dispatch, even when the new count still covers the requested amount.
+  function currentStockAnswer(row,query){
+    let match;
+    const answer=serviceAnswer(row.data.book,query.question,undefined,undefined,(product,_count,_exact,short)=>{
+      if(product.name===query.name && product.unit===query.unit)match={short};
+    });
+    if(!match || !answer || answer.length+automaticLabel.length>2000)return;
+    if(!match.short && store.inbox.care.read(row,query.customer)?.denials?.some(w=>
+      w.name===query.name && w.unit===query.unit))return;
+    return answer+automaticLabel;
+  }
   function claim(owner) {
     if (stopped || !enabled(owner)) return;
     const meta=store.header(owner);
@@ -52,14 +65,17 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     const batch=[],peers=new Set(),orders=new Set();
     let used,full;
     for(const item of items) {
-      const {recipient,text,paymentRef,sendLimit,providerPlan,expires,replyScope}=store.unpack(meta,item);
+      const payload=store.unpack(meta,item);
+      const {recipient,paymentRef,sendLimit,providerPlan,expires,replyScope}=payload;
+      let {text}=payload;
       // Ordering barriers include staff handoffs, payment QR and legacy records.
       // Concurrent requests may only concern distinct customers and distinct orders.
       const independent=item.role==="customer" && !paymentRef && Number.isSafeInteger(sendLimit);
       const order=item.orderId.startsWith("DH") ? item.orderId : undefined;
       if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
       const stock=replyScope?.stockAlert;
-      const row=independent && !stock?meta:(full??=store.load(owner));
+      const query=replyScope?.stockQuery;
+      const row=independent && !stock && !query?meta:(full??=store.load(owner));
       if(stock?.fallbackFor && db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND contact=? "+
         "AND status IN ('sent','resolved')").get(item.endpoint,stock.fallbackFor,item.contact)){
         if(batch.length)break;
@@ -80,9 +96,18 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
         if(stock && agedOut && contactValid)store.inbox.care.recoverStock(row,stock,item.orderId);
         store.publish(row,item.orderId,disabled?"Đã tắt tự trả lời. Kiểm tra câu hỏi trong hộp thư.":"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
         if(item.role==="driver" && row.data.book.driverRetries?.[item.orderId]===item.id)store.save(row);
-        else if(item.orderId!=="answers" || !(expires>clock()) || !recoverAnswer(store.load(owner),replyScope?.guide,item.position))
-          store.touch(row);
+        else if(!contactValid || !(query || replyScope?.guide) ||
+          !recoverAnswer(query?row:store.load(owner),query??replyScope.guide,item.position))store.touch(row);
         return {cancelled:true};
+      }
+      if(query){
+        text=currentStockAnswer(row,query);
+        if(!text){
+          if(batch.length)break;
+          store.cancelPending(row,item.orderId);
+          if(!recoverAnswer(row,query,item.position))store.touch(row);
+          return {cancelled:true};
+        }
       }
       if(stock?.items?.some(w=>w.ready!==!!available(row.data.book,w) ||
         (w.reported!==undefined && w.reported!==stockAmount(row.data.book,w)))){
@@ -98,6 +123,7 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
         used??=store.daily(meta);
         if(used+batch.length>=Math.min(limit(owner),row.data?.limit ?? sendLimit))break;
       }
+      if(text!==payload.text)store.refreshReply(row,item,{...payload,text});
       if(!reserve.run(clock(),item.id).changes)throw new Fault(409,"shop_changed");
       batch.push({recipient,text,item,photo:paymentRef?paymentPhoto(row,item,recipient,paymentRef,text):undefined});
       peers.add(recipient);

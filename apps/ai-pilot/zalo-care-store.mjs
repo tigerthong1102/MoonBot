@@ -1,7 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {open,seal} from "./ledger-seal.mjs";
-import {available,careHint,stockAmount,stockReplyStatus} from "./zalo-care.mjs";
+import {available,careHint,stockAmount,stockReplyStatus,stockStatement} from "./zalo-care.mjs";
 
 const maxWatches=5;
 const stockKey=({name,unit})=>digest(JSON.stringify([name,unit]));
@@ -55,16 +55,18 @@ export function careStore(db,key,clock,put,find){
   }
   // Keep the owner's correction with this conversation, not in the outbox.
   // A receipt can retire the message before the customer asks again.
-  function noteReply(row,state,text,question,answered){
+  function noteReply(row,state,text,question,answered,followUp){
     const denials=new Map(state.denials?.map(w=>[stockKey(w),w]));
     const active=new Map(state.watches.filter(w=>w.notified).map(w=>[stockKey(w),w]));
     if(!active.size && !denials.size)return [];
     const items=new Map([...denials,...active]),known=[...items.values()];
     const single=active.size===1?[...active.keys()][0]:undefined;
     for(const [id,w] of items){
-      const unnamed=single===id && (answered || question?.at===w.at || question?.text===w.text);
-      const status=stockReplyStatus(text,"",{...w,explicit:true},known,unnamed);
       const prior=denials.get(id);
+      const correction=followUp && !active.size && denials.size===1 && question?.at===prior?.at;
+      const unnamed=correction || (single===id && (answered || question?.at===w.at || question?.text===w.text));
+      const {status,count}=stockStatement(text,"",{...w,explicit:true},known,unnamed)??{};
+      if(count && active.has(id))active.set(id,{...w,count});
       if(status==="review"){
         const at=w.explicit?w.at:prior?.explicit?prior.at:w.at;
         denials.set(id,{name:w.name,unit:w.unit,count:Math.max(w.count,prior?.count??0),
@@ -73,8 +75,8 @@ export function careStore(db,key,clock,put,find){
       if(status==="confirmed" && prior){
         // A named correction can cover several earlier questions. Protect
         // every corrected item until dispatch, even when it isn't the last.
-        if(!active.has(id))active.set(id,{name:w.name,unit:w.unit,count:w.count,explicit:w.explicit,at:w.at,text:w.name});
-        if(w.count>=prior.count)denials.delete(id);
+        if(!active.has(id))active.set(id,{name:w.name,unit:w.unit,count:count??w.count,explicit:w.explicit,at:w.at,text:w.name});
+        if((count??w.count)>=prior.count)denials.delete(id);
       }
     }
     if(denials.size || state.denials?.length){
@@ -189,10 +191,10 @@ export function careStore(db,key,clock,put,find){
       if(!item)return false;
       const status=stockReplyStatus(text,request.reply,item,alert.items);
       if(status==="review"){coverage.review=true;return false;}
-      if(!status || alert.mixed)return false;
+      if(!status)return false;
       // A combined answer can be invalidated by another item. A price enquiry
       // must retain its original consent even when the texts are identical.
-      if(!item.explicit || alert.items.length>1){coverage.fallbackFor=replyId;return false;}
+      if(alert.mixed || !item.explicit || alert.items.length>1){coverage.fallbackFor=replyId;return false;}
       item.at=at;
       coverage.covered=true;
       return true;
@@ -358,7 +360,13 @@ export function careStore(db,key,clock,put,find){
       if(index!==-1){
         const prior=state.watches[index];
         if(alert.review){
-          if(prior.at>w.at || (!prior.notified && prior.explicit && !w.explicit))continue;
+          if(prior.at>w.at)continue;
+          // A direct question can refine the answer, not replace the
+          // customer's earlier explicit request or change its opt-in date.
+          if(prior.explicit && !w.explicit){
+            if(prior.notified){prior.exact||=w.exact;restored.push(w);}
+            continue;
+          }
         }else if(!w.explicit || prior.explicit)continue;
         state.watches.splice(index,1);
       }

@@ -347,5 +347,10 @@ export function shopStore(ledger,key,clock,slot,books) {
   const unsettledSend=(row,id)=>!!db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND orderId=? AND status IN ('sending','unknown') LIMIT 1").get(row.endpoint,id);
   return {inbox,favorites,inventory,scrubSuggestions,expireContacts,unsettledSend,canResume,header,touch,load,save,create,record:books.record,handoff:books.handoff,authenticate,publish,enqueue,replay,daily,queue,view,cancelCustomer,cancelPending,holdPending,releasePending,kitchenStarted,acknowledged,cancelRole,prune,
     recentAnswer,queuedCustomers,token:row=>open(key,scope(row,"token"),row.token),
+    refreshReply(row,item,payload){
+      const content=seal(key,scope(row,item.id),JSON.stringify(payload));
+      db.prepare("UPDATE zalo_shop_outbox SET content=? WHERE endpoint=? AND id=? AND status='pending'")
+        .run(content,row.endpoint,item.id);
+    },
     unpack:(row,item)=>JSON.parse(open(key,scope(row,item.id),item.content))};
 }

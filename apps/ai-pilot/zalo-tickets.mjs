@@ -310,8 +310,10 @@ export function updateTicket(store,row,b,now){
     const chat=JSON.parse(item.customer)[1];
     const question=item.messages.findLast(m=>m.from==="customer");
     const scope=replyScope(question?.text,text,question?.order);
-    const reminders=profile && care.noteReply(row,profile,text,question,item.messages.at(-1)?.from==="owner");
-    if(reminders?.length)scope.stockAlert={customer:item.customer,version:item.version+1,mixed:profile.ownAlert!==item.version,
+    const answered=item.messages.at(-1)?.from==="owner";
+    const followUp=answered && item.stockReplyVersion===item.version;
+    const reminders=profile && care.noteReply(row,profile,text,question,answered,followUp);
+    if(reminders?.length)scope.stockAlert={customer:item.customer,version:item.version+1,mixed:!followUp && profile.ownAlert!==item.version,
       items:reminders.map(w=>({...w,ready:!!available(row.data.book,w),
         reported:w.exact?stockAmount(row.data.book,w):undefined}))};
     if(scope.stockAlert && !scope.stockAlert.mixed)item.stockReplyVersion=scope.stockAlert.version;

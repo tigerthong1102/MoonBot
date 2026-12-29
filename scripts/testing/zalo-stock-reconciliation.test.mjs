@@ -170,6 +170,143 @@ describe("stock checks for a returning customer",()=>{
     expect(messages()).not.toContain(answer);
     expect((await sync()).tickets[0].state).toBe("open");
   });
+  async function block(){
+    test.bot.lose=true;
+    await say("Menu","blocker");
+    test.bot.lose=false;
+    await vi.waitFor(async()=>expect((await sync()).held).toBeTruthy());
+  }
+  async function release(){
+    const row=await sync();
+    await test.command("resolve",{id:row.held.id,verdict:"received",consent:true},row);
+    await vi.waitFor(async()=>{
+      const {queue}=await sync();
+      expect((queue.pending??0)+(queue.sending??0)).toBe(0);
+    });
+    return sync();
+  }
+  it.each([
+    ["Cơm gà còn bao nhiêu?",2,0,"hiện còn 0"],
+    ["Có đủ 2 suất cơm gà không?",3,2,"hiện còn 2"],
+    ["Có đủ 2 suất cơm gà không?",2,1,"Chưa đủ số lượng"],
+    ["Còn cơm gà không?",2,0,"đã hết"],
+    ["Cơm gà còn bao nhiêu?",0,3,"hiện còn 3"],
+    ["Có đủ 2 suất cơm gà không?",2,2,"hiện còn 2"],
+  ])("refreshes a queued direct question %s when count changes from %i to %i",async(text,before,after,expected)=>{
+    await count(chicken,before);
+    await block();
+    await say(text);
+    await count(chicken,after);
+    const row=await release();
+    expect(messages()).toEqual([expect.stringContaining(expected)]);
+    expect(row.orders).toHaveLength(0);
+    expect(test.f.generations).toHaveLength(0);
+  });
+  it("answers a repeated count enquiry once per customer after a restart",async()=>{
+    await count(chicken,2);
+    await block();
+    const text="Cơm gà còn bao nhiêu?";
+    await say(text);
+    await say(text,"second");
+    await count(chicken,1);
+    await say(text);
+    await test.f.reopen();
+    await release();
+    for(const peer of ["first","second"]){
+      const sent=test.bot.sent.filter(m=>m.chat_id==="room-"+peer).map(m=>m.text);
+      expect(sent).toEqual([expect.stringContaining("hiện còn 1")]);
+    }
+  });
+  it("returns an expired stock question to the shop instead of answering late",async()=>{
+    await count(chicken,2);
+    await block();
+    const text="Co du 2 suat com ga khong?";
+    await say(text);
+    now+=16*60_000;
+    const row=await release();
+    expect(messages()).toHaveLength(0);
+    expect(row.tickets[0].messages.some(m=>m.text===text)).toBe(true);
+    expect((await test.command("attention")).count).toBe(1);
+  });
+  it("recovers a queued stock question when its product is no longer listed",async()=>{
+    await count(chicken,2);
+    await block();
+    const text="Cơm gà còn bao nhiêu?";
+    await say(text);
+    const current=await sync();
+    await test.command("inventory",{operation:"disable",authority:current.authority,consent:true,name:chicken},current);
+    await test.command("importCatalog",{products:test.shop.products.slice(1),consent:true},await sync());
+    const row=await release();
+    expect(messages()).toHaveLength(0);
+    expect(row.tickets[0].state).toBe("open");
+    expect(row.tickets[0].messages.some(m=>m.text===text)).toBe(true);
+  });
+  it("does not repeat the stock part of an owner's mixed reply",async()=>{
+    await say(q);
+    await say("Đơn hôm qua giao thiếu");
+    await count(chicken,2);
+    await block();
+    const text="Để tôi kiểm tra. Cơm gà có rồi.";
+    await reply(text);
+    await say(q);
+    await release();
+    expect(messages().filter(t=>t.includes("Hiện có đủ") || t===text)).toEqual([text]);
+  });
+  it.each(["Cơm gà có sẵn 1 suất thôi.","Cơm gà có rồi nhưng chỉ đủ 1 suất.","Cơm gà có rồi, chỉ còn một suất."])
+    ("keeps a larger request pending after the shop says %s",async text=>{
+      await say(q);
+      await count(chicken,2);
+      await reply("Cơm gà hết rồi.");
+      await say(q);
+      await reply(text);
+      await vi.waitFor(()=>expect(messages()).toContain(text));
+      expect((await say(q)).tickets[0].state).toBe("open");
+      expect(messages().some(t=>t.includes("Hiện có đủ 2"))).toBe(false);
+    });
+  it("links an immediate unnamed correction to the same stock-only question",async()=>{
+    await say(q);
+    await count(chicken,2);
+    await reply("Cơm gà hết rồi.");
+    await vi.waitFor(()=>expect(messages()).toContain("Cơm gà hết rồi."));
+    await reply("Dạ, có đủ 2 suất rồi.");
+    await vi.waitFor(()=>expect(messages()).toContain("Dạ, có đủ 2 suất rồi."));
+    await say(q);
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain("Hiện có đủ 2"));
+  });
+  it.each([true,false])("uses the count in a correction after a smaller enquiry · sold %s",async sold=>{
+    await say(q);
+    await count(chicken,2);
+    await reply("Cơm gà hết rồi.");
+    await say("Còn cơm gà không?");
+    await block();
+    const correction="Cơm gà có đủ 2 suất rồi.";
+    await reply(correction);
+    if(sold)await count(chicken,1);
+    const row=await release();
+    if(sold){
+      expect(messages()).not.toContain(correction);
+      expect(row.tickets[0].state).toBe("open");
+    }else{
+      expect(messages()).toContain(correction);
+      await say(q);
+      await vi.waitFor(()=>expect(messages().at(-1)).toContain("Hiện có đủ 2"));
+    }
+  });
+  it("keeps explicit consent across a direct question and delayed earlier stop",async()=>{
+    await say("Menu");
+    const stop=test.event("first","Hủy nhắc hàng",{date:++now});
+    now+=2000;
+    await say(q);
+    await count(chicken,2);
+    await reply("Cơm gà hết rồi.");
+    await say(q);
+    await say("Cơm gà còn bao nhiêu?");
+    await test.hook(stop);
+    const ticket=(await sync()).tickets[0];
+    expect(ticket.state).toBe("open");
+    expect(ticket.check.vi).toContain("Khách cần 2");
+    expect((await say("Hủy nhắc hàng")).tickets[0].state).toBe("closed");
+  });
   it("holds a direct inventory enquiry after a delivered stock denial",async()=>{
     await say(q);
     await count(chicken,2);
@@ -220,6 +357,12 @@ it.each([
   ["Cơm chay","Cả cơm gà và cơm chay đều hết rồi nhé.","review"],
   ["Tea","Coffee and tea are sold out.","review"],
   ["Cơm gà","Nếu khách hủy, cơm gà có đủ 2 suất.",undefined],
+  ["Cơm gà","Cơm gà có rồi, còn đúng một suất thôi.","review"],
+  ["Cơm gà","Cơm gà có 1 suất thôi.","review"],
+  ["Cơm gà","Cơm gà ngày mai chỉ còn 2 suất.",undefined],
+  ["Cơm gà","Cơm gà chỉ có 2 suất, nhưng một suất khách đã đặt.","review"],
+  ["Cơm gà","Cơm gà còn 2 suất rồi.","confirmed"],
+  ["Tea","Tea is in stock, but only 1 left.","review"],
   ["Tea","If the other customer cancels, Tea is available.",undefined],
   ["Tea","Coffee and tea are available.","confirmed"],
   ["Cơm chay","Cơm chay về ngày mai.",undefined],

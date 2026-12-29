@@ -9,7 +9,7 @@ const action = "ui-button ui-button-primary ui-button-lg min-h-12 whitespace-nor
 type Method = "email" | "password";
 type Challenge = { id: string; email: string; factor: boolean; until: number };
 
-export function ReferralCredentials({ lang, route }: { lang: string; route: string }) {
+export function ReferralCredentials({ lang, route, destination }: { lang: string; route: string; destination: string }) {
   const locale = lang as keyof typeof labels;
   const [password, address, send, signIn, retry, expired] = labels[locale];
   const [, verify, , limited, emailCode, authenticator] = factors[locale];
@@ -70,7 +70,7 @@ export function ReferralCredentials({ lang, route }: { lang: string; route: stri
       if (!res.ok) { setError(res.status === 429 ? limited : retry); return; }
       const result = await res.json();
       if (result.ok === true) {
-        location.replace(result.staff ? route.replace("/referrals", "/admin/ref") : route);
+        location.replace(result.staff ? destination : route);
         return;
       }
       if (!result.challengeId) throw Error();

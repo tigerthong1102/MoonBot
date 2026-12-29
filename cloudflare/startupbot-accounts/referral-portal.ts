@@ -49,8 +49,7 @@ export async function portal(req:Request,env:InviteEnv,ctx:ExecutionContext):Pro
   if (req.method==="GET") {
     if (denied) return missing();
     const protectedAccount=admin || !!await env.DB.prepare("SELECT 1 FROM sb_security WHERE userId=? AND totp IS NOT NULL").bind(user.id).first();
-    const showStaff=!admin && (await referralAccess(env,user)).role!=="member";
-    return portalPage({id,user:actor,admin,showStaff,linked:!!linked,protectedAccount,lang:req.headers.get("x-edition") ?? "en"});
+    return portalPage({id,user:actor,admin,linked:!!linked,protectedAccount,lang:req.headers.get("x-edition") ?? "en"});
   }
   const body=await readBoundedJSON(req,2048);
   if (!body || typeof body!=="object" || Array.isArray(body)) return errorResponse(400,"invalid_request");

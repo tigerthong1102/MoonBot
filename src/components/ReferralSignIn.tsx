@@ -10,7 +10,7 @@ const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStar
 
 // Keep the verifier in this tab. A different tab, an expired ticket or a
 // blocked storage API must fall back to the regular sign-in without a loop.
-async function continueAccount(route: string, fragment: string) {
+async function continueAccount(route: string, fragment: string, destination: string) {
   try {
     if (fragment.startsWith("#continue=")) {
       const code = fragment.slice("#continue=".length);
@@ -26,7 +26,7 @@ async function continueAccount(route: string, fragment: string) {
         if (result.ok) {
           const check = await hasSession(route);
           if (check === "authenticated") {
-            location.replace(route);
+            location.replace(destination);
             return true;
           }
         }
@@ -35,7 +35,9 @@ async function continueAccount(route: string, fragment: string) {
       const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
       const challenge = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
       sessionStorage.setItem(key, verifier);
-      location.replace(issuer + new URL(route, location.origin).search + "#" + challenge);
+      const target = new URL(issuer + new URL(route, location.origin).search);
+      if (destination !== route) target.searchParams.set("view", "overview");
+      location.replace(target.href + "#" + challenge);
       return true;
     }
   } catch {
@@ -55,16 +57,21 @@ async function hasSession(route: string) {
 // The Worker renders the private report itself. This screen is only sent to
 // guests, including external navigations that omitted a SameSite=Strict cookie.
 export async function referralSignIn() {
-  const edition = inviteEdition(new URLSearchParams(location.search).get("lang"));
+  const params = new URLSearchParams(location.search);
+  const overview = params.get("view") === "overview";
+  const edition = inviteEdition(params.get("lang"));
   const route = "/referrals" + (edition.id === "en" ? "" : "?lang=" + encodeURIComponent(edition.id));
+  // An explicit overview link selects the private route. The Worker
+  // independently checks the session, staff role and second factor.
+  const destination = overview ? route.replace("/referrals", "/admin/ref") : route;
   const fragment = location.hash;
-  history.replaceState(null, "", route);
+  history.replaceState(null, "", route + (overview ? (route.includes("?") ? "&" : "?") + "view=overview" : ""));
   const state = await hasSession(route);
   if (state === "authenticated") {
-    location.replace(route);
+    location.replace(destination);
     return null;
   }
-  if (state !== "signed-out" && await continueAccount(route, fragment)) return null;
+  if (state !== "signed-out" && await continueAccount(route, fragment, destination)) return null;
   await loadLocale(edition.tag);
   document.title = edition.strings.dashboard + " · " + productName();
   return <main dir={edition.dir} lang={edition.tag} className="flex h-full w-full overflow-auto bg-surface px-5 py-10 text-ink">
@@ -74,8 +81,8 @@ export async function referralSignIn() {
         <p className="text-sm font-semibold text-ink-secondary">{productName()}</p>
         <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight">{edition.strings.dashboard}</h1>
       </header>
-      <ReferralCredentials lang={edition.id} route={route} />
-      <a href={issuer.replace("/account/referrals", "/account#referrals=") + encodeURIComponent(edition.id)}
+      <ReferralCredentials lang={edition.id} route={route} destination={destination} />
+      <a href={issuer.replace("/account/referrals", "/account#referrals=") + encodeURIComponent(edition.id) + (overview ? "&view=overview" : "")}
         className="mt-3 flex min-h-11 items-center justify-center text-center text-sm text-accent-text" rel="noreferrer">
         {entry[edition.id as keyof typeof entry][0]}
       </a>

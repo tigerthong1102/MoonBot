@@ -66,7 +66,7 @@ async function billing(env: InviteEnv, code: string, members: string[]) {
   try {
     const response = await billingRequest(env,{ code, members });
     if (!response) return null;
-    const data = await response.json<{paid:number; rows:Plan[]; rewards:Rewards}>();
+    const data = await response.json<{paid:number; rows:Plan[]; rewards:Rewards; enrolling?:boolean}>();
     const rewards = data.rewards;
     if (!rewards || !money(rewards.earnedCents) || !money(rewards.balanceCents) ||
         !money(rewards.minimumCents) || rewards.balanceCents > rewards.earnedCents) return null;
@@ -75,7 +75,7 @@ async function billing(env: InviteEnv, code: string, members: string[]) {
         data.rows.some(row => !plans.has(row.plan) || !commissions.has(row.commission) || !money(row.amountCents) ||
           (["approved","settled"].includes(row.commission) !== (row.amountCents>0)))) return null;
     const {earnedCents, balanceCents, minimumCents} = rewards;
-    return { paid:data.paid, rows:data.rows, rewards:{earnedCents, balanceCents, minimumCents} };
+    return { enrolling:data.enrolling===true, paid:data.paid, rows:data.rows, rewards:{earnedCents, balanceCents, minimumCents} };
   } catch { return null; }
 }
 
@@ -194,7 +194,7 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
     JOIN sb_friend_codes c ON c.owner=j.buyer WHERE j.code=? ORDER BY j.joined DESC,j.rowid DESC LIMIT ? OFFSET ?`)
     .bind(code,pageSize+1,offset).all<Member>();
   const members = page.results.slice(0,pageSize);
-  const report = stats.joins ? await billing(env, code, members.map(r=>r.member)) : {paid:0,rows:[],rewards:null};
+  const report = await billing(env, code, members.map(r=>r.member));
   const showMoney=body.code===undefined || permissions.includes("commissions");
   const rows = members.map(({masked,joined},i) => ({
     amountCents:showMoney ? report?.rows[i]?.amountCents ?? null : null,
@@ -203,8 +203,8 @@ async function report(env:InviteEnv, body:Record<string,unknown>, session:Dashbo
   const rewards = showMoney ? report?.rewards ?? null : null;
   const amounts = referralAmounts(tag, [...rows.map(r=>r.amountCents), ...Object.values(rewards ?? {})]);
   return json({ rows, more:page.results.length>pageSize, admin, role, ...edition, rewards, amounts,
-    totals:{joins:stats.joins,visits:stats.visits,paid:report?.paid ?? null},
-    ...(body.code===undefined && {link,notify:!!stats.notices,
+    totals:{joins:stats.joins,visits:stats.visits,paid:stats.joins ? report?.paid ?? null : 0},
+    ...(body.code===undefined && {link,notify:!!stats.notices,enrolling:report?.enrolling===true,
       ranking:!!(env.STARTUPBOT_FRIEND_REPORT_KEY && env.STARTUPBOT_FRIEND_REPORT_ORIGIN),invite:{
       close:strings.close, title:titles[id as keyof typeof titles], intro:titles[id as keyof typeof titles], shareFailed:strings.shareFailed,
       email:strings.email,send:strings.send,sending:strings.sending,invalid:strings.invalid,

@@ -223,7 +223,13 @@ it("exchanges an issuer login once, checks its browser proof and ends the report
       "x-browser-user":user.id,"content-type":"application/json",...extra},body:body && JSON.stringify(body),
   }),gateway,ctx);
   const page=await (await access("personal")).text();
-  expect(page).toContain('"path":"/admin/ref"');
+  expect(page).toContain('"admin":false');
+  expect(page).not.toContain("portal.staffLink");
+  expect(page).not.toContain('"staffLink":');
+  expect(page).not.toContain("function teamControls");
+  const staffPage=await (await access("staff")).text();
+  expect(staffPage).toContain('"admin":true');
+  expect(staffPage).toContain("function teamControls");
   expect(page).not.toContain(identity.sessionId);
   expect((await access("personal",{action:"report",account:user.id})).status).toBe(200);
   expect((await access("personal",{action:"directory"})).status).toBe(403);

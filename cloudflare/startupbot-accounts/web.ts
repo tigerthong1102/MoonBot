@@ -462,6 +462,19 @@ const refLabels = ${refLabels};
 const invitation = new URLSearchParams(location.hash.slice(1));
 const refCopy = ${refCopy};
 ${extension?.script ?? "const portal=null, staffConsole=false;"}
+const inviteAliases = ${JSON.stringify(Object.fromEntries(invitations.flatMap(({id,tag,aliases})=>
+  [id,tag,...aliases].map(name=>[name.toLowerCase(),id])))).replaceAll("<", "\\u003c")};
+function invitationLanguage() {
+  const explicit = invitation.get("lang");
+  if (Object.hasOwn(refLabels,explicit)) return explicit;
+  const parts = navigator.language.toLowerCase().replaceAll("_","-").split("-");
+  while (parts.length) {
+    const tag = parts.join("-");
+    if (Object.hasOwn(inviteAliases,tag)) return inviteAliases[tag];
+    parts.pop();
+  }
+  return lang;
+}
 const dashboardLanguages = ${JSON.stringify(invitations.map(({id,native,tag})=>[id,native,tag])).replaceAll("<", "\\u003c")};
 let referralLocale = portal?.lang || invitation.get("referrals");
 if (!Object.hasOwn(refCopy,referralLocale) || (!portal && (invitation.has("code") || invitation.has("ref")))) referralLocale = "";
@@ -475,13 +488,14 @@ const normalizeRef = raw => {
   const value = (raw || "").trim();
   return value.length === 10 ? value.toUpperCase() : value.toLowerCase();
 };
-let ref = "", lockedRef = "";
+let ref = "", lockedRef = "", lockExpires = 0;
 function rememberRef(value) {
   ref = validRef(value) ? value : "";
+  if (lockedRef && !lockExpires) lockExpires = Date.now() + 30 * 60 * 1000;
   try {
     if (!ref) sessionStorage.removeItem(pendingInvite);
     else sessionStorage.setItem(pendingInvite, JSON.stringify({
-      ref, locked: !!lockedRef, locale: invitation.get("lang"), expires: Date.now() + 30 * 60 * 1000,
+      ref, locked: !!lockedRef, locale: invitation.get("lang"), expires: lockedRef ? lockExpires : Date.now() + 30 * 60 * 1000,
     }));
   } catch {}
 }
@@ -494,7 +508,7 @@ if (location.hash) {
     const saved = JSON.parse(sessionStorage.getItem(pendingInvite) || "null");
     if (validRef(saved?.ref) && Number.isFinite(saved.expires) && saved.expires > Date.now()) {
       ref = saved.ref;
-      if (saved.locked !== false) lockedRef = ref;
+      if (saved.locked !== false) { lockedRef = ref; lockExpires = saved.expires; }
       if (Object.hasOwn(refLabels, saved.locale)) invitation.set("lang", saved.locale);
     } else rememberRef("");
   } catch { rememberRef(""); }
@@ -876,7 +890,7 @@ async function signed(staffVerified=false) {
   setup = null;
   if (security.hasPassword && !webLogin && !deviceCode && !deviceExpired &&
       ((staffVerified && security.referralStaff && !returnPage) || returnPage==="referrals")) {
-    location.replace(overviewURL(security.referralStaff,referralLocale || lang));
+    location.replace(overviewURL(security.referralStaff && (returnPage!=="referrals" || invitation.get("view")==="overview"),referralLocale || lang));
     return;
   }
   const next = !security.hasPassword ? "password" : webLogin ? "web" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
@@ -980,6 +994,15 @@ function render() {
       t("Send email code", "Gửi mã qua email"),
       async (d) => {
         email = d.email;
+        if ((signup || legacy) && lockedRef && Date.now() >= lockExpires) {
+          lockedRef = "";
+          rememberRef("");
+          go("signup");
+          root.querySelector("input[name=email]").value = email;
+          status.textContent = t("Invitation expired. Reopen the link or continue without a code.",
+            "Lời mời đã hết hạn. Hãy mở lại liên kết hoặc tiếp tục mà không nhập mã.");
+          return;
+        }
         rememberRef(lockedRef || (signup ? normalizeRef(d.ref) : ""));
         await api(
           signup || legacy
@@ -992,8 +1015,8 @@ function render() {
     );
     emailField(f);
     if (signup) {
-      const locale = invitation.get("lang");
-      const label = refLabels[Object.hasOwn(refLabels,locale) ? locale : lang][lockedRef ? 1 : 0];
+      const locale = invitationLanguage();
+      const label = refLabels[locale][lockedRef ? 1 : 0];
       const referral = field(f, label, "ref", "text",
         { required: false, autocomplete: "off", maxlength: "24", pattern: "[A-Za-z][A-Za-z0-9]{8}[0-9]|[a-fA-F0-9]{24}", dir:"ltr" });
       referral.parentElement.classList.add("invitation-field");
@@ -1005,8 +1028,8 @@ function render() {
       });
       referral.autocapitalize = "characters";
       referral.spellcheck = false;
-      const info = el("p",refCopy[Object.hasOwn(refCopy,locale) ? locale : lang][1],"muted");
-      const tag = Object.hasOwn(refCopy,locale) ? locale : lang;
+      const info = el("p",refCopy[locale][1],"muted");
+      const tag = dashboardLanguages.find(([id])=>id===locale)[2];
       for (const label of [referral.parentElement.firstElementChild,info]) {
         label.lang=tag;
         label.dir="auto";

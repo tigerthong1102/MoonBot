@@ -76,7 +76,7 @@ main:has(.referrals) .intro p { overflow-wrap:anywhere }
 ` + highlightStyles + layoutStyles;
 
 export const referralPanel = layoutScript + referralHighlights + String.raw`
-function mailInvite(invite, l, language, sender, draft, picker) {
+function mailInvite(invite, l, language, sender, draft, setBusy) {
   const form = el("form",undefined,"ref-mail");
   const address = el("input");
   address.type = "email";
@@ -97,10 +97,11 @@ function mailInvite(invite, l, language, sender, draft, picker) {
   update();
   form.onsubmit = async event => {
     event.preventDefault();
-    if (send.disabled || address.disabled) return;
+    if (send.disabled || address.disabled || form.inert) return;
     const email = address.value.trim().toLowerCase();
     if (sender === email) { result.textContent = l.self; return; }
-    picker.disabled = send.disabled = address.disabled = true;
+    setBusy(true);
+    send.disabled = address.disabled = true;
     send.textContent = l.sending;
     result.textContent = "";
     try {
@@ -116,7 +117,7 @@ function mailInvite(invite, l, language, sender, draft, picker) {
         address.value = "";
       } else result.textContent = ({400:l.invalid,401:l.signedOut,403:l.signedOut,429:l.limit})[response.status] || l.failed;
     } catch { result.textContent=l.failed; }
-    finally { picker.disabled=address.disabled=false; send.textContent=l.send; update(); }
+    finally { setBusy(false); address.disabled=false; send.textContent=l.send; update(); }
   };
   invite.append(add(form,label,add(el("div",undefined,"ref-link"),address,send),result));
 }
@@ -169,6 +170,7 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     picker.value=language;
     picker.setAttribute("aria-label",picker.selectedOptions[0].textContent);
     picker.onchange=()=>{
+      if (picker.disabled) return;
       referralLocale=picker.value;
       if (["en","vi"].includes(referralLocale)) lang=referralLocale;
       viewEpoch++;
@@ -177,6 +179,12 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     };
     langButton.after(locale);
     if (data.tag) {
+      document.documentElement.lang=data.tag;
+      document.documentElement.dir=data.dir;
+      if (portal) {
+        const query=language==="en" ? "" : "?lang="+encodeURIComponent(language);
+        history.replaceState(null,"",location.pathname+query);
+      }
       panel.lang=data.tag;
       panel.dir=data.dir;
     }
@@ -221,16 +229,24 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
       copy.setAttribute("aria-live","polite");
       const title = add(el("div",undefined,"ref-title"),add(el("h2",l.link),refIcon("visits")));
       if (data.invite && !code) title.append(shareInvitation(panel,request,data,l,false));
-      invite.append(title,add(el("div",undefined,"ref-link"),input,copy),el("p",l.freeNote,"ref-rule"));
-      if (data.invite && !code && !directory) mailInvite(invite, data.invite, language, user.email.trim().toLowerCase(),draft,picker);
+      invite.append(title,add(el("div",undefined,"ref-link"),input,copy));
+      if (data.enrolling) invite.append(el("p",l.freeNote,"ref-rule"));
       const toggle = el("input");
+      // Keep a single form alive until the send or preference write settles.
+      const setBusy = busy => {
+        picker.disabled=toggle.disabled=busy;
+        const form = invite.querySelector(".ref-mail");
+        if (form) form.inert=busy;
+        for (const control of panel.querySelectorAll(".ref-nav .ref-page")) control.disabled=busy;
+      };
+      if (data.invite && !code && !directory) mailInvite(invite, data.invite, language, user.email.trim().toLowerCase(),draft,setBusy);
       toggle.type = "checkbox";
       toggle.checked = data.notify;
       toggle.onchange = async () => {
-        toggle.disabled=true;
+        setBusy(true);
         try { await request({action:"notify", enabled:toggle.checked}); }
         catch (error) { toggle.checked=!toggle.checked; showError(error); }
-        finally { toggle.disabled=false; }
+        finally { setBusy(false); }
       };
       invite.append(add(el("label",undefined,"ref-toggle"),toggle,el("span",l.notify)));
       upper.append(invite);
@@ -314,10 +330,10 @@ async function referrals(panel, mode="report", code, offset=0, draft="", directo
     const nav=el("div",undefined,"ref-nav");
     panel.append(nav);
     if (directory && !lower.childElementCount && !panel.querySelector(".ref-tools") && !data.totals) nav.append(el("p",l.unavailable));
-    if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length)));
-    if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet"));
+    if (data.more) nav.append(button(l.more,()=>navigate(mode,code,offset+data.rows.length),"primary ref-page"));
+    if (offset) nav.append(button(l.back,()=>navigate(mode,code,Math.max(0,offset-20)),"quiet ref-page"));
     if (!offset && !directory && !code) nav.append(button(l.back,home,"quiet"));
-    if (portal?.signOut) nav.append(button(portal.signOut,signOutLinked,"quiet"));
+    if (portal?.signOut) nav.append(button(portal.signOut[language],signOutLinked,"quiet"));
   } catch (error) {
     if (epoch!==viewEpoch) return;
     panel.replaceChildren(button(t("Back","Quay lại"),home));

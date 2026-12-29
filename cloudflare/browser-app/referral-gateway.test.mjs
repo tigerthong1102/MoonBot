@@ -155,7 +155,7 @@ test("human navigation to a private address offers only fixed public links in al
     const html=await page.text();
     assert.doesNotMatch(html,/external.invalid|admin\/referrals|teamControls|staffProof|owner@/);
     assert.equal((html.match(/<a href=/g)||[]).length,1);
-    assert.ok(html.includes('<a href="/referrals'+(locale==="en" ? "" : "?lang="+encodeURIComponent(locale))+'">'));
+    assert.ok(html.includes('<a href="/referrals'+(locale==="en" ? "?" : "?lang="+encodeURIComponent(locale)+"&")+'view=overview">'));
     for (const word of words.slice(0,2)) {
       assert.doesNotMatch(word,/[<>&]/);
       assert.ok(html.includes(word));

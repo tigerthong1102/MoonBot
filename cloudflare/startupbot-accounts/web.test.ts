@@ -1,3 +1,5 @@
+import logout from "./referral-logout.json" with {type:"json"};
+import referralText from "./referral-text.json" with {type:"json"};
 import methods from "../../shared/friend-invites/referral-login.json" with {type:"json"};
 import factors from "../../shared/friend-invites/referral-factor.json" with {type:"json"};
 import editions from "../../shared/friend-invites/invitations.json" with {type:"json"};
@@ -81,11 +83,12 @@ async function fixture(
     body: Record<string, string>,
   ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
-  options: { portal?:boolean; linked?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
+  options: { browserLanguage?:string; portal?:boolean; linked?:boolean; lang?:string; protectedAccount?:boolean; poll?: (tick:()=>Promise<void>,ms:number)=>void; savedDevice?: string; savedInvite?: string; web?: {address:string; replies:string[]} } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
   });
+  if (options.browserLanguage) Object.defineProperty(window.navigator,"language",{value:options.browserLanguage});
   if (options.portal!==undefined) window.history.replaceState(null,"",options.portal ? "/admin/ref":"/referrals");
   const calls: { path: string; body: Record<string, string> }[] = [];
   const usePortal=options.portal;
@@ -481,6 +484,32 @@ test("an app.startupbot.ai referral locks the original code and never approves a
   }
 });
 
+test("short invitation links resolve browser aliases and preserve explicit editions", async () => {
+  for (const [browser,expected] of [["ar-EG","ar"],["ja-JP","ja"],["zh-Hant-HK","zh-tw"],["fr-FR","fr"]] as const) {
+    const f=await fixture(()=>({data:null}),"#ref=K7N3Q8TX52",{browserLanguage:browser});
+    try {
+      const text=f.window.document.body.textContent;
+      assert.ok(text.includes(referralText[expected].lockedLabel),browser);
+      assert.ok(text.includes(labels[expected].notice),browser);
+    } finally { await f.close(); }
+  }
+});
+
+test("returning to signup cannot extend a locked link or silently drop it at submission", async () => {
+  const key="startupbot.pending-invitation", ref="K7N3Q8TX52",expires=Date.now()+60000;
+  const f=await fixture(()=>({data:null}),"",{savedInvite:JSON.stringify({ref,locked:true,expires})});
+  try {
+    await f.click("Back to sign in");
+    await f.click("Create account");
+    assert.equal(JSON.parse(f.window.sessionStorage.getItem(key)!).expires,expires);
+    f.window.eval("Date.now = () => "+(expires+1));
+    await f.submit({email:"tester@example.test"});
+    assert.equal(f.calls.some(c=>c.path.includes("send-verification-otp")),false);
+    assert.ok(f.window.document.body.textContent.includes("Invitation expired"));
+    assert.equal(f.window.sessionStorage.getItem(key),null);
+  } finally { await f.close(); }
+});
+
 test("a locked invitation survives reload and sign-in navigation, never expiration or device linking", async () => {
   const ref = "34".repeat(12), key = "startupbot.pending-invitation";
   const guest = () => ({ data: null });
@@ -784,6 +813,67 @@ test("staff can enter a password immediately or choose an email code in every in
       await f.submit({code:"123457"});
       assert.ok(doc.body.textContent.includes(blocked));
       assert.equal(doc.querySelector(".referrals"),null);
+    } finally { await f.close(); }
+  }
+});
+
+test("pending invitation and notification writes keep the same form and cannot be duplicated by paging",async()=>{
+  for (const action of ["invite","notify"]) {
+    let done!:()=>void;
+    const wait=new Promise<void>(resolve=>{done=resolve;});
+    const f=await fixture(async(_,body)=>{
+      if (body.action===action) { await wait; return {status:202,data:{accepted:true}}; }
+      return {data:{labels:labels.en,dir:"ltr",tag:"en",more:true,notify:true,enrolling:action==="invite",
+        totals:{joins:21,visits:22,paid:1},link:"https://app.startupbot.ai/K7N3Q8TX52",
+        invite:editions[0].strings,rows:[]}};
+    },"",{portal:false});
+    try {
+      const doc=f.window.document;
+      assert.equal(!!doc.querySelector(".ref-rule"),action==="invite");
+      const form=doc.querySelector(".ref-mail")!;
+      const picker=doc.querySelector<HTMLSelectElement>("#ref-locale select")!;
+      const next=doc.querySelector<HTMLButtonElement>(".ref-page")!;
+      const field=doc.querySelector<HTMLInputElement>("#friend-email")!;
+      field.value="friend@example.test";
+      field.dispatchEvent(new f.window.Event("input"));
+      const send=()=>form.dispatchEvent(new f.window.Event("submit",{cancelable:true}));
+      if(action==="invite") send();
+      else doc.querySelector<HTMLInputElement>(".ref-toggle input")!.click();
+      assert.ok(picker.disabled && next.disabled);
+      next.click();
+      send();
+      assert.ok(doc.querySelector(".ref-mail")===form);
+      assert.equal(f.calls.filter(call=>call.body.action===action).length,1);
+      done();
+      await f.window.happyDOM.waitUntilComplete();
+      assert.ok(!picker.disabled && !next.disabled);
+      if(action==="invite") assert.ok(form.textContent.includes("friend@example.test"));
+    } finally { done(); await f.close(); }
+  }
+});
+
+test("personal and staff dashboards keep their route and localized sign out across language switches",async()=>{
+  for (const admin of [false,true]) {
+    const f=await fixture((_,body)=>{
+      if(body.action==="enter") return {data:{proof:"fixture"}};
+      const id=body.lang as keyof typeof labels;
+      const {dir,tag}=editions.find(row=>row.id===id)!;
+      return {data:{role:admin?"owner":"member",permissions:[],labels:{...labels[id],...(admin && {staff:teamText[id]})},
+        link:"https://app.startupbot.ai/K7N3Q8TX52",totals:{visits:1,joins:1,mail:1},rows:[],dir,tag}};
+    },"",{portal:admin,linked:true});
+    try {
+      const {document,location}=f.window;
+      for(const {id,tag,dir} of editions) {
+        const select=document.querySelector("select")!;
+        select.value=id;
+        select.dispatchEvent(new f.window.Event("change"));
+        await f.window.happyDOM.waitUntilComplete();
+        assert.equal(location.pathname,admin?"/admin/ref":"/referrals");
+        assert.equal(location.search,id==="en"?"":"?lang="+id);
+        assert.equal(document.documentElement.lang,tag);
+        assert.equal(document.documentElement.dir,dir);
+        assert.ok(document.body.textContent.includes(logout[id as keyof typeof logout]),id);
+      }
     } finally { await f.close(); }
   }
 });

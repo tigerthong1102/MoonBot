@@ -217,7 +217,7 @@ account login, the app checks it by a first-party round trip. The return
 destination is fixed to `https://app.startupbot.ai/referrals`. The issuer
 binds each single-use ticket to a tab verifier and expires it in 60 seconds.
 The private binding exchanges it for a referrals-only HttpOnly cookie lasting
-at most one hour. Every read and write rechecks the parent login. No device
+up to 180 days, capped by the parent session expiry. Every read and write rechecks the parent login. No device
 grant, workspace login or staff unlock is issued. Signing out from this
 linked view revokes the parent login. Explicit logout also blocks silent
 reconnection on that browser until the next app login or 30 days.
@@ -237,7 +237,7 @@ mandatory MFA, current Owner and the exact role grant. At staff password sign-in
 enter the eight-digit email code and current six-digit authenticator code on one screen
 within two minutes. A freshly verified issuer session may bind one tab within two
 minutes without another code. Other sessions request both codes together before access.
-The personal dashboard at `/referrals` keeps the normal member sign-in flow.
+The personal dashboard at `/referrals` shows only the current user’s own masked report, including for staff. An explicit overview navigation returns to `/admin/ref` after staff sign-in. The navigation hint grants no permissions.
 The short-lived tab credential expires
 after three idle minutes or ten minutes total. Signing out or revoking
 access invalidates it. Background reads and reloads cannot extend it.

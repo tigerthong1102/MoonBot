@@ -7,7 +7,7 @@ import {accountPage} from "./web.ts";
 import {controlScript,controlStyles} from "./referral-controls.ts";
 import rules from "./referral-permissions.json" with {type:"json"};
 
-type Portal={id:string;user:{id:string;email:string};admin:boolean;showStaff?:boolean;linked?:boolean;protectedAccount:boolean;lang:string};
+type Portal={id:string;user:{id:string;email:string};admin:boolean;linked?:boolean;protectedAccount:boolean;lang:string};
 
 // No credential is serialized into the response. The browser session ID binds
 // the tab to the existing HttpOnly login. Only the elevated tab holds the proof.
@@ -17,9 +17,8 @@ export function portalPage(view:Portal) {
   const prompt=view.admin ? {text:factors[language].slice(0,4),title:teams[language].all,
     close:edition.strings.close,tag:edition.tag,dir:edition.dir,
     email:factors[language][4],factor:factors[language][5],method:methods[language]} : undefined;
-  const staffLink=view.showStaff && !view.admin ? {path:"/admin/ref"+(language==="en" ? "" : "?lang="+encodeURIComponent(language))} : undefined;
-  const signOut=view.linked ? logout[language] : undefined;
-  const config=JSON.stringify({...view,lang:edition.id,prompt,staffLink,signOut}).replaceAll("<","\\u003c");
+  const signOut=view.linked ? logout : undefined;
+  const config=JSON.stringify({...view,lang:edition.id,prompt,signOut}).replaceAll("<","\\u003c");
   const staff=view.admin ? controlScript+"\nconst permissionRules="+JSON.stringify(rules)+";\n" : "";
   return accountPage({styles:view.admin ? controlStyles : "",script:
     "const portal="+config+";\n"+staff+portalScript});
@@ -96,10 +95,6 @@ function monitorPortal() {
   if (document.hidden) void revalidate();
 }
 async function openPortal() {
-  if (portal.staffLink) {
-    location.replace(portal.staffLink.path);
-    return;
-  }
   window.addEventListener("pagehide",()=>exitPortal(false));
   window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
   user=portal.user;
@@ -217,7 +212,7 @@ function renderStaffPrompt(panel) {
   }
   choose(false);
   const timerId=setInterval(()=>{if (!panel.isConnected) clearInterval(timerId);else tick();},500);
-  links(panel,[[close,()=>exitPortal()],...(portal.signOut ? [[portal.signOut,signOutLinked]] : [])]);
+  links(panel,[[close,()=>exitPortal()],...(portal.signOut ? [[portal.signOut[portal.lang],signOutLinked]] : [])]);
 }
 async function signOutLinked() {
   try {

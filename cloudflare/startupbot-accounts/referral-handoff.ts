@@ -13,7 +13,8 @@ const denied=()=>errorResponse(401,"unauthorized");
 export function continueReferrals(req:Request) {
   const locale=inviteEdition(new URL(req.url).searchParams.get("lang")).id;
   const connect=new URL(req.url).searchParams.get("connect");
-  const next=connect==="staff" ? "/admin/ref?connect=finish" : connect==="member" ? "/referrals?connect=finish" : "/referrals";
+  const overview=new URL(req.url).searchParams.get("view")==="overview";
+  const next=connect==="staff" ? "/admin/ref?connect=finish" : connect==="member" ? "/referrals?connect=finish" : overview ? "/referrals?view=overview" : "/referrals";
   const target="https://app.startupbot.ai"+next+(locale==="en" ? "" : (next.includes("?") ? "&" : "?")+"lang="+encodeURIComponent(locale));
   const nonce=crypto.randomUUID();
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">

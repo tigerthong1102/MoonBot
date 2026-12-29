@@ -1,4 +1,3 @@
-// Read-only market observations. They never settle a missed day or authorize a trade.
 import {sessionAt,priorSession} from '../Paper-6M-runtime-806269f174/evals/ken-paper/equities.mjs'
 import {usEnd} from '../Briefing-6M/news.mjs'
 import {validPlan} from './policy.mjs'
@@ -8,8 +7,6 @@ export function requiredDay(kind,now){
  const s=sessionAt(now)
  return s.open||s.ended?s.day:priorSession(s.day)
 }
-// The next daily review cannot run past a missing settlement. A rollover
-// must not hide the failed attempt or its original usage receipts.
 export function outstandingDay(kind,first,last,required){
  if(!last)return first
  if(last>=required)return
@@ -18,8 +15,6 @@ export function outstandingDay(kind,first,last,required){
   if(kind==='crypto'||sessionAt(t).active)return utc(t)
  }
 }
-// Both reports require a real close for the matching exchange session.
-// A pair of opening balances can agree even when neither book settled.
 export function settledDay(row,kind,required,now){
  if(!row||row.day!==required||!Number.isFinite(row.at)||row.at>now)return false
  if(kind==='crypto')return utc(row.at)===required
@@ -27,7 +22,6 @@ export function settledDay(row,kind,required,now){
  const close=sessionAt(row.closed)
  return close.ended&&close.day===required&&sessionAt(row.at).day===required
 }
-// A refused proposal is not a decision. Keep actual fills from mixed outcomes.
 export function controlExecution(account){
  const denied=t=>!!(t?.blocked||t?.refused)
  const trades=account?.trades
@@ -38,13 +32,11 @@ export function controlExecution(account){
 }
 export const completeAt=(r,now)=>Number.isFinite(r.at)&&Number.isFinite(r.completed)&&r.at<=r.completed&&r.completed<=now
 export const timedPlan=r=>r.plan?.at===undefined||Number.isFinite(r.plan.at)&&r.at<=r.plan.at&&r.plan.at<=r.completed
-// A daily row starts at joint settlement. An event row starts at the claim.
 export const dailyPlan=(plan,at)=>validPlan(plan)&&(plan.at===undefined||Number.isFinite(plan.at)&&plan.at<=at)
 export const rejectedTarget=r=>r.status==='hold'&&!r.signal?.observationOnly&&r.plan?.action==='target'&&
  timedPlan(r)&&validPlan(r.plan)&&controlExecution(r).refusedOnly
 export const controlDecided=r=>!r.signal?.observationOnly&&timedPlan(r)&&!r.blocked?.length&&!controlExecution(r).blocked&&
  (r.status==='hold'?r.plan==null||validPlan(r.plan):['filled','simulated'].includes(r.status)&&r.plan?.action==='target'&&validPlan(r.plan))
-// The owner-risk listener uses the quote timestamp as the event ID and trigger.
 export const ownEvidence=r=>r.signal?.ownRisk===true&&r.signal.risk===true&&!r.signal.observationOnly&&
  typeof r.signal.symbol==='string'&&/^[A-Z0-9]{1,12}(?:[.][A-Z])?$/.test(r.signal.symbol)&&
  Number.isFinite(r.signal.at)&&r.signal.at===r.controlAt&&r.controlAt<=r.at&&
@@ -96,7 +88,6 @@ export function observe(c,pulse,now){
  c.lastObservation=slot
  return true
 }
-// A running process alone cannot attest to market coverage.
 export function quoteHealth(ctx,pulse,now,expectedOpen){
  const wanted=[...ctx.seed.companies['strong-both'].watch,ctx.kind==='us'?'SPY':'BTC']
  const total=wanted.length

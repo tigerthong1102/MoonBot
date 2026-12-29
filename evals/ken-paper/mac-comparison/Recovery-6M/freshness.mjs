@@ -14,8 +14,6 @@ export function completedAt(r){
  if(r.ms==null)return r.start
  if(Number.isFinite(r.ms)&&r.ms>=0&&Number.isFinite(r.start+r.ms))return r.start+r.ms
 }
-// A meter belongs to one portfolio. The same seat in a different portfolio,
-// or a failed attempt followed by a successful retry, is a separate call.
 export function reconcileCalls(rows){
  const seen=new Map(),calls=[]
  for(const r of rows){
@@ -35,8 +33,6 @@ export function reconcileCalls(rows){
  }
  return calls
 }
-// A cached answer can predate the reporting window. Its receipt cannot
-// finish after the journal entry that consumed it.
 export function missingReceipts(root,history,calls,arm){
  if(!history.length)return false
  const receipted=new Map(),reviews=new Map()
@@ -73,7 +69,6 @@ export function readMeter(root,history,meterBytes,asOf=Infinity){
  let data=Buffer.alloc(0)
  try{data=readFileSync(join(root,'meter.ndjson'))}
  catch(e){if(e.code!=='ENOENT')throw e}
- // The append-only file can receive more receipts before a reader opens the published report.
  if(meterBytes===undefined)meterBytes=data.length
  if(!Number.isSafeInteger(meterBytes)||meterBytes<0||meterBytes>data.length||
   (meterBytes>0&&meterBytes<data.length&&data[meterBytes-1]!==10))throw Error('Invalid meter snapshot boundary')

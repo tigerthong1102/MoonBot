@@ -7,7 +7,6 @@ export function acceptPlan(row,plan,preview=false){
  Object.assign(row,{plan,reason:plan.reason,invalidation:plan.invalidation})
 }
 export const labels={preview:'Outside-hours review',hold:'Hold',simulated:'Simulated fill',blocked:'Blocked',paused:'Paused',interrupted:'Interrupted'}
-// Preserve original evidence. A proposed trade on a failed write is not a fill.
 export function recorded(row,now=Date.now()){
  const filled=row.status==='simulated'
  const decision=filled||['preview','hold'].includes(row.status)

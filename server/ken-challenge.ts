@@ -49,7 +49,6 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   }
   const current = currentPrecedents(b, owner);
   const matched = current.filter(v => a.risks.filter(r => signalKey(r.signal) === signalKey(v.signal)).length === 1);
-  // Separate mitigation IDs must not turn contradictory figures into evidence.
   const figures = new Map<string, Set<string>>();
   for (const v of [...current, ...a.risks.flatMap(r => r.local ? [{ ...r.local, signal: r.signal }] : [])]) {
     const key = studyKey(v);
@@ -156,7 +155,6 @@ export function fundingDelay(
   return { spareCash: selected.delayedCash - floor, warning, switches };
 }
 
-// A switch is a counterfactual, never a new probability or authority to execute.
 export function decisionPivots(
   table: ScenarioPlan[],
   conditions: Condition[],

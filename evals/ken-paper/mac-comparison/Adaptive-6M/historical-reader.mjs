@@ -1,4 +1,3 @@
-// Read-only transport for market history, isolated from the pinned execution monitor.
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {join} from 'node:path'

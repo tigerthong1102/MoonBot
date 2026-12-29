@@ -168,7 +168,9 @@ it("offers only removal for archived reviews even when the last snapshot predate
     expect(document.querySelectorAll("dialog footer button")).toHaveLength(1);
     flushSync(() => review.querySelector("button")!.click());
     expect(review.querySelectorAll("button")).toHaveLength(2);
-    expect([...review.querySelectorAll("button")].map(b => b.textContent)).toEqual(["Cancel", "Confirm · Delete · Record"]);
+    expect([...review.querySelectorAll("button")].map(b => b.textContent)).toEqual(["Cancel", "Confirm · Delete · Scheduled reviews"]);
+    const target = review.querySelector("button[aria-describedby]")!.getAttribute("aria-describedby")!;
+    expect(document.getElementById(target)?.textContent).toBe("Record");
   } finally {
     root.unmount();
     vi.unstubAllGlobals();
@@ -344,7 +346,9 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
     await vi.waitFor(() => expect(node.textContent).toContain("10 USD"));
     expect(node.querySelector('[role="status"]')?.textContent).toContain("60 USD");
-    expect(node.textContent).toContain("-60 ≤ 10 USD");
+    const delayed = [...node.querySelectorAll("[role=status]")].find(el => el.textContent?.startsWith("Cash above the floor if funding is late"))!;
+    expect([...delayed.querySelectorAll("bdi")].map(el => el.textContent)).toEqual(["-60 USD", "10 USD"]);
+    expect(delayed.textContent).toContain("Alert when cash above the floor falls to · 10 USD");
     expect(node.textContent).toMatch(/Next step · Check the deposit\..*Financial comparison only/);
     expect(node.textContent).toContain("Financial comparison only. Verify approval before switching.");
     expect(node.textContent).toContain("Maximum expected gain over inaction");
@@ -355,13 +359,23 @@ it("counts distinct adviser models against the chosen panel size and shows the p
       expect(amount.classList.contains("inline-block")).toBe(true);
       expect(amount.classList.contains("max-w-full")).toBe(true);
     }
-    expect(cashChanges[0]!.parentElement!.querySelector("summary")?.classList.contains("touch:min-h-11")).toBe(true);
-    expect(cashChanges[0]!.parentElement!.querySelector("details")?.textContent).toMatch(/Opportunity cost · 6 USD.*Risk control · A/);
-    expect(cashChanges[1]!.parentElement!.querySelector("details")).toBeNull();
+    const cost = cashChanges[0]!.parentElement!.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+    expect(cost.classList.contains("touch:min-h-11")).toBe(true);
+    expect(cost.textContent).toContain("Opportunity cost · 6 USD");
+    const basis = document.getElementById(cost.getAttribute("aria-controls")!)!;
+    expect(basis.textContent).toContain("Risk control · A");
+    expect(cost.getAttribute("aria-expanded")).toBe("false");
+    expect(basis.hidden).toBe(true);
+    for (const expanded of [true, false]) {
+      flushSync(() => cost.click());
+      expect(cost.getAttribute("aria-expanded")).toBe(String(expanded));
+      expect(basis.hidden).toBe(!expanded);
+    }
+    expect(cashChanges[1]!.parentElement!.querySelector("button[aria-controls]")).toBeNull();
     expect(cashChanges[0]!.parentElement!.textContent).toMatch(/SAFE.*30 days.*DOCK.*\+58 USD.*90 days.*365 days.*-7 USD/);
     expect(node.textContent).toContain("Risk control · A");
     expect(node.textContent).toMatch(/SAFE.*40 USD.*Estimates from the statement.*-7 USD.*If this rate applies.*DOCK.*\+58 USD/);
-    flushSync(() => node.querySelector("button")!.click());
+    flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent?.endsWith("· Scheduled reviews"))!.click());
     const submit = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(submit.disabled).toBe(true);
     expect(node.querySelector('form [role="status"]')?.textContent).toContain("2/3");
@@ -427,7 +441,7 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
     save.mockResolvedValue({ seats: [], schedule: { key: "frozen", revision: 4, state: failure === "interrupted" ? "paused" : "blocked",
-      failure, pending: true, config: { goal: "Trial", unit: "CAD" } } });
+      failure, pending: true, config: { goal: "Trial".repeat(100), unit: "CAD" } } });
     flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "orders", closed: false })));
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
@@ -438,6 +452,10 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
     for (const label of ["Delete · New statement", "Delete · Scheduled reviews"]) {
       click(label);
       expect(document.activeElement?.textContent).toBe("Cancel");
+      if (label.endsWith("Scheduled reviews")) {
+        const remove = [...node.querySelectorAll("button")].find(b => b.textContent === "Confirm · " + label)!;
+        expect(document.getElementById(remove.getAttribute("aria-describedby")!)?.textContent).toBe("Trial".repeat(100));
+      }
       click("Cancel");
       expect(document.activeElement?.textContent).toBe(label);
       expect(posts()).toHaveLength(0);

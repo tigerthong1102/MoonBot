@@ -152,7 +152,6 @@ export async function update(){
   const now=Date.now()
   const held=Object.keys(json(root,'Intraday/us/ledger.json').book.positions)
   if(existsSync(join(us,'journal.json')))held.push(...Object.keys(json(us,'journal.json').books['strong-both'].positions))
-  // Held US shares in the separate inherited simulation also require senior news review.
   try{
    for(const kind of ['us','mixed']){
     const r=json(root,'Recovery-6M',kind,'ledger.json')

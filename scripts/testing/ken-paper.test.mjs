@@ -20,8 +20,6 @@ const suites = {
   ],
 };
 
-// Only the archived replay needs private portfolios. In CI run the synthetic
-// cases from each suite against the checkout and refuse any live dependency.
 it("runs Ken paper scenarios without accounts, broker access or archived ledgers", () => {
   const dir = mkdtempSync(join(tmpdir(), "ken-paper-"));
   try {

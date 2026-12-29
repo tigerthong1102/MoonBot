@@ -15,8 +15,6 @@ export function claim(c,s,row){
  s.pending=row
  c.store.put(key,s)
 }
-// Only the ledger containing the corresponding balances may contain fills.
-// The pending row remains free of proposed trades if either write fails.
 export function settle(c,next,row,trades,quotes,blocked=[]){
  assert.equal(next.pending?.id,row.id)
  assert(!blocked.length||!trades.length)
@@ -37,7 +35,6 @@ export function finish(c,row){
  check(c,s)
  c.store.put(key,s)
 }
-// Exchanges timestamp the book, not the download. Wait only for a NEW snapshot.
 export async function afterDecision(c,names,after,quote=prices,wait=sleep){
  for(const delay of [4500,5000,9000,12000]){
   await wait(delay)

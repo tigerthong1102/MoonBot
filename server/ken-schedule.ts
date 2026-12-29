@@ -71,7 +71,6 @@ export function ingest(s: Schedule, input: unknown, now: number) {
       b.unit !== s.config.unit || records(s).some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
   if (s.latest && s.state === "waiting") throw new Error("Statement pending");
   if (needsRetryConsent(s)) {
-    // Replacing a pending statement cannot authorize another metered attempt.
     if (statementFailure(b, now)) throw new Error("Correct the statement before retrying");
   } else if (s.state === "blocked") {
     s.failure = statementFailure(b, now);

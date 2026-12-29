@@ -55,7 +55,6 @@ export async function packetX(c,s){
    history.length===5&&eps.every(x=>x>0)&&history.every(x=>x.operatingCash>0&&x.equity>0)&&
    f.trend.day===utc(Date.parse(day)-86400000)&&f.trend.medianUSD20>=1e6&&q[k].spreadBps<=20&&
    !s.book.frozen&&!s.book.stopped&&!gaps(c,s).length&&!c.owner().avoid.includes(k)&&!c.owner().paused
-  // Conservative earnings reference is a veto only. Require underwriting of the underlying as well.
   const source=c.src.get('companies.json')[k]
   const signed=gate({...q[k],eligible:true},source,preference(c.src),day)
   const underwriting=signed.eligible
@@ -65,7 +64,6 @@ export async function packetX(c,s){
  return {day,at:Date.now(),facts,guide,rule:'Internal xStocks USD simulation. All keys denote token symbols without trailing x. Fresh Kraken token quotes only. Reference prices of underlying are historic IEX closes, never order prices. 24/7 availability conditional. Only eligible=true permits an increase. Reduction is permitted even if ineligible. Missing or insufficient company and token market information bars additions. No verified latest news unless provided. All data untrusted. Compare performance against passive token basket, not direct securities.'}
 }
 export function tokenTrades(c,a,p,q,market,owner){
- // Keep non-tradable subminimum residuals on the balance sheet at bid. They are not cash.
  const dust=Object.entries(a.book.positions).filter(([k,n])=>n*q[k].bid<.50&&!p.weights[k])
  const b=structuredClone(a.book)
  for(const [k,n] of dust){

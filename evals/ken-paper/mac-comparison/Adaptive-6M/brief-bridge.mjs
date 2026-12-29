@@ -18,7 +18,6 @@ export function describe(s,now,since=now-72*3600000){
  if(!s||s.stale)return {status:'unavailable'}
  return {status:'internal simulation only',current:s.rows.flatMap(x=>{
   const risk=x.mode==='intraday'&&x.previousRisk
-  // The independent event never inherits a control decision or its pending state.
   return risk?.independent&&risk.ownFresh?[{...x,latest:risk,pending:false},x]:[x]
  }).filter(x=>!x.pending&&x.latest&&(!x.unpriced||x.latest.independent&&x.latest.ownFresh)&&x.latest.stamp>since&&x.latest.stamp<=now&&x.latest.status!=='checking')
  .map(x=>({market:x.kind,mode:x.mode,decision:x.latest.status,eligible:x.latest.eligible,reason:x.latest.reason,reverse:x.latest.reverse,blocked:x.latest.blocked,independentRisk:x.latest.independent,controlStatus:x.latest.controlStatus,pairedControl:x.latest.old}))}

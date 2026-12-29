@@ -53,8 +53,6 @@ export function incompleteReview(row,receipts,now){
 function account(book,ai){
  return {nav:book.nav,cash:book.cash,positions:book.positions,fees:book.fees,friction:book.friction,maxDrawdown:book.maxDrawdown,frozen:!!book.frozen,stopped:!!book.stopped,ai}
 }
-// Legacy claims copied the control policy before reading the owner's version.
-// Keep their signal coverage, never infer an independently verified decision.
 const verifiedPolicy=r=>Number.isSafeInteger(r.version)&&r.version>=0&&r.version===r.controlVersion
 export function pairedSignals(control,adaptive,start,now){
  const group=(list,key)=>{
@@ -76,7 +74,6 @@ export function pairedSignals(control,adaptive,start,now){
   if(!x||!y||!Number.isFinite(at)||!Number.isFinite(y.at)||!(y.at>=at&&y.at<=now)||!x.signal?.symbol||
     !Number.isFinite(x.signal.at)||x.signal.at>at||!isDeepStrictEqual(x.signal,y.signal))continue
   if(y.signal.ownRisk||y.controlVersion!=null&&y.controlVersion!==x.version||y.version!=null&&y.version!==x.version)continue
-  // An observation is coverage only. Policy still needs a separate reading.
   const observed=x.signal.observationOnly===true&&['hold','blocked'].includes(x.status)&&y.status==='skipped'&&
    !x.plan&&!y.plan&&!x.trades?.length&&!y.trades?.length
   if(!verifiedPolicy(y))unverifiedVersion++
@@ -113,9 +110,6 @@ function lines(c,now,feed){
  const failure=attempt?.status==='failed'&&attempt.day===missing&&attempt.started<=now&&
   (attempt.failedAt==null||attempt.failedAt<=now)
  const closed=settledDay(day,kind,required,now)&&settledDay(baseline,kind,required,now)
- // Net performance is cumulative. Checking only the latest closing pair
- // would hide corrections, duplicates and unmatched earlier sessions.
- // The closing entry wraps its account snapshot with execution details.
  const {trades:_trades,attempts:_attempts,...controlBook}=baseline?.accounts?.[arm]??{}
  const mismatch=(r,other)=>!other||r.day!==other.day||r.controlAt!==other.at||
   !(r.controlAt<=r.at&&r.at<=now)||!dailyPlan(r.plan,r.controlAt)||!dailyPlan(r.controlPlan,r.controlAt)||
@@ -126,8 +120,6 @@ function lines(c,now,feed){
   !isDeepStrictEqual(d.book,day.book)||!isDeepStrictEqual(journal?.books?.[arm],controlBook)||
   mismatch(day,baseline))||d.history.some((r,i)=>outstandingDay(kind,initial,d.history[i-1]?.day,r.day)!==r.day||
    controls[i]?.day!==r.day)
- // Revisions to a previous session invalidate the cumulative comparison,
- // but a separately matched current decision still belongs in the briefing.
  const historical=!pending&&d.history.some((r,i)=>i<d.history.length-1&&mismatch(r,controls[i]))
  const pair=pairedSignals(original.history,v.history,start.at,now)
  const modes=[
@@ -137,7 +129,6 @@ function lines(c,now,feed){
   const main=mode==='daily'
   const review=main&&failure?{id:missing,day:missing,status:'blocked',at:attempt.started,completed:attempt.failedAt,
    reason:'Daily review failed. No decision was settled.'}:row
-  // Old journals can contain contradictory holds. Preserve actual fills, never display their proposal as a decision.
   const invalid=review&&((review.plan!=null&&!(main?dailyPlan(review.plan,review.controlAt):validPlan(review.plan)))||
    !main&&['hold','simulated'].includes(review.status)&&(!timedPlan(review)||!review.plan||review.status==='simulated'&&review.plan.action!=='target'))
   const rejected=invalid||review?.status==='blocked'||!!review?.blocked?.length
@@ -149,7 +140,6 @@ function lines(c,now,feed){
   const old=main?row?.controlPlan:pair.last
   const separate=r=>ownEvidence(r)&&completeAt(r,now)&&(decidedAt(r,now)||r.status==='blocked')
   const independent=!main&&row&&separate(row)
-  // An observation is not a replacement for a completed independent risk decision.
   const risk=!main&&!independent?v.history.findLast(separate):undefined
   const wait=main?!!(failure||pending):!independent&&!!(original.history.at(-1)?.at>v.lastSignal||row&&!old)
   const divergence=main?historical:(pair.counts.unverifiedVersion>0||pair.counts.unsettled>0||pair.counts.unmatchedControl>0||pair.counts.unmatchedAdaptive>0)
@@ -166,7 +156,6 @@ function lines(c,now,feed){
   const A=account(a,verifiedCost(main?src.root:live.root,controlRows,ac))
   const B=account(b,verifiedCost(store.root,main?d.history:v.history,bc))
   const delta=wait||divergence||unpriced||!row?null:b.nav-a.nav
-  // A report can only include the pair once the later decision completes.
   const finished=review?.closed??review?.completed??review?.at
   const stamp=main||independent?finished:Math.max(finished,old?.completed??old?.at)
   const showControl=!main&&old&&!old.signal.observationOnly&&verifiedPolicy(row)

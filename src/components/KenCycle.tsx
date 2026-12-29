@@ -112,6 +112,18 @@ function blockedReason(failure?: string) {
   }
 }
 
+function OpportunityCost({ amount, plan }: { amount: React.ReactNode; plan: string }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  return <div className="mt-1">
+    <button type="button" className="max-w-full text-start font-medium touch:min-h-11 touch:py-2"
+      aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+      <span aria-hidden="true">{expanded ? "▴" : "▾"} </span>{t("room.review.opportunity")} · {amount}
+    </button>
+    <p id={id} hidden={!expanded} className="text-xs">{t("room.review.opportunityBasis")} · <bdi>{plan}</bdi></p>
+  </div>;
+}
+
 function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   const r = data.last;
   if (!r) return null;
@@ -167,7 +179,8 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
     <p><strong>{t("room.review.risk")}</strong> · <bdi><KenFigures text={r.decision.reverse}/></bdi></p>
     {delay && <div className="space-y-1 break-words rounded-md border border-hairline p-2 text-sm tabular-nums">
       <strong className="block text-warning" role="status">
-        {t("room.review.delayed")} · {money(fmt(delay.spareCash) + " ≤ " + fmt(delay.warning))}
+        {t("room.review.delayed")} · {money(fmt(delay.spareCash))}
+        <span className="block text-xs font-normal">{t("room.review.warning")} · {money(fmt(delay.warning))}</span>
       </strong>
       {alternatives.size > 0 && <p className="text-xs">{t("room.review.comparisonOnly")}</p>}
       {Array.from(alternatives, ([key, scenarios]) => {
@@ -183,10 +196,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
               <span className="block">{t("room.review.baseline")} · {signed(v.baselineDelta)}</span>
               <span className="block">{t(v.signals && v.signals.length > 1 ? "room.review.combined" : "room.review.scenario")} · <bdi>{v.signals?.join(" + ")}</bdi> · {signed(v.netDelta)}</span>
             </>}
-            {v.opportunity && <details className="mt-1">
-              <summary className="cursor-pointer font-medium touch:min-h-11 touch:py-2">{t("room.review.opportunity")} · {money(fmt(v.opportunity.cost))}</summary>
-              <p className="text-xs">{t("room.review.opportunityBasis")} · <bdi>{describePlan(v.opportunity.pick)}</bdi></p>
-            </details>}
+            {v.opportunity && <OpportunityCost amount={money(fmt(v.opportunity.cost))} plan={describePlan(v.opportunity.pick)}/>}
           </div>)}
         </div>;
       })}
@@ -259,7 +269,6 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
 type CycleProps = { group: Group; threadId: string; closed: boolean };
 
 export function KenCycle(props: CycleProps) {
-  // Never show another task's statement or reuse a pending confirmation while fetching.
   return <TaskCycle key={JSON.stringify([props.group.id, props.threadId])} {...props}/>;
 }
 
@@ -270,7 +279,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   const [busy, pending] = useState(false);
   const [error, fail] = useState(false);
   const [confirm, removing] = useState<"remove" | "discard" | "retry">();
-  const feeId = useId();
+  const confirmationId = useId();
   const actions = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<typeof confirm>(undefined);
   const cancel = () => { returnFocus.current = confirm; removing(undefined); };
@@ -353,16 +362,17 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             event.stopPropagation();
             cancel();
           }}>
-          {confirm === "retry" && <p id={feeId} role="alert" className="text-sm text-warning">{t("room.review.retryCost")}</p>}
+          {confirm === "retry" && <p id={confirmationId} role="alert" className="text-sm text-warning">{t("room.review.retryCost")}</p>}
+          {confirm === "remove" && <p id={confirmationId} dir="auto" className="text-sm [overflow-wrap:anywhere]">{s.config.goal}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" autoFocus className={chip} onClick={cancel}>{t("common.cancel")}</button>
-            <button type="button" className={chip} aria-describedby={confirm === "retry" ? feeId : undefined} onClick={event => {
+            <button type="button" className={chip} aria-describedby={confirm === "discard" ? undefined : confirmationId} onClick={event => {
               if (event.detail > 1) return;
               removing(undefined);
               if (confirm === "retry") void post("resume", { retry: true });
               else void post(confirm);
             }}>{t("approval.action.confirm")} · {confirm === "retry" ? t("room.review.retry")
-                : t("common.delete") + " · " + (confirm === "discard" ? t("room.review.ledger") : s.config.goal)}</button>
+                : t("common.delete") + " · " + t(confirm === "discard" ? "room.review.ledger" : "room.review.cycle")}</button>
           </div>
         </div> : <div ref={actions} className="flex flex-wrap gap-2">
           {!archived && (s || snapshot.seats.some(p => p.chair)) && !s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "kenGoal.company.edit" : "common.add")} · {t("room.review.cycle")}</button>}

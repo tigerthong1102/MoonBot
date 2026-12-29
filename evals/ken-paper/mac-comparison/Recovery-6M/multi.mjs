@@ -61,7 +61,6 @@ export function mixedMarket(c,s,raw,owner,open){
   const x=raw[v]
   if(!x)continue
   const local={...s,history:s.history.filter(h=>h.venue===v),book:{...s.book,positions:Object.fromEntries(Object.entries(s.book.positions).filter(([k])=>c.select(k)===v))}}
-  // Eligibility is evaluated against the one consolidated portfolio, not fictional local cash.
   const ctx={...c.parts[v],gaps:()=>limits(c,s)}
   const m=assess(ctx,local,x,owner.policies[v],!open.includes(v))
   if(!open.includes(v)){
@@ -130,8 +129,6 @@ export function rebalance(c,s,row,p,raw,markets,quotes,now,owner,open){
  const increase=names.some(isBuy)
  if(increase)assert(!coverage(c.kind,a,now).missing&&!reductionOnly&&gross<=100-reserve+1e-6)
  const trades=[]
- // Settle sales before purchases. A one-symbol simulation includes the rest of NAV as
- // non-spendable assets. Only proceeds plus the single actual cash balance are available.
  for(const buy of [false,true])for(const k of names.sort()){
   if(isBuy(k)!==buy)continue
   const v=c.select(k),org={...c.parts[v].org,minCashPct:reserve,maxNamePct:c.parts[v].org.maxNamePct}

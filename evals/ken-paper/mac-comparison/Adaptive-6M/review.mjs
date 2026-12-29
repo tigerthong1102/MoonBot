@@ -1,4 +1,3 @@
-// Independent evidence during a break in the paired trial. Never replay or settle past decisions.
 import assert from 'node:assert/strict'
 import {historicalReader} from './historical-reader.mjs'
 import {screenStocks,sessionAt,priorSession} from '../Paper-6M-runtime-806269f174/evals/ken-paper/equities.mjs'

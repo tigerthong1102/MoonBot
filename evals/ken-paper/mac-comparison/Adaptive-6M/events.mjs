@@ -59,7 +59,6 @@ export function pollMarket(c,now,{daily,feed,once,warn,quote=prices}){
   if(e)once(c,'event',async()=>{await respond(c,e,p);c.dirty=true})
  }catch(e){warn(c,'intraday',e)}
 }
-// Retry only transient read timeouts, before any inference, claim settlement or execution.
 export async function freshResearch(org,signal,read=research,clock=Date.now){
  const start=clock()
  try{return await read(org)}
@@ -104,8 +103,6 @@ export async function packet(ctx,signal){
  m.at=Date.now()
  return m
 }
-// The control observer and the independent freeze detector have independent
-// cursors. Older ledgers may already have claimed a freeze using an evt_ ID.
 const riskCursor=s=>s.lastRisk??s.history.findLast(h=>h.signal?.ownRisk)?.controlAt??-Infinity
 export function nextEvent(ctx,s,control,now){
  if(s.risk?.ownRisk&&s.risk.at>riskCursor(s)&&s.risk.at<=now){
@@ -207,7 +204,6 @@ export async function respond(ctx,event,pulse,feeds={packet,prices,reason}){
   store.put(ledger,current)
  }
 }
-// No separate price stream. Revalue an open shadow position from a fresh executable bid.
 export async function markHeld(ctx,now,quote=prices){
  const {store,seed}=ctx
  if(!inWindow(seed,now))return

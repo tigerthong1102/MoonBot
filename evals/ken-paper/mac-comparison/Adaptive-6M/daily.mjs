@@ -101,7 +101,6 @@ export function settleReview(ctx,now){
  assert.equal(hash(src.get(researchKey(day))),inputHash)
  assert(row.at<=now&&row.at>=plan.at&&row.at>=row.intents[arm].at&&inWindow(seed,row.at),'No paired decision window')
  assert.deepEqual(ctx.owner(),owner)
- // A later feed refresh belongs to the next review. Recheck all other inputs.
  if(kind==='us'&&newsHash!==undefined)assert.equal(hash(market.newsReview),newsHash,'Reviewed news changed')
  const check=evaluate(ctx,src.get(researchKey(day)),book,owner,applied,prior,false,market.newsReview)
  assert.deepEqual(JSON.parse(JSON.stringify(check)),market,'Approval changed')

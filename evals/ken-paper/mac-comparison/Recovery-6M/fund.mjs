@@ -84,7 +84,6 @@ export function revalue(c,s,q,at,source){
  if(!frozen&&s.book.frozen&&!s.book.stopped)s.risk=at
  if(!s.book.frozen)delete s.risk
 }
-// A validated mark can stop the fund permanently even if the proposed fills never settle.
 export function saveReviewMark(c,s){
  check(c,s)
  if(s.pending){

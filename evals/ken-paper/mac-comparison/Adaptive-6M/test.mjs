@@ -262,9 +262,9 @@ test('US sector cap, mandatory USD reserve and last-minute entry price',t=>{
  const market=view()
  for(const k of ['MSFT','GOOGL','COST','JPM','XOM','XLV','XLI','VTI'])Object.assign(market.facts[k],{eligible:true,mature:true,priceCeiling:75})
  const go=weights=>transact(ctx,empty(),market,{at:now+500,action:'target',weights,grounds:Object.fromEntries(Object.keys(weights).map(k=>[k,'QA only']))},quotes,now+5000,owner,'daily')
- assert.equal(go({MSFT:15,GOOGL:14}).trades.length,2) // Current classifications differ.
+ assert.equal(go({MSFT:15,GOOGL:14}).trades.length,2)
  const sectors=ctx.seed.companies[arm].sectors
- sectors.GOOGL=sectors.MSFT // Controlled shared sector.
+ sectors.GOOGL=sectors.MSFT
  assert.equal(go({MSFT:15,GOOGL:14}).trades.length,0)
  assert.equal(go({MSFT:10,GOOGL:12}).trades.length,2)
  assert.equal(go({MSFT:13,GOOGL:13,COST:13,JPM:13,XOM:13,XLV:13,XLI:13}).trades.length,0)
@@ -436,7 +436,6 @@ test('unsettled pairs defer comparison, a later settled pair stays visible despi
  assert.equal(describe({rows:[current]},at+8,now).current.length,1)
  const valid=snapshot(control,[adaptive])
  assert.equal(valid.B.ai.calls,0)
- // The only receipt is in the future. A settled decision cannot prove that it cost zero.
  assert.equal(valid.delta,0)
  assert.equal(valid.deltaNetAI,null)
  store.append({id:arm,day:'evt_'+at,stage:'ceo',start:at+1,apiEquivalentUSD:0,usage:{input:80,output:40}})

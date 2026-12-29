@@ -29,7 +29,6 @@ export function recovering(now,source=read,since=now-72*3600000){
    if(!Number.isFinite(r.asOf)||r.asOf>now||r.asOf<0||s.marked!==r.asOf||s.book.nav!==r.nav||s.history.length!==r.records||s.hold.nav!==r.hold||s.book.cash!==r.cash||Math.abs(s.opening.originalUSD-50000/.9)>.001)throw Error()
    const history=s.history.map(h=>recorded(h,at))
    const totalFills=history.reduce((n,h)=>n+(h.trades?.length??0),0)
-   // Legacy empty ledgers omitted these counters. Preserve event counts but do not attest to their costs.
    const noCounters=!totalFills&&s.book.fees===undefined&&s.book.friction===undefined&&r.fees===0&&r.impact===0
    if(!noCounters&&(s.book.fees!==r.fees||s.book.friction!==r.impact))throw Error()
    if((r.fills??0)!==totalFills)throw Error()

@@ -17,7 +17,6 @@ import {snapshot,publish} from './status.mjs'
 import {storage} from '../Paper-6M-runtime-806269f174/evals/ken-paper/company.mjs'
 const t=Date.parse('2026-12-21T14:38:00Z')
 let us,cr,m,x
-// The report arithmetic can run without the private handover records.
 const test=(name,runCase)=>checkCase(name,ctx=>{
  if(!us)[us,cr,m,x]=[fund('us'),fund('crypto'),hybrid(),tokens()]
  return runCase(ctx)

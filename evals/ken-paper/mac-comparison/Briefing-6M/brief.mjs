@@ -93,7 +93,6 @@ export function performance(d,kind='crypto'){
  if(!last||!uniqueLatest(d))return []
  const end=Date.parse(last.day)
  const earlier=days=>Number.isFinite(end)?new Date(end-days*86400000).toISOString().slice(0,10):null
- // The opening balance and the last available row are not substitutes for a missing close.
  const baseline=day=>{
   const rows=day?d.history.filter(r=>r.day===day):[]
   const row=rows[0]
@@ -129,8 +128,6 @@ function daily(p,now){
  if(!existsSync(join(p,'journal.json')))return null
  return compareDay(json(p,'journal.json'),p===us?'us':'crypto',now)
 }
-// Net cash cost of the reconciled round trip, including spread and fees.
-// Never substitute the historical amount from a different account.
 export function ethTestCost(proof){
  if(!Array.isArray(proof)||proof.length!==2)return null
  const [buy,sell]=proof

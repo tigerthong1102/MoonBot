@@ -1,5 +1,4 @@
 import {alternatives,instruction,revisit} from './opportunity.mjs'
-// Independent paper-only arm. Import the control's risk, owner and accounting modules, never its sender.
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -117,9 +116,6 @@ export function providerFault(error){
 }
 export function agent(ctx,generate=isolated,onFault){
  const {store,src}=ctx
- // The pinned runner writes one receipt per seat in finally, even if a sibling
- // fails first. Carry only a private tag through that call's usage callback.
- // Never pair parallel errors by arrival order or manufacture a usage record.
  const failure=Symbol('failure')
  const append=row=>{
   const code=row.usage?.[failure]??(row.ok?undefined:'reply-unaccepted')
@@ -134,7 +130,6 @@ export function agent(ctx,generate=isolated,onFault){
   try{
    const out=await generate(model,prompt.replace("Use Vietnamese for prose.","Use English for all prose.")
     .replace('No intraday monitoring or guaranteed stops.', 'Scheduled or event-driven review only. Never assume continuous monitoring or guaranteed stops.'),u=>{usage=u})
-   // The driver echoes the requested model. It cannot prove provider identity.
    if(usage?.model!==top)code=usage?.model?'model-mismatch':'usage-missing'
    else if(estimate(model,usage)===null)code='usage-missing'
    else {
@@ -152,7 +147,6 @@ export function agent(ctx,generate=isolated,onFault){
   }
  })
 }
-// Journals can predate the current decision parser. Keep empty exit targets.
 const allocation=z.record(symbol,z.number().min(0).max(100))
 const absentOrEmpty=value=>value===undefined||value!==null&&typeof value==='object'&&!Array.isArray(value)&&!Object.keys(value).length
 export function validPlan(plan){
@@ -189,7 +183,6 @@ export async function reason(ctx,id,market,book,owner,last,signal,generate){
   return plan
  }
  catch(error){
-  // The multi-seat runner flattens failures. Keep normalized causes only, never provider text.
   if(!faults.size)throw error
   throw Object.assign(new Error('Incomplete model review'),{code:faults.size===1?[...faults][0]:'provider-incomplete'})
  }

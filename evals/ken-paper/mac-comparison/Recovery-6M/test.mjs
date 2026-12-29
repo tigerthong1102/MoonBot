@@ -196,7 +196,6 @@ for(const failure of ['quotes','balances'])test('A failed '+failure+' write cann
  assert(!after.history[0].trades?.length)
  assert.equal(after.pending,undefined)
  assert.equal(snapshot(c,Date.now()).fills,0)
- // A historical failed write must not become an execution or the next prompt's prior decision.
  after.history[0].trades=sample.trades
  put(key,after)
  const view=snapshot(c,Date.now())
@@ -206,7 +205,6 @@ for(const failure of ['quotes','balances'])test('A failed '+failure+' write cann
  assert.equal(view.lastFill,undefined)
  assert.equal(view.fills,0)
  assert.deepEqual(recentPlans(after),[])
- // An older receipt or a paid desk cannot account for the missing CEO receipt.
  c.store.put('strong-both_qa_ceo.json',sample.plan)
  const receipt={id:'strong-both',day:'qa',stage:'ceo',ok:true,apiEquivalentUSD:.05,start:sample.completed-1,ms:1}
  c.store.append({...receipt,day:'prior'})

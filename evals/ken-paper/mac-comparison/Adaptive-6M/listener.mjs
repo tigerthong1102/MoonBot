@@ -1,4 +1,3 @@
-// Read the existing trial's atomic files. No broker writer, no duplicate scheduler, no market subscription.
 import assert from 'node:assert/strict'
 import {watch,existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {join} from 'node:path'

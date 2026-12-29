@@ -167,18 +167,16 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const single = evidence.single ? "single applies the one confirmed local rate at its stated horizon. byPick is conditional net, indexed by pick. " : "";
   const disputed = new Set(evidence.checks.filter(c => c.cases.some(v => v.origin === "ledger" && v.conflict)).map(c => c.id));
   const risks = analysis.risks.map(r => disputed.has(r.id) ? { ...r, local: undefined } : r);
-  // For grids larger than the 12-offer input limit, name warning IDs once.
   const warningPicks = table.filter(p => p.cashWarning).map(p => p.pick);
-  const compact = table.length > 12;
+  const groupCashWarnings = table.length > 12;
   const promptTable = table.map(({ delayedCash, cashAboveFloor, cashWarning, ...row }) => ({
-    ...row, ...(compact ? {} : { cashAboveFloor, cashWarning }),
+    ...row, ...(groupCashWarnings ? {} : { cashAboveFloor, cashWarning }),
     delayedCash: delayedCash !== row.cash ? delayedCash : undefined,
-    // Books are integral. At the threshold the warning is still active.
     toClearWarning: delayedCash !== row.cash && delayedCash <= context.warningAt
       ? context.warningAt + 1 - delayedCash : undefined,
   }));
   const data = { offers, capacity: b.capacity, risks, floor: b.floor, context: b.context, table: promptTable,
-    cashWarningPicks: compact ? warningPicks : undefined,
+    cashWarningPicks: groupCashWarnings ? warningPicks : undefined,
     single: evidence.single, priorPlanScenarios: scenarios.length ? scenarios : undefined,
     horizons, potentialVsIdle: analysis.costsOfInaction, combined: evidence.combined.length ? evidence.combined : undefined };
   const valid = (p: { pick: number }) => p.pick < table.length;

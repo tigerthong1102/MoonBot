@@ -104,6 +104,25 @@ export function careRequest(input,book,read,active=false){
     "Mình sẽ báo chủ khi có đủ "+title+" trong thời hạn trò chuyện, tối đa 7 ngày. Chưa giữ hàng. Nhắn “Hủy nhắc hàng” để dừng."};
 }
 
+// A ticket can include several items even when the owner only answers one.
+// Only coalesce a clear availability statement about the requested product.
+export function coversStockReply(text,answer,item,items){
+  if(!text?.trim())return false;
+  if(text.trim()===answer)return true;
+  if(!item.explicit)return false;
+  const name=fold(item.name);
+  return text.split(/[.!;\n]/).some(part=>{
+    const line=fold(part);
+    if(/[?？]|\b(?:khong|chua|het|thieu|not|no|out of stock|sold out|if|neu)\b/.test(line))return false;
+    const match=/\b(?:(?:deu |da )?co (?:lai |du )?roi|da ve|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(line);
+    if(!match)return false;
+    const subject=line.slice(0,match.index).replace(/[,:\s]+$/,"");
+    if(!subject)return items.length===1 && !line.slice(match[0].length).replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim();
+    const list=subject.replace(/ (?:is|are|both)$/,"").split(/\s+(?:va|and)\s+|,\s*/);
+    return list.some(s=>s.replace(/^(?:ca |mon |both |the )/,"")===name);
+  });
+}
+
 export function careHint(state,book){
   if(!state)return;
   const card=state.card;

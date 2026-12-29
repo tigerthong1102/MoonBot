@@ -854,6 +854,60 @@ it.each(["expired","price","both"])("sends just the latest valid reply · %s",as
   expect(sent.filter(t=>t===text)).toHaveLength(mode==="both"?1:0);
   expect(sent.filter(t=>t.includes("Hiện có đủ"))).toHaveLength(mode==="both"?0:1);
 });
+it.each(["Cơm gà có rồi nhé.","Cơm chay 35.000 đồng. Cơm gà có rồi nhé."])("answers an unanswered item in a shared alert · %s",async text=>{
+  await veganStock(0);
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Khi nào có cơm chay báo em nhé");
+  await stock(1);
+  await veganStock(1);
+  await blockDelivery();
+  await queueOwnerReply(text);
+  await say("Khi nào có cơm chay báo em nhé");
+  await releaseDelivery();
+  const sent=test.bot.sent.filter(m=>m.chat_id==="room-first").map(m=>m.text);
+  expect(sent).toContain(text);
+  expect(sent.filter(t=>t.includes("Hiện có đủ 1 Cơm chay"))).toHaveLength(1);
+});
+it("still answers stock if the owner only quotes a price",async()=>{
+  const q="Khi nào có cơm gà báo em nhé";
+  await say(q);
+  await stock(1);
+  await blockDelivery();
+  await queueOwnerReply("Cơm gà giá 45.000 đồng.");
+  await say(q);
+  await releaseDelivery();
+  expect(test.bot.sent.filter(m=>m.text.includes("Hiện có đủ 1 Cơm gà"))).toHaveLength(1);
+});
+it.each([false,true])("deduplicates an identical implicit answer without changing consent · stop %s",async cancel=>{
+  const answer="Hiện có đủ 1 Cơm gà. Chưa giữ hàng.";
+  await say("Giá 1 cơm gà");
+  await stock(1);
+  await blockDelivery();
+  await queueOwnerReply(answer);
+  const stop=test.event("first","Hủy nhắc hàng",{date:++now});
+  now+=3000;
+  await say("Khi nào có cơm gà báo em nhé");
+  if(cancel)expect((await test.hook(stop)).status).toBe(200);
+  await releaseDelivery();
+  const sent=test.bot.sent.filter(m=>m.chat_id==="room-first" && m.text.includes(answer));
+  expect(sent).toHaveLength(1);
+  expect(sent[0].text===answer).toBe(!cancel);
+});
+it("rejects a recovered sixth pending reminder when the customer increases quantity",async()=>{
+  const extras=["Cơm cá","Cơm bò","Cơm vịt","Cơm tôm"];
+  const products=[...test.shop.products,...extras.map(name=>({name,price:35000,limit:0}))];
+  await test.command("importCatalog",{products,consent:true},await sync());
+  await stock(1);
+  await veganStock(0);
+  for(const name of ["Cơm chay",...extras])await say("Khi nào có "+name+" báo em nhé");
+  await blockDelivery();
+  await say("Khi nào có cơm gà báo em nhé");
+  await stock(0);
+  await releaseDelivery();
+  await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  await vi.waitFor(()=>expect(latest()).toContain("5 lời nhắc"));
+  expect((await sync()).tickets[0].state).toBe("open");
+});
 it("keeps a newer parking exchange settled when a resolved mixed answer is cancelled",async()=>{
   await say("Khi nào có cơm gà báo em nhé");
   await say("Đơn hôm qua giao thiếu");

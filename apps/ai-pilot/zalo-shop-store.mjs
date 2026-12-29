@@ -256,7 +256,7 @@ export function shopStore(ledger,key,clock,slot,books) {
         const payload=JSON.parse(open(key,scope(row,reply.id),reply.content));
         if(!affected(payload,reply.position)){
           const stock=payload.replyScope?.stockAlert;
-          if(stock && clock()-reply.created<=15*60_000 && refreshStock?.(stock,reply.id)){
+          if(stock && clock()-reply.created<=15*60_000 && refreshStock?.(stock,reply.id,payload.text)){
             db.prepare("UPDATE zalo_shop_outbox SET content=? WHERE endpoint=? AND id=? AND status IN ('pending','deferred')")
               .run(seal(key,scope(row,reply.id),JSON.stringify(payload)),row.endpoint,reply.id);
           }

@@ -1,7 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {open,seal} from "./ledger-seal.mjs";
-import {available,careHint} from "./zalo-care.mjs";
+import {available,careHint,coversStockReply} from "./zalo-care.mjs";
 
 const maxWatches=5;
 const stockKey=({name,unit})=>digest(JSON.stringify([name,unit]));
@@ -99,11 +99,14 @@ export function careStore(db,key,clock,put,find){
         continue;
       }
       if(existing?.explicit && !request?.watch)continue;
-      if(existing?.notified)changed=true;
-      if(!existing && state.watches.length>=maxWatches){
+      // Restoring a queued answer can retain extra notified items for the
+      // owner. Turning one back into a pending request needs a free slot.
+      if((!existing && state.watches.length>=maxWatches) ||
+         (existing?.notified && state.watches.filter(w=>!w.notified).length>=maxWatches)){
         if(request?.watch)return false;
         continue;
       }
+      if(existing?.notified)changed=true;
       const watch={...item,at:event.timestamp,explicit:!!request?.watch,text:event.text.slice(0,300)};
       if(existing)Object.assign(existing,watch,{notified:false});
       else state.watches.push(watch);
@@ -126,13 +129,13 @@ export function careStore(db,key,clock,put,find){
     // Refresh queued automatic replies even when recentAnswer would coalesce
     // the text. A manually written reply still applies if its facts agree.
     const coverage={};
-    function refreshStock(alert,replyId){
+    function refreshStock(alert,replyId,text){
       if(!request.satisfied || alert.mixed)return false;
-      const item=alert.items.find(w=>sameItem(w) && w.explicit && w.ready && w.count===next.count);
-      if(!item)return false;
-      // Another item could invalidate the combined answer before dispatch.
-      // Keep a fallback until that exact message has a delivery receipt.
-      if(alert.items.length>1){coverage.fallbackFor=replyId;return false;}
+      const item=alert.items.find(w=>sameItem(w) && w.ready && w.count===next.count);
+      if(!item || !coversStockReply(text,request.reply,item,alert.items))return false;
+      // A combined answer can be invalidated by another item. A price enquiry
+      // must retain its original consent even when the texts are identical.
+      if(!item.explicit || alert.items.length>1){coverage.fallbackFor=replyId;return false;}
       item.at=at;
       coverage.covered=true;
       return true;

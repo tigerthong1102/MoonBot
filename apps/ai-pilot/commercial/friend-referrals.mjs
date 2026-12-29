@@ -24,6 +24,12 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       policy INTEGER REFERENCES ai_referral_terms(version),
       CHECK (invitedBy IS NULL OR invitedBy<>code));
     CREATE INDEX IF NOT EXISTS ai_friend_source ON ai_friend_profiles(invitedBy);
+    -- Missing inviters may sync later. Only tombstone a known retirement.
+    CREATE TABLE IF NOT EXISTS ai_retired_friend_codes(code TEXT PRIMARY KEY NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS ai_friend_stop_renewals BEFORE DELETE ON ai_friend_profiles
+      WHEN EXISTS(SELECT 1 FROM account_deletions WHERE owner=OLD.owner) BEGIN
+      INSERT OR IGNORE INTO ai_retired_friend_codes VALUES(OLD.code);
+    END;
     CREATE TRIGGER IF NOT EXISTS ai_friend_retire AFTER INSERT ON account_deletions BEGIN
       UPDATE ai_commissions SET state='withheld'
         WHERE state IN ('pending','approved') AND payout IS NULL
@@ -32,6 +38,12 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
     END;
     CREATE TABLE IF NOT EXISTS ai_friend_rewards(
       payment TEXT PRIMARY KEY NOT NULL REFERENCES ai_commissions(payment));
+    CREATE VIEW IF NOT EXISTS ai_closed_commissions AS
+      SELECT c.payment FROM ai_commissions c JOIN grants g ON g.payment=c.payment
+      LEFT JOIN ai_friend_profiles f ON f.owner=g.owner AND f.policy=c.policy
+      WHERE EXISTS(SELECT 1 FROM account_deletions WHERE owner IN (c.affiliate,g.owner))
+         OR (f.invitedBy IN (SELECT code FROM ai_retired_friend_codes)
+             AND c.payment IN (SELECT payment FROM ai_friend_rewards));
     CREATE INDEX IF NOT EXISTS ai_payout_owner ON ai_payouts(affiliate);
     CREATE VIEW IF NOT EXISTS ai_friend_conversions AS
       SELECT f.invitedBy, a.owner AS inviter, f.owner AS buyer, f.joined, f.review,
@@ -47,6 +59,14 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
   // awards follow the same rules, without reviving a frozen or reversed sale.
   ledger.tx(() => {
     run("INSERT OR IGNORE INTO ai_friend_rewards SELECT payment FROM ai_friend_conversions WHERE state IS NOT NULL");
+    // Older deletions may still be traceable through a recorded award.
+    run(`INSERT OR IGNORE INTO ai_retired_friend_codes
+      SELECT f.invitedBy FROM ai_friend_rewards r JOIN ai_commissions c ON c.payment=r.payment
+      JOIN account_deletions d ON d.owner=c.affiliate JOIN grants g ON g.payment=c.payment
+      JOIN ai_friend_profiles f ON f.owner=g.owner AND f.policy=c.policy WHERE f.invitedBy IS NOT NULL`);
+    run(`UPDATE ai_commissions SET state='withheld'
+      WHERE payout IS NULL AND state IN ('approved','pending')
+        AND payment IN (SELECT payment FROM ai_closed_commissions)`);
     run(`UPDATE ai_commissions SET state='approved',releaseAt=?
       WHERE state='pending' AND payout IS NULL AND amount>0 AND payment IN (
         SELECT r.payment FROM ai_friend_rewards r JOIN grants g ON g.payment=r.payment
@@ -73,6 +93,7 @@ export function friendReferrals({ ledger, get, run, audit }, policy) {
       const saved = get("SELECT * FROM ai_friend_profiles WHERE owner=?", owner);
       if (saved && (saved.code !== code || saved.invitedBy !== invitedBy || saved.joined !== joined))
         throw new Fault(409, "referral_identity_changed");
+      if (get("SELECT 1 FROM ai_retired_friend_codes WHERE code=?", code)) throw new Fault(409, "referral_identity_changed");
       if (!saved) {
         run("INSERT INTO ai_friend_profiles VALUES(?,?,?,?,?,NULL)", owner, code, invitedBy, joined, +review);
         run(`UPDATE ai_commissions SET affiliate=? WHERE affiliate IS NULL AND payment IN (

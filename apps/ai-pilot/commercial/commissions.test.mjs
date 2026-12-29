@@ -1,3 +1,4 @@
+import { adjustments } from "./adjustments.mjs";
 import { once } from "node:events";
 import { accountServer } from "./account.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
@@ -287,6 +288,33 @@ test("retirement excludes approved but unpaid commissions from payout", () => {
     assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state, "approved");
     s.run("INSERT INTO account_deletions VALUES(?,?,?,?)", owner, "unique-id", "proof", Date.now());
     assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state, "withheld");
+  }
+});
+
+test("a retired party cannot earn again through renewal, adjustment replay or partial release", () => {
+  for (const owner of ["a","affiliate"]) for (const partial of [false,true]) {
+    const { s, pay } = fixture();
+    s.referrals.friends.sync("affiliate", inviter, true);
+    s.referrals.friends.sync("a", referred, true);
+    pay("a");
+    s.run("INSERT INTO account_deletions VALUES(?,?,?,?)",owner,"id","proof",Date.now());
+    const subtotal = partial ? 950 : 1900;
+    const totals = n => ({currency_code:"USD", subtotal:String(n), tax:"0", total:String(n)});
+    const adjust = adjustments(s);
+    const txn = {id:"a0", customer_id:"customer", subscription_id:"a",
+      details:{totals:totals(1900),adjusted_totals:totals(subtotal)},
+      adjustments:[{id:"adj_"+"a".repeat(26),action:"refund",status:partial?"approved":"rejected",
+        customer_id:"customer",subscription_id:"a",transaction_id:"a0",currency_code:"USD",
+        updated_at:new Date().toISOString(),totals:totals(950)}]};
+    adjust.apply(txn,{amount:1900});
+    if (partial) adjust.release("a0",s.get("SELECT evidence FROM ai_retained WHERE payment='a0'").evidence,"reviewer");
+    adjust.apply(txn,{amount:1900});
+    assert.equal(s.get("SELECT state FROM ai_commissions WHERE payment='a0'").state,"withheld");
+    if (owner==="affiliate") {
+      pay("a",1);
+      assert.ok(s.get("SELECT 1 FROM grants WHERE payment='a1'"));
+      assert.equal(s.get("SELECT count(*) n FROM ai_commissions").n,1);
+    }
   }
 });
 

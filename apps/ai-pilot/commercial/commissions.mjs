@@ -100,7 +100,8 @@ export function commissions({ ledger, get, run, audit }) {
       LEFT JOIN opc_referral_codes k ON k.code=r.code
       LEFT JOIN ai_friend_profiles f ON f.owner=r.buyer AND f.policy=r.policy AND r.code IS NULL
       LEFT JOIN ai_friend_profiles a ON a.code=f.invitedBy
-      WHERE r.buyer=? AND r.catalog='ai-v1' AND (k.owner IS NOT NULL OR f.invitedBy IS NOT NULL)`,
+      WHERE r.buyer=? AND r.catalog='ai-v1' AND (k.owner IS NOT NULL OR
+        (f.invitedBy IS NOT NULL AND f.invitedBy NOT IN (SELECT code FROM ai_retired_friend_codes)))`,
       buyer,
     );
     if (!row) return;

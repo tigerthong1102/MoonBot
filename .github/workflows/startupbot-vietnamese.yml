@@ -94,10 +94,12 @@ jobs:
   ios:
     needs: scope
     if: needs.scope.outputs.required == 'true'
-    runs-on: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'macos-26-intel' || 'macos-26' }}
+    # Both standard hosted ARM images ship Xcode 26.2. PR and merge-group reruns use
+    # the alternate image; scheduled and manually dispatched runs retain Tahoe coverage.
+    runs-on: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.run_attempt == '1' && 'macos-15' || 'macos-26' }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-      EXPECTED_ARCH: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'x86_64' || 'arm64' }}
+    # Leave the cap unchanged until real hosted ARM timing and pass evidence exist.
     timeout-minutes: 130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -105,7 +107,7 @@ jobs:
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           arch=$(uname -m)
-          test "$arch" = "$EXPECTED_ARCH"
+          test "$arch" = arm64
           version=$(xcodebuild -version)
           printf '%s\n' "$version"
           test "$version" = $'Xcode 26.2\nBuild version 17C52'

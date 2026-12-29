@@ -299,6 +299,14 @@ final class PhoneTwinChatTests: XCTestCase {
             let found = try XCTUnwrap(passages(first,sheet).first)
             XCTAssertTrue(found.contains("29 USD") && found.contains("Gói A") && !found.contains("12 USD"),lead)
         }
+        for separator in ["; ",". ","\n",", "] {
+            let prefix = "Giá mua gói A: 12 USD"+separator
+            let sheet = prefix+"Giá bán: 29 USD."
+            XCTAssertEqual(try passages(first,sheet),["gói A:\nGiá bán: 29 USD."])
+            XCTAssertTrue(try passages(second,sheet).isEmpty)
+            XCTAssertTrue(try passages(first,prefix+owner).isEmpty)
+            XCTAssertEqual(try passages(second,prefix+owner),[owner])
+        }
         let costTable = "Gói,Giá mua (USD),Ghi chú\nGói A,12,Chưa có giá bán\nGói B,19,Chờ duyệt"
         for entry in [costTable,costTable.replacingOccurrences(of:",12,",with:",,")] {
             XCTAssertTrue(try passages(first,entry).isEmpty)

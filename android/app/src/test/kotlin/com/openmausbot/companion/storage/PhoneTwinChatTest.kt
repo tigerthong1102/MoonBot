@@ -1194,6 +1194,23 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun adjacentRetailPriceInheritsOnlyThePlanName() {
+        for ((i,separator) in listOf("; ",". ","\n",", ").withIndex()) {
+            val prefix = "Giá mua gói A: 12 USD"+separator
+            PhoneTwinChat(File(temp.root,"inherit-$i.db")).use { chat ->
+                chat.memory.addDocument("Pair",prefix+"Giá bán: 29 USD.")
+                assertEquals(setOf("gói A:\nGiá bán: 29 USD."),chat.memory.draftPassages("Giá bán gói A?"))
+                assertTrue(chat.memory.draftPassages("Giá bán gói B?").isEmpty())
+            }
+            PhoneTwinChat(File(temp.root,"different-$i.db")).use { chat ->
+                val other = "Giá bán gói B: 35 USD."
+                chat.memory.addDocument("Other",prefix+other)
+                assertTrue(chat.memory.draftPassages("Giá bán gói A?").isEmpty())
+                assertEquals(setOf(other),chat.memory.draftPassages("Giá bán gói B?"))
+            }
+        }
+    }
+
     @Test fun purchaseColumnNotesCannotStartRetailSections() {
         val costs = "Gói,Giá mua (USD),Ghi chú\nGói A,12,Chưa có giá bán\nGói B,19,Chờ duyệt"
         for ((i,entry) in listOf(costs,costs.replace(",12,",",,")).withIndex()) {

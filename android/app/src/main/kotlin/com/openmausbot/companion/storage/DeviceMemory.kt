@@ -39,6 +39,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private const val OWNER_LABEL = """(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"""
         private val ownerSection = Regex("""^(?:#{1,6}\s|$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
         private val ownerAfterQuote = Regex("""[\s;；,，.!?。！？:：—–-]*(?=$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
+        private val pricedPlan = Regex("""^(?:giá\s+mua\s*[:：]?\s*)?((?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|[0-9]+))\s*[:：=-]?\s*(?:giá\s+mua\s*[:：=]?\s*)?(?:là\s+)?(?:(?:[a-z]{3}|\p{Sc})\s*)?\d[\d.,]*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?[.;；,，]?$""", RegexOption.IGNORE_CASE)
         private val plainPlan = Regex("""^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$""")
         private val sharedSubject = Regex("""^(?:both|cả\s+(?:hai|2))(?![\p{L}\p{N}])""")
         private val paragraphBreak = Regex("""\r\n|[\r\n\f\u2028\u2029]""")
@@ -893,6 +894,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var saleList = false
         var pendingHeading: String? = null
         var pendingPlan: String? = null
+        var purchasePlan: String? = null
         var applies = true
         val recent = mutableListOf<String>()
         val rows = java.text.Normalizer.normalize(body, java.text.Normalizer.Form.NFC).replace(listWrap,"$1 ")
@@ -932,6 +934,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                     if (inPurchase) pendingHeading = null
                     if (!inPurchase && !selling) pendingPlan = null
                 }
+                if (selling && labels.isEmpty()) purchasePlan?.let { pendingPlan = "$it:" }
+                purchasePlan = null
                 if (priceHeading.matches(clause)) {
                     inPurchase = !buying && purchasePrice.containsMatchIn(clause)
                     if (depth == 0 && inPurchase) parents.clear()
@@ -959,6 +963,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 }
                 if (selling) inPurchase = false
                 if (!buying && purchasing) {
+                    if (applies && labels.isNotEmpty()) {
+                        val raw = java.text.Normalizer.normalize(part,java.text.Normalizer.Form.NFC)
+                        purchasePlan = pricedPlan.matchEntire(raw.replace(emphasis,"").trim().replaceFirst(listMarker,""))?.groupValues?.get(1)
+                    }
                     if (heading) {
                         if (applies && (customer.containsMatchIn(clause) || saleCondition(clause))) return null
                         if (depth == 0) parents.clear()

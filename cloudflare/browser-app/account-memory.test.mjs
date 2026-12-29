@@ -250,6 +250,14 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
       const found=retail(sheet,"goi a");
       assert.ok(found?.includes("29 USD") && found.includes("Gói A") && !found.includes("12 USD"),lead);
     }
+    for (const separator of ["; ",". ","\n",", "]) {
+      const prefix="Giá mua gói A: 12 USD"+separator;
+      const sheet=prefix+"Giá bán: 29 USD.";
+      assert.equal(retail(sheet,"goi a"),"gói A:\nGiá bán: 29 USD.");
+      assert.equal(retail(sheet),undefined);
+      assert.equal(retail(prefix+price,"goi a"),undefined);
+      assert.equal(retail(prefix+price),price);
+    }
     const table="Gói,Giá mua (USD),Ghi chú\nGói A,12,Chưa có giá bán\nGói B,19,Chờ duyệt";
     for (const entry of [table,table.replace(",12,",",,")]) {
       assert.equal(retail(entry),undefined);

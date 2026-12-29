@@ -923,6 +923,8 @@ extension PhoneTwinChat {
         }
     }
 
+    private static let pricedPlan = try? NSRegularExpression(pattern:#"(?i)^(?:giá\s+mua\s*[:：]?\s*)?((?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|[0-9]+))\s*[:：=-]?\s*(?:giá\s+mua\s*[:：=]?\s*)?(?:là\s+)?(?:(?:[a-z]{3}|\p{Sc})\s*)?\d[\d.,]*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?[.;；,，]?$"#)
+
     private static func salePassage(_ text:String, includePurchase:Bool, requested:[String]) -> String {
         guard let source = ownerPriceText(text,includePurchase:includePurchase), !source.isEmpty else { return "" }
         let rows = source.precomposedStringWithCanonicalMapping.replacingOccurrences(of:#"(?i)([,，;；])\h*(?:\r\n?|\n)\h*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)"#,with:"$1 ",options:.regularExpression)
@@ -931,7 +933,7 @@ extension PhoneTwinChat {
         var purchase = false, selected = true, saleList = false
         var recent = [String]()
         var hasTarget = false, hasTerms = false
-        var planHeading:String?, sectionHeading:String?
+        var planHeading:String?, sectionHeading:String?, purchasePlan:String?
         var kept = [String]()
         for line in clauses {
             let value = priceTitle(line)
@@ -962,7 +964,10 @@ extension PhoneTwinChat {
                 if !purchase && !sale { planHeading = nil }
             }
             let cost = value.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil
+            if sale && plans.isEmpty, let purchasePlan { planHeading = purchasePlan+":" }
+            if !value.isEmpty { purchasePlan = nil }
             if !includePurchase && !sale && cost {
+                if selected && !plans.isEmpty { purchasePlan = field(pricedPlan,value) }
                 if heading || (depth > 0 && !priceEvidence(value)) || value.range(of:#"(?i)\bgiá\s+mua(?:\s*(?:[(（]\s*[a-z]{3}\s*[)）]|[a-z]{3}))?\s*$"#,options:.regularExpression) != nil {
                     if depth == 0 { parents.removeAll() }
                     purchase = true

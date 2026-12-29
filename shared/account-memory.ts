@@ -108,11 +108,12 @@ function priceHeading(line:string) {
       /^(?:#+\s*)?(?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（]?[a-z]{3}[)）]?)?$/iu.test(value));
 }
 
+const pricedPlan=/^(?:giá\s+mua\s*[:：]?\s*)?((?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|[0-9]+))\s*[:：=-]?\s*(?:giá\s+mua\s*[:：=]?\s*)?(?:là\s+)?(?:(?:[a-z]{3}|\p{Sc})\s*)?\d[\d.,]*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?[.;；,，]?$/iu;
 export function withoutPurchaseCosts(text:string) {
   if (!cost.test(priceLine(text))) return text;
   const parents:boolean[]=[];
   let purchase=false, saleList=false;
-  let pendingPlan="", pendingSale="";
+  let pendingPlan="", pendingSale="", purchasePlan="";
   const keep:string[]=[];
   const rows=withoutPurchaseTables(text).split("\n");
   for (const line of rows.flatMap(row=>cost.test(priceLine(row))
@@ -133,6 +134,8 @@ export function withoutPurchaseCosts(text:string) {
       if (!purchase && !selling) pendingPlan="";
     }
     if (named || cost.test(value)) pendingPlan=pendingSale="";
+    if (selling && !named && purchasePlan) pendingPlan=purchasePlan+":";
+    if (value) purchasePlan="";
     if (pendingPlan && selling && priceHeading(value)) {
       purchase=false;
       pendingSale=value;
@@ -155,6 +158,7 @@ export function withoutPurchaseCosts(text:string) {
         continue;
       }
       if (selling) return "";
+      if (named) purchasePlan=pricedPlan.exec(value)?.[1] ?? "";
       if (priceHeading(value) || (depth && !priceEvidence(value))) {
         if (named && planCondition(value)) return "";
         if (named && !priceEvidence(value)) pendingPlan=value.replace(/(?<!\p{L})giá\s+mua(?!\p{L})\s*/iu,"").trim();

@@ -19,16 +19,20 @@ function question(items: PhotonIncoming[], queued: (m: PhotonIncoming) => boolea
   if (start < 0) return;
   const first = items[start]!;
   const parts = [first];
+  const correction = /^(?:correction|actually|i meant|make that|đính chính|ý tôi là|sửa lại)(?:[\s,:.-]|$)/iu;
+  let revised = false;
   for (const next of items.slice(start + 1, start + 4)) {
     const previous = parts.at(-1)!;
+    const revises = correction.test(next.text.trim());
     if (!queued(next) || previous.at >= next.at || next.at - first.at > 3000 ||
-        /[?!？！]/u.test(previous.text) || previous.text.length > 100) break;
+        (!revises && (/[?!？！]/u.test(previous.text) || previous.text.length > 100))) break;
+    revised ||= revises;
     parts.push(next);
-    if (/[?？]$/u.test(next.text.trim())) {
-      const text = parts.map(m => m.text).join("\n");
-      if (validText(text) && redactSecretsInText(text) === text) return { parts, text, item: next };
-      break;
-    }
+  }
+  const last = parts.at(-1)!;
+  if (parts.length > 1 && (revised || /[?？]$/u.test(last.text.trim()))) {
+    const text = parts.map(m => m.text).join("\n");
+    if (validText(text) && redactSecretsInText(text) === text) return { parts, text, item: last };
   }
   return { parts: [first], text: first.text, item: first };
 }

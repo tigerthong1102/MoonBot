@@ -375,3 +375,19 @@ it("keeps the same mailbox cursor across a transient network failure and stops o
   await vi.advanceTimersByTimeAsync(180_000);
   expect(f.recent).toHaveBeenCalledTimes(4);
 });
+
+it("reports interrupted monitoring with the last successful check and clears it after explicit reapproval", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  await f.call("POST", f.fields);
+  await f.arm();
+  const lastCheck = Date.now();
+  for (let i = 0; i < 3; i++) f.recent.mockRejectedValueOnce(new EmailError("network", "Temporary failure"));
+  await vi.advanceTimersByTimeAsync(240_000);
+  const state = (await f.call("GET")).result;
+  expect(state.active).toBeUndefined();
+  expect(state.interruptedAt).toBe(lastCheck);
+  expect(f.recent).toHaveBeenCalledTimes(4);
+  expect(f.enqueue).not.toHaveBeenCalled();
+  expect((await f.arm()).result.interruptedAt).toBeUndefined();
+});

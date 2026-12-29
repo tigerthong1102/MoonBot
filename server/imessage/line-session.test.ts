@@ -236,7 +236,7 @@ it.each(["STOP", "edit", "delete"])("checks for %s during delivery before exposi
   } finally { f.session.stop(); }
 });
 
-it.each(["STOP!", "Stop.", "Please stop", "Stop please", "Stop texting me please", "Stop texting me"])("recognizes a clear opt-out: %s", async text => {
+it.each(["STOP!", "Stop.", "Please stop", "Stop please", "Stop texting me please", "Stop sending messages.", "Please stop sending me texts", "Stop texting me"])("recognizes a clear opt-out: %s", async text => {
   const f = conversation();
   try {
     f.add("one", text);
@@ -286,7 +286,7 @@ it.each([false, true])("combines a visible budget correction into one checked tu
   } finally { f.session.stop(); vi.useRealTimers(); }
 });
 
-it("retains the last question and corrections within a single remaining model turn", async () => {
+it.each(["Budget $200.", "Can I spend $200?"])("retains the correction to %s in the final turn", async original => {
   vi.useFakeTimers();
   const f = conversation();
   try {
@@ -294,7 +294,7 @@ it("retains the last question and corrections within a single remaining model tu
       f.add(String(i), "Next?");
       await f.session.poll();
     }
-    const lines = ["Budget $200.", "Correction, $20.50.", "I have one hour. What should I test?"];
+    const lines = [original, "Correction, $20.50.", "I have one hour. What should I test?"];
     lines.forEach((text, i) => f.add("part-" + i, text, Date.now() + 300 * i));
     await f.session.poll();
     expect(f.generate).toHaveBeenCalledTimes(20);

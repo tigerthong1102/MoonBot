@@ -102,6 +102,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       }
       setNotice(t(action === "verify" && reason === "awaiting_first_message" ? "line.awaitingFirst" :
         reason === "not_linked" ? "line.proofMissing" : reason === "model" ? "imessage.model" :
+        reason === "line_inventory_denied" ? "line.inventoryDenied" :
         reason === "inventory" ? "line.inventory" : reason === "busy" ? "line.busy" : reason === "wait" ? "line.wait" : "line.failed"));
       setPaid(false);
     } finally {

@@ -49,6 +49,7 @@ export function disconnectedToken(service: EmailService, bot: string): string | 
 export function botAddresses(service: EmailService, deps: AddressDeps, schema: z.ZodType<Connect>) {
   type Watch = { id: string; until: number; ready: boolean; valid(): boolean; stop(): void };
   const watches = new Map<string, Watch>();
+  const interruptions = new Map<string, { assignment: string; lastCheck: number; until: number }>();
   const pauses = new Map<string, symbol>();
   const connecting = new Map<string, AbortController>();
   const provider = deps.agentMail === undefined ? serverAgentMail : deps.agentMail;
@@ -74,6 +75,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cursor: InboxUidCursor;
     let failures = 0;
+    let lastCheck = Date.now();
     function stop() {
       clearTimeout(timer);
       if (watches.get(bot) === watch) watches.delete(bot);
@@ -97,9 +99,13 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
         try {
           arrival = await nextArrival(account!, service.guard, cursor);
           failures = 0;
+          lastCheck = Date.now();
         } catch (error) {
           // Retry only the read, from the unchanged cursor, within the original approval.
-          if (error instanceof EmailError && error.code === "network" && ++failures <= 2 && valid()) return schedule();
+          if (error instanceof EmailError && error.code === "network" && valid()) {
+            if (++failures <= 2) return schedule();
+            interruptions.set(bot, { assignment: assignment!, lastCheck, until });
+          }
           return stop();
         }
         if (!valid()) return stop();
@@ -133,6 +139,8 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     try {
       cursor = (await nextArrival(account, service.guard)).cursor;
       if (!valid() || !alive()) { stop(); return false; }
+      interruptions.delete(bot);
+      lastCheck = Date.now();
       watch.ready = true;
       schedule();
       return true;
@@ -151,10 +159,14 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       const mailbox = service.store.dedicated(bot);
       const watch = active(bot);
       const allowed = deps.permitted(bot);
+      const interrupted = interruptions.get(bot);
+      if (interrupted && (!allowed || !mailbox || Date.now() >= interrupted.until ||
+          service.store.assignmentId(bot) !== interrupted.assignment)) interruptions.delete(bot);
       return {
         address: mailbox?.address, assignment: assignmentToken(bot),
         disconnected: service.store.disconnected(bot), disconnectedRevision: disconnectedToken(service, bot),
         sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
+        interruptedAt: interruptions.get(bot)?.lastCheck,
         allowed, ...(watch?.ready && { active: watch.id, until: watch.until }),
         managed: { available: Boolean(provider && allowed), connected: service.store.managedConnected(bot),
           known: Boolean(service.store.managed(bot)), domain: service.store.managed(bot)?.domain ?? provider?.domain },
@@ -219,6 +231,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       if (input.assignment !== assignmentToken(bot)) return fail(409);
       if (input.routine === null) {
         pauses.set(bot, Symbol());
+        interruptions.delete(bot);
         watches.get(bot)?.stop();
       } else {
         if (lastPause !== pauses.get(bot)) return fail(409);

@@ -297,7 +297,7 @@ it("fails closed if STOP reaches the newest page during pagination", async () =>
     .mockResolvedValueOnce(json({ messages: [head], next_cursor: "more" }))
     .mockResolvedValueOnce(json({ messages: [f.row] }));
   f.inbox.unshift({ ...f.row, id: "opt-out-now", parts: [{ type: "text", value: "STOP" }] });
-  await expect(f.client.incoming(line, f.item.at, undefined, scope)).rejects.toThrow("linq_unavailable");
+  expect(await f.client.incoming(line, f.item.at, undefined, scope)).toEqual([{ ...f.item, id: "opt-out-now", text: "STOP" }]);
   expect(f.calls.at(-1)!.url.searchParams.has("cursor")).toBe(false);
   expect(f.send).not.toHaveBeenCalled();
 });
@@ -306,4 +306,25 @@ it("rejects conflicting text on an otherwise matching delivery receipt", async (
   const f = fixture();
   await expect(f.client.delivery(line, scope.peer, space, f.sent.id, new AbortController().signal, false, "Other turn"))
     .rejects.toThrow("linq_unavailable");
+});
+
+it.each([true, false])("reconciles a moving paginated inbox without repeating an answer, metadata only=%s", async metadata => {
+  const f = fixture();
+  const next = { ...f.row, id: "next-question", parts: [{ type: "text", value: "Another?" }] };
+  if (!metadata) f.inbox.push(next);
+  f.read.mockResolvedValueOnce(json({ phone_numbers: [phone] })).mockResolvedValueOnce(json(f.room))
+    .mockResolvedValueOnce(json({ messages: [{ ...f.row, is_read: false }], next_cursor: "more" }))
+    .mockResolvedValueOnce(json({ messages: [] }));
+  const items = await f.client.incoming(line, f.item.at, undefined, scope);
+  expect(items.map(item => item.id)).toEqual(metadata ? [f.item.id] : [f.item.id, next.id]);
+  expect(f.calls.filter(c => c.url.pathname.endsWith("/messages"))).toHaveLength(metadata ? 3 : 4);
+  expect(f.send).not.toHaveBeenCalled();
+});
+
+it("distinguishes a restricted inventory key from an empty pool without disclosing provider details", async () => {
+  const f = fixture();
+  f.read.mockResolvedValueOnce(json({ message: "Private details" }, 403));
+  await expect(f.client.listLines()).rejects.toThrow(/^linq_inventory_denied$/);
+  expect(f.read).toHaveBeenCalledOnce();
+  expect(f.send).not.toHaveBeenCalled();
 });

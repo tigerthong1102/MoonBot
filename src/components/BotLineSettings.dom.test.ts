@@ -163,12 +163,15 @@ it.each([
   } finally { await act(async () => root.unmount()); }
 });
 
-it("clears only a recovered polling failure and preserves a failed owner action", async () => {
+it.each([
+  [409, "inventory", "No approved Linq number"],
+  [502, "line_inventory_denied", "Linq denied access to the number list"],
+] as const)("clears only a recovered polling failure and preserves the %s owner error", async (code, reason, notice) => {
   vi.useFakeTimers();
   const host = document.createElement("div"), root = createRoot(host);
   let fail = false;
   vi.mocked(api).mockReset().mockImplementation(async (_, init) => {
-    if (init?.body) throw new ApiError("Private action", 409, { error: "inventory" });
+    if (init?.body) throw new ApiError("Private action", code, { error: reason });
     if (fail) throw new ApiError("Private connection", 503);
     return { configured: true, kind: "dedicated", canOrder: false };
   });
@@ -198,7 +201,7 @@ it("clears only a recovered polling failure and preserves a failed owner action"
     }
     await act(async () => assign.click());
     await tick();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain("No approved Linq number");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(notice);
     expect(host.textContent).not.toContain("Private");
     expect(vi.mocked(api).mock.calls.filter(([, init]) => init?.body)).toHaveLength(1);
   } finally { await act(async () => root.unmount()); vi.useRealTimers(); }

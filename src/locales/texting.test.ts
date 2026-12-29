@@ -3,7 +3,7 @@ import { shippedLanguages } from "../../shared/localization/languages";
 import { en, loadLocalePack, type LocaleKey } from "./index";
 
 const linqCopy = [
-  "line.subtitle", "line.notice", "line.failed", "line.connect", "line.inventory", "line.setup",
+  "line.subtitle", "line.notice", "line.failed", "line.connect", "line.inventory", "line.inventoryDenied", "line.setup",
   "line.agree", "line.accepted", "line.delivered", "imessage.changed",
 ] satisfies LocaleKey[];
 
@@ -12,7 +12,7 @@ const disclosures = [
   "line.awaitingFirst", "line.proofMissing", "line.charge", "line.fallback", "line.consent",
   "line.order", "line.start", "imessage.stop", "botAddress.managedAccept", "botAddress.managedDetails",
   "botAddress.shared", "botAddress.sharedScope", "botAddress.sharedApproved", "botAddress.sharedRefresh",
-  "botAddress.noPassword", "botAddress.routines", "botAddress.watch", "botAddress.active", "botAddress.pause",
+  "botAddress.noPassword", "botAddress.routines", "botAddress.watch", "botAddress.interrupted", "botAddress.active", "botAddress.pause",
 ] satisfies LocaleKey[];
 
 it.each(shippedLanguages)("localizes owner restrictions, delivery, billing, sharing and consent in $id", async ({ id }) => {

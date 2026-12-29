@@ -7,6 +7,7 @@ import { botMoveRefusal } from "../bot-moves.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { configuredLines, type LineService } from "../imessage/managed.ts";
 import { belongsTo, lineSession, type VerifiedPeer } from "../imessage/line-session.ts";
+import { LinqInventoryDenied } from "../imessage/linq-http.ts";
 import { PhotonError } from "../imessage/photon-http.ts";
 import type { PhotonLine } from "../imessage/photon.ts";
 import type { KnowledgeAnswerDeps } from "./knowledge-answers.ts";
@@ -277,6 +278,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         return fail(409, "awaiting_first_message");
       }
       if (err instanceof PhotonError && err.code === "photon_line_changed") return fail(409, "changed");
+      if (err instanceof LinqInventoryDenied) return fail(502, "line_inventory_denied");
       return fail(502, "provider");
     } finally {
       res.off("close", cancel);

@@ -1,6 +1,9 @@
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
 
+export class LinqInventoryDenied extends Error {
+  constructor() { super("linq_inventory_denied"); }
+}
 export function invalidLinq(): never { throw new Error("linq_unavailable"); }
 export function checked<T>(schema: z.ZodType<T>, raw: unknown): T {
   const value = schema.safeParse(raw);
@@ -43,11 +46,15 @@ export function linqHttp(apiKey: string, transport: typeof fetch) {
           ...(body && { body: JSON.stringify(body) }) }).catch(() => undefined);
         if (res && !res.redirected && res.status === (body ? 202 : 200)) return await read(res);
         await res?.body?.cancel();
+        if (!body && path === "/phone_numbers" && res?.status === 403 && !res.redirected) throw new LinqInventoryDenied();
         // Linq may repeat a failed message even for the same key. Retry transient reads only.
         if (body || attempt || (res && (res.redirected || res.headers.has("retry-after") || ![502, 503, 504].includes(res.status)))) break;
         await wait(300, undefined, { signal });
       }
-    } catch { return invalidLinq(); }
+    } catch (error) {
+      if (error instanceof LinqInventoryDenied) throw error;
+      return invalidLinq();
+    }
     return invalidLinq();
   };
 }

@@ -1,5 +1,6 @@
 import {cashier,cashierView} from "../business-api/operator.mjs";
 import {needsReview,orderTransfer,printerStatus,reconcileHandoff,station} from "../business-api/print-jobs.mjs";
+import {compileAnswers} from "./zalo-knowledge.mjs";
 import {stockRows} from "./zalo-inventory.mjs";
 import {syncOrderTicket,updateTicket} from "./zalo-tickets.mjs";
 import { shopIngress } from "./zalo-shop-ingress.mjs";
@@ -72,6 +73,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       stopPrinter(row);
       row.phase="paused";
       row.data.authority++;
+      delivery.withdrawAnswers(row);
       store.cancelPending(row);
       store.save(row);
       store.publish(row,"Zalo","Quyền tự động hóa tạm dừng. Đã hủy các tin chờ gửi. Kiểm tra gói trước khi kết nối lại.");
@@ -82,7 +84,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const atLimit=row=>!plan(row.owner,row.data.authorization?.providerPlan) &&
     store.daily(row)>=Math.min(configFor(row.owner).limit,row.data.limit);
   const delivery=shopDelivery({ledger,store,clock,slot,changed,background:settings.zaloBackground,enabled:owner=>enabled(owner)&&admitted(owner),allowed,parallel:settings.zaloShop.parallel,perSecond:settings.zaloShop.perSecond,limit:owner=>configFor(owner).limit,
-    plan,
+    plan,answersAllowed:()=>settings.zaloInboxDesk===true,
     provider:{send:(token,to,text,signal,photo)=>sendZaloPrivateText(token,to,photo?.caption ?? text,signal,http,
       photo?new Blob([photo.png],{type:"image/png"}):undefined)}});
   const callback=row=>settings.mobileOrigin+"/hooks/zalo-shop/"+row.endpoint;
@@ -97,6 +99,9 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const off=cfg=>({slot,phase:"off",termsVersion,method:cfg.token?"managed":cfg.qrAllowed?"qr":"token",shop:cfg.shop,...(!cfg.shop?{canPrepareSales:true}:{}),...(cfg.ownerPlan?{providerPlan:true}:{}),...(cfg.allowPlan?{allowPlan:true}:{}),limit:cfg.defaultLimit??cfg.limit,...(cfg.allowPlan || cfg.defaultLimit<cfg.limit?{maxLimit:cfg.limit}:{})});
   function view(row,page=0,before,draftIds,focusTicket) {
     const data=store.view(row,page,focusTicket);
+    const answers=row.data.answers;
+    if(settings.zaloInboxDesk)data.answers={text:answers?.text??"",automatic:settings.zaloInboxDesk===true && !!answers?.automatic,
+      ...(settings.zaloInboxDesk===true?{}:{draftOnly:true})};
     if(Array.isArray(draftIds) && draftIds.length && draftIds.length<=128){
       const visible=new Set(data.tickets.map(t=>t.id));
       data.draftVersions={};
@@ -133,7 +138,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     // Incoming messages do not invalidate owner settings if their authority is unchanged.
     if (b.action==="importCatalog" && b.firstCatalog===true && row.data.authorization?.mode==="ready" &&
         b.authority===row.data.authority)return row;
-    if (["previewPaymentQr","paymentQr","seller","startSales"].includes(b.action) && b.authority===row.data.authority) return row;
+    if (["previewPaymentQr","paymentQr","seller","startSales","answers"].includes(b.action) && b.authority===row.data.authority) return row;
     if (["edit","step","destination","payment"].includes(b.action) && b.authority===row.data.authority &&
         row.data.book.orders.some(o=>o.id===b.id && o.at===b.orderAt && o.revision===b.orderRevision)) return row;
     fail("shop_changed");
@@ -229,18 +234,23 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
     return finish(owner,row,c,check);
   }
   async function execute(owner,session,b,authorize) {
+    const clearing=b.action==="answers" && b.text==="" && b.automatic===false;
     const check=()=>{if (!enabled(owner)) fail("not_found",404);
       authorize();ledger.requireOpen(owner);
-      if(settings.zaloLive && !["sync","pause","disconnect","cancelLogin"].includes(b.action) && !settings.shopActive(owner))fail("shop_inactive",403);};
+      if(settings.zaloLive && !clearing && !["sync","pause","disconnect","cancelLogin"].includes(b.action) && !settings.shopActive(owner))fail("shop_inactive",403);};
     check();
     const row=current(owner);
     if (b.action==="attention") {
       if(!row)return {connected:false};
       const inbox=store.inbox.attention(row);
+      const held=db.prepare("SELECT id,orderId FROM zalo_shop_outbox WHERE endpoint=? AND status='unknown' ORDER BY created,rowid LIMIT 1").get(row.endpoint);
+      const alert=held?.orderId==="answers";
       const pending=row.data.book.orders.filter(o=>o.paymentReview || (o.phase==="cancelled" && o.paid && !o.refunded) || (!o.contactExpired && o.hold));
       const queued=store.queuedCustomers(row);
       const blocked=queued.size && atLimit(row) ? row.data.book.orders.filter(o=>!o.contactExpired && queued.has(o.id) && !pending.includes(o)) : [];
       const first=pending.find(o=>o.paymentReview)??pending.find(o=>o.phase==="cancelled")??pending[0];
+      const count=pending.length+blocked.length+(inbox?.n??0)+(alert?1:0);
+      if(!first && alert)return {connected:true,thread:row.thread,count,kind:"question",topic:"answerReview",id:"YC-held-"+held.id};
       if(!first && !inbox && blocked.length)
         return {connected:true,thread:row.thread,count:blocked.length,kind:"order",topic:"sendLimit",id:blocked[0].id};
       const kind=first ? first.paymentReview?"payment":first.phase==="cancelled"?"refund":"order" : inbox?"question":undefined;
@@ -251,7 +261,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         const last=ticket?.messages.findLast(m=>m.from==="customer")?.text??"";
         topic=/\b(?:parking|park a car)\b|chỗ (?:đậu|đỗ|gửi) xe/iu.test(last)?"parking":ticket?.topic;
       }
-      return {connected:true,thread:row.thread,count:pending.length+blocked.length+(inbox?.n??0),kind,topic,id:first?.id??inbox?.id};
+      return {connected:true,thread:row.thread,count,kind,topic,id:first?.id??inbox?.id};
     }
     if (b.action==="sync") {
       if (!row) return off(configFor(owner));
@@ -305,7 +315,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         const prepared=waiting && fresh.data.authorization?.mode==="ready" && fresh.data.authorization.version===termsVersion;
         const pricing=prepared && ["importCatalog","addProduct"].includes(b.action);
         if(b.firstCatalog===true && !pricing)fail("shop_changed");
-        if(waiting && !pricing && !["startSales","seller","pause","resolve"].includes(b.action))fail("shop_consent");
+        if(waiting && !pricing && !["startSales","seller","pause","resolve","answers"].includes(b.action))fail("shop_consent");
         if (b.action==="startSales" || pricing){
           if(fresh.phase!=="active" || !waiting || b.consent!==true ||
               (!pricing && (b.termsVersion!==termsVersion || b.automation!==true)))fail("shop_consent");
@@ -315,6 +325,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           }else{
             const first=pricing?{products:b.action==="addProduct"?[b.product]:b.products,fee:b.fee===undefined?0:b.fee}:b.shop;
             fresh.data.book=newOrderBook(catalog(first));
+            delivery.withdrawAnswers(fresh,fresh.data.answers);
             fresh.data.authorization={...fresh.data.authorization,version:termsVersion,salesAt:clock(),mode:"sales"};
           }
           fresh.data.authority++;
@@ -325,9 +336,19 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           fresh.data.authority++;
           stopPrinter(fresh);
           fresh.phase="paused";
+          delivery.withdrawAnswers(fresh);
           store.cancelPending(fresh);
           store.save(fresh);
           store.publish(fresh,"Chủ cửa hàng","Tạm dừng nhận đơn. Đã hủy các tin chưa gửi.");
+        } else if (b.action==="answers") {
+          if(!settings.zaloInboxDesk || (b.automatic && settings.zaloInboxDesk!==true) ||
+             (fresh.phase!=="active" && !(fresh.phase==="paused" && clearing)) ||
+             b.consent!==true || b.authority!==fresh.data.authority)fail("shop_consent");
+          fresh.data.answers=compileAnswers(b.text,b.automatic);
+          fresh.data.authority++;
+          delivery.withdrawAnswers(fresh,fresh.data.answers);
+          store.publish(fresh,"Ken",fresh.data.answers?"Đã lưu câu trả lời cho khách.":"Đã xóa câu trả lời đã lưu.");
+          store.save(fresh);
         } else if (b.action==="seller") {
           if(fresh.phase!=="active" || b.consent!==true)fail("shop_consent");
           try { fresh.data.seller=b.seller===null?undefined:merchant(b.seller); }
@@ -341,6 +362,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
         } else if (b.action==="paymentQr") {
           if (fresh.phase!=="active" && b.enabled!==false) fail("shop_changed");
           fresh.data.payment=paymentSettings(b);
+          if(fresh.data.payment)books.enablePaymentCodes(fresh);
           fresh.data.authority++;
           store.publish(fresh,"QR thanh toán",fresh.data.payment?"Đã bật QR cho đơn hoàn tất còn phải thu.":"Đã tắt và xóa QR thanh toán.");
           store.save(fresh);
@@ -372,6 +394,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           const changed=book.orders.some(o=>o.phase!=="cancelled" && o.items.some(i=>!next.products.some(p=>p.name===i.name && p.unit===i.unit)));
           if (changed || next.products.some(p=>p.limit<used(book,p.name))) fail("shop_prices_locked");
           book.shop=next;
+          delivery.withdrawAnswers(fresh,fresh.data.answers);
           fresh.data.authority++;
           store.publish(fresh,"Bảng giá","Đã lưu "+next.products.length+" mặt hàng. Giữ nguyên giá các đơn đã chốt.");
           store.save(fresh);
@@ -381,6 +404,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           const next=catalog({...book.shop,products:[...book.shop.products,b.product]},book.shop.products);
           store.inventory.catalog(fresh,next.products);
           book.shop=next;
+          delivery.withdrawAnswers(fresh,fresh.data.answers);
           const item=book.shop.products.at(-1);
           store.publish(fresh,"Cập nhật bảng hàng",item.name+" · "+item.price.toLocaleString("vi-VN")+" ₫ · "+item.limit+" "+(item.unit ?? "phần"));
           store.save(fresh);
@@ -403,6 +427,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
           store.save(fresh);
         } else if (b.action==="resolve") delivery.resolve(fresh,b);
         else extra=events.act(fresh,b);
+        if(["inventory","newShift","importCatalog","addProduct","edit"].includes(b.action))store.inbox.care.restock(fresh);
         return {...view(fresh,b.ticketPage,undefined,b.draftIds),...extra};
       });
       delivery.start(owner);

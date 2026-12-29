@@ -2,13 +2,13 @@ import {createHmac} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {open,seal} from "./ledger-seal.mjs";
 import {editOrder,money,used} from "../../shared/zalo-orders.ts";
-import {lineAmount,scaled,validQuantity} from "../../shared/zalo-units.ts";
+import {englishUnit,lineAmount,scaled,validQuantity} from "../../shared/zalo-units.ts";
 
 const day=86400000;
 const keyFor=(row,customer)=>JSON.stringify([row.endpoint,customer]);
 const scope=(row,peer)=>JSON.stringify(["zalo-favorites-v1",row.owner,row.slot,row.bot,row.endpoint,peer]);
 export function forgetItems(text){
-  return /^(?:quen mon|quen don quen|xoa goi y|forget my orders|forget my usual)[.!]*$/.test(text);
+  return /^(?:quen thong tin|forget my profile|quen mon|quen don quen|xoa goi y|forget my orders|forget my usual)[.!]*$/.test(text);
 }
 const remember=/^(?:nho mon 90 ngay|nho don quen 90 ngay|remember my orders for 90 days)[.!]*$/;
 const again=/^(?:(?:cho|dat|lay|gui)(?: minh| em| anh| chi| toi)? (?:dat |lay )?|minh dat |em dat )?(?:nhu cu|nhu hom truoc|nhu lan truoc|nhu moi khi|mon quen|don quen|dat lai don truoc|the usual|my usual|same as last time|repeat my last order)(?: (tu lay|den lay|pick up|pickup))?(?: (?:nhe|nha|a|please))?[.!]*$/;
@@ -101,7 +101,7 @@ export function favoriteStore(db,key,clock){
       items.push({...line,price:p.price});
     }
     if(repeat)return {items,pickup:!!repeat[1],en};
-    const list=items.map(i=>i.count.toLocaleString(en?"en-US":"vi-VN")+" × "+i.name).join(", ");
+    const list=basketText(items,en);
     const label=last||favorite.times===1?"Lần trước bạn mua":"Bạn hay mua";
     const subject=last||favorite.times===1?"Last time you ordered":"You often order";
     return {until,...reply(label+" "+list+". Giá hiện tại "+money(total)+", chưa tính phí giao. Muốn đặt lại, nhắn “"+
@@ -110,6 +110,11 @@ export function favoriteStore(db,key,clock){
       (last?"Same as last time":"The usual")+"” to reorder or “Forget my orders” to clear suggestions.")};
   }
   return {completed,forget,request,prune:()=>db.prepare("DELETE FROM zalo_favorites WHERE expires<=?").run(clock())};
+}
+
+function basketText(items,en){
+  return items.map(i=>i.count.toLocaleString(en?"en-US":"vi-VN")+
+    (i.unit?" "+(en?englishUnit(i.unit,i.count):i.unit):"")+" × "+i.name).join(", ");
 }
 
 // Only called for an unambiguous repeat request, never a greeting or an active order.
@@ -124,7 +129,7 @@ export function repeatQuote(book,e,sender,name,{items,pickup,en}){
   book.notes.push({id:id+"-0-"+book.notes.length,order:id,to:"inbound",target:sender,text:e.text});
   if(!editOrder(book,id,0,items,"",pickup))throw Error("invalid-repeat");
   if(!order.hold){
-    const lines=items.map(i=>i.count.toLocaleString(en?"en-US":"vi-VN")+" × "+i.name).join(", ");
+    const lines=basketText(items,en);
     const amount=(order.total-order.fee).toLocaleString("en-US")+" VND";
     order.question=en?lines+" · "+amount+". Previous notes do not carry over. "+(pickup
       ?"Pickup. Reply “Confirm "+id+"-"+order.revision+"” to confirm.":"Please send a delivery address or reply “Pickup”."):

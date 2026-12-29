@@ -21,6 +21,20 @@ struct ZaloAttentionTarget: Equatable {
     }
 }
 
+struct ZaloAnswerReview: View {
+    let vi: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(vi ? "Chưa rõ khách đã nhận câu trả lời tự động. Cửa hàng đang tạm dừng gửi tin. Đừng gửi lại." : "Auto-reply delivery is unconfirmed. Sending is paused for this shop. Don’t resend.", systemImage: "exclamationmark.bubble")
+                .foregroundStyle(.red)
+            Text(vi ? "1. Trên StartupBot bản web, mở Zalo và chọn cửa hàng này." : "1. In StartupBot on the web, open Zalo and select this shop.")
+            Text(vi ? "2. Mở “Đối chiếu tin chưa rõ kết quả” nếu có. So sánh nội dung và giờ gửi với hội thoại Zalo." : "2. Open “Review uncertain receipts” if shown. Compare the reply and time with the Zalo chat.")
+            Text(vi ? "3. Nếu khách đã nhận, chọn “Đã kiểm tra, bên nhận có tin”. Nếu muốn bỏ tin này, chọn “Dừng câu trả lời này”." : "3. If the reply arrived, choose “I verified the message arrived”. To discard it, choose “Stop this reply”.")
+        }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("zalo-answer-review")
+    }
+}
+
 struct ZaloAttentionBanner: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scene
@@ -40,6 +54,7 @@ struct ZaloAttentionBanner: View {
     private var vi: Bool { AppLanguage.currentLocale.language.languageCode?.identifier == "vi" }
     private func summary(_ item: ZaloConnection.Attention) -> String {
         switch item.topic ?? item.kind {
+        case "answerReview": return vi ? "Đã dừng gửi tin. Cần đối chiếu câu trả lời tự động." : "Sending paused. Check an unconfirmed auto-reply."
         case "sendLimit": return vi ? "Hết lượt gửi. Kiểm tra đơn đang chờ báo khách." : "Sending limit reached. Check the order awaiting a reply."
         case "parking": return vi ? "Khách hỏi chỗ đậu xe. Bạn xác nhận nhé." : "Please confirm where the customer can park."
         case "price": return vi ? "Khách cần báo giá. Bạn xác nhận giá giúp Ken." : "Please confirm a price for the customer."

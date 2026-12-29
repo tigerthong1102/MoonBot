@@ -15,7 +15,7 @@ const owner="private";
 const readers=new Set(["attention","sync","report","statement","overview","audit","readLayout"]);
 const writers=new Set(["edit","step","collect","ticketReply","ticketState"]);
 const admin=new Set(["cashierInvite","cashierPair","cashierForget","posMode","posPrint","posStart","posStop","posClaim","posVerify","posReceipt","saleClaim","saleVerify","saleReceipt","checkHandoff","begin","activate","reconnect","pause","disconnect","cancelLogin","resolve","startSales","seller","saveLayout",
-  "invite","approveRole","removeRole","destination","payment","refund","reconcileOffline","assign","inventory","importCatalog","addProduct","newShift","previewPaymentQr","paymentQr"]);
+  "invite","approveRole","removeRole","destination","payment","refund","reconcileOffline","assign","inventory","importCatalog","addProduct","newShift","previewPaymentQr","paymentQr","answers"]);
 export const allowedAction=(role,action)=>!!role && (readers.has(action) || writers.has(action) || (role==="admin" && admin.has(action)));
 const headers={"cache-control":"no-store","content-type":"application/json; charset=utf-8","referrer-policy":"no-referrer","x-content-type-options":"nosniff"};
 export const reply=(status,data={})=>new Response(JSON.stringify(data),{status,headers});
@@ -178,7 +178,7 @@ export function storeFor(ctx,env,provider,tenant){
       return reply(200,{armed:true});
     }
     if(b.action==="status")return reply(200,{phase:current()?.phase??"off",mode:publicInbox?"direct":"private",paired:!!peer()?.peer});
-    if(!allowedAction(role,b.action))deny();
+    if(!allowedAction(role,b.action) || (b.writeOff===true && role!=="admin"))deny();
     // Printer heartbeats require admin access but never enqueue Zalo delivery.
     if(!readers.has(b.action) && !["posClaim","posVerify"].includes(b.action))await schedule();
     if(tenant && ["disconnect","activate","begin","reconnect"].includes(b.action))await releaseRoutes();
@@ -186,7 +186,10 @@ export function storeFor(ctx,env,provider,tenant){
     if(tenant && b.action==="disconnect" && result.phase==="off"){
       try{await releaseRoutes();}catch{await schedule();}
     }
-    return reply(200,{...result,canManage:role==="admin"});
+    if(role==="admin")return reply(200,{...result,canManage:true});
+    return reply(200,{...result,canManage:false,answers:undefined,
+      held:result.held && {...result.held,guide:undefined},
+      tickets:result.tickets?.map(t=>({...t,check:undefined}))});
   }
   return {
     shutdown:()=>channel.shutdown(),

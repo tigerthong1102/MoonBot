@@ -16,6 +16,63 @@ async function setup(desk=true,products=[{name:"Cơm gà",price:45000,limit:5}])
   await test.activate();
   return test;
 }
+it.each(["Bí đỏ","Súp bí đỏ"])("distinguishes %s from spilled food in quotes, purchases and availability requests",async name=>{
+  const {hook,event,command,bot}=await setup(true,[{name,price:27000,limit:5}]);
+  for(const [i,item] of [name,name==="Bí đỏ"?"bi do":"sup bi do"].entries()){
+    for(const q of ["Giá "+item,item+" còn không?"]){
+      await hook(event("ask"+i+q.length,q));
+      expect(bot.sent.at(-1).text,q).not.toMatch(/phản ánh|kiểm tra|Chốt DH/);
+    }
+    await hook(event("get"+i,"1 "+item+" tự lấy"));
+    expect(bot.sent.at(-1).text,item).toContain("Chốt DH");
+  }
+  const state=await command("sync");
+  expect(state.orders).toHaveLength(2);
+  expect(state.tickets).toHaveLength(0);
+  await hook(event("spill","Hộp "+name+" bị đổ"));
+  expect(bot.sent.at(-1).text).toContain("phản ánh");
+});
+it("serves unaccented weighed products without overlooking a real spill",async()=>{
+  const {hook,event,command,bot}=await setup(true,[{name:"Bí đỏ",unit:"kg",price:45000,limit:6}]);
+  for(const [i,q] of ["1kg bi do tu lay","minh dat 1 kg bi do tu lay","hoi gia bi do"].entries()){
+    await hook(event("buy"+i,q));
+    expect(bot.sent.at(-1).text,q).toContain("45.000");
+  }
+  const row=await command("sync");
+  expect(row.orders).toHaveLength(2);
+  expect(row.tickets).toHaveLength(0);
+});
+it("uses the same live catalog for English price enquiries, without reserving anything",async()=>{
+  const {hook,event,command,bot,f}=await setup();
+  for(const [q,answer] of [["Price for 3 cơm gà","135,000 VND"],["How much is cơm gà?","45,000 VND"],
+    ["What is the price of 6 cơm gà?","Not enough in stock"]]){
+    await hook(event("shopper",q));
+    expect(bot.sent.at(-1).text,q).toContain(answer);
+    expect(bot.sent.at(-1).text).not.toMatch(/Chốt|Tiền hàng|Phí giao| ₫/);
+  }
+  expect(await command("sync")).toMatchObject({orders:[],tickets:[]});
+  expect(f.generations).toHaveLength(0);
+});
+it.each([true,false])("prices each alternative for the requested quantity without opening an order (desk=%s)",async desk=>{
+  const {hook,event,command,bot,f}=await setup(desk,[
+    {name:"Cơm gà",price:45000,limit:5},{name:"Cơm chay",price:35000,limit:2},{name:"Cơm sườn",price:50000,limit:1},
+  ]);
+  for(const [question,amounts] of [
+    ["Price for 2 cơm",["90,000 VND","70,000 VND","Not enough in stock"]],
+    ["Giá 2 phần cơm?",["90.000 ₫","70.000 ₫","không đủ số lượng"]],
+  ]){
+    await hook(event("buyer",question));
+    const text=bot.sent.at(-1).text;
+    for(const [i,name] of ["Cơm gà","Cơm chay","Cơm sườn"].entries())
+      expect(text.split("\n").find(line=>line.includes(name))).toContain(amounts[i]);
+    expect(text).not.toMatch(/Which item|Bạn muốn hỏi|Chốt DH|160[.,]000/);
+  }
+  expect(await command("sync")).toMatchObject({orders:[],tickets:[]});
+  expect(f.generations).toHaveLength(0);
+  await hook(event("buyer","2 cơm gà tự lấy"));
+  expect((await command("sync")).orders).toMatchObject([{id:"DH001",phase:"quote",total:90000}]);
+});
+
 async function delivered(){
   const {hook,event,command}=test;
   for(const text of ["1 cơm gà tự lấy","Chốt DH001-1"])
@@ -29,7 +86,8 @@ async function delivered(){
   return s;
 }
 
-it.each(["Xin báo giá 6 cuốn Sổ tay, chưa đặt hàng","xin bao gia 6 cuon so tay chua dat hang"])(
+it.each(["Xin báo giá 6 cuốn Sổ tay, chưa đặt hàng","xin bao gia 6 cuon so tay chua dat hang",
+  "Mình chỉ hỏi giá 6 cuốn Sổ tay, chưa mua","Khách chỉ hỏi giá 6 cuốn Sổ tay, chưa mua","cho em hoi gia 6 cuon so tay khong dat dau"])(
   "answers a price-only request without reserving items or creating work: %s",async text=>{
     const {bot,f,hook,event,command}=await setup(true,[{name:"Sổ tay",unit:"cuốn",price:28000,limit:6}]);
     const e=event("buyer",text);

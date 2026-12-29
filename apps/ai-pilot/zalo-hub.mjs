@@ -1,4 +1,4 @@
-import { digest } from "./ledger-digest.mjs";
+import { digest,shopCode as paperCode } from "./ledger-digest.mjs";
 import { layouts } from "./zalo-layouts.mjs";
 import { createChannel } from "./zalo-shop.mjs";
 import { Fault } from "./fault.mjs";
@@ -29,7 +29,7 @@ export function createShop(options) {
   const base=shops[0];
   if(picker && (shops.length!==1 || base.slot!=="main" || base.token || base.botId || base.qrAllowed || selfServiceLimit!==undefined))
     throw Error("Invalid Zalo owner configuration");
-  const linked=owner=>db.prepare("SELECT slot,thread,revision FROM zalo_shops WHERE owner=? ORDER BY rowid").all(owner);
+  const linked=owner=>db.prepare("SELECT slot,thread,revision,phase FROM zalo_shops WHERE owner=? ORDER BY rowid").all(owner);
   function vacant(rows){
     const used=new Set(rows.map(r=>r.slot));
     if(!used.has("main"))return "main";
@@ -60,14 +60,17 @@ export function createShop(options) {
       if(channel?.enabled(owner))items.push(await channel.execute(owner,session,b,authorize));
     }
     const count=items.reduce((n,item)=>n+(item.count??0),0);
-    const first=["payment","refund","order","question"].map(kind=>items.find(item=>item.kind===kind)).find(Boolean);
+    // A paused bot must not hide a conversation the owner can answer now.
+    const active=new Set(rows.filter(row=>row.phase==="active").map(row=>row.thread));
+    const first=items.find(item=>item.kind==="payment") ?? items.find(item=>item.kind==="refund") ??
+      items.find(item=>item.kind==="order") ?? items.find(item=>item.kind==="question" && active.has(item.thread)) ??
+      items.find(item=>item.kind==="question");
     return items.length?{...(first??items[0]),count}:{connected:false};
   }
   // A background refresh needs only the owner's revisions and ledger cursor.
   // The cached key never contains messages or money. Expiry must force a fresh view.
   const now=options.clock??Date.now;
   const nameKey=name=>(name??"").normalize("NFC").replace(/[\p{Z}\p{Cc}\p{Cf}]+/gu," ").trim().toLowerCase();
-  const paperCode=thread=>digest(thread).slice(0,10).toUpperCase();
   function identify(owner,view){
     if(!view?.thread || typeof view.name!=="string")return view;
     const key=nameKey(view.name);
@@ -193,7 +196,8 @@ export function createShop(options) {
       ledger.requireOpen(owner);
       const permitted=picker?null:available(owner);
       if (picker?!enabled(owner):!permitted.length) deny();
-      if(settings.zaloLive && !["report","statement","audit","readLayout","overview","sync","pause","cancelLogin","disconnect"].includes(b.action) &&
+      const clearing=b.action==="answers" && b.text==="" && b.automatic===false;
+      if(settings.zaloLive && !clearing && !["report","statement","audit","readLayout","overview","sync","pause","cancelLogin","disconnect"].includes(b.action) &&
           !settings.shopActive(owner)) throw new Fault(403,"shop_inactive");
       if (["readLayout","saveLayout"].includes(b.action)) {
         if(picker)existing(b.slot);

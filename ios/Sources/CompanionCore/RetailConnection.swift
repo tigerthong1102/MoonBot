@@ -46,12 +46,19 @@ public struct RetailConnection: Decodable, Sendable {
             public let destination: Destination?
             public let state, provider: String
             public let remote: String?
+            public let shopCode: String?
         }
         public let id, phase: String
         public let total: Int
         public let paid, fee: Int?
         public let hold, pickup, paymentReview, hasInstruction, sample, unsupportedQuantity: Bool?
         public let transfer: Transfer?
+
+        public var transferReference: String {
+            guard let transfer, transfer.remote?.isEmpty != false,
+                  let code = transfer.shopCode, !code.isEmpty else { return id }
+            return id + " " + code
+        }
 
         public var eligible: Bool {
             phase == "kitchen" && pickup == true && total > 0 && fee == 0 && (paid ?? 0) == 0 &&

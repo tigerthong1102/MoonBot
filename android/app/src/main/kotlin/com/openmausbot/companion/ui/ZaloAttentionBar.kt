@@ -71,6 +71,7 @@ internal fun ZaloAttentionBar(session: Session, epoch: Long, links: ReceiveChann
     val event = notice ?: return
     val current = binding ?: return
     val body = when (event.topic ?: event.kind) {
+        "answerReview" -> tr("Đã dừng gửi tin. Cần đối chiếu câu trả lời tự động.", "Sending paused. Check an unconfirmed auto-reply.")
         "sendLimit" -> tr("Hết lượt gửi. Kiểm tra đơn đang chờ báo khách.", "Sending limit reached. Check the order awaiting a reply.")
         "parking" -> tr("Khách hỏi chỗ đậu xe. Bạn xác nhận giúp Ken.", "Please confirm where the customer can park.")
         "price" -> tr("Khách cần báo giá. Bạn xác nhận giá giúp Ken.", "Please confirm a price for the customer.")

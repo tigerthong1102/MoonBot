@@ -16,6 +16,8 @@ struct ZaloConnectionSheet: View {
     @State private var oa = false
     @State private var adding = false
     @State private var selectedThread: String?
+    @State private var usePlan = false
+    @State private var dailyLimit = ""
     @State private var showGuide = false
     @FocusState private var focused: Bool
 
@@ -55,7 +57,7 @@ struct ZaloConnectionSheet: View {
                                 LabeledContent(tr("Thực thu tất cả Bot", "Net receipts across bots"), value: net.formatted(.number.locale(Locale(identifier: vi ? "vi_VN" : "en_US"))) + " ₫")
                             }
                             ForEach(shops, id: \.slot) { shop in
-                                if ["active", "paused", "repair"].contains(shop.phase), shop.thread != nil {
+                                if shop.canOpenDesk {
                                     NavigationLink {
                                         ZaloDashboard(revision: revision, owner: owner, shop: shop)
                                     } label: {
@@ -128,7 +130,9 @@ struct ZaloConnectionSheet: View {
     }
 
     private func shopSummary(_ shop: ZaloConnection.Shop) -> String {
-        var parts = [shop.phase == "active" ? tr("Đã kết nối", "Connected") : tr("Chỉ xem", "Read only")]
+        if shop.phase == "disconnecting" { return tr("Chưa xác nhận ngắt kết nối", "Disconnection unconfirmed") }
+        var parts = [shop.phase == "active" ? tr("Đã kết nối", "Connected") :
+            shop.phase == "paused" ? tr("Đã tạm dừng", "Paused") : tr("Chỉ xem", "Read only")]
         if let open = shop.open, open > 0 { parts.append(String(open) + tr(" đơn đang xử lý", open == 1 ? " open order" : " open orders")) }
         if let messages = shop.messages, messages > 0 {
             parts.append(String(messages) + tr(" tin cần xem", messages == 1 ? " message to review" : " messages to review"))
@@ -209,18 +213,33 @@ struct ZaloConnectionSheet: View {
     }
 
     private func confirmation(_ owner: ZaloConnection, _ bot: ZaloConnection) -> some View {
-        Section {
+        let plan = bot.providerPlan == true && (bot.allowPlan != true || usePlan)
+        let custom = bot.maxLimit != nil && !plan
+        let cap = Int(dailyLimit)
+        let valid = !custom || ((cap ?? 0) > 0 && (cap ?? 0) <= (bot.maxLimit ?? 0))
+        return Section {
             Text(verbatim: bot.name ?? "Zalo").font(CompanionType.content.weight(.medium))
             if let account = owner.account, !account.isEmpty {
                 Text(verbatim: "StartupBot · " + account).font(CompanionType.detail).foregroundStyle(.secondary)
             }
             Text(verbatim: tr("Ken nhận tin khi khách đồng ý và tự nhận đơn sau khi bạn lưu bảng giá.",
                               "Ken responds with customer consent and automates orders after you save prices."))
-            Text(verbatim: bot.providerPlan == true
-                 ? tr("Tin gửi đi dùng gói Zalo của bạn. Zalo có thể tính phí. StartupBot không tự mua thêm lượt.",
-                      "Replies use your Zalo plan. Zalo may charge you. StartupBot will not buy additional messages.")
-                 : tr("Giới hạn \(bot.limit ?? 0) tin trong 24 giờ. Tin gửi đi dùng hạn mức của bot.",
-                      "Up to \(bot.limit ?? 0) messages per 24 hours, using your bot’s allowance."))
+            if bot.allowPlan == true {
+                Toggle(tr("Dùng gói Zalo, không giới hạn thêm", "Use my Zalo plan without an extra cap"), isOn: $usePlan)
+            }
+            if plan {
+                Text(tr("StartupBot không giới hạn số tin gửi. Zalo có thể tính phí. StartupBot không tự mua thêm lượt.",
+                        "StartupBot won’t cap sends. Zalo fees may apply. StartupBot won’t buy extra messages."))
+            } else if let maximum = bot.maxLimit {
+                TextField(tr("Số tin tối đa trong 24 giờ", "Maximum messages per 24 hours"), text: $dailyLimit)
+                    .keyboardType(.numberPad).accessibilityIdentifier("zalo-daily-limit")
+                Text(tr("Chọn từ 1 đến \(maximum) tin mỗi 24 giờ. Zalo có thể tính phí.",
+                        "Choose 1 to \(maximum) messages per 24 hours. Zalo fees may apply."))
+                    .foregroundStyle(valid ? Color.secondary : Color.red)
+            } else {
+                Text(tr("Giới hạn \(bot.limit ?? 0) tin trong 24 giờ. Zalo có thể tính phí.",
+                        "Up to \(bot.limit ?? 0) messages per 24 hours. Zalo fees may apply."))
+            }
             DisclosureGroup(tr("Chi tiết và điều khoản", "Details and terms")) {
                 if let id = bot.accountId {
                     LabeledContent(tr("ID Bot trên Zalo", "Zalo bot ID"), value: id)
@@ -229,7 +248,9 @@ struct ZaloConnectionSheet: View {
                 Text(verbatim: tr("Điều khoản và quyền riêng tư", "Terms and privacy")).font(CompanionType.detail.weight(.medium))
                 Text(verbatim: (bot.terms ?? []).joined(separator: "\n\n")).font(CompanionType.detail)
             }
-            Button(tr("Đồng ý kết nối", "Agree and connect")) { run(.approve(owner, bot)) }
+            Button(tr("Đồng ý kết nối", "Agree and connect")) {
+                if valid { run(.approve(owner, bot, custom ? cap : nil)) }
+            }.disabled(!valid)
                 .accessibilityIdentifier("zalo-approve")
             Button(tr("Đổi bot", "Choose another bot")) { result = nil }
         }
@@ -246,7 +267,7 @@ struct ZaloConnectionSheet: View {
     }
 
     private enum Action {
-        case initial, list, verify(String), approve(ZaloConnection, ZaloConnection)
+        case initial, list, verify(String), approve(ZaloConnection, ZaloConnection, Int?)
 
         var blocksInput: Bool {
             if case .initial = self { return false }
@@ -279,8 +300,8 @@ struct ZaloConnectionSheet: View {
                     }
                     guard let owner, owner.slot != nil, owner.binding != nil else { throw APIError.badURL }
                     reply = try await client.zaloConnection(.verify(owner: owner, token: input, language: vi ? "vi" : "en"))
-                case let .approve(user, bot):
-                    reply = try await client.zaloConnection(.approve(owner: user, candidate: bot))
+                case let .approve(user, bot, limit):
+                    reply = try await client.zaloConnection(.approve(owner: user, candidate: bot, dailyLimit: limit))
                 }
                 try Task.checkCancellation()
                 _ = try session.reviewClient(revision)
@@ -292,6 +313,8 @@ struct ZaloConnectionSheet: View {
                     needsStatus = false
                 case .verify, .approve:
                     adding = false
+                    dailyLimit = String(reply.limit ?? 0)
+                    usePlan = false
                     guard reply.phase == "active" else { result = reply; return }
                     needsStatus = true
                     result = nil

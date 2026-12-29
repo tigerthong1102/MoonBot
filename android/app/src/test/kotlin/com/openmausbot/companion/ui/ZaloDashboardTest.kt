@@ -10,7 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,6 +25,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.openmausbot.companion.core.*
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -170,6 +176,123 @@ class ZaloDashboardTest {
             assertEquals(JsonPrimitive(11), requests[2]["revision"])
             assertTrue(requests.all { it["action"] == JsonPrimitive("desk") })
             compose.onNodeWithText("Trà đào", substring = true).assertDoesNotExist()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun publicAnswersStayEditableDuringRefreshButLockDuringSave() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val refresh = CountDownLatch(1)
+        val save = CountDownLatch(1)
+        val ticket = ZaloDesk.Ticket("YC-123456", "open", true, 1, messages = emptyList())
+        val session = localSession(scope) { request ->
+            val saving = request["action"] == JsonPrimitive("answers")
+            if (saving) save.await(15, TimeUnit.SECONDS)
+            else if (requests.size > 1) refresh.await(15, TimeUnit.SECONDS)
+            val desk = ZaloDesk(
+                "main", "shop", requests.size.toLong(), if (saving) 3 else 2, true, true, 0, 1,
+                ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), orders = emptyList(), stock = emptyList(),
+                tickets = listOf(ticket), messages = emptyList(),
+                answers = if (saving) ZaloDesk.Answers("Hours = 9am", true) else ZaloDesk.Answers("Hours = 8am", false),
+            )
+            Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
+        }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        Column { ZaloDashboard(session, session.clientEpoch.value, owner, shop, true, ticket.id) {} }
+                    }
+                }
+            }
+            val editor = "Câu trả lời công khai"
+            val button = "Lưu cho Bot này"
+            compose.waitUntil(8_000) { compose.onAllNodesWithText(editor).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(editor).performClick()
+            compose.onNodeWithContentDescription("Làm mới").performClick()
+            compose.waitUntil(8_000) { requests.size >= 2 }
+            compose.onNodeWithText("Hours = 8am").performTextReplacement("Hours = 9am")
+            val toggle = compose.onNodeWithText("Tự trả lời khi khớp")
+            toggle.assertIsOff().performScrollTo().performClick().assertIsOn()
+            compose.onNodeWithText(button).assertIsNotEnabled()
+            refresh.countDown()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasText(button) and isEnabled()).fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText(button).performScrollTo().performClick()
+            compose.onNodeWithText("Xác nhận").performClick()
+            compose.waitUntil(8_000) { requests.last()["action"] == JsonPrimitive("answers") }
+            assertEquals(JsonPrimitive("Hours = 9am"), requests.last()["text"])
+            assertEquals(JsonPrimitive(true), requests.last()["automatic"])
+            toggle.assertIsNotEnabled()
+            compose.onNodeWithText("Hours = 9am").assertIsNotEnabled()
+            compose.onNodeWithText("Chọn từ AI Twin").assertIsNotEnabled()
+            compose.onNodeWithText(editor).performScrollTo().performClick()
+            compose.onNodeWithText("Trả lời khách").assertIsNotEnabled()
+            save.countDown()
+            compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction() and isEnabled()).fetchSemanticsNodes().size == 1 }
+        } finally {
+            refresh.countDown()
+            save.countDown()
+            scope.cancel()
+        }
+    }
+
+    @Test fun answerReviewOpensMessagesWithoutLookingUpOrResendingTheReply() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val session = localSession(scope) {
+            val desk = ZaloDesk("main", "shop", requests.size.toLong(), 2, true, true, 0, 1,
+                ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), answerReview = requests.size == 1,
+                orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList())
+            Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
+        }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        Column { ZaloDashboard(session, session.clientEpoch.value, owner, shop, true, "YC-held-123") {} }
+                    }
+                }
+            }
+            fun visible(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.waitUntil(8_000) { visible("Đừng gửi lại.") }
+            assertTrue(visible("StartupBot bản web") && visible("Dừng câu trả lời này"))
+            assertFalse(visible("Không tìm thấy hội thoại") || visible("Chưa có tin nhắn"))
+            compose.onNodeWithContentDescription("Làm mới").performClick()
+            compose.waitUntil(8_000) { visible("Không còn câu trả lời tự động cần đối chiếu.") }
+            assertFalse(visible("Đừng gửi lại."))
+            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") && "focusTicket" !in it })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun unconfirmedDriverMessageIsVisibleOnlyOnTheDesk() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val order = ZaloDesk.Order("DH001", 1, 2, "An", "shipping", listOf(ZaloDesk.Item("Cà phê", 2.0)),
+            80_000, 0, 0, dispatched = true, pickup = false, hold = false, offerQr = false, driverDelivery = "unknown")
+        val desk = ZaloDesk("main", "shop", 11, 2, true, true, 0, 1, ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0),
+            orders = listOf(order), stock = emptyList(), messages = emptyList(), tickets = emptyList())
+        val session = localSession(scope) { Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk)) }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        Column { ZaloDashboard(session, session.clientEpoch.value, owner, shop, true) {} }
+                    }
+                }
+            }
+            val warning = "Chưa rõ tài xế đã nhận tin. Hãy gọi xác nhận."
+            compose.waitUntil(8_000) { compose.onAllNodesWithText(warning).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(warning).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Sao chép").performScrollTo().performClick()
+            val clipboard = requireNotNull(compose.activity.getSystemService(ClipboardManager::class.java))
+            val slip = requireNotNull(clipboard.primaryClip?.getItemAt(0)?.text).toString()
+            assertTrue(slip.contains("DH001 · Chờ giao"))
+            assertFalse(slip.contains("tài xế"))
+            compose.onNodeWithContentDescription("Chia sẻ").performClick()
+            val chooser = requireNotNull(shadowOf(compose.activity).nextStartedActivity)
+            val shared = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
+            assertEquals(slip, shared.getStringExtra(Intent.EXTRA_TEXT))
         } finally {
             scope.cancel()
         }

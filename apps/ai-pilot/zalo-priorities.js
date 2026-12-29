@@ -2,6 +2,16 @@ import {unitLabel,shopText as tr} from "./zalo-language.js";
 // Derived from the current snapshot. Preparing a handoff never dispatches it or marks money received.
 const money=n=>n.toLocaleString(tr("vi-VN","en-US"))+" ₫";
 export const remaining=o=>o.total-(o.paid || 0)-(o.settled || 0);
+export function resumeHint(o,roles){
+  if(o.deliveryFailed){
+    if(o.contactExpired || !o.address)return tr("Không còn địa chỉ giao. Hãy kiểm tra với tài xế và xử lý hàng trả về.",
+      "The address is no longer available. Check with the driver and handle the return.");
+    if(!roles?.includes("driver"))return tr("Ghép lại tài xế trước khi giao lại.","Link the driver again before retrying delivery.");
+  }
+  if((o.paid??0)+(o.settled??0)>o.total)return tr("Kiểm tra khoản thu vượt tiền đơn.","Check the overpayment.");
+  return tr("Chờ xác nhận gửi tin. Nếu chưa rõ, hãy đối chiếu nhật ký trước khi tiếp tục.",
+    "Wait for send confirmation. If delivery is uncertain, check the activity log before resuming.");
+}
 export const awaitingMoney=o=>o.phase==="done" && remaining(o)>0;
 const refund=o=>o.phase==="cancelled" && o.paid>0 && !o.refunded;
 const making=o=>o.phase==="kitchen" && !o.hold;
@@ -34,7 +44,7 @@ export function pickSheet(orders) {
     totals.set(id,row);
   }
   // A preparation team needs quantities and order IDs, never customer or payment details.
-  return [tr("Phiếu chuẩn bị · ","Preparation list · ")+list.length+tr(" đơn"," orders"),
+  return [tr("Phiếu chuẩn bị · ","Preparation list · ")+list.length+tr(" đơn",list.length===1?" order":" orders"),
     ...Array.from(totals.values(),i=>i.name+" × "+(i.amount/1000).toLocaleString(tr("vi-VN","en-US"))+(i.unit?" "+unitLabel(i.unit,i.amount/1000):"")),
     "",...list.map(o=>o.id+" · "+o.items.map(i=>i.name+" × "+i.count.toLocaleString(tr("vi-VN","en-US"))+(i.unit?" "+unitLabel(i.unit,i.count):"")).join(", ")+
       (o.instruction?tr(" · Xem ghi chú riêng trước khi làm"," · Check individual instructions"):""))].join("\n");

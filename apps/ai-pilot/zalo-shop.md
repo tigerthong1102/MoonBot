@@ -131,6 +131,7 @@ Một chủ có thể có nhiều vị trí `slot`. Không trùng cặp chủ v�
 
 - Ken đối chiếu từng từ với bảng giá của cửa hàng. Ví dụ, nếu quán chỉ có một món gà, “cho e 2 ga tu lay” có thể đủ để báo giá. Nếu quán có nhiều món gà, Ken hỏi khách chọn món, giữ số lượng và cách nhận.
 - Khi có một tên gần khớp, Ken hỏi lại, chẳng hạn “Bạn muốn đặt 2 × Cơm gà phải không? (Mình hiểu ‘cmo ga’ là ‘Cơm gà’.)” Trả lời **Đúng rồi** hoặc **dung roi** chỉ xác nhận tên món để xem giá. Không dùng cách sửa chữ này cho số lượng, giá, địa chỉ, thông tin thanh toán hoặc mã hàng.
+- Khi Ken đoán sai, khách có thể nhắn **Không phải** rồi gửi lại tên và số lượng, hoặc sửa luôn như “Không, 1 cơm chay, tự lấy”. Ken bỏ số lượng và địa chỉ của phỏng đoán trước. Nếu khách chỉ nhắn “Đúng rồi” khi đã có báo giá, Ken nhắc lại báo giá để khách xem mã chốt.
 - Khi khách vẫn trả lời không rõ hoặc đổi sang một yêu cầu mâu thuẫn, xem đơn **Cần duyệt** trong StartupBot. Kiểm tra tin gốc, chỉnh đơn rồi để khách xác nhận báo giá mới. Ken chỉ chuyển bếp và xếp phiếu tự in sau khi khách chốt đúng mã hiện tại.
 
 ## Chia sẻ và lưu kết quả

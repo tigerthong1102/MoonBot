@@ -3,9 +3,9 @@ import {randomBytes,randomUUID} from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 
 const lifetime=7*86400000;
-const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin nhắn và thông tin giao nhận dùng để xử lý đơn, có thể chuyển cho bếp hoặc nơi giao hàng đã ghép. Liên hệ và chat được dọn sau 7 ngày. Sổ hàng và tiền lưu lâu dài. Trong 7 ngày, mình có thể gợi ý từ đơn đã giao. Muốn nhớ mặt hàng và số lượng lâu hơn, nhắn “Nhớ món 90 ngày”. Xóa gợi ý bằng “Quên món”. Không gửi mật khẩu, OTP hoặc nội dung trái phép. Nhắn “Đồng ý” nếu bạn cho phép xử lý, sau đó gửi yêu cầu. Nhắn “Dừng bot” để rút lại.";
+const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin nhắn và thông tin giao nhận dùng để xử lý đơn, có thể chuyển cho bếp hoặc nơi giao hàng đã ghép. Liên hệ và chat được dọn sau 7 ngày. Sổ hàng và tiền lưu lâu dài. Trong 7 ngày, mình có thể gợi ý từ đơn đã giao và báo chủ khi hàng bạn hỏi có lại. Nhắn “Nhớ thông tin: Sở thích: …” để lưu riêng hoặc “Quên thông tin” để xóa. Muốn nhớ mặt hàng và số lượng lâu hơn, nhắn “Nhớ món 90 ngày”. Xóa gợi ý bằng “Quên món”. Không gửi mật khẩu, OTP hoặc nội dung trái phép. Nhắn “Đồng ý” nếu bạn cho phép xử lý, sau đó gửi yêu cầu. Nhắn “Dừng bot” để rút lại.";
 export function englishRequest(text){
-  return /^(?:hi|hello|hey|i|we|what|please|can|how|do|could|price|thank|thanks|appointment|booking|is|are|when|where|refund|my|payment|help|need|would)\b/i.test(text.trim());
+  return /^(?:hi|hello|hey|i|we|what|please|can|how|do|could|price|quote|cost|thank|thanks|appointment|booking|is|are|when|where|refund|my|payment|help|need|would|opening hours|business hours|parking|address|location|notify me|let me know|suggest something|recommend something|stop stock alerts|the usual|same as last time|remember my details|remember my orders|forget my|repeat my last order|suggest my usual|order|pickup|pick up)\b/i.test(text.trim());
 }
 export function withdrawsPermission(text){
   return ["stop bot","withdraw consent","i do not agree","dung bot","rut lai dong y","khong dong y"].includes(text.replace(/^dong y cho bot xu ly don\s*:\s*/u,"").replace(/[.!]+$/u,""));
@@ -59,8 +59,11 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     store.favorites.forget(row,customer);
     store.scrubSuggestions(row,"favorites-"+key.slice(0,16));
     if(forget){
+      store.inbox.care.clear(row,customer,true);
       if(grant)grant.eventTime=Math.max(grant.eventTime,e.timestamp);
       if(grant?.state==="allowed" && row.phase==="active")store.enqueue(row,"forgot-"+key.slice(0,16),"customer",e.conversationId,
+        normalized.includes("forget my profile")?"Your profile, reminders and suggestions have been cleared.":
+        normalized.includes("quen thong tin")?"Đã xóa hồ sơ, nhắc hàng và gợi ý.":
         normalized.includes("forget")?"Your saved suggestions have been cleared.":"Đã xóa gợi ý của bạn.",undefined,grant.expires);
       store.save(row);
       return false;
@@ -125,7 +128,7 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
   if(grant)store.cancelPending(row,privacy);
   const english=englishRequest(e.text);
   const shopNotice=english
-    ?"The shop uses StartupBot for automated orders. Order and delivery details may be shared with its linked kitchen or courier. Chats and contacts expire after 7 days. Sales and payment records are kept long term. I can suggest past purchases during the 7-day chat window. Send “Remember my orders for 90 days” to keep items and quantities for longer or “Forget my orders” to erase suggestions. Never send passwords, codes or illegal content. Reply “I agree”, then send your request. Send “Stop bot” to withdraw."
+    ?"The shop uses StartupBot for automated orders. Order and delivery details may be shared with its linked kitchen or courier. Chats and contacts expire after 7 days. Sales and payment records are kept long term. During this time I can suggest past purchases and alert the shop when an item you asked about returns. Send “Remember my details: Preference: …” to save a preference or “Forget my profile” to clear it. Send “Remember my orders for 90 days” to keep items and quantities for longer or “Forget my orders” to erase suggestions. Never send passwords, codes or illegal content. Reply “I agree”, then send your request. Send “Stop bot” to withdraw."
     :notice;
   const intro=sales?shopNotice:english
     ?"Hi, I’m Ken, the automated assistant. I can forward your request to the owner and keep the conversation for up to 7 days. Reply “I agree”, then send your question. Send “Stop bot” to withdraw. Never share passwords or verification codes."

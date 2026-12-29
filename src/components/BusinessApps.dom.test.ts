@@ -168,30 +168,43 @@ it("opens only the requested catalog screen from a mobile link", () => {
   }
 });
 
-it("matches the iOS shop code when reconciling identical orders after a POS link",async()=>{
+it.each([true,false])("uses the saved POS reference alongside the iOS shop label, web = %s",async web=>{
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
   setLocale("en");
   const sources=[
     {...store,thread:"counter-test-001",inboxOnly:true,automatic:false,name:"  BẾP   MÂY  "},
     {...store,slot:"shop2",thread:"counter-test-002"},
     {...store,slot:"shop3",thread:"counter-test-003"},
-    {...store,slot:"shop4",thread:"counter-test-004",name:"Bếp Nắng"},
+    {...store,slot:"shop4",thread:"counter-test-004",name:"Bếp Nắng",paymentCode:"FFFF000011"},
     {...store,slot:"shop5",thread:"counter-test-005",name:"57493015"},
   ];
   const order={id:"DH001",phase:"kitchen",total:50000,transfer:{provider:"sapo",state:"unknown",destination:{store:"qa"}}};
   const checked:unknown[]=[];
-  send.mockImplementation(async (_:string,options:RequestInit)=>{
-    const command=JSON.parse(String(options.body));
+  let loadedThread:unknown;
+  const settleSource=async(expected:string)=>{
+    await act(async()=>{await vi.waitFor(()=>expect(loadedThread).toBe(expected));});
+  };
+  const invoke=async(command:Record<string,unknown>)=>{
+    if(command.action==="details")loadedThread=command.thread;
     const source=sources.find(a=>a.thread===command.thread);
     if(command.action==="checkHandoff")checked.push(command);
-    const data=command.action==="identity"?{binding:"owner"}:command.action==="list"?{sources,links:[]}:{...source,orders:[order]};
-    return {status:200,json:async()=>data};
+    const orders=source?.slot==="shop4"?[
+      {...order,transfer:{...order.transfer,shopCode:"50454618C3"}},{...order,id:"DH002"},
+    ]:[order];
+    const data=command.action==="identity"?{binding:"owner"}:command.action==="list"?{sources,links:[]}:{...source,orders};
+    return {status:200,data};
+  };
+  vi.stubGlobal("ogb",web?undefined:{personalAccount:{businessApi:invoke}});
+  send.mockImplementation(async (_:string,options:RequestInit)=>{
+    const result=await invoke(JSON.parse(String(options.body)));
+    return {status:result.status,json:async()=>result.data};
   });
   const root=createRoot(document.body.appendChild(document.createElement("div")));
   const confirm=()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="I checked · DH001")!;
   try{
-    await act(async()=>root.render(createElement(Apps,{web:true,initial:shopSearchFromLink("#counter-pos")})));
-    await vi.waitFor(()=>expect(confirm()?.parentElement?.textContent).toContain("Bếp Mây · D8464BE576"));
+    await act(async()=>root.render(createElement(Apps,{web,initial:shopSearchFromLink("#counter-pos")})));
+    await settleSource("counter-test-002");
+    expect(confirm()?.parentElement?.textContent).toContain("Bếp Mây · D8464BE576");
     expect(dialog()?.innerHTML).not.toContain("counter-test-");
     expect(dialog()?.textContent).not.toContain("57493015");
     expect(dialog()?.textContent).toContain("BẾP MÂY · B14765C09B");
@@ -200,10 +213,19 @@ it("matches the iOS shop code when reconciling identical orders after a POS link
     const option=[...dialog()!.querySelectorAll("option")].find(o=>o.textContent===label)!;
     sources.reverse();
     await pickOption('button[aria-label="Order source"]',option.value,dialog()!);
-    await vi.waitFor(()=>expect(confirm()?.parentElement?.textContent).toContain(label));
+    await settleSource("counter-test-003");
+    expect(confirm()?.parentElement?.textContent).toContain(label);
     expect(checked).toEqual([]);
     await act(async()=>confirm().click());
     expect(checked).toMatchObject([{order:"DH001",kind:"transfer",thread:"counter-test-003",slot:"shop3",consent:true}]);
+    const unique=[...dialog()!.querySelectorAll("option")].find(o=>o.textContent==="Bếp Nắng")!;
+    await pickOption('button[aria-label="Order source"]',unique.value,dialog()!);
+    await settleSource("counter-test-004");
+    expect(confirm()?.parentElement?.textContent).toContain("DH001 50454618C3");
+    const legacy=[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="I checked · DH002")!;
+    expect(legacy.parentElement?.querySelector("bdi.select-all")).toBeNull();
+    expect(dialog()?.textContent).not.toContain("FFFF000011");
+    expect(dialog()?.innerHTML).not.toContain("counter-test-");
   }finally{await act(async()=>root.unmount());}
 });
 
@@ -304,7 +326,8 @@ it("uses the app menu for the destination and the selected language for shared l
     await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"pos",close:()=>{}})));
     expect(dialog()?.querySelector('button[aria-label="Aktualisieren"]')).toBeTruthy();
     await pickOption('button[aria-label="Destination"]',"sapo",dialog()!);
-    await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="Load branches and prices")!.click());
+    expect(dialog()?.textContent).not.toContain("Load branches and prices");
+    await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="View catalog")!.click());
     expect(dialog()?.textContent).toContain("Orders go to the Sapo Web store");
     const amount=new Intl.NumberFormat(intlLocale(),{style:"currency",currency:"VND"}).format(125000);
     expect(dialog()?.querySelector('option[value="DH001"]')?.textContent).toContain(amount);
@@ -334,6 +357,7 @@ it.each(["vi","en","pt-br"])("keeps the provider consent and its submit action t
     const consent={vi:"Đồng ý lưu khóa đã mã hóa",en:"Store encrypted credentials","pt-br":"Salve as credenciais criptografadas"};
     const button={vi:"Đồng ý kết nối",en:"Agree and connect","pt-br":"Concordar e conectar"};
     expect(form.textContent).toContain(consent[lang as keyof typeof consent]);
+    expect(form.querySelector("p")!.textContent).toContain("KiotViet");
     expect(submit.textContent).toBe(button[lang as keyof typeof button]);
     for(const name of ["store","key","secret"])
       form.querySelector<HTMLInputElement>('[name="'+name+'"]')!.value="qa-"+name;
@@ -413,7 +437,7 @@ it("keeps orders with notes out of the POS menu and identifies unresolved transf
     await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"pos",close:vi.fn()})));
     expect(dialog()?.textContent).toContain("Transfers to check (1)");
     expect(dialog()?.textContent).toContain("DH003 · Sapo Web · shop-b");
-    await click("Load branches and prices");
+    await click("View catalog");
     expect(dialog()?.textContent).toContain("special instructions");
     expect(dialog()?.textContent).toContain("DH001");
     const orders=Array.from(dialog()!.querySelectorAll<HTMLOptionElement>("option"),o=>o.value).filter(id=>id.startsWith("DH"));
@@ -423,6 +447,133 @@ it("keeps orders with notes out of the POS menu and identifies unresolved transf
     expect(dialog()!.querySelector('[role="status"]')?.textContent).toMatch(/special instructions.*DH002/);
     expect(actions).not.toContain("transfer");
     expect(actions).not.toContain("checkHandoff");
+  }finally{await act(async()=>root.unmount());}
+});
+
+it.each([
+  ["connect","list","Connected and verified the catalog."],
+  ["disconnect","details","Saved credentials removed."],
+  ["applyPrices","list","Prices updated. Stock unchanged."],
+])("keeps the %s receipt if %s fails and retries only the read",async(write,failure,notice)=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("en");
+  const link={provider:"sapo",id:"link",store:"qa-store"};
+  let connected=write!=="connect",offline=true,writes=0;
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const {action}=JSON.parse(String(init.body));
+    if(action===write){
+      writes++;
+      connected=write!=="disconnect";
+      return {status:200,json:async()=>write==="connect"?link:{ok:true}};
+    }
+    if(writes && offline && action===failure)throw Error("timeout");
+    const data=action==="identity"?{binding:"account"}:
+      action==="list"?{links:connected?[link]:[],sources:[store]}:
+      action==="prices"?{token:"approved",changes:[{name:"Cơm",price:30000,value:35000}]}:store;
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  const click=async(label:string)=>act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent===label)!.click());
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"sapo",close:vi.fn()})));
+    if(write==="connect"){
+      for(const name of ["store","key","secret"])dialog()!.querySelector<HTMLInputElement>('[name="'+name+'"]')!.value="qa-"+name;
+      await click("Agree and connect");
+    }else if(write==="disconnect"){
+      dialog()!.querySelector("details")!.open=true;
+      await click("Disconnect and remove credentials");
+    }else{
+      await click("Compare prices");
+      await click("Apply reviewed prices · Zalo (1)");
+    }
+    const status=dialog()!.querySelector('[role="status"]')!.textContent!;
+    expect(status).toContain(notice);
+    expect(status).toContain("Connection lost.");
+    expect(dialog()!.querySelector("fieldset")).toBeNull();
+    offline=false;
+    await act(async()=>dialog()!.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!.click());
+    expect(dialog()!.querySelector("fieldset")).toBeTruthy();
+    expect(dialog()!.textContent!.includes(link.store)).toBe(connected);
+    expect(writes).toBe(1);
+  }finally{await act(async()=>root.unmount());}
+});
+
+it.each([
+  ["submitted","details","Order #909 sent. Printing unconfirmed."],
+  ["changed","list","Order changed. Update the destination first. #909"],
+  ["unknown","details","Check the destination. Do not resend."],
+  ["lost","list","Check the destination. Do not resend."],
+  ["lost","","Check the destination. Do not resend."],
+  ["stale","","DH001 · Not sent · Preview order"],
+  ["stale","list","DH001 · Not sent · Preview order"],
+  ["submitted","bad_receipt","Check the destination. Do not resend."],
+  ["preview","branch_changed","Unconfirmed."],
+  ["submitted","account_changed","Sign in"],
+])("handles %s with %s without inviting a duplicate transfer",async(result,failure,notice)=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  setLocale("en");
+  const second={...store,slot:"shop2",thread:"t2",name:"Bếp 2"};
+  const order={id:"DH001",phase:"kitchen",total:40000,pickup:true,fee:0};
+  const calls:string[]=[];
+  let writes=0,offline=true;
+  send.mockImplementation(async (_:string,init:RequestInit)=>{
+    const b=JSON.parse(String(init.body));
+    calls.push(b.action);
+    if(b.action==="transfer"){
+      writes++;
+      if(result==="stale")return {status:409,json:async()=>({error:{code:"refresh"}})};
+      if(result==="lost")throw Error("timeout");
+      return {status:200,json:async()=>({result,...(result==="unknown"?{}:{remote:failure==="bad_receipt"?"invalid":"909"})})};
+    }
+    if(writes && offline && b.action===failure)throw Error("timeout");
+    if(writes && failure==="account_changed" && b.action==="list")return {status:409,json:async()=>({error:{code:failure}})};
+    const data=b.action==="identity"?{binding:"account"}:
+      b.action==="list"?{links:[{provider:"kiotviet",id:"link",store:"qa"}],sources:[store,second]}:
+      b.action==="catalog"?{products:[],branches:[{id:9,name:"Quầy"},{id:10,name:"Quầy"}]}:
+      b.action==="preview"?{token:"approved",total:40000,branch:failure==="branch_changed"?"Quầy mới":"Quầy",lines:[{productCode:"CA",productName:"Canh",price:40000,quantity:1}]}:
+      b.thread===second.thread?{...second,orders:writes && result!=="stale"?[]:[order]}:store;
+    return {status:200,json:async()=>data};
+  });
+  const root=createRoot(document.body.appendChild(document.createElement("div")));
+  const click=async(label:string)=>act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent===label)!.click());
+  const status=()=>dialog()!.querySelector('[role="status"]')!.textContent!;
+  const refresh=()=>act(async()=>dialog()!.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!.click());
+  try{
+    await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"pos",close:vi.fn()})));
+    await pickOption('button[aria-label="Order source"]',"1",dialog()!);
+    await click("Load branches and prices");
+    await pickOption('button[aria-label="Receiving branch"]',"10",dialog()!);
+    await pickOption('button[aria-label="Order"]',order.id,dialog()!);
+    await click("Preview order");
+    if(failure==="branch_changed"){
+      expect(status()).toContain(notice);
+      expect(dialog()!.textContent).toContain("Load branches and prices");
+      expect(dialog()!.textContent).not.toContain("Approve transfer");
+      expect(calls).not.toContain("transfer");
+      return;
+    }
+    expect(dialog()!.textContent).toContain("KiotViet Retail · qa · Quầy #10");
+    await click("Approve transfer");
+    expect(status()).toContain(notice);
+    expect(dialog()!.textContent).not.toContain("Approve transfer");
+    if(result==="stale"){
+      expect(status()).not.toContain("Do not resend");
+      expect(calls.filter(a=>a==="list").length).toBeGreaterThan(1);
+      if(!failure)expect(dialog()!.textContent).toContain("Load branches and prices");
+    }else expect(dialog()!.textContent).not.toContain("Preview order");
+    if(failure==="account_changed"){
+      expect(dialog()!.textContent).not.toContain("909");
+      expect(dialog()!.textContent).not.toContain(second.name);
+    }else if(failure==="list" || failure==="details"){
+      expect(dialog()!.querySelector("fieldset")).toBeNull();
+      await refresh();
+      expect(status()).toContain(notice);
+      offline=false;
+      await refresh();
+      expect(dialog()!.querySelector("fieldset")).toBeTruthy();
+      expect(dialog()!.querySelector('button[aria-label="Order source"]')!.textContent).toContain(second.name);
+    }
+    expect(calls.filter(a=>a==="transfer")).toHaveLength(1);
   }finally{await act(async()=>root.unmount());}
 });
 

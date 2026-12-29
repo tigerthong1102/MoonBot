@@ -102,6 +102,24 @@ export function inventoryStore(db,key,clock){
     if(!row.data.inventory?.enabled)return;
     log(row,"sale",o.items.map(({name,unit,count})=>({name,unit,count:-count})),o.id);
   }
+  function writeOff(row,o) {
+    // Cancel releases the reservation. Remove that same quantity from
+    // capacity in this transaction, without recording a sale or a refund.
+    if(o.phase!=="cancelled" || o.writtenOff || !o.items.length)invalid();
+    const rows=stockRows(row.data);
+    const lines=o.items.map(i=>{
+      const stock=rows.find(r=>same(r,i));
+      if(!stock || scaled(i.count)<=0 || scaled(stock.available)<scaled(i.count))invalid();
+      return {name:i.name,unit:i.unit,count:-i.count,onHand:(scaled(stock.onHand)-scaled(i.count))/1000};
+    });
+    if(new Set(lines.map(i=>i.name)).size!==lines.length)invalid();
+    for(const line of lines) {
+      const product=row.data.book.shop.products.find(p=>same(p,line));
+      product.limit=(scaled(product.limit)-scaled(-line.count))/1000;
+    }
+    o.writtenOff=true;
+    if(row.data.inventory?.enabled)log(row,"out",lines,o.id);
+  }
   function catalog(row,products,source=[]){
     if(!row.data.inventory?.enabled){
       // Workbooks exported before tracking was turned off contain physical counts.
@@ -144,5 +162,5 @@ export function inventoryStore(db,key,clock){
       delivered(row,o);
     }
   }
-  return {view,change,catalog,delivered,carry,offlineSale,history:(a,before)=>view(archived(a),before)};
+  return {view,change,catalog,delivered,writeOff,carry,offlineSale,history:(a,before)=>view(archived(a),before)};
 }

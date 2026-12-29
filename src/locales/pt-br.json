@@ -16663,7 +16663,7 @@
   "business.transfer.review": "Envios para conferir no destino ({count})",
   "business.retail.storeFormat": "Digite apenas o nome da loja, por exemplo qashop. Use letras de a a z, números ou hífens entre eles.",
   "business.retail.checkConnection": "Conexão não confirmada. Atualize primeiro. Se a loja continuar desconectada, confira o nome, as credenciais e o acesso ao catálogo.",
-  "business.retail.permissions": "Use as credenciais da sua loja. Permita o acesso ao catálogo e às filiais. Autorize a criação de pedidos apenas se você usar o POS.",
+  "business.retail.permissions": "Use as credenciais da loja com permissão para consultar o catálogo. No KiotViet, permita também a consulta às filiais. Autorize a criação de pedidos apenas se usar o POS.",
   "business.retail.kiotvietStore": "Nome da loja no KiotViet",
   "business.retail.sapoStore": "Nome da loja antes de .mysapo.net",
   "business.retail.apiSecret": "Segredo da API",

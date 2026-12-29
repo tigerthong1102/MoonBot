@@ -23,9 +23,13 @@ function choice(parent,label,options,selected,change) {
 function pair(parent,label,amount) {
   add(parent,"dt",label);add(parent,"dd",money(amount));
 }
+const bookLabel=a=>tr("Sổ ","Book ")+a.book.slice(0,6);
+const ledgerLabel=a=>a.paymentCode?tr("Mã cửa hàng ","Shop code ")+a.paymentCode:bookLabel(a);
+const handoffReference=h=>h.transfer?.shopCode?h.id+" "+h.transfer.shopCode:h.id;
 function debtCard(parent,r,a,o,request) {
   const card=add(parent,"article");
   add(card,"strong",o.id+" · "+money(o.due));
+  add(card,"small",o.paymentCode?tr("Mã đối chiếu chuyển khoản · ","Transfer reference · ")+o.id+" "+o.paymentCode:bookLabel(a));
   add(card,"small",a.name+" · "+(o.party || tr("Đơn cũ","Past order"))+" · "+o.age+tr(" ngày"," days"));
   add(card,"p",o.items.map(i=>i.name+" × "+i.count.toLocaleString(tr("vi-VN","en-US"))).join(", "));
   add(card,"small",tr("Hoàn tất ","Completed ")+o.time+tr(" · Tổng "," · Total ")+money(o.total)+tr(" · Đã thu "," · Received ")+money(o.total-o.due));
@@ -50,7 +54,8 @@ function debtCard(parent,r,a,o,request) {
 
 function offlineCard(parent,r,a,o,request) {
   const card=add(parent,"article"),amount=o.paid+o.settled;
-  add(card,"strong",o.id+" · "+a.name+" · "+a.book.slice(0,6));
+  const code=o.transferShopCode ?? a.handoffs?.find(h=>h.id===o.id && h.transfer?.shopCode)?.transfer.shopCode;
+  add(card,"strong",[o.id,code].filter(Boolean).join(" ")+" · "+a.name+" · "+ledgerLabel(a));
   add(card,"small",o.items.map(i=>i.name+" × "+i.count).join(", "));
   add(card,"p",tr("Tổng ","Total ")+money(o.total)+tr(" · Đã nhận "," · Received ")+money(amount));
   const details=add(card,"details");
@@ -160,7 +165,7 @@ export function drawStatement(root,r,request,files,query="") {
     }
     input.onchange=()=>{if(input.reportValidity() && input.value!==r.period) select(input.value,r.book);};
   }
-  choice(filters,tr("Cửa hàng","Shop"),[["",tr("Tất cả cửa hàng","All shops")],...r.sources.map(a=>[a.book,a.name+" · "+shopLabel(a.slot)+" · "+a.book.slice(0,6)])],r.book || "",id=>select(r.period,id || undefined));
+  choice(filters,tr("Cửa hàng","Shop"),[["",tr("Tất cả cửa hàng","All shops")],...r.sources.map(a=>[a.book,a.name+" · "+shopLabel(a.slot)+" · "+ledgerLabel(a)])],r.book || "",id=>select(r.period,id || undefined));
   const main=add(root,"section"),side=add(root,"section");
   const t=r.totals;
   add(main,"h3",periodLabel(r)+" · "+t.finished+tr(" đơn xong"," completed orders"));
@@ -188,11 +193,12 @@ export function drawStatement(root,r,request,files,query="") {
   }
   for(const a of r.accounts)if(a.handoffs?.length){
     const audit=add(side,"details");
-    add(audit,"summary",tr("Bàn giao tại quầy · ","Counter handoffs · ")+a.name);
+    add(audit,"summary",tr("Bàn giao tại quầy · ","Counter handoffs · ")+a.name+" · "+ledgerLabel(a));
     const states={submitted:tr("Đã gửi","Submitted"),checked:tr("Đã kiểm tra","Checked"),queued:tr("Đã xếp hàng","Queued"),
       missed:tr("Chưa in","Not printed"),skipped:tr("Đã bỏ qua","Skipped"),changed:tr("Đơn đã thay đổi","Order changed")};
     for(const h of a.handoffs){
-      const parts=[h.id,h.time];
+      const reference=handoffReference(h);
+      const parts=[reference,h.time];
       if(h.printState)parts.push(tr("In phiếu","Print")+" · "+(states[h.printState]??tr("Cần kiểm tra","Check printer")));
       if(h.transfer)parts.push((h.transfer.provider==="sapo"?"Sapo Web":"KiotViet")+" · "+(states[h.transfer.state]??tr("Cần kiểm tra","Check destination"))+
         (h.transfer.remote?" #"+h.transfer.remote:""));
@@ -201,7 +207,7 @@ export function drawStatement(root,r,request,files,query="") {
       if((a.offlineHandoffs || h.closed) && !h.historical){
         const check=(state,resolution,label)=>{
           if(!["claimed","changed","unknown","missed"].includes(state))return;
-          button(audit,label+" · "+h.id,()=>request("reconcileOffline",{book:a.book,filter:r.book,period:r.period,
+          button(audit,label+" · "+reference,()=>request("reconcileOffline",{book:a.book,filter:r.book,period:r.period,
             id:h.id,version:h.version,consent:true,resolution}));
         };
         check(h.printState,"checkPrint",tr("Đã kiểm tra bản in","Print checked"));
@@ -224,7 +230,7 @@ export function drawStatement(root,r,request,files,query="") {
   if(!r.current) button(side,tr("Xem và thu nợ hiện tại","Review and collect current balances"),()=>select(r.today,r.book));
   if(r.current)buyerBalances(side,bills);
   let offset=0,matched=bills;
-  const find=bills.length>5?add(side,"input"):null;
+  const find=bills.length>5 || bills.some(({o})=>o.paymentCode)?add(side,"input"):null;
   const result=add(side,"small","","quiet");
   result.setAttribute("role","status");
   const list=add(side,"div");
@@ -235,13 +241,16 @@ export function drawStatement(root,r,request,files,query="") {
   }
   if(find){
     find.type="search";find.autocomplete="off";find.value=query;find.className="zalo-debt-find";
-    find.placeholder=tr("Mã đơn, khách, cửa hàng","Order ID, customer or shop");
+    find.placeholder=tr("Mã đơn, mã chuyển khoản, khách, cửa hàng","Order ID, transfer reference, customer or shop");
     find.setAttribute("aria-label",tr("Tìm khoản phải thu","Find receivables"));
     const simplify=value=>value.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d").trim();
-    const index=bills.map(({a,o})=>simplify([o.id,o.party,a.name,a.slot].join(" ")));
+    const index=bills.map(({a,o})=>simplify([o.id,o.paymentCode,o.party,a.name,a.slot,bookLabel(a)].filter(Boolean).join(" ")));
     find.oninput=()=>{
       const q=simplify(find.value);
-      matched=bills.filter((_,i)=>index[i].includes(q));
+      const ref=/^(dh\d{3,12})\s+([a-f0-9]{10})(?:\s|$)/.exec(q);
+      matched=bills.filter(({o},i)=>ref
+        ? o.id===ref[1].toUpperCase() && o.paymentCode===ref[2].toUpperCase()
+        : index[i].includes(q));
       result.textContent=matched.length+tr(" đơn · "," orders · ")+money(matched.reduce((total,item)=>total+item.o.due,0));
       list.replaceChildren();offset=0;page();
     };

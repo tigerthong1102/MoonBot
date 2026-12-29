@@ -125,6 +125,11 @@ final class ConnectedAppsClientTests: XCTestCase {
         let moved = try order(#","transfer":{"state":"unknown","provider":"sapo","destination":{"store":"previous"}}"#)
         XCTAssertFalse(moved.eligible)
         XCTAssertEqual(moved.transfer?.destination?.store, "previous")
+        XCTAssertEqual(moved.transferReference, "DH001")
+        let pending = try order(#","transfer":{"state":"unknown","provider":"sapo","shopCode":"B123"}"#)
+        XCTAssertEqual(pending.transferReference, "DH001 B123")
+        let sent = try order(#","transfer":{"state":"submitted","provider":"kiotviet","shopCode":"B123","remote":"123"}"#)
+        XCTAssertEqual(sent.transferReference, "DH001")
     }
 
     func testLoadsCompleteAccountInventoryRatherThanInferringItFromTheCatalog() async throws {

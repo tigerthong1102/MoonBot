@@ -7,6 +7,7 @@ export function handoffLedger(ledger,pack,unpack,receiptKey){
     "at INTEGER NOT NULL,until INTEGER,content BLOB NOT NULL);"+
     "CREATE INDEX IF NOT EXISTS zalo_handoff_period ON zalo_handoff_log(book,at);"+
     "CREATE INDEX IF NOT EXISTS zalo_handoff_open ON zalo_handoff_log(book,bill,kind) WHERE until IS NULL;"+
+    "CREATE INDEX IF NOT EXISTS zalo_transfer_at ON zalo_handoff_log(book,bill,at) WHERE kind='transfer';"+
     "CREATE TRIGGER IF NOT EXISTS supersede_zalo_handoff AFTER INSERT ON zalo_handoff_log BEGIN "+
     "UPDATE zalo_handoff_log SET until=NEW.at WHERE book=NEW.book AND bill=NEW.bill AND kind=NEW.kind AND until IS NULL AND seq<>NEW.seq; END;");
   const insert=db.prepare("INSERT INTO zalo_handoff_log(seq,book,bill,kind,at,content) VALUES(?,?,?,?,?,?)");
@@ -65,6 +66,10 @@ export function handoffLedger(ledger,pack,unpack,receiptKey){
   function save(a,id,kind,value,at){
     if(value===undefined)return;
     const previous=get(a,id,kind);
+    if(kind==="transfer" && value.state!=="skipped" && previous && previous.value.state!=="skipped"){
+      // Older transfers may have been sent with only the order ID.
+      value={...value,shopCode:previous.value.shopCode};
+    }
     if(previous){
       if(JSON.stringify(previous.value)===JSON.stringify(value))return;
       if(at<previous.at)throw new Fault(409,"shop_clock_changed");
@@ -76,6 +81,15 @@ export function handoffLedger(ledger,pack,unpack,receiptKey){
       id:row.bill,[row.kind]:read(a,row),at:row.at,version:row.seq,
       ...(row.until!==null?{historical:true}:{}),...(row.closed!==null?{closed:true}:{})}));
   }
+  const transfers=db.prepare("SELECT h.* FROM json_each(?) ids CROSS JOIN zalo_handoff_log h "+
+    "WHERE h.book=? AND h.bill=ids.value AND h.kind='transfer' AND h.at<? AND (h.until IS NULL OR h.until>=?)");
+  function attachTransferCodes(a,end,pending){
+    if(!pending.size)return;
+    for(const row of transfers.iterate(JSON.stringify([...pending.keys()]),a.book,end,end)){
+      const transfer=read(a,row);
+      if(transfer.state!=="skipped" && transfer.shopCode)pending.get(row.bill).transferShopCode=transfer.shopCode;
+    }
+  }
   const version=db.prepare("SELECT max(seq) AS stamp FROM zalo_handoff_log WHERE book=?");
-  return {get,save,rows,hasReceipt,stamp:book=>version.get(book).stamp};
+  return {get,save,rows,attachTransferCodes,hasReceipt,stamp:book=>version.get(book).stamp};
 }

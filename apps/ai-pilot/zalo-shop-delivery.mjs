@@ -1,7 +1,10 @@
 import { paymentPhoto } from "./zalo-payment.mjs";
 import { Fault } from "./fault.mjs";
+import {answerFor,autoTopic} from "./zalo-knowledge.mjs";
+import {automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
+import {captureTicket} from "./zalo-tickets.mjs";
 
-export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,limit,plan=()=>false,changed,background,parallel=1,perSecond}) {
+export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,limit,plan=()=>false,answersAllowed=()=>false,changed,background,parallel=1,perSecond}) {
   const {db}=ledger;
   if(!Number.isSafeInteger(parallel) || parallel<1 || parallel>16 ||
       (perSecond!==undefined && (!Number.isSafeInteger(perSecond) || perSecond<1 || perSecond>9999)))
@@ -12,10 +15,28 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
   db.prepare("UPDATE zalo_shop_outbox SET status='unknown' WHERE status='sending' "+
     "AND endpoint IN (SELECT endpoint FROM zalo_shops WHERE slot=?)").run(slot);
   const blocked=db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND status IN ('unknown','sending') LIMIT 1");
-  const queue=db.prepare("SELECT * FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' ORDER BY rowid LIMIT ?");
+  const queue=db.prepare("SELECT rowid AS position,* FROM zalo_shop_outbox WHERE endpoint=? AND status='pending' ORDER BY rowid LIMIT ?");
   const recent=db.prepare("SELECT count(*) n,min(attempted) oldest FROM zalo_shop_outbox WHERE endpoint=? AND attempted>?");
   const reserve=db.prepare("UPDATE zalo_shop_outbox SET status='sending',attempted=? WHERE id=? AND status='pending'");
   const record=db.prepare("UPDATE zalo_shop_outbox SET status=?,sentAt=?,attempted=max(attempted,?),receipt=CASE WHEN expires>? THEN ? ELSE NULL END WHERE id=? AND status='sending'");
+  function recoverAnswer(row,request,position,target=store) {
+    if(!request || !(contactDeadline(row,request.customer)>clock()))return false;
+    captureTicket(target,row,request.customer,{timestamp:request.at},request.question,clock(),false,{recovered:position});
+    return true;
+  }
+  // The webhook was already acknowledged. Hand unanswered questions to the
+  // owner before cancellation. The enclosing change saves the shop once.
+  function withdrawAnswers(row,next) {
+    const batch={...store,save(){}};
+    store.cancelPending(row,"answers",(payload,position)=>{
+      const request=payload.replyScope?.guide;
+      if(!request || !(payload.expires>clock()) || !(contactDeadline(row,request.customer)>clock()))return true;
+      const updated=next?.automatic && autoTopic(request.question) && answerFor(next,request.question,row.data.book.shop.products);
+      if(updated && payload.text===updated+automaticLabel)return false;
+      recoverAnswer(row,request,position,batch);
+      return true;
+    });
+  }
   function claim(owner) {
     if (stopped || !enabled(owner)) return;
     const meta=store.header(owner);
@@ -32,18 +53,24 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     const batch=[],peers=new Set(),orders=new Set();
     let used;
     for(const item of items) {
-      const {recipient,text,paymentRef,sendLimit,providerPlan,expires}=store.unpack(meta,item);
+      const {recipient,text,paymentRef,sendLimit,providerPlan,expires,replyScope}=store.unpack(meta,item);
       // Ordering barriers include staff handoffs, payment QR and legacy records.
       // Concurrent requests may only concern distinct customers and distinct orders.
       const independent=item.role==="customer" && !paymentRef && Number.isSafeInteger(sendLimit);
       const order=item.orderId.startsWith("DH") ? item.orderId : undefined;
       if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
       const row=independent?meta:store.load(owner);
-      if (!Number.isSafeInteger(expires) || expires<=clock() || clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
+      const disabled=item.orderId==="answers" && !answersAllowed();
+      if (disabled || !Number.isSafeInteger(expires) || expires<=clock() || clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
         if(batch.length)break;
-        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL WHERE id=?").run(item.id);
-        store.publish(row,item.orderId,"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
-        store.touch(row);
+        const expiredDriverStop=item.role==="driver" && expires>clock() && row.data.roles.driver?.chat===recipient &&
+          text.startsWith("Tạm dừng "+item.orderId+".") && store.acknowledged(row,item.orderId,"driver",recipient,clock(),true);
+        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL,expiredDriverStop=? WHERE id=?")
+          .run(expiredDriverStop?1:null,item.id);
+        store.publish(row,item.orderId,disabled?"Đã tắt tự trả lời. Kiểm tra câu hỏi trong hộp thư.":"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
+        if(item.role==="driver" && row.data.book.driverRetries?.[item.orderId]===item.id)store.save(row);
+        else if(item.orderId!=="answers" || !(expires>clock()) || !recoverAnswer(store.load(owner),replyScope?.guide,item.position))
+          store.touch(row);
         return {cancelled:true};
       }
       if(!plan(owner,independent?providerPlan:row.data.authorization?.providerPlan)){
@@ -109,14 +136,22 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     const held=store.view(row).held;
     if (!held || body.id!==held.id) throw new Fault(409,"shop_changed");
     db.prepare("UPDATE zalo_shop_outbox SET status=? WHERE endpoint=? AND id=? AND status='unknown'").run(body.verdict==="received"?"resolved":"cancelled",row.endpoint,held.id);
-    if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) {
+    if (body.verdict==="cancel" && held.orderId==="answers") {
+      // Independent public replies share a type, never a customer or order.
+      const item=db.prepare("SELECT rowid AS position,id,content FROM zalo_shop_outbox WHERE endpoint=? AND id=?").get(row.endpoint,held.id);
+      // An opt-out or expiry erases the payload but must not leave the
+      // owner's unresolved delivery blocking other customers.
+      const request=item?.content?.byteLength ? store.unpack(row,item).replyScope?.guide : undefined;
+      recoverAnswer(row,request,item?.position);
+    } else if (body.verdict==="cancel" && !["-","full"].includes(held.orderId)) {
       const order=/^(?:status-)?(DH\d{3,12})$/.exec(held.orderId)?.[1];
       store.cancelPending(row,order ?? held.orderId);
       if(order)store.cancelPending(row,"status-"+order);
     }
-    store.publish(row,held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":"Chủ đã hủy các tin còn chờ của đơn này.");
+    store.publish(row,held.orderId,body.verdict==="received"?"Chủ đã kiểm tra bên nhận có tin.":
+      held.orderId==="answers"?"Chủ đã dừng câu trả lời này.":"Chủ đã hủy các tin còn chờ của đơn này.");
     store.save(row);
   }
-  return {start,resolve,abort(owner){clearTimeout(wake.get(owner));wake.delete(owner);running.get(owner)?.abort();},
+  return {start,resolve,withdrawAnswers,abort(owner){clearTimeout(wake.get(owner));wake.delete(owner);running.get(owner)?.abort();},
     shutdown(){stopped=true;for(const timer of wake.values())clearTimeout(timer);wake.clear();for(const c of running.values()) c.abort();}};
 }

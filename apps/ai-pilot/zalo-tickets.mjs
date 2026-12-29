@@ -2,13 +2,14 @@ import {englishRequest,contactDeadline,automaticLabel} from "./zalo-shop-consent
 import {randomBytes} from "node:crypto";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
-import {catalogPurchase} from "../../shared/zalo-orders.ts";
+import {catalogPurchase,hasOrderDetails,mentionsPayment,paymentEvidence} from "../../shared/zalo-orders.ts";
+import {complaintReply,ticketPaymentText} from "./zalo-complaints.mjs";
 import {hasNumericQuantity,normalizeOrderText,quantity} from "../../shared/zalo-units.ts";
 export {isAcknowledgement} from "../../shared/zalo-spoken.ts";
 
 const historicalPurchase=/\b(?:da dat|da mua|hom (?:qua|kia|truoc)|(?:don|lan|tuan|thang) truoc|don cu|yesterday|last (?:week|month)|previous order)\b/;
 
-function newOrderClause(text,products){
+export function newOrderClause(text,products){
   const clauses=text.split(/[;!?]|(?<!\d)[.,]|[.,](?!\d)|\b(?:va|roi|and|then)\b|(?<=\bdh\d+) (?!cho (?!minh |em |toi |them |xin ))/);
   return clauses.some(part=>{
     if(historicalPurchase.test(part) || /\bdh\d+\b/.test(part))return false;
@@ -21,15 +22,21 @@ function newOrderClause(text,products){
   });
 }
 
+export function ticketMentionsPayment(text){
+  return paymentEvidence(ticketPaymentText(text));
+}
+
 function topic(text){
   const value=normalizeOrderText(text).replace(/[?!.,:;？]+/gu," ");
   if(/(?:^| )(khieu nai|doi tra|hoan tien|huy don|cancel (?:my |the )?order|complaint|refund|return)(?: |$)/.test(value))return "support";
-  const price=/\b(?:gia|price|quote|pricing|quotation)\b/.test(value);
-  const booking=/\b(?:dat lich|lich hen|lich trong|hen (?:gap|tu van|vao|luc|ngay)|book|booking|appointment|schedule)\b/.test(value);
-  const money=booking||/\b(?:bao gia|hoi gia|xin gia|price|quote|pricing|quotation)\b/.test(value)?value.replace(/\b(?:chua (?:thanh toan|chuyen khoan)|(?:not|haven['’]t|hasn['’]t) paid)\b/g," "):value;
+  const price=/\b(?:gia(?! (?:dinh|tri|cong|han|nhap|dung|su|vi|long|lai)\b)|prices?|quote|pricing|quotation)\b/.test(value);
+  const booking=/\b(?:dat lich|(?:doi|doi lai|chuyen|huy|sua|hoan(?: giup)?) lich|lich (?:hen|trong|\d{1,2}(?:h\d{0,2})?)|hen (?:gap|tu van|vao|luc|ngay)|book|booking|appointment|schedule)\b/.test(value);
+  const signals=ticketPaymentText(text);
+  const money=booking||/\b(?:bao gia|hoi gia|xin gia|price|quote|pricing|quotation)\b/.test(value)?signals.replace(/\b(?:chua (?:thanh toan|chuyen khoan)|(?:not|haven['’]t|hasn['’]t) paid)\b/g," "):signals;
   if(/\b(?:thanh toan|chuyen khoan|ck|da chuyen|chuyen roi|da gui tien|da tra|tra roi|tra du|cong no|payment|paid|transfer|deposit)\b/.test(money) ||
       /\bcọc\b/iu.test(text.normalize("NFC")) || /\bcoc (?:\d|don\b|dh\d|roi\b)/.test(money))return "payment";
   if(booking)return "booking";
+  if(!price && paymentEvidence(money) && !/\bcoc\b/.test(value))return "payment";
   if(price)return "price";
   return "message";
 }
@@ -79,7 +86,7 @@ function asksPrice(raw,text,products,unit){
 }
 export function fullShiftOrder(store,row,customer,raw){
   const text=normalizeOrderText(raw);
-  const category=topic(text);
+  const category=topic(raw);
   if(category==="support")return catalogPurchase(text,row.data.book.shop.products);
   if(category==="payment"||category==="booking")return false;
   const products=row.data.book.shop.products.map(p=>normalizeOrderText(p.name)).filter(Boolean);
@@ -105,8 +112,14 @@ export function needsOwnerReply(store,row,customer,text,active){
   if(/[?？]/u.test(text) || /\b(?:cho hoi|minh hoi|xin hoi|tu van|co the|can ho tro|khieu nai|bao hanh|doi tra|dat lich|lich trong|hen tu van|appointment|help|can you|can i|do you)\b/.test(text) ||
      /\b(?:khong|duoc khong|co ko|ko|khong a|duoc ko|may gio|o dau|the nao|bao gio)[.! ]*$/.test(text) ||
      /^(?:how|when|is there|where|does|could you|what)\b/.test(text))return true;
+  if(/^(?:(?:please |can i get |what is the )?(?:price|quote|cost)(?: for| of)? |(?:(?:cho )?(?:minh|toi|em) )?(?:(?:chi|muon|can) )?(?:xin )?(?:hoi |bao )?gia (?!dinh |vi |cong |han ))/.test(text)
+     && !newOrderClause(text,row.data.book.shop.products) && !mentionsPayment(text))return true;
   if(row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return false;
   const item=store.inbox.find(row,customer);
+  // A preceding general message must not swallow an explicit new cart.
+  // Only hand back parser-validated choices, never a free-form follow-up.
+  if(item?.state==="open" && item.topic==="message" && /^\d/.test(text) &&
+    hasOrderDetails(text,row.data.book.shop.products,true))return false;
   return !!item && item.state!=="closed" && !/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text);
 }
 function bookingReply(text,en){
@@ -120,6 +133,17 @@ function bookingReply(text,en){
 }
 
 function priceReply(text,en,raw){
+  // “How much ... when ...” still asks for a quote. Only treat the
+  // publication date itself as the question in a standalone request.
+  const question=text.trim().replace(/[.?!？]+$/u,"").trim();
+  const timing=/^(?:(?:shop oi|cho (?:em|minh|toi) hoi) )?(?:khi nao|bao gio|luc nao) (?:(?:shop|cua hang|ben minh|quan|se|moi) ){0,3}(?:co|cap nhat|doi|ap dung) (?:bang )?gia moi\b/;
+  const when=question.replace(/^(?:please )?(?:let me know|notify me|tell me|could you tell me) /,"");
+  const priceUpdate=when.startsWith("when ") &&
+    /\b(?:(?:new|updated) price list|(?:price list|prices) (?:be |get )?(?:updated|changed))\b/.test(when);
+  const quoting=/\b(?:bao gia|bao nhieu|may tien|tinh tien|tong tien|how much|quote|cost|total)\b/.test(question);
+  if(!quoting && (timing.test(question)||priceUpdate))
+    return en?"I’ve asked the owner when the new price list will be available.":
+      "Mình đã chuyển câu hỏi cho chủ cửa hàng để xác nhận khi nào có bảng giá mới.";
   const detail=text.replace(/\b(?:xin|cho|minh|em|toi|anh|chi|shop|bao|hoi|gia|giup|voi|nhe|a|duoc|khong|co|the|nao|nhieu|may|tien|can|i|get|have|please|send|me|price|quote|pricing|quotation|for|how|much|is|it|you|give)\b/g," ").replace(/[^a-z0-9]+/g," ").trim();
   if(!detail)return en?"Which product or service and quantity do you need? The owner will confirm the price.":
     "Bạn cần báo giá sản phẩm hay dịch vụ nào, số lượng bao nhiêu? Chủ cửa hàng sẽ xác nhận giá với bạn.";
@@ -133,7 +157,7 @@ function priceReply(text,en,raw){
     "Chủ cửa hàng sẽ kiểm tra yêu cầu và gửi báo giá cho bạn. Đây chưa phải là xác nhận đơn hàng.";
 }
 
-function acknowledgement(category,raw,en){
+function acknowledgement(category,raw,en,unclearStock){
   const text=normalizeOrderText(raw);
   if(category==="booking")return bookingReply(text,en);
   if(category==="price")return priceReply(text,en,raw);
@@ -143,6 +167,17 @@ function acknowledgement(category,raw,en){
     "Ken đã chuyển yêu cầu thanh toán để chủ cửa hàng kiểm tra. Tin nhắn này chưa xác nhận tiền về.";
   if(category==="support")return en?"I have flagged your request for review. Please share the order reference if available.":
     "Ken đã chuyển yêu cầu để chủ cửa hàng kiểm tra. Nếu có mã đơn, bạn gửi thêm mã giúp mình nhé.";
+  if(unclearStock)return en
+    ?"Do you want a restock reminder? Send “Notify me when [quantity] [item] is back in stock”. No reminder or order has been created."
+    :"Bạn muốn được báo khi có hàng phải không? Bạn gửi lại tên hàng và số lượng theo mẫu “Khi nào có [số lượng] [tên hàng] báo em nhé”. Mình chưa tạo đơn hay lưu lời nhắc.";
+  // For unclear text do not invent a translation, an intent or an order.
+  const content=raw.replace(/\bpick[ -]?up(?:,? please)?\b/gi,"");
+  const unreadable=!/\p{Script=Latin}/u.test(content) && (/\p{L}/u.test(content) || !/\d/.test(raw));
+  if(unreadable || /^[b-df-hj-np-tv-z]{4,}[?!.]*$/i.test(raw.trim()) ||
+      /(?:\uFFFD|\u00c3.|\u00e2\u20ac|\u00c6\u00b0|\u00e1[\u00bb\u00ba])/u.test(raw) ||
+      /^(?:what|sorry|i mean|i (?:do not|don['’]t|can['’]t) understand(?: (?:this|that|it))?|y la|sao|la sao|(?:(?:em|toi|minh) )?(?:chua|khong|ko) hieu(?: (?:a|nhe|nha))?)\s*[?!.…]*$/iu.test(text))
+    return en?"I’m not sure I understood. Could you rephrase or give an example? I’ve also sent your message to the owner.":
+      "Mình chưa hiểu rõ ý bạn. Bạn có thể viết lại ngắn gọn hoặc cho mình một ví dụ không? Mình đã chuyển tin cho chủ cửa hàng.";
   return en?"I’m Ken, the automated assistant. I’ve received your message for the owner.":"Mình là Ken, trợ lý tự động. Mình đã nhận tin và chuyển cho chủ cửa hàng.";
 }
 
@@ -205,6 +240,10 @@ export function syncOrderTicket(store,row,order,notes,now){
     if(!applies(scope) || (!scope.financial && !changed))return;
   }
   if(item.state==="closed")return;
+  // A reminder is not an unresolved support case. A quote must not convert
+  // it to one or break ownership before the matching order is confirmed.
+  if(!cancelled && item.messages.every(m=>m.resolved) &&
+      store.inbox.care.read(row,item.customer)?.ownAlert===item.version)return;
   for(const message of notes){
     if(message.order===order.id && message.to==="inbound"){
       item.messages.push({from:"customer",text:message.text,at:order.at,order:order.id});
@@ -216,19 +255,47 @@ export function syncOrderTicket(store,row,order,notes,now){
   store.inbox.put(row,item);
 }
 
-export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false}={}){
+export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false,issue,recovered=false,unclearStock=false}={}){
   const item=store.inbox.find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[]};
-  const category=overflow?"capacity":topic(text),previous=item.updated;
-  const english=englishRequest(text)||/^(?:quote|quotation|pricing|book a|schedule a)\b/i.test(text.trim());
-  const followup=automatic && continuation(item,text,category,now,e.timestamp);
-  item.messages.push({from:"customer",text,at:e.timestamp});
-  if(automatic&&(followup||!previous||now-previous>=60000||item.state==="closed"||item.topic!==category)){
-    const reply=followup||acknowledgement(category,text,english);
+  const detected=overflow?"capacity":issue?"support":topic(text),previous=item.updated;
+  // “Book” and “giá đỗ” may be item names in a restock request.
+  const category=unclearStock && (detected==="booking" || detected==="price")?"message":detected;
+  const english=englishRequest(text)||/\bpick[ -]?up(?:,? please)?[.!?]*$/i.test(text.trim())||/^(?:what|sorry|i mean)\b/i.test(text.trim())||/^(?:order dh[ -]?\d+|quote|quotation|pricing|book a|schedule a|you|your|only|wrong|missing|not delivered|never|terrible|change my|move my|reschedule|extend)\b/i.test(text.trim());
+  const followup=automatic && !unclearStock && continuation(item,text,category,now,e.timestamp);
+  // A new request can reuse the same conversation. Preserve the transcript
+  // while separating resolved turns, even with equal provider timestamps.
+  if(item.state==="closed")for(const message of item.messages)message.resolved=true;
+  const incoming={from:"customer",text,at:e.timestamp};
+  // The provider can deliver a routine question after a payment or dispute
+  // from the same instant. Keep the warning and its reply context together.
+  const last=item.messages.findLast(m=>m.from==="customer");
+  const behind=!recovered && item.state==="open" && last && incoming.at<=last.at &&
+    (item.topic==="payment" && category!=="payment" || item.topic==="support" && !["payment","support"].includes(category));
+  // Restore in outbox order across separate cancellations. A live message
+  // (especially a payment warning) takes precedence at the same timestamp.
+  if(recovered){
+    incoming.recoveredAtPosition=recovered;
+    item.messages.push(incoming);
+    // Resolved history belongs to a previous case, even if a delayed
+    // question predates it. Keep the active case visible and untruncated.
+    item.messages.sort((a,b)=>Number(!!b.resolved)-Number(!!a.resolved) || a.at-b.at ||
+      (a.recoveredAtPosition??Number.MAX_SAFE_INTEGER)-(b.recoveredAtPosition??Number.MAX_SAFE_INTEGER));
+  }else if(behind){
+    item.messages.splice(item.messages.findIndex(m=>!m.resolved && (m===last || m.at>incoming.at)),0,incoming);
+  }else item.messages.push(incoming);
+  const stockPrompt=unclearStock && category==="message" && acknowledgement(category,text,english,true);
+  const shouldReply=stockPrompt
+    ? !item.messages.some(m=>m.from==="ken" && m.text===stockPrompt && now-m.at<60000)
+    : followup||!previous||now-previous>=60000||item.state==="closed"||item.topic!==category;
+  if(!behind&&automatic&&shouldReply){
+    const reply=issue ? complaintReply(text,issue,english,row.data.book,customer,e.timestamp) : followup||stockPrompt||acknowledgement(category,text,english,false);
     store.enqueue(row,item.id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,replyScope(text,reply));
     item.messages.push({from:"ken",text:reply,at:now});
   }
   item.messages=item.messages.slice(-24);
-  item.state="open";item.updated=now;if(!followup)item.topic=category;item.version++;
+  item.state="open";item.updated=now;
+  if(!behind && !followup && (!recovered || item.messages.at(-1)===incoming))item.topic=category;
+  item.version++;
   store.inbox.put(row,item);
   if(overflow)store.publish(row,"Cần xử lý ngoài ca",item.id);
   else store.publish(row,item.id,"Đã tiếp nhận tin nhắn riêng.");
@@ -256,6 +323,8 @@ export function updateTicket(store,row,b,now){
   item.version++;
   item.updated=now;
   store.inbox.put(row,item);
+  if(b.action==="ticketReply" || item.state==="closed")store.inbox.care.handled(row,item.customer);
+  else store.inbox.care.taking(row,item);
   store.publish(row,item.id,b.action==="ticketReply"?"Đã xếp gửi phản hồi của chủ cửa hàng.":"Đã đổi trạng thái yêu cầu.");
   store.save(row);
 }

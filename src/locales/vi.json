@@ -16663,7 +16663,7 @@
   "business.transfer.review": "Đơn cần đối chiếu bên nhận ({count})",
   "business.retail.storeFormat": "Chỉ nhập tên gian hàng, ví dụ qashop. Dùng chữ a–z, số hoặc dấu gạch nối ở giữa.",
   "business.retail.checkConnection": "Chưa xác nhận được kết nối. Hãy làm mới. Nếu vẫn chưa kết nối, kiểm tra tên gian hàng, khóa và quyền đọc danh mục.",
-  "business.retail.permissions": "Dùng khóa của cửa hàng. Chỉ cần quyền đọc danh mục và chi nhánh. Cấp thêm quyền tạo đơn nếu dùng POS.",
+  "business.retail.permissions": "Dùng khóa của cửa hàng có quyền đọc danh mục. Riêng KiotViet cần thêm quyền đọc chi nhánh. Chỉ cấp quyền tạo đơn nếu dùng POS.",
   "business.retail.kiotvietStore": "Tên gian hàng KiotViet",
   "business.retail.sapoStore": "Tên trước .mysapo.net",
   "business.retail.apiSecret": "Mã bí mật",

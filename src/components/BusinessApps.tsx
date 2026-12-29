@@ -26,6 +26,7 @@ const picker="mt-1 min-h-12 w-full";
 const button="ui-button min-h-12 max-w-full whitespace-normal";
 const disconnectButton=button+" mt-2 w-full border-danger";
 const blank:Inventory={links:[],sources:[]};
+const accountChanged=(error:unknown)=>error instanceof Error && ["account_changed","sign_in","unauthorized"].includes(error.message);
 async function counterSources(sources:Inventory["sources"]){
   const names=sources.map(s=>s.name?.replace(/[\p{Cc}\p{Cf}\s]+/gu," ").trim().normalize("NFC") ?? "");
   const counts=new Map<string,number>();
@@ -109,6 +110,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
   const [entry,setEntry]=useState<{id:string;pin:string}>();
   const [expiredThrough,setExpiredThrough]=useState(0);
   const [notice,setNotice]=useState<{key:LocaleKey;values?:Record<string,string|number>;queuedOrder?:string}>();
+  const [pendingRead,setPendingRead]=useState<(NonNullable<typeof notice> & {thread?:string})>();
   const showNotice=(key:LocaleKey,values?:Record<string,string|number>)=>setNotice({key,values});
   const status=useRef<HTMLDivElement>(null);
   const invalidStore=notice?.key==="business.retail.storeFormat";
@@ -140,14 +142,41 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
     try{await work();}catch(e){
       setProof(undefined);
       const reason=e instanceof Error?e.message:"";
-      if(["account_changed","sign_in","unauthorized"].includes(reason)){
-        binding.current="";setData(blank);setShop(undefined);setCatalog(undefined);clear();setReady(false);
+      if(accountChanged(e)){
+        binding.current="";setData(blank);setShop(undefined);setCatalog(undefined);clear();setReady(false);setPendingRead(undefined);
         showNotice("business.status.signIn");
       }else if(reason==="check_notes")showNotice("business.transfer.notes",{orders:order});
       else if(reason==="check_destination")showNotice("business.transfer.checkDestination");
       else if(["check_item","check_order"].includes(reason))showNotice("business.status.checkItems");
       else showNotice(fallback);
     }finally{working.current=false;setBusy(false);}
+  }
+  async function afterWrite(key:LocaleKey,values?:Record<string,string|number>){
+    // Once a write is acknowledged, a failed read must not invite another submission.
+    setProof(undefined);
+    try{
+      await refresh();
+      showNotice(key,values);
+    }catch(error){
+      if(accountChanged(error))throw error;
+      setPendingRead({key,values,thread:s?.thread});
+      setReady(false);
+      clear();setShop(undefined);setCatalog(undefined);setData(blank);
+      showNotice("business.status.lost");
+    }
+  }
+  async function transfer(token:string){
+    let result:{result:string;remote?:string};
+    try{
+      result=await api("transfer",{...destination,token,consent:true});
+    }catch(error){
+      if(error instanceof Error && error.message==="refresh")return afterWrite("business.transfer.preview",{order});
+      if(accountChanged(error) || (error instanceof Error && ["check_notes","check_item","check_order"].includes(error.message)))throw error;
+      return afterWrite("business.transfer.checkDestination");
+    }
+    const remote=typeof result.remote==="string" && /^[1-9]\d{0,18}$/.test(result.remote)?result.remote:undefined;
+    await afterWrite(remote && result.result==="submitted"?"business.transfer.sent":
+      remote && result.result==="changed"?"business.transfer.orderChanged":"business.transfer.checkDestination",{order:remote??""});
   }
   async function refresh(thread=s?.thread){
     const list=await api<Inventory>("list");
@@ -181,7 +210,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
     const identity=await api<{binding:string;account?:string}>("identity");
     if(!identity.binding || binding.current && identity.binding!==binding.current)throw Error("account_changed");
     setWebAccount(web && typeof identity.account==="string" && identity.account.includes("@") ? identity.account : "");
-    binding.current=identity.binding;await refresh();setReady(true);
+    binding.current=identity.binding;await refresh(pendingRead?.thread);setPendingRead(undefined);setReady(true);
   }
   useEffect(()=>{
     const c=new AbortController();lifetime.current=c;
@@ -247,6 +276,15 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
     const next=await api<Catalog>("catalog",{provider,link:link?.id});
     setCatalog(next);setBranch(next.branches.length===1?next.branches[0]!.id:0);setProof(undefined);
   };
+  async function previewOrder(){
+    const next=await api<Proof>("preview",destination);
+    if(provider==="kiotviet" && (!next.branch || next.branch!==catalog?.branches.find(b=>b.id===branch)?.name)){
+      setProof(undefined);setCatalog(undefined);setBranch(0);setOrder("");
+      showNotice("business.status.unconfirmed");
+      return;
+    }
+    setProof(next);
+  }
   function connect(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=e.currentTarget;
@@ -261,8 +299,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
     void run(async()=>{
       await api("connect",{store,provider,key:String(values.get("key")).trim(),
         secret:String(values.get("secret")).trim(),consent:true});
-      await refresh();
-      showNotice("business.retail.connected");
+      await afterWrite("business.retail.connected");
     },"business.retail.checkConnection");
   }
   const printer=s?.printer;
@@ -276,8 +313,14 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
     <bdi>{data.sources[sourceIndex]?.name}</bdi>
   </span>;
   const noticeVisible=!notice?.queuedOrder || s?.orders.some(o=>o.id===notice.queuedOrder && o.printState==="queued");
+  const receipt=pendingRead??notice;
   const message=<div ref={status} id="counter-status" role="status" aria-live="polite" className="shrink-0 scroll-my-2">
-    {busy?t("common.checking"):notice && noticeVisible && t(notice.key,notice.values)}
+    {busy?t("common.checking"):receipt && noticeVisible && <>
+      {receipt.key==="business.transfer.preview" && <><bdi>{receipt.values?.order}</bdi> · {t("personalInbox.notSent")} · </>}
+      {t(receipt.key,receipt.values)}
+      {receipt.key==="business.transfer.orderChanged" && receipt.values?.order && <bdi> #{receipt.values.order}</bdi>}
+      {pendingRead && <p>{t("business.status.lost")}</p>}
+    </>}
   </div>;
   const pickup=s?.orders.filter(o=>o.phase==="kitchen" && o.pickup && !o.paid && !o.paymentReview && !o.hold && !o.transfer && !o.sample)??[];
   const eligible=pickup.filter(o=>!o.hasInstruction && !o.unsupportedQuantity && !o.fee);
@@ -413,14 +456,14 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
           }}><option value="kiotviet">KiotViet Retail</option><option value="sapo">Sapo Web</option></Select></label>
           {!link?<button className={button} onClick={()=>setPanel(provider)}>{t("connectors.action.connect")} {title(provider)}</button>:<>
             <p>{title(provider)} · {link.store}</p>
-            {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{t("business.transfer.loadCatalog")}</button>:<>
+            {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{provider==="sapo"?t("business.retail.view"):t("business.transfer.loadCatalog")}</button>:<>
               {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="body" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
                 <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select>
                 {catalog.branches.map(a=>a.id===branch && <bdi key={a.id} className="mt-1 block text-ink-secondary">{a.name} #{a.id}</bdi>)}</label>:<p>{t("business.transfer.sapoDestination")}</p>}
               {pickup.some(o=>o.unsupportedQuantity || o.fee) && <p>{t("business.status.checkItems")}</p>}
               {withNotes.length>0 && <p>{t("business.transfer.notes",{orders:withNotes.join(", ")})}</p>}
               {eligible.length?<>{selection(eligible)}
-                <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(async()=>setProof(await api<Proof>("preview",destination)))}>{t("business.transfer.preview")}</button></>:
+                <button className={button} disabled={(provider==="kiotviet" && !branch) || !eligible.some(o=>o.id===order)} onClick={()=>void run(previewOrder)}>{t("business.transfer.preview")}</button></>:
                 !withNotes.length && <p>{t("business.transfer.eligible")}</p>}
               {proof?.lines && <div className="grid gap-2">
                 <strong>{order} · {money(proof.total!)}</strong>
@@ -429,10 +472,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
                   {provider==="kiotviet" && <> · <bdi>{proof.branch} #{branch}</bdi></>}</p>
                 {proof.lines.map(l=><p key={l.productCode}>{l.productName} · {l.productCode} · {l.quantity.toLocaleString(numberLocale)} × {money(l.price)}</p>)}
                 <p>{t("business.transfer.stockConsent")}</p>
-                <button className={button} onClick={()=>void run(async()=>{
-                  const r=await api<{result:string;remote?:string}>("transfer",{...destination,token:proof.token,consent:true});
-                  await refresh();showNotice(r.result==="submitted"?"business.transfer.sent":"business.transfer.checkDestination",{order:r.remote??""});
-                })}>{t("business.transfer.approve")}</button></div>}
+                <button className={button} onClick={()=>void run(()=>transfer(proof.token))}>{t("business.transfer.approve")}</button></div>}
             </>}
           </>}
           {pending.length>0 && <strong>{t("business.transfer.review",{count:pending.length.toLocaleString(numberLocale)})}</strong>}
@@ -444,6 +484,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
                 <><p>{l.state==="changed"?t("business.transfer.orderChanged"):
                   t("business.transfer.wait")}</p>
                   {selectedSource}
+                  {!l.remote && l.shopCode && <bdi className="block select-all tabular-nums">{o.id} {l.shopCode}</bdi>}
                   <button className={button} onClick={()=>command("checkHandoff",{order:o.id,kind:"transfer"})}>{t("business.order.checked")} · {o.id}</button></>}</div>;
           })}
         </>}
@@ -468,16 +509,17 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
             {s && <><label>{t("business.retail.priceDestination")}<Select size="body" className={picker} aria-label={t("business.retail.priceDestination")} value={sourceIndex} onChange={e=>selectSource(e.target.value)}>
               {sourceOptions}</Select>{selectedSource}</label>
               <button className={button} disabled={!s.automatic} onClick={()=>void run(async()=>setProof(await api<Proof>("prices",destination)))}>{t("business.retail.compare")}</button></>}
-            {proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}
+            {s && proof?.changes && (proof.changes.length?<>{proof.changes.map(c=><p key={c.name}>{c.name} · {money(c.price)} → {money(c.value)}</p>)}
+              <p className="break-words"><bdi>{title(provider)} · {link.store}</bdi> → <bdi>Zalo · {data.sources[sourceIndex]?.name}</bdi></p>
               <button className={button} onClick={()=>void run(async()=>{
-                await api("applyPrices",{...destination,token:proof.token,consent:true});await refresh();showNotice("business.retail.savedPrices");
-              })}>{t("business.retail.apply")}</button></>:<p>{t("business.retail.noChanges")}</p>)}
+                await api("applyPrices",{...destination,token:proof.token,consent:true});await afterWrite("business.retail.savedPrices");
+              })}>{t("business.retail.apply")} · Zalo ({proof.changes.length})</button></>:<p>{t("business.retail.noChanges")}</p>)}
             <button className={button} onClick={()=>{setPanel("pos");setProof(undefined);}}>{t("business.retail.openPos")}</button>
             <details key={link.id}>
               <summary className="min-h-12 cursor-pointer">{t("connectors.disconnect")} · {title(provider)}</summary>
               <strong>{title(provider)} · <bdi>{link.store}</bdi></strong>
               <button type="button" className={disconnectButton} onClick={()=>void run(async()=>{
-                await api("disconnect",{provider,link:link.id,consent:true});await refresh();showNotice("business.retail.removed");
+                await api("disconnect",{provider,link:link.id,consent:true});await afterWrite("business.retail.removed");
               })}>{t("business.retail.disconnect")}</button>
             </details>
           </>)}

@@ -22,6 +22,18 @@ export const normalizeOrderText=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu
 // Enquiries may use compact measures such as "100tờ". Recognizing a
 // quantity here does not authorize an order or convert between units.
 const enquiryUnits=new Set([...counts.map(normalizeOrderText),...Object.values(aliases).flatMap(Object.keys),"pcs","gr","mg","mm"]);
+const englishUnits=new Set(counts.flatMap(unit=>[englishUnit(unit),englishUnit(unit,2)]));
+// Keep the original spelling for units that fold to prepositions. In
+// "gửi 60000 về ngân hàng", "về" is not the catalogue unit "vé".
+export function handoffUnit(word:string,english:boolean){
+  // "lần" counts repetitions of the payment, not goods handed over.
+  if(word==="lần" || word==="lan")return false;
+  if(validUnit(word) || englishUnits.has(word))return true;
+  // Unaccented "coc" might mean a deposit. Leave the amount intact
+  // when the evidence does not identify a physical object.
+  if(english || word==="ve" || word==="o" || word==="coc")return false;
+  return enquiryUnits.has(word);
+}
 export function hasNumericQuantity(normalized:string) {
   for(const [,value,unit] of normalized.matchAll(/\b(\d+(?:[.,]\d+)?)([a-z]*)\b/g)){
     if((!unit || enquiryUnits.has(unit)) && Number(value.replace(",","."))>0)return true;

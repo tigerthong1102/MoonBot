@@ -1,4 +1,5 @@
 import {createHash,randomUUID} from "node:crypto";
+import {shopCode} from "../ai-pilot/ledger-digest.mjs";
 
 // An unacknowledged claim must be reconciled at the counter, never sent twice.
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -154,6 +155,8 @@ export function orderTransfer(data,cmd,now,hasReceipt){
       typeof dst.name!=="string" || !dst.name.trim() || dst.name.length>100)return;
     const id=randomUUID();
     o.sale={id,destination:cmd.provider==="sapo"?{store:dst.store}:{store:dst.store,branch:dst.branch,name:dst.name},provider:cmd.provider,state:"claimed",at:now,snapshot:snapshot(o)};
+    // Freeze the same reference as salePlan. Earlier claims used just the order ID.
+    if(cmd.thread)o.sale.shopCode=shopCode(cmd.thread);
     return {id,...sale(o)};
   }
   if(cmd.action!=="saleReceipt" || o.sale?.state!=="claimed" || o.sale.id!==cmd.id ||
@@ -184,6 +187,7 @@ export function handoffView(order){
   const {pos,sale,sender:_sender,...rest}=order;
   if(pos)rest.printState=status(order,pos);
   if(sale)rest.transfer={destination:sale.destination,provider:sale.provider,state:status(order,sale),remote:sale.remote};
+  if(sale?.shopCode && sale.state!=="skipped")rest.transfer.shopCode=sale.shopCode;
   return rest;
 }
 

@@ -25,10 +25,7 @@ export function invitationRedirect(path) {
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
   // Never silently restore another issuer identity on a shared browser after logout.
-  if (name === session) {
-    if (!value) return disconnectReferrals(res);
-    cookie(res, "__Host-sb-referrals");
-  }
+  if (name === session && !value) return disconnectReferrals(res);
   return res;
 }
 
@@ -56,6 +53,12 @@ export function vault(env, request) {
   const key = crypto.subtle.importKey("raw", toBytes(env.WEB_SECRET), "AES-GCM", false, ["encrypt","decrypt"]);
   const tokens = (request.headers.get("cookie") || "").split(/;\s*/);
   return {
+    // Rotate referral credentials only at identity boundaries. A same-ID
+    // renewal must preserve a linked dashboard and the active staff tab.
+    async startSession(response, data, seconds) {
+      const res = await this.set(response, session, data, seconds);
+      return cookie(res, "__Host-sb-referrals");
+    },
     async set(response, name, data, seconds, exp = Date.now() + seconds * 1000) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const payload = encoder.encode(JSON.stringify({ ...data, exp }));
@@ -134,7 +137,7 @@ export async function authorize(request, env, dispatch) {
     if (response.status !== 200 || !token) return fail(response.ok ? 502 : response.status, "Verification failed");
     const user = await identity(token);
     if (user?.email.toLowerCase() !== pending.email) return ended();
-    return vaultForRequest.set(clearExtra(request,cookie(cookie(json({ok:true}),login),provider)),session,{token,id:crypto.randomUUID(),userId:user.id},browserSeconds);
+    return vaultForRequest.startSession(clearExtra(request,cookie(cookie(json({ok:true}),login),provider)),{token,id:crypto.randomUUID(),userId:user.id},browserSeconds);
   }
   const auth = await vaultForRequest.get(session);
   const startRouter = post && path === "/api/web/openrouter/start";
@@ -152,7 +155,7 @@ export async function authorize(request, env, dispatch) {
     if (info.error) return fail(info.error,"Check API access");
     if (info.suggest) return json({suggest:info.suggest},409);
     const id=crypto.randomUUID(), duration=browserSeconds;
-    const res=await vaultForRequest.set(clearExtra(request,cookie(json({connected:true,id}),login)),session,
+    const res=await vaultForRequest.startSession(clearExtra(request,cookie(json({connected:true,id}),login)),
       {id,temporary:true,userId:crypto.randomUUID()},duration);
     return vaultForRequest.set(cookie(res,flowCookie),provider,{...info,sid:id},duration);
   }
@@ -346,7 +349,7 @@ export async function authorize(request, env, dispatch) {
       return fail(422,"Session key limit reached");
     const res=clearExtra(request,cookie(json({connected:!!primary,id}),flowCookie),extra);
     if (id!==auth.id && !await browserBinding(env,auth,id)) return ended();
-    if (id!==auth.id) await vaultForRequest.set(res,session,{...auth,appsId:auth.appsId ?? auth.id,id},seconds);
+    if (id!==auth.id) await vaultForRequest.startSession(res,{...auth,appsId:auth.appsId ?? auth.id,id},seconds);
     if (!primary) return cookie(res,provider);
     for (const item of rest) await vaultForRequest.set(res,extraName(item.id),envelope(item),seconds);
     return vaultForRequest.set(res,provider,{...envelope(primary),extra},seconds);

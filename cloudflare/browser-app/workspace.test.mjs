@@ -98,6 +98,7 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   const response=await poll();
   assert.equal(response.status,200);
   assert.equal((await response.text()).includes("fixture-credential"),false);
+  assert.ok(response.headers.getSetCookie().some(c=>c.startsWith("__Host-sb-referrals=;")));
   const header=response.headers.getSetCookie().find(c=>c.startsWith("__Host-sb-web="));
   assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
   assert.equal(header.includes("fixture-credential"),false);
@@ -116,7 +117,8 @@ test("Verified device required, no tokens in client JSON, wrong session and fore
   assert.equal((await run("/api/bots",cookie,{},id)).status,428);
   assert.equal((await run("/api/bots",cookie+"x")).status,401);
   now+=31*86400000;
-  const renewal=await run("/api/auth/session",cookie);
+  const renewal=await run("/api/auth/session",cookie+"; __Host-sb-referrals=linked");
+  assert.equal(renewal.headers.getSetCookie().some(c=>c.startsWith("__Host-sb-referrals=")),false);
   const updated=renewal.headers.getSetCookie()[0].split(";")[0];
   assert.equal((await renewal.json()).expiresAt,now+180*86400000);
   assert.equal((await (await run("/api/auth/session",updated)).json()).id,id);

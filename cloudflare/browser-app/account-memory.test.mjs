@@ -245,6 +245,19 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
     }
     const separate="Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng.";
     const purchase="Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD";
+    for (const lead of ["- ","* ","1. ","2) ","+ ","• ","> "]) {
+      const sheet=lead+"**Giá mua:**\nGói A:\n12 USD\n"+lead+"**Giá bán:**\n29 USD";
+      const found=retail(sheet,"goi a");
+      assert.ok(found?.includes("29 USD") && found.includes("Gói A") && !found.includes("12 USD"),lead);
+    }
+    for (const sheet of ["Gói,Giá mua\nGói A,12 USD","Gói;Giá mua (USD)\nGói A;12 USD",
+        "Gói\tGiá mua\nGói A\t12 USD","| Gói | **Giá mua** |\n|---|---|\n| Gói A | 12 USD |",
+        "Gói,Giá mua,Giá bán\nGói A,12 USD,17 USD","Gói,Giá mua,Ghi chú\nGói A,12 USD,Chưa có giá bán","\"Gói\",\"Giá mua\"\n\"Gói A\",\"12 USD\""]) {
+      assert.equal(withoutPurchaseCosts(sheet.normalize(form)),"");
+      assert.equal(retail(sheet,"goi a"),undefined);
+      assert.equal(retail(sheet+"\nGiá bán gói A: 29 USD.","goi a"),"Giá bán gói A: 29 USD.");
+      assert.match(recordedPlanText(sheet,"goi a",true,false),/12 USD/u);
+    }
     assert.equal(retail(purchase,"goi a"),"Gói A:\nGiá bán:\n29 USD");
     for (const header of ["Giá mua:","# Giá mua:","## Giá mua (USD):"]) {
       const nested=header+"\n### Gói A\n12 USD";

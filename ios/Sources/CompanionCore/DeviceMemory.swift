@@ -853,12 +853,27 @@ extension PhoneTwinChat {
         return result
     }
 
+    private static func priceTitle(_ line:String) -> String {
+        priceLine(line).replacingOccurrences(of:#"^(?:(?:[-+>•]|\d{1,6}[.)])\h+)+"#,with:"",options:.regularExpression)
+    }
+
     private static func ownerPriceText(_ text:String, includePurchase:Bool) -> String? {
         let lines = text.split(omittingEmptySubsequences:false,whereSeparator:\.isNewline).map(String.init)
         var owned = [String]()
         let quoted = priceLine(text).range(of:customerClaim,options:.regularExpression) != nil
+        var table = false
         for line in quoted ? ownerLines(lines.map(priceLine)) : lines {
-            let value = priceLine(line)
+            let value = priceTitle(line)
+            if !includePurchase {
+                if value.rangeOfCharacter(from:CharacterSet(charactersIn:",，;；|\t")) == nil {
+                    table = false
+                } else if value.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil {
+                    if !priceEvidence(value) { table = true }
+                } else if table && value.range(of:#"(?i)\bgiá\s+bán\b"#,options:.regularExpression) != nil && !priceEvidence(value) {
+                    table = false
+                }
+                if table { continue }
+            }
             if value.range(of:#"(?i)^(?:ví dụ|examples?)\s*[:：]$"#,options:.regularExpression) != nil { continue }
             if !includePurchase && value.range(of:#"(?i)[(（][^()（）]*\bgiá\s+mua\b"#,options:.regularExpression) != nil {
                 guard let cleaned = purchaseAnnotation?.stringByReplacingMatches(in:value,range:NSRange(value.startIndex...,in:value),withTemplate:""),
@@ -890,7 +905,7 @@ extension PhoneTwinChat {
         var title:String?
         var previous = [String]()
         return clauses.map { line in
-            let value = priceLine(line).replacingOccurrences(of:#"^(?:#{1,6}|[-+•])\s+"#,with:"",options:.regularExpression)
+            let value = priceTitle(line).replacingOccurrences(of:#"^#{1,6}\s+"#,with:"",options:.regularExpression)
             let plans = queryTerms(offerSubject(value)).filter { $0.contains(" ") }
             defer { previous = plans }
             if value.range(of:#"(?i)\bgiá\h+(?:mua|bán)\b"#,options:.regularExpression) != nil {
@@ -914,7 +929,7 @@ extension PhoneTwinChat {
         var planHeading:String?, sectionHeading:String?
         var kept = [String]()
         for line in clauses {
-            let value = priceLine(line)
+            let value = priceTitle(line)
             let heading = value.hasSuffix(":") || value.hasSuffix("：")
             let depth = value.range(of:#"^#{1,6}(?=\s)"#,options:.regularExpression).map { value[$0].count } ?? 0
             let plans = queryTerms(offerSubject(value)).filter { $0.contains(" ") }

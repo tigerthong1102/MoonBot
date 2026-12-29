@@ -30,6 +30,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val prerequisite = Regex("""(?<!\p{L})(?:kèm(?:\s+(?:với|theo))?|(?:(?:chỉ|áp\s+dụng)\s+(?:khi|nếu)|phải|cần|yêu\s+cầu|bắt\s+buộc)(?:\s+(?:đã|đang))?(?:\s+(?:mua|có|dùng|sử\s+dụng|đăng\s+ký|kích\s+hoạt))?|requires?|(?:only|bundled|purchased|combined|paired)\s+with)\s+(?=(?:gói|goi|plan|tier|model|series|sku)(?!\p{L}))""",RegexOption.IGNORE_CASE)
         private val emphasis = Regex("""(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])""")
         private val listWrap = Regex("""([,，;；])[ \t]*(?:\r\n?|\n)[ \t]*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)""",RegexOption.IGNORE_CASE)
+        private val listMarker = Regex("""^(?:(?:[-+>•]|\d{1,6}[.)])[ \t]+)+""")
         private val markdownHeading = Regex("""^#{1,6}(?=\s)""")
         private val sectionHeading = Regex("""^#{1,6}\s|[:：]$""")
         private val exampleHeading = Regex("""^(?:#{1,6}\s+)?(?:ví\s+dụ|examples?)\s*[:：]$""")
@@ -893,14 +894,23 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var applies = true
         val recent = mutableListOf<String>()
         val rows = java.text.Normalizer.normalize(body, java.text.Normalizer.Form.NFC).replace(listWrap,"$1 ")
+        var table = false
         for (owner in if (quoted) ownerLines(rows.replace(emphasis,"")) else rows.lineSequence()) {
+            if (!buying) {
+                val value = priceLine(owner).replace(emphasis,"")
+                if (value.none { it in ",，;；|\t" }) table = false
+                else if (purchasePrice.containsMatchIn(value)) {
+                    if (!priceEvidence(value)) table = true
+                } else if (table && sellingPrice.containsMatchIn(value) && !priceEvidence(value)) table = false
+                if (table) continue
+            }
             if (owner.isBlank()) continue
             val ownerLine = if (buying) owner else withoutCostAnnotations(owner) ?: return null
             val retained = StringBuilder()
             var purchaseOnly = false
             var inlineHeading: String? = null
             for ((separator, part) in saleClauses(ownerLine)) {
-                val clause = priceLine(part).replace(emphasis,"").trim()
+                val clause = priceLine(part).replace(emphasis,"").trim().replaceFirst(listMarker,"")
                 if (clause.isBlank()) continue
                 val depth = markdownHeading.find(clause)?.value?.length ?: 0
                 val labels = queryTerms(offerSubject(clause)).filter { ' ' in it }

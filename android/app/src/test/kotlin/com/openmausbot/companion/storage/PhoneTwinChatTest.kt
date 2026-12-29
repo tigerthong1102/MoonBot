@@ -1194,6 +1194,29 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun saleHeadingsAndTableColumnsPreservePriceOwnership() {
+        val question = "Giá bán gói A?"
+        for ((i,lead) in listOf("- ","* ","1. ","2) ","+ ","• ","> ").withIndex()) {
+            PhoneTwinChat(File(temp.root,"lead-$i.db")).use { chat ->
+                chat.memory.addDocument("Price","$lead**Giá mua:**\nGói A:\n12 USD\n$lead**Giá bán:**\n29 USD")
+                val found = chat.memory.draftPassages(question).single()
+                assertTrue(found.contains("29 USD") && found.contains("Gói A") && !found.contains("12 USD"))
+            }
+        }
+        val sheets = listOf("Gói,Giá mua\nGói A,12 USD","Gói;Giá mua (USD)\nGói A;12 USD",
+            "Gói\tGiá mua\nGói A\t12 USD","| Gói | **Giá mua** |\n|---|---|\n| Gói A | 12 USD |",
+            "Gói,Giá mua,Giá bán\nGói A,12 USD,17 USD","Gói,Giá mua,Ghi chú\nGói A,12 USD,Chưa có giá bán","\"Gói\",\"Giá mua\"\n\"Gói A\",\"12 USD\"")
+        for ((i,sheet) in sheets.withIndex()) {
+            PhoneTwinChat(File(temp.root,"table-$i.db")).use { chat ->
+                chat.memory.addDocument("Cost",sheet)
+                assertTrue(chat.memory.draftPassages(question).isEmpty())
+                val sale = "Giá bán gói A: 29 USD."
+                chat.memory.addDocument("Rates","$sheet\n$sale")
+                assertEquals(setOf(sale),chat.memory.draftPassages(question))
+            }
+        }
+    }
+
     @Test fun markdownOwnerAndPolicyItemsEndCustomerStatements() {
         for ((i,lead) in listOf("- ","## ","1. ","> ").withIndex()) {
             val buyer = "$lead**Khách nói:**\nGiá bán gói B: 8 USD."

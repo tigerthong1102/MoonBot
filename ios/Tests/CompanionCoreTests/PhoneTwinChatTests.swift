@@ -294,6 +294,17 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertTrue(a.contains("19 USD") && !a.contains("35 USD"))
             XCTAssertTrue(b.contains("35 USD") && !b.contains("19 USD"))
         }
+        for lead in ["- ","* ","1. ","2) ","+ ","• ","> "] {
+            let sheet = lead+"**Giá mua:**\nGói A:\n12 USD\n"+lead+"**Giá bán:**\n29 USD"
+            let found = try XCTUnwrap(passages(first,sheet).first)
+            XCTAssertTrue(found.contains("29 USD") && found.contains("Gói A") && !found.contains("12 USD"),lead)
+        }
+        for sheet in ["Gói,Giá mua\nGói A,12 USD","Gói;Giá mua (USD)\nGói A;12 USD",
+                      "Gói\tGiá mua\nGói A\t12 USD","| Gói | **Giá mua** |\n|---|---|\n| Gói A | 12 USD |",
+                      "Gói,Giá mua,Giá bán\nGói A,12 USD,17 USD","Gói,Giá mua,Ghi chú\nGói A,12 USD,Chưa có giá bán","\"Gói\",\"Giá mua\"\n\"Gói A\",\"12 USD\""] {
+            XCTAssertTrue(try passages(first,sheet).isEmpty,sheet)
+            XCTAssertEqual(try passages(first,sheet+"\nGiá bán gói A: 29 USD."),["Giá bán gói A: 29 USD."])
+        }
         for lead in ["","- ","## ","1. ","> "] {
             let buyer = lead+"**Khách nói:**\nGiá bán gói B: 8 USD."
             XCTAssertTrue(try passages(second,buyer).isEmpty)

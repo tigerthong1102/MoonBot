@@ -82,8 +82,23 @@ const cost=/(?<!\p{L})giá\s+mua(?!\p{L})/iu;
 function priceLine(line:string) {
   return line.normalize("NFC").replace(/(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])/gu,"").trim();
 }
+function priceTitle(line:string) {
+  return priceLine(line).replace(/^(?:(?:[-+>•]|\d{1,6}[.)])[ \t]+)+/u,"");
+}
+
+function withoutPurchaseTables(text:string) {
+  let table=false;
+  return text.split(/\r\n?|[\n\f\u2028\u2029]/u).filter(line=>{
+    const value=priceTitle(line);
+    if (!/[,，;；|\t]/u.test(value)) table=false;
+    else if (cost.test(value) && !priceEvidence(value)) table=true;
+    else if (table && /(?<!\p{L})giá\s+bán(?!\p{L})/iu.test(value) && !cost.test(value) && !priceEvidence(value)) table=false;
+    return !table;
+  }).join("\n");
+}
+
 function priceHeading(line:string) {
-  const value=priceLine(line);
+  const value=priceTitle(line);
   return (cost.test(value) || /(?<!\p{L})giá\s+bán(?!\p{L})/iu.test(value)) &&
     (/[:：]$/u.test(value) || !priceEvidence(value) &&
       /^(?:#+\s*)?(?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（]?[a-z]{3}[)）]?)?$/iu.test(value));
@@ -95,11 +110,11 @@ export function withoutPurchaseCosts(text:string) {
   let purchase=false, saleList=false;
   let pendingPlan="", pendingSale="";
   const keep:string[]=[];
-  const rows=text.split(/\r\n?|[\n\f\u2028\u2029]/u);
+  const rows=withoutPurchaseTables(text).split("\n");
   for (const line of rows.flatMap(row=>cost.test(priceLine(row))
     ? priceLine(row).split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
     : row)) {
-    const value=priceLine(line);
+    const value=priceTitle(line);
     const depth=/^(#{1,6})\s/u.exec(value)?.[1].length ?? 0;
     const named=labels(fold(value)).length>0;
     const selling=/^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])/iu.test(value) ||
@@ -232,7 +247,7 @@ function scopePriceLists(text:string, wanted:readonly string[]) {
     if (!labels(fold(line)).length) return line;
     let heading="";
     return planLines(line,wanted).map(({line:part,hasLabel})=>{
-      const title=priceLine(part).replace(/^(?:#{1,6}|[-+•])\s+/u,"");
+      const title=priceTitle(part).replace(/^#{1,6}\s+/u,"");
       if (/(?<!\p{L})giá\s+(?:mua|bán)(?!\p{L})/iu.test(title)) {
         heading=/^\s*((?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（][^()（）\n]+[)）]|\s+[a-z]{3}(?=\s*[:：]))?(?:\s*[:：]|(?=\s+gói(?!\p{L}))))/iu.exec(title)?.[1] ?? "";
         return part;
@@ -252,6 +267,7 @@ export function recordedPlanText(text:string, label:string | readonly string[], 
   const otherPlans=saleRequest && wanted.length && labels(fold(value)).some(id=>!wanted.includes(id));
   if (!quoted && !otherPlans && !(saleOnly && cost.test(classified))) return text;
   let passage=quoted ? ownerLines(classified) : value;
+  if (saleOnly && cost.test(classified)) passage=withoutPurchaseTables(passage);
   const markdownCosts=saleOnly && cost.test(priceLine(passage)) && /^[ \t]*#{1,6}\s/mu.test(passage);
   if (wanted.length) {
     if (saleOnly) passage=passage.replace(/([,，;；])[ \t]*(?:\r\n?|\n)[ \t]*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)/giu,"$1 ");

@@ -61,12 +61,15 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       const stock=replyScope?.stockAlert;
       const row=independent && !stock?meta:(full??=store.load(owner));
       const disabled=item.orderId==="answers" && !answersAllowed();
-      if (disabled || !Number.isSafeInteger(expires) || expires<=clock() || clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
+      const contactValid=Number.isSafeInteger(expires) && expires>clock();
+      const agedOut=clock()-item.created>15*60000;
+      if (disabled || !contactValid || agedOut || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
         if(batch.length)break;
         const expiredDriverStop=item.role==="driver" && expires>clock() && row.data.roles.driver?.chat===recipient &&
           text.startsWith("Tạm dừng "+item.orderId+".") && store.acknowledged(row,item.orderId,"driver",recipient,clock(),true);
         db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL,expiredDriverStop=? WHERE id=?")
           .run(expiredDriverStop?1:null,item.id);
+        if(stock && agedOut && contactValid)store.inbox.care.recoverStock(row,stock,item.orderId);
         store.publish(row,item.orderId,disabled?"Đã tắt tự trả lời. Kiểm tra câu hỏi trong hộp thư.":"Đã giữ tin quá hạn hoặc nơi nhận đã thay đổi. Cần kiểm tra.");
         if(item.role==="driver" && row.data.book.driverRetries?.[item.orderId]===item.id)store.save(row);
         else if(item.orderId!=="answers" || !(expires>clock()) || !recoverAnswer(store.load(owner),replyScope?.guide,item.position))

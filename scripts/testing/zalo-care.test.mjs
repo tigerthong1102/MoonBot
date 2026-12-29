@@ -511,6 +511,34 @@ it("keeps the larger request when the same buyer orders fewer items before dispa
   expect((await alerts()).count).toBe(1);
 });
 
+it.each(["owner","automatic","mixed","stopped"])("restores only live requests when a queued stock reply expires · %s",async source=>{
+  const request="Khi nào có cơm gà báo em nhé",reply="Cơm gà đã về rồi.";
+  if(source==="automatic"){
+    await stock(1);
+    await blockDelivery();
+    await say(request);
+  }else{
+    await say(request);
+    if(source==="mixed")await say("Hôm qua giao thiếu");
+    const ready=await stock(1),ticket=ready.tickets[0];
+    await blockDelivery();
+    await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+      text:reply,consent:true},ready);
+    if(source==="stopped")await say("Hủy nhắc hàng");
+  }
+  now+=16*60_000;
+  const row=await releaseDelivery();
+  expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+  expect(test.bot.sent.some(m=>m.text.includes("Hiện có đủ"))).toBe(false);
+  expect((await alerts()).count).toBe(source==="stopped"?0:1);
+  if(source!=="stopped"){
+    expect(row.tickets[0].state).toBe("open");
+    expect(row.tickets[0].check.vi).toContain("đã nhờ báo");
+    expect(row.tickets[0].messages.filter(m=>m.from==="customer")).toHaveLength(1);
+  }
+  expect(test.f.generations).toHaveLength(0);
+});
+
 it("does not restore stopped reminders when queued availability becomes stale",async()=>{
   await stock(2);
   await blockDelivery();

@@ -98,6 +98,10 @@ export async function referralGateway(request,env) {
   // An empty result is never returned for a staff path, write or unknown URL.
   const unavailable=()=>admin ? missing() : post ? fail(401,"unauthorized") : null;
   if (!env.WEB_SECRET || !env.REFERRAL_PORTAL) return unavailable();
+  // A same-site overview link needs the role-aware entry shell even when
+  // signed in. Its HEAD checks and ordinary report URLs stay session-bound.
+  if (!admin && request.method==="GET" && url.searchParams.get("view")==="overview" &&
+      !request.headers.has("x-startupbot-connect")) return null;
   const jar=vault(env,request);
   const workspace=await jar.get("__Host-sb-web");
   const disconnected=(request.headers.get("cookie")||"").split(/;\s*/).includes(linkedCookie+"=off");

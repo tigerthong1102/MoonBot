@@ -66,7 +66,9 @@ export function ReferralCredentials({ lang, route, destination }: { lang: string
         body: JSON.stringify({ action: step, email: normalized, ...proof }),
         signal: controller.signal,
       });
-      if (res.status === 409) { location.replace(route); return; }
+      // Another tab signed in. Recheck the session on the current entry URL
+      // so an overview link keeps its intent without replaying this form.
+      if (res.status === 409) { location.reload(); return; }
       if (!res.ok) { setError(res.status === 429 ? limited : retry); return; }
       const result = await res.json();
       if (result.ok === true) {

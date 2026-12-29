@@ -30,6 +30,21 @@ const fixture=async()=>{
   return {env,calls,cookie,id,seal,request,write};
 };
 
+test("a same-site overview navigation uses the role-aware entry even with an active workspace",async()=>{
+  const {env,calls,cookie,request}=await fixture();
+  for (const path of [personal,personal+"/"]) {
+    const entry=path+"?lang=vi&view=overview";
+    assert.equal(await request(entry,{cookie}),null);
+    assert.equal((await request(entry,{cookie,authorization:"Bearer unexpected"})).status,404);
+  }
+  assert.equal(calls.length,0);
+  const check=await referralGateway(new Request(origin+personal+"?lang=vi",{method:"HEAD",headers:{cookie}}),env);
+  assert.equal(check.headers.get("x-startupbot-referrals"),"authenticated");
+  assert.equal((await request(personal,{cookie})).status,200);
+  assert.equal((await request("/admin/ref",{cookie})).status,200);
+  assert.deepEqual(calls.map(r=>new URL(r.url).pathname),["/personal","/personal","/staff"]);
+});
+
 test("routes only bound, signed-in app accounts to the private referral service",async()=>{
   const {env,calls,cookie,id,seal,request,write}=await fixture();
   assert.equal(await request(personal),null);

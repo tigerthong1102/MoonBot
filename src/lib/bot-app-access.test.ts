@@ -116,4 +116,6 @@ it("adds only email read tools when Simple Apps restores an omitted mailbox", ()
   const bot = { connectorTools: { gmail: { tools: ["GMAIL_LIST_MESSAGES"] } } };
   const on = appSwitchPatch(bot, ["gmail", "email"], "email", true);
   expect(on.connectorTools).toEqual({ ...bot.connectorTools, email: { tools: [...EMAIL_READ_TOOL_NAMES] } });
+  expect(botAppScope(on, "email")).toBe("read");
+  expect(botAppScope({ ...on, connectorScopes: { apps: {} } }, "email")).toBeNull();
 });

@@ -16,8 +16,11 @@ function toolsLeaveOut(bot: AccessBot, slug: string): boolean {
 
 export function botAppScope(bot: AccessBot, slug: string): ConnectorScope | null {
   if (bot.composio === false || toolsLeaveOut(bot, slug)) return null;
-  if (!bot.connectorScopes) return "write";
-  return bot.connectorScopes.apps[slug] ?? null;
+  const scope = bot.connectorScopes ? bot.connectorScopes.apps[slug] ?? null : "write";
+  const tools = bot.connectorTools?.[slug]?.tools;
+  if (scope === "write" && slug === EMAIL_SLUG && Array.isArray(tools) && tools.length &&
+      tools.every(tool => EMAIL_READ_TOOL_NAMES.some(read => read === tool))) return "read";
+  return scope;
 }
 
 export function withBotApp(

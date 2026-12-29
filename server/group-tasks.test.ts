@@ -15,6 +15,11 @@ async function freshStore() {
 }
 
 afterEach(async () => {
+  // resetModules loads a new logger per test. Release this home's own
+  // exit hook before the next isolated store is imported.
+  const { flushNativeLogs } = await import("./drivers/native.ts");
+  process.off("exit", flushNativeLogs);
+  flushNativeLogs();
   const { closeMessageDb } = await import("./message-db.ts");
   closeMessageDb();
   vi.unstubAllEnvs();

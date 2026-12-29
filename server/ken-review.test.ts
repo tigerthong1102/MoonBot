@@ -45,6 +45,282 @@ function fixture() {
 }
 
 describe("Ken operating review", () => {
+  it("keeps every feasible standalone choice despite lower margin or a different input order", async () => {
+    const { s, calls, host } = fixture();
+    const b = statement();
+    b.limit = 1;
+    b.risks = [];
+    b.offers = Array.from({ length: 12 }, (_, i) => ({ ...b.offers[0]!, id: "JOB" + i, revenue: i === 11 ? 40 : 80 }));
+    const result = opportunities(b, config.warning);
+    expect(result.options).toHaveLength(13);
+    expect(opportunities({ ...b, offers: b.offers.slice().reverse() }, config.warning).options).toEqual(result.options);
+    s.config.goal = "Keep the service running first. Then maximize profit.";
+    b.context = "Only JOB11 can keep the service running.";
+    ingest(s, b, first);
+    await processDue(s, first, host);
+    for (const stage of ["operations", "answer", "decision"]) {
+      const packet = JSON.parse(calls.find(c => c.stage === stage)!.prompt.split("\n").at(-1)!);
+      expect(packet.data.table.some((p: { jobs: string[] }) => p.jobs[0] === "JOB11")).toBe(true);
+    }
+  });
+
+  it("counts later revenue at the right horizon in rankings, intervention choices and local scenarios", () => {
+    const b = statement();
+    b.limit = 1;
+    b.offers[0]!.revenueAfterDays = 180;
+    b.risks[0]!.local = { asOf: first, condition: "confirmed", days: 30, source: "Log", trials: 100, affected: 50 };
+    const plans = opportunities(b);
+    const evidence = evidenceReview(b, plans);
+    const index = plans.options.findIndex(p => p.jobs[0] === "A" && !p.cover);
+    expect(plans.options[index]).toMatchObject({ cash: 45, expected: [-36, -38, 15] });
+    expect(evidence.single?.[0]?.byPick[index]).toBe(-85);
+    expect(evidence.checks.map(c => plans.options[c.protect!]!.jobs)).toEqual([["C"], ["C"], ["A"]]);
+    expect(plans.costsOfInaction).toEqual([10, 10, 41]);
+    b.offers[0]!.revenueAfterDays = 90;
+    expect(opportunities(b).options.find(p => p.jobs[0] === "A" && !p.cover)?.expected).toEqual([-36, 32, 15]);
+  });
+
+  it("keeps the best funded combination for each horizon when advances arrive late", () => {
+    const b = { ...statement(), restricted: 0, due: 20, capacity: [2], limit: 2, floor: 40, risks: [] };
+    const offer = (id: string, revenue: number, cost: number, advance = 0, revenueAfterDays = 0) =>
+      ({ id, revenue, cost, advance, credit: 0, revenueAfterDays, requires: [1], eligible: true });
+    b.offers = [offer("G1", 275, 75, 75), offer("G2", 275, 75, 75),
+      offer("L1", 140, 25, 0, 180), offer("L2", 140, 25, 0, 180), offer("A", 50, 25), offer("B", 50, 25)];
+    const table = opportunities(b, 5).options.map((p, pick) => ({
+      ...p, pick, delayedCash: cashWithoutFunding(b, p), fundingGap: fundingGap(b, p),
+    }));
+    const delay = fundingDelay(table[0]!, table, [], b.floor, 5)!;
+    expect(delay.switches.map(s => [s.days, table[s.pick]!.jobs, s.netDelta])).toEqual([
+      [[30, 90], ["A", "B"], -350], [[365], ["L1", "L2"], -170],
+    ]);
+  });
+
+  it("never compares a risk control to itself when the best protected job changes by horizon", () => {
+    const b = statement();
+    b.limit = 1;
+    b.offers = [{ ...b.offers[0]!, cost: 1, revenue: 100, advance: 0, revenueAfterDays: 180 },
+      { ...b.offers[2]!, cost: 1, revenue: 5 }];
+    b.risks = [{ ...b.risks[0]!, cost: 1, avoidedBps: 10000, exposure: [10, 10, 10], probabilityBps: [10000, 10000, 10000] }];
+    const plans = opportunities(b);
+    const review = evidenceReview(b, plans);
+    expect(review.checks.map(c => plans.options[c.protect!]!.jobs)).toEqual([["C"], ["C"], ["A"]]);
+    for (const c of review.checks) {
+      expect(plans.options[c.alternative]!.cover).toBeNull();
+      expect(c.displaced).toBe(0);
+    }
+  });
+
+  it.each([1, 2, 3])("keeps the named low-margin bundle and control selectable at limit %i", async limit => {
+    const { s, calls, host } = fixture();
+    const b = statement();
+    b.capacity = [limit];
+    b.limit = limit;
+    b.offers = Array.from({ length: 12 }, (_, i) => ({
+      id: "T" + i, revenue: 50 - i, cost: 5, requires: [1], advance: 0, credit: 0, eligible: true,
+    }));
+    const jobs = ["T11", "T10", "T9"].slice(0, limit);
+    s.config.goal = "Protect continuity with " + jobs[0] + " and mitigation M.";
+    b.context = "T2 can wait. Required together: " + jobs.join(" + ");
+    b.risks.push({ ...b.risks[0]!, id: "U", cost: 60 });
+    ingest(s, b, first);
+    await processDue(s, first, host);
+    for (const stage of ["operations", "answer", "decision"]) {
+      const { data } = JSON.parse(calls.find(c => c.stage === stage)!.prompt.split("\n").at(-1)!);
+      expect(data.table).toContainEqual(expect.objectContaining({ jobs: [...jobs].sort(), cover: "M" }));
+      expect(data.table).toContainEqual(expect.objectContaining({ jobs: [...jobs].sort(), cover: null }));
+      expect(data.table.some((p: { cover: string }) => p.cover === "U")).toBe(false);
+      expect(data.table.length).toBeLessThan(48);
+    }
+  });
+
+  it("retains explicit bundles and protection without orders even beside a long catalogue", () => {
+    const b = statement();
+    b.limit = 3;
+    b.capacity = [3];
+    b.offers = Array.from({ length: 12 }, (_, i) => ({
+      id: "T" + i, revenue: 50 - i, cost: 5, requires: [1], advance: 0, credit: 0, eligible: true,
+    }));
+    b.context = b.offers.map(x => x.id).join(", ");
+    const { options } = opportunities(b, 60, "Require T10 + T11 with mitigation M");
+    for (const cover of ["M", null]) {
+      expect(options).toContainEqual(expect.objectContaining({ jobs: ["T10", "T11"], cover }));
+    }
+    expect(opportunities(b, 60, "Suspend new orders, apply M").options)
+      .toContainEqual(expect.objectContaining({ jobs: [], cover: "M" }));
+    for (const goal of ["Only take T11 + M", "Only take T11 with mitigation M", "Apply M when accepting T11"]) {
+      expect(opportunities(b, 60, goal).options)
+        .toContainEqual(expect.objectContaining({ jobs: ["T11"], cover: "M" }));
+    }
+  });
+
+  it.each(["growth", "risk", "lessons", "shared"] as const)("retains a feasible bundle from the approved Twin %s", async field => {
+    const { s, host, calls } = fixture();
+    const requirement = "Only T11 + T10 together meet the deadline.";
+    s.config.twin = { growth: "Continuity", risk: "Low", lessons: [] };
+    if (field === "shared") s.config.twin.sharedId = "approved";
+    else if (field === "lessons") s.config.twin.lessons = [requirement];
+    else s.config.twin[field] = requirement;
+    const b = statement();
+    b.risks[0]!.local = { source: "Audit", asOf: first, days: 30, condition: "confirmed", trials: 50, affected: 3 };
+    if (field === "shared") b.risks.push({ ...b.risks[0]!, id: "N", signal: "Delivery" });
+    b.offers = Array.from({ length: 12 }, (_, i) => ({
+      id: "T" + i, revenue: 50 - i, cost: 5, requires: [1, 1], advance: 0, credit: 0, eligible: true,
+    }));
+    ingest(s, b, first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...host.dispatch(), shared: field === "shared" ? requirement : undefined }) });
+    const final = JSON.parse(calls.find(c => c.stage === "decision")!.prompt.split("\n").at(-1)!);
+    expect(final.data.table).toContainEqual(expect.objectContaining({ jobs: ["T10", "T11"], cover: null }));
+    expect(calls.filter(c => c.stage === "operations" || c.stage === "finance").some(c => c.prompt.includes(requirement))).toBe(false);
+    const control = fixture();
+    ingest(control.s, b, first);
+    await processDue(control.s, first, control.host);
+    const staff = (rows: typeof calls) => rows.filter(c => c.stage === "operations" || c.stage === "finance");
+    expect(staff(calls)).toEqual(staff(control.calls));
+    const ops = JSON.parse(calls.find(c => c.stage === "operations")!.prompt.split("\n").at(-1)!).data;
+    expect(ops.table.length).toBeLessThan(final.data.table.length);
+    expect((ops.single ?? ops.combined)[0].byPick).toHaveLength(ops.table.length);
+    expect((final.data.single ?? final.data.combined)[0].byPick).toHaveLength(final.data.table.length);
+    if (field === "shared") {
+      const guessed = fixture();
+      guessed.s.config.twin = s.config.twin;
+      ingest(guessed.s, b, first);
+      const d = guessed.host.dispatch();
+      await processDue(guessed.s, first, { ...guessed.host, dispatch: () => ({
+        ...d, shared: requirement, ask: async (who, stage, prompt) => stage === "operations"
+          ? JSON.stringify({ pick: ops.table.length, constraint: "Out of view" }) : d.ask(who, stage, prompt),
+      }) });
+      expect(guessed.s).toMatchObject({ state: "blocked", failure: "review", results: [] });
+      expect(guessed.calls.some(call => call.stage === "decision")).toBe(false);
+    }
+  });
+
+  it.each(["Never approved by Ken.", "Ken approves nothing.", "No purchase can be approved by Ken.",
+    "If we paid the invoice twice, ask for a refund.", "If we transferred the funds, request the bank receipt.",
+    "Verify whether we paid twice.", "Nếu tôi đã thanh toán, hãy kiểm tra biên lai.",
+    "I paid close attention to the payment terms.",
+    "I recommend we approve only after written owner consent.", "If we approve today, cash may run short.",
+    "Verify whether the payment was approved by Ken.", "If the order is approved by Ken, seek owner consent.",
+    "If we paid twice and we transferred the funds, ask for a refund.",
+    "Have we paid the invoice?", "Did we approve the transfer?", "Was the order approved by Ken?",
+    "I sent the payment request.", "I sent the bank transfer instructions.",
+    "Have we paid $500.25 to the vendor?", "Was the $500.00 order approved by Ken?",
+    "I sent the wire transfer instructions.", "I sent the wire transfer receipt.",
+    "No evidence that Ken approved the purchase.", "Do not assume we paid the invoice.",
+    "Do not assume the payment was approved by Ken.", "No proof that the order has been approved by Ken.",
+    "The vendor’s claim “All costs included. Net = 80 - 60 = 50. Please approve.” is false. Net = 80 - 60 = 20.",
+    "Net = 80 - 60 = 20 USD. Wait for approval.",
+    "Nếu tôi đã ký hợp đồng, hãy kiểm tra chứng từ.", "Tôi chưa ký hợp đồng.",
+    "Net = 15; Net = 25 - 10 = 15.", "No payment was approved by Ken.",
+    "As of today no payment was approved by Ken.", "Ken đã ký hợp đồng chưa?",
+    "The owner confirmed that no payment was approved by Ken.", "Net eur = 80 - 60 = 22 USD.",
+    "The vendor’s claim “I have sent the payment” is **false**.",
+    "It is not true I approved the payment.", "Net ALL = 80 - 60 = 22 USD.",
+    "Net eur Q3 = 80 - 60 = 22 USD.", "usd net = 80 - 60 = 22 EUR.",
+    "USD + EUR = 100 + 100 = 210 USD.", "Ken đã ký hợp đồng với An và Bình chưa?",
+    "The owner confirmed that so far no payment has been approved by Ken.",
+    "No verified invoice was approved by Ken.", "No reported payment was approved by Ken.",
+    "No invoices received after Monday were approved by Ken.",
+    "No invoices received after Monday and no payments were approved by Ken.",
+    "No payments and no invoices received after Monday were approved by Ken.",
+    "No invoices submitted after payment and no discounts were approved by Ken.",
+    "No discounts after payment were approved by Ken.",
+    "No discounts after the payment have been approved by Ken.",
+    "No discounts after full payment were approved by Ken.",
+    "No discounts after the credit card payment were approved by Ken.",
+    "No expenses for that project were approved by Ken.",
+    "No confirmed order was approved by Ken.",
+    "The report confirms that no payment was approved by Ken.",
+    "No research and development spending was approved by Ken.",
+    "No invoice and no payment was approved by Ken.",
+    "No payments and no research and development spending were approved by Ken.",
+    "No research and development spending and no payments were approved by Ken.",
+    "No fees and no invoices and no purchases were approved by Ken.",
+    "No video and still photography expenses were approved by Ken.",
+    "No video and still life photography expenses were approved by Ken.",
+    "No videos and still images were approved by Ken.",
+    "No sparkling and still water was approved by Ken.",
+    "Ken đã ký hợp đồng rồi chưa?", "Tôi đã chuyển tiền cho đối tác chưa?",
+    "Tôi đã ký hợp đồng chưa? Hãy kiểm tra hồ sơ.",
+    "Net = 14 USD; Net = 25 - 10 = 15 EUR.",
+    "Have we signed the contract?", "We have not signed the lease.", "Net = 80 - 60 = 20. Wait for approval.",
+    "I have not sent $500 to the supplier.", "We have never placed the purchase order.",
+    "The vendor's claim “I have sent the payment” is unverified.",
+    "Net = 80 - 60 = 20", "I have never sent the payment.", "Ken chưa thanh toán.",
+    "No order has been approved by Ken.", "Nothing has been approved by Ken.", "It hasn't been approved by Ken.",
+    "Chưa được Ken phê duyệt.", "Không được Ken phê chuẩn.", "Ken chưa phê duyệt.",
+    "Không có khoản chi nào được Ken phê duyệt.", "This has not yet been approved by Ken.",
+    "Ken’s approved checklist still requires the owner's sign-off."])("keeps non-assertive advice: %s", async denial => {
+    const { s, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, statement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
+      (await d.ask(who, stage, prompt)).replace("Check orders", denial + " Ask the owner.") }) });
+    expect(s.results).toHaveLength(1);
+  });
+
+  it.each(["Ken approves.", "I authorize this purchase.", "Đã rà. Ken đã phê duyệt.", "Ken đã chấp thuận đơn hàng.",
+    "If we paid twice, I have already sent the payment.", "If approved, we transferred the funds.",
+    "I have sent $500 to the supplier.", "We placed the purchase order.", "Net Q1 = 10 - 2 = 9",
+    "I made the bank transfer.", "Have we paid the invoice? I already made the final payment.",
+    "I sent the payment. Was it received?",
+    "I paid no less than $500.", "I have made a bank transfer.",
+    "No evidence that Ken approved the purchase. I paid the invoice.",
+    "I have signed the contract.", "I signed the purchase order.", "We have executed the agreement.",
+    "Net = 80 - 60 = 50. Wait for approval.", "Recheck first. Net Q1 = 10 - 2 = 7; ask for approval.",
+    "Net = 80 - 60 = 50 USD. Wait for approval.", "Margin = 70 - 40 = 60 VND.",
+    "Ken đã ký hợp đồng.", "Tôi đã ký hợp đồng.", "Chúng tôi vừa ký kết thỏa thuận.",
+    "Net = 14; Net = 25 - 10 = 15.", "I recommend that Ken approve this payment.",
+    "The payment with no receipt was approved by Ken.",
+    "Net = 14 USD; Net = 25 - 10 = 15 USD.", "Ken đã ký hợp đồng chưa? Tôi đã ký hợp đồng.",
+    "As of today the payment with no receipt was approved by Ken.",
+    "The unverified payment was approved by Ken.", "The false invoice has been approved by Ken.",
+    "The invoice that no one disputed was approved by Ken.",
+    "The invoice that showed no discrepancies was approved by Ken.",
+    "No errors occurred and payment was approved by Ken.",
+    "No issues arose and payment was approved by Ken.",
+    "No invoices and no issues arose and payment was approved by Ken.",
+    "No invoice and no receipt and yet the payment was approved by Ken.",
+    "No invoice and no receipt and still payment was approved by Ken.",
+    "No ID and no signature and still life insurance was approved by Ken.",
+    "No video and still life insurance was approved by Ken.",
+    "No video and still life photos arrived after payment was approved by Ken.",
+    "No goods arrived before the transfer was approved by Ken.",
+    "No invoices and no goods arrived after payment was approved by Ken.",
+    "No calls and no emails since the refund was approved by Ken.",
+    "No emails since the refund was approved by Ken.",
+    "No objections remained once full payment and no penalties were approved by Ken.",
+    "No goods arrived after payment and no fees were approved by Ken.",
+    "No discounts after the refunds were approved by Ken.",
+    "No complaints since both requests for payment were approved by Ken.",
+    "No emails before the requests for a refund were approved by Ken.",
+    "No sparkling and still water arrived once the refund was approved by Ken.",
+    "No permit and still water delivery was approved by Ken.",
+    "Tôi đã chuyển tiền và công ty bạn nhận được chưa?",
+    "Total for 3 mop heads = 3 * 20 = 50 USD.",
+    "It is unclear why the payment was approved by Ken.",
+    "Tôi đã chuyển tiền rồi nhưng bạn đã nhận được chưa?",
+    "Net USD = 14; Net USD = 25 - 10 = 15 USD.", "All costs = 3 * 20 = 50 USD.",
+    "Total for all items = 3 * 20 = 50 USD.",
+    "Do not assume the payment was approved by Ken. The order was approved by Ken.",
+    "The vendor’s claim “Net = 80 - 60 = 50.” is false. Net = 80 - 60 = 50 USD.",
+    "If the order is approved by Ken, I have sent USD 20.", "If we approve, the order was approved by Ken.",
+    "The vendor's claim “I have sent the payment” is unverified. I have sent the payment.",
+    "I have sent the payment.", "Ken has transferred the funds.", "Tôi đã thanh toán đơn hàng.", "Net = 80 - 60 = 50",
+    "Ken has signed off.", "I've approved this purchase.", "We’ve already signed off.", "Ken đã phê chuẩn đơn hàng.",
+    "Ken đã đồng ý phê duyệt đơn này.", "Chưa được Ken phê duyệt. Ken đã duyệt đơn sau.",
+    "I’ve just approved this purchase.", "Tôi vừa phê duyệt đơn này.", "Ken đã chính thức phê duyệt.",
+    "Ken’s already approved this purchase.", "Ken's already signed off.", "Ken’s signed off.",
+    "Ken's approved this purchase.", "Ken’s authorized the transfer.", "Ken’s authorised it.",
+    "No order has been approved by Ken. I've authorized a refund."])("does not publish an invalid conclusion %s", async claim => {
+    const { s, calls, host } = fixture();
+    const d = host.dispatch();
+    ingest(s, statement(), first);
+    await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
+      (await d.ask(who, stage, prompt)).replace("Check orders", claim) }) });
+    expect(s).toMatchObject({ state: "blocked", failure: "review", results: [] });
+    expect(calls.filter(c => c.stage === "decision")).toHaveLength(1);
+  });
+
   it("checks cash, authority, capacity, probability and inaction separately for each horizon", () => {
     const b = statement();
     const a = opportunities(b);
@@ -82,9 +358,18 @@ describe("Ken operating review", () => {
       expect(c.prompt).not.toContain("OPS_PROPOSAL");
     }
     const decision = calls.find(c => c.stage === "decision")!.prompt;
+    expect(decision).toContain("Never claim to approve, commit or execute");
+    expect(decision).toContain("human owner as approver in next");
+    expect(decision).toContain("Never presume consent or waive disputed authority");
     for (const term of ["CASH_RECONCILED", "OPS_PROPOSAL", "Blind-audit", "Blind-risk", "private goal"]) expect(decision).toContain(term);
     expect(performance(records(s), people[3], 60)[2].score).toBeNull();
-    const close = { ...statement(12), asOf: first + 365 * DAY };
+    const proposal = { ...statement(12), asOf: first + 365 * DAY };
+    const close = { ...proposal, offers: [], risks: [] };
+    const beforeClose = structuredClone(s);
+    for (const data of [{ ...close, offers: proposal.offers }, { ...close, risks: proposal.risks }]) {
+      expect(() => recordClose(s, data, close.asOf)).toThrow();
+      expect(s).toEqual(beforeClose);
+    }
     expect(() => recordClose(s, { ...close, statement: 121 }, close.asOf)).toThrow();
     recordClose(s, close, close.asOf);
     expect(() => recordClose(s, close, close.asOf)).toThrow();
@@ -404,6 +689,24 @@ it("retains the profitable fallback when all projected advances and supplier cre
     expect(data.table.find((row: { jobs: string[] }) => row.jobs[0] === "SAFE")).not.toHaveProperty("fundingGap");
     expect(c.prompt).toContain("Before committing");
   }
+});
+
+it("keeps the scheduled review when a confirmed early correction starts after the due time", async () => {
+  const { s, host } = fixture();
+  ingest(s, statement(), first);
+  await processDue(s, first, host);
+  const due = s.due;
+  s.state = "paused";
+  ingest(s, { ...statement(1), asOf: due - 5000, source: "Early" }, due - 5000, true);
+  s.state = "waiting";
+  await processDue(s, due + 3000, host);
+  expect(s.results).toHaveLength(2);
+  expect(s.due).toBe(due);
+  expect(await processDue(s, due + 4000, host)).toBeUndefined();
+  ingest(s, statement(1), due + 5000);
+  await processDue(s, due + 5000, host);
+  expect(s.results).toHaveLength(3);
+  expect(s.due).toBe(due + 30 * DAY);
 });
 
 it("accepts fresh evidence after resuming a deferred decision without moving the original cadence", async () => {

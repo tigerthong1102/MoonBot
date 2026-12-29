@@ -395,13 +395,51 @@ it("counts distinct adviser models against the chosen panel size and shows the p
   }
 });
 
-it("marks the last report as historical when a newer statement is blocked and distinguishes local scenarios", async () => {
+it.each(["statement", "correct"])("allows a paused owner to choose %s without starting a paid review", async action => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockClear();
+    save.mockResolvedValue({ seats: [], schedule: {
+      key: "paused", revision: 7, state: "paused", pending: false, due: Date.now() + 12 * 3_600_000,
+      ratings: [], count: 1, config: { goal: "Continuity", warning: 20, unit: "USD" },
+      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+        evidence: { checks: [] },
+        analysis: { options: [{ jobs: ["X"], cover: null, expected: [4, 5, 6] }], risks: [], costsOfInaction: [4, 5, 6] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelectorAll("input[type=file]")).toHaveLength(3));
+    const label = action === "statement" ? "Scheduled" : "Retry review";
+    const input = [...node.querySelectorAll<HTMLInputElement>("input[type=file]")]
+      .find(el => el.closest("label")?.textContent?.includes(label))!;
+    expect(input.disabled).toBe(false);
+    Object.defineProperty(input, "files", { value: [new File(['{"source":"new"}'], "statement.json")] });
+    flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(input.disabled).toBe(true);
+    expect(input.nextElementSibling?.classList.contains("peer-disabled:cursor-not-allowed")).toBe(true);
+    expect(input.nextElementSibling?.classList.contains("peer-disabled:opacity-45")).toBe(true);
+    const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
+    await vi.waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0]![1].body)).toEqual({ key: "paused", revision: 7, action, data: { source: "new" } });
+    await vi.waitFor(() => expect(input.disabled).toBe(false));
+  } finally {
+    flushSync(() => root.unmount());
+    node.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([false, true])("keeps prior advice historical after a block or a new goal (superseded %s)", async superseded => {
   const node = document.body.appendChild(document.createElement("div"));
   const root = createRoot(node);
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
     save.mockResolvedValue({ seats: [], schedule: {
-      state: "blocked", failure: "expired", pending: true, due: Date.now(), ratings: [], count: 1,
+      ...(superseded ? { state: "waiting", superseded, pending: false } : { state: "blocked", failure: "expired", pending: true }),
+      due: Date.now(), ratings: [], count: 1,
       config: { goal: "Margin", warning: 20, unit: "USD" },
       last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice 10%×300=30" }, advice: [],
         evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
@@ -416,8 +454,12 @@ it("marks the last report as historical when a newer statement is blocked and di
     const review = node.querySelector("details")!;
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
     await vi.waitFor(() => expect(node.textContent).toContain("Previous advice"));
-    expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
-    expect(node.querySelector("button")!.disabled).toBe(true);
+    if (!superseded) {
+      expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
+      expect(node.querySelector("button")!.disabled).toBe(true);
+    } else {
+      expect(node.querySelector("label code[dir=ltr]")?.textContent).toContain('"offers": [], "risks": []');
+    }
     const historical = node.querySelector<HTMLDetailsElement>("details details")!;
     expect(historical.open).toBe(false);
     expect(historical.textContent).toContain("Previous advice 10%×300=30");

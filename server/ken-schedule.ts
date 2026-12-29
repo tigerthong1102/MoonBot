@@ -38,6 +38,8 @@ export function records(s: Schedule): Review[] {
 export function recordClose(s: Schedule, input: unknown, now: number) {
   if (s.state === "running" || s.latest || !s.results.length) throw new Error("Decision pending");
   const b = books.parse(input);
+  // A close records outcomes only. Do not consume a source that still needs a decision.
+  if (b.offers.length || b.risks.length) throw new Error("Invalid close");
   const { headroom, variance } = reconcile(b);
   const prior = records(s);
   if (b.asOf > now || now - b.asOf > DAY || b.asOf <= prior.at(-1)!.asOf || variance || b.restricted > b.statement ||
@@ -58,20 +60,28 @@ export function nextReviewAt(s: Schedule) {
 }
 
 export function needsRetryConsent(s: Schedule) {
-  return !!s.latest && (s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
+  const correction = s.followUp && s.results.at(-1)?.decision.pick != null;
+  return !!s.latest && (correction || s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
 }
 
-export function ingest(s: Schedule, input: unknown, now: number) {
+export function ingest(s: Schedule, input: unknown, now: number, correction = false) {
   if (s.state === "running") throw new Error("Review running");
   const b = books.parse(input);
-  const followUp = now < s.due &&
-    !s.reassign && s.results.at(-1)?.decision.pick === null;
+  const lastPick = s.results.at(-1)?.decision.pick;
+  if (correction && (s.state !== "paused" || s.reassign || lastPick == null || s.latest || now >= s.due))
+    throw new Error("Pause a completed review before correcting it");
+  const followUp = now < s.due && !s.reassign && (lastPick === null || correction || (s.followUp && !!s.latest));
   const earliest = (followUp ? now : s.due) - DAY;
-  if (b.asOf > now || b.asOf < earliest || b.asOf <= (records(s).at(-1)?.asOf ?? 0) ||
-      b.unit !== s.config.unit || records(s).some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
+  const prior = records(s);
+  if (b.asOf > now || b.asOf < earliest || b.asOf <= (prior.at(-1)?.asOf ?? 0) ||
+      b.unit !== s.config.unit || prior.some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
   if (s.latest && s.state === "waiting") throw new Error("Statement pending");
   if (needsRetryConsent(s)) {
     if (statementFailure(b, now)) throw new Error("Correct the statement before retrying");
+    if (s.failure === "expired" || s.failure === "reconcile" || s.failure === "liquidity") {
+      s.failure = undefined;
+      s.state = "paused";
+    }
   } else if (s.state === "blocked") {
     s.failure = statementFailure(b, now);
     if (!s.failure) s.state = "paused";
@@ -115,7 +125,8 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     s.followUp = false;
     s.reassign = false;
     const period = s.config.everyDays * DAY;
-    if (now >= s.due) s.due += (Math.floor((now - s.due) / period) + 1) * period;
+    // An early follow-up can sit in the queue across the regular due time.
+    if (!before.followUp && now >= s.due) s.due += (Math.floor((now - s.due) / period) + 1) * period;
     s.state = result.decision.pick === null ? "paused" : "waiting";
     s.failure = undefined;
     s.revision++;

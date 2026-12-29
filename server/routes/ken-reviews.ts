@@ -10,7 +10,7 @@ import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
 import { ingest, needsRetryConsent, nextReviewAt, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
 import { configIdentity } from "../tested-ai.ts";
-import { kenRoomStatus } from "../ken-room-status.ts";
+import { kenRoomCheckpoint } from "../ken-room-status.ts";
 import { meteredCouncil, type Meter } from "../host/room-council.ts";
 import type { GroupRecord, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
@@ -36,7 +36,7 @@ type Entry = Schedule & { key: string };
 const route = /^\/api\/ken-reviews\/([a-zA-Z0-9_-]{1,100})\/([a-zA-Z0-9_-]{1,100})$/;
 const change = z.strictObject({
   revision: z.number().int().nonnegative(), key: z.string().max(64),
-  action: z.enum(["setup", "statement", "close", "pause", "resume", "remove", "update", "discard"]),
+  action: z.enum(["setup", "statement", "correct", "close", "pause", "resume", "remove", "update", "discard"]),
   data: z.unknown().optional(),
   approval: z.array(z.strictObject({ id: z.string(), instance: z.string(), model: z.string(), connection: z.string().min(1).max(128) })).max(23).optional(),
 });
@@ -91,8 +91,8 @@ export function kenReviews(input: Host) {
   });
   function current(groupId: string, threadId: string) {
     const room = input.store.group(groupId);
-    const state = kenRoomStatus(input.store, groupId, threadId);
-    if (!state || !room || state.facts.state === "closed") throw new Error("Task unavailable");
+    const checkpoint = kenRoomCheckpoint(input.store, groupId, threadId);
+    if (!checkpoint || !room || checkpoint.state === "closed") throw new Error("Task unavailable");
     const meter: Meter = { ...input.meter(room, threadId),
       checkBudget: id => input.assertBudget(id, false, threadId),
     };
@@ -103,7 +103,7 @@ export function kenReviews(input: Host) {
       return v && connection ? [{ id, connection, model: v.model, instance: v.instance.instanceId, specialty: v.bot.title || v.bot.name,
         name: v.bot.name, chair: v.seat === "Ken" }] : [];
     });
-    return { state, meter, seats, shared: (id?: string) => input.shared(room, threadId, id) };
+    return { checkpoint, meter, seats, shared: (id?: string) => input.shared(room, threadId, id) };
   }
   function validate(s: Schedule) {
     const c = current(s.groupId, s.threadId);
@@ -136,7 +136,7 @@ export function kenReviews(input: Host) {
             controller.signal.throwIfAborted();
             if (s.state !== "running" || !list.includes(s) || !s.latest || now() - s.latest.asOf > DAY) throw new Error("Approval withdrawn");
             const fresh = validate(s);
-            if (live.state.revision !== fresh.state.revision || fresh.lesson?.text !== live.lesson?.text)
+            if (live.checkpoint.revision !== fresh.checkpoint.revision || fresh.lesson?.text !== live.lesson?.text)
               throw new Error("Context changed");
           }
           // Scheduled reasoning can outlast interactive requests. Wait for that call
@@ -144,7 +144,7 @@ export function kenReviews(input: Host) {
           const timeoutMs = 240000;
           const send = meteredCouncil(channel, check, timeoutMs);
           let queue: Promise<unknown> = Promise.resolve();
-          const { priorAdvice, ...facts } = live.state.facts;
+          const { priorAdvice, ...facts } = live.checkpoint.facts();
           return { check, people: s.people, status: JSON.stringify(facts), priorAdvice: s.reassign ? undefined : priorAdvice,
             shared: live.lesson?.text,
             async ask(person, _stage, prompt) {
@@ -186,6 +186,7 @@ export function kenReviews(input: Host) {
         return json(res, 200, { seats: c?.seats ?? [], closed, shared: shared?.id, excerpt: shared?.text, schedule: s && {
           key: s.key, revision: s.revision, state: s.state, due: nextReviewAt(s), config: s.config, failure: s.failure,
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
+          superseded: s.reassign || undefined, retryConsent: needsRetryConsent(s) || undefined,
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
             id: p.id, scores: performance(records(s), p, s.config.warning),
           })),
@@ -219,7 +220,7 @@ export function kenReviews(input: Host) {
       } else {
         if (running.has(s)) throw new Error("Review in progress");
         const copy = { ...s, observations: [...s.observations] };
-        if (type === "statement") ingest(copy, data, now());
+        if (type === "statement" || type === "correct") ingest(copy, data, now(), type === "correct");
         if (type === "close") recordClose(copy, data, now());
         if (type === "discard") {
           if (!copy.latest || (s.state !== "blocked" && s.state !== "paused")) throw new Error("Pause first");

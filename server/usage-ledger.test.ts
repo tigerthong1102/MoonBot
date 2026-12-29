@@ -37,6 +37,29 @@ function row(overrides: Partial<UsageRow> = {}): Omit<UsageRow, "at"> & { at?: s
   };
 }
 
+it("reconciles group, segment and total costs with the decimal cap, including exact subtotals", () => {
+  const sample = { ...row({ costUsd: 0.035, costSource: "estimated", input: 35000, cachedInput: 0, output: 0 }), at: "2026-09-01T10:00:00Z" };
+  const prices = { default: { inputPerMillion: 1, outputPerMillion: 0 } };
+  const { groups, total } = summarizeUsage([sample, sample, sample], "bot", prices, "model");
+  for (const result of [total, groups[0], groups[0]!.segments![0]]) {
+    expect(result).toMatchObject({ costUsd: 0.105, estimatedUsd: 0.105, billableUsd: 0.105 });
+  }
+  const exact = summarizeUsage([{ ...sample, costUsd: 0.2655, costUsdExact: "26550000000000003e-17" },
+    { ...sample, costUsd: 0.18449999999999997 }], "bot");
+  expect(exact.total.costUsd).toBe(0.45);
+});
+
+it("prices each receipt once for the group, total and segment", () => {
+  let reads = 0;
+  const prices = { get default() { reads++; return { inputPerMillion: 2.3, outputPerMillion: 5 }; } };
+  const sample = { ...row({ input: 12500, output: 250 }), at: "2026-09-01T10:00:00Z" };
+  const { groups, total } = summarizeUsage([sample], "bot", prices, "model");
+  expect(reads).toBe(1);
+  expect(total.billableUsd).toBe(0.03);
+  expect(groups[0]!.billableUsd).toBe(total.billableUsd);
+  expect(groups[0]!.segments![0]!.billableUsd).toBe(total.billableUsd);
+});
+
 describe("usage ledger files", () => {
   let dataDir: string;
   beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "omb-usage-")); });

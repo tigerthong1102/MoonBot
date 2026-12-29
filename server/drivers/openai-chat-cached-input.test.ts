@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 
 import { ledgerCost } from "../model-prices.ts";
+import { UsdTotal } from "../prices.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
 import { startFakeHttpMcp } from "../testing/fake-http-mcp-server.ts";
-import { usageTotals } from "../usage-caps.ts";
+import { capStates, noteUsage, resetUsageTotalsForTests, usageTotals } from "../usage-caps.ts";
 import { appendUsage, readUsage } from "../usage-ledger.ts";
 import { createTraceRecorder } from "../usage-trace/recorder.ts";
 import { flushSpans } from "../usage-trace/spans.ts";
@@ -21,6 +22,9 @@ afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) awai
 const MODEL = "fixture-cached-model";
 const prices = { [MODEL]: { inputPerMillion: 10, cachedInputPerMillion: 1, outputPerMillion: 20 } };
 const cases = [
+  { name: "a subtotal beyond display precision", stream: false, cached: [800, 400], expected: 1_200, cost: 0.2655, tokens: 1_000, reported: [0.12600000000000003, 0.1395] },
+  { name: "three reported charges", stream: true, cached: [800, 400, 0], expected: 1_200, cost: 0.45, tokens: 2_100, reported: [0.15, 0.15, 0.15] },
+  { name: "one missing charge", stream: false, cached: [800, 400], expected: 1_200, cost: 0.0132, tokens: 1_000, reported: [0.15, undefined] },
   { name: "JSON cache hits across rounds", stream: false, cached: [800, 400], expected: 1_200, cost: 0.0132, tokens: 1_000 },
   { name: "SSE cache hits across rounds", stream: true, cached: [800, 400], expected: 1_200, cost: 0.0132, tokens: 1_000 },
   { name: "explicit zero first reported later", stream: false, cached: [undefined, 0], expected: 0, cost: 0.024, tokens: 2_200 },
@@ -32,7 +36,7 @@ const cases = [
   { name: "cache counts greater than input", stream: false, cached: [1_200, 1_200], expected: 2_400, cost: 0.006, tokens: 200 },
 ];
 
-it.each(cases)("books $name through runtime events into the ledger and caps", async ({ stream, cached, expected, cost, tokens }) => {
+it.each(cases)("books $name through runtime events into the ledger and caps", async ({ stream, cached, expected, cost, tokens, reported }) => {
   const dataDir = mkdtempSync(join(tmpdir(), "omb-chat-cached-input-"));
   cleanups.push(async () => { await flushSpans(dataDir); await removeTempDir(dataDir); });
   const remote = await startFakeHttpMcp({ tools: [{ name: "read_notes", inputSchema: { type: "object", properties: {} } }] });
@@ -46,12 +50,12 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
     }
     if (request.url !== "/v1/chat/completions" || request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const _part of request) {}
-    const round = rounds++, last = round > 0;
-    const usage = { prompt_tokens: 1_000, completion_tokens: 100,
+    const round = rounds++, last = round === cached.length - 1;
+    const usage = { cost: reported?.[round], prompt_tokens: 1_000, completion_tokens: 100,
       ...(cached[round] === undefined ? {} : { prompt_tokens_details: { cached_tokens: cached[round] } }) };
     const message = last ? { role: "assistant", content: "The notes are ready." } : {
       role: "assistant", content: null,
-      tool_calls: [{ id: "read-1", type: "function", function: { name: "notes_read_notes", arguments: "{}" } }],
+      tool_calls: [{ id: "read-" + round, type: "function", function: { name: "notes_read_notes", arguments: "{}" } }],
     };
     const finish_reason = last ? "stop" : "tool_calls";
     response.setHeader("content-type", stream ? "text/event-stream" : "application/json");
@@ -76,24 +80,45 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
   const completed = await events.until((event) => event.type === "turn.completed");
   expect(completed).toMatchObject({ ok: true });
   if (completed.type !== "turn.completed" || !completed.usage) throw new Error("turn did not report usage");
-  expect(rounds).toBe(2);
-  expect(remote.calls).toHaveLength(1);
+  const fullyReported = reported?.every(value => value !== undefined);
+  expect(completed.cost).toBe(fullyReported ? cost : null);
+  expect(rounds).toBe(cached.length);
+  expect(remote.calls).toHaveLength(cached.length - 1);
 
   const now = new Date();
   const row = { at: now.toISOString(), botId: "bot", botName: "Bot", threadId, instanceId: instance.instanceId,
-    driverKind: "openai-compat", model: MODEL, ...completed.usage, costUsd: null, trigger: { kind: "owner" as const } };
+    driverKind: "openai-compat", model: MODEL, ...completed.usage, costUsd: completed.cost,
+    costUsdExact: completed.costUsdExact, trigger: { kind: "owner" as const } };
   const priced = { ...row, ...ledgerCost(row, prices), ...trace.settle(threadId) };
   expect(await appendUsage(dataDir, priced)).toBe(true);
   const booked = readUsage(dataDir, { from: new Date(now.getTime() - 1), to: new Date(now.getTime() + 1) });
   expect(booked).toHaveLength(1);
   expect(booked[0]!.costUsd).toBeCloseTo(cost, 10);
-  expect(booked[0]).toMatchObject({ input: 2_000, output: 200, usageStatus: expected === undefined ? "partial" : "complete" });
+  expect(booked[0]).toMatchObject({ input: 1_000 * cached.length, output: 100 * cached.length, usageStatus: expected === undefined ? "partial" : "complete" });
   if (expected === undefined) expect(booked[0]).not.toHaveProperty("cachedInput");
   else expect(booked[0]!.cachedInput).toBe(expected);
   expect(usageTotals(dataDir, now).server.day).toEqual({ usd: cost, tokens });
+  if (fullyReported && cost === 0.2655) {
+    expect(completed.costUsdExact).toBeDefined();
+    const check = () => {
+      const caps = capStates({ server: { dailyUsd: 0.45 }, bots: { bot: { monthlyUsd: 0.45000000000000007 } } }, dataDir, now, {});
+      expect(caps.map(c => [c.used, c.reached])).toEqual([[0.45, true], [0.45, false]]);
+    };
+    const other = { ...row, threadId: randomUUID(), costUsd: 0.18449999999999997, costUsdExact: undefined };
+    const writing = appendUsage(dataDir, other);
+    noteUsage(dataDir, other, writing);
+    check();
+    expect(await writing).toBe(true);
+    resetUsageTotalsForTests();
+    check();
+  } else if (fullyReported) {
+    const pending = [{ bot: "bot", usd: new UsdTotal().add(0.15), tokens: 0 }];
+    expect(capStates({ server: { dailyUsd: 0.60 } }, dataDir, now, {}, "bot", pending))
+      .toContainEqual(expect.objectContaining({ used: 0.60, reached: true }));
+  }
   const updates = events.events.filter((event) => event.type === "thread.token-usage.updated");
-  expect(updates).toHaveLength(2);
-  expect(updates.at(-1)).toMatchObject({ input: 2_000, output: 200, contextTokens: 1_100 });
+  expect(updates).toHaveLength(cached.length);
+  expect(updates.at(-1)).toMatchObject({ input: 1_000 * cached.length, output: 100 * cached.length, contextTokens: 1_100 });
   if (expected === undefined) expect(updates.at(-1)).not.toHaveProperty("cachedInput");
   else expect(updates.at(-1)).toHaveProperty("cachedInput", expected);
 });

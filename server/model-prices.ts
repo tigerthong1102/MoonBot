@@ -5,7 +5,7 @@ import { codexTierOf } from "./drivers/codex-tier.ts";
 import { deepseekRateModel } from "./drivers/deepseek-rate-model.ts";
 import { currentPrices } from "./model-manifest/manifest.ts";
 import { capTokens } from "./cap-tokens.ts";
-import { billableFor } from "./prices.ts";
+import { billableAmount } from "./prices.ts";
 
 export interface ListPrice extends ModelPrice {
   asOf: string;
@@ -44,21 +44,30 @@ export function estimatePriceFor(turn: Pick<PricedTurn, "driverKind" | "model">,
     listPriceFor(model, at) ?? operatorPrices?.default ?? null;
 }
 
-export function ledgerCost(
-  turn: PricedTurn & { costUsd: number | null | undefined },
-  operatorPrices: PriceList | null,
-  at: Date = new Date(),
-): { costUsd: number | null; costSource?: CostSource } {
+type MeteredTurn = PricedTurn & { costUsd: number | null | undefined };
+
+function chargeFor(turn: MeteredTurn, operatorPrices: PriceList | null, at?: Date) {
   if (typeof turn.costUsd === "number" && Number.isFinite(turn.costUsd) && turn.costUsd >= 0) {
-    return { costUsd: turn.costUsd, costSource: "reported" };
+    return { amount: turn.costUsd, source: "reported" } as const;
   }
   const unit = estimatePriceFor(turn, operatorPrices, at);
-  if (!unit) return { costUsd: null };
-  return { costUsd: billableFor(turn, { [turn.model]: unit }), costSource: "estimated" };
+  return { amount: unit ? billableAmount(turn, { [turn.model]: unit }) : null, source: "estimated" } as const;
+}
+
+export function ledgerCost(
+  turn: MeteredTurn,
+  operatorPrices: PriceList | null,
+  at: Date = new Date(),
+): { costUsd: number | null; costSource?: CostSource; costUsdExact?: string } {
+  const { amount, source } = chargeFor(turn, operatorPrices, at);
+  if (amount === null) return { costUsd: null };
+  if (typeof amount === "number") return { costUsd: amount, costSource: source };
+  const { cost, ...precision } = amount.receipt();
+  return { costUsd: cost, ...precision, costSource: source };
 }
 
 export function measuredSpend(model: string, driverKind: string, usage: { input?: number; output?: number; costUsd?: number; cachedInput?: number } | null, prices: PriceList | null) {
   if (usage?.input === undefined || usage.output === undefined) return { tokens: null, usd: usage?.costUsd ?? null };
-  const usd = ledgerCost({ model, driverKind, input: usage.input, output: usage.output, cachedInput: usage.cachedInput, costUsd: usage.costUsd }, prices).costUsd;
-  return { tokens: capTokens({ input: usage.input, output: usage.output, cachedInput: usage.cachedInput }), usd };
+  const turn = { model, driverKind, input: usage.input, output: usage.output, cachedInput: usage.cachedInput, costUsd: usage.costUsd };
+  return { tokens: capTokens(turn), usd: chargeFor(turn, prices).amount };
 }

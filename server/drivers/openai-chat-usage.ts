@@ -1,4 +1,18 @@
 import type { ProviderBody } from "./openai-chat-refusals.ts";
+import { UsdTotal } from "../prices.ts";
+
+// A partially reported cost must not stand in for the entire turn.
+export function turnCharges() {
+  let total: UsdTotal | null | undefined;
+  return {
+    record(cost?: number) {
+      const value = reportedCount(cost);
+      if (value === undefined) total = null;
+      else if (total !== null) (total ??= new UsdTotal()).add(value);
+    },
+    receipt: () => total?.receipt() ?? { cost: null },
+  };
+}
 
 export interface Usage {
   costUsd?: number;

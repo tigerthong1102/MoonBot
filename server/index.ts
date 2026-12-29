@@ -220,7 +220,7 @@ import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type
 import { createTraceRecorder } from "./usage-trace/recorder.ts";
 import { GroupUsageReader } from "./group-thread-usage.ts";
 import { ledgerCost, measuredSpend } from "./model-prices.ts";
-import type { PriceList } from "./prices.ts";
+import { UsdTotal, type PriceList } from "./prices.ts";
 import type { RequestAuth } from "./request-auth.ts"; import { desktopParent } from "./parent-port.ts"; import { createAiUsageReporter } from "./ai-usage-metrics.ts";
 import { adminAuditPlan, type AuditPlan } from "./admin-audit-plan.ts"; import { departmentGrants, type DepartmentGrant } from "./department-grants.ts";
 import { onKeyRejectionChange } from "./key-rejections.ts";
@@ -1505,7 +1505,7 @@ function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported 
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, operatorPrices()) : { costUsd: null };
   if (!row.usageId && cfg.usageCaps?.run && !registry.get(row.instanceId)?.adapter.capabilities.requestMetering && budgetRoot(coordinator, row.botId, row.threadId)) {
     const meter = makeRequestBudget(row.botId, false, () => budgetRoot(coordinator, row.botId, row.threadId));
-    meter.record(tokensReported ? capTokens(row) : cfg.usageCaps.run.tokens ?? 0, cost.costUsd ?? cfg.usageCaps.run.usd ?? 0);
+    meter.record(tokensReported ? capTokens(row) : cfg.usageCaps.run.tokens ?? 0, cost.costUsd === null ? cfg.usageCaps.run.usd ?? 0 : UsdTotal.fromReceipt(cost.costUsd, cost.costUsdExact ?? row.costUsdExact));
     meter.finish();
   }
   const booked = attributeUsage({ ...row, ...cost, billing: row.billing ?? registry.lastSnapshot(row.instanceId)?.billing, ...trace, at: new Date().toISOString() });
@@ -6611,7 +6611,7 @@ bus.subscribe((event: RuntimeEvent) => {
           output: tokens?.output ?? 0,
           ...(typeof tokens?.cachedInput === "number" ? { cachedInput: tokens.cachedInput } : {}),
           ...(promptBytes ? { promptBytes } : {}),
-          costUsd: event.cost ?? null,
+          costUsd: event.cost ?? null, costUsdExact: event.costUsdExact,
           trigger: routineRun
             ? { kind: "routine", routineId: routineRun.routineId, label: routineRun.routineName, runId: routineRun.id }
             : internal
@@ -6674,7 +6674,7 @@ bus.subscribe((event: RuntimeEvent) => {
           output: tokens?.output ?? 0,
           ...(typeof tokens?.cachedInput === "number" ? { cachedInput: tokens.cachedInput } : {}),
           ...(promptBytes ? { promptBytes } : {}),
-          costUsd: event.cost ?? null,
+          costUsd: event.cost ?? null, costUsdExact: event.costUsdExact,
           trigger: routineRun
             ? { kind: "routine", routineId: routineRun.routineId, label: routineRun.routineName, runId: routineRun.id }
             : turnTriggers.get(event.threadId) ?? { kind: "owner" },

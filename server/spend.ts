@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { SPEND_LIMIT_REFUSAL } from "../shared/setting-fixes.ts";
 import type { AppConfig } from "./config.ts";
 import { entitled } from "./enterprise.ts";
-import { CAP_WARN_PERCENT, measure, monthKeyOf, noteUsage, periodEnd, resetUsageTotalsForTests, usageTotals } from "./usage-caps.ts";
+import { CAP_WARN_PERCENT, measure, monthlyCharges, monthKeyOf, noteUsage, periodEnd, resetUsageTotalsForTests, type PendingUsage } from "./usage-caps.ts";
 
 export interface SpendState {
   month: string;
@@ -19,7 +19,7 @@ export interface SpendState {
 const DEFAULT_WARN_AT_PERCENT = CAP_WARN_PERCENT;
 
 export function monthToDateSpend(dataDir: string, now = new Date()): number {
-  return usageTotals(dataDir, now).server.month.usd;
+  return monthlyCharges(dataDir, now).value;
 }
 
 export const noteSpend = noteUsage;
@@ -30,13 +30,15 @@ export function spendState(
   dataDir: string,
   now = new Date(),
   isEntitled: (feature: string) => boolean = entitled,
+  pending: readonly PendingUsage[] = [],
 ): SpendState | null {
   const monthlyUsd = cfg.budgets?.monthlyUsd;
   if (!isEntitled("budgets") || typeof monthlyUsd !== "number" || !Number.isFinite(monthlyUsd) || monthlyUsd <= 0) return null;
-  const spentUsd = monthToDateSpend(dataDir, now);
+  const charges = monthlyCharges(dataDir, now, pending);
+  const spentUsd = charges.value;
   const warnAtPercent = cfg.budgets?.warnAtPercent ?? DEFAULT_WARN_AT_PERCENT;
-  const { percent, warn, reached } = measure(monthlyUsd, spentUsd, warnAtPercent);
-  return { month: monthKeyOf(now), monthlyUsd, spentUsd, percent, warnAtPercent, warn, exceeded: reached };
+  const { percent, warn } = measure(monthlyUsd, spentUsd, warnAtPercent);
+  return { month: monthKeyOf(now), monthlyUsd, spentUsd, percent, warnAtPercent, warn, exceeded: charges.reaches(monthlyUsd) };
 }
 
 function usd(value: number): string {

@@ -74,6 +74,8 @@ export type RuntimeEvent = RuntimeEventBase &
          * again repeats nothing. */
         unsent?: true;
         cost?: number | null;
+        /** Decimal subtotal when numeric rounding would lose receipt precision. */
+        costUsdExact?: string;
         denials?: string[];
         /** THIS turn's token total, as the provider reports it at the end: the
          * one figure the harness accumulates. thread.token-usage.updated means

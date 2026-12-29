@@ -13,7 +13,7 @@ afterEach(() => {
   while (folders.length) rmSync(folders.pop()!, { force: true, recursive: true });
 });
 
-function make() {
+function make(usd?: { cap: number; charge: number }) {
   const directory = mkdtempSync(join(tmpdir(), "ken-review-"));
   folders.push(directory);
   const file = join(directory, "ken-reviews.json");
@@ -26,6 +26,7 @@ function make() {
   const control = { defer: false, connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, periodOnly: false, now: first };
   const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
   const missing = new Set<string>();
+  const history = vi.fn(() => []), pulse = vi.fn(() => undefined);
   let emit = (_event: StoreChange) => {};
   const store = {
     onChange(listener: typeof emit) { emit = listener; return () => {}; },
@@ -33,7 +34,7 @@ function make() {
     groupTaskByThread: (_group: string, thread: string) => missing.has(thread) ? undefined : {
       closedAt: control.closed ? first : undefined, archivedAt: control.archived ? first : undefined,
     },
-    boundedActivePath: () => [], roomPulse: () => undefined,
+    boundedActivePath: history, roomPulse: pulse,
   } as unknown as Store;
   const instance = { driverKind: "openai-compat", instanceId: "local" };
   const calls: string[] = [];
@@ -41,7 +42,7 @@ function make() {
   const book = vi.fn();
   const beforeUsage = vi.fn<() => Promise<void>>();
   const meter = (): Omit<Meter, "checkBudget"> => ({
-    threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => control.periodOnly ? {} : { tokens: control.cap },
+    threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => usd ? { usd: usd.cap } : control.periodOnly ? {} : { tokens: control.cap },
     book, eligible: ((id: string) => {
       const actor = people.find(a => a.id === id);
       if (!actor || control.paused) return;
@@ -54,7 +55,7 @@ function make() {
           signals.push(opts.signal);
           await beforeUsage();
           if (control.periodOnly) await new Promise(resolve => setTimeout(resolve, 5));
-          opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: 0.01 });
+          opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: usd?.charge ?? 0.01 });
           if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
           if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
           if (prompt.includes("As Ken delegate")) return JSON.stringify({ finance: "cfo", operations: "ops", instructions: "Review" });
@@ -84,7 +85,7 @@ function make() {
     const { key, revision } = (await request()).schedule!;
     return request({ key, revision, action, data });
   };
-  return { setup, directory, file, request, submit, statement, people, control, calls, signals, book, beforeUsage, missing,
+  return { setup, directory, file, request, submit, statement, people, control, calls, signals, book, beforeUsage, missing, history, pulse, room,
     emit: (event: StoreChange) => emit(event), restart: () => { host = open(); }, tick: () => host.tick() };
 }
 
@@ -122,6 +123,19 @@ it.each(["waiting", "running"])("requires the right consent for a same-home back
   expect(x.calls).toHaveLength(8);
 }, 30_000);
 
+it("reads history once per dispatch but still invalidates changed context before calling a second person", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  expect(x.history).not.toHaveBeenCalled();
+  x.beforeUsage.mockImplementationOnce(async () => { x.room.name = "Different scope"; });
+  await x.tick();
+  expect(x.calls).toHaveLength(1);
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: "review" });
+  expect(x.history).toHaveBeenCalledTimes(1);
+  expect(x.pulse).toHaveBeenCalledTimes(1);
+});
+
 it("preserves a plain pause and resume before any request starts", async () => {
   const x = make();
   await x.request(x.setup);
@@ -134,6 +148,37 @@ it("preserves a plain pause and resume before any request starts", async () => {
   expect((await x.submit("resume")).code).toBe(200);
   await x.tick();
   expect(x.book).toHaveBeenCalledTimes(4);
+});
+
+it.each([[0.45, 3], [0.450000001, 4]])("checks the USD %s cap before Ken makes his final call", async (cap, calls) => {
+  const x = make({ cap, charge: 0.15 });
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls).toHaveLength(calls);
+  expect(x.book).toHaveBeenCalledTimes(calls);
+  const schedule = (await x.request()).schedule;
+  if (calls === 3) {
+    expect(schedule).toMatchObject({ count: 0, pending: true, failure: "budget" });
+    expect((await x.submit("resume")).code).toBe(409);
+    await x.tick();
+    expect(x.calls).toHaveLength(3);
+  } else {
+    expect(schedule).toMatchObject({ count: 1, pending: false });
+  }
+});
+
+it("stops before the chair when irregularly priced receipts exactly consume the allowance", async () => {
+  const price = { cap: 0.45, charge: 0 };
+  const x = make(price);
+  const charges = [0.12600000000000003, 0.1395, 0.18449999999999997];
+  x.beforeUsage.mockImplementation(async () => { price.charge = charges.shift() ?? 1; });
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls).toHaveLength(3);
+  expect(x.book).toHaveBeenCalledTimes(3);
+  expect((await x.request()).schedule).toMatchObject({ count: 0, pending: true, failure: "budget" });
 });
 
 it("requires consent when the receipt reaches the cap after a pause", async () => {
@@ -393,6 +438,73 @@ it.each(["reconcile", "expired", "liquidity"])("keeps a corrected %s statement p
   await Promise.all([x.tick(), x.tick()]);
   expect(x.calls).toHaveLength(4);
   expect((await x.request()).schedule).toMatchObject({ state: "waiting", count: 1, pending: false });
+});
+
+it("keeps earlier advice historical after changing the objective until a new report is ready", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const { key, revision } = (await x.request()).schedule!;
+  const data = { ...x.setup.data, goal: "Protect service continuity. Suspend new sales." };
+  expect((await x.request({ ...x.setup, action: "update", key, revision, data })).code).toBe(200);
+  x.restart();
+  expect((await x.request()).schedule).toMatchObject({ superseded: true, count: 1, config: { goal: data.goal } });
+  x.control.now++;
+  await x.submit("statement", { ...x.statement, asOf: x.control.now, source: "New scope" });
+  await x.tick();
+  const { schedule } = await x.request();
+  expect(schedule?.count).toBe(2);
+  expect(schedule?.superseded).toBeFalsy();
+});
+
+it("only reconsiders an active recommendation early after pause, fresh evidence and cost consent", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const { due } = (await x.request()).schedule!;
+  x.control.now += 86400000;
+  const update = { ...x.statement, asOf: x.control.now, source: "Revised evidence" };
+  expect((await x.submit("correct", update)).code).toBe(409);
+  await x.submit("pause");
+  expect((await x.submit("correct", x.statement)).code).toBe(409);
+  expect((await x.submit("statement", update)).code).toBe(409);
+  expect((await x.submit("correct", update)).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  expect((await x.request()).schedule).toMatchObject({ retryConsent: true, pending: true, state: "paused" });
+  expect((await x.submit("resume")).code).toBe(409);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.calls).toHaveLength(7);
+  expect((await x.request()).schedule).toMatchObject({ count: 2, pending: false, due });
+});
+
+it.each(["expired", "reconcile", "liquidity"])("clears a corrected %s failure without losing early review consent", async failure => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  await x.submit("pause");
+  x.control.now += 86400000;
+  const clean = { ...x.statement, source: "Adjustment", asOf: x.control.now };
+  const change = failure === "reconcile" ? { opening: 1 } : failure === "liquidity" ? { floor: 41 } : {};
+  expect((await x.submit("correct", { ...clean, ...change })).code).toBe(200);
+  if (failure === "expired") x.control.now += 86400001;
+  await x.submit("resume", { retry: true });
+  await x.tick();
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure });
+  expect((await x.submit("statement", { ...clean, asOf: x.control.now })).code).toBe(200);
+  const { schedule } = await x.request();
+  expect(schedule).toMatchObject({ state: "paused", pending: true, retryConsent: true });
+  expect(schedule?.failure).toBeUndefined();
+  expect((await x.submit("resume")).code).toBe(409);
+  expect(x.calls).toHaveLength(4);
+  expect((await x.submit("resume", { retry: true })).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(7);
 });
 
 it("allows fresh evidence after deferral only on explicit resume, keeping the next regular date", async () => {

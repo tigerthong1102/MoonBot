@@ -294,7 +294,21 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertTrue(a.contains("19 USD") && !a.contains("35 USD"))
             XCTAssertTrue(b.contains("35 USD") && !b.contains("19 USD"))
         }
-        XCTAssertTrue(try passages(second,"**Khách nói:**\nGiá bán gói B: 8 USD.").isEmpty)
+        for lead in ["","- ","## ","1. ","> "] {
+            let buyer = lead+"**Khách nói:**\nGiá bán gói B: 8 USD."
+            XCTAssertTrue(try passages(second,buyer).isEmpty)
+            XCTAssertEqual(try passages(second,owner+"\n"+buyer),[owner])
+        }
+        for title in ["**Giá mua USD:**","Giá **mua**:","**Giá mua:**"] {
+            for separator in [", ",",\n  ",";\r\n  "] {
+                let costs = title+" Gói A: 12 USD"+separator+"Gói B: 15 USD."
+                XCTAssertTrue(try passages(second,costs.decomposedStringWithCanonicalMapping).isEmpty)
+                XCTAssertEqual(try passages(second,costs+"\n"+owner),[owner])
+            }
+            let sale = try XCTUnwrap(passages(second,title+" Gói B: 15 USD, **Giá bán:** Gói B: 29 USD.").first)
+            XCTAssertTrue(sale.contains("29 USD") && !sale.contains("15 USD"))
+        }
+        XCTAssertEqual(try passages(second,owner+" (Giá **mua**: 12 USD)"),[owner])
         for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**"] {
             let costs = title+" Gói A: 12 USD, Gói B: 15 USD."
             for (query,amount) in [(first,"29 USD"),(second,"35 USD")] {

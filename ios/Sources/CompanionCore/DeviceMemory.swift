@@ -796,7 +796,7 @@ extension PhoneTwinChat {
         return !names.isEmpty && !Set(topics).isDisjoint(with: ["price","cost","gia","nhieu","much"]) ? names : topics
     }
 
-    private static let customerClaim = #"(?i)(?:^|[\r\n\f\u2028\u2029“"„«;；,，]|(?<=[.!?。！？:：])|(?<=\h)[–—-]|\h+(?:and|và)(?=\h))\h*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))"#
+    private static let customerClaim = #"(?i)(?:^|[\r\n\f\u2028\u2029“"„«;；,，]|(?<=[.!?。！？:：])|(?<=\h)[–—-]|\h+(?:and|và)(?=\h))\h*(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))"#
 
     private static func approvalPolicy(_ text:String) -> Bool {
         text.precomposedStringWithCanonicalMapping.range(of:#"(?i)\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi)"#,options:.regularExpression) != nil
@@ -894,7 +894,7 @@ extension PhoneTwinChat {
             let plans = queryTerms(offerSubject(value)).filter { $0.contains(" ") }
             defer { previous = plans }
             if value.range(of:#"(?i)\bgiá\h+(?:mua|bán)\b"#,options:.regularExpression) != nil {
-                title = value.range(of:#"(?i)^(?:bảng\h+)?giá\h+(?:mua|bán)\b(?:\h*[(（][^()（）]+[)）])?(?:\h*[:：](?=\h*\S)|(?=\h+gói\b))"#,options:.regularExpression).map { String(value[$0]) }
+                title = value.range(of:#"(?i)^(?:bảng\h+)?giá\h+(?:mua|bán)\b(?:\h*[(（][^()（）]+[)）]|\h+[a-z]{3}(?=\h*[:：]))?(?:\h*[:：](?=\h*\S)|(?=\h+gói\b))"#,options:.regularExpression).map { String(value[$0]) }
             } else if let title, !plans.isEmpty || priceEvidence(value) {
                 if plans == previous && !plans.isEmpty && (includePurchase || !title.lowercased().contains("mua")) { return line }
                 return title + " " + value
@@ -905,7 +905,8 @@ extension PhoneTwinChat {
 
     private static func salePassage(_ text:String, includePurchase:Bool, requested:[String]) -> String {
         guard let source = ownerPriceText(text,includePurchase:includePurchase), !source.isEmpty else { return "" }
-        let clauses = source.components(separatedBy:.newlines).flatMap { saleClauses($0,includePurchase:includePurchase) }
+        let rows = source.precomposedStringWithCanonicalMapping.replacingOccurrences(of:#"(?i)([,，;；])\h*(?:\r\n?|\n)\h*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)"#,with:"$1 ",options:.regularExpression)
+        let clauses = rows.components(separatedBy:.newlines).flatMap { saleClauses($0,includePurchase:includePurchase) }
         var parents = [Bool]()
         var purchase = false, selected = true, saleList = false
         var recent = [String]()

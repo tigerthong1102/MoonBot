@@ -1194,6 +1194,28 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun priceListsKeepTheirAttributionAcrossMarkdownAndLineBreaks() {
+        PhoneTwinChat(File(temp.root,"price-markers.db")).use { chat ->
+            val memory = chat.memory
+            val query = "Giá bán gói B?"
+            for ((i,lead) in listOf("","- ","## ","1. ","> ").withIndex()) {
+                memory.addDocument("Buyer-$i","$lead**Khách nói:**\nGiá bán gói B: 8 USD.")
+            }
+            for ((i,separator) in listOf(", ",",\n  ",";\r\n  ").withIndex()) {
+                val costs = "**Giá mua USD:** Gói A: 12 USD"+separator+"Gói B: 15 USD."
+                memory.addDocument("Cost-$i",java.text.Normalizer.normalize(costs,java.text.Normalizer.Form.NFD))
+            }
+            assertTrue(memory.draftPassages(query).isEmpty())
+            memory.addDocument("Price","Giá bán gói B: 29 USD (Giá **mua**: 12 USD)")
+            assertEquals(setOf("Giá bán gói B: 29 USD"),memory.draftPassages(query))
+        }
+        PhoneTwinChat(File(temp.root,"dual-price.db")).use { chat ->
+            chat.memory.addDocument("Price","**Giá mua:** Gói B: 15 USD, **Giá bán:** Gói B: 29 USD.")
+            val sale = chat.memory.draftPassages("Giá bán gói B?").single()
+            assertTrue(sale.contains("29 USD") && !sale.contains("15 USD"))
+        }
+    }
+
     @Test fun inlineCostLabelsApplyToAllPlans() {
         val headings = listOf("**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**")
         for ((i,title) in headings.withIndex()) {

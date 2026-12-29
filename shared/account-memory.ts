@@ -77,7 +77,7 @@ export function thaiSubjects(text:string): Set<string> {
 const monthlyRate=/(?:ក្នុងមួយខែ|တစ်လလျှင်|ต่อเดือน|ຕໍ່ເດືອນ|รายเดือน|月額|每月|月付|按月|毎月|(?:\/\s*(?:mo|month|tháng)|(?<![\p{L}\p{M}\p{N}])(?:monthly|(?:per|a|each|every)\s+month(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+tháng|(?:một|1)\s+tháng(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|mensuellement|दर\s+महिन्याला|miesięcznie|bawat\s+buwan|மாதத்திற்கு|ਪ੍ਰਤੀ\s+ਮਹੀਨਾ|प्रति\s+महिना|kuukaudessa|kowane\s+wata|په\s+میاشت\s+کې|mensalmente|mensilmente|maandelijks|প্রতি\s+মাসে|ежемесячно|månatligen|per\s+month|pro\s+monat|प्रति\s+माह|на\s+місяць|per\s+bulan|per\s+maand|per\s+månad|pr\.?\s+måned|per\s+måned|kwa\s+mwezi|ngenyanga|പ്രതിമാസം|monatlich|mensuelle|par\s+mois|દર\s+મહિને|τον\s+μήνα|на\s+месец|mjesečno|na\s+mesec|kwa\s+ọnwa|ku\s+kwezi|ತಿಂಗಳಿಗೆ|щомісяця|por\s+mês|в\s+месяц|al\s+mese|sebulan|pe\s+lună|(?<=ron\s)lunar|(?<=lei\s)lunar|lunar(?=\s+[0-9.,]+\s+(?:de\s+)?(?:ron|lei))|měsíčně|havonta|месечно|mesačne|ji['’]atti|ամսական|mensual|mensuel|mensile|bulanan|ماهیانه|al\s+mes|در\s+ماه|شهريًا|ماہانہ|bishii|mensal|ماهانه|aylık|לחודש|నెలకు|айына|oyiga|თვეში|मासिक|شهريا|මසකට|lóṣù|ayda|сард|شهري|በወር|매월|월간|월별))(?![\p{L}\p{M}\p{N}]))/gu;
 const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ်လျှင်|ต่อปี|ຕໍ່ປີ|รายปี|年額|年間(?=料金|価格|費用|プラン)|每年|年付|按年|毎年|(?:\/\s*(?:yr|year|năm)|(?<![\p{L}\p{M}\p{N}])(?:annual(?:ly)?|yearly|(?:per|a|each|every)\s+(?:year|annum)(?!\s+ago\b)|(?:mỗi|hàng|hằng|theo)\s+năm|(?:một|1)\s+năm(?!\s+(?:[0-9]|trước|sau|qua|nữa|nay))|kowace\s+shekara|సంవత్సరానికి|annuellement|annualmente|प्रति\s+वर्ष|bawat\s+taon|anualmente|per\s+tahun|প্রতি\s+বছর|ஆண்டிற்கு|ਪ੍ਰਤੀ\s+ਸਾਲ|τον\s+χρόνο|на\s+година|kwa\s+mwaka|sannadkii|waggaatti|წელიწადში|പ്രതിവർഷം|په\s+کال\s+کې|jaarlijks|per\s+year|pro\s+jahr|all['’]anno|per\s+jaar|दर\s+वर्षी|દર\s+વર્ષે|vuodessa|godišnje|ngonyaka|ku\s+mwaka|ವರ್ಷಕ್ಕೆ|jährlich|annuelle|ежегодно|por\s+ano|rocznie|setahun|годишње|na\s+leto|kwa\s+afọ|տարեկան|a\s+l['’]any|वार्षिक|щорічно|annuale|tahunan|årligen|al\s+año|par\s+an|на\s+рік|yıllık|در\s+سال|سنويًا|سالانہ|per\s+år|pr\.?\s+år|évente|lọ́dún|жылына|yiliga|annuel|سالانه|в\s+год|pe\s+an|ročně|වසරකට|ročne|anual|سنويا|לשנה|በዓመት|ildə|жилд|سنوي|매년|연간|연별))(?![\p{L}\p{M}\p{N}]))/gu;
 const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]/iu;
-const customerStatement=/(?:^|[\r\n\f\u2028\u2029“"«»;；,，.!?。！？:]|[ \t]+(?:and|và)[ \t]+)\s*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu;
+const customerStatement=/(?:^|[\r\n\f\u2028\u2029“"«»;；,，.!?。！？:]|[ \t]+(?:and|và)[ \t]+)\s*(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu;
 const cost=/(?<!\p{L})giá\s+mua(?!\p{L})/iu;
 function priceLine(line:string) {
   return line.normalize("NFC").replace(/(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])/gu,"").trim();
@@ -97,7 +97,7 @@ export function withoutPurchaseCosts(text:string) {
   const keep:string[]=[];
   const rows=text.split(/\r\n?|[\n\f\u2028\u2029]/u);
   for (const line of rows.flatMap(row=>cost.test(priceLine(row))
-    ? row.normalize("NFC").split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
+    ? priceLine(row).split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
     : row)) {
     const value=priceLine(line);
     const depth=/^(#{1,6})\s/u.exec(value)?.[1].length ?? 0;
@@ -234,7 +234,7 @@ function scopePriceLists(text:string, wanted:readonly string[]) {
     return planLines(line,wanted).map(({line:part,hasLabel})=>{
       const title=priceLine(part).replace(/^(?:#{1,6}|[-+•])\s+/u,"");
       if (/(?<!\p{L})giá\s+(?:mua|bán)(?!\p{L})/iu.test(title)) {
-        heading=/^\s*((?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（][^()（）\n]+[)）])?(?:\s*[:：]|(?=\s+gói(?!\p{L}))))/iu.exec(title)?.[1] ?? "";
+        heading=/^\s*((?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（][^()（）\n]+[)）]|\s+[a-z]{3}(?=\s*[:：]))?(?:\s*[:：]|(?=\s+gói(?!\p{L}))))/iu.exec(title)?.[1] ?? "";
         return part;
       }
       if (!heading || !hasLabel) return part;
@@ -253,7 +253,10 @@ export function recordedPlanText(text:string, label:string | readonly string[], 
   if (!quoted && !otherPlans && !(saleOnly && cost.test(classified))) return text;
   let passage=quoted ? ownerLines(classified) : value;
   const markdownCosts=saleOnly && cost.test(priceLine(passage)) && /^[ \t]*#{1,6}\s/mu.test(passage);
-  if (wanted.length) passage=scopePriceLists(passage,wanted);
+  if (wanted.length) {
+    if (saleOnly) passage=passage.replace(/([,，;；])[ \t]*(?:\r\n?|\n)[ \t]*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)/giu,"$1 ");
+    passage=scopePriceLists(passage,wanted);
+  }
   if (markdownCosts) passage=withoutPurchaseCosts(passage);
   if (wanted.length) {
     let beforePlans=true, rowSelected=false;

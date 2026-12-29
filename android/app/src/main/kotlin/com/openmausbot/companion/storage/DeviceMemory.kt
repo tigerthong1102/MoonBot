@@ -29,6 +29,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val recipientIntro = Regex("""^\s*cho\s+khách(?:\s+hàng)?(?:\s+[\p{L}\p{N}_.-]+)?(?:\s+biết)?\s*""")
         private val prerequisite = Regex("""(?<!\p{L})(?:kèm(?:\s+(?:với|theo))?|(?:(?:chỉ|áp\s+dụng)\s+(?:khi|nếu)|phải|cần|yêu\s+cầu|bắt\s+buộc)(?:\s+(?:đã|đang))?(?:\s+(?:mua|có|dùng|sử\s+dụng|đăng\s+ký|kích\s+hoạt))?|requires?|(?:only|bundled|purchased|combined|paired)\s+with)\s+(?=(?:gói|goi|plan|tier|model|series|sku)(?!\p{L}))""",RegexOption.IGNORE_CASE)
         private val emphasis = Regex("""(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])""")
+        private val listWrap = Regex("""([,，;；])[ \t]*(?:\r\n?|\n)[ \t]*(?=[*_]*(?:gói|goi|plan|tier|model|series|sku)\b)""",RegexOption.IGNORE_CASE)
         private val markdownHeading = Regex("""^#{1,6}(?=\s)""")
         private val sectionHeading = Regex("""^#{1,6}\s|[:：]$""")
         private val exampleHeading = Regex("""^(?:#{1,6}\s+)?(?:ví\s+dụ|examples?)\s*[:：]$""")
@@ -42,7 +43,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val annotation = Regex("""\s*(?:\([^()（）]*\)|（[^()（）]*）)""")
         private val costValue = Regex("""giá\s+mua\s*[:=]?\s*(?:(?:[a-z]{3}|\p{Sc})\s*)?[0-9]+(?:[.,][0-9]+)*(?:\s*(?:[a-z]{3}|\p{Sc}|đ))?""")
         private val offerSeparator = Regex("""[;!?。！？；\r\n]|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+""", RegexOption.IGNORE_CASE)
-        private val customerClaim = Regex("""(?:^|[“"«\f\u2028\u2029]|${offerSeparator.pattern})\s*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))""", RegexOption.IGNORE_CASE)
+        private val customerClaim = Regex("""(?:^|[“"«\f\u2028\u2029]|${offerSeparator.pattern})\s*(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))""", RegexOption.IGNORE_CASE)
         private val policyStatement = Regex("""(?:\b(?:polic(?:y|ies)|requires? (?:manager )?approval|approval (?:is )?required|only (?:after|if|when|with))\b|chính sách|cần phê duyệt|chỉ (?:sau|khi))""")
         private val banSpellings = Regex("""(?<![\p{L}\p{N}])b[aáàảãạăắằẳẵặâấầẩẫậ]n(?![\p{L}\p{N}])""")
         private val labels = Regex("""(?<![\p{L}\p{N}])(goi|plan|tier|model|series|sku)[\s./:_‐‑–-]+([a-z]|\d+)(?![\p{L}\p{N}])""")
@@ -800,7 +801,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
 
     private fun withoutCostAnnotations(raw: String): String? {
         val text = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
-        if (!purchasePrice.containsMatchIn(text)) return raw
+        if (!purchasePrice.containsMatchIn(text.replace(emphasis,""))) return raw
         val result = StringBuilder()
         var start = 0
         for (match in annotation.findAll(text)) {
@@ -891,7 +892,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var pendingPlan: String? = null
         var applies = true
         val recent = mutableListOf<String>()
-        for (owner in if (quoted) ownerLines(body.replace(emphasis,"")) else body.lineSequence()) {
+        val rows = java.text.Normalizer.normalize(body, java.text.Normalizer.Form.NFC).replace(listWrap,"$1 ")
+        for (owner in if (quoted) ownerLines(rows.replace(emphasis,"")) else rows.lineSequence()) {
             if (owner.isBlank()) continue
             val ownerLine = if (buying) owner else withoutCostAnnotations(owner) ?: return null
             val retained = StringBuilder()

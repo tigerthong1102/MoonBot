@@ -206,7 +206,22 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
       assert.equal(retail(claim),undefined);
       assert.equal(retail(claim+"\n"+price),price);
     }
-    assert.equal(retail("**Khách nói:**\nGiá bán gói B: 8 USD."),undefined);
+    for (const lead of ["","- ","## ","1. ","> "]) {
+      const buyer=lead+"**Khách nói:**\nGiá bán gói B: 8 USD.";
+      assert.equal(retail(buyer),undefined);
+      assert.equal(retail(price+"\n"+buyer),price);
+    }
+    for (const title of ["**Giá mua USD:**","Giá **mua**:","**Giá mua:**"]) {
+      for (const separator of [", ",",\n  ",";\r\n  "]) {
+        const costs=title+" Gói A: 12 USD"+separator+"Gói B: 15 USD.";
+        assert.equal(retail(costs),undefined);
+        assert.equal(retail(costs+"\n"+price),price);
+      }
+      const sale=retail(title+" Gói B: 15 USD, **Giá bán:** Gói B: 35 USD.");
+      assert.match(sale,/35 USD/u);
+      assert.doesNotMatch(sale,/15 USD/u);
+    }
+    assert.equal(retail("Giá bán gói B: 35 USD (Giá **mua**: 12 USD)"),"Giá bán gói B: 35 USD");
     assert.equal(retail("Khách nói như sau:\nGiá bán gói B: 8 USD."),undefined);
     for (const title of ["**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**"]) {
       const inline=title+" Gói A: 12 USD, Gói B: 15 USD.";

@@ -96,7 +96,7 @@ export function namesClosedOrder(raw,book,customer,at) {
       (verb,offset,text)=>{
         const before=text.slice(0,offset);
         const context=(/^(?:luc|khi) (?:do|ay) /.test(verb)?before.replace(/[.;!?]+\s*$/,""):before)
-          .split(/[.;!?]|\b(?:nay|mai|ngay kia|tuan sau|bay gio|hien gio|hien tai|(?<!\b\d{1,2} )gio|nhung|lat nua|ti nua|sap toi)\b/)
+          .split(/[.;!?]|\b(?:nay|(?:ngay|sang|trua|chieu|toi|dem) mai|(?<!pho )mai(?= (?:em|toi|minh|anh|chi|shop|giao|ship) )|ngay kia|tuan sau|bay gio|hien gio|hien tai|(?<!\b\d{1,2} )gio|nhung|lat nua|ti nua|sap toi)\b/)
           .at(-1);
         const history=context.split(/\b(?:hom qua|hom kia|hom truoc|lan truoc|lan do)\b/);
         if(history.length===1)return verb;

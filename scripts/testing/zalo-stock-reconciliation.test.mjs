@@ -395,6 +395,16 @@ it.each([
 });
 
 it.each([
+  ...["có rồi","về rồi","có hàng rồi","có lại rồi","có đủ rồi","sẵn hàng","còn hàng","có sẵn"]
+    .map(phrase=>["Cơm gà",phrase,"nhưng chỉ còn một suất."]),
+  ...["is in stock","is available","is back in stock"].map(phrase=>["Coffee",phrase,"but only 1 left."]),
+])("keeps the shortage after %s %s %s",(name,phrase,limit)=>{
+  const item={name,count:2,explicit:true};
+  expect(stockReplyStatus([name,phrase,limit].join(" "),"",item,[item])).toBe("review");
+  expect(stockReplyStatus([name,phrase].join(" "),"",item,[item])).toBe("confirmed");
+});
+
+it.each([
   ["Coffee","Coffee and tea are available."],
   ["Cơm gà","Cả cơm gà và cơm chay đều có rồi nhé."],
 ])("recognizes a shared predicate with a single tracked item · %s",(name,text)=>{

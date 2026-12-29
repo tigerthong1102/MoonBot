@@ -197,7 +197,10 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
     if(/\b(?:khong|chua|not|no)\b/.test(predicate))continue;
     // An unnamed reply must start with the predicate. Otherwise a stock
     // count for a different, untracked product can clear this item's denial.
-    const limited=/^(?:(?:co roi|co san|available|in stock) (?:nhung |but )?)?(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(predicate);
+    const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
+    const rest=match?predicate.slice(match[0].length).trim():predicate;
+    // All stock confirmations share one parser for the limiting clause.
+    const limited=/^(?:nhung |but )?(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(rest);
     const amount=words=>quantity(words.replace(/ (?:roi|thoi|left)\b.*$/,""),item.unit);
     if(limited){
       const count=amount(limited[1]);
@@ -213,9 +216,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       result={status:"confirmed",count:stated};
       continue;
     }
-    const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
     if(!match)continue;
-    const rest=predicate.slice(match[0].length).trim();
     const count=amount(rest);
     if(count>0){
       if(count<item.count)return review;

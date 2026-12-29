@@ -94,8 +94,9 @@ export function namesClosedOrder(raw,book,customer,at) {
     .replace(/\b(?:da|vua|tung) (?:phai )?(?:doi|cho)(?: them)? (?=(?:\d+|mot|hai|ba) ?(?:phut|gio|tieng|ngay|p|ph|h|min(?:ute)?s?)\b)/g,"waited ")
     .replace(/\b(?:(?:da|vua|tung) (?:bao|keu|nho|goi|nhan|yeu cau|cho) (?:anh )?(?:tai xe|shipper) (?:quay (?:lai|ve|dau|xe)|tro ve|vong lai|dung xe)|(?:(?:luc|khi) (?:do|ay)|(?:da|tung) (?:noi|bao|nhan)(?: voi)? (?:anh )?(?:tai xe|shipper|shop)(?: la)?) (?:em |toi |minh |anh |chi )?(?:khong|ko|k) (?:lay|nhan) (?:hang|don|do) nua)\b/g,
       (verb,offset,text)=>{
-        const context=text.slice(0,offset)
-          .split(/[.;!?]|\b(?:hom nay|bay gio|hien gio|hien tai|(?<!\b\d{1,2} )gio|luc nay|bua nay|nhung|(?:sang|trua|chieu|toi|dem) nay)\b/)
+        const before=text.slice(0,offset);
+        const context=(/^(?:luc|khi) (?:do|ay) /.test(verb)?before.replace(/[.;!?]+\s*$/,""):before)
+          .split(/[.;!?]|\b(?:nay|mai|ngay kia|tuan sau|bay gio|hien gio|hien tai|(?<!\b\d{1,2} )gio|nhung|lat nua|ti nua|sap toi)\b/)
           .at(-1);
         const history=context.split(/\b(?:hom qua|hom kia|hom truoc|lan truoc|lan do)\b/);
         if(history.length===1)return verb;

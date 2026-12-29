@@ -229,8 +229,11 @@ describe("stock checks for a returning customer",()=>{
     await block();
     const order=(await say("2 cơm gà tự lấy")).orders[0];
     expect(order.phase).toBe("quote");
+    await say("Kiểm tra đơn");
     await reply("Cơm gà còn 2 suất, nhưng đã bán một suất.");
+    await say("Kiểm tra đơn");
     await release();
+    expect(messages().at(-1)).toContain("kiểm tra tồn kho");
     expect(messages().some(t=>t.includes("Chốt "+order.id))).toBe(false);
     expect((await say("Chốt "+order.id+"-"+order.revision)).orders[0].phase).toBe("review");
   });
@@ -509,6 +512,8 @@ it.each([
   ["Cơm gà","Cơm gà có rồi, còn cơm chay hết rồi.","confirmed"],
   ["Cơm gà","Cơm gà còn 2 suất, nhưng đã bán một suất.","review"],
   ["Coffee","Coffee is in stock, sold by the cup.","confirmed"],
+  ["Coffee","Coffee is in stock, but one already sold by phone.","review"],
+  ["Coffee","Coffee is in stock, but one already sold separately.","review"],
   ["Coffee","Coffee is available and sold individually.","confirmed"],
   ["Coffee","Coffee is in stock, but all are reserved.","review"],
   ["Coffee","Coffee is in stock, but one is already reserved.","review"],

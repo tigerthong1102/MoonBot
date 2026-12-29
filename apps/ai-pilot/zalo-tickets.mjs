@@ -315,8 +315,10 @@ export function updateTicket(store,row,b,now){
     const reminders=profile && care.noteReply(row,profile,text,question,answered,followUp);
     if(profile?.denials?.length){
       const quote=row.data.book.orders.find(o=>o.sender===item.customer && o.phase==="quote");
-      if(quote?.question && quote.items.some(line=>profile.denials.some(w=>w.name===line.name && w.unit===line.unit)))
-        store.cancelPending(row,quote.id,p=>p.text.endsWith(quote.question+automaticLabel));
+      if(quote?.question && quote.items.some(line=>profile.denials.some(w=>w.name===line.name && w.unit===line.unit))){
+        for(const id of [quote.id,"status-"+quote.id])
+          store.cancelPending(row,id,p=>p.text.endsWith(quote.question+automaticLabel));
+      }
     }
     if(reminders?.length)scope.stockAlert={customer:item.customer,version:item.version+1,mixed:!followUp && profile.ownAlert!==item.version,
       items:reminders.map(w=>({...w,ready:!!available(row.data.book,w),

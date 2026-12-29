@@ -284,14 +284,17 @@ export function shopEvents(store,clock,desk=false) {
     const englishHello=/^(?:hi|hello)[!. ]*$/.test(text);
     const shortages=[];
     let availability;
-    const info=book.shop.automatic && (englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
+    const status=latest && asksOrderStatus(e.text);
+    const checking=status && latest.phase==="quote" && latest.items.some(disputed);
+    const info=book.shop.automatic && (checking?latest.id+" đang được cửa hàng kiểm tra tồn kho.":
+      englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
       : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest,(p,count)=>{
         if(!active && p.price && shortages.length<5)shortages.push({name:p.name,unit:p.unit,count});
       },(p,count,kind,short)=>{availability={name:p.name,unit:p.unit,count,kind,short};}));
     if (info) {
       const query=availability && {customer,question:e.text,at:e.timestamp,name:availability.name,unit:availability.unit};
       const ref=query?"stock-"+digest(JSON.stringify([customer,query.name,query.unit,availability.kind])).slice(0,16):
-        latest && asksOrderStatus(e.text)?"status-"+latest.id:"-";
+        status?"status-"+latest.id:"-";
       // Different quantities can produce identical text now and opposite
       // answers at dispatch. Keep the newest pending question, not its answer.
       if(query){

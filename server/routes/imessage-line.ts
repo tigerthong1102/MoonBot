@@ -32,6 +32,7 @@ type Slot = {
   offer?: { token: string; selected: Choice; expires: number };
   session?: ReturnType<typeof lineSession>;
   stopped?: LineState["stopped"];
+  skipped?: boolean;
   lastReply?: LineState["lastReply"];
   pending?: AbortController;
   lastAttempt?: number;
@@ -105,6 +106,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         number: slot.line?.number, order: row?.status === "ready" ? undefined : row?.status,
         pairing: proof && proof.expires > Date.now() ? { peer: proof.peer, phrase: proof.phrase, expires: proof.expires } : undefined,
         linked: slot.verified?.peer, stopped: slot.thread === thread ? slot.stopped : undefined, session: slot.session?.status, lastReply: slot.lastReply,
+        skipped: slot.thread === thread ? slot.skipped : undefined,
         offer: offer && offer.expires > Date.now() ? { token: offer.token, provider: offer.selected.provider,
           model: offer.selected.writer.selection.model } : undefined };
     }
@@ -136,8 +138,6 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     if (slot.pending || slot.session) return fail(409, "busy");
     if (current && slot.thread !== thread) {
       if (data.action !== "pair" || slot.verified || slot.line || slot.proof || slot.offer) return fail(409, "busy");
-      slot.stopped = slot.lastReply = undefined;
-      slot.thread = thread;
     }
     slots.set(bot, slot);
     const ctrl = new AbortController();
@@ -147,9 +147,9 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
       signal.throwIfAborted();
       if (!alive() || res.destroyed) throw new Error("revoked");
     }
-    function choice(): Choice | undefined {
+    function choice(allowBusy = false): Choice | undefined {
       const record = deps.store.bot(bot);
-      if (!record || !alive() || deps.busy(bot, thread) || deps.refusal(bot, thread)) return;
+      if (!record || !alive() || (!allowBusy && deps.busy(bot, thread)) || deps.refusal(bot, thread)) return;
       const writer = deps.writer(auth, record, thread);
       if (!writer || "code" in writer) return;
       const selected = instance(writer.selection.instanceId);
@@ -211,6 +211,8 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         if (!line || line.number === peer || !await client.isAssigned(line, signal)) return fail(409, "changed");
         guard();
         registry.bind(bot, line);
+        slot.thread = thread;
+        slot.skipped = undefined;
         slot.line = line;
         const since = Date.now();
         slot.proof = { peer, since, expires: since + 300_000, fallback,
@@ -237,11 +239,11 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
             expires: Date.now() + 120_000, token: randomUUID() };
         } else {
           const offer = slot.offer;
-          slot.offer = undefined;
           if (!offer || offer.token !== data.token || offer.expires <= Date.now()) return fail(409, "changed");
+          slot.offer = undefined;
           const prior = offer.selected;
           function activeWriter() {
-            const now = choice();
+            const now = choice(true);
             if (now && now.instance === prior.instance && now.provider === prior.provider &&
                 sameModelSelection(now.writer.selection, prior.writer.selection)) return now.writer;
           }
@@ -251,7 +253,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
             slot.verified = undefined;
             return fail(409, "changed");
           }
-          if (occupied() || localBusy() || !activeWriter() || Date.now() >= offer.expires) return fail(409, "changed");
+          if (occupied() || localBusy() || deps.busy(bot, thread) || !activeWriter() || Date.now() >= offer.expires) return fail(409, "changed");
           slot.stopped = undefined;
           slot.session = lineSession(client, binding, prior.writer.selection.model, prior.provider,
             () => Boolean(activeWriter() && slot.verified === binding), async (prompt, abort, check) => {
@@ -259,9 +261,10 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
               if (!writer) throw new Error("changed");
               return writer.generateText(prompt, { signal: abort, timeoutMs: 65_000, started: check, beforeRequest: check });
             }, reason => {
+              slot.skipped = slot.session?.status.skipped;
               slot.lastReply = reason === "uncertain" ? undefined : slot.session?.status.lastReply;
               slot.session = undefined; slot.stopped = reason; slot.verified = undefined;
-            }, pending.map(item => item.id));
+            }, pending.map(item => item.id), () => deps.busy(bot, thread));
         }
       }
       return json(res, 200, state());

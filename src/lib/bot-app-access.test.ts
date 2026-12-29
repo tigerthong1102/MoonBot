@@ -92,3 +92,11 @@ it("preserves unrelated account restrictions when switching Email on and off", (
   expect(withBotApp(disabled, ["gmail", "email"], "email", true)?.accounts).toEqual(limits);
   expect(original.accounts.email).toEqual(["ca_bot"]);
 });
+
+it("never wakes another app while restoring one disabled app with saved account limits", () => {
+  const bot = { composio: false, connectorScopes: { apps: { gmail: "read" as const }, accounts: { gmail: ["ca_work"] } } };
+  const selected = appSwitchPatch(bot, ["gmail", "email"], "email", true);
+  expect(selected).toEqual({ composio: true, connectorScopes: { apps: { email: "write" } } });
+  expect(botAppScope({ ...bot, ...selected }, "gmail")).toBeNull();
+  expect(appSwitchPatch(bot, ["gmail"], "gmail", true)).toEqual({ ...bot, composio: true });
+});

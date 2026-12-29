@@ -289,3 +289,21 @@ it("checks the verified inbox for STOP after the last source lookup and before d
     expect(ended).toHaveBeenCalledExactlyOnceWith("ended");
   } finally { session.stop(); }
 });
+
+it("fails closed if STOP reaches the newest page during pagination", async () => {
+  const f = fixture();
+  const head = { ...f.row, id: "photo-100", parts: [{ type: "attachment" }] };
+  f.read.mockResolvedValueOnce(json({ phone_numbers: [phone] })).mockResolvedValueOnce(json(f.room))
+    .mockResolvedValueOnce(json({ messages: [head], next_cursor: "more" }))
+    .mockResolvedValueOnce(json({ messages: [f.row] }));
+  f.inbox.unshift({ ...f.row, id: "opt-out-now", parts: [{ type: "text", value: "STOP" }] });
+  await expect(f.client.incoming(line, f.item.at, undefined, scope)).rejects.toThrow("linq_unavailable");
+  expect(f.calls.at(-1)!.url.searchParams.has("cursor")).toBe(false);
+  expect(f.send).not.toHaveBeenCalled();
+});
+
+it("rejects conflicting text on an otherwise matching delivery receipt", async () => {
+  const f = fixture();
+  await expect(f.client.delivery(line, scope.peer, space, f.sent.id, new AbortController().signal, false, "Other turn"))
+    .rejects.toThrow("linq_unavailable");
+});

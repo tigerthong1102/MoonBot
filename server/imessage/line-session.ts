@@ -9,7 +9,7 @@ import { lineCanReply } from "./line-policy.ts";
 type Reply = (prompt: string, signal: AbortSignal, guard: () => void) => Promise<string>;
 export type VerifiedPeer = { since?: number; line: PhotonLine; peer: string; space: string; fallback: boolean };
 export function belongsTo(item: PhotonIncoming, peer: string, since: number) {
-  return normalizeIMessageAddress(item.from) === peer && Number.isFinite(item.at) && item.at >= since && item.at <= Date.now() + 30_000;
+  return normalizeIMessageAddress(item.from) === peer && Number.isFinite(item.at) && item.at >= since && (item.at <= Date.now() + 30_000 || isIMessageStop(item.text));
 }
 
 // Compose a short burst only when the question is already visible. No debounce delay
@@ -22,7 +22,7 @@ function question(items: PhotonIncoming[], queued: (m: PhotonIncoming) => boolea
   for (const next of items.slice(start + 1, start + 4)) {
     const previous = parts.at(-1)!;
     if (!queued(next) || previous.at >= next.at || next.at - first.at > 3000 ||
-        /[.?!。？！]/u.test(previous.text) || previous.text.length > 100) break;
+        /[?!？！]/u.test(previous.text) || previous.text.length > 100) break;
     parts.push(next);
     if (/[?？]$/u.test(next.text.trim())) {
       const text = parts.map(m => m.text).join("\n");
@@ -33,14 +33,15 @@ function question(items: PhotonIncoming[], queued: (m: PhotonIncoming) => boolea
   return { parts: [first], text: first.text, item: first };
 }
 
-type SessionClient = Pick<PhotonClient, "incoming" | "reply" | "delivery"> & Partial<Pick<PhotonClient, "watch">> & {
+type SessionClient = Pick<PhotonClient, "incoming" | "reply"> & Partial<Pick<PhotonClient, "watch">> & {
+  delivery: (...args: [...Parameters<PhotonClient["delivery"]>, expectedText?: string]) => ReturnType<PhotonClient["delivery"]>;
   replyWithScan?: (...args: [...Parameters<PhotonClient["reply"]>, recheck: () => Promise<void>]) => ReturnType<PhotonClient["reply"]>;
 };
 
 export function lineSession(client: SessionClient,
     binding: VerifiedPeer, model: string, provider: string,
     valid: () => boolean, reply: Reply, finished: (reason: NonNullable<LineState["stopped"]>) => void,
-    preexisting: readonly string[] = []) {
+    preexisting: readonly string[] = [], busy: () => boolean = () => false) {
   const { line, peer, space, fallback } = binding;
   const since = Date.now(), until = since + IMESSAGE_MINUTES * 60_000;
   // Include STOP sent during preflight or reported late. Older questions must not become new turns.
@@ -55,7 +56,8 @@ export function lineSession(client: SessionClient,
   let sending = false, reading = false, generating = false;
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let requested = false;
-  let pending: { id: string; due: number; checks: number } | undefined;
+  let active: PhotonIncoming[] | undefined;
+  let pending: { id: string; body: string; due: number; checks: number } | undefined;
   function wake() {
     if (wakeTimer || controller.signal.aborted) return;
     wakeTimer = setTimeout(() => {
@@ -96,6 +98,11 @@ export function lineSession(client: SessionClient,
     if (current.some(m => isIMessageStop(m.text))) stop();
     guard();
     const recent = current.filter(m => m.at >= since);
+    // An edit while a model waits for capacity must invalidate its dispatch guards too.
+    if (active && !sending && !active.every(p => recent.some(m => m.id === p.id && m.text === p.text && m.at === p.at))) {
+      stop("changed");
+      guard();
+    }
     // A missing or edited message cannot consume a turn or return as a new command.
     for (const [id, snapshot] of waiting) {
       if (recent.some(m => m.id === id && m.at === snapshot.at && m.text === snapshot.text)) continue;
@@ -103,7 +110,7 @@ export function lineSession(client: SessionClient,
       invalidated.add(id);
     }
     for (const message of recent) {
-      if (waiting.size >= status.remaining) break;
+      if (waiting.size >= status.remaining * 4) break;
       if (invalidated.has(message.id) || seen.has(message.id) || waiting.has(message.id) || message.at < Date.now() - 120_000) continue;
       if (!validText(message.text) || /^(?:START$|StartupBot ·|@StartupBot(?:[\s,:]|$))/i.test(message.text.trim()) ||
           redactSecretsInText(message.text) !== message.text) {
@@ -132,7 +139,7 @@ export function lineSession(client: SessionClient,
       // A later answer must never overwrite an unconfirmed receipt or use it as delivered history.
       if (pending) {
         if (Date.now() < pending.due && (pending.checks > 0 || !items.some(queuedItem))) return;
-        const state = await client.delivery(line, peer, space, pending.id, signal, fallback);
+        const state = await client.delivery(line, peer, space, pending.id, signal, fallback, pending.body);
         guard();
         if (state === "failed") return stop("uncertain");
         if (state !== "delivered") {
@@ -147,8 +154,10 @@ export function lineSession(client: SessionClient,
         items = await scan(signal);
       }
       const turn = question(items, queuedItem);
-      if (!turn) return;
+      if (!turn || busy()) return;
       const { item, parts, text } = turn;
+      active = parts;
+      status.skipped = undefined;
       ownsTurn = generating = true;
       reading = false;
       for (const part of parts) {
@@ -172,8 +181,8 @@ export function lineSession(client: SessionClient,
         return;
       }
       async function recheck() {
-        const latest = await scan(signal);
-        if (!parts.every(p => latest.some(m => m.id === p.id && m.text === p.text && m.at === p.at))) throw new Error("changed");
+        await scan(signal);
+        guard();
       }
       const key = createHash("sha256").update("startupbot-reply-v1:" + item.id).digest("hex");
       signal.throwIfAborted();
@@ -190,7 +199,7 @@ export function lineSession(client: SessionClient,
         : await client.reply(line, item, body, key, signal, fallback, beforeSend);
       if (result.status === "failed") throw new Error("undelivered");
       status.lastReply = result.status === "delivered" ? "delivered" : "accepted";
-      pending = status.lastReply === "delivered" ? undefined : { id: result.messageId, due: Date.now() + 3000, checks: 0 };
+      pending = status.lastReply === "delivered" ? undefined : { id: result.messageId, body, due: Date.now() + 3000, checks: 0 };
       sending = false;
       history = [...history, input, JSON.stringify({ answer: body })].slice(-6);
       if (--status.remaining === 0 && !pending) stop();
@@ -198,7 +207,7 @@ export function lineSession(client: SessionClient,
     } catch {
       stop(pending ? "uncertain" : "changed");
     } finally {
-      if (ownsTurn) generating = false;
+      if (ownsTurn) { generating = false; active = undefined; }
       else reading = false;
       if (!reading && !generating && requested) { requested = false; wake(); }
     }

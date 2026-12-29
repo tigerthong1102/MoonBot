@@ -45,8 +45,9 @@ async function fixture(paid = false, pool?: ReadonlySet<string>, linq?: ReturnTy
     settings: vi.fn<PhotonClient["settings"]>(async () => ({ mode: "shared", dedicatedLineAvailableNow: false })),
   } satisfies PhotonClient;
   const generateText = vi.fn(async (_input: string) => "Test response");
+  const busy = vi.fn(() => false);
   const deps = { store, writer: () => ({ via: "engine" as const, selection, generateText }),
-    accessible: () => authorized, busy: () => false, unavailable: () => null, refusal: () => null };
+    accessible: () => authorized, busy, unavailable: () => null, refusal: () => null };
   const desktop = createDesktopTexting(deps, () => true, () => provider, () => null);
   const inventory = new Map<string, string>();
   const routes = createLineRoutes(deps, () => true, () => provider, () => false, () => linq
@@ -96,7 +97,7 @@ async function fixture(paid = false, pool?: ReadonlySet<string>, linq?: ReturnTy
     return code;
   }
   const newTask = () => ({ ...bot, threadId: store.createTask(bot.id, "Another task")!.threadId });
-  return { registry, inventory, bot, other, newTask, call, arm, client, items, generateText, deferBody, wake: () => wake(), ended: () => ended,
+  return { registry, inventory, busy, bot, other, newTask, call, arm, client, items, generateText, deferBody, wake: () => wake(), ended: () => ended,
     revoke: () => { authorized = false; }, guest: () => { auth = { kind: "loopback", scopes: [] }; } };
 }
 
@@ -507,6 +508,7 @@ it("keeps an anonymous delivery warning for the original task after unlink durin
     await vi.waitFor(() => expect(f.client.reply).toHaveBeenCalledOnce(), { timeout: 4500 });
     expect((await f.call({ action: "unlink" })).code).toBe(200);
   } finally { release(); }
+  expect((await f.call({ ...pair, fallback: true }, other)).code).toBe(400);
   const state = (await f.call(undefined, original)).data;
   expect(state.stopped).toBe("uncertain");
   expect(state.linked ?? state.session ?? state.number).toBeUndefined();
@@ -525,3 +527,32 @@ it("keeps a warning after unlink when Linq has accepted a reply without confirmi
   expect((await f.call()).data.stopped).toBe("uncertain");
   expect(f.client.reply).toHaveBeenCalledOnce();
 }, 10000);
+
+it("rejects a superseded review without consuming the current model approval", async () => {
+  const f = await fixture();
+  const code = (await f.call(pair)).data.pairing!.phrase;
+  f.items.push({ id: "proof", spaceId: "chat", at: Date.now(), text: code, from: peer });
+  expect((await f.call({ action: "verify", ...terms })).data.linked).toBe(peer);
+  const old = (await f.call({ action: "review", ...terms })).data.offer!;
+  const latest = (await f.call({ action: "review", ...terms })).data.offer!;
+  const start = { action: "start", ...terms, consent: true };
+  expect((await f.call({ ...start, token: old.token })).code).toBe(409);
+  expect((await f.call({ ...start, token: latest.token })).data.session?.remaining).toBe(20);
+  await f.call({ action: "unlink" });
+});
+
+it("waits for an occupied desktop thread while continuing to honor STOP", async () => {
+  const f = await fixture();
+  await f.arm();
+  f.busy.mockReturnValue(true);
+  f.items.push({ id: "one", from: peer, text: "What next?", spaceId: "chat", at: Date.now() });
+  const before = f.client.incoming.mock.calls.length;
+  f.wake();
+  await vi.waitFor(() => expect(f.client.incoming.mock.calls.length).toBeGreaterThan(before), { timeout: 4500 });
+  expect(f.generateText).not.toHaveBeenCalled();
+  expect(f.ended()).toBe(false);
+  f.items.push({ id: "two", from: peer, text: "STOP", spaceId: "chat", at: Date.now() });
+  f.wake();
+  await vi.waitFor(() => expect(f.ended()).toBe(true), { timeout: 4500 });
+  expect(f.generateText).not.toHaveBeenCalled();
+}, 12000);

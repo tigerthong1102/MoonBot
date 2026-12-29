@@ -105,9 +105,12 @@ export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, tran
     const rows = new Map<string, Incoming>();
     const query: Record<string, string> = { limit: "50" };
     let latest = Infinity;
+    const pageSchema = z.object({ messages: z.array(message).max(50), next_cursor: cursor });
+    const route = "/chats/" + space + "/messages";
+    let head: Message[] = [];
     for (let page = 0; page < 6; page++) {
-      const batch = checked(z.object({ messages: z.array(message).max(50), next_cursor: cursor }),
-        await request("/chats/" + space + "/messages", signal, query));
+      const batch = checked(pageSchema, await request(route, signal, query));
+      if (!page) head = batch.messages;
       for (const row of batch.messages) {
         const when = Date.parse(row.created_at);
         if (when > latest && (page > 0 || batch.next_cursor)) return invalidLinq();
@@ -119,6 +122,12 @@ export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, tran
         rows.set(item.id, item);
       }
       if (!batch.next_cursor || batch.messages.some(m => Date.parse(m.created_at) < since)) {
+        if (page) {
+          // A STOP or edit can land on the first page while older pages load.
+          await live(line, peer, space, signal);
+          const newest = checked(pageSchema, await request(route, signal, { limit: "50" }));
+          if (JSON.stringify(newest.messages) !== JSON.stringify(head)) return invalidLinq();
+        }
         return [...rows.values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
       }
       query.cursor = batch.next_cursor;
@@ -145,12 +154,14 @@ export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, tran
           normalizeIMessageAddress(ack.message.from_handle.handle) !== line.number))) return invalidLinq();
     return { messageId: ack.message.id, status: ack.message.delivery_status === "failed" ? "failed" : "accepted" };
   }
-  async function delivery(line: Line, peer: string, space: string, receipt: string, signal: AbortSignal, fallback: boolean): Promise<Receipt["status"]> {
+  async function delivery(line: Line, peer: string, space: string, receipt: string, signal: AbortSignal, fallback: boolean, expectedText?: string): Promise<Receipt["status"]> {
     if (!lineCanReply(line, peer, fallback)) return invalidLinq();
     await live(line, peer, space, signal);
     const sent = checked(message, await request("/messages/" + checked(id, receipt), signal));
     if (sent.id !== receipt || sent.chat_id !== space || !sent.is_from_me || !from(sent, line.number) ||
         !sent.delivery_status || sent.delivery_status === "received") return invalidLinq();
+    if (expectedText !== undefined && sent.parts?.length &&
+        (sent.parts.length !== 1 || sent.parts[0]?.type !== "text" || sent.parts[0]?.value !== expectedText)) return invalidLinq();
     if (sent.delivery_status === "failed") return "failed";
     if (sent.service == null && ["pending", "queued", "sent"].includes(sent.delivery_status)) return "accepted";
     if (!allowedService(sent.service, peer, fallback)) return invalidLinq();

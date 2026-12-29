@@ -10,6 +10,7 @@ export type LineState = {
   linked?: string;
   offer?: { token: string; provider: string; model: string };
   session?: { skipped?: boolean; lastReply?: "accepted" | "delivered"; peer: string; until: number; remaining: number; provider: string; model: string };
+  skipped?: boolean;
   lastReply?: "accepted" | "delivered";
   stopped?: "changed" | "ended" | "uncertain";
 };

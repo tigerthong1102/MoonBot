@@ -18,7 +18,7 @@ function conversation() {
       return { status: "accepted", messageId: "receipt-" + message.id };
     }),
   };
-  const generate = vi.fn(async () => "Short reply");
+  const generate = vi.fn(async (_prompt: string, _signal: AbortSignal, _guard: () => void) => "Short reply");
   const ended = vi.fn();
   const session = lineSession(client, { peer, line, space: "direct", fallback: false }, "local", "fake", () => true, generate, ended);
   function add(id: string, text: string, at = Date.now()) {
@@ -236,7 +236,7 @@ it.each(["STOP", "edit", "delete"])("checks for %s during delivery before exposi
   } finally { f.session.stop(); }
 });
 
-it.each(["STOP!", "Stop.", "Please stop", "Stop please", "Stop texting me"])("recognizes a clear opt-out: %s", async text => {
+it.each(["STOP!", "Stop.", "Please stop", "Stop please", "Stop texting me please", "Stop texting me"])("recognizes a clear opt-out: %s", async text => {
   const f = conversation();
   try {
     f.add("one", text);
@@ -261,6 +261,7 @@ it("skips private codes without ending the chat or charging twice for an invalid
     expect(f.generate).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(f.generate.mock.calls)).not.toContain("123456789");
     expect(f.sent).toEqual(["three"]);
+    expect(f.session.status.skipped).toBeUndefined();
     expect(f.ended).not.toHaveBeenCalled();
   } finally { f.session.stop(); }
 });
@@ -283,4 +284,56 @@ it.each([false, true])("combines a visible budget correction into one checked tu
     expect(f.sent).toEqual(edited ? [] : ["3"]);
     if (!edited) expect(f.session.status.remaining).toBe(19);
   } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("retains the last question and corrections within a single remaining model turn", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    for (let i = 0; i < 19; i++) {
+      f.add(String(i), "Next?");
+      await f.session.poll();
+    }
+    const lines = ["Budget $200.", "Correction, $20.50.", "I have one hour. What should I test?"];
+    lines.forEach((text, i) => f.add("part-" + i, text, Date.now() + 300 * i));
+    await f.session.poll();
+    expect(f.generate).toHaveBeenCalledTimes(20);
+    expect(f.generate).toHaveBeenLastCalledWith(expect.stringContaining(JSON.stringify({ text: lines.join("\n") })),
+      expect.any(AbortSignal), expect.any(Function));
+    expect(f.session.status.remaining).toBe(0);
+    expect(f.sent.at(-1)).toBe("part-2");
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("withdraws a changed prompt while the provider waits for a model slot", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  const dispatch = vi.fn();
+  try {
+    f.add("first", "Price for ten?");
+    f.generate.mockImplementationOnce(async (_prompt, _signal, guard) => {
+      f.messages[0]!.text = "Removed";
+      await f.session.poll();
+      guard();
+      dispatch();
+      return "Answer";
+    });
+    await f.session.poll();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("changed");
+    expect(f.sent).toEqual([]);
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("accepts a scoped STOP despite provider clock skew without accepting future questions", async () => {
+  const f = conversation();
+  try {
+    f.add("early", "This is a future question", Date.now() + 50_000);
+    await f.session.poll();
+    f.add("now", "Ready?");
+    f.add("opt-out", "Stop, please.", Date.now() + 50_000);
+    await f.session.poll();
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("ended");
+  } finally { f.session.stop(); }
 });

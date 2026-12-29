@@ -210,6 +210,14 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
       const buyer=lead+"**Khách nói:**\nGiá bán gói B: 8 USD.";
       assert.equal(retail(buyer),undefined);
       assert.equal(retail(price+"\n"+buyer),price);
+      const answer=retail(buyer+"\n"+lead+"**Chủ:** "+price);
+      assert.ok(answer?.includes("35 USD") && !answer.includes("8 USD"));
+      const policy=retail(price+"\n"+buyer+"\n"+lead+"**Chính sách:** Tối đa 5 người dùng.");
+      assert.ok(policy?.includes("Tối đa 5 người dùng.") && !policy.includes("8 USD"));
+      for (const n of ["5","6"]) {
+        const seats=new Map([["goi b",new Set([n])]]);
+        assert.equal(offerSupports(policy,undefined,["goi b"],seats,[],"Giá bán gói B cho "+n+" người dùng?"),n==="5");
+      }
     }
     for (const title of ["**Giá mua USD:**","Giá **mua**:","**Giá mua:**"]) {
       for (const separator of [", ",",\n  ",";\r\n  "]) {

@@ -805,7 +805,7 @@ extension PhoneTwinChat {
     private static let purchaseAnnotation = try? NSRegularExpression(pattern:#"(?i)\h*[(（]\h*giá\h+mua\h*(?:là|[:=])?\h*(?:(?:\#(currencyCodes)|\p{Sc}|đ)\h*)?[0-9]+(?:[.,\h][0-9]+)*(?:\h*(?:\#(currencyCodes)|\p{Sc}|đ))?\h*[)）]"#)
 
     private static func ownerLines(_ lines:[String]) -> [String] {
-        let owner = #"(?i)^(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"#
+        let owner = #"(?i)^(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"#
         let separators = CharacterSet.whitespaces.union(CharacterSet(charactersIn:";；,，.!?。！？:：—–-"))
         var paragraph = false
         var closing: Character?
@@ -839,7 +839,7 @@ extension PhoneTwinChat {
                     } else if closing == mark {
                         closing = nil
                         let tail = line[line.index(after:index)...].drop(while: { $0.unicodeScalars.allSatisfy(separators.contains) })
-                        if let first = tail.first, first.isLetter, tail.range(of:owner,options:.regularExpression) != nil {
+                        if tail.range(of:owner,options:.regularExpression) != nil {
                             line = String(tail)
                             paragraph = false
                             resumed = true

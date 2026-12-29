@@ -187,7 +187,7 @@ export function hasPlanCondition(text:string, label:string) {
 }
 
 function ownerLines(value:string) {
-  const owner=/^(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]/iu;
+  const owner=/^(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]/iu;
   let paragraph=false;
   let closing="";
   const owned:string[]=[];

@@ -33,7 +33,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val markdownHeading = Regex("""^#{1,6}(?=\s)""")
         private val sectionHeading = Regex("""^#{1,6}\s|[:：]$""")
         private val exampleHeading = Regex("""^(?:#{1,6}\s+)?(?:ví\s+dụ|examples?)\s*[:：]$""")
-        private const val OWNER_LABEL = """(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"""
+        private const val OWNER_LABEL = """(?:(?:#{1,6}|[-+>•]|\d{1,6}[.)])[ \t]+)?(?:chủ|người bán|owner|seller|policy|chính sách)\s*[:：]"""
         private val ownerSection = Regex("""^(?:#{1,6}\s|$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
         private val ownerAfterQuote = Regex("""[\s;；,，.!?。！？:：—–-]*(?=$OWNER_LABEL)""", RegexOption.IGNORE_CASE)
         private val plainPlan = Regex("""^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$""")

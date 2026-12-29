@@ -298,6 +298,12 @@ final class PhoneTwinChatTests: XCTestCase {
             let buyer = lead+"**Khách nói:**\nGiá bán gói B: 8 USD."
             XCTAssertTrue(try passages(second,buyer).isEmpty)
             XCTAssertEqual(try passages(second,owner+"\n"+buyer),[owner])
+            let answer = try XCTUnwrap(passages(second,buyer+"\n"+lead+"**Chủ:** "+owner).first)
+            XCTAssertTrue(answer.contains("29 USD") && !answer.contains("8 USD"))
+            let policy = owner+"\n"+buyer+"\n"+lead+"**Chính sách:** Tối đa 5 người dùng."
+            let quote = try XCTUnwrap(passages("Giá bán gói B cho 5 người dùng?",policy).first)
+            XCTAssertTrue(quote.contains("Tối đa 5 người dùng.") && !quote.contains("8 USD"))
+            XCTAssertTrue(try passages("Giá bán gói B cho 6 người dùng?",policy).isEmpty)
         }
         for title in ["**Giá mua USD:**","Giá **mua**:","**Giá mua:**"] {
             for separator in [", ",",\n  ",";\r\n  "] {

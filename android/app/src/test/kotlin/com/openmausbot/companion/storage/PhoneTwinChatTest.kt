@@ -1194,6 +1194,24 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun markdownOwnerAndPolicyItemsEndCustomerStatements() {
+        for ((i,lead) in listOf("- ","## ","1. ","> ").withIndex()) {
+            val buyer = "$lead**Khách nói:**\nGiá bán gói B: 8 USD."
+            val price = "Giá bán gói B: 29 USD."
+            PhoneTwinChat(File(temp.root,"owner-$i.db")).use { chat ->
+                chat.memory.addDocument("Price","$buyer\n$lead**Chủ:** $price")
+                val answer = chat.memory.draftPassages("Giá bán gói B?").single()
+                assertTrue(answer.contains("29 USD") && !answer.contains("8 USD"))
+            }
+            PhoneTwinChat(File(temp.root,"terms-$i.db")).use { chat ->
+                chat.memory.addDocument("Policy","$price\n$buyer\n$lead**Chính sách:** Tối đa 5 người dùng.")
+                val quote = chat.memory.draftPassages("Giá bán gói B cho 5 người dùng?").single()
+                assertTrue(quote.contains("Tối đa 5 người dùng.") && !quote.contains("8 USD"))
+                assertTrue(chat.memory.draftPassages("Giá bán gói B cho 6 người dùng?").isEmpty())
+            }
+        }
+    }
+
     @Test fun priceListsKeepTheirAttributionAcrossMarkdownAndLineBreaks() {
         PhoneTwinChat(File(temp.root,"price-markers.db")).use { chat ->
             val memory = chat.memory

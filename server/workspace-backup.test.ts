@@ -246,8 +246,8 @@ describe("encrypted full workspace backups", () => {
       const encrypted = readFileSync(exported.path);
       expect(encrypted.includes(Buffer.from("private-secret"))).toBe(false);
       expect(encrypted.includes(Buffer.from("private-key-in-config"))).toBe(false);
-      expect(readFileSync(join(source, "messages.db"))).toEqual(originalDb);
-      expect(readFileSync(join(source, "runtime.db"))).toEqual(originalRuntimeDb);
+      expect(readFileSync(join(source, "messages.db")).equals(originalDb), "Source messages.db changed").toBe(true);
+      expect(readFileSync(join(source, "runtime.db")).equals(originalRuntimeDb), "Source runtime.db changed").toBe(true);
       const target = directory();
       const connections = { xai: { key: "destination-key", url: "https://destination.example" }, instances: { local: { driver: "claudeAgent", config: { configDir: join(target, "providers", "local") } } } };
       json(join(target, "config.json"), { ...connections, language: "en" });
@@ -284,7 +284,8 @@ describe("encrypted full workspace backups", () => {
       expect(readFileSync(join(target, restoredBot.avatarUrl.slice("/api/".length)))).toEqual(AVATAR_BYTES);
       expect(readJson(join(target, "groups.json"))[0].cwd).toBe("/external/project");
       expect(readJson(join(target, "config.json"))).toEqual({ ...connections, language: "ja" });
-      expect(readFileSync(join(target, "task-workspaces", "bot", "thread", "binary.bin"))).toEqual(Buffer.alloc(2 * 1024 * 1024, 0xa5));
+      const restoredBinary = readFileSync(join(target, "task-workspaces", "bot", "thread", "binary.bin"));
+      expect(restoredBinary.equals(Buffer.alloc(2 * 1024 * 1024, 0xa5)), "Restored binary.bin differs from the fixture").toBe(true);
       expect(readJson(join(target, "sessions.json"))).toEqual({ identity: "target-session" });
       expect(readJson(join(target, "cloud-owner.json"))).toEqual({ identity: "target-owner-record" });
       expect(readJson(join(target, "team-computers.json"))).toEqual(targetComputers);

@@ -1,4 +1,5 @@
 // Modified for StartupBot; original copyright and license retained.
+import UIKit
 import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
@@ -274,6 +275,24 @@ final class ThreadNavigationUITests: XCTestCase {
         let paired = openExample(standalone: false)
         XCTAssertFalse(paired.buttons["desktop-copy-link"].exists)
         XCTAssertFalse(paired.descendants(matching: .any)["desktop-download"].exists)
+    }
+
+    @MainActor
+    func testInviteDialogForPairedComputerClosesBackToSettings() throws {
+        let app = launchPreview()
+        app.buttons["Settings"].tap()
+        let open = app.buttons["invite-friends"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+        let close = app.buttons["friend-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertTrue(close.isHittable)
+        XCTAssertTrue(app.staticTexts["Invite friends to try StartupBot"].exists)
+        XCTAssertFalse(app.buttons["friend-send"].exists)
+        XCTAssertFalse(app.buttons["friend-copy"].exists)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(open.isHittable)
     }
 
     @MainActor
@@ -736,7 +755,9 @@ final class ThreadNavigationUITests: XCTestCase {
             if deletion { app.launchArguments.append("-deletion-available") }
         }
         app.launch()
-        let bots = app.tabBars.buttons["AI Agents"]
+        // iPadOS exposes the top tab as a toolbar button rather than a tab bar child.
+        let bots = UIDevice.current.userInterfaceIdiom == .pad
+            ? app.buttons["AI Agents"].firstMatch : app.tabBars.buttons["AI Agents"]
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
             bots.tap()

@@ -401,10 +401,8 @@ function management(owner:Account, enableBilling=false) {
   };
 }
 
-it("allows Admin operations except removing Admins and limits moderators to totals",async()=>{
+it("rejects lookalike domains, owner reassignment and invalid grant roles",async()=>{
   const owner=await login("founder@startupbot.ai","Owner","required");
-  const admin=await login("staff@startupbot.ai","Staff","required");
-  const mod=await login("support@startupbot.ai","Support","required");
   const {post}=management(owner);
   expect((await post(owner,"report")).status).toBe(200);
   for (const email of [alice,"staff@starupbot.ai","staff@x.startupbot.ai","staff@startupbot.ai.invalid"]) {
@@ -412,10 +410,22 @@ it("allows Admin operations except removing Admins and limits moderators to tota
   }
   expect((await post(owner,"grant",{email:"founder@startupbot.ai",role:"mod"})).status).toBe(409);
   expect((await post(owner,"grant",{email:"staff@startupbot.ai",role:"owner"})).status).toBe(400);
+});
+
+async function referralTeam() {
+  const owner=await login("founder@startupbot.ai","Owner","required");
+  const admin=await login("staff@startupbot.ai","Staff","required");
+  const mod=await login("support@startupbot.ai","Support","required");
+  const {post}=management(owner);
   const first=await post(owner,"grant",{email:"staff@startupbot.ai",role:"admin"});
   const {staff}=await first.json<{staff:{grantId:string}[]}>();
   expect(staff).toMatchObject([{role:"admin",email:"staff@startupbot.ai"}]);
   expect((await post(owner,"grant",{email:"support@startupbot.ai",role:"mod"})).status).toBe(200);
+  return {owner,admin,mod,post,staff};
+}
+
+it("allows the admin directory and rankings but limits moderators to totals",async()=>{
+  const {admin,mod,post,staff}=await referralTeam();
   const adminDirectory=await post(admin,"directory");
   expect(adminDirectory.status).toBe(200);
   expect(await adminDirectory.json()).toHaveProperty("countries");
@@ -428,6 +438,10 @@ it("allows Admin operations except removing Admins and limits moderators to tota
   for (const action of ["team","grant","remove","issueKey","revokeKey"]) {
     expect((await post(mod,action,{scope:"aggregate",grantId:staff[0].grantId})).status).toBe(403);
   }
+});
+
+it("lets admins remove moderators but reserves admin removal for the owner",async()=>{
+  const {owner,admin,mod,post,staff}=await referralTeam();
   expect((await post(admin,"remove",{grantId:staff[0].grantId})).status).toBe(403);
   const members=await (await post(admin,"team")).json<{staff:{role:string;grantId:string}[]}>();
   const modGrant=members.staff.find(r=>r.role==="mod")!;
@@ -438,6 +452,10 @@ it("allows Admin operations except removing Admins and limits moderators to tota
   const newGrant=changed.staff.find(r=>r.email==="support@startupbot.ai")!;
   expect((await post(admin,"remove",{grantId:newGrant.grantId})).status).toBe(403);
   expect((await post(owner,"remove",{grantId:newGrant.grantId})).status).toBe(200);
+});
+
+it("revokes delegated reporting keys and directory access when the owner removes an admin",async()=>{
+  const {owner,admin,post,staff}=await referralTeam();
   const scope="aggregate";
   const key=await (await post(admin,"issueKey",{scope})).json<{keyId:string}>();
   expect(key.keyId).toBeTruthy();
@@ -445,9 +463,14 @@ it("allows Admin operations except removing Admins and limits moderators to tota
   expect((await post(admin,"revokeKey",{scope,keyId:key.keyId})).status).toBe(200);
   const delegated=await (await post(admin,"issueKey",{scope,permanent:true})).json<{key:string}>();
   expect((await management(owner).read(delegated.key)).status).toBe(200);
-  await post(owner,"remove",{grantId:staff[0].grantId});
+  expect((await post(owner,"remove",{grantId:staff[0].grantId})).status).toBe(200);
   expect((await management(owner).read(delegated.key)).status).toBe(401);
   expect((await post(admin,"directory")).status).toBe(403);
+});
+
+it("requires a new session when a grant makes two-factor authentication mandatory",async()=>{
+  const owner=await login("founder@startupbot.ai","Owner","required");
+  const {post}=management(owner);
   const employee=await login("new@startupbot.ai","Employee","enabled");
   expect((await post(owner,"grant",{email:"new@startupbot.ai",role:"admin"})).status).toBe(200);
   expect((await post(employee,"directory")).status).toBe(401);

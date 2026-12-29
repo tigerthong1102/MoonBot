@@ -1,4 +1,5 @@
 import type { ConnectorScope, ConnectorScopes } from "../../shared/connector-scopes";
+import { EMAIL_READ_TOOL_NAMES, EMAIL_SLUG } from "../../shared/email";
 import type { ConnectorToolGrant } from "../../shared/wire";
 import { isConnectorToolsRecordShape } from "./connector-grants";
 
@@ -34,7 +35,7 @@ export function withBotApp(
   const apps = { ...scopes.apps };
   if (on) {
     if (apps[slug]) return undefined;
-    apps[slug] = "write";
+    apps[slug] = slug === EMAIL_SLUG ? "read" : "write";
   } else {
     if (!apps[slug]) return undefined;
     delete apps[slug];
@@ -53,13 +54,17 @@ export function appSwitchPatch(
 ): AccessBot {
   const enabling = on && bot.composio === false;
   const accounts = bot.connectorScopes?.accounts?.[slug];
+  const addTools = on && toolsLeaveOut(bot, slug);
+  // A simple toggle never approves sending mail. Write access has its own scope control.
+  const scope: ConnectorScope = slug === EMAIL_SLUG ? "read" : bot.connectorScopes?.apps[slug] ?? "write";
   const connectorScopes = enabling
-    ? { apps: { [slug]: bot.connectorScopes?.apps[slug] ?? "write" as const },
+    ? { apps: { [slug]: scope },
       ...(accounts && { accounts: { [slug]: accounts } }) }
     : withBotApp(bot.connectorScopes, connected, slug, on);
   return {
     ...(enabling ? { composio: true } : {}),
     ...(connectorScopes ? { connectorScopes } : {}),
-    ...(on && toolsLeaveOut(bot, slug) ? { connectorTools: { ...bot.connectorTools, [slug]: { tools: "*" as const } } } : {}),
+    ...(addTools ? { connectorTools: { ...bot.connectorTools,
+      [slug]: { tools: slug === EMAIL_SLUG ? [...EMAIL_READ_TOOL_NAMES] : "*" as const } } } : {}),
   };
 }

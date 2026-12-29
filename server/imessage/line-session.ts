@@ -58,6 +58,7 @@ export function lineSession(client: SessionClient,
   const status: NonNullable<LineState["session"]> = { model, provider, peer, remaining: IMESSAGE_TURNS, until };
   let history: string[] = [];
   let sending = false, reading = false, generating = false;
+  let lastActivity = since, skipIdleRead = false;
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let requested = false;
   let active: PhotonIncoming[] | undefined;
@@ -123,6 +124,7 @@ export function lineSession(client: SessionClient,
         continue;
       }
       waiting.set(message.id, { at: message.at, text: message.text });
+      lastActivity = Date.now();
     }
     return recent;
   }
@@ -203,6 +205,7 @@ export function lineSession(client: SessionClient,
         : await client.reply(line, item, body, key, signal, fallback, beforeSend);
       if (result.status === "failed") throw new Error("undelivered");
       status.lastReply = result.status === "delivered" ? "delivered" : "accepted";
+      lastActivity = Date.now();
       pending = status.lastReply === "delivered" ? undefined : { id: result.messageId, body, due: Date.now() + 3000, checks: 0 };
       sending = false;
       history = [...history, input, JSON.stringify({ answer: body })].slice(-6);
@@ -216,7 +219,14 @@ export function lineSession(client: SessionClient,
       if (!reading && !generating && requested) { requested = false; wake(); }
     }
   }
-  const timer = setInterval(() => void poll(), client.watch ? 6000 : 2500);
+  const timer = setInterval(() => {
+    // Skip alternate remote scans only in a quiet, polling-only conversation.
+    // Keep local expiry, revocation, active STOP detection and receipt checks on cadence.
+    const idle = !client.watch && !generating && !pending && !waiting.size && Date.now() - lastActivity > 60_000;
+    skipIdleRead = idle && !skipIdleRead;
+    if (!skipIdleRead) return void poll();
+    try { guard(); } catch { stop("changed"); }
+  }, client.watch ? 6000 : 2500);
   timer.unref();
   client.watch?.(line, peer, space, wake, controller.signal);
   return { stop, poll, status };

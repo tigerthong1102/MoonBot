@@ -135,6 +135,30 @@ it.each(["owner@example.test", "+12025550102"])("pairs only the scoped direct ch
   } finally { session.stop(); }
 });
 
+it("halves idle reads after a minute and keeps active STOP checks on cadence", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  f.inbox.length = 0;
+  const model = vi.fn(async () => "Four.");
+  const ended = vi.fn();
+  const session = lineSession(f.client, { line, peer: f.peer, space, fallback: false }, "local", "fixture", () => true, model, ended);
+  try {
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.calls).toHaveLength(24 * 3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.calls).toHaveLength((24 + 12) * 3);
+    expect(model).not.toHaveBeenCalled();
+    f.row.created_at = new Date().toISOString();
+    f.inbox.push(f.row);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(f.send).toHaveBeenCalledOnce();
+    f.inbox.unshift({ ...f.row, id: "stop-while-active", parts: [{ type: "text", value: "STOP" }] });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(ended).toHaveBeenCalledExactlyOnceWith("ended");
+    expect(model).toHaveBeenCalledOnce();
+  } finally { session.stop(); }
+});
+
 it("never searches unscoped history, opens groups or guesses between two chats", async () => {
   const f = fixture();
   await expect(f.client.incoming(line, 0)).rejects.toThrow("linq_unavailable");
@@ -287,6 +311,28 @@ it("checks the verified inbox for STOP after the last source lookup and before d
     expect(model).toHaveBeenCalledOnce();
     expect(f.send).not.toHaveBeenCalled();
     expect(ended).toHaveBeenCalledExactlyOnceWith("ended");
+  } finally { session.stop(); }
+});
+
+it.each([1, 2])("honors STOP seen on page %i even if the next snapshot no longer contains it", async page => {
+  vi.useFakeTimers();
+  const f = fixture();
+  const stop = { ...f.row, id: "removed-stop", parts: [{ type: "text", value: "STOP" }] };
+  const first = page === 1 ? [stop, f.row] : [f.row];
+  f.read.mockResolvedValueOnce(json({ phone_numbers: [phone] })).mockResolvedValueOnce(json(f.room))
+    .mockResolvedValueOnce(json({ messages: first, next_cursor: "more" }))
+    .mockResolvedValueOnce(json({ messages: page === 2 ? [stop] : [] }));
+  // Subsequent reads would return the original question alone.
+  const model = vi.fn(async () => "Four.");
+  const ended = vi.fn();
+  const session = lineSession(f.client, { line, peer: f.peer, space, fallback: false }, "local", "fixture", () => true, model, ended);
+  try {
+    await session.poll();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ended).toHaveBeenCalledExactlyOnceWith("ended");
+    expect(model).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalled();
+    expect(f.calls.filter(c => c.url.pathname.endsWith("/messages"))).toHaveLength(page);
   } finally { session.stop(); }
 });
 

@@ -12,7 +12,7 @@ const disclosures = [
   "line.awaitingFirst", "line.proofMissing", "line.charge", "line.fallback", "line.consent",
   "line.order", "line.start", "imessage.stop", "botAddress.managedAccept", "botAddress.managedDetails",
   "botAddress.shared", "botAddress.sharedScope", "botAddress.sharedApproved", "botAddress.sharedRefresh",
-  "botAddress.noPassword", "botAddress.routines", "botAddress.watch", "botAddress.interrupted", "botAddress.active", "botAddress.pause",
+  "botAddress.noPassword", "botAddress.routines", "botAddress.watch", "botAddress.interrupted", "botAddress.checkAccess", "botAddress.active", "botAddress.pause",
 ] satisfies LocaleKey[];
 
 it.each(shippedLanguages)("localizes owner restrictions, delivery, billing, sharing and consent in $id", async ({ id }) => {
@@ -24,6 +24,7 @@ it.each(shippedLanguages)("localizes owner restrictions, delivery, billing, shar
   expect(pack?.["botAddress.routines"]).toContain("email.received");
   expect(pack?.["botAddress.routines"]).toMatch(/20|۲۰/u);
   expect(pack?.["botAddress.watch"]).toContain("{name}");
+  expect(pack?.["botAddress.checkAccess"]).toContain("{time}");
   expect(pack?.["botAddress.grantRead"]).toContain("{bot}");
   expect(pack?.["botAddress.sharedScope"]).toContain("{bot}");
   for (const key of linqCopy) {

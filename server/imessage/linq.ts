@@ -121,6 +121,8 @@ export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, tran
         latest = when;
         const item = inbound(row, peer, space);
         if (!item || item.at < since) continue;
+        // A later page or retry cannot revoke an opt-out already observed in this session.
+        if (isIMessageStop(item.text)) return [item];
         const prior = rows.get(item.id);
         if (prior && (prior.at !== item.at || prior.text !== item.text)) return invalidLinq();
         rows.set(item.id, item);

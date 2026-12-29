@@ -49,7 +49,7 @@ export function disconnectedToken(service: EmailService, bot: string): string | 
 export function botAddresses(service: EmailService, deps: AddressDeps, schema: z.ZodType<Connect>) {
   type Watch = { id: string; until: number; ready: boolean; valid(): boolean; stop(): void };
   const watches = new Map<string, Watch>();
-  const interruptions = new Map<string, { assignment: string; lastCheck: number; until: number }>();
+  const interruptions = new Map<string, { assignment: string; lastCheck: number; until: number; checkAccess: boolean }>();
   const pauses = new Map<string, symbol>();
   const connecting = new Map<string, AbortController>();
   const provider = deps.agentMail === undefined ? serverAgentMail : deps.agentMail;
@@ -102,9 +102,10 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
           lastCheck = Date.now();
         } catch (error) {
           // Retry only the read, from the unchanged cursor, within the original approval.
-          if (error instanceof EmailError && error.code === "network" && valid()) {
-            if (++failures <= 2) return schedule();
-            interruptions.set(bot, { assignment: assignment!, lastCheck, until });
+          if (valid()) {
+            const network = error instanceof EmailError && error.code === "network";
+            if (network && ++failures <= 2) return schedule();
+            interruptions.set(bot, { assignment: assignment!, lastCheck, until, checkAccess: !network });
           }
           return stop();
         }
@@ -167,6 +168,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
         disconnected: service.store.disconnected(bot), disconnectedRevision: disconnectedToken(service, bot),
         sending: Boolean(mailbox?.smtp && !mailbox.sendingProblem),
         interruptedAt: interruptions.get(bot)?.lastCheck,
+        checkAccess: interruptions.get(bot)?.checkAccess,
         allowed, ...(watch?.ready && { active: watch.id, until: watch.until }),
         managed: { available: Boolean(provider && allowed), connected: service.store.managedConnected(bot),
           known: Boolean(service.store.managed(bot)), domain: service.store.managed(bot)?.domain ?? provider?.domain },

@@ -376,6 +376,23 @@ it("keeps the same mailbox cursor across a transient network failure and stops o
   expect(f.recent).toHaveBeenCalledTimes(4);
 });
 
+it.each(["password", "refused"] as const)("reports %s privately without retrying or resuming a changed inbox", async code => {
+  vi.useFakeTimers();
+  const f = fixture();
+  await f.call("POST", f.fields);
+  await f.arm();
+  const lastCheck = Date.now();
+  f.recent.mockRejectedValueOnce(new EmailError(code, "Private diagnostic"));
+  await vi.advanceTimersByTimeAsync(180_000);
+  const state = (await f.call("GET")).result;
+  expect(state).toMatchObject({ interruptedAt: lastCheck, checkAccess: true });
+  expect(JSON.stringify(state)).not.toContain("Private diagnostic");
+  expect(state.active).toBeUndefined();
+  expect(f.recent).toHaveBeenCalledTimes(2);
+  expect(f.enqueue).not.toHaveBeenCalled();
+  expect((await f.arm()).result.checkAccess).toBeUndefined();
+});
+
 it("reports interrupted monitoring with the last successful check and clears it after explicit reapproval", async () => {
   vi.useFakeTimers();
   const f = fixture();
@@ -387,6 +404,7 @@ it("reports interrupted monitoring with the last successful check and clears it 
   const state = (await f.call("GET")).result;
   expect(state.active).toBeUndefined();
   expect(state.interruptedAt).toBe(lastCheck);
+  expect(state.checkAccess).toBe(false);
   expect(f.recent).toHaveBeenCalledTimes(4);
   expect(f.enqueue).not.toHaveBeenCalled();
   expect((await f.arm()).result.interruptedAt).toBeUndefined();

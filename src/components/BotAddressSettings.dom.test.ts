@@ -171,6 +171,24 @@ it("clears the form and distinguishes a revoked email grant from a non-owner ses
   }
 });
 
+it("warns the owner when the inbox needs verification before monitoring can restart", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const interruptedAt = Date.now();
+  vi.mocked(api).mockResolvedValueOnce({ allowed: true, address: "owner@example.test", routines: [],
+    interruptedAt, checkAccess: true });
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
+    await act(async () => host.querySelector("button")!.click());
+    const warning = host.querySelector('[role="alert"]')?.textContent;
+    expect(warning).toBe(t("botAddress.checkAccess", { time: new Date(interruptedAt).toLocaleTimeString(activeLocale()) }));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 it("only approves shared mail for the reviewed disconnection", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("div"), root = createRoot(host);
@@ -182,6 +200,7 @@ it("only approves shared mail for the reviewed disconnection", async () => {
     await act(async () => root.render(createElement(BotAddressSettings, { bot: { id: "alpha", name: "Alpha" } })));
     await act(async () => host.querySelector("button")!.click());
     const approve = [...host.querySelectorAll("button")].find(btn => btn.textContent === t("botAddress.shared"))!;
+    expect(host.textContent).toContain(t("botAddress.sharedScope", { bot: "Alpha" }));
     await act(async () => approve.click());
     const actions = vi.mocked(api).mock.calls.filter(([, init]) => init?.method === "PUT");
     expect(actions).toHaveLength(1);

@@ -14,7 +14,7 @@ import { CommandLine, SettingsFoldRow, SettingsMark } from "./SettingsPrimitives
 
 type Option = { id: string; name: string; revision: string };
 type Status = { disconnected?: boolean; disconnectedRevision?: string; address?: string; assignment?: string;
-  sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number; interruptedAt?: number;
+  sending: boolean; allowed: boolean; routines: Option[]; active?: string; until?: number; interruptedAt?: number; checkAccess?: boolean;
   managed?: { available: boolean; connected: boolean; known: boolean; domain?: string } };
 type Action = { useShared: true; disconnectedRevision: string } | { routine: null } | { routine: string; revision: string };
 
@@ -166,7 +166,7 @@ function AddressPanel({ bot, patch }: AddressProps) {
           onClick={() => patch(grant)}>{t("email.title")} · {t("botAccess.scopes.read")}</button>
       </> : <p>{t("botAddress.denied")}</p>)}
       {status?.disconnected && status.allowed && <>
-        <p>{t("botAddress.disconnected")}</p>
+        <p>{disconnectedRevision ? t("botAddress.sharedScope", { bot: bot.name }) : t("botAddress.disconnected")}</p>
         {disconnectedRevision && <button className="ui-button self-start" type="button" disabled={busy}
           onClick={() => void update("PUT", { useShared: true, disconnectedRevision })}>{t("botAddress.shared")}</button>}
       </>}
@@ -174,7 +174,7 @@ function AddressPanel({ bot, patch }: AddressProps) {
         <MailboxHandoff address={status.address} />
         {!status.sending && <p>{t("botAddress.readOnly")}</p>}
         {status.managed?.connected && <p>{t("botAddress.managedDetails")}</p>}
-        {status.interruptedAt && status.allowed && <p role="alert">{t("botAddress.interrupted", {
+        {status.interruptedAt && status.allowed && <p role="alert">{t(status.checkAccess ? "botAddress.checkAccess" : "botAddress.interrupted", {
           time: new Date(status.interruptedAt).toLocaleTimeString(activeLocale()) })}</p>}
         {status.active && status.until ? <>
           <p role="status">{t("botAddress.active", { name: status.routines.find(r => r.id === status.active)?.name ?? "",

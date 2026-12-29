@@ -116,7 +116,8 @@ function stockClauses(text,item,items,allowUnnamed){
   const name=fold(item.name);
   const names=[...new Set([name,...items.map(w=>fold(w.name))].filter(Boolean))].sort((a,b)=>b.length-a.length);
   const results=[];
-  for(const sentence of text.split(/[!;\n]|(?<!\d)\.|\.(?!\d)/).map(fold)){
+  const message=text.normalize("NFC").replace(/(?<!\p{L})dạ[ \t]+bạn(?!\p{L})/giu,"vâng");
+  for(const sentence of message.split(/[!;\n]|(?<!\d)\.|\.(?!\d)/).map(fold)){
     if(/,\s*(?:dung khong|phai khong|right)\b/.test(sentence))continue;
     // Keep a list of subjects across commas until its predicate arrives.
     let subjects=[],intro=true,previous=false;

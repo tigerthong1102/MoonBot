@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -100,6 +101,7 @@ class MultiComputerSessionTest {
         val store = RegistryStore(ConnectionRegistry(listOf(mobile, computer), mobile.id, listOf(link)))
         val tokens = Tokens(mapOf(mobile.id to "sb_mobile_fixture", computer.id to "desktop-fixture"))
         val requests = java.util.concurrent.ConcurrentLinkedQueue<okhttp3.Request>()
+        val greetings = Channel<String>(Channel.BUFFERED)
         var workspace = "unrelated"
         var health = "stale"
         var resultCode = 200
@@ -124,11 +126,18 @@ class MultiComputerSessionTest {
                 pairFn = { invited, _, _, _ ->
                     PairingOutcome(PairResponse("desktop-new", PairedDevice("device", "Pixel", 1.0, 1.0), "Studio"), invited)
                 },
-                eventsFn = { _, _, _ -> flow { emit(StreamFrame(Frame.Hello("greeting:1", false), 1)); awaitCancellation() } },
+                eventsFn = { client, _, _ -> flow {
+                    emit(StreamFrame(Frame.Hello("greeting:1", false), 1))
+                    greetings.send(client.connection.id)
+                    awaitCancellation()
+                } },
                 hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) }, instancesFn = { emptyList() },
                 metadataFn = { throw APIError.Status(404) })
             suspend fun live(id: String) = withTimeout(5_000) {
-                session.status.first { it == Session.Status.Live && session.connection.value?.id == id }
+                // StateFlow can conflate Live → Connecting → Live during a fast switch.
+                assertEquals(id, greetings.receive())
+                assertEquals(id, session.connection.value?.id)
+                assertEquals(Session.Status.Live, session.status.value)
             }
             session.awaitRestored()
             session.connect()

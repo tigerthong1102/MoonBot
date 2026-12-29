@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { loadLocale, t } from "@/lib/i18n";
 import { StoreContext } from "@/state/store";
+import { PhoneSetupFlowView } from "@/components/PhoneSetupFlow";
 import { OwnServerLink } from "@/components/PlaceAddSheet";
 
 const root = createRoot(document.getElementById("root"));
@@ -13,6 +14,28 @@ window.renderScene = async (code, view) => {
   flushSync(() => root.render(null));
   document.getElementById("root").scrollTop = 0;
   if (await loadLocale(code) !== code) throw Error("Wrong locale " + code);
+  if (view === "addressHidden" || view === "addressVisible") {
+    const host = "studio-long-name-for-wrap.example.invalid:8799";
+    const controller = { phase: "qr", state: { pairing: { code: "123456" } }, address: host, addressText: host, cancel: unexpected };
+    flushSync(() => root.render(<StoreContext.Provider value={data}>
+      <div className="mx-auto max-w-xl p-4 text-ink"><PhoneSetupFlowView controller={controller} /></div>
+    </StoreContext.Provider>));
+    const details = document.querySelector("details");
+    details.querySelector("summary").click();
+    if (!details.open || details.textContent.includes(host)) throw Error("Initial address visibility " + code);
+    const [toggle, copy] = details.querySelectorAll("button");
+    if (copy.getAttribute("aria-label") !== t("connectionDetail.copy", { label: t("phone.code.address") })) throw Error("Wrong copy label " + code);
+    flushSync(() => toggle.click());
+    if (!details.textContent.includes(host) || toggle.textContent !== t("connectionDetail.hide")) throw Error("Cannot reveal address " + code);
+    if (view === "addressHidden") {
+      flushSync(() => toggle.click());
+      if (details.textContent.includes(host) || toggle.textContent !== t("connectionDetail.reveal")) throw Error("Cannot hide address " + code);
+    }
+    const visible = view === "addressVisible";
+    if (toggle.getAttribute("aria-expanded") !== String(visible)) throw Error("Wrong address state " + code);
+    await document.fonts.ready;
+    return;
+  }
   const inline = view === "connectionInline" || view === "connectionCode";
   const start = view === "connectionEmpty" ? null : { address, locked: true, title: t("connect.otherTitle") };
   const form = <OwnServerLink onBack={null} onConnected={unexpected} inline={inline} start={start} />;

@@ -15,23 +15,26 @@ export function ConnectionDetail({ label, value }: { label: string; value: strin
   const { state: copyState, copy } = useCopyFeedback(value);
 
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-inset px-3 py-2">
-      <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-ink-secondary">{label}</div>
-        <div className="mt-0.5 truncate font-mono text-[12px] text-ink">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-inset px-3 py-2 text-start">
+      <div className="min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere] max-sm:basis-full">
+        <div className="text-[11px] font-medium text-ink-secondary">{label}</div>
+        <bdi data-pairing-address="" dir="ltr" className="mt-0.5 block font-mono text-[12px] text-ink">
           {revealed ? value : addressPreview(value)}
-        </div>
+        </bdi>
       </div>
       <button
+        type="button"
+        aria-expanded={revealed}
         onClick={() => setRevealed((current) => !current)}
-        className="shrink-0 rounded px-2 py-1 text-[11px] text-ink-secondary hover:bg-control hover:text-ink"
+        className="max-w-full rounded px-2 py-1 text-[12px] [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:min-w-11 text-ink-secondary hover:bg-control hover:text-ink"
       >
         {t(revealed ? "connectionDetail.hide" : "connectionDetail.reveal")}
       </button>
       <button
+        type="button"
         onClick={copy}
         aria-label={copyState === "failed" ? t("common.copyFailed") : t("connectionDetail.copy", { label })}
-        className="shrink-0 rounded p-1.5 text-ink-secondary hover:bg-control hover:text-ink"
+        className="inline-flex shrink-0 items-center justify-center rounded p-1.5 max-sm:min-h-11 max-sm:min-w-11 text-ink-secondary hover:bg-control hover:text-ink"
       >
         {copyState === "copied" ? <Check size={13} className="text-success" /> : copyState === "failed" ? <X size={13} className="text-danger" /> : <Copy size={13} />}
       </button>

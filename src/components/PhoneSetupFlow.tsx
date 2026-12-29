@@ -998,9 +998,9 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         </>
       )}
       {!c.pairingExpired && manualCodeMode === "direct" && c.state?.pairing && (
-        <div className="mt-4 w-full max-w-[320px] rounded-xl bg-inset px-4 py-3 text-[13px] text-ink-secondary">
+        <div className="mt-4 w-full max-w-[320px] rounded-xl bg-inset px-4 py-3 max-sm:mt-2 max-sm:py-2 text-[13px] text-ink-secondary">
           <div>{t("phone.code.typeIntro", { app: productName() })}</div>
-          <div className="mt-2 font-mono text-[22px] tracking-[0.25em] text-ink">
+          <div dir="ltr" className="mt-2 font-mono max-sm:mt-1 text-[22px] tracking-[0.25em] text-ink">
             {c.state.pairing.code}
           </div>
         </div>
@@ -1015,11 +1015,11 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         </button>
       )}
       {!c.pairingExpired && c.state?.pairing && (
-        <details className="mt-4 w-full max-w-[390px] rounded-lg border border-hairline/40 px-3 py-2 text-left">
-          <summary className="cursor-pointer text-[12px] text-ink-secondary">{t("phone.code.trouble")}</summary>
-          <div className="mt-3 text-[12px] text-ink-secondary">
+        <details data-pairing-details="" className="mt-4 w-full max-w-[390px] rounded-lg border border-hairline/40 px-3 py-2 text-start max-sm:mt-2 max-sm:pt-0">
+          <summary className="cursor-pointer max-sm:min-h-11 max-sm:py-3 text-[12px] text-ink-secondary">{t("phone.code.trouble")}</summary>
+          <div className="mt-3 text-[12px] text-ink-secondary max-sm:mt-1">
             {t("phone.code.pairingCode")}
-            <div className="mt-1 font-mono text-[22px] tracking-[0.25em] text-ink">{c.state.pairing.code}</div>
+            <bdi dir="ltr" className="mt-1 block font-mono text-[22px] tracking-[0.25em] text-ink">{c.state.pairing.code}</bdi>
             {c.address && (
               <div className="mt-3">
                 <ConnectionDetail label={t("phone.code.address")} value={c.addressText ?? `${c.address}:${c.pairingPort}`} />
@@ -1028,7 +1028,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
           </div>
         </details>
       )}
-      <button onClick={c.cancel} className="mt-4 text-[12px] text-ink-secondary hover:text-ink">{t("common.cancel")}</button>
+      <button onClick={c.cancel} className="mt-4 text-[12px] text-ink-secondary hover:text-ink max-sm:mt-1 max-sm:min-h-11 max-sm:min-w-11">{t("common.cancel")}</button>
     </div>
   );
 }

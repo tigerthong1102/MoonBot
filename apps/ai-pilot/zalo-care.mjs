@@ -131,7 +131,7 @@ function stockClauses(text,item,items,allowUnnamed){
       }
       const head=()=>names.find(n=>words===n || words.startsWith(n+" ") || words.startsWith(n+":"));
       while(!head()){
-        const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the) /,"");
+        const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the|nhung|but) /,"");
         if(next===words)break;
         words=next;
       }
@@ -155,7 +155,12 @@ function stockClauses(text,item,items,allowUnnamed){
         if(!head())words=words.replace(/^[\p{L}\p{N} ]{1,80}? (?=(?:deu|are) )/u,"");
       }
       if(!words && subjects.length && !inverted)continue;
-      const continuation=/^(?:nhung |but |chua du\b|khong du\b|not enough\b|chi (?:co|du|con)\b|con dung\b|only\b)/.test(words);
+      // A limiting clause can override the opening "in stock". Keep it
+      // attached only when it starts with a predicate, not another product.
+      const allocated=/^(.{1,32}?) (?:khach )?da (?:dat|mua)\b/.exec(words);
+      const continuation=/^(?:chua du|khong du|not enough|chi (?:co|du|con)|con|only|just \d+)\b/.test(words) ||
+        /^(?:(?:(?:co )?khach )?(?:da )?(?:dat het|dat truoc|mua het)|(?:all |already )?(?:reserved|sold out))\b/.test(words) ||
+        (allocated && quantity(allocated[1],item.unit)>0);
       const applies=subjects.length?subjects.includes(name):unnamed || (previous && continuation);
       previous=applies;
       if(applies)results.push({named:subjects.length>0,words:(inverted?inverted[0]+words:words).trim()});
@@ -188,8 +193,9 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       continue;
     }
     if(/\b(?:ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
-    if(/\b(?:khong du|chua du|not enough|da dat|dat truoc|reserved)\b/.test(predicate))return review;
-    const limited=/(?:^| )(?:chi (?:co|du|con)|con dung|only) (.+)$/.exec(predicate);
+    if(/\b(?:khong du|chua du|not enough|da dat|dat truoc|dat het|mua het|reserved|sold out)\b/.test(predicate))return review;
+    if(/\b(?:khong|chua|not|no)\b/.test(predicate))continue;
+    const limited=/(?:^| )(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(predicate);
     const amount=words=>quantity(words.replace(/ (?:roi|thoi|left)\b.*$/,""),item.unit);
     if(limited){
       const count=amount(limited[1]);
@@ -197,7 +203,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       if(item.explicit)result={status:"confirmed",count};
       continue;
     }
-    if(!item.explicit || /\b(?:khong|chua|not|no)\b/.test(predicate))continue;
+    if(!item.explicit)continue;
     const bare=/^(?:co|con) (.+)$/.exec(predicate);
     const stated=bare && amount(bare[1]);
     if(stated>0){

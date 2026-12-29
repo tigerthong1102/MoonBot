@@ -79,8 +79,11 @@ const annualRate=/(?:ក្នុងមួយឆ្នាំ|တစ်နှစ�
 const amount=/\p{Sc}\s*[0-9]|[0-9]\s*(?:\p{Sc}|đ|円|\/(?:mo|yr|month|year))|^\s*[0-9]+(?:[.,][0-9]+)?\s*(?:monthly|yearly|annually)\b|\bfree\b|miễn phí|(?:\b(?:prices?|costs?|fees?|charges?|pay|paid)\b|giá)\s*(?:is|of|:|=)?\s*[0-9]/iu;
 const customerStatement=/(?:^|[\r\n\f\u2028\u2029“"«»;；,，.!?。！？:]|[ \t]+(?:and|và)[ \t]+)\s*(?:(?:(?:the|a) )?(?:customer|buyer|client)\s+(?:(?:claims?|says?|wrote)\b|(?:requests?|e-?mail|message)(?=\s*:))|khách(?: hàng)?\s+(?:nói|yêu cầu|cho rằng))/iu;
 const cost=/(?<!\p{L})giá\s+mua(?!\p{L})/iu;
+function priceLine(line:string) {
+  return line.normalize("NFC").replace(/(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])/gu,"").trim();
+}
 function priceHeading(line:string) {
-  const value=line.trim();
+  const value=priceLine(line);
   return (cost.test(value) || /(?<!\p{L})giá\s+bán(?!\p{L})/iu.test(value)) &&
     (/[:：]$/u.test(value) || !priceEvidence(value) &&
       /^(?:#+\s*)?(?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（]?[a-z]{3}[)）]?)?$/iu.test(value));
@@ -96,7 +99,7 @@ export function withoutPurchaseCosts(text:string) {
   for (const line of rows.flatMap(row=>cost.test(row.normalize("NFC"))
     ? row.normalize("NFC").split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
     : row)) {
-    const value=line.normalize("NFC").trim();
+    const value=priceLine(line);
     const depth=/^(#{1,6})\s/u.exec(value)?.[1].length ?? 0;
     const named=labels(fold(value)).length>0;
     const selling=/^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])/iu.test(value) ||
@@ -154,11 +157,17 @@ function planCondition(line:string) {
 }
 
 const bothPlans=/^\s*(?:both|cả\s+(?:hai|2))(?![\p{L}\p{N}])/iu;
+function offerSubject(line:string) {
+  const value=priceLine(line);
+  const start=value.search(/(?<!\p{L})(?:kèm(?:\s+(?:với|theo))?|(?:(?:chỉ|áp\s+dụng)\s+(?:khi|nếu)|phải|cần|yêu\s+cầu|bắt\s+buộc)(?:\s+(?:đã|đang))?(?:\s+(?:mua|có|dùng|sử\s+dụng|đăng\s+ký|kích\s+hoạt))?|requires?|(?:only|bundled|purchased|combined|paired)\s+with)\s+(?=(?:gói|goi|plan|tier|model|series|sku)(?!\p{L}))/iu);
+  return start<0 ? value : value.slice(0,start);
+}
+
 function planLines(text:string, wanted:readonly string[]) {
   let matches=false;
   const recent:string[]=[];
-  return text.split(/(?<=[;；\r\n\f\u2028\u2029])|(?<=[,，])(?!\p{N})|(?<=[.!?。！？])(?=[ \t])|(?<![ \t])(?<!(?:gói|goi|plan|tier|model|series|sku)[ \t]+(?:[a-z]|\d+))(?=[ \t]+(?:vs\.?|versus|and|or|và|so với|hoặc)[ \t]+(?:giá[ \t]+(?:bán|mua)(?!\p{L})|(?:gói|goi|plan|tier|model|series|sku)[ \t]+(?:[a-z]|\d+)(?![\p{L}\p{N}])))/iu).map(line=>{
-    const ids=labels(fold(line));
+  return text.split(/(?<=[;；\r\n\f\u2028\u2029])|(?<=[,，])(?!\p{N})|(?<=[.!?。！？])(?=[ \t])|(?<![ \t])(?=[ \t]+(?:vs\.?|versus|and|or|và|so với|hoặc)[ \t]+giá[ \t]+(?:bán|mua)[ \t]+(?:gói|goi|plan|tier|model|series|sku)\b)|(?<![ \t])(?<!(?:gói|goi|plan|tier|model|series|sku)[ \t]+(?:[a-z]|\d+))(?=[ \t]+(?:vs\.?|versus|and|or|và|so với|hoặc)[ \t]+(?:giá[ \t]+(?:bán|mua)(?!\p{L})|(?:gói|goi|plan|tier|model|series|sku)[ \t]+(?:[a-z]|\d+)(?![\p{L}\p{N}])))/iu).map(line=>{
+    const ids=labels(fold(offerSubject(line)));
     if (ids.length) {
       for (const id of ids) {
         if (id===recent.at(-1)) continue;
@@ -350,13 +359,14 @@ export function memorySeats(text: string) {
   return new Set(Array.from(value.matchAll(/(?:^|[^\p{L}\p{N}.,+–—-])([0-9]{1,7})[\s-]+(?:users?|seats?|người(?:\s+dùng)?)(?![\p{L}\p{N}])/gu), match=>match[1]));
 }
 
-function offerClauses(text:string) {
+function offerClauses(text:string, source=false) {
+  const multiple=(part:string)=>labels(fold(source ? offerSubject(part) : part)).length>1;
   const parts=normalizeSeats(text).replace(/((?:^|\s)(?:for|cho|của)\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,6}?)\s+(?:and|và)\s+(?!(?:plan|model|tier|series|sku|gói|goi|for|cho|của|up|at|requires?|supports?|includes?|monthly|yearly|annual|annually|per|from|in|giá)(?![\p{L}]))(?=\p{L})/gu,"$1 & ")
     .replace(/(?<=\b(?:19|20)[0-9]{2})(?:\s*,\s*(?:(?:and|or|và|hoặc)\s+)?|\s+(?:and|or|và|hoặc)\s+)(?=(?:19|20)[0-9]{2}\b(?:[ \t]*(?:$|[.,;!?\r\n])|\s+(?:only|and|or|và|hoặc)\b))/gu," & ").split(/[;!?。！？；\r\n]|\.(?!(?<=\bpr\.)\s+(?:måned|år)(?![\p{L}\p{N}]))(?=\s)|,(?![0-9])|\s+(?:vs\.?|versus|and|or|và|so với|hoặc)\s+/u);
   return parts.flatMap(part=>{
-    if (labels(fold(part)).length<=1) return [part];
+    if (!multiple(part)) return [part];
     return part.split(/\s+với\s+/u).flatMap(piece=>
-      labels(fold(piece)).length>1 ? piece.split(/(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))/u) : [piece]);
+      multiple(piece) ? piece.split(/(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))/u) : [piece]);
   });
 }
 
@@ -558,7 +568,7 @@ function sourceClauses(text:string) {
   let heading:string|undefined, rate:string|undefined;
   let rateTerms="", currencyTerms="", rateFirst=false, intro:"rate"|"currency"|undefined;
   const rows=text.replace(/([,;；][ \t]*)currency[ \t]*[:=][ \t]*(?=[a-z]{3}\b)/giu,"$1billed in ");
-  for (const clause of offerClauses(rows).flatMap(priceOptions)) {
+  for (const clause of offerClauses(rows,true).flatMap(priceOptions)) {
     const title=rateHeading.exec(clause);
     if (title) { rate=title[1]; rateTerms=""; rateFirst=!heading; intro="rate"; }
     let part=title ? clause.slice(title[0].length) : clause;
@@ -698,7 +708,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
     const sections=new Map<string,string[]>();
     let current:string|undefined;
     for (const clause of clauses) {
-      current=labels(fold(clause))[0] ?? current;
+      current=labels(fold(offerSubject(clause)))[0] ?? current;
       if (!current) continue;
       if (!sections.has(current)) sections.set(current,[]);
       sections.get(current)?.push(clause);
@@ -710,7 +720,7 @@ export function offerSupports(text:string, unit:string|undefined, plans:string[]
   }
   let previous:string|undefined, joint=false;
   for (const part of clauses) {
-    const id=labels(fold(part))[0];
+    const id=labels(fold(offerSubject(part)))[0];
     if (id) {
       if (plan!==id) previous=plan;
       joint=false;
@@ -775,7 +785,7 @@ export function seatsByPlan(text:string, plans:readonly string[], question=true,
   let plan:string | undefined;
   const intro=new Set<string>();
   for (const part of question ? offerClauses(text) : sourceClauses(text)) {
-    plan=labels(fold(part))[0] ?? plan;
+    plan=labels(fold(question ? part : offerSubject(part)))[0] ?? plan;
     const counts=memorySeats(part);
     if (plan && wanted?.has(plan)) {
       const bounds=seatLimits(part);

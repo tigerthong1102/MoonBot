@@ -1157,6 +1157,56 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun prerequisitesQualifyTheOfferedPlan() {
+        val bundles = listOf("Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm gói B.","Giá bán gói A: 19 USD khi mua kèm gói B.","Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm **gói B**.")
+        val other = "Giá bán gói B: 29 USD"
+        for ((i,bundle) in bundles.withIndex()) {
+            PhoneTwinChat(File(temp.root,"bundle-$i.db")).use { chat ->
+                chat.memory.addDocument("Rates",bundle)
+                assertEquals(setOf(bundle),chat.memory.draftPassages("Giá bán gói A?"))
+                assertTrue(chat.memory.draftPassages("Giá bán gói B?").isEmpty())
+            }
+            PhoneTwinChat(File(temp.root,"limit-bundle-$i.db")).use { chat ->
+                val limited = "$bundle Tối đa 5 người dùng."
+                chat.memory.addDocument("Rates",limited)
+                assertTrue(chat.memory.draftPassages("Giá bán gói A cho 6 người dùng?").isEmpty())
+                assertEquals(setOf(limited),chat.memory.draftPassages("Giá bán gói A cho 5 người dùng?"))
+            }
+            PhoneTwinChat(File(temp.root,"both-$i.db")).use { chat ->
+                chat.memory.addDocument("Rates","$bundle\n$other")
+                assertEquals(setOf(bundle),chat.memory.draftPassages("Giá bán gói A?"))
+                assertEquals(setOf(other),chat.memory.draftPassages("Giá bán gói B?"))
+            }
+        }
+    }
+
+    @Test fun separateRetailQuotesCanFollowPrerequisites() {
+        val sheets = listOf("Giá bán gói A: 19 USD khi mua kèm gói B và giá bán gói B: 35 USD.","Giá bán gói A: 19 USD.\nNếu mua gói B, giá bán là 35 USD.")
+        for ((i,sheet) in sheets.withIndex()) {
+            PhoneTwinChat(File(temp.root,"separate-$i.db")).use { chat ->
+                chat.memory.addDocument("Rates",sheet)
+                val a = chat.memory.draftPassages("Giá bán gói A?").single()
+                val b = chat.memory.draftPassages("Giá bán gói B?").single()
+                assertTrue(a.contains("19 USD") && !a.contains("35 USD"))
+                assertTrue(b.contains("35 USD") && !b.contains("19 USD"))
+            }
+        }
+    }
+
+    @Test fun emphasizedPurchaseHeadingsKeepCostsOutOfSales() {
+        val headings = listOf("**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**")
+        for ((i,title) in headings.withIndex()) {
+            PhoneTwinChat(File(temp.root,"emphasis-$i.db")).use { chat ->
+                val internal = "$title\nGói A: 12 USD"
+                chat.memory.addDocument("Cost",internal)
+                assertTrue(chat.memory.draftPassages("Giá bán gói A?").isEmpty())
+                chat.memory.addDocument("Rates","$internal\n**Giá bán:**\nGói A: 29 USD")
+                val sale = chat.memory.draftPassages("Giá bán gói A?").single()
+                assertTrue(sale.contains("29 USD") && !sale.contains("12 USD"))
+            }
+        }
+    }
+
     @Test fun sellerAttributionDoesNotDeclareASalePrice() {
         PhoneTwinChat(File(temp.root,"seller.db")).use { chat ->
             val memory = chat.memory

@@ -27,6 +27,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val saleVerb = Regex("""(?<![\p{L}\p{N}])bán(?![\p{L}\p{N}])""")
         private val priceRecipient = Regex("""(?:^|\s+)cho\s+khách(?![\p{L}\p{N}]).*$""")
         private val recipientIntro = Regex("""^\s*cho\s+khách(?:\s+hàng)?(?:\s+[\p{L}\p{N}_.-]+)?(?:\s+biết)?\s*""")
+        private val prerequisite = Regex("""(?<!\p{L})(?:kèm(?:\s+(?:với|theo))?|(?:(?:chỉ|áp\s+dụng)\s+(?:khi|nếu)|phải|cần|yêu\s+cầu|bắt\s+buộc)(?:\s+(?:đã|đang))?(?:\s+(?:mua|có|dùng|sử\s+dụng|đăng\s+ký|kích\s+hoạt))?|requires?|(?:only|bundled|purchased|combined|paired)\s+with)\s+(?=(?:gói|goi|plan|tier|model|series|sku)(?!\p{L}))""",RegexOption.IGNORE_CASE)
+        private val emphasis = Regex("""(?<![\p{L}\p{N}])[*_]+|[*_]+(?![\p{L}\p{N}])""")
         private val markdownHeading = Regex("""^#{1,6}(?=\s)""")
         private val sectionHeading = Regex("""^#{1,6}\s|[:：]$""")
         private val exampleHeading = Regex("""^(?:#{1,6}\s+)?(?:ví\s+dụ|examples?)\s*[:：]$""")
@@ -310,10 +312,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         return words
     }
 
-    private fun offerClauses(text:String): List<String> {
+    private fun offerClauses(text:String, source:Boolean=false): List<String> {
         val parts=normalizeSeats(text).replace(Regex("""((?:^|\s)(?:for|cho|của)\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*(?:\s+[\p{L}][\p{L}\p{M}\p{N}'’&-]*){0,6}?)\s+(?:and|và)\s+(?!(?:plan|model|tier|series|sku|gói|goi|for|cho|của|up|at|requires?|supports?|includes?|monthly|yearly|annual|annually|per|from|in|giá)(?![\p{L}]))(?=\p{L})"""),"$1 & ")
             .replace(Regex("""(?<=\b(?:19|20)[0-9]{2})(?:\s*,\s*(?:(?:and|or|và|hoặc)\s+)?|\s+(?:and|or|và|hoặc)\s+)(?=(?:19|20)[0-9]{2}\b(?:[ \t]*(?:$|[.,;!?\r\n])|\s+(?:only|and|or|và|hoặc)\b))""")," & ").split(offerSeparator)
-        fun multiple(part:String)=queryTerms(part).count { ' ' in it }>1
+        fun multiple(part:String)=queryTerms(if (source) offerSubject(part) else part).count { ' ' in it }>1
         return parts.flatMap { part ->
             if (!multiple(part)) listOf(part) else part.split(Regex("""\s+với\s+""")).flatMap { piece ->
                 if (multiple(piece)) piece.split(Regex("""(?=(?<![\p{L}\p{N}])(?:plan|tier|series|sku|model|gói|goi)[\s./:_‐‑–-]+(?:[a-z]|[0-9]+)(?![\p{L}\p{N}]))""")) else listOf(piece)
@@ -517,7 +519,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var rateFirst=false
         var billingIntro:Boolean?=null
         val rows=text.replace(Regex("""([,;；][ \t]*)currency[ \t]*[:=][ \t]*(?=[a-z]{3}\b)""",RegexOption.IGNORE_CASE),"$1billed in ")
-        for (clause in offerClauses(rows).flatMap(::priceOptions)) {
+        for (clause in offerClauses(rows,source=true).flatMap(::priceOptions)) {
             val title=rateHeading.find(clause)
             if (title!=null) {
                 rate=title.groupValues[1]
@@ -661,7 +663,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             val sections=mutableMapOf<String,MutableList<String>>()
             var currentId:String?=null
             for (part in clauses) {
-                currentId=queryTerms(part).firstOrNull { ' ' in it } ?: currentId
+                currentId=queryTerms(offerSubject(part)).firstOrNull { ' ' in it } ?: currentId
                 if (currentId!=null) sections.getOrPut(currentId) { mutableListOf() }.add(part)
             }
             if (shared.isNotEmpty()) {
@@ -677,7 +679,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var previous: String? = null
         var joint = false
         for (part in clauses) {
-            val id=queryTerms(part).firstOrNull { ' ' in it }
+            val id=queryTerms(offerSubject(part)).firstOrNull { ' ' in it }
             if (id!=null) {
                 if (plan != id) previous = plan
                 joint = false
@@ -741,7 +743,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val intro=mutableSetOf<String>()
         var plan:String?=null
         for (part in if (question) offerClauses(text) else sourceClauses(text)) {
-            plan=queryTerms(part).firstOrNull { ' ' in it } ?: plan
+            plan=queryTerms(if (question) part else offerSubject(part)).firstOrNull { ' ' in it } ?: plan
             val counts=seatCounts(part).toMutableSet()
             if (plan!=null && plan in wanted) {
                 val bounds=seatLimits(part)
@@ -773,6 +775,11 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
 
     private data class PriceSubjects(val terms: Set<String>, val standalone: Set<String>, val priceList: Boolean)
 
+    private fun offerSubject(raw: String): String {
+        val line = raw.replace(emphasis,"")
+        return prerequisite.find(line)?.let { line.substring(0,it.range.first) } ?: line
+    }
+
     private fun priceLine(text: String) =
         java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC).lowercase().trim()
 
@@ -784,7 +791,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var applies = false
         for (raw in lines) {
             val line = priceLine(raw)
-            val labels = queryTerms(line).filter { ' ' in it }
+            val labels = queryTerms(offerSubject(line)).filter { ' ' in it }
             if (labels.isNotEmpty()) applies = labels.any { it in ids }
             if (applies && matches(line)) return true
         }
@@ -891,10 +898,10 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
             var purchaseOnly = false
             var inlineHeading: String? = null
             for ((separator, part) in saleClauses(ownerLine)) {
-                val clause = priceLine(part)
+                val clause = priceLine(part).replace(emphasis,"").trim()
                 if (clause.isBlank()) continue
                 val depth = markdownHeading.find(clause)?.value?.length ?: 0
-                val labels = queryTerms(clause).filter { ' ' in it }
+                val labels = queryTerms(offerSubject(clause)).filter { ' ' in it }
                 val selling = saleTitle.containsMatchIn(clause) ||
                     (planSale.containsMatchIn(clause) && (priceEvidence(clause) ||
                         (labels.isNotEmpty() && (clause.endsWith(":") || clause.endsWith("：")))))

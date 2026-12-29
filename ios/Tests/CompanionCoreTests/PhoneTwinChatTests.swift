@@ -279,6 +279,27 @@ final class PhoneTwinChatTests: XCTestCase {
         }
         let first = "Giá bán gói A?", second = "Giá bán gói B?"
         let owner = "Giá bán gói B: 29 USD"
+        for bundle in ["Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm gói B.","Giá bán gói A: 19 USD khi mua kèm gói B.","Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm **gói B**."] {
+            XCTAssertEqual(try passages(first,bundle),[bundle])
+            let limited = bundle+" Tối đa 5 người dùng."
+            XCTAssertTrue(try passages("Giá bán gói A cho 6 người dùng?",limited).isEmpty)
+            XCTAssertEqual(try passages("Giá bán gói A cho 5 người dùng?",limited),[limited])
+            XCTAssertTrue(try passages(second,bundle).isEmpty)
+            XCTAssertEqual(try passages(first,bundle+"\n"+owner),[bundle])
+            XCTAssertEqual(try passages(second,bundle+"\n"+owner),[owner])
+        }
+        for sheet in ["Giá bán gói A: 19 USD khi mua kèm gói B và giá bán gói B: 35 USD.","Giá bán gói A: 19 USD.\nNếu mua gói B, giá bán là 35 USD."] {
+            let a = try XCTUnwrap(passages(first,sheet).first)
+            let b = try XCTUnwrap(passages(second,sheet).first)
+            XCTAssertTrue(a.contains("19 USD") && !a.contains("35 USD"))
+            XCTAssertTrue(b.contains("35 USD") && !b.contains("19 USD"))
+        }
+        for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**"] {
+            let internalPrice = title+"\nGói A: 12 USD"
+            XCTAssertTrue(try passages(first,internalPrice).isEmpty)
+            let sale = try XCTUnwrap(passages(first,internalPrice+"\n**Giá bán:**\nGói A: 29 USD").first)
+            XCTAssertTrue(sale.contains("29 USD") && !sale.contains("12 USD"))
+        }
         for suffix in ["; Khách nói: “Giá bán gói A: 12 USD.”",
                        "； Khách nói: “Giá bán gói B: 19 USD; giá bán gói A: 12 USD.”",
                        ", Khách hàng cho rằng giá bán gói A: 12 USD.",

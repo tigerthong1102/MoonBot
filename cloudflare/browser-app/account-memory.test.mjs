@@ -167,6 +167,36 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
   for (const form of ["NFC","NFD"]) {
     const retail=(text,plan="goi b")=>recordedPlanText(text.normalize(form),plan,true,true)?.normalize("NFC");
     const price="Giá bán gói B: 35 USD.";
+    const bundled="Giá bán gói A: 19 USD.\nGiá này chỉ áp dụng khi mua kèm gói B.";
+    const inline="Giá bán gói A: 19 USD khi mua kèm gói B.";
+    for (const offer of [inline,bundled]) for (const n of ["5","6"]) {
+      const limited=offer+" Tối đa 5 người dùng.";
+      const seats=new Map([["goi a",new Set([n])]]);
+      assert.equal(offerSupports(limited.normalize(form),undefined,["goi a"],seats,[],"Giá bán gói A cho "+n+" người dùng?"),n==="5");
+    }
+    for (const offer of [bundled,inline,bundled.replace("gói B","**gói B**"),bundled.replace("gói B","__gói B__"),"Plan A: 19 USD.\nRequires Plan B."]) {
+      const prefix=offer.startsWith("Plan") ? "plan " : "goi ";
+      assert.equal(retail(offer,prefix+"a"),offer);
+      assert.equal(retail(offer,prefix+"b"),undefined);
+    }
+    const together="Giá bán gói A: 19 USD khi mua kèm gói B và giá bán gói B: 35 USD.";
+    assert.equal(retail(together,"goi a"),inline.slice(0,-1));
+    assert.equal(retail(together),"giá bán gói B: 35 USD.");
+    for (const intro of ["Nếu mua","Khi mua"]) {
+      const independent=intro+" gói B, giá bán là 35 USD.";
+      const sheet="Giá bán gói A: 19 USD.\n"+independent;
+      assert.equal(retail(sheet,"goi a"),"Giá bán gói A: 19 USD.");
+      assert.equal(retail(sheet),independent);
+    }
+    assert.equal(retail(bundled+"\n"+price,"goi a"),bundled);
+    assert.equal(retail(bundled+"\n"+price),price);
+    for (const title of ["**Giá mua:**","__Giá mua:__","*Giá mua*:", "## **Giá mua (USD):**"]) {
+      const internal=title+"\nGói A: 12 USD";
+      assert.equal(retail(internal,"goi a"),undefined);
+      const external=retail(internal+"\n**Giá bán:**\nGói A: 29 USD","goi a");
+      assert.match(external,/29 USD/u);
+      assert.doesNotMatch(external,/12 USD/u);
+    }
     for (const list of ["Giá mua gói A: 12 USD, gói B: 15 USD.","Giá mua gói A là 12 USD và gói B là 15 USD."]) {
       assert.equal(retail(list),undefined);
       assert.match(recordedPlanText(list,"goi b",true),/giá mua gói B/iu);

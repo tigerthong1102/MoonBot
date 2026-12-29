@@ -464,9 +464,10 @@ it.each(["sold","Hủy nhắc hàng","Quên món","Quên thông tin"])(
     expect((await alerts()).count).toBe(1);
   });
 
-it.each(["automatic","owner","mixed","available"])(
+it.each(["automatic","owner","invitation","mixed","available"])(
   "retires only fulfilled queued reminders on confirmation · %s",async source=>{
-    const request="Khi nào có cơm gà báo em nhé",reply="Cơm gà đã có lại rồi.";
+    const request="Khi nào có cơm gà báo em nhé";
+    const reply=source==="invitation"?"Cơm gà đã có lại, đặt hàng nhé":"Cơm gà đã có lại rồi.";
     if(source==="automatic"){
       await stock(1);
       await blockDelivery();
@@ -486,6 +487,10 @@ it.each(["automatic","owner","mixed","available"])(
     expect(test.bot.sent.some(m=>m.text.includes("Hiện có đủ"))).toBe(false);
     expect((await alerts()).count).toBe(source==="mixed"?1:0);
     if(source==="mixed")expect(row.tickets[0]).toMatchObject({state:"open",delivery:"cancelled"});
+    else{
+      expect(row.ticketOpen).toBe(0);
+      if(source!=="automatic")expect(row.tickets[0]).toMatchObject({state:"closed",delivery:"cancelled"});
+    }
     expect(row.tickets.some(t=>t.check?.vi?.includes("đã nhờ báo"))).toBe(false);
     expect(test.f.generations).toHaveLength(0);
   });

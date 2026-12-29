@@ -223,10 +223,18 @@ export function syncOrderTicket(store,row,order,notes,now){
   const incoming=notes.some(n=>n.order===order.id && n.to==="inbound");
   const changed=incoming || notes.some(n=>n.order===order.id && n.to==="customer");
   const applies=scope=>!scope.orders.length || scope.orders.includes(order.id.toLowerCase());
+  let standaloneReminder;
   const cancelled=store.cancelPending(row,item.id,payload=>{
     const scope=payload.replyScope ?? previousScope(item,payload.text);
+    const alert=scope.stockAlert;
+    if(alert && !alert.mixed && alert.version===item.version && item.state==="waiting" &&
+       !scope.financial && !scope.orders.length)standaloneReminder=alert;
     return applies(scope) && (scope.financial || (changed && scope.sale));
   });
+  if(standaloneReminder){
+    if(cancelled)store.inbox.care.recoverStock(row,standaloneReminder,item.id);
+    return;
+  }
   if(cancelled){
     item.state="open";
     item.updated=now;

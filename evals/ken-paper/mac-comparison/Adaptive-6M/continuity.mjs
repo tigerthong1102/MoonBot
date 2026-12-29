@@ -38,16 +38,23 @@ export function controlExecution(account){
 }
 export const completeAt=(r,now)=>Number.isFinite(r.at)&&Number.isFinite(r.completed)&&r.at<=r.completed&&r.completed<=now
 export const timedPlan=r=>r.plan?.at===undefined||Number.isFinite(r.plan.at)&&r.at<=r.plan.at&&r.plan.at<=r.completed
+// A daily row starts at joint settlement. An event row starts at the claim.
+export const dailyPlan=(plan,at)=>validPlan(plan)&&(plan.at===undefined||Number.isFinite(plan.at)&&plan.at<=at)
+export const rejectedTarget=r=>r.status==='hold'&&!r.signal?.observationOnly&&r.plan?.action==='target'&&
+ timedPlan(r)&&validPlan(r.plan)&&controlExecution(r).refusedOnly
+export const controlDecided=r=>!r.signal?.observationOnly&&timedPlan(r)&&!r.blocked?.length&&!controlExecution(r).blocked&&
+ (r.status==='hold'?r.plan==null||validPlan(r.plan):['filled','simulated'].includes(r.status)&&r.plan?.action==='target'&&validPlan(r.plan))
 // The owner-risk listener uses the quote timestamp as the event ID and trigger.
 export const ownEvidence=r=>r.signal?.ownRisk===true&&r.signal.risk===true&&!r.signal.observationOnly&&
  typeof r.signal.symbol==='string'&&/^[A-Z0-9]{1,12}(?:[.][A-Z])?$/.test(r.signal.symbol)&&
  Number.isFinite(r.signal.at)&&r.signal.at===r.controlAt&&r.controlAt<=r.at&&
  (r.id===undefined||r.id==='evt_'+r.controlAt||r.id==='evt_risk_'+r.controlAt)&&timedPlan(r)
 const acceptedPlan=r=>!r.blocked?.length&&!controlExecution(r).blocked&&validPlan(r.plan)
-export const decidedAt=(r,now)=>!r.signal?.observationOnly&&(!r.signal?.ownRisk||ownEvidence(r))&&completeAt(r,now)&&
+export const decidedAt=(r,now)=>!r.signal?.observationOnly&&(!r.signal?.ownRisk||ownEvidence(r))&&completeAt(r,now)&&timedPlan(r)&&
  ['hold','simulated'].includes(r.status)&&acceptedPlan(r)&&(r.status!=='simulated'||r.plan.action==='target')
 export const dailyDecidedAt=(r,now)=>r.status===undefined&&!r.signal&&r.review===true&&
- Number.isFinite(r.at)&&r.at<=now&&acceptedPlan(r)
+ Number.isFinite(r.at)&&r.at<=now&&(r.controlAt===undefined||Number.isFinite(r.controlAt)&&r.controlAt<=r.at)&&
+ dailyPlan(r.plan,r.controlAt??r.at)&&!r.blocked?.length&&!controlExecution(r).blocked
 export function newsSlot(now){
  if(!Number.isFinite(now)||now>=usEnd)return null
  const d=new Date(now+7*3600000),h=d.getUTCHours(),m=d.getUTCMinutes()

@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {assess,feed,refresh,packet,normalize,lock,hours,safe} from './news.mjs'
-import {brief,compose,intraday,render,reportingWindow,slotAt,usage,performance,periodUsage,ethTestCost} from './brief.mjs'
+import {brief,compose,intraday,render,reportingWindow,slotAt,usage,performance,periodUsage,ethTestCost,compareDay} from './brief.mjs'
 import {withNews} from './research.mjs'
 import {storage,top} from '../Paper-6M-runtime-806269f174/evals/ken-paper/company.mjs'
 const now=Date.parse('2026-12-21T15:00:00Z'), iso=x=>new Date(x).toISOString()
@@ -387,6 +387,92 @@ test('A missing meter with decision evidence cannot turn partial period costs in
  assert.equal(meter().usd,.045)
 })
 
+test('A duplicated endpoint has no defensible NAV, decision or comparison in either order',()=>{
+ const at=Date.parse('2026-12-29T17:00Z')
+ const entry=(stamp,nav)=>({at:stamp,day:iso(stamp).slice(0,10),accounts:{'strong-both':{nav}},
+  intents:{'strong-both':{action:'hold',at:stamp-1,reason:'Reviewed'}}})
+ const first=entry(at-86400000,50000),a=entry(at,48000),b=entry(at,53000)
+ for(const history of [[first,a,b],[first,b,a]]){
+  const result=compareDay({history},'crypto',at)
+  assert(result.gap&&result.ambiguous)
+  assert.deepEqual(result.comparison,[])
+  assert.deepEqual(performance({history}),[])
+  assert.equal(result.reason,undefined)
+ }
+ assert.equal(compareDay({history:[first,a]},'crypto',at).reason,'Reviewed')
+ a.intents['strong-both'].at=at+1
+ assert.equal(compareDay({history:[first,a]},'crypto',at+2).reason,undefined)
+})
+test('Intraday refusals count once and late proposals cannot displace a valid hold',()=>{
+ const row={market:'crypto',indicators:{},symbols:[]}
+ const original={status:'hold',at:90,completed:91,reason:'Valid'}
+ const rejected={status:'hold',at:92,completed:93,plan:{action:'target',weights:{ETH:3},at:93}}
+ const future={status:'hold',at:94,completed:95,plan:{action:'hold',at:96}}
+ for(const denial of [{attempts:[{blocked:'ineligible'}]},{trades:[{refused:true}]}]){
+  const r=intraday(row,89,100,{history:[original,{...rejected,...denial},future]})
+  assert.deepEqual([r.records,r.decisions,r.blocked,r.last.reason],[3,1,1,'Valid'])
+ }
+})
+test('Receipt dates bound the evidence, while earlier cached calls are not billed again',t=>{
+ const s=base(t)
+ s.put('ledger.json',{history:[{id:'event',at:91,completed:100,plan:{action:'hold'}}]})
+ s.put('strong-both_event_ceo.json',{action:'hold'})
+ const receipt={id:'strong-both',day:'event',stage:'ceo',start:95,ms:6,ok:true,apiEquivalentUSD:.5,usage:{input:2,output:3}}
+ s.append(receipt)
+ const total=end=>periodUsage([s.root],90,end).all
+ assert.equal(total(100).usd,null)
+ assert.equal(total(100).knownUSD,0)
+ assert.equal(total(101).usd,null)
+ assert.equal(total(101).knownUSD,.5)
+ s.append({...receipt,start:81})
+ assert.deepEqual(total(100),usage([]))
+})
+test('Duplicate receipts cannot inflate period usage across retries or independent books',t=>{
+ const a=base(t),b=base(t)
+ const receipt={id:'strong-both',day:'event',stage:'ceo',start:95,ms:4,ok:true,apiEquivalentUSD:.5,usage:{input:2,output:3}}
+ for(const store of [a,b])store.append(receipt)
+ a.append({...receipt,ok:false})
+ const total=()=>periodUsage([a.root,b.root],90,100).all
+ assert.equal(total().usd,1.5)
+ a.append(receipt)
+ assert.equal(total().usd,null)
+ assert.equal(total().knownUSD,1.5)
+ assert.equal(total().tokens,null)
+ assert.equal(total().knownTokens,15)
+ assert.equal(total().duplicateReceipts,true)
+})
+test('A cached news analysis needs a successful matching receipt within the reporting window',t=>{
+ const s=base(t),cacheKey='v1_impact_item.json'
+ const receipt={id:'us-news',stage:'impact',model:top,cacheKey,ok:true,start:96,ms:4,apiEquivalentUSD:.5,usage:{model:top,input:2,output:3}}
+ s.put('news-generations.json',{[cacheKey]:100})
+ const totals=()=>periodUsage([s.root],90,100)
+ assert.deepEqual(periodUsage([s.root],90,99).all,usage([]))
+ assert.deepEqual(periodUsage([s.root],100,110).news,usage([]))
+ for(const patch of [{id:'other'},{cacheKey:'other'},{ok:false},{start:97},{model:'other'}]){
+  s.write('meter.ndjson',JSON.stringify({...receipt,...patch})+'\n')
+  assert.equal(totals().all.usd,null)
+  assert.equal(totals().news.tokens,null)
+  assert.equal(totals().news.missingNews,true)
+ }
+ s.write('meter.ndjson',JSON.stringify(receipt)+'\n')
+ assert.equal(totals().all.usd,.5)
+ assert.equal(totals().news.usd,.5)
+})
+test('A cached news analysis survives a failed receipt write without a new generation or zero total',async t=>{
+ const s=base(t),items=normalize([row(1,'Routine calendar')],['MSFT'],now)
+ t.mock.method(Date,'now',()=>now)
+ let saved
+ const broken={...s,append:r=>{saved=r;throw Error('Missing meter')}}
+ await assert.rejects(assess(broken,items,[],fake()),/Missing meter/)
+ assert.equal(s.get('news-generations.json')[saved.cacheKey],now)
+ assert.equal((await assess(s,items,[],assert.fail)).length,1)
+ const period=()=>periodUsage([s.root],now-1,now)
+ assert.equal(period().all.calls,null)
+ assert.equal(period().news.usd,null)
+ s.append(saved)
+ assert.equal(period().all.usd,usage([saved]).usd)
+ assert.equal(period().news.calls,1)
+})
 test('ETH test cash cost follows the matched receipts, never a fixed historical fee',()=>{
  const buy={cashBefore:200,cashAfter:190,unitsAfter:1,receipt:{status:'filled',symbol:'ETH/USD',side:'buy',filled_qty:1,filled_avg_price:10}}
  const sell={cashBefore:190,cashAfter:199.83,unitsAfter:0,receipt:{status:'filled',symbol:'ETHUSD',side:'sell',filled_qty:1,filled_avg_price:9.84}}

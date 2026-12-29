@@ -8,12 +8,19 @@ import { RunBudgetReached } from "../cap-tokens.ts";
 import { measuredSpend } from "../model-prices.ts";
 import type { PriceList } from "../prices.ts";
 import type { UsageRow, UsageTrigger } from "../usage-ledger.ts";
-import type { UsageCapsConfig } from "../usage-caps-config.ts";
+import { CAP_FIELDS, effectiveCaps, type UsageCapsConfig } from "../usage-caps.ts";
+
+export function hasSharedCouncilCap(caps: UsageCapsConfig | undefined, monthlyUsd?: number, env = process.env) {
+  if ((monthlyUsd ?? 0) > 0) return true;
+  const { stops, server } = effectiveCaps(caps, env);
+  return stops === "everything" && CAP_FIELDS.some(({ field }) => (server[field] ?? 0) > 0);
+}
 
 interface CouncilInput {
   store: Store; threadId: string; messageId: string; language?: string; signal: AbortSignal; chairId?: string;
   members: BotRecord[]; selectedCount?: number; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean; twin?: boolean }; twinAnswer?(): string | undefined; trigger?: UsageTrigger;
   eligible(id: string): { bot: BotRecord; instance: ProviderInstance; model: string; seat: CouncilMember["seat"]; call: NonNullable<ProviderInstance["generateText"]> } | undefined;
+  sharedCap: boolean;
   checkBudget(id: string): void; cap(): UsageCapsConfig["run"]; prices(): PriceList | null;
   book(row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean): void;
   refreshUsage(): Promise<void>;
@@ -102,7 +109,7 @@ export async function invokeRoomCouncil(input: CouncilInput) {
 
   for (const candidate of candidates) input.botIds.add(candidate.id);
   const cap = input.cap();
-  await runCouncil({ ...input.question, serialize: !!(cap?.tokens || cap?.usd), status: checkpoint?.facts, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
+  await runCouncil({ ...input.question, serialize: input.sharedCap || !!(cap?.tokens || cap?.usd), status: checkpoint?.facts, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
     notice: body => { input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId, tool: { name: body, ok: false } }); },
     post: (member, phase, body) => {
       checkStatus();

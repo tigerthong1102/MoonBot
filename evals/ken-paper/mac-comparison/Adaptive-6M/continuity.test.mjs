@@ -1,8 +1,28 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {requiredDay,newsSlot,checkNews,observe} from './continuity.mjs'
+import {requiredDay,newsSlot,checkNews,observe,decidedAt,dailyDecidedAt} from './continuity.mjs'
+import {pairedSignals} from './status.mjs'
 const t=Date.parse('2026-12-29T11:35:00+07:00')
 const store=()=>{const m=new Map();return {has:k=>m.has(k),get:k=>structuredClone(m.get(k)),put:(k,v)=>m.set(k,structuredClone(v)),m}}
+test('Ordinary decisions fit the event claim and completion, daily plans precede settlement',()=>{
+ const control={signal:{symbol:'ETH',at:89},at:90,completed:100,version:1,status:'hold',plan:{action:'hold',at:95}}
+ const adaptive={...control,controlAt:90,controlVersion:1}
+ const pair=(x,y)=>pairedSignals([x],[y],80,105)
+ assert.equal(pair(control,adaptive).counts.bothHeld,1)
+ const daily={at:101,controlAt:100,review:true,plan:control.plan}
+ assert(dailyDecidedAt(daily,105))
+ assert(!dailyDecidedAt({...daily,controlAt:102},105))
+ assert(!dailyDecidedAt({...daily,plan:{action:'hold',at:101}},105))
+ for(const at of [89,101,'95']){
+  const plan={action:'hold',at}
+  assert(!decidedAt({...adaptive,plan},105))
+  for(const p of [pair({...control,plan},adaptive),pair(control,{...adaptive,plan})]){
+   assert.equal(p.counts.unsettled,1)
+   assert.equal(p.counts.bothDecided,0)
+   assert.equal(p.last,undefined)
+  }
+ }
+})
 test('equity and UTC review dates respect holidays and cutoff',()=>{
  assert.equal(requiredDay('us',t),'2026-12-28')
  assert.equal(requiredDay('us',Date.parse('2026-12-28T13:00Z')),'2026-12-24')

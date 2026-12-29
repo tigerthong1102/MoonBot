@@ -1,5 +1,5 @@
 import { KenFigures } from "./KenFigures";
-import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
 import { api } from "@/state/api";
@@ -86,7 +86,7 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
         <label className="block">{t("room.review.growth")}<input name="growth" required className={field} defaultValue={old?.twin?.growth} maxLength={200}/></label>
         <label className="block">{t("room.review.risk")}<input name="risk" required className={field} defaultValue={old?.twin?.risk} maxLength={200}/></label>
         <label className="block">{t("room.review.lessons")}<textarea className={field} name="lessons" defaultValue={old?.twin?.lessons.join("\n")}/></label>
-        <details><summary className="cursor-pointer text-xs">{t("room.review.lessons")} · JSON</summary>
+        <details><summary className="cursor-pointer text-xs touch:min-h-11 touch:py-2">{t("room.review.lessons")} · JSON</summary>
           <textarea className={field} aria-label="AI Twin JSON" value={cases} onChange={e => setCases(e.target.value)}/>
           {!Array.isArray(precedents) && <span role="alert">{t("room.review.check")}</span>}
         </details>
@@ -135,7 +135,8 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
     return plan.expected[i]! + (risk.loss[i]! - rate * exposure) * residual;
   };
   const delta = new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 6, signDisplay: "exceptZero" });
-  const signed = (n: number) => <bdi>{delta.format(n)} {data.config.unit}</bdi>;
+  const money = (value: string) => <bdi className="inline-block max-w-full [overflow-wrap:anywhere]">{value} {data.config.unit}</bdi>;
+  const signed = (n: number) => money(delta.format(n));
   const describePlan = (index: number) => {
     const option = r.analysis.options[index];
     if (!option) return "—";
@@ -144,32 +145,35 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   };
   const inaction = (c: Inaction) =>
     c.withoutOrders?.cover && c.noAction != null && <>
-      <span className="mt-1 block tabular-nums">{t("room.review.noOrders")} · <bdi>{t("room.review.control")} · {c.withoutOrders.cover}</bdi> · <bdi className="inline-block">{fmt(c.withoutOrders.expected)} {data.config.unit}</bdi></span>
-      <span className="block tabular-nums">{t("room.review.noAction")} · <bdi className="inline-block">{fmt(c.noAction)} {data.config.unit}</bdi></span>
+      <span className="mt-1 block tabular-nums">{t("room.review.noOrders")} · <bdi>{t("room.review.control")} · {c.withoutOrders.cover}</bdi> · {money(fmt(c.withoutOrders.expected))}</span>
+      <span className="block tabular-nums">{t("room.review.noAction")} · {money(fmt(c.noAction))}</span>
     </>;
   return <section className="space-y-2 rounded-lg bg-control p-3">
-    <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString()}</strong>
+    <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString(intlLocale())}</strong>
+    <p><strong>{t("kenGoal.next")}</strong> · <bdi><KenFigures text={r.decision.next}/></bdi></p>
     {r.headroom <= data.config.warning && <p role="status" className="text-warning">
-      {t("room.review.warning")} · {fmt(r.headroom)} ≤ {fmt(data.config.warning)} {data.config.unit}
+      {t("room.review.warning")} · {money(fmt(r.headroom) + " ≤ " + fmt(data.config.warning))}
     </p>}
     {plan && projected != null && <p className="break-words tabular-nums">
-      {t("room.review.buffer")} · <bdi>{describePlan(r.decision.pick!)}</bdi> · <bdi className="inline-block">{fmt(projected)} {data.config.unit}</bdi>
+      {t("room.review.buffer")} · <bdi>{describePlan(r.decision.pick!)}</bdi> · {money(fmt(projected))}
       {!!projection?.fundingGap && <strong className="block text-warning" role="status">
-        {t("room.review.fundingGap")} · <bdi className="inline-block">{fmt(projection.fundingGap)} {data.config.unit}</bdi>
+        {t("room.review.fundingGap")} · {money(fmt(projection.fundingGap))}
       </strong>}
       {projected <= data.config.warning && <strong className="block text-warning" role="status">
-        {t("room.review.warning")} {fmt(data.config.warning)} {data.config.unit}
+        {t("room.review.warning")} {money(fmt(data.config.warning))}
       </strong>}
     </p>}
+    <p dir="auto" className="leading-relaxed"><KenFigures text={r.decision.basis}/></p>
+    <p><strong>{t("room.review.risk")}</strong> · <bdi><KenFigures text={r.decision.reverse}/></bdi></p>
     {delay && <div className="space-y-1 break-words rounded-md border border-hairline p-2 text-sm tabular-nums">
       <strong className="block text-warning" role="status">
-        {t("room.review.delayed")} · <bdi>{fmt(delay.spareCash)} ≤ {fmt(delay.warning)} {data.config.unit}</bdi>
+        {t("room.review.delayed")} · {money(fmt(delay.spareCash) + " ≤ " + fmt(delay.warning))}
       </strong>
       {alternatives.size > 0 && <p className="text-xs">{t("room.review.comparisonOnly")}</p>}
       {Array.from(alternatives, ([key, scenarios]) => {
         const { pick, spareCash } = scenarios[0]!;
         return <div key={key} className="mt-2 border-t border-hairline pt-2">
-          <strong><bdi>{describePlan(pick)}</bdi></strong> · {t("room.review.buffer")} · <bdi>{fmt(spareCash)} {data.config.unit}</bdi>
+          <strong><bdi>{describePlan(pick)}</bdi></strong> · {t("room.review.buffer")} · {money(fmt(spareCash))}
           <p>{t("room.review.switchCash")} · {signed(spareCash - delay.spareCash)}</p>
           {scenarios.map(v => <div key={v.days.join(",")} className="mt-1">
             <span className="block">{t("room.review.switchNet")} · {v.days.map(days => t("blueprint.days", { days })).join(" / ")}
@@ -180,22 +184,19 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
               <span className="block">{t(v.signals && v.signals.length > 1 ? "room.review.combined" : "room.review.scenario")} · <bdi>{v.signals?.join(" + ")}</bdi> · {signed(v.netDelta)}</span>
             </>}
             {v.opportunity && <details className="mt-1">
-              <summary className="cursor-pointer font-medium">{t("room.review.opportunity")} · <bdi>{fmt(v.opportunity.cost)} {data.config.unit}</bdi></summary>
+              <summary className="cursor-pointer font-medium touch:min-h-11 touch:py-2">{t("room.review.opportunity")} · {money(fmt(v.opportunity.cost))}</summary>
               <p className="text-xs">{t("room.review.opportunityBasis")} · <bdi>{describePlan(v.opportunity.pick)}</bdi></p>
             </details>}
           </div>)}
         </div>;
       })}
     </div>}
-    <p className="leading-relaxed"><KenFigures text={r.decision.basis}/></p>
-    <p><strong>{t("kenGoal.next")}</strong> · <KenFigures text={r.decision.next}/></p>
-    <p><strong>{t("room.review.risk")}</strong> · <KenFigures text={r.decision.reverse}/></p>
     {r.evidence.combined?.map(c => {
       const pick = r.decision.pick;
       if (pick == null || c.byPick[pick] == null) return null;
       return <p className="rounded-md border border-hairline p-2 text-sm" key={c.days}>
         <strong>{t("room.review.combined")} · <bdi>{c.ids.join(" + ")}</bdi> · <span className="inline-block">{t("blueprint.days", { days: c.days })}</span></strong>
-        <span className="mt-1 block tabular-nums"><bdi>{describePlan(pick)}</bdi> · <bdi className="inline-block">{fmt(c.byPick[pick])} {data.config.unit}</bdi></span>
+        <span className="mt-1 block tabular-nums"><bdi>{describePlan(pick)}</bdi> · {money(fmt(c.byPick[pick]))}</span>
         {inaction(c)}
       </p>;
     })}
@@ -204,7 +205,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
       const joint = r.decision.pick != null && c.origin === "ledger" &&
         r.evidence.combined?.some(group => group.days === v.days && group.ids.includes(v.id));
       return <details open={!joint} className="rounded-md border border-hairline p-2 text-xs" key={v.id + "-" + v.days + "-" + i}>
-        <summary className="cursor-pointer py-1">
+        <summary className="cursor-pointer py-1 touch:min-h-11 touch:py-2">
           {c.conflict && <strong className="block text-warning">{t("room.review.conflict")}
             {c.asOf != null && <> · {new Date(c.asOf).toLocaleDateString(intlLocale(), { timeZone: "UTC" })}</>}
           </strong>}
@@ -212,16 +213,16 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
           <span className="mt-1 block">{c.origin === "owner" ? "AI Twin" : t("room.kenSource")} · {c.source} · {t("blueprint.days", { days: v.days })} · {c.affected}/{c.trials}</span>
         </summary>
         {value != null && r.decision.pick != null && <span className="mt-1 block tabular-nums">
-          {t("room.review.scenario")} · <bdi>{describePlan(r.decision.pick)}</bdi> · <bdi className="inline-block">{fmt(value)} {data.config.unit}</bdi>
+          {t("room.review.scenario")} · <bdi>{describePlan(r.decision.pick)}</bdi> · {money(fmt(value))}
         </span>}
         {!c.conflict && inaction(c)}
         {!c.conflict && v.protect != null && c.net != null && <span className="mt-1 block tabular-nums">
-          {t("room.review.delta")} · {describePlan(v.protect)} − ({describePlan(v.alternative)}) = <bdi className="inline-block">{fmt(c.net)} {data.config.unit}</bdi>
+          {t("room.review.delta")} · {describePlan(v.protect)} − ({describePlan(v.alternative)}) = {money(fmt(c.net))}
         </span>}
       </details>;
     }))}
 
-    <details><summary className="cursor-pointer">{t("room.kenSource")} · {r.source}</summary>
+    <details><summary className="cursor-pointer touch:min-h-11 touch:py-2">{t("room.kenSource")} · <bdi>{r.source}</bdi></summary>
       <p><KenFigures text={r.accounts.warning}/></p><p><KenFigures text={r.operations.constraint}/></p>
       {r.advice.map(a => <div key={a.id} className="my-2 space-y-1 border-t border-hairline pt-2 text-sm [overflow-wrap:anywhere]">
         <strong><bdi>{r.forecasts.find(f => f.id === a.id)?.model ?? a.id}</bdi></strong>
@@ -241,7 +242,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
       </div>}
     </details>
     <details open={!r.evidence.checks.some(v => v.cases.length)}>
-      <summary className="cursor-pointer py-1">{t("room.review.baseline")}</summary>
+      <summary className="cursor-pointer py-1 touch:min-h-11 touch:py-2">{t("room.review.baseline")}</summary>
       <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums" aria-label={t("room.review.baseline")}><thead><tr>
       <th className="text-start">{data.config.unit}</th>{[30,90,365].map(d => <th className="p-1" key={d}>{t("blueprint.days", { days: d })}</th>)}</tr></thead><tbody>
       {plan && <tr><td className="text-start">{describePlan(r.decision.pick!)}</td>{plan.expected.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>}
@@ -249,7 +250,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
       {r.analysis.risks.map(v => <tr key={v.id}><td className="text-start">{v.signal} · {v.source}</td>{v.loss.map((loss,i) => <td key={i} className="p-1">{fmt(v.probabilityBps[i]! / 100)}% · {fmt(loss)}</td>)}</tr>)}
       </tbody></table></div>
     </details>
-    {data.ratings.length > 0 && <details><summary className="cursor-pointer">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
+    {data.ratings.length > 0 && <details><summary className="cursor-pointer touch:min-h-11 touch:py-2">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
       {data.ratings.map(a => <p key={a.id} className="my-1 text-xs">{data.members.find(m => m.id === a.id)?.model} · {a.scores.map(v => v.score == null ? "—" : fmt(v.score) + " (" + v.samples + ")").join(" / ")}</p>)}
     </details>}
   </section>;
@@ -269,11 +270,23 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   const [busy, pending] = useState(false);
   const [error, fail] = useState(false);
   const [confirm, removing] = useState<"remove" | "discard" | "retry">();
+  const feeId = useId();
+  const actions = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<typeof confirm>(undefined);
+  const cancel = () => { returnFocus.current = confirm; removing(undefined); };
   const s = snapshot?.schedule;
   const archived = closed || snapshot?.closed;
   const retry = s?.pending && (s.failure === "budget" || s.failure === "interrupted" || s.failure === "review");
   const needsStatement = s?.state === "blocked" && ["expired", "reconcile", "liquidity"].includes(s.failure ?? "");
-  useLayoutEffect(() => { removing(undefined); }, [s?.key, s?.revision, expanded, archived]);
+  useLayoutEffect(() => {
+    returnFocus.current = undefined;
+    removing(undefined);
+  }, [s?.key, s?.revision, expanded, archived]);
+  useLayoutEffect(() => {
+    const trigger = returnFocus.current;
+    returnFocus.current = undefined;
+    if (trigger) actions.current?.querySelector<HTMLButtonElement>(`[data-review-action="${trigger}"]`)?.focus();
+  }, [confirm]);
   const url = "/api/ken-reviews/" + group.id + "/" + threadId;
   const load = async () => set(await api<Snapshot>(url));
   useEffect(() => {
@@ -299,7 +312,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
   }
   if (!window.ogb?.platform || window.ogb.remoteClient?.active) return null;
   return <details className="mt-4 border-t border-hairline pt-3" onToggle={e => open(e.currentTarget.open)}>
-    <summary className="cursor-pointer font-medium">{t("room.review.cycle")}</summary>
+    <summary className="cursor-pointer font-medium touch:min-h-11 touch:py-2">{t("room.review.cycle")}</summary>
     {error && <p role="alert" className="mt-2 text-warning">{t("room.review.check")}</p>}
     {expanded && snapshot && (edit && !archived ? <Setup group={group} snapshot={snapshot} busy={busy} cancel={() => editing(false)}
       submit={config => void post(s ? "update" : "setup", config, snapshot.seats.filter(p => [config.chair, ...config.advisers, ...config.staff].includes(p.id)))}/>
@@ -311,7 +324,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
           </p>}
           {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">{blockedReason(s.failure)}</p>}
           {s.last && (s.pending || s.state === "blocked" ? <details>
-            <summary className="cursor-pointer text-sm">{t("room.review.previous")} · {new Date(s.last.asOf).toLocaleDateString()}</summary>
+            <summary className="cursor-pointer text-sm touch:min-h-11 touch:py-2">{t("room.review.previous")} · {new Date(s.last.asOf).toLocaleDateString(intlLocale())}</summary>
             <Report data={s}/>
           </details> : <Report data={s}/>)}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "close"] as const).map(kind =>
@@ -324,7 +337,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             </label>)}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") &&
             <details className="text-xs text-ink-secondary">
-              <summary className="cursor-pointer py-2">{t("room.review.ledger")} · JSON · {"{…}"}</summary>
+              <summary className="cursor-pointer py-2 touch:min-h-11">{t("room.review.ledger")} · JSON · {"{…}"}</summary>
               <pre dir="ltr" className="max-h-56 select-all overflow-auto rounded-md bg-control p-2">{JSON.stringify({
                 asOf: null, source: "", unit: s.config.unit, opening: null, receipts: null, payments: null,
                 statement: null, restricted: null, due: null, receivables: null, floor: null,
@@ -333,11 +346,17 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             </details>}
         </>}
         {!archived && !s && !snapshot.seats.some(p => p.chair) && <p>{t("room.behavior.chooseLead")}</p>}
-        {s && confirm && (confirm === "remove" || (!archived && (confirm === "discard" || retry))) ? <div key={confirm} className="space-y-2">
-          {confirm === "retry" && <p role="alert" className="text-sm text-warning">{t("room.review.retryCost")}</p>}
+        {s && confirm && (confirm === "remove" || (!archived && (confirm === "discard" || retry))) ? <div key={confirm} className="space-y-2"
+          onKeyDownCapture={event => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            cancel();
+          }}>
+          {confirm === "retry" && <p id={feeId} role="alert" className="text-sm text-warning">{t("room.review.retryCost")}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" autoFocus className={chip} onClick={() => removing(undefined)}>{t("common.cancel")}</button>
-            <button type="button" className={chip} onClick={event => {
+            <button type="button" autoFocus className={chip} onClick={cancel}>{t("common.cancel")}</button>
+            <button type="button" className={chip} aria-describedby={confirm === "retry" ? feeId : undefined} onClick={event => {
               if (event.detail > 1) return;
               removing(undefined);
               if (confirm === "retry") void post("resume", { retry: true });
@@ -345,17 +364,18 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             }}>{t("approval.action.confirm")} · {confirm === "retry" ? t("room.review.retry")
                 : t("common.delete") + " · " + (confirm === "discard" ? t("room.review.ledger") : s.config.goal)}</button>
           </div>
-        </div> : <div className="flex flex-wrap gap-2">
+        </div> : <div ref={actions} className="flex flex-wrap gap-2">
           {!archived && (s || snapshot.seats.some(p => p.chair)) && !s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "kenGoal.company.edit" : "common.add")} · {t("room.review.cycle")}</button>}
           {!archived && s && (s.state === "blocked" || s.state === "paused"
-            ? <button type="button" className={chip} disabled={needsStatement} onClick={() => retry ? removing("retry") : void post("resume")}>
+            ? <button type="button" className={chip} disabled={needsStatement} data-review-action={retry ? "retry" : undefined}
+                onClick={() => retry ? removing("retry") : void post("resume")}>
                 {t(retry ? "room.review.retry" : "kenGoal.company.resume")}
               </button>
             : <button type="button" className={chip} onClick={() => void post("pause")}>{t("settings.aiTwin.pause")}</button>)}
           {!archived && s && s.pending && (s.state === "paused" || s.state === "blocked") &&
-            <button type="button" className={chip} onClick={() => removing("discard")}>
+            <button type="button" className={chip} data-review-action="discard" onClick={() => removing("discard")}>
               {t("common.delete")} · {t("room.review.ledger")}</button>}
-          {s && <button type="button" className={chip} onClick={() => removing("remove")}>
+          {s && <button type="button" className={chip} data-review-action="remove" onClick={() => removing("remove")}>
             {t("common.delete")} · {t("room.review.cycle")}</button>}
         </div>}
       </fieldset>)}

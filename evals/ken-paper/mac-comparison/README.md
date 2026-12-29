@@ -10,6 +10,8 @@ This directory versions the source changes for the local six-month experiment al
 
 ## Reproducing the checks
 
+Run `pnpm exec vitest run scripts/testing/ken-paper.test.mjs` from a normal checkout for the portable CI checks. The runner selects synthetic cases from each of the seven suites, loads the public helpers, and blocks calls to the broker. It fails if an expected case disappears. The full replay below also needs the private archive and must be verified separately after changes to the comparison.
+
 Use a private, disposable copy of the existing experiment, with its original module layout, the pinned Paper-6M-runtime-806269f174, the unmodified helper modules, the two seed directories and Node 24. Copy only the module files shown here to matching relative paths. Keep active journals, account data and service files outside the checkout. Do not run listeners in a test copy.
 
 The offline suites require an archived snapshot. Use a private directory outside Git. Include these files from the same fixture generation before running the tests.

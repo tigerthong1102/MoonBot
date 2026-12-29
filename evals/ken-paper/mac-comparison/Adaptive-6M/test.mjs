@@ -49,6 +49,24 @@ function setup(t,kind='crypto',now=tm(kind)){
  const run=(book=empty(),order=plan,packet=view(book),at=now+4000)=>transact(ctx,book,packet,order,quotes,at,owner,'daily')
  return {ctx,m,now,day,quotes,plan,view,run,owner,baseline,src,store,symbol}
 }
+test('US settlement pins reviewed headlines while rechecking the approval and research',async t=>{
+ const {ctx,now,day,plan,store,baseline}=setup(t,'us')
+ let at=now
+ ctx.news={has:()=>true,get:key=>key==='news.json'?{at,items:[],partial:false}:{ok:true,at}}
+ await startReview(ctx,now,async()=>plan)
+ const key='review_'+day+'.json',record=store.get(key)
+ assert.equal(record.market.newsReview.status,'checked')
+ at=now+2000
+ baseline()
+ const changed=structuredClone(record)
+ changed.market.newsReview.status='missing'
+ store.put(key,changed)
+ assert.throws(()=>settleReview(ctx,now+4000),/Reviewed news changed/)
+ store.put(key,record)
+ assert(settleReview(ctx,now+4000))
+ assert.equal(store.get(key).market.newsReview.asOf,now)
+ assert(!settleReview(ctx,now+5000))
+})
 for(const kind of ['crypto','us']){
  test(kind+' permits independent entry, leaves original state intact',t=>{
   const {m,ctx,view,run,symbol}=setup(t,kind),before=hash(m),o=mandate(ctx.seed)

@@ -1,7 +1,7 @@
 import {isDeepStrictEqual} from 'node:util'
-import {requiredDay,settledDay,outstandingDay,controlExecution,completeAt,timedPlan,ownEvidence,decidedAt,dailyDecidedAt} from './continuity.mjs'
+import {requiredDay,settledDay,outstandingDay,controlExecution,controlDecided,rejectedTarget,completeAt,timedPlan,dailyPlan,ownEvidence,decidedAt,dailyDecidedAt} from './continuity.mjs'
 import {firstDay} from './daily.mjs'
-import {costs,missingReceipts} from '../Recovery-6M/freshness.mjs'
+import {costs,missingReceipts,reconcileCalls} from '../Recovery-6M/freshness.mjs'
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {arm,dir,readOnly,validPlan} from './policy.mjs'
@@ -11,7 +11,7 @@ const safe=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').repla
 function meter(db){
  const f=join(db.root,'meter.ndjson')
  if(!existsSync(f))return []
- return readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(s=>JSON.parse(s))
+ return reconcileCalls(readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(s=>JSON.parse(s)))
 }
 function cost(list){
  const {ai,knownAI,unpriced}=costs(list)
@@ -81,13 +81,9 @@ export function pairedSignals(control,adaptive,start,now){
    !x.plan&&!y.plan&&!x.trades?.length&&!y.trades?.length
   if(!verifiedPolicy(y))unverifiedVersion++
   matched++
-  const execution=controlExecution(x)
-  const refused=x.status==='hold'&&!x.signal.observationOnly&&execution.refusedOnly&&
-   x.plan?.action==='target'&&validPlan(x.plan)&&timedPlan(x)
-  const decided=['hold','filled'].includes(x.status)&&!execution.blocked&&
-   (x.plan?validPlan(x.plan)&&(x.status!=='filled'||x.plan.action==='target'):x.status==='hold')
+  const refused=rejectedTarget(x),decided=controlDecided(x)
   if(!finished(x)||!finished(y)||x.signal.observationOnly&&!observed||x.status==='simulated'||y.status==='filled'||
-    (['hold','filled'].includes(x.status)&&!decided&&!refused)||
+    (['hold','filled'].includes(x.status)&&!observed&&!decided&&!refused)||
     (['hold','simulated'].includes(y.status)&&!decidedAt(y,now))){unsettled++;continue}
   if(y===adaptive.at(-1))last=refused?{at,completed:x.completed,signal:x.signal,version:x.version,status:'blocked'}:x
   if(x.signal.observationOnly||!verifiedPolicy(y))continue
@@ -122,7 +118,7 @@ function lines(c,now,feed){
  // The closing entry wraps its account snapshot with execution details.
  const {trades:_trades,attempts:_attempts,...controlBook}=baseline?.accounts?.[arm]??{}
  const mismatch=(r,other)=>!other||r.day!==other.day||r.controlAt!==other.at||
-  !(r.controlAt<=r.at&&r.at<=now)||!validPlan(r.plan)||!validPlan(r.controlPlan)||
+  !(r.controlAt<=r.at&&r.at<=now)||!dailyPlan(r.plan,r.controlAt)||!dailyPlan(r.controlPlan,r.controlAt)||
   !r.control||!isDeepStrictEqual(r.control,other.accounts?.[arm])||
   !isDeepStrictEqual(r.controlPlan,other.intents?.[arm])||
   !settledDay(r,kind,r.day,now)||!settledDay(other,kind,r.day,now)||kind==='us'&&r.closed<other.closed
@@ -142,8 +138,8 @@ function lines(c,now,feed){
   const review=main&&failure?{id:missing,day:missing,status:'blocked',at:attempt.started,completed:attempt.failedAt,
    reason:'Daily review failed. No decision was settled.'}:row
   // Old journals can contain contradictory holds. Preserve actual fills, never display their proposal as a decision.
-  const invalid=review&&((review.plan!=null&&!validPlan(review.plan))||
-   !main&&['hold','simulated'].includes(review.status)&&(!validPlan(review.plan)||review.status==='simulated'&&review.plan.action!=='target'))
+  const invalid=review&&((review.plan!=null&&!(main?dailyPlan(review.plan,review.controlAt):validPlan(review.plan)))||
+   !main&&['hold','simulated'].includes(review.status)&&(!timedPlan(review)||!review.plan||review.status==='simulated'&&review.plan.action!=='target'))
   const rejected=invalid||review?.status==='blocked'||!!review?.blocked?.length
   const blockers=review?.blocked?.map(t=>t.blocked??t.reason).filter(v=>typeof v==='string'&&v.trim())
   const reason=invalid?'Inconsistent plan. Review the original receipt.':rejected?(blockers?.join(', ')||(!review.plan&&review.reason)||'Execution blocked. Check the evidence, timing and risk limits.'):
@@ -164,7 +160,7 @@ function lines(c,now,feed){
   const unpriced=gap||quotes?.status==='stale'||(!main&&(stale(a,original)||stale(b,v)))
   function verifiedCost(root,history,receipts){
    const measured=cost(receipts)
-   return missingReceipts(root,history,receipts,arm)?{...measured,usd:null,tokens:null,missingMeter:true}:measured
+   return receipts.some(r=>r.duplicateReceipt)||missingReceipts(root,history,receipts,arm)?{...measured,usd:null,tokens:null,missingMeter:true}:measured
   }
   const controlRows=main?controls:original.history.filter(e=>e.at>=start.at&&e.at<=now)
   const A=account(a,verifiedCost(main?src.root:live.root,controlRows,ac))

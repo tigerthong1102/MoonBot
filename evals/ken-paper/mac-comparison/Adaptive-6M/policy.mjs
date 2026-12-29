@@ -41,10 +41,10 @@ export function mandate(seed){
 }
 const pos=n=>Number.isFinite(n)&&n>0
 const pct=(a,b)=>+(100*(a/b-1)).toFixed(4)
-export function evaluate(ctx,raw,book,owner,applied=[],prior=[],preview=false){
+export function evaluate(ctx,raw,book,owner,applied=[],prior=[],preview=false,reviewedNews){
  const {seed,src,kind}=ctx,us=kind==='us',o=mandate(seed),m=structuredClone(raw)
  if(us&&!preview){
-  try{m.newsReview=newsPacket(readOnly(newsFolder),m.at)}
+  try{m.newsReview=reviewedNews??newsPacket(ctx.news??readOnly(newsFolder),m.at)}
   catch{m.newsReview={status:'unavailable',items:[]}}
  }
  const keys=[...o.watch,us?'SPY':'BTC']

@@ -1,8 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {coverage, changes, costs, observe} from './freshness.mjs'
+import {coverage, changes, costs, observe, readMeter} from './freshness.mjs'
+import {recorded,recentPlans} from './journal.mjs'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 const day = 86400000, now = Date.parse('2026-12-29T04:00:00Z')
 const current = {day:'2026-12-28',closed:'2026-12-28',marked:now,book:{nav:50100}}
+test('Recovery excludes blocked or out-of-order plans from the next review',()=>{
+ const entry={at:90,completed:100,status:'hold',plan:{action:'hold',at:95}}
+ const rejected=[{blocked:[{blocked:'ineligible'}]},{attempts:[{blocked:'owner'}]},{completed:101},{at:105},
+  {plan:{action:'hold',at:89}},{plan:{action:'hold',at:101}}].map(patch=>({...entry,...patch}))
+ assert(rejected.every(h=>recorded(h,100).inconsistent))
+ assert.deepEqual(recentPlans({history:[entry,...rejected]},100),[entry])
+})
+test('Recovery reconciles timestamps and duplicate attempts on its published meter prefix',t=>{
+ const root=mkdtempSync(join(tmpdir(),'ken-meter-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const history=[{id:'event',at:90,completed:100,plan:{action:'hold'}}]
+ const receipt={id:'strong-both',day:'event',stage:'ceo',ok:true,start:95,ms:5,apiEquivalentUSD:.5}
+ const read=rows=>{
+  writeFileSync(join(root,'meter.ndjson'),rows.map(r=>JSON.stringify(r)+'\n').join(''))
+  return readMeter(root,history,undefined,100).summary
+ }
+ const late=read([{...receipt,ms:6}])
+ assert.equal(late.ai,null)
+ assert.equal(late.knownAI,0)
+ assert.equal(read([receipt,{...receipt,ok:false}]).ai,1)
+ const twice=read([receipt,receipt])
+ assert.equal(twice.ai,null)
+ assert.equal(twice.knownAI,.5)
+ assert.equal(twice.calls,1)
+})
 test('a fresh crypto mark never masks missing equity closes',()=>{
  for (const kind of ['us','mixed']){
   const lag=coverage(kind,{...current,closed:'2026-12-21'},now)

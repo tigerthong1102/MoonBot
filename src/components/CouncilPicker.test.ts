@@ -329,7 +329,7 @@ it("counts distinct adviser models against the chosen panel size and shows the p
       state: "waiting", due: Date.now(), members: seats, ratings: [], count: 1,
       config: { chair: "ken", staff: ["finance", "ops"], advisers: ["a", "b", "same"], goal: "Margin",
         unit: "USD", warning: 10, everyDays: 14, seats: 3 },
-      last: { asOf: Date.now(), headroom: 70, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+      last: { asOf: Date.now(), headroom: 70, accounts: {}, operations: {}, decision: { pick: 0, next: "Check the deposit." }, advice: [],
         delay: { spareCash: -60, warning: 10, switches: [
           { pick: 1, days: [30], spareCash: 40, netDelta: 58, baselineDelta: -7, signals: ["DOCK"] },
           { pick: 1, days: [90, 365], spareCash: 40, netDelta: -7, opportunity: { pick: 2, cost: 6 } },
@@ -345,10 +345,17 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     await vi.waitFor(() => expect(node.textContent).toContain("10 USD"));
     expect(node.querySelector('[role="status"]')?.textContent).toContain("60 USD");
     expect(node.textContent).toContain("-60 ≤ 10 USD");
+    expect(node.textContent).toMatch(/Next step · Check the deposit\..*Financial comparison only/);
     expect(node.textContent).toContain("Financial comparison only. Verify approval before switching.");
     expect(node.textContent).toContain("Maximum expected gain over inaction");
     const cashChanges = [...node.querySelectorAll("p")].filter(p => p.textContent?.includes("Cash change vs Ken"));
     expect(cashChanges.map(p => p.querySelector("bdi")?.textContent)).toEqual(["+100 USD", "+110 USD"]);
+    for (const change of cashChanges) {
+      const amount = change.querySelector("bdi")!;
+      expect(amount.classList.contains("inline-block")).toBe(true);
+      expect(amount.classList.contains("max-w-full")).toBe(true);
+    }
+    expect(cashChanges[0]!.parentElement!.querySelector("summary")?.classList.contains("touch:min-h-11")).toBe(true);
     expect(cashChanges[0]!.parentElement!.querySelector("details")?.textContent).toMatch(/Opportunity cost · 6 USD.*Risk control · A/);
     expect(cashChanges[1]!.parentElement!.querySelector("details")).toBeNull();
     expect(cashChanges[0]!.parentElement!.textContent).toMatch(/SAFE.*30 days.*DOCK.*\+58 USD.*90 days.*365 days.*-7 USD/);
@@ -432,6 +439,7 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
       click(label);
       expect(document.activeElement?.textContent).toBe("Cancel");
       click("Cancel");
+      expect(document.activeElement?.textContent).toBe(label);
       expect(posts()).toHaveLength(0);
     }
     const original = [...node.querySelectorAll("button")].find(b => b.textContent === "Retry review")!;
@@ -439,10 +447,22 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
     expect(original.isConnected).toBe(false);
     expect(document.activeElement?.textContent).toBe("Cancel");
     const confirm = [...node.querySelectorAll("button")].find(b => b.textContent === "Confirm · Retry review")!;
+    const fee = document.getElementById(confirm.getAttribute("aria-describedby")!);
+    expect(fee?.textContent).toContain("Earlier usage still counts. This may incur additional charges.");
     flushSync(() => confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })));
     expect(posts()).toHaveLength(0);
     expect(node.textContent).toContain("Earlier usage still counts. This may incur additional charges.");
     click("Cancel");
+    expect(document.activeElement?.textContent).toBe("Retry review");
+    expect(node.textContent).not.toContain("additional charges");
+    click("Retry review");
+    const parentKey = vi.fn();
+    review.addEventListener("keydown", parentKey);
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    flushSync(() => document.activeElement!.dispatchEvent(escape));
+    expect(escape.defaultPrevented).toBe(true);
+    expect(parentKey).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe("Retry review");
     expect(node.textContent).not.toContain("additional charges");
     click("Retry review");
     expect(posts()).toHaveLength(0);

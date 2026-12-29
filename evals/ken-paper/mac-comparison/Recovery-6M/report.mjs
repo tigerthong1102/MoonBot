@@ -6,18 +6,18 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('./',import.meta.url))
 const read=k=>JSON.parse(readFileSync(join(root,k),'utf8'))
-read.meter=(kind,history,meterBytes)=>readMeter(join(root,kind),history,meterBytes).summary
+read.meter=(kind,history,meterBytes,at)=>readMeter(join(root,kind),history,meterBytes,at).summary
 const vn=t=>new Date(t+25200000).toISOString().slice(0,16).replace('T',' ')
 const n=x=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'
 const clean=x=>typeof x==='string'&&x.length<=650&&!/(https?:|www\.|[\p{Cc}\u202a-\u202e\u2066-\u2069<>[\]]|sk-[a-z\d_-]{12,})/iu.test(x)?x.replace(/[|`*_]/g,' '):''
-function validCosts(r,history,source){
+function validCosts(r,history,source,at){
  const {calls,unpriced,knownAI,ai,missingMeter=false}=r
  if(!Number.isSafeInteger(calls)||calls<0||!Number.isSafeInteger(unpriced)||unpriced<0||unpriced>calls)return false
  if(!Number.isFinite(knownAI)||knownAI<0||(calls===unpriced&&knownAI!==0)||typeof missingMeter!=='boolean')return false
  if(!calls&&!missingMeter&&history.some(x=>x.plan&&x.plan.source!=='eligibility'&&x.review!==false))return false
  if(ai!==(missingMeter||unpriced?null:knownAI))return false
  if(r.afterAI!==undefined&&r.afterAI!==(ai===null?null:r.net-ai))return false
- return !source.meter||Object.entries(source.meter(r.kind,history,r.meterBytes)).every(([k,v])=>r[k]===v)
+ return !source.meter||Object.entries(source.meter(r.kind,history,r.meterBytes,at)).every(([k,v])=>r[k]===v)
 }
 export function recovering(now,source=read,since=now-72*3600000){
  try{
@@ -27,7 +27,7 @@ export function recovering(now,source=read,since=now-72*3600000){
   for(const r of rows){
    const s=source(r.kind+'/ledger.json')
    if(!Number.isFinite(r.asOf)||r.asOf>now||r.asOf<0||s.marked!==r.asOf||s.book.nav!==r.nav||s.history.length!==r.records||s.hold.nav!==r.hold||s.book.cash!==r.cash||Math.abs(s.opening.originalUSD-50000/.9)>.001)throw Error()
-   const history=s.history.map(recorded)
+   const history=s.history.map(h=>recorded(h,at))
    const totalFills=history.reduce((n,h)=>n+(h.trades?.length??0),0)
    // Legacy empty ledgers omitted these counters. Preserve event counts but do not attest to their costs.
    const noCounters=!totalFills&&s.book.fees===undefined&&s.book.friction===undefined&&r.fees===0&&r.impact===0
@@ -49,7 +49,7 @@ export function recovering(now,source=read,since=now-72*3600000){
    }
    const inconsistent=noCounters||history.some(h=>h.inconsistent)
    const legacy=noCounters&&[r.calls,r.unpriced,r.knownAI,r.ai,r.afterAI,r.missingMeter].every(x=>x===undefined)
-   if(!legacy&&!validCosts(r,s.history,source))throw Error()
+   if(!legacy&&!validCosts(r,s.history,source,at))throw Error()
    const missingMeter=legacy||!!r.missingMeter
    out.push({kind:r.kind,equity,inconsistent,missingMeter,knownAI:r.knownAI,unpriced:r.unpriced,...periods,asOf:vn(r.asOf),nav:r.nav,delta:r.delta,net:r.net,cash:r.cash,edge:r.edge,fees:noCounters?null:r.fees,impact:noCounters?null:r.impact,ai:missingMeter?null:r.ai,state:clean(r.state),warning:inconsistent||missingMeter||equity.missing||!!r.stale||Object.keys(r.alerts??{}).length>0||r.state==='Waiting for fresh quotes',pending:!!s.pending,
     when:latest?vn(latest.evidenceAt??latest.at):'',decisions:periodRows.length,blocked:periodRows.filter(x=>x.status==='blocked').length,action:latest?labels[latest.status]+(latest.status==='blocked'&&!latest.inconsistent&&latest===history.at(-1)&&r.last?.at===latest.completed&&r.last.issue?' · '+clean(r.last.issue.summary):''):'',reason:latest&&['preview','hold','simulated'].includes(latest.status)?clean(displayText(latest.plan?.reason)):'',changes:fills.map(t=>[t.side==='buy'?'buy':'sell',clean(t.symbol)+(r.kind==='tokens'?'x':'')]).map(x=>x.join(' ')).join(', ')})

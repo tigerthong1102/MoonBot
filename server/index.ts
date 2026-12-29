@@ -228,7 +228,7 @@ import { budgetRoot, createRequestBudgets } from "./request-budget.ts";
 import { appendRoomInput, noteAbsentRoomMembers, roomTurnTarget, type StartGroupTurnOptions } from "./host/room-turn-input.ts";
 import { MEMBER_STATUS_RULE, prepareMemberStatus, watchRoomStatus } from "./ken-room-status.ts";
 import { connectionApprovals, kenRunCap, startKenReviews } from "./routes/ken-reviews.ts";
-import { invokeRoomCouncil } from "./host/room-council.ts";
+import { hasSharedCouncilCap, invokeRoomCouncil } from "./host/room-council.ts";
 import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat } from "./room-council.ts";
 import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { capTokens, personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
 import { fleetAvailable, fleetSocketPath } from "./fleet-client.ts";
@@ -10624,6 +10624,7 @@ function startGroupTurn(
       await invokeRoomCouncil({ store, threadId, messageId: message.id, language, members: council.board ? boardMembers(members, group.kenBoardIds) : routableMembers, eligible, question: council, twinAnswer: () => options.sharedTwinId && aiTwin.sharedAnswer(group, threadId, options.sharedTwinId)?.text, selectedCount: group.kenBoardIds?.length,
         signal: operation.cancellation.signal, botIds: operation.botIds, trigger: options.trigger,
         chairId: group.defaultResponder.kind === "member" ? group.defaultResponder.botId : undefined,
+        sharedCap: hasSharedCouncilCap(cfg.usageCaps, spendState(cfg, DATA_DIR)?.monthlyUsd),
         cap: () => cfg.usageCaps?.run, prices: operatorPrices, book: bookTurnUsage, refreshUsage: () => flushUsageLedger(DATA_DIR).then(() => groupUsageReader.refresh()).catch(() => {}),
         checkBudget: id => { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, true, language); },
       });

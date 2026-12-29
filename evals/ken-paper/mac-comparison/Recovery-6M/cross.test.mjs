@@ -1,4 +1,4 @@
-import test from 'node:test'
+import {test as checkCase} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -16,7 +16,12 @@ import {assign} from './research.mjs'
 import {snapshot,publish} from './status.mjs'
 import {storage} from '../Paper-6M-runtime-806269f174/evals/ken-paper/company.mjs'
 const t=Date.parse('2026-12-21T14:38:00Z')
-const us=fund('us'),cr=fund('crypto'),m=hybrid(),x=tokens()
+let us,cr,m,x
+// The report arithmetic can run without the private handover records.
+const test=(name,runCase)=>checkCase(name,ctx=>{
+ if(!us)[us,cr,m,x]=[fund('us'),fund('crypto'),hybrid(),tokens()]
+ return runCase(ctx)
+})
 function trial(c,s){
  const raw={us:us.src.get('preview-quality.json'),crypto:cr.store.get('review_after_stale_input.json').market}
  const q={}
@@ -46,7 +51,8 @@ function reviewFixture(source){
  const market={day:s.day,at:row.at,facts}
  return {c,s,row,market}
 }
-for(const source of [us,cr,m,x])test(source.kind+' execution marks survive a permanent stop without committing fills',async ctx=>{
+for(const kind of ['us','crypto','mixed','tokens'])test(kind+' execution marks survive a permanent stop without committing fills',async ctx=>{
+ const source={us,crypto:cr,mixed:m,tokens:x}[kind]
  ctx.mock.method(Date,'now',()=>t)
  const {c,s,row,market}=reviewFixture(source)
  const {raw}=trial(c,s),q={},grounds={}
@@ -254,7 +260,7 @@ test('Four rows rendered, stale or tampered results cannot be represented as cur
   results.rows[0][field]=saved
  }
 })
-test('AI totals agree with call counts, available receipts and the known subtotal',()=>{
+checkCase('AI totals agree with call counts, available receipts and the known subtotal',()=>{
  const at=Date.parse('2026-12-29T16:00Z')
  const ledger={marked:at,day:'2026-12-29',history:[],opening:{nav:50000,originalUSD:50000/.9},hold:{nav:50000},book:{nav:50000,cash:0,fees:0,friction:0}}
  const row={asOf:at,nav:50000,delta:0,net:50000-50000/.9,hold:50000,edge:0,cash:0,fees:0,impact:0,records:0,calls:2,ai:1,knownAI:1,unpriced:0,missingMeter:false}

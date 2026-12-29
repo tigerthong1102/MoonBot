@@ -54,6 +54,7 @@ export async function startReview(ctx,now,decide=reason){
  const prior=prev.history.findLast(x=>x.review)?.eligible??[]
  const market=evaluate(ctx,raw,book,owner,applied,prior)
  const item={day,started:now,inputHash:hash(raw),prevHash:hash(prev),owner,book,applied,prior,market,status:'thinking'}
+ if(kind==='us')item.newsHash=hash(market.newsReview)
  store.put(key,item)
  const review=kind==='crypto'||raw.review
  try{
@@ -95,12 +96,14 @@ export function settleReview(ctx,now){
  if(s.history.at(-1)?.day===day)return kind==='us'?closePair(ctx,s,row,now):false
  const key=freshKey(day)
  if(!store.has(key)||store.get(key).status!=='ready')return false
- const {inputHash,prevHash,owner,book,applied,prior,market,review,plan}=store.get(key)
+ const {inputHash,prevHash,owner,book,applied,prior,market,review,plan,newsHash}=store.get(key)
  assert.equal(hash(s),prevHash)
  assert.equal(hash(src.get(researchKey(day))),inputHash)
  assert(row.at<=now&&row.at>=plan.at&&row.at>=row.intents[arm].at&&inWindow(seed,row.at),'No paired decision window')
  assert.deepEqual(ctx.owner(),owner)
- const check=evaluate(ctx,src.get(researchKey(day)),book,owner,applied,prior)
+ // A later feed refresh belongs to the next review. Recheck all other inputs.
+ if(kind==='us'&&newsHash!==undefined)assert.equal(hash(market.newsReview),newsHash,'Reviewed news changed')
+ const check=evaluate(ctx,src.get(researchKey(day)),book,owner,applied,prior,false,market.newsReview)
  assert.deepEqual(JSON.parse(JSON.stringify(check)),market,'Approval changed')
  const quotes=src.get(pricesKey(day))
  for(const q of Object.values(quotes))assert(q.at>=row.intents[arm].at&&q.at<=row.at)

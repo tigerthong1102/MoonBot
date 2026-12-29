@@ -1,7 +1,6 @@
 import {priorSession} from '../Paper-6M-runtime-806269f174/evals/ken-paper/equities.mjs'
-import {validPlan} from '../Adaptive-6M/policy.mjs'
-import {requiredDay,settledDay,controlExecution} from '../Adaptive-6M/continuity.mjs'
-import {missingReceipts} from '../Recovery-6M/freshness.mjs'
+import {requiredDay,settledDay,controlExecution,completeAt,controlDecided,rejectedTarget,dailyPlan} from '../Adaptive-6M/continuity.mjs'
+import {missingReceipts,reconcileCalls,completedAt} from '../Recovery-6M/freshness.mjs'
 import {recovering,lines as recoveryLines} from '../Recovery-6M/report.mjs'
 import {comparison,describe,extra,reportLines} from '../Adaptive-6M/brief-bridge.mjs'
 import {existsSync,readFileSync} from 'node:fs'
@@ -20,37 +19,42 @@ const vn=t=>new Date(t+7*hours).toISOString().slice(0,16).replace('T',' ')
 const fileLink=(title,file)=>'['+title+'](<'+file+'>)'
 import {anchor,due,slotAt,period,previousSlot} from './cadence.mjs'
 export {slotAt}
-export function usage(rows){
+export const usage=rows=>totals(reconcileCalls(rows))
+function totals(rows){
  const known=rows.filter(r=>Number.isFinite(r.apiEquivalentUSD)&&r.apiEquivalentUSD>=0)
  const counted=rows.filter(r=>[r.usage?.input,r.usage?.output].every(n=>Number.isFinite(n)&&n>=0))
  const knownTokens=counted.reduce((sum,r)=>sum+r.usage.input+r.usage.output,0)
  const knownUSD=+known.reduce((sum,r)=>sum+r.apiEquivalentUSD,0).toFixed(6)
- return {calls:rows.length,tokens:counted.length===rows.length?knownTokens:null,usd:known.length===rows.length?knownUSD:null,
+ const duplicate=rows.some(r=>r.duplicateReceipt)
+ return {calls:rows.length,tokens:!duplicate&&counted.length===rows.length?knownTokens:null,usd:!duplicate&&known.length===rows.length?knownUSD:null,
+  ...(duplicate?{duplicateReceipts:true}:{}),
   knownTokens,knownUSD,missingTokens:rows.length-counted.length,unpriced:rows.length-known.length}
 }
 const meter=p=>existsSync(join(p,'meter.ndjson'))?readFileSync(join(p,'meter.ndjson'),'utf8').split('\n').filter(Boolean).map(s=>JSON.parse(s)):[]
 const generations='brief-generations.json'
-const completedAt=e=>Number.isFinite(e.ms)&&e.ms>=0?e.start+e.ms:e.start
+const newsGenerations='news-generations.json'
 const briefCall=(e,key)=>e.id==='strong-ken'&&e.day===key&&e.stage==='ownerBrief'
 const successful=e=>e.ok===true&&e.model===top&&e.usage?.model===top
-const incompleteReport=u=>Object.assign(u,{missingReceipt:true,recordedCalls:u.calls,calls:null,tokens:null,usd:null})
+function incompleteReport(u,report=true,news=false){
+ return Object.assign(u,{missingReceipt:true,...(news?{missingNews:true,missingReport:report}:{}),recordedCalls:u.calls,calls:null,tokens:null,usd:null})
+}
 function recordGeneration(store,key,completed){
  const index=store.has(generations)?store.get(generations):{}
  if(!Object.hasOwn(index,key))store.put(generations,{...index,[key]:completed})
 }
 export function periodUsage(places,since,now){
  const rows=[]
- let missing=0,missingReport=false
+ let missing=0,missingReport=false,missingNews=false
  for(const p of places){
-  const receipts=meter(p)
-  const activeCalls=receipts.filter(e=>{
-   if(!Number.isFinite(e.start))return false
-   const completed=completedAt(e)
-   return Number.isFinite(completed)&&completed>since&&completed<=now
-  })
-  rows.push(...activeCalls)
+  const receipts=reconcileCalls(meter(p).filter(e=>completedAt(e)<=now))
+  const activeCalls=receipts.filter(e=>completedAt(e)>since)
+  for(const r of activeCalls)rows.push(r)
   if(existsSync(join(p,generations)))missingReport||=Object.entries(json(p,generations)).some(([key,at])=>
    at>since&&at<=now&&!activeCalls.some(e=>briefCall(e,key)&&successful(e)))
+  if(existsSync(join(p,newsGenerations))){
+   const paid=new Set(activeCalls.filter(e=>e.id==='us-news'&&e.ok===true&&e.model&&e.model===e.usage?.model).map(e=>e.cacheKey))
+   missingNews||=Object.entries(json(p,newsGenerations)).some(([key,at])=>at>since&&at<=now&&!paid.has(key))
+  }
   const incomplete=['ledger','daily','intraday','journal'].some(name=>{
    const file=join(p,name+'.json')
    if(!existsSync(file))return false
@@ -63,30 +67,30 @@ export function periodUsage(places,since,now){
   })
   if(incomplete)missing++
  }
- const all=usage(rows)
+ const all=totals(rows),news=totals(rows.filter(x=>x.id==='us-news'))
  if(missing)Object.assign(all,{missingJournals:missing,usd:null,tokens:null})
- if(missingReport)incompleteReport(all)
- return {all,news:usage(rows.filter(x=>x.id==='us-news')),desks:rows.filter(x=>x.stage?.startsWith('desk')).length,board:rows.filter(x=>/^(board|challenge|council|director|critique|objection|vote|second|first)/i.test(x.stage)).length,stages:[...new Set(rows.map(x=>x.stage))]}
+ if(missingNews)incompleteReport(news,false,true)
+ if(missingReport||missingNews)incompleteReport(all,missingReport,missingNews)
+ return {all,news,desks:rows.filter(x=>x.stage?.startsWith('desk')).length,board:rows.filter(x=>/^(board|challenge|council|director|critique|objection|vote|second|first)/i.test(x.stage)).length,stages:[...new Set(rows.map(x=>x.stage))]}
 }
 export function intraday(row,since,now,l=json(it,row.market,'ledger.json')){
- const events=l.history.filter(e=>Number.isFinite(e.completed)&&e.completed>since&&e.completed<=now&&e.at<=e.completed)
- const decided=e=>!e.signal?.observationOnly&&!controlExecution(e).blocked&&
-  (e.status==='hold'?e.plan==null||validPlan(e.plan):['filled','simulated'].includes(e.status)&&e.plan?.action==='target'&&validPlan(e.plan))
- const last=l.history.findLast(e=>decided(e)&&e.at<=e.completed&&e.completed<=now)
+ const events=l.history.filter(e=>completeAt(e,now)&&e.completed>since)
+ const last=l.history.findLast(e=>completeAt(e,now)&&controlDecided(e))
  const fresh=Object.values(row.indicators).filter(x=>now-x.at<60000&&x.at<=now&&x.price>0)
  const quotes=Math.min(row.current??0,fresh.length)
  const sources=Object.entries(last?.evidence?.facts??{}).filter(([k])=>!['BTC','SPY'].includes(k))
  return {market:row.market,mode:!row.active?'closed':quotes?'monitoring':'waiting',active:row.active,problem:!!row.problem,quotes,tracked:row.symbols.length,
   ready30:Math.min(quotes,fresh.filter(v=>v.moves?.[2]!=null).length),
-  book:l.book,decisions:events.filter(decided).length,blocked:events.filter(e=>e.status==='blocked').length,records:events.length,actions:events.filter(e=>controlExecution(e).fills?.length).map(e=>[e.status,e.signal?.symbol,e.paper?.status]),last:last&&{
+  book:l.book,decisions:events.filter(controlDecided).length,blocked:events.filter(e=>e.status==='blocked'||rejectedTarget(e)).length,records:events.length,actions:events.filter(e=>controlExecution(e).fills?.length).map(e=>[e.status,e.signal?.symbol,e.paper?.status]),last:last&&{
    time:vn(last.completed),freshDecision:last.completed>since,symbol:last.signal?.symbol,status:last.status,reason:last.reason,reverse:last.invalidation,
    trades:controlExecution(last).fills,blocked:last.blocked,paper:last.paper?.status,error:last.error,
    eligible:sources.filter(([,v])=>v.eligible).map(([k])=>k),dailyReturns30and60:row.market==='crypto'?sources.map(([k,v])=>[k,v.returns?.[30]?.toFixed(2),v.returns?.[60]?.toFixed(2)]):undefined
   }}
 }
+const uniqueLatest=d=>d.history.filter(r=>r.day===d.history.at(-1)?.day).length===1
 export function performance(d,kind='crypto'){
  const last=d.history.at(-1)
- if(!last)return []
+ if(!last||!uniqueLatest(d))return []
  const end=Date.parse(last.day)
  const earlier=days=>Number.isFinite(end)?new Date(end-days*86400000).toISOString().slice(0,10):null
  // The opening balance and the last available row are not substitutes for a missing close.
@@ -111,12 +115,13 @@ export function compareDay(d,kind,now){
  const h=d.history.at(-1)
  if(!h)return null
  const required=requiredDay(kind,now)
+ if(!uniqueLatest(d))return {day:h.day,required,gap:true,ambiguous:true,comparison:[]}
  const gap=!settledDay(h,kind,required,now)
  const comparison=performance(d,kind).map(row=>gap?{...row,day:null,week:null}:row)
  const account=h.accounts?.['strong-both']
  const intent=h.intents?.['strong-both']
  const {blocked,fills}=controlExecution(gap?undefined:account)
- const invalid=!gap&&intent!=null&&!validPlan(intent)
+ const invalid=!gap&&intent!=null&&!dailyPlan(intent,h.at)
  return {day:h.day,required,gap,comparison,blocked:blocked||invalid||undefined,
   reason:gap||blocked||invalid||!account?undefined:intent?.reason,reference:fills}
 }
@@ -180,8 +185,10 @@ function fees(u){
   if(calls>u.missingTokens)parts.push(n(u.knownTokens)+' known tokens')
   if(calls>u.unpriced)parts.push(n(u.knownUSD)+' USD known')
   if(u.missingJournals)parts.push(n(u.missingJournals)+' journals with missing receipts')
-  return [...parts,'Missing receipt for the completed report · total calls, tokens and cost unknown'].join(' · ')
+  const source=u.missingNews?u.missingReport?'the completed report and news analysis':'news analysis':'the completed report'
+  return [...parts,'Missing receipt for '+source+' · total calls, tokens and cost unknown'].join(' · ')
  }
+ if(u.duplicateReceipts)return 'Duplicate receipts · '+n(u.knownTokens)+' known tokens · '+n(u.knownUSD)+' USD known · total unavailable'
  if(u.missingJournals)return n(u.calls)+' recorded calls · '+n(u.knownTokens)+' known tokens · '+n(u.knownUSD)+' USD known · total unavailable · journals with missing receipts: '+u.missingJournals
  const tokens=u.missingTokens?u.missingTokens===u.calls?'unknown tokens':n(u.knownTokens)+' known tokens, '+u.missingTokens+' missing':n(u.tokens)+' tokens'
  const dollars=u.unpriced?u.unpriced===u.calls?'unknown cost':n(u.knownUSD)+' USD known, '+u.unpriced+' unpriced':n(u.usd)+' USD equivalent'
@@ -205,7 +212,9 @@ export function render(ctx,report,cost,links=[],mode='report'){
  for(const market of (mode==='report'?['crypto','us']:mode==='daily'?['crypto']:mode==='close'?['us']:[])){
   const day=ctx.dailyComparison?.[market]
   if(day){
-   s.push('','**Daily ledger · '+(market==='crypto'?'Crypto':'US equities')+' · '+day.day+'**',
+   s.push('','**Daily ledger · '+(market==='crypto'?'Crypto':'US equities')+' · '+day.day+'**')
+   if(day.ambiguous){s.push('⚠ Multiple entries for this session. NAV and comparisons are unavailable.');continue}
+   s.push(
     day.gap?'⚠ Coverage gap. Expected '+day.required+'. Historical NAV only.':'Simulated USD · Latest session and trailing seven days. Unknown means the matching close is unavailable.',
     '| Strategy | NAV | Session | 7 days | Fees |','|---|---:|---:|---:|---:|')
    for(const row of day.comparison){

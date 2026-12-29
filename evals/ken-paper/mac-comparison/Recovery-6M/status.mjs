@@ -10,10 +10,10 @@ import {incompleteReview} from '../Adaptive-6M/status.mjs'
 export function snapshot(c,now,out){
  const s=c.store.get(key),b=s.book,o=s.opening
  check(c,s)
- const {calls,meterBytes,summary:{ai,knownAI,unpriced,missingMeter}}=readMeter(c.store.root,s.history)
+ const {calls,meterBytes,summary:{ai,knownAI,unpriced,missingMeter}}=readMeter(c.store.root,s.history,undefined,now)
  const equity=coverage(c.kind,s,now)
  const periods=out?observe(out,c.kind,s,now,equity.missing):{period1:null,period7:null}
- const history=s.history.map(recorded)
+ const history=s.history.map(h=>recorded(h,now))
  const last=history.at(-1),lastFill=history.findLast(h=>h.trades?.length)
  const issue=incompleteReview(last,calls,now)
  const inconsistent=history.some(h=>h.inconsistent)
@@ -38,9 +38,9 @@ function dossiers(c){
  return top+'<p>'+esc(a.priority)+'</p>'+a.positions.map(x=>'<details><summary>'+esc(x.symbol)+(c.kind==='tokens'?'x':'')+' · '+esc(name[x.view])+'</summary><p>'+esc(displayText(x.why))+'</p><p><b>Risk</b> · '+esc(displayText(x.risk))+'</p><p><b>Revisit when</b> · '+esc(displayText(x.revisit))+'</p></details>').join('')+
  '<p>'+a.work.map(t=>'<b>'+esc(displayText(t.desk))+'</b> · '+esc(displayText(t.question))).join('<br>')+'</p>'
 }
-function panel(c,r){
+function panel(c,r,at){
  const s=c.store.get(key)
- const history=s.history.slice(-15).reverse().map(recorded).map((h,i)=>{
+ const history=s.history.slice(-15).reverse().map(h=>recorded(h,at)).map((h,i)=>{
   const text=h.inconsistent?'Check the evidence before relying on this entry.':h.status==='blocked'?'Balances unchanged. '+(h.blocked??[]).map(t=>t.reason??t.blocked).map(displayText).map(esc).join(', '):esc(displayText(h.plan?.invalidation))
   return '<details '+(i?'':'open')+'><summary>'+vn(h.completed)+' · '+esc(labels[h.status])+'</summary><p>'+esc(i===0?r.last.reason:displayText(h.reason))+'</p><p>'+text+'</p>'+
    (h.trades??[]).map(t=>'<p><b>'+(t.side==='buy'?'Buy ':'Sell ')+esc(t.symbol)+(r.kind==='tokens'?'x':'')+' · '+n(t.qty,8)+' × '+n(t.price,6)+' USD</b> · Fee '+n(t.fee)+' USD'+(t.partial?' · Remaining '+n(t.unfilled,8)+' unfilled':'')+'<br>'+esc(displayText(t.reason))+'</p>').join('')+
@@ -65,5 +65,5 @@ function panel(c,r){
 export function publish(active,out,at){
  const rows=active.map(c=>snapshot(c,at,out))
  out.put('results.json',{mode:'simulation-only',at,rows})
- out.write('Status.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;"><title>Ken · Portfolio recovery</title>'+'<style>*{box-sizing:border-box}body{font:16px/1.55 system-ui;background:#edf3f6;color:#183345;margin:auto;padding:22px;max-width:1000px;font-variant-numeric:tabular-nums}h1,h2,h3{line-height:1.2}section{padding:22px;background:white;border-radius:18px;margin:24px 0;box-shadow:0 4px 20px #1d45680a}a,summary,.top b{color:#08665e;font-weight:600}summary{cursor:pointer;padding:10px 0}details{padding:8px 0;border-top:1px solid #e2eaef}.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.grid div,.warn{background:#f1f6f8;border-radius:10px;padding:12px;font-size:14px}.warn{background:#fff3db;color:#844811}strong{display:block;font-size:20px}.red{color:#a52a38}.scroll{overflow:auto}table{font-size:14px;width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:8px;border-bottom:1px solid #e2eaef}td:first-child,th:first-child{text-align:left}@media(max-width:740px){body,section{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}strong{font-size:17px}}</style>'+'<main><b>KEN CEO &nbsp; / &nbsp; PAPER SIMULATION &nbsp; / &nbsp; USD</b><h1>Portfolio recovery</h1><p>Updated '+vn(at)+' UTC+7 · Snapshot only. Reload by '+vn(at+120000)+' UTC+7 to check freshness.</p><p>Each portfolio started with $50,000 in assets, no cash and a $55,555.56 cost basis. Each benchmark holds the original assets. NAV includes trading costs. AI estimates are separate from billing. Tokenized stocks are tracked separately.</p>'+active.map((c,i)=>panel(c,rows[i])).join('')+'</main></html>')
+ out.write('Status.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;"><title>Ken · Portfolio recovery</title>'+'<style>*{box-sizing:border-box}body{font:16px/1.55 system-ui;background:#edf3f6;color:#183345;margin:auto;padding:22px;max-width:1000px;font-variant-numeric:tabular-nums}h1,h2,h3{line-height:1.2}section{padding:22px;background:white;border-radius:18px;margin:24px 0;box-shadow:0 4px 20px #1d45680a}a,summary,.top b{color:#08665e;font-weight:600}summary{cursor:pointer;padding:10px 0}details{padding:8px 0;border-top:1px solid #e2eaef}.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.grid div,.warn{background:#f1f6f8;border-radius:10px;padding:12px;font-size:14px}.warn{background:#fff3db;color:#844811}strong{display:block;font-size:20px}.red{color:#a52a38}.scroll{overflow:auto}table{font-size:14px;width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:8px;border-bottom:1px solid #e2eaef}td:first-child,th:first-child{text-align:left}@media(max-width:740px){body,section{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}strong{font-size:17px}}</style>'+'<main><b>KEN CEO &nbsp; / &nbsp; PAPER SIMULATION &nbsp; / &nbsp; USD</b><h1>Portfolio recovery</h1><p>Updated '+vn(at)+' UTC+7 · Snapshot only. Reload by '+vn(at+120000)+' UTC+7 to check freshness.</p><p>Each portfolio started with $50,000 in assets, no cash and a $55,555.56 cost basis. Each benchmark holds the original assets. NAV includes trading costs. AI estimates are separate from billing. Tokenized stocks are tracked separately.</p>'+active.map((c,i)=>panel(c,rows[i],at)).join('')+'</main></html>')
 }

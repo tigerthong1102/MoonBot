@@ -2,7 +2,7 @@
     <string name="account_agent_new">Yeni AI Agent</string>
     <string name="account_agent_name">AI Agent adı</string>
     <string name="account_group_name">Grup adı</string>
-    <string name="account_group_member_help">Hesabınızdan 2–12 AI Agents seçin.</string>
+    <string name="account_group_member_help">En az 2 AI Agents seçin.</string>
     <string name="account_group_default_responder">Varsayılan yanıtlayan</string>
     <string name="account_group_managed">Yönetilen grup · Her turda seçilen bir AI Agent yanıt verir</string>
     <string name="account_group_unavailable">Bu konuşma kullanılamıyor. Gruplara dönüp tekrar deneyin.</string>

@@ -29,9 +29,12 @@ final class PhoneBotLookTests: XCTestCase {
         XCTAssertThrowsError(try PhoneBotLook.portrait(Data(count: PhoneBotLook.limit + 1)))
         XCTAssertEqual(target.read(), portrait)
         try target.save(PhoneBotLook(mascot: "animal-dog"))
+        try file("alpha", "two").save(PhoneBotLook(mascot: "animal-dog"))
         XCTAssertEqual(target.read()?.mascot, "animal-dog")
+        XCTAssertEqual(file("alpha", "two").read()?.mascot, "animal-dog")
         XCTAssertNil(target.read()?.photo)
         try target.save(nil)
         XCTAssertNil(target.read())
+        XCTAssertEqual(file("alpha", "two").read()?.mascot, "animal-dog")
     }
 }

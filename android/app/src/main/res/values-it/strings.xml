@@ -265,6 +265,12 @@
     <string name="ui_snooze">Posticipa %1$s</string>
     <string name="ui_something_went_wrong">Si è verificato un errore</string>
     <string name="ui_speak_replies">Leggi le risposte ad alta voce</string>
+    <string name="ui_voice_mic_access">Per dettare serve l’accesso al microfono. Attivalo in Impostazioni → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">La dettatura non è disponibile per questa lingua.</string>
+    <string name="ui_voice_start_failed">Impossibile attivare il microfono.</string>
+    <string name="ui_voice_transcribe_failed">Impossibile trascrivere l’audio.</string>
+    <string name="ui_retry_original_model">L’invio precedente non è stato confermato. Controlla la cronologia della chat e scegli il modello originale per riprovare.</string>
+    <string name="ui_send_unconfirmed_limit">L’invio di nuovi messaggi è sospeso perché il server non ha confermato 20 invii. Controlla la cronologia delle chat e i dati di utilizzo. Se riavvii l’app, perdi gli ID che permettono di riconoscere i nuovi tentativi e rischi un doppio addebito. Per riprovare, invia il messaggio invariato nella stessa chat, senza cambiare l’impostazione di salvataggio locale delle bozze. Ogni conferma del server libera spazio per un altro messaggio. Se hai dubbi, contatta l’assistenza prima di riprovare.</string>
     <string name="ui_start_dictation">Avvia la dettatura</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Stato</string>

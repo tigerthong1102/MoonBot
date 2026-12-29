@@ -1,8 +1,6 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -95,10 +93,11 @@ internal fun ZaloAttentionBar(session: Session, epoch: Long, links: ReceiveChann
             } finally { opening = false }
         }
     }) {
-        Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Ken · Zalo · " + event.count, style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ken · Zalo", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+                UnreadCount(event.count)
+            }
             Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             if (failed) Text(tr("Chưa mở được. Chạm để thử lại.", "Couldn’t open. Tap to retry."))
         }

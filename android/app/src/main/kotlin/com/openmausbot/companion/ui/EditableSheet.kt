@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.openmausbot.companion.R
 
@@ -50,7 +52,9 @@ internal fun DiscardEditsDialog(onCancel: () -> Unit, onDiscard: () -> Unit) {
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.ui_discard_changes)) },
         dismissButton = {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.ui_cancel)) }
+            TextButton(onClick = onCancel, modifier = Modifier.testTag("discard-edits-cancel")) {
+                Text(stringResource(R.string.ui_cancel))
+            }
         },
         confirmButton = {
             TextButton(onClick = onDiscard) { Text(stringResource(R.string.ui_discard_edits)) }

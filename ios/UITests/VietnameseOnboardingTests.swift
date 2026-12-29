@@ -61,6 +61,10 @@ final class VietnameseOnboardingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)
         #if MOBILE_CHAT_FIXTURE
         checkAccountOptions(app)
+        let screen = XCTAttachment(screenshot: app.screenshot())
+        screen.name = "Welcome-vi"
+        screen.lifetime = .keepAlways
+        add(screen)
         let computer = app.buttons["mobile-connect-computer"]
         XCTAssertEqual(computer.label, "Kết nối với máy tính")
         XCTAssertLessThan(app.buttons["mobile-login-send"].frame.midY, computer.frame.midY)

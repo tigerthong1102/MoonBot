@@ -8,4 +8,6 @@
     <string name="switch_empty">Ще немає чатів</string>
     <string name="switch_no_match">Збігів немає</string>
     <string name="switch_more">Інші чати</string>
+    <string name="switch_web_chats">Чати у вебверсії</string>
+    <string name="home_recent_chats">Нещодавні чати</string>
 </resources>

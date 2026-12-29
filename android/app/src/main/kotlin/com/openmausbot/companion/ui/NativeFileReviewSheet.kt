@@ -44,6 +44,7 @@ internal fun NativeFileReviewSheet(session: Session, scope: NativeFileReviewScop
     var failed by remember(scope) { mutableStateOf(false) }
     var invalid by remember(scope) { mutableStateOf(false) }
     val jobs = rememberCoroutineScope()
+    val maySend = requireChatSharing(session, scope)
     LaunchedEffect(scope) {
         val result = session.loadNativeFileReview(scope)
         if (session.nativeFileReviewIsCurrent(scope)) {
@@ -79,27 +80,38 @@ internal fun NativeFileReviewSheet(session: Session, scope: NativeFileReviewScop
                         Text(stringResource(R.string.native_file_review_select), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         BasicTextField(
                             value = selected,
-                            onValueChange = { next -> if (pending == null && next.text == selected.text) selected = next },
+                            onValueChange = { next -> if (pending == null && !sending && next.text == selected.text) selected = next },
                             readOnly = true,
-                            enabled = pending == null,
+                            enabled = pending == null && !sending,
                             textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp),
                             modifier = Modifier.weight(1f).fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline).padding(8.dp).verticalScroll(rememberScrollState()),
                         )
                         candidate?.let { Text(it.quote, maxLines = 3, style = MaterialTheme.typography.bodySmall) }
                         OutlinedTextField(
                             value = note, onValueChange = { note = it }, label = { Text(stringResource(R.string.native_file_review_note)) },
-                            enabled = pending == null, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth(),
+                            enabled = pending == null && !sending, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth(),
                         )
                         if (failed || priorAttempts > 0 && !sending) Text(stringResource(R.string.native_file_review_unknown), color = MaterialTheme.colorScheme.error)
                         Button(
                             onClick = {
                                 val exact = candidate ?: return@Button
                                 if (sending || !session.nativeFileReviewIsCurrent(scope) || priorAttempts >= 2) return@Button
-                                pending = exact; attempts = priorAttempts + 1; failed = false; sending = true
+                                if (!maySend()) return@Button
+                                sending = true
                                 jobs.launch {
-                                    val accepted = session.sendNativeFileReview(exact, scope)
-                                    sending = false
-                                    if (accepted) onDismiss() else failed = true
+                                    try {
+                                        if (!maySend()) return@launch
+                                        pending = exact
+                                        if (session.sendNativeFileReview(exact, scope)) {
+                                            onDismiss()
+                                        } else {
+                                            attempts = session.nativeFileReviewAttempts(exact, scope)
+                                            failed = attempts > 0
+                                            if (!failed) pending = null
+                                        }
+                                    } finally {
+                                        sending = false
+                                    }
                                 }
                             },
                             enabled = current && !invalid && !sending && priorAttempts < 2 && candidate != null,

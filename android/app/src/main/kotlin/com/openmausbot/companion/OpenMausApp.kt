@@ -72,6 +72,7 @@ class OpenMausApp : Application() {
         permissions = CompanionPermissions(this)
         onboarding = OnboardingPreferences(this)
         val sharing = getSharedPreferences("startupbot.mobile.chat.sharing", MODE_PRIVATE)
+        val pairingTokens = KeystoreTokenStore(this)
         session = Session(
             scope = appScope,
             connectionStore = DataStoreConnectionStore(this),
@@ -85,7 +86,7 @@ class OpenMausApp : Application() {
                     }.getOrDefault(emptyList())
                 }
             },
-            tokenStore = KeystoreTokenStore(this),
+            tokenStore = pairingTokens,
             forgetBotLooks = { id ->
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.openmausbot.companion.ui.PhoneBotLooks.forget(this@OpenMausApp, id)
@@ -94,6 +95,7 @@ class OpenMausApp : Application() {
             mobileSharing = com.openmausbot.companion.core.MobileChatSharing(
                 read = { sharing.getString(it, null) },
                 write = { key, value -> sharing.edit().putString(key, value).apply() },
+                readPairing = pairingTokens::read,
             ),
             onboardingStore = onboarding,
             deviceNameProvider = {

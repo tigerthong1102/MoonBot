@@ -50,15 +50,15 @@ enum DirectProvider: String, CaseIterable, Codable {
         else { return [:] }
         return Dictionary(uniqueKeysWithValues: allCases.map { provider in
             let id = provider == .claude ? "anthropic" : provider.rawValue.lowercased()
-            return (id, (entries[id] ?? [provider.example]).filter(provider.supportsChat))
+            return (id, (entries[id] ?? [provider.fallback]).filter(provider.supportsChat))
         })
     }()
 
     var models: [String] {
-        Self.catalog[self == .claude ? "anthropic" : rawValue.lowercased()] ?? [example]
+        Self.catalog[self == .claude ? "anthropic" : rawValue.lowercased()] ?? [fallback]
     }
 
-    private static let notChat = try! NSRegularExpression(pattern: #"(?:^|[.:/_-])(?:audio|speech|images?|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)"#)
+    private static let notChat = try! NSRegularExpression(pattern: #"(?:^|[.:/_-])(?:audio|speech|images?|dall-e|realtime|embed[a-z]*|moderation|whisper|transcrib[a-z]*|transcription|tts|sora|video|batch|rerank[a-z]*|live|codex|deep-research|computer-use|search-api|guard|instruct-search|asr|ocr|voice)(?:[.:/_-]|$)"#)
     private static let unsupportedOpenAI = try! NSRegularExpression(pattern: #"(?:-pro\b|-(?:turbo-instruct|search-preview|preview-search)(?:-|$))"#)
 
     func supportsChat(_ model: String) -> Bool {
@@ -83,34 +83,51 @@ enum DirectProvider: String, CaseIterable, Codable {
         }
     }
 
-    var example: String {
+    var example: String { models.first ?? fallback }
+
+    private var fallback: String {
         switch self {
-        case .openAI: "gpt-5.4-mini"
-        case .gemini: "gemini-4-hydrogen"
-        case .claude: "claude-haiku-4-5"
-        case .deepSeek: "deepseek-flash"
+        case .openAI: "gpt-6.3-astra"
+        case .gemini: "gemini-4-carbon"
+        case .claude: "claude-opus-5-6"
+        case .deepSeek: "deepseek-v4-pro"
         case .grok: "grok-4.7"
-        case .mistral: "mistral-small-latest"
-        case .qwen: "qwen-plus"
-        case .kimi: "kimi-k3"
-        case .minimax: "MiniMax-M3.1-Flash"
-        case .groq: "openai/gpt-oss-120b"
+        case .mistral: "mistral-large-latest"
+        case .qwen: "qwen4-max"
+        case .kimi: "kimi-k3.1-pro"
+        case .minimax: "MiniMax-M4"
+        case .groq: "qwen/qwen3.8-27b"
         case .glm: "glm-5.4"
-        case .openRouter: "openai/gpt-5.4-mini"
+        case .openRouter: "openai/gpt-6.3-astra"
         }
     }
 }
 
 struct DirectModelSelection {
-    var preset: String
+    private(set) var preset: String
+    private var automatic: Bool
     var custom: String
     var value: String { preset.isEmpty ? custom : preset }
 
     init(_ provider: DirectProvider, saved: String? = nil) {
         let models = provider.models
-        let initial = saved ?? models.first ?? provider.example
+        automatic = saved == nil
+        let initial = saved ?? provider.example
         preset = models.contains(initial) ? initial : ""
         custom = preset.isEmpty ? initial : ""
+    }
+
+    mutating func select(_ model: String) {
+        automatic = false
+        preset = model
+    }
+
+    mutating func apply(_ listing: DirectModelCatalog.Listing) {
+        if automatic, let recommended = listing.recommended {
+            preset = recommended
+        } else if preset.isEmpty, listing.models.contains(value) {
+            preset = value
+        }
     }
 }
 
@@ -151,11 +168,34 @@ struct DirectKeychain {
     let service: String
     init(service: String = "ai.startupbot.ios.direct-chat") { self.service = service }
 
+    #if DEBUG && MOBILE_CHAT_FIXTURE
+    private static let freshProviderFixture: Self = {
+        let fixture = Self(service: "ai.startupbot.ios.test.provider-home")
+        if ProcessInfo.processInfo.arguments.contains("--startupbot-test-fresh-welcome") {
+            try? fixture.delete()
+        }
+        return fixture
+    }()
+    private static let accountFixture: Self = {
+        let fixture = Self(service: "ai.startupbot.ios.test.account-home")
+        if ProcessInfo.processInfo.arguments.contains("--fresh-account-provider-fixture") {
+            try? fixture.delete()
+        }
+        return fixture
+    }()
+    #endif
+
     init(connectionID: String?) {
         #if DEBUG && MOBILE_CHAT_FIXTURE
-        if ProcessInfo.processInfo.arguments.contains("--isolated-api-home-test"), connectionID == nil {
-            self.init(service: "ai.startupbot.ios.test.provider-home")
-            return
+        if ProcessInfo.processInfo.arguments.contains("--isolated-api-home-test") {
+            if connectionID == nil {
+                self = Self.freshProviderFixture
+                return
+            }
+            if connectionID == "preview-current", ProcessInfo.processInfo.arguments.contains("-store-preview") {
+                self = Self.accountFixture
+                return
+            }
         }
         #endif
         if let connectionID {

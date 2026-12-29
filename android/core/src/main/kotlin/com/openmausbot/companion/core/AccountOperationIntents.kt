@@ -8,6 +8,7 @@ data class AccountGroupIntent(
     val attempt: AccountGroupSend? = null,
     val admitted: Boolean = false,
     val prepared: AccountGroupSend? = null,
+    internal val retried: Boolean = false,
 ) {
     val sendCandidate: AccountGroupSend? get() = attempt ?: prepared
 }
@@ -70,7 +71,7 @@ internal class AccountOperationIntents {
         if (pending != null) {
             val rowPresent = pending.admitted(page)
             state = if (rowPresent && pending.terminal(page) && !room.busy) {
-                state.copy(draft = "", attempt = null, admitted = false)
+                state.copy(draft = "", attempt = null, admitted = false, retried = false)
             } else {
                 state.copy(admitted = pending.canStop(page))
             }
@@ -102,15 +103,17 @@ internal class AccountOperationIntents {
         return input
     }
 
+    @Synchronized
     fun markDispatch(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend): Boolean {
         val current = chat(workspace,group) ?: return false
         if (current.sendCandidate != input) return false
-        if (current.attempt == null) chats[group.id] = current.copy(attempt = input, prepared = null)
+        chats[group.id] = current.copy(attempt = input, prepared = null, retried = current.attempt != null)
         return true
     }
 
+    @Synchronized
     fun rejectSend(workspace: AccountAgentWorkspace, group: AccountGroup, input: AccountGroupSend) {
         val current = chat(workspace,group) ?: return
-        if (current.attempt == input && !current.admitted) chats[group.id] = current.copy(attempt = null)
+        if (current.attempt == input && !current.admitted && !current.retried) chats[group.id] = current.copy(attempt = null)
     }
 }

@@ -9,6 +9,13 @@ export function visibleTo(member: "m" | "mine") {
 }
 export const visiblePost = visibleTo("m");
 
+const readThrough = `coalesce(json_extract(?4,'$."'||r.id||':'||m.after_seq||'"'),0)`;
+export const roomUnreadCount = `CASE WHEN m.state='active' AND last.seq>${readThrough} THEN (
+  SELECT count(*) FROM inbox_posts p
+  WHERE p.room=r.id AND p.author<>m.person AND p.created>=?2 AND ${visiblePost}
+    AND p.seq>${readThrough}
+) ELSE 0 END`;
+
 export async function searchHistory(db: D1Database, user: string, query: string, before: number | undefined, retention: number, language: string | null) {
   const limit = 25;
   const locale = language && ["tr", "az", "lt"].includes(language) ? language : "en";

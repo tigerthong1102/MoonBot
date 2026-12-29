@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
-import type { SearchHit } from "@/lib/search-hit";
+import { searchMatchText, type SearchHit } from "@/lib/search-hit";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
@@ -34,6 +34,7 @@ export function ChatFindBar({ threadId, onClose, inForkPanel = false }: { thread
       setLoading(false);
       return;
     }
+    setHits([]);
     setLoading(true);
     const timer = window.setTimeout(() => {
       void api(`/api/search?q=${encodeURIComponent(trimmed)}&limit=100&threadId=${encodeURIComponent(threadId)}`)
@@ -71,9 +72,9 @@ export function ChatFindBar({ threadId, onClose, inForkPanel = false }: { thread
           if (branch?.activeLeafId) dispatch({ type: "forkPanelActive", threadId: hit.threadId, activeLeafId: branch.activeLeafId });
         }
         dispatch({ type: "focusMessage", threadId: hit.threadId, messageId: hit.messageId,
-          matchText: hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength) });
+          matchText: searchMatchText(hit, query) });
       })()
-      : landOnSearchHit(hit, currentState, dispatch, showThreads);
+      : landOnSearchHit(hit, currentState, dispatch, showThreads, query);
     void landing.catch((error) =>
       dispatch({ type: "error", message: error instanceof Error ? error.message : t("chat.find.unavailable") }),
     );

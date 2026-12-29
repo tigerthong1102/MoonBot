@@ -205,9 +205,15 @@ SFSpeechRecognizer.requestAuthorization { status in
   // Recognize in the user's language: a hardcoded en-US recognizer
   // transcribes everyone else into nonsense. First preference that has an
   // available recognizer wins, with en-US as the last resort.
-  let candidates =
-    Locale.preferredLanguages.map { Locale(identifier: $0) }
-    + [Locale.current, Locale(identifier: "en-US")]
+  let args = CommandLine.arguments
+  let appLocales: [Locale]
+  if let index = args.firstIndex(of: "--fallback-language"), index + 1 < args.count {
+    appLocales = [Locale(identifier: args[index + 1])]
+  } else {
+    appLocales = []
+  }
+  let candidates = Locale.preferredLanguages.map { Locale(identifier: $0) }
+    + [Locale.current] + appLocales + [Locale(identifier: "en-US")]
   guard
     let recognizer = candidates.lazy.compactMap({ SFSpeechRecognizer(locale: $0) })
       .first(where: { $0.isAvailable })

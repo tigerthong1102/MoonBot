@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 import CompanionCore
 @testable import StartupBot
@@ -46,6 +47,25 @@ final class ModelSearchTests: XCTestCase {
         XCTAssertTrue(verified.hasConfirmedModelCatalog)
         XCTAssertEqual(verified.chatChoices(includeDefault: true), ["chat"])
         XCTAssertNotNil(verified.displayTokenRates(verified.models.options.first))
+    }
+
+    @MainActor
+    func testDesktopCatalogAndDirectAPIChoicesRemainSeparate() throws {
+        let catalog = AIProviderCatalog.current
+        XCTAssertEqual(catalog.registrationKeys.compactMap(\.api),
+                       [.openAI, .claude, .gemini, .openRouter, .grok, .deepSeek])
+        XCTAssertEqual(catalog.registrationKeys.compactMap { $0.logo },
+                       ["chatgpt", "claude", "gemini", "openrouter", "grok", "deepseek"])
+        for logo in Set(catalog.providers.compactMap({ $0.logo })) {
+            XCTAssertNotNil(UIImage(named: "provider_" + logo))
+        }
+        XCTAssertEqual(catalog.shortcuts.map(\.name), ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"])
+        XCTAssertEqual(Set(catalog.providers.map(\.id)).count, catalog.providers.count)
+        XCTAssertEqual(Set(catalog.keys.compactMap(\.api)), Set(DirectProvider.allCases))
+        XCTAssertEqual(catalog.keys.count, DirectProvider.allCases.count)
+        XCTAssertNil(try XCTUnwrap(catalog.providers.first { $0.id == "chatgpt" }).api)
+        XCTAssertEqual(catalog.providers.first { $0.id == "openai" }?.api, .openAI)
+        XCTAssertEqual(catalog.keys.first { $0.matches("Z.ai") }?.api, .glm)
     }
 
     func testFullProviderCatalogSearch() {

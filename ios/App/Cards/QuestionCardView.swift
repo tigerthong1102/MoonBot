@@ -7,6 +7,7 @@ struct StructuredQuestionCardView: View {
     let card: OptionCard
     let request: QuestionRequestCardData
     let key: QuestionSelections.Key
+    let disclosure: Text
     @EnvironmentObject private var session: Session
     @State private var form = QuestionAnswerForm()
     @State private var answering = false
@@ -19,7 +20,7 @@ struct StructuredQuestionCardView: View {
                 ForEach(request.questions.indices, id: \.self) { index in
                     let question = request.questions[index]
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(verbatim: question.header ?? AppLanguage.message("Question \(index + 1)")).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: question.header ?? AppLanguage.message("Question \(index + 1)")).font(.caption).foregroundStyle(Color.primary.opacity(0.76))
                         Text(question.question).font(.body).fixedSize(horizontal: false, vertical: true)
                         ForEach(question.options, id: \.label) { option in
                             Button {
@@ -30,7 +31,7 @@ struct StructuredQuestionCardView: View {
                                     Image(systemName: form.selected[index]?.contains(option.label) == true ? "checkmark.circle.fill" : "circle")
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(option.label)
-                                        if let detail = option.description { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                                        if let detail = option.description { Text(detail).font(.caption).foregroundStyle(Color.primary.opacity(0.76)) }
                                     }
                                     Spacer(minLength: 0)
                                 }
@@ -63,8 +64,10 @@ struct StructuredQuestionCardView: View {
                 let revision = session.clientRevision
                 let needsConsent = !session.allowsAI
                 if needsConsent && !sent {
-                    ProductPrivacyCopy.disclosure
-                        .font(.footnote).foregroundStyle(.secondary)
+                    disclosure
+                        .font(CompanionType.detail)
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Button {
                     guard revision == session.clientRevision, !answering, !sent else { return }
@@ -86,6 +89,8 @@ struct StructuredQuestionCardView: View {
                     else { Text("Send answers") }
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(ComputerHelp.buttonBlue)
+                .foregroundStyle(.white)
                 .disabled(answering || sent || form.answer(in: request) == nil)
                 .accessibilityIdentifier("question-submit")
             } else {

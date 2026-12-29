@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.avatar.AvatarImageRules
 import com.openmausbot.companion.core.AvatarCrop
+import com.openmausbot.companion.core.Connection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,6 +15,15 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class BotAvatarRulesTest {
+    @Test
+    fun chiefMatchesIOSAcrossDevicesAndUnicodeNames() {
+        val mobile = Connection(id = "mobile-a", name = "QA", host = "mobile.example.invalid", port = 443,
+            serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid")
+        assertEquals("animal-fox", BotAvatarRules.defaultChief(mobile, "Ken"))
+        assertEquals("animal-cat", BotAvatarRules.defaultChief(mobile, "Mây"))
+        assertEquals("animal-fox", BotAvatarRules.defaultChief(mobile.forNewPairing(), "Ken"))
+    }
+
 
     @Test
     fun `each crop wears the mask the Swift gives it`() {

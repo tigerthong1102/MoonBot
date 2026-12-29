@@ -675,20 +675,21 @@ async function deliverFcm(config: FcmConfig, payload: string, pushFetch: typeof 
 }
 
 // Inbox alerts never contain a paired computer ID, user text or an executable action.
-export async function deliverInboxAlert(config: PushConfig, row: Omit<DeviceRow, "purpose">,
+export async function deliverInboxAlert(config: PushConfig, row: Omit<DeviceRow, "purpose"> & { message_sound?: number | null },
   room: string, body: string, pushFetch: typeof fetch, now: number) {
   const alert = { title: "StartupBot", body };
   const id = "inbox-" + room;
   if (row.platform === "apns" && config.apns?.environments.has(row.environment)) {
     return deliverApns({ kind: "apns", config: config.apns, pushType: "alert", priority: 10,
       expiresInSeconds: 600, collapseId: id,
-      payload: { aps: { alert, sound: "default", "thread-id": id }, startupbotInboxRoom: room },
+      payload: { aps: { alert, ...(row.message_sound === 0 ? {} : { sound: "default" }), "thread-id": id }, startupbotInboxRoom: room },
     }, row.environment, row.token, pushFetch, now);
   }
   if (row.platform === "fcm" && config.fcm) {
+    const channel = row.message_sound == null ? {} : { channel_id: row.message_sound ? "inbox_messages_sound" : "inbox_messages_silent" };
     return deliverFcm(config.fcm, JSON.stringify({ message: {
       token: row.token, notification: alert, data: { startupbotInboxRoom: room },
-      android: { priority: "HIGH", ttl: "600s", notification: { tag: id } },
+      android: { priority: "HIGH", ttl: "600s", notification: { tag: id, ...channel } },
     } }), pushFetch, now);
   }
   return { kind: "unavailable" as const };

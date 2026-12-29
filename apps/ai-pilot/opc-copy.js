@@ -130,7 +130,6 @@ const labels = {
   opc_changed:["Another change was saved. Reload to review it.","Đã có thay đổi khác. Tải lại để xem."],
   opc_input_required:["Add a customer name, question and consent first.","Hãy nhập tên, câu hỏi và xác nhận sự đồng ý của khách."],
   opc_invalid:["Check the information and dates.","Kiểm tra thông tin và ngày tháng."],
-  opc_limit:["The pilot allows eight companies.","Bản thử nghiệm hỗ trợ tám công ty."],
   previous:["Previous versions","Các phiên bản trước"], yes:["Yes","Có"],no:["No","Không"],
   verify:["I rechecked these facts and consent","Tôi đã kiểm tra lại thông tin và sự đồng ý"],
   opc_stale:["Recheck the source and consent before accepting.","Kiểm tra lại nguồn và sự đồng ý trước khi duyệt."],

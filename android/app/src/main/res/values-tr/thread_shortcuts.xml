@@ -8,4 +8,6 @@
     <string name="switch_empty">Henüz sohbet yok</string>
     <string name="switch_no_match">Sonuç bulunamadı</string>
     <string name="switch_more">Diğer sohbetler</string>
+    <string name="switch_web_chats">Web sohbetleri</string>
+    <string name="home_recent_chats">Son sohbetler</string>
 </resources>

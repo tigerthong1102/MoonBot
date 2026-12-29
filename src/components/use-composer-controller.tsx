@@ -10,6 +10,7 @@ import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { api as browserApi } from "@/state/api";
 import { stopBrowserTurn, useWebFollowUp, inProgress, nextOnReply } from "@/lib/browser-turns";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
+import { voiceMessageFormat } from "./VoiceMessageMic";
 import { useComposerLayout } from "@/lib/composer-layout";
 import { isPlaceId, placedWords } from "@/lib/place-chat";
 import { useComposerFork } from "./ComposerFork";
@@ -214,11 +215,10 @@ export function useComposerController({
     },
     [text, editText, editAttachments],
   );
-  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation } = useComposerDictation({ draftId, text, onText: editText });
+  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation, startBrowser } = useComposerDictation({ draftId, text, onText: editText });
   const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
     branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
   const side = useComposerSideQuestion({ target: !group && bot && forkOwnerId && threadId ? { botId: bot.id, threadId } : undefined, text, editText, stopDictation, focusComposer: () => inputRef.current?.focus() });
-  const micShown = !locked && !busy && (micReady || (web && !guest));
   const [voice,setVoice] = useState<{id:string;mode:VoiceMode;base:string}>();
   const browserSendId = useRef<string | undefined>(undefined);
   const [readTurn,armTurn] = useState<{id:string;sendId?:string}>();
@@ -226,7 +226,20 @@ export function useComposerController({
     if (guest) return guest.requireAccount();
     if (!locked && !busy) setVoice({id:draftId,mode,base:text});
   } : undefined;
-  const micClick = openWebVoice ? () => openWebVoice("dictation") : toggleMic;
+  const browserConsent = useRef<string | null>(null);
+  const startInline = () => {
+    browserConsent.current = draftId;
+    webSpeaker.stop();
+    startBrowser();
+  };
+  const micClick = openWebVoice && !recording ? () => {
+    if (!guest && !locked && !busy && browserConsent.current === draftId) startInline();
+    else openWebVoice("dictation");
+  } : recording || micReady ? toggleMic : undefined;
+  useEffect(() => {
+    if (locked || busy || guest || voice) stopDictation();
+    if (guest || locked || browserConsent.current !== draftId) browserConsent.current = null;
+  }, [guest, locked, busy, voice, draftId, stopDictation]);
   useEffect(()=>{
     if (voice && (locked || busy || voice.id!==draftId || voice.base!==text)) setVoice(undefined);
     if (readTurn && (readTurn.id!==draftId || locked || guest || document.hidden)) armTurn(undefined);
@@ -586,6 +599,9 @@ export function useComposerController({
   const suggestion = useSuggestedReply({ historyAtEnd, localSendId:web ? browserSendId.current : undefined, botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
   const onCall = useOnCall();
   const media = useLiveMedia();
+  const allowVoiceMessage = !web && !guest && !placed && !remoteClient && !attachmentPending &&
+    onCall === null && !isLiveCallRunning(media.phase) && Boolean(voiceMessageFormat());
+  const micShown = !locked && !busy && (micReady || allowVoiceMessage || (web && !guest));
   const callTarget = group?.id ?? bot?.id;
   const calling = callTarget !== undefined && (onCall === callTarget || (isLiveCallRunning(media.phase) && media.botId === callTarget));
   const mayAct = useMayAct(), mayStop = !sharedChat || mayAct(profile?.tasks?.find((task) => task.threadId === threadId)?.askedBy);
@@ -896,7 +912,7 @@ export function useComposerController({
     },
     showLesson, nextText, guest, locked, mediaKind, chooseMedia,
     threadId, state, remoteClient, attachments, busy, blocking,
-    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret,
+    replyTo, attachmentPending, channelMode, voice, setVoice, setCaret, startInline,
     armTurn, inputRef, readTurn, pendingImage, removePicture, setAttachmentNotice,
     speechError, dismissSpeechError, side, fork, send, failedSends,
     retryFailedSend, commandListRef, commandMotion, commandCandidates, highlight, pickCommand,
@@ -911,7 +927,7 @@ export function useComposerController({
     profile, composerTask, suggestion, composerFocus, members, bots,
     appChoices, teammates, recording, stopDictation, spaceAfterPick, setDismissedAt,
     setDismissedSlashAt, handlePaste, sendKey, threadCommand, commandPickerOpen, slash,
-    mentionPickerOpen, mention, micShown, micClick, hasContent, onEditLast,
+    mentionPickerOpen, mention, micShown, micClick, allowVoiceMessage, hasContent, onEditLast,
     quickSteer, steerAgainUntilRef, pendingCount, sendable, followUpFor, caret,
     escapeBlurs, advanced, steersNow, busyName, sendLabel, onSendGroup,
     callShown, pinPlace, composerLayout, stoppable, mayStop, stopInSlot,

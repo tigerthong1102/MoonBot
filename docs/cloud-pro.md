@@ -1230,9 +1230,8 @@ provider outage. So on a Cloud home (`server/engine-memory.ts`):
   routine comes first. A paused bot's turn answers `409` `{"code":"bot_paused"}`, a hand-off to it
   is refused, and its daily memory upkeep waits. Every bot wakes as soon as the Admin tells the
   home its new plan, with no restart. An older server refuses a sixth bot with `409`
-  `{"code":"bot_limit"}`; the app still shows its upgrade popup for that. Every plan holds at most
-  100 bots (`MAX_WORKSPACE_BOTS`), counted on `POST /api/bots`, a package import and a Chief's
-  setup.
+  `{"code":"bot_limit"}`; the app still shows its upgrade popup for that. The workspace roster can grow beyond
+  100 bots. The plan still controls which bots can run at the same time.
 - **A routine gets priority for its bot.** The limit never fails a routine, webhook, app-event or
   Run now run (`server/host/starter-routine-wake.ts`). When a routine (or a trigger that runs the
   bot; a webhook that only posts doesn't count) is made or switched on, or runs, for a bot only the

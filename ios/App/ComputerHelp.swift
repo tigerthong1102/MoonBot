@@ -13,20 +13,24 @@ extension Message {
 }
 
 struct ComputerHelp: View {
+    private static let blue = UIColor(red: 0.04, green: 0.36, blue: 0.78, alpha: 1)
+    static let buttonBlue = Color(uiColor: blue)
+    static let actionTint = Color(uiColor: UIColor { [blue] traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 0.48, green: 0.75, blue: 1, alpha: 1) : blue
+    })
     static let download = URL(string: "https://startupbot.ai/en/download/")!
     @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("You can use a connected computer, including a cloud PC, or download StartupBot Desktop.", tableName: "StartupBotMobile")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.72))
                 .fixedSize(horizontal: false, vertical: true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { actions }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 0) { actions }
-            }
+            VStack(alignment: .leading, spacing: 0) { actions }
+                .labelStyle(.titleAndIcon)
         }
-        .font(.subheadline)
+        .font(CompanionType.content)
+        .tint(Self.actionTint)
         .buttonStyle(.borderless)
         .task(id: copied) {
             guard copied else { return }
@@ -39,7 +43,7 @@ struct ComputerHelp: View {
 
     @ViewBuilder private var actions: some View {
         Link(destination: Self.download) {
-            Label { Text(verbatim: String(Self.download.absoluteString.dropFirst("https://".count))) } icon: {
+            Label { Text(verbatim: String(Self.download.absoluteString.dropFirst("https://".count))).fixedSize(horizontal: false, vertical: true) } icon: {
                 Image(systemName: "arrow.up.right")
             }
             .frame(minHeight: 44)

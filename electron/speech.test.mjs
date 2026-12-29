@@ -217,6 +217,12 @@ describe.skipIf(platform === "win32")("native speech file transport", () => {
     await start(sinkOf().sink, { finishOnRelease: ["hyper"] });
     expect(fixture.launches.at(-1).args).not.toContain("--finish-on-release");
   });
+  it("accepts only a language tag for the device recognizer's fallback", async () => {
+    await start(sinkOf().sink, { fallbackLanguage: "vi-VN" });
+    expect(flag(fixture.launches.at(-1), "--fallback-language")).toBe("vi-VN");
+    await start(sinkOf().sink, { fallbackLanguage: "--endpoint-ms" });
+    expect(fixture.launches.at(-1).args).not.toContain("--fallback-language");
+  });
 });
 
 describe("Windows speech helper", () => {
@@ -257,6 +263,10 @@ describe("Windows speech helper", () => {
     const session = fixture.launches.at(-1);
     expect(session.args.slice(-2)).toEqual(["-EndpointMs", "900"]);
     expect(session.args).not.toContain("--finish-on-release");
+  });
+  it("passes a fallback language as a dedicated PowerShell parameter", async () => {
+    await start({ transcript() {}, end() {}, replaced() {} }, { fallbackLanguage: "zh-TW" });
+    expect(fixture.launches.at(-1).args.slice(-2)).toEqual(["-FallbackLanguage", "zh-TW"]);
   });
 
   it("finishes through the helper's input, and a stop ends the helper without a late result", async () => {

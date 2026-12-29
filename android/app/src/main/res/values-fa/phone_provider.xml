@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">این مدل دیگر در فهرست نیست. مدل دیگری انتخاب کنید.</string>
     <string name="ui_discard_changes">تغییرات ذخیره‌نشده کنار گذاشته شوند؟</string>
     <string name="ui_discard_edits">کنار گذاشتن تغییرات</string>
+    <string name="phone_connect_ai">اتصال به هوش مصنوعی</string>
+    <string name="phone_subscriptions">اشتراک‌ها</string>
+    <string name="phone_home_hint">برای شروع، به هوش مصنوعی متصل شوید</string>
+    <string name="provider_subscription_hint">اشتراک دارید؟ ابتدا در رایانه متصل شوید، سپس گوشی را با آن جفت کنید.</string>
+    <string name="updates_empty_title">موردی نیاز به توجه شما ندارد</string>
+    <string name="updates_empty_description">وقتی رباتی منتظر پاسخ شماست، مشغول کاری است یا کاری را تمام می‌کند، اینجا نمایش داده می‌شود.</string>
 </resources>

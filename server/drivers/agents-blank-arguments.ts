@@ -41,10 +41,11 @@ function withoutBlankTeamSetupFields(input: Json): Json {
     ...input,
     operations: input.operations.map((operation) => {
       if (!jsonRecord(operation)) return operation;
-      const out = withoutBlank(operation, operation.action === "create" ? ["botId"] : operation.action === "update" ? ["key"] : []);
+      const out = withoutBlank(operation, operation.action === "create" ? ["botId", "count"] : operation.action === "update" ? ["key", "count"] : []);
       if (jsonRecord(out.fields)) {
         const fields = withoutBlank(out.fields, Object.keys(out.fields), (value) => value === null);
         if (blankText(fields.modelWorkload)) delete fields.modelWorkload;
+        if (blankText(fields.mascotBody)) delete fields.mascotBody;
         if (fields.modelSelection !== undefined) fields.modelSelection = withoutBlankModelChoice(fields.modelSelection);
         out.fields = fields;
       }
@@ -59,6 +60,7 @@ const MODEL_CHOICE_ARGUMENT: Readonly<Record<string, string>> = { create_bot: "m
 export function dropBlankArguments(name: string, input: Json): Json {
   if (!jsonRecord(input)) return input;
   if (name === "propose_team_setup") return withoutBlankTeamSetupFields(input);
+  if (name === "create_bot") input = withoutBlank(input, ["mascotBody"]);
   const selectionKey = Object.hasOwn(MODEL_CHOICE_ARGUMENT, name) ? MODEL_CHOICE_ARGUMENT[name] : undefined;
   if (selectionKey && input[selectionKey] !== undefined) return { ...input, [selectionKey]: withoutBlankModelChoice(input[selectionKey]) };
   const keys = Object.hasOwn(BLANK_MEANS_LEFT_OUT, name) ? BLANK_MEANS_LEFT_OUT[name] : undefined;

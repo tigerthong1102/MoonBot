@@ -17,4 +17,10 @@
     <string name="phone_provider_not_listed">此模型已不在列表中。请选择其他模型。</string>
     <string name="ui_discard_changes">要放弃未保存的更改吗？</string>
     <string name="ui_discard_edits">放弃更改</string>
+    <string name="phone_connect_ai">连接 AI</string>
+    <string name="phone_subscriptions">订阅</string>
+    <string name="phone_home_hint">连接 AI 即可开始</string>
+    <string name="provider_subscription_hint">使用订阅？请先在电脑上连接订阅，再与手机配对。</string>
+    <string name="updates_empty_title">暂无待处理事项</string>
+    <string name="updates_empty_description">机器人正在等待你回答、执行任务或完成工作时，这里都会显示相应动态。</string>
 </resources>

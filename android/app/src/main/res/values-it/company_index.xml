@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="company_index_title">La mia azienda</string>
+    <string name="company_index_title">Profili aziendali</string>
+    <string name="company_index_not_enabled">I profili aziendali non sono disponibili per questo account.</string>
     <string name="company_index_note">Elenco delle tue aziende in sola lettura. Qui non viene avviato alcun lavoro.</string>
     <string name="company_index_unavailable">Impossibile caricare l’elenco. Controlla l’account o aggiorna.</string>
     <string name="company_index_review_only">Accesso di sola revisione.</string>

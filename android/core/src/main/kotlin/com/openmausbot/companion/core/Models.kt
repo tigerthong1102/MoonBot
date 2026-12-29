@@ -316,6 +316,10 @@ data class DraftBlockEditState(
     fun cancel(): DraftBlockEditState = copy(text = saved, awaitingConfirmation = false, hasConflict = false)
 }
 
+/** Only retain the presence of private routing metadata, never its contents. */
+@Serializable
+object RoutedLine
+
 @Serializable
 data class Message(
     val id: String,
@@ -360,6 +364,15 @@ data class Message(
     val app:PageReviewHint?=null,
     val sendId: String? = null,
     val pointed: List<FilePointedRef>? = null,
+    val peerAsk: RoutedLine? = null,
+    val peerPost: RoutedLine? = null,
+    val inbox: RoutedLine? = null,
+    val relay: RoutedLine? = null,
+    val reaction: String? = null,
+    val aside: Boolean? = null,
+    val automated: Boolean? = null,
+    val relayed: Boolean? = null,
+    val webhookPost: Boolean? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, APP, UNKNOWN }
@@ -491,6 +504,12 @@ data class BotTask(
     val working: Boolean? = null,
     val closedAt: Double? = null,
     val shopReadOnly: Boolean? = null,
+    val lastReadMessageId: String? = null,
+    val heldUnread: String? = null,
+    val unreadCount: Int? = null,
+    val unreadThroughId: String? = null,
+    @SerialName("private") val privateConversation: Boolean? = null,
+    val unreadThroughAt: Long? = null,
 )
 
 /** The time the thread list sorts and stamps by. */
@@ -653,6 +672,7 @@ data class Room(
     val kenBoardState: String? = null,
     val kenBoardIds: List<String>? = null,
     val description: String? = null,
+    val lastReadMessageId: String? = null,
 )
 
 @Serializable(with = FleetSerializer::class)
@@ -666,7 +686,16 @@ data class Fleet(
      */
     val botQueuedMessages: Map<String, List<QueuedSend>>? = null,
     val planOnly: Boolean = false,
+    val sections: List<String> = emptyList(),
 )
+
+internal fun JsonObject.sectionOrderOrNull(): List<String>? {
+    val names = this["sections"] as? JsonArray ?: return null
+    return names.map {
+        if (it !is JsonPrimitive || !it.isString) return null
+        it.content
+    }
+}
 
 object FleetSerializer : KSerializer<Fleet> {
     override val descriptor: SerialDescriptor = buildClassSerialDescriptor("Fleet")
@@ -687,6 +716,7 @@ object FleetSerializer : KSerializer<Fleet> {
         return Fleet(
             bots = lossyArray("bots") { input.json.decodeFromJsonElement(Bot.serializer(), it) },
             groups = lossyArray("groups") { input.json.decodeFromJsonElement(Room.serializer(), it) },
+            sections = objectValue.sectionOrderOrNull().orEmpty(),
             planOnly = objectValue["planOnly"] == JsonPrimitive(true),
             botQueuedMessages = runCatching {
                 objectValue["botQueuedMessages"]?.jsonObject?.mapValues { (_, entries) ->
@@ -704,6 +734,7 @@ object FleetSerializer : KSerializer<Fleet> {
         output.encodeJsonElement(buildJsonObject {
             put("bots", JsonArray(value.bots.map { output.json.encodeToJsonElement(Bot.serializer(), it) }))
             put("groups", JsonArray(value.groups.map { output.json.encodeToJsonElement(Room.serializer(), it) }))
+            if (value.sections.isNotEmpty()) put("sections", output.json.encodeToJsonElement(value.sections))
             if (value.planOnly) put("planOnly", JsonPrimitive(true))
             value.botQueuedMessages?.let { queues ->
                 put("botQueuedMessages", buildJsonObject {
@@ -734,6 +765,7 @@ data class SearchHit(
     val name: String,
     val task: String? = null,
     val onActivePath: Boolean,
+    val previewSafe: Boolean? = null,
 ) {
     val id: String get() = "$threadId:$messageId"
 }
@@ -916,6 +948,7 @@ data class ModelOption(
     val effortLevels: List<String>? = null, val variants: List<ModelVariant>? = null,
     val orgBlocked: Boolean = false, val unavailableInChat: Boolean = false, val needsCliUpdate: String? = null,
     val tokenRates: ModelTokenRates? = null,
+    val custom: Boolean? = null,
 ) {
     val canChat: Boolean get() = !orgBlocked && !unavailableInChat && needsCliUpdate == null
 }
@@ -942,6 +975,7 @@ data class Instance(
     val trialCredit: String? = null, val claudeBedrock: JsonElement? = null, val managedModels: JsonElement? = null,
     val placeholderKey: Boolean = false, val modelsUnconfirmed: Boolean = false,
     val codexEndpoint: JsonElement? = null, val claudeEndpoint: JsonElement? = null,
+    val readOnly: Boolean? = null,
 ) {
     val id: String get() = instanceId
 }

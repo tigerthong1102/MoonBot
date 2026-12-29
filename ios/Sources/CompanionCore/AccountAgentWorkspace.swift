@@ -4,6 +4,7 @@ import Foundation
 /// paired computer's fleet. Unsupported or unknown contracts fail closed.
 public struct AccountAgentRoster: Decodable, Sendable {
     public let contractVersion: Int
+    public let historyGeneration: Int?
     public let bots: [Bot]
     public let separateAgentCreation: Bool
     public let groupConversationSupported: Bool
@@ -36,7 +37,7 @@ public struct AccountGroupDescriptor: Codable, Hashable, Identifiable, Sendable 
     public var supported: Bool {
         AccountWorkspaceContract.validID(id) && AccountWorkspaceContract.validID(threadId) &&
         AccountWorkspaceContract.validName(name) != nil && conversationSupported && responderModes == ["member"] && durableGroupTurnState == true && AccountWorkspaceContract.supportsConsent(version: groupConsentVersion, scope: groupConsentScope) &&
-        (2...12).contains(memberIds.count) && Set(memberIds).count == memberIds.count &&
+        memberIds.count >= 2 && Set(memberIds).count == memberIds.count &&
         memberIds.allSatisfy(AccountWorkspaceContract.validID) && defaultResponder.kind == "member" &&
         defaultResponder.botId.map(memberIds.contains) == true && busyBotId.map(memberIds.contains) != false &&
         mobileTurnId.map(AccountWorkspaceContract.validID) != false

@@ -2,7 +2,7 @@
     <string name="account_agent_new">Создать AI Agent</string>
     <string name="account_agent_name">Имя AI Agent</string>
     <string name="account_group_name">Название группы</string>
-    <string name="account_group_member_help">Выберите от 2 до 12 AI Agents из своего аккаунта.</string>
+    <string name="account_group_member_help">Выберите не менее 2 AI Agents.</string>
     <string name="account_group_default_responder">Кто отвечает по умолчанию</string>
     <string name="account_group_managed">Управляемая группа · За один раз отвечает один выбранный AI Agent</string>
     <string name="account_group_unavailable">Этот разговор недоступен. Вернитесь к группам и повторите попытку.</string>

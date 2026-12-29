@@ -24,6 +24,7 @@ public struct QueuedSend: Decodable, Identifiable, Hashable, Sendable {
 
 public struct CompanionState: Sendable {
     public var bots: [Bot] = []
+    private var sectionOrder: [String] = []
     public private(set) var planOnly = false
     public var rooms: [Room] = []
     public var messages: [String: [Message]] = [:]
@@ -80,28 +81,40 @@ public struct CompanionState: Sendable {
         rooms.lazy.compactMap { $0.projected(forThread: threadId) }.first
     }
 
+    public func hasSameSectionOrder(as fleet: Fleet) -> Bool {
+        sectionOrder == fleet.sections
+    }
+
     public var sidebarSections: [SidebarSection] {
-        let visibleBots = bots.filter { $0.hidden != true }
-        let visibleChannels = rooms.filter { $0.dm != true }
-        let sectionChiefs = visibleBots.filter {
-            $0.chiefOfStaff == true && Self.sectionName($0.section) != nil
-        }
-        let sectionBots = visibleBots.filter {
-            $0.chiefOfStaff != true && !Self.isSidebarPinned($0) && Self.sectionName($0.section) != nil
-        }
         var names: [String] = []
-        for raw in sectionBots.map(\.section) + sectionChiefs.map(\.section) + visibleChannels.map(\.section) {
-            guard let name = Self.sectionName(raw), !names.contains(name) else { continue }
-            names.append(name)
+        var groups: [String: SidebarSection] = [:]
+        func include(_ raw: String?) -> String? {
+            guard let name = Self.sectionName(raw) else { return nil }
+            if groups[name] == nil {
+                names.append(name)
+                groups[name] = SidebarSection(name: name, chiefs: [], bots: [], channels: [])
+            }
+            return name
         }
-        return names.map { name in
-            SidebarSection(
-                name: name,
-                chiefs: sectionChiefs.filter { Self.sectionName($0.section) == name },
-                bots: sectionBots.filter { Self.sectionName($0.section) == name },
-                channels: visibleChannels.filter { Self.sectionName($0.section) == name }
-            )
+        for bot in bots where bot.hidden != true && bot.chiefOfStaff != true && !Self.isSidebarPinned(bot) {
+            if let name = include(bot.section) { groups[name]?.bots.append(bot) }
         }
+        for chief in bots where chief.hidden != true && chief.chiefOfStaff == true {
+            if let name = include(chief.section) { groups[name]?.chiefs.append(chief) }
+        }
+        for channel in rooms where channel.dm != true {
+            if let name = include(channel.section) { groups[name]?.channels.append(channel) }
+        }
+        if !sectionOrder.isEmpty {
+            var rank: [String: Int] = [:]
+            for (index, raw) in sectionOrder.enumerated() {
+                if let name = Self.sectionName(raw) { rank[name] = index }
+            }
+            let slots = names.indices.filter { rank[names[$0]] != nil }
+            let ordered = slots.map { names[$0] }.sorted { rank[$0, default: 0] < rank[$1, default: 0] }
+            for (index, name) in zip(slots, ordered) { names[index] = name }
+        }
+        return names.compactMap { groups[$0] }
     }
 
     public var unsectionedChief: Bot? {
@@ -218,16 +231,27 @@ public struct CompanionState: Sendable {
                   let owner = bot(forThread: thread), previous.bot(forThread: thread)?.id == owner.id else { continue }
             guard more || cached.first?.parentId == nil,
                   zip(cached, cached.dropFirst()).allSatisfy({ $0.id == $1.parentId }) else { continue }
-            if let fresh = messages[thread] {
-                guard hasMore[thread] == true, let first = fresh.first,
+            if hasLoadedPage(forThread: thread) {
+                guard hasMore[thread] == true, let first = messages[thread]?.first,
                       let overlap = cached.firstIndex(where: { $0.id == first.id }), overlap > 0,
                       cached[overlap - 1].id == first.parentId else { continue }
                 let prefix = cached.prefix(overlap)
                 guard prefix.allSatisfy({ $0.kind == .text }) else { continue }
                 prepend(ThreadPage(messages: Array(prefix), hasMore: more), toThread: thread)
-            } else if let task = owner.tasks?.first(where: { $0.threadId == thread }),
-                      task == previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
+            } else if !planOnly, owner.hidden != true, room(forThread: thread) == nil,
+                      owner.threadId != thread || (owner.activeLeafId == nil && owner.hasMore == nil),
+                      let task = owner.visibleTasks.first(where: { $0.threadId == thread }),
+                      var prior = previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
                       cached.allSatisfy({ $0.kind == .text }) {
+                if let reply = task.unreadThroughId, reply != prior.unreadThroughId,
+                   !cached.contains(where: { $0.id == reply }) { continue }
+                prior.unread = task.unread
+                prior.lastReadMessageId = task.lastReadMessageId
+                prior.heldUnread = task.heldUnread
+                prior.unreadCount = task.unreadCount
+                prior.unreadThroughId = task.unreadThroughId
+                prior.unreadThroughAt = task.unreadThroughAt
+                guard task == prior else { continue }
                 messages[thread] = cached
                 hasMore[thread] = more
                 activeLeafIds[thread] = previous.activeLeafIds[thread]
@@ -237,6 +261,7 @@ public struct CompanionState: Sendable {
 
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {
         planOnly = fleet.planOnly
+        sectionOrder = fleet.sections
         bots = fleet.bots
         rooms = fleet.groups
         messages.removeAll()
@@ -290,6 +315,19 @@ public struct CompanionState: Sendable {
         hasMore[threadId] = page.hasMore ?? false
     }
 
+    private func roomTail(_ initial: String, in thread: String, excluding incoming: Set<String> = []) -> String {
+        let rows = messages[thread] ?? []
+        guard rows.contains(where: { $0.parentId == initial && !incoming.contains($0.id) }) else { return initial }
+        let children = Dictionary(grouping: rows.filter { !incoming.contains($0.id) }, by: \.parentId)
+        var visited = Set<String>()
+        var leaf = initial
+        while visited.insert(leaf).inserted {
+            guard let next = children[leaf], next.count == 1 else { return leaf }
+            leaf = next[0].id
+        }
+        return initial
+    }
+
     public mutating func merge(_ page: ThreadPage, intoThread threadId: String) {
         var byId = Dictionary(
             uniqueKeysWithValues: (messages[threadId] ?? []).map { ($0.id, $0) }
@@ -301,7 +339,12 @@ public struct CompanionState: Sendable {
             $0.at == $1.at ? $0.id < $1.id : $0.at < $1.at
         }
         hasMore[threadId] = page.hasMore ?? hasMore[threadId] ?? false
-        if let leaf = page.activeLeafId { activeLeafIds[threadId] = leaf }
+        if var leaf = page.activeLeafId {
+            if room(forThread: threadId) != nil {
+                leaf = roomTail(leaf, in: threadId, excluding: Set(page.messages.map(\.id)))
+            }
+            activeLeafIds[threadId] = leaf
+        }
         reconcileQueued(inThread: threadId)
     }
 
@@ -347,6 +390,9 @@ public struct CompanionState: Sendable {
         case .hello:
             break
 
+        case let .sections(names):
+            sectionOrder = names
+
         case let .message(threadId, message):
             append(message, to: threadId)
             if let bot = bot(forThread: threadId), message.parentId == bot.activeLeafId {
@@ -354,6 +400,9 @@ public struct CompanionState: Sendable {
                 if let index = bots.firstIndex(where: { $0.threadId == threadId }) {
                     bots[index].activeLeafId = message.id
                 }
+            } else if room(forThread: threadId) != nil,
+                      let leaf = activeLeafIds[threadId], message.parentId == leaf {
+                activeLeafIds[threadId] = roomTail(message.id, in: threadId)
             }
             if message.role == .bot, message.kind == .text {
                 clearStream(threadId)

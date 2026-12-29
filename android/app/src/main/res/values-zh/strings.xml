@@ -265,6 +265,12 @@
     <string name="ui_snooze">稍后提醒 %1$s</string>
     <string name="ui_something_went_wrong">出现错误</string>
     <string name="ui_speak_replies">朗读回复</string>
+    <string name="ui_voice_mic_access">听写需要使用麦克风。请前往“设置”→“StartupBot”，开启麦克风权限。</string>
+    <string name="ui_voice_no_recognizer">此语言不支持听写。</string>
+    <string name="ui_voice_start_failed">无法启动麦克风。</string>
+    <string name="ui_voice_transcribe_failed">无法将这段语音转为文字。</string>
+    <string name="ui_retry_original_model">上次发送尚未确认。请查看聊天记录，选择原来的模型后再试。</string>
+    <string name="ui_send_unconfirmed_limit">服务器尚未确认 20 次发送，已暂停发送新消息。请查看聊天记录和用量。重启应用会丢失用于识别重试的 ID，可能导致重复扣费。如需重试，请在同一聊天中原样重发消息，并保持本地草稿保存设置不变。服务器每确认一次，就可以再发送一条消息。如有疑问，请先联系支持人员再重试。</string>
     <string name="ui_start_dictation">开始听写</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">状态</string>

@@ -204,6 +204,7 @@ summary::-webkit-details-marker { display: none; }
 
 #actions blockquote { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--color-hairline); max-height: 25dvh; overflow: auto; }
 #compose.first-message :is(#attach, .kind, #record-voice, #dictate-voice) { display: none; }
+#dictate-voice { touch-action: none; -webkit-touch-callout: none; user-select: none; }
 
 #safety-confirm { overflow-wrap: anywhere; }
 #safety-download { max-width: 100%; white-space: normal; text-decoration: none; }

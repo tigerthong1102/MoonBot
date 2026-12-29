@@ -2,7 +2,7 @@
     <string name="account_agent_new">AI Agent を作成</string>
     <string name="account_agent_name">AI Agent の名前</string>
     <string name="account_group_name">グループ名</string>
-    <string name="account_group_member_help">アカウント内の AI Agents から2〜12件を選択してください。</string>
+    <string name="account_group_member_help">AI Agents を2件以上選択してください。</string>
     <string name="account_group_default_responder">既定の応答者</string>
     <string name="account_group_managed">マネージドグループ · 選択した AI Agent が毎回1つずつ応答</string>
     <string name="account_group_unavailable">この会話は利用できません。グループ一覧に戻って再試行してください。</string>

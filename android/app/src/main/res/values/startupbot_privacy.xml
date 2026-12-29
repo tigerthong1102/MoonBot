@@ -6,7 +6,12 @@
     <string name="startupbot_account_terms">By continuing, you agree to the StartupBot Terms.</string>
     <string name="startupbot_sign_in_with_ai">Allow AI and sign in</string>
     <string name="startupbot_sign_in_without_ai">Sign in without AI</string>
-    <string name="startupbot_chat_disclosure">For replies, StartupBot sends your messages and recent chat history to third-party AI providers. AI usage may cost credits. Change this in Privacy.</string>
+    <string name="startupbot_chat_disclosure">Your AI (for example, ChatGPT, Claude or Grok) gets your messages and may receive saved context. StartupBot saves chats for sync. Credits may apply. Sharing stays on until you sign out or turn it off in Privacy.</string>
     <string name="startupbot_sharing">Allow sharing with AI providers and tools</string>
     <string name="startupbot_allow_and_send">Allow and send</string>
+    <string name="startupbot_chat_recipient">%1$s gets your messages and may receive saved context. StartupBot saves chats for sync. Credits may apply. Sharing stays on until you sign out or turn it off in Privacy.</string>
+    <string name="startupbot_message_dot">Unread message dot</string>
+    <string name="startupbot_message_sound">New message sound</string>
+    <string name="startupbot_paired_disclosure">Share messages, files and context with your AI providers and tools for this connection?</string>
+    <string name="startupbot_paired_examples">Share messages, files and context with your AI providers and tools for this connection? (for example, ChatGPT, Claude or Grok)</string>
 </resources>

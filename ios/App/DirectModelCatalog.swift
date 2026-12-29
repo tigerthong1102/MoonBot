@@ -25,6 +25,31 @@ struct DirectModelCatalog {
         list?.contains(value.trimmingCharacters(in: .whitespacesAndNewlines)) != false
     }
 
+    struct Listing {
+        let models: [String]
+        let recommended: String?
+    }
+
+    private struct ReleaseDate: Decodable {
+        let milliseconds: Int64?
+
+        init(from decoder: Decoder) throws {
+            let field = try decoder.singleValueContainer()
+            let raw = (try? field.decode(String.self))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard raw.utf8.count <= 64 else { milliseconds = nil; return }
+            let value: Double
+            if let number = (try? field.decode(Double.self)) ?? Double(raw) {
+                value = number >= 100_000_000_000 ? number : number * 1000
+            } else {
+                let iso = raw.count == 10 ? raw + "T00:00:00Z" : raw
+                let date = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(iso))
+                    ?? (try? Date.ISO8601FormatStyle().parse(iso))
+                value = (date?.timeIntervalSince1970 ?? 0) * 1000
+            }
+            milliseconds = (1...253_402_300_799_999).contains(value) ? Int64(value) : nil
+        }
+    }
+
     private struct Page: Decodable {
         struct Entry: Decodable {
             struct Modes: Decodable {
@@ -34,6 +59,8 @@ struct DirectModelCatalog {
             struct Capabilities: Decodable { let completion_chat: Bool? }
             let id: String?
             let name: String?
+            let created: ReleaseDate?
+            let created_at: ReleaseDate?
             let aliases: [String]?
             let architecture: Modes?
             let capabilities: Capabilities?
@@ -48,12 +75,13 @@ struct DirectModelCatalog {
             func chats(on provider: DirectProvider) -> Bool {
                 let input = architecture?.input_modalities ?? input_modalities
                 let output = architecture?.output_modalities ?? output_modalities
-                let unavailable = ["inactive", "retired", "discontinued", "disabled", "removed", "unavailable", "archived", "decommissioned"]
+                let unavailable = ["inactive", "retired", "discontinued", "disabled", "removed", "unavailable", "archived", "decommissioned",
+                                   "unauthorized", "forbidden", "access_denied", "not_authorized"]
                 let route = provider == .claude ? "messages" : "chat/completions"
                 func text(_ values: [String]?, _ kind: String) -> Bool {
                     values?.contains { $0.lowercased() == "text" || (provider == .grok && $0.lowercased() == kind) } != false
                 }
-                return active != false && archived != true && !unavailable.contains(status?.lowercased() ?? "") &&
+                return active != false && archived != true && !unavailable.contains(status?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "") &&
                     text(input, "prompt_modality_text") && text(output, "sampler_modality_text") &&
                     capabilities?.completion_chat != false && supportedGenerationMethods?.contains("generateContent") != false &&
                     supported_endpoints?.contains(where: {
@@ -89,10 +117,17 @@ struct DirectModelCatalog {
     }
 
     static func collect(_ credential: DirectCredential, fetch: (URLRequest) async throws -> Data) async throws -> [String] {
+        try await listing(credential, fetch: fetch).models
+    }
+
+    static func listing(_ credential: DirectCredential, fetch: (URLRequest) async throws -> Data) async throws -> Listing {
         let provider = credential.provider
+        var dates = [String: Int64]()
+        var order = [String]()
         var next: URLQueryItem?
         var owners = [String: String]()
         var ambiguous = Set<String>()
+        var denied = Set<String>()
         var cursors = Set<String>()
         var models = Set<String>()
         var bytes = 0
@@ -117,12 +152,16 @@ struct DirectModelCatalog {
                 guard (try? DirectCredential(provider: provider, model: source, key: credential.key))?.model == source else { continue }
                 hasValidID = true
                 let available = row.chats(on: provider) && provider.supportsChat(source)
+                if !available { denied.insert(source) }
+                if available, let date = row.created?.milliseconds ?? row.created_at?.milliseconds {
+                    dates[source] = max(dates[source] ?? 0, date)
+                }
                 let aliases = provider == .grok || provider == .mistral ? row.aliases ?? [] : []
                 for id in [source] + aliases {
                     guard (try? DirectCredential(provider: provider, model: id, key: credential.key))?.model == id else { continue }
                     if let owner = owners[id], owner != source { ambiguous.insert(id) }
                     owners[id] = source
-                    if available && provider.supportsChat(id) { models.insert(id) }
+                    if available && provider.supportsChat(id) && models.insert(id).inserted { order.append(id) }
                 }
             }
             guard hasValidID || rows.isEmpty else { throw DirectChatError.failed }
@@ -138,14 +177,22 @@ struct DirectModelCatalog {
                       cursors.count < 64, cursors.insert(cursor).inserted else { throw DirectChatError.failed }
             }
         } while next != nil
-        return models.subtracting(ambiguous).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let available = models.subtracting(ambiguous).filter { !denied.contains(owners[$0] ?? $0) }
+        func date(_ id: String) -> Int64 { dates[owners[id] ?? id] ?? 0 }
+        let latest = available.map(date).max()
+        func candidate(_ id: String) -> Bool { available.contains(id) && date(id) == latest }
+        let recommended = provider.models.first(where: candidate)
+            ?? order.first { owners[$0] == $0 && candidate($0) }
+            ?? order.first(where: candidate)
+        return Listing(models: available.sorted { $0.localizedStandardCompare($1) == .orderedAscending },
+                       recommended: recommended)
     }
 
-    static func read(_ credential: DirectCredential) async throws -> [String] {
+    static func read(_ credential: DirectCredential) async throws -> Listing {
         #if DEBUG && MOBILE_CHAT_FIXTURE
         if ProcessInfo.processInfo.arguments.contains("--isolated-api-home-test"), credential.key == "fixture-local-only" {
-            return try await collect(credential) { _ in
-                Data(#"{"data":[{"id":"gpt-5.4-mini"},{"id":"qa-new-chat-model"}]}"#.utf8)
+            return try await listing(credential) { _ in
+                Data(#"{"data":[{"id":"gpt-6.3-astra","created":1720000000},{"id":"qa-new-chat-model","created":1790000000}]}"#.utf8)
             }
         }
         #endif
@@ -164,7 +211,7 @@ struct DirectModelCatalog {
             timeout.cancel()
             session.invalidateAndCancel()
         }
-        return try await collect(credential) { request in
+        return try await listing(credential) { request in
             let remaining = ContinuousClock.now.duration(to: deadline)
             guard remaining > .zero else { throw DirectChatError.failed }
             var request = request

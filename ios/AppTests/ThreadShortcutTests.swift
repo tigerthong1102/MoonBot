@@ -1,9 +1,41 @@
 import CompanionCore
 import Speech
+import SwiftUI
 import XCTest
 @testable import StartupBot
 
 final class ThreadShortcutTests: XCTestCase {
+    @MainActor
+    func testNewGroupRetainsNameAndVisibleMembersAfterDeletion() {
+        var draft = NewGroupSheet.Draft(name: "  Launch team  ", members: ["a", "b"])
+        draft.retainVisibleMembers(["c", "a"])
+        XCTAssertEqual(draft.name, "  Launch team  ")
+        XCTAssertEqual(draft.members, ["a"])
+        draft.retainVisibleMembers(["a", "b", "c"])
+        XCTAssertEqual(draft.members, ["a"])
+        draft.members.insert("c")
+        XCTAssertEqual(draft.members, ["a", "c"])
+        draft.retainVisibleMembers([])
+        XCTAssertTrue(draft.members.isEmpty)
+        XCTAssertEqual(draft.name, "  Launch team  ")
+    }
+
+    @MainActor
+    func testWorkspaceDirectoryRequiresAnActualDestination() throws {
+        var state = CompanionState()
+        XCTAssertFalse(AgentWorkspaceDirectory.available(in: state, connectionCount: 1))
+        XCTAssertTrue(AgentWorkspaceDirectory.available(in: state, connectionCount: 2))
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        bot.section = "Studio"
+        bot.pinned = false
+        bot.hidden = false
+        state.bots = [bot]
+        XCTAssertTrue(AgentWorkspaceDirectory.available(in: state, connectionCount: 1))
+        state.bots[0].hidden = true
+        XCTAssertFalse(AgentWorkspaceDirectory.available(in: state, connectionCount: 1))
+    }
+
     @MainActor
     func testVoiceCaptionWaitsForPermissionAndIgnoresCancelledRequests() async {
         let caption = InboxVoiceCaption()
@@ -31,6 +63,107 @@ final class ThreadShortcutTests: XCTestCase {
         XCTAssertFalse(options.contains(Locale(identifier: "zh-Hans-CN")))
         XCTAssertFalse(options.contains(Locale(identifier: "en-US")))
         XCTAssertTrue(InboxVoiceCaption.candidates("", supported: locales).isEmpty)
+    }
+
+    @MainActor
+    func testPairedUnreadReplyBecomesEligibleOnActivationWithoutAnotherUnreadTransition() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        typealias Receipt = ChatView.PairedReceipt
+        let revision = UUID()
+        var state = CompanionState()
+        bot.tasks?[0].unread = true
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        func receipt(_ phase: ScenePhase, mobile: Bool = false, epoch: UInt64? = 1) -> Receipt? {
+            Receipt(.bot(bot), state: state, revision: revision, streamEpoch: epoch, mobile: mobile, phase: phase)
+        }
+        bot.unread = false
+        XCTAssertNil(receipt(.active))
+        bot.unread = true
+        XCTAssertNil(receipt(.inactive))
+        XCTAssertNil(receipt(.background))
+        XCTAssertNil(receipt(.active, epoch: nil))
+        let active = try XCTUnwrap(receipt(.active))
+        XCTAssertEqual(active.conversationID, Chat.bot(bot).conversationID)
+        XCTAssertEqual(active.throughID, "preview-gmail-reply")
+        XCTAssertEqual(active, receipt(.active))
+        XCTAssertNotEqual(active, receipt(.active, epoch: 2))
+        XCTAssertNotEqual(active, Receipt(.bot(bot), state: state, revision: UUID(), streamEpoch: 1, mobile: false, phase: .active))
+        XCTAssertNil(receipt(.active, mobile: true))
+        bot.threadId = "another"
+        XCTAssertNil(receipt(.active))
+    }
+
+    @MainActor
+    func testPairedBotReceiptRequiresTheLoadedCurrentBranchAndRespectsHeldUnread() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        let thread = bot.threadId
+        bot.tasks?[0].unread = true
+        let chat = Chat.bot(bot)
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.hasMore[thread] = nil
+        XCTAssertNil(state.unreadPairedBotTail(for: chat))
+        state.hasMore[thread] = false
+        state.activeLeafIds[thread] = "unloaded-leaf"
+        XCTAssertNil(state.unreadPairedBotTail(for: chat))
+        state.activeLeafIds[thread] = nil
+        XCTAssertEqual(state.unreadPairedBotTail(for: chat), "preview-gmail-reply")
+        for held in ["", "preview-gmail-reply"] {
+            state.bots[0].tasks?[0].heldUnread = held
+            XCTAssertNil(state.unreadPairedBotTail(for: chat))
+        }
+        state.bots[0].tasks?[0].heldUnread = nil
+        state.bots[0].tasks?[1].heldUnread = "other-thread"
+        let revision = UUID()
+        func receipt() -> ChatView.PairedReceipt? {
+            ChatView.PairedReceipt(chat, state: state, revision: revision, streamEpoch: 1, mobile: false, phase: .active)
+        }
+        let prior = try XCTUnwrap(receipt())
+        state.messages[thread]?.append(try JSONDecoder().decode(Message.self, from: Data("""
+        {"id":"new-reply","parentId":"preview-gmail-reply","role":"bot","kind":"text","text":"Next","at":1789088430001}
+        """.utf8)))
+        XCTAssertEqual(receipt(), prior)
+        state.activeLeafIds[thread] = "new-reply"
+        XCTAssertNotEqual(receipt(), prior)
+        XCTAssertEqual(receipt()?.throughID, "new-reply")
+        state.bots[0].tasks?[0].unread = false
+        XCTAssertNil(receipt())
+        state.bots[0].tasks?[0].unread = true
+        state.messages[thread] = []
+        XCTAssertNil(receipt())
+        state.bots = []
+        XCTAssertNil(receipt())
+    }
+
+    @MainActor
+    func testHomeKeepsTheChiefUntilItsRootPageIsKnownToBeEmpty() throws {
+        let store = ThreadShortcuts(Connection(id: "chief-test", name: "Demo", host: "127.0.0.1", port: 443))
+        var chief = try JSONDecoder().decode(Bot.self, from: Data("""
+        {"id":"chief","threadId":"chief","chiefOfStaff":true,"name":"Ken","title":"CEO","description":"",
+         "notifications":true,"color":"blue","unread":true,"createdAt":1,"modelSelection":{"instanceId":"test","model":"test"},
+         "tasks":[{"threadId":"chief","title":"StartupBot","createdAt":1,"unread":true}]}
+        """.utf8))
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [chief], groups: []))
+        XCTAssertFalse(state.hasLoadedPage(forThread: chief.id))
+        XCTAssertEqual(state.messages[chief.id]?.count, 0)
+        let recent = HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: chief)
+        XCTAssertEqual(recent.map(\.thread), [chief.id])
+        XCTAssertEqual(state.unreadCount, 1)
+        chief.unread = false
+        chief.tasks?[0].unread = false
+        chief.messages = []
+        state.hydrate(Fleet(bots: [chief], groups: []))
+        XCTAssertTrue(state.hasLoadedPage(forThread: chief.id))
+        XCTAssertTrue(HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: chief).isEmpty)
+        XCTAssertEqual(HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: nil).map(\.thread), [chief.id])
+        chief.messages = try JSONDecoder().decode([Message].self, from: Data("""
+        [{"id":"reply","role":"bot","kind":"text","text":"Ready","at":2}]
+        """.utf8))
+        state.hydrate(Fleet(bots: [chief], groups: []))
+        XCTAssertEqual(HomeChats.recentChats(store.snapshot(state), state: state, mobileChief: chief).map(\.thread), [chief.id])
     }
 
     func testHomeOrdersVisibleThreadsByActivityAndOmitsHiddenBots() throws {

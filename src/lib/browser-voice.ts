@@ -3,6 +3,7 @@ import { activeLocale } from "./i18n";
 
 interface Recognition {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   onresult: (event: {results: ArrayLike<{0:{transcript:string}}>}) => void;
   onerror: (event: {error:string}) => void;
@@ -12,6 +13,20 @@ interface Recognition {
   abort():void;
 }
 type Recognizer = new () => Recognition;
+export function speechLanguage(...preferences: (string | undefined)[]) {
+  for (const tag of preferences) {
+    if (!tag) continue;
+    try {
+      const locale = new Intl.Locale(tag.replaceAll("_", "-"));
+      const {language, region} = locale.maximize();
+      if (!language || locale.language === "und") continue;
+      const regional = region ? language + "-" + region : locale.baseName;
+      return locale.script && new Intl.Locale(regional).maximize().script !== locale.script
+        ? locale.maximize().baseName : regional;
+    } catch { /* skip malformed device preferences */ }
+  }
+  return "en-US";
+}
 export function voiceOptions() {
   const w = window as Window & { SpeechRecognition?: Recognizer; webkitSpeechRecognition?: Recognizer };
   const capture = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
@@ -35,10 +50,13 @@ export function startVoice(service:VoiceService, events:{
   preview:(text:string)=>void;
   transcript:(text:string)=>void;
   error:(reason:VoiceIssue)=>void;
+  continuous?:boolean;
 }) {
   const controller = new AbortController();
   const {signal} = controller;
   const options = voiceOptions();
+  const fallbackLanguage = speechLanguage(activeLocale(), document.documentElement.lang);
+  const language = speechLanguage(navigator.language, ...navigator.languages || [], fallbackLanguage);
   let audio:HTMLAudioElement|undefined;
   let stream:MediaStream|undefined;
   let peer:RTCPeerConnection|undefined;
@@ -76,7 +94,7 @@ export function startVoice(service:VoiceService, events:{
     timeout(35000);
     const res=await serverFetch(live?"/api/web/live":"/api/web/transcribe",{
       method:"POST",body,signal,headers:{"x-voice-confirm":"openai",
-        "x-voice-language":activeLocale().split("-")[0],...(live?{"content-type":"application/json"}:{})},
+        "x-voice-language":language.split("-")[0],...(live?{"content-type":"application/json"}:{})},
     });
     if (!res.ok) {
       fail([403,428,429].includes(res.status)?"billing":"failed");
@@ -84,21 +102,32 @@ export function startVoice(service:VoiceService, events:{
     }
     return res.json();
   }
-  function listen() {
+  function listen(locale = language) {
     if (!options.native) return fail("device");
     const engine=recognition=new options.native();
-    engine.lang=document.documentElement.lang||activeLocale();
+    engine.lang=locale;
+    engine.continuous=!!events.continuous;
     engine.interimResults=true;
     let text="";
     engine.onresult=event=>{
-      if (signal.aborted) return;
-      text=Array.from(event.results,r=>r[0].transcript).join(" ").trim();
+      if (signal.aborted || recognition !== engine) return;
+      const next=Array.from(event.results,r=>r[0].transcript.trim()).join(" ").trim();
+      if (!next || next === text) return;
+      text=next;
       events.preview(text);
     };
-    engine.onerror=e=>fail(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)?"permission":e.error==="no-speech"?"empty":"failed");
-    engine.onend=()=>done(text);
+    engine.onerror=e=>{
+      if (signal.aborted || recognition !== engine) return;
+      if (e.error==="language-not-supported" && !finished && !text && locale!==fallbackLanguage) {
+        recognition=undefined;
+        try { listen(fallbackLanguage); } catch { fail("device"); }
+        return;
+      }
+      fail(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)?"permission":e.error==="no-speech"?"empty":"failed");
+    };
+    engine.onend=()=>{ if (recognition === engine) done(text); };
     engine.start();
-    if (signal.aborted) return;
+    if (signal.aborted || recognition !== engine) return;
     events.status("listening");
     timeout(90000,"limit");
   }

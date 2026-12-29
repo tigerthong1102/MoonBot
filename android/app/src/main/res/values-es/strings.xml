@@ -265,6 +265,12 @@
     <string name="ui_snooze">Posponer %1$s</string>
     <string name="ui_something_went_wrong">Algo salió mal</string>
     <string name="ui_speak_replies">Leer respuestas en voz alta</string>
+    <string name="ui_voice_mic_access">El dictado necesita acceso al micrófono. Actívalo en Ajustes → StartupBot.</string>
+    <string name="ui_voice_no_recognizer">El dictado no está disponible en este idioma.</string>
+    <string name="ui_voice_start_failed">No se pudo activar el micrófono.</string>
+    <string name="ui_voice_transcribe_failed">No se pudo transcribir el audio.</string>
+    <string name="ui_retry_original_model">No se ha confirmado el envío anterior. Revisa el historial del chat y elige el modelo original para volver a intentarlo.</string>
+    <string name="ui_send_unconfirmed_limit">El envío de mensajes nuevos está en pausa porque el servidor aún no ha confirmado 20 envíos. Revisa el historial de chat y el consumo. Si reinicias la aplicación, se perderán los identificadores de reintento y podrían cobrarte dos veces. Para reintentar un envío, mantén el mensaje sin cambios y usa el mismo chat y el mismo ajuste de guardado local de borradores. Cada confirmación del servidor libera espacio para otro mensaje. Si tienes dudas, contacta con el servicio de asistencia antes de reintentar el envío.</string>
     <string name="ui_start_dictation">Iniciar el dictado</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Estado</string>

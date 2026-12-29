@@ -8,4 +8,6 @@
     <string name="switch_empty">ยังไม่มีบทสนทนา</string>
     <string name="switch_no_match">ไม่พบผลลัพธ์</string>
     <string name="switch_more">แชทอื่น ๆ</string>
+    <string name="switch_web_chats">แชทบนเว็บ</string>
+    <string name="home_recent_chats">แชทล่าสุด</string>
 </resources>

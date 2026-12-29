@@ -99,6 +99,55 @@ class MessageAttachmentsTest {
     }
 
     @Test
+    fun desktopVoiceNoteCanBeReattachedOnlyAsAudio() {
+        val name = "startupbot-voice.weba"
+        assertEquals(PendingMessageAttachment.Kind.FILE, AttachmentPolicy.kindForDocument(name, "audio/webm"))
+        assertNull(AttachmentPolicy.kindForDocument(name, "video/webm"))
+        assertNull(AttachmentPolicy.kindForDocument(name, "application/pdf"))
+    }
+
+    @Test
+    fun audioImportsNormalizeOnlyKnownContainerAliases() {
+        assertEquals("audio/opus", AttachmentPolicy.documentMime("clip.OPUS", "audio/ogg; codecs=opus"))
+        assertEquals("audio/wav", AttachmentPolicy.documentMime("clip.Wav", "AUDIO/VND.WAVE"))
+        assertEquals("audio/ogg", AttachmentPolicy.documentMime("clip.ogg", "audio/ogg"))
+        assertNull(AttachmentPolicy.kindForDocument("clip.ogg", "audio/vnd.wave"))
+        assertNull(AttachmentPolicy.kindForDocument("clip.opus", "audio/vnd.wave"))
+        assertNull(AttachmentPolicy.kindForDocument("clip.wav", "audio/ogg"))
+    }
+
+    @Test
+    fun audioDocumentsRequireMatchingPairedFileTypes() {
+        val types = mapOf(
+            "mp3" to listOf("audio/mpeg"), "m4a" to listOf("audio/mp4", "audio/x-m4a"),
+            "wav" to listOf("audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"),
+            "flac" to listOf("audio/flac", "audio/x-flac"), "aac" to listOf("audio/aac"),
+            "opus" to listOf("audio/opus", "audio/ogg"), "ogg" to listOf("audio/ogg"), "webm" to listOf("audio/webm"),
+            "weba" to listOf("audio/webm"),
+        )
+        assertEquals(types.values.flatten().toSet(), AttachmentPolicy.PICKER_MIME_TYPES.filter { it.startsWith("audio/") }.toSet())
+        val file = PendingMessageAttachment.Kind.FILE
+        for ((suffix, mimes) in types) for (mime in mimes) {
+            val name = "Ghi âm." + suffix.uppercase()
+            val type = mime.uppercase() + "; codecs=test"
+            assertEquals(file, AttachmentPolicy.kindForDocument(name, type))
+            AttachmentPolicy.validate(listOf(PendingMessageAttachment(data = byteArrayOf(1), name = name, mime = type, kind = file)))
+        }
+        for ((name, mime) in listOf(
+            "note.m4a" to "audio/mpeg", "note.mp3" to "application/pdf", "note.mp3.exe" to "audio/mpeg",
+            "note.mp4" to "video/mp4", "note.wav" to "audio/*", ".mp3" to "audio/mpeg", "note" to "audio/aac",
+        )) {
+            assertNull(AttachmentPolicy.kindForDocument(name, mime))
+            assertFailsWith<AttachmentPolicyException> {
+                AttachmentPolicy.validate(listOf(PendingMessageAttachment(data = byteArrayOf(1), name = name, mime = mime, kind = file)))
+            }
+        }
+        assertFailsWith<AttachmentPolicyException> {
+            AttachmentPolicy.validate(listOf(PendingMessageAttachment(data = byteArrayOf(), name = "note.wav", mime = "audio/wav", kind = file)))
+        }
+    }
+
+    @Test
     fun attachmentPolicyRejectsCountTypeNameAndSize() {
         val valid = PendingMessageAttachment(data = byteArrayOf(1), name = "notes.txt", mime = "text/plain", kind = PendingMessageAttachment.Kind.FILE)
         assertEquals(

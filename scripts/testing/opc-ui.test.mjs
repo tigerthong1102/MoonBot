@@ -246,12 +246,12 @@ it.each(["vi","en"])("explains role inputs neutrally and retains export for olde
   expect(panel.querySelectorAll("pre")).toHaveLength(1);
 });
 
-it.each(["vi","en"])("shows the company limit before collecting new input in %s", async locale => {
+it.each(["vi","en"])("keeps creation available after twelve companies only for pilot access in %s", async locale => {
   vi.stubGlobal("document",new Window().document);
   document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
   const t=companyText(locale);
-  const companies=Array.from({length:8},(_,i)=>({id:String(i),name:"Studio "+i}));
-  const api=async()=>Response.json({companies,version:8});
+  const companies=Array.from({length:12},(_,i)=>({id:String(i),name:"Studio "+(i+1)}));
+  const api=async()=>Response.json({companies,version:companies.length});
   const reset=installCompany({el,api,locale,owner:()=>"alice"});
   const open=async (access,message)=>{
     reset(access);
@@ -261,10 +261,11 @@ it.each(["vi","en"])("shows the company limit before collecting new input in %s"
     return Array.from(el("opcContent").querySelectorAll("button"),b=>b.textContent);
   };
   const names=companies.map(c=>c.name);
-  expect(await open("pilot","opc_limit")).toEqual(names);
+  expect(await open("pilot","add")).toEqual([...names,t("add")]);
+  el("opcContent").querySelectorAll("button")[names.length].click();
+  expect(el("opcContent").querySelector("form[data-setup]")).not.toBeNull();
   expect(await open("export","limited")).toEqual(names);
-  companies.pop();
-  expect(await open("pilot","add")).toEqual([...names.slice(0,7),t("add")]);
+  expect(el("opcContent").querySelector("form[data-setup]")).toBeNull();
 });
 
 it.each([

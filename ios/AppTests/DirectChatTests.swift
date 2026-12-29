@@ -1,4 +1,5 @@
 import XCTest
+import CompanionCore
 import Security
 @testable import StartupBot
 
@@ -82,11 +83,66 @@ final class DirectChatTests: XCTestCase {
             var other = DirectModelSelection(provider, saved: "custom-model")
             XCTAssertEqual(other.preset, "")
             XCTAssertEqual(other.value, "custom-model")
-            other.preset = provider.example
+            other.select(provider.example)
             XCTAssertEqual(other.value, provider.example)
-            other.preset = ""
+            other.select("")
             XCTAssertEqual(other.value, "custom-model")
         }
+    }
+
+    func testNewConnectionUsesNewestAvailableChatAcrossPagesWithoutChangingUserChoices() async throws {
+        let account = try DirectCredential(provider: .openAI, model: "gpt-5.4-mini", key: key)
+        let listing = try await DirectModelCatalog.listing(account) { request in
+            if request.url?.query == nil {
+                return Data(#"{"data":[{"id":"gpt-5.4-mini","created":1720000000},{"id":"gpt-6.3-astra","created":"1740000000000"}],"has_more":true,"last_id":"gpt-6.3-astra"}"#.utf8)
+            }
+            return Data(#"{"data":[{"id":"new-chat","created_at":"2026-12-26T19:03:01.567Z"},{"id":"later-pro","created":1893456000},{"id":"dall-e-3","created":1893456001},{"id":"archived","archived":true,"created":1893456000},{"id":"unknown","created":{}}]}"#.utf8)
+        }
+        XCTAssertEqual(listing.recommended, "new-chat")
+        XCTAssertEqual(Set(listing.models), ["gpt-5.4-mini", "gpt-6.3-astra", "new-chat", "unknown"])
+        var fresh = DirectModelSelection(.openAI)
+        XCTAssertEqual(fresh.value, "gpt-6.3-astra")
+        fresh.apply(listing)
+        XCTAssertEqual(fresh.value, "new-chat")
+        fresh.select("gpt-5.4-mini")
+        fresh.apply(listing)
+        XCTAssertEqual(fresh.value, "gpt-5.4-mini")
+        fresh.select("")
+        fresh.custom = "chosen-preview"
+        fresh.apply(listing)
+        XCTAssertEqual(fresh.value, "chosen-preview")
+        var saved = DirectModelSelection(.openAI, saved: account.model)
+        saved.apply(listing)
+        XCTAssertEqual(saved.value, account.model)
+    }
+
+    func testNewerDeniedModelsAndContradictoryAliasesStayOutOfThePicker() async throws {
+        let account = try DirectCredential(provider: .mistral, model: "chat", key: key)
+        let listing = try await DirectModelCatalog.listing(account) { request in
+            if request.url?.query == nil {
+                return Data(#"{"data":[{"id":"old","aliases":["old-latest"],"created":1800000000}],"has_more":true,"last_id":"old"}"#.utf8)
+            }
+            return Data(#"{"data":[{"id":"old","status":"retired"},{"id":"hidden","status":"forbidden"},{"id":"other","status":"UNAUTHORIZED"},{"id":"active"}]}"#.utf8)
+        }
+        XCTAssertEqual(listing.models, ["active"])
+        XCTAssertEqual(listing.recommended, "active")
+    }
+
+    func testUndatedAccountCatalogHonorsBundledRankingAndProviderOrder() async throws {
+        let account = try DirectCredential(provider: .openAI, model: "gpt-5.4-mini", key: key)
+        let known = try await DirectModelCatalog.listing(account) { _ in
+            Data(#"{"data":[{"id":"gpt-5.4-mini"},{"id":"gpt-6.3-astra","created_at":"unknown"}]}"#.utf8)
+        }
+        XCTAssertEqual(known.recommended, "gpt-6.3-astra")
+        let unknown = try await DirectModelCatalog.listing(account) { _ in
+            Data(#"{"data":[{"id":"z-chat"},{"id":"a-chat","created":null}]}"#.utf8)
+        }
+        XCTAssertEqual(unknown.models, ["a-chat", "z-chat"])
+        XCTAssertEqual(unknown.recommended, "z-chat")
+        let empty = try await DirectModelCatalog.listing(account) { _ in
+            Data(#"{"data":[{"id":"whisper-1"}]}"#.utf8)
+        }
+        XCTAssertNil(empty.recommended)
     }
 
     func testGuestAndAccountsHaveSeparateKeys() throws {
@@ -176,6 +232,130 @@ final class DirectChatTests: XCTestCase {
             checked.fulfill()
         }
         wait(for: [checked], timeout: 1)
+    }
+
+    @MainActor
+    func testProviderHomeRestoresOnlyTheChosenCredentialForEachAccount() throws {
+        let suite = "test.ai." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let one = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let two = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let first = DirectKeychain(connectionID: one.connectionID)
+        let second = DirectKeychain(connectionID: two.connectionID)
+        defer {
+            try? first.delete()
+            try? second.delete()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let openAI = try DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key)
+        let claude = try DirectCredential(provider: .claude, model: DirectProvider.claude.example, key: key)
+        try first.save(openAI)
+        try second.save(claude)
+        let picker = ProviderHome(defaults: defaults)
+        picker.update(one)
+        let original = try XCTUnwrap(picker.available)
+        picker.enter(original, draft: "Not for another account")
+        picker.update(two, restore: true)
+        XCTAssertNil(picker.active)
+        picker.enter(try XCTUnwrap(picker.available))
+        picker.setDraft("Late edit", for: original)
+        XCTAssertFalse(picker.hasUnsavedChanges(in: two))
+        XCTAssertEqual(picker.draft(for: original), "")
+        let reopened = ProviderHome(defaults: defaults)
+        reopened.update(.init(connectionID: one.connectionID, revision: UUID(), historyRevision: UUID()), restore: true)
+        let restored = try XCTUnwrap(reopened.active)
+        XCTAssertEqual(restored.credentialID, openAI.id)
+        XCTAssertEqual(reopened.draft(for: restored), "")
+        reopened.update(nil)
+        XCTAssertNil(reopened.available)
+        XCTAssertNil(reopened.active)
+        reopened.update(two, restore: true)
+        XCTAssertEqual(reopened.active?.credentialID, claude.id)
+        reopened.leave()
+        reopened.update(two, restore: true)
+        XCTAssertNil(reopened.active)
+        try first.save(claude)
+        reopened.update(one, restore: true)
+        XCTAssertNil(reopened.active)
+        try first.delete()
+        reopened.update(one, restore: true)
+        XCTAssertNil(reopened.available)
+    }
+
+    @MainActor
+    func testProviderDraftSurvivesReopeningOnlyForTheActiveSource() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let id = UUID().uuidString
+        let scope = ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: UUID())
+        let store = DirectKeychain(connectionID: id)
+        defer {
+            try? store.delete()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        try store.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key))
+        let home = ProviderHome(defaults: defaults)
+        home.update(scope)
+        let source = try XCTUnwrap(home.available)
+        home.enter(source)
+        home.setDraft("Unsent", for: source)
+        XCTAssertTrue(home.hasUnsavedChanges(in: scope))
+        XCTAssertFalse(home.pairingWouldDiscardChanges(in: scope))
+        XCTAssertEqual(home.draft(for: source), "Unsent")
+        home.update(scope)
+        home.enter(source)
+        XCTAssertEqual(home.draft(for: source), "Unsent")
+        home.setDraft("", for: source)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
+        home.setLocalChanges(true, for: source)
+        XCTAssertTrue(home.hasUnsavedChanges(in: scope))
+        XCTAssertTrue(home.pairingWouldDiscardChanges(in: scope))
+        XCTAssertFalse(home.pairingWouldDiscardChanges(in: nil))
+        let url = try XCTUnwrap(URL(string: "startupbot://pair?address=mac.local&code=123456"))
+        let invite = try XCTUnwrap(PairingInvite.parse(url))
+        XCTAssertTrue(home.deferPairing(invite, in: scope))
+        let cancelled = try XCTUnwrap(home.pairingPrompt)
+        XCTAssertNil(home.resolvePairing(cancelled, discard: false, in: scope))
+        XCTAssertNil(home.pairingPrompt)
+        XCTAssertTrue(home.hasUnsavedChanges(in: scope))
+        XCTAssertTrue(home.deferPairing(invite, in: scope))
+        let accepted = try XCTUnwrap(home.pairingPrompt)
+        XCTAssertNil(home.resolvePairing(cancelled, discard: true, in: scope))
+        let otherURL = try XCTUnwrap(URL(string: "startupbot://pair?address=other.local&code=654321"))
+        let newer = try XCTUnwrap(PairingInvite.parse(otherURL))
+        XCTAssertTrue(home.deferPairing(newer, in: scope))
+        XCTAssertEqual(home.resolvePairing(accepted, discard: true, in: scope), newer)
+        XCTAssertNil(home.resolvePairing(accepted, discard: true, in: scope))
+        home.setDraft("Discard", for: source)
+        home.leave()
+        home.enter(source)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
+        XCTAssertFalse(home.pairingWouldDiscardChanges(in: scope))
+        XCTAssertFalse(home.deferPairing(invite, in: scope))
+        for changed in [
+            ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: scope.historyRevision),
+            ProviderHome.Scope(connectionID: id, revision: scope.revision, historyRevision: UUID())
+        ] {
+            home.setDraft("Private", for: source)
+            XCTAssertFalse(home.hasUnsavedChanges(in: changed))
+            home.update(changed, restore: true)
+            let current = try XCTUnwrap(home.active)
+            home.setDraft("Late edit", for: source)
+            XCTAssertEqual(home.draft(for: current), "")
+            XCTAssertFalse(home.hasUnsavedChanges(in: changed))
+            home.update(scope, restore: true)
+            XCTAssertEqual(home.draft(for: source), "")
+        }
+        home.setDraft("Private", for: source)
+        home.update(nil)
+        home.update(scope, restore: true)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
+        home.setDraft("Old key", for: source)
+        try store.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key + "2"))
+        home.update(scope)
+        home.enter(try XCTUnwrap(home.available))
+        home.setDraft("Old key", for: source)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
     }
 
     func testKeychainReplaceAndDelete() throws {
@@ -373,5 +553,72 @@ final class DirectCatalogTests: XCTestCase {
             }
             XCTFail("Cursor repeated")
         } catch DirectChatError.failed {}
+    }
+}
+
+extension DirectChatTests {
+    @MainActor
+    func testOpenRouterHintNeedsConfirmationForEachLogin() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let previous = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let login = ProviderHome.Scope(connectionID: previous.connectionID, revision: UUID(), historyRevision: previous.historyRevision)
+        let other = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let home = ProviderHome(defaults: defaults)
+        home.setRouterConnected(true, for: previous)
+        XCTAssertTrue(home.routerConnected(for: previous))
+        XCTAssertFalse(home.routerConnected(for: login))
+        let reopened = ProviderHome(defaults: defaults)
+        XCTAssertFalse(reopened.routerConnected(for: previous))
+        await reopened.refreshRouterIfNeeded(for: other, isCurrent: { true }, account: {
+            XCTFail("No hint for this account")
+            return ""
+        }, status: { _ in false })
+        await reopened.refreshRouterIfNeeded(for: login, isCurrent: { true }, account: { "owner" },
+                                             status: { _ in throw URLError(.notConnectedToInternet) })
+        XCTAssertFalse(reopened.routerConnected(for: login))
+        await reopened.refreshRouterIfNeeded(for: login, isCurrent: { true }, account: { "owner" }) { owner in
+            XCTAssertEqual(owner, "owner")
+            return true
+        }
+        XCTAssertTrue(reopened.routerConnected(for: login))
+        await reopened.refreshRouterIfNeeded(for: login, isCurrent: { true }, account: {
+            XCTFail("Already confirmed for this login")
+            return ""
+        }, status: { _ in false })
+        reopened.update(nil)
+        XCTAssertFalse(reopened.routerConnected(for: login))
+    }
+
+    @MainActor
+    func testLateOpenRouterResultsCannotOverrideAChangedSessionOrManualChoice() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let login = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let home = ProviderHome(defaults: defaults)
+        home.setRouterConnected(true, for: login)
+        home.update(nil)
+        var current = true
+        await home.refreshRouterIfNeeded(for: login, isCurrent: { current }, account: {
+            current = false
+            return "owner"
+        }, status: { _ in XCTFail("Account changed before status request"); return true })
+        XCTAssertFalse(home.routerConnected(for: login))
+        await home.refreshRouterIfNeeded(for: login, isCurrent: { true }, account: { "owner" }) { _ in
+            home.update(nil)
+            return true
+        }
+        XCTAssertFalse(home.routerConnected(for: login))
+        await home.refreshRouterIfNeeded(for: login, isCurrent: { true }, account: { "owner" }) { _ in
+            home.setRouterConnected(false, for: login)
+            return true
+        }
+        XCTAssertFalse(home.routerConnected(for: login))
+        await home.refreshRouterIfNeeded(for: login, isCurrent: { true }, account: {
+            XCTFail("Disconnection should clear the hint")
+            return ""
+        }, status: { _ in false })
     }
 }

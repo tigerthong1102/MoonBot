@@ -656,7 +656,7 @@ describe("shared files", () => {
     ["audio/opus", ".opus"], ["audio/ogg; codecs=opus", ".ogg"],
     ["audio/mpeg", ".mp3"], ["audio/mp4", ".m4a"],
     ["audio/x-wav", ".wav"], ["audio/aac", ".aac"],
-    ["audio/flac", ".flac"], ["audio/webm", ".webm"],
+    ["audio/flac", ".flac"], ["audio/webm", ".weba"],
   ])("stores %s audio privately and retries without duplicating it", async (mime, extension) => {
     const bytes = Buffer.from([0, 255, 1, 128, 79, 103, 103, 83]);
     const chunks = async function* () { yield bytes.subarray(0, 3); yield bytes.subarray(3); };

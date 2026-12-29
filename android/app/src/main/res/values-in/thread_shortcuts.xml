@@ -8,4 +8,6 @@
     <string name="switch_empty">Belum ada percakapan</string>
     <string name="switch_no_match">Tidak ada hasil</string>
     <string name="switch_more">Percakapan lainnya</string>
+    <string name="switch_web_chats">Obrolan web</string>
+    <string name="home_recent_chats">Obrolan terbaru</string>
 </resources>

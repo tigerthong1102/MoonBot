@@ -60,7 +60,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   const enabled=owner=>!stopped && zaloPairingEnabled() && !!configFor(owner);
   const allowed=(owner,bot)=>enabled(owner) && (!configFor(owner).botId || configFor(owner).botId===bot) &&
     !shops.some(c=>(c.owner!==owner || (c.slot ?? "main")!==slot) && c.botId===bot);
-  const store=shopStore(ledger,key,clock,slot,books,settings.zaloShop.accountPicker===true), events=shopEvents(store,clock);
+  const store=shopStore(ledger,key,clock,slot,books), events=shopEvents(store,clock);
   function stopPrinter(row){
     const stopped=station(row.data,{action:"posStop",consent:true},clock(),row.thread);
     for(const order of stopped?.skipped??[])books.handoff(row,order);

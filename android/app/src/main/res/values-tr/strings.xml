@@ -265,6 +265,12 @@
     <string name="ui_snooze">Ertele: %1$s</string>
     <string name="ui_something_went_wrong">Bir sorun oluştu</string>
     <string name="ui_speak_replies">Yanıtları seslendir</string>
+    <string name="ui_voice_mic_access">Dikte için mikrofona erişim gerekir. Ayarlar → StartupBot bölümünde mikrofon erişimini açın.</string>
+    <string name="ui_voice_no_recognizer">Bu dilde dikte kullanılamıyor.</string>
+    <string name="ui_voice_start_failed">Mikrofon başlatılamadı.</string>
+    <string name="ui_voice_transcribe_failed">Konuşma metne dönüştürülemedi.</string>
+    <string name="ui_retry_original_model">Önceki gönderim doğrulanmadı. Sohbet geçmişini kontrol edin ve yeniden denemek için önceki modeli seçin.</string>
+    <string name="ui_send_unconfirmed_limit">Sunucu 20 gönderimi henüz onaylamadığı için yeni mesaj gönderimi duraklatıldı. Sohbet geçmişini ve kullanımı kontrol edin. Uygulamayı yeniden başlatırsanız tekrar denemeleri tanımak için kullanılan kimlikler kaybolur ve sizden iki kez ücret alınabilir. Tekrar denemek için aynı mesajı aynı sohbette, yerel taslak kaydetme ayarını değiştirmeden gönderin. Her sunucu onayı bir mesajlık yer açar. Emin değilseniz tekrar denemeden önce destek ekibiyle iletişime geçin.</string>
     <string name="ui_start_dictation">Dikteyi başlat</string>
     <string name="ui_startupbot">StartupBot</string>
     <string name="ui_status">Durum</string>

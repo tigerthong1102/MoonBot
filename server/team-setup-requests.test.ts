@@ -54,7 +54,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   const targetBusy = vi.fn((id: string, _sourceThreadId?: string) => Boolean(store.bot(id)?.busy));
   const validateChange = vi.fn();
   const canPersist = vi.fn((): { ok: true } | { ok: false; status: number; error: string } => ({ ok: true }));
-  const service = new TeamSetupRequestService({ store, teams: () => teams, maxBots: 100, hasTeamAuthority,
+  const service = new TeamSetupRequestService({ store, teams: () => teams, hasTeamAuthority,
     chooseModel: (_id, _thread, kind) => ({instanceId: "claude", model: kind === "critical" ? "opus" : "sonnet"}),
     canPersist, ownsThread: () => sourceExists, targetBusy, deleteBot, deletionRefusal, autoApply, validateChange,
     mcpServerProblem: (name, botId) => {
@@ -314,7 +314,7 @@ describe("reviewed Chief team setup", () => {
   it("shows what stays owner-owned after creation on create cards, and keeps update cards lean", () => {
     const h = harness();
     const create = h.propose([specialist("Mira", "Work")]);
-    expect(create.detail).toContain("New bots stay owner-owned after creation: the same connected apps as @Clive, the workspace's default access level, a private workspace by default, avatar untouched.");
+    expect(create.detail).toContain("New bots stay owner-owned after creation: the same connected apps as @Clive, the workspace's default access level, a private workspace by default, a randomly selected mascot.");
     expect(create.detail).toContain("Existing execution permissions are unchanged.");
     const update = h.propose([{ action: "update", botId: h.peer.id, fields: { title: "Research lead" } }]);
     expect(update.detail).not.toContain("owner-owned");
@@ -384,16 +384,16 @@ describe("reviewed Chief team setup", () => {
   it("names where an unknown key is and what that level takes", () => {
     const h = harness();
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { model: "gpt" } }]))
-      .toThrow(/^operations\.0\.fields: Unrecognized key: "model"\. It takes modelWorkload, chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
+      .toThrow(/^operations\.0\.fields: Unrecognized key: "model"\. It takes modelWorkload, chiefOfStaff, mascotBody, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
     expect(() => h.service.propose({ botId: h.chief.id, threadId: h.chief.threadId, plan: { reason: "Requested", operations: [{ action: "update", botId: h.peer.id, fields: { title: "Lead" } }], teams: [] } }))
       .toThrow(/^Unrecognized key: "teams"\. It takes reason, newTeams, operations\.$/);
   });
   it("names where a wrong action or a missing fields object is, for a model shown a shortened schema", () => {
     const h = harness();
     expect(() => h.propose([{ kind: "move", botId: h.peer.id, team: "Engineering" }]))
-      .toThrow(/^operations\.0\.action: .+\. It takes action, key \(create\) or botId \(update\), fields\.$/);
+      .toThrow(/^operations\.0\.action: .+\. It takes action, key and optional count \(create\) or botId \(update\), fields\.$/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id }]))
-      .toThrow(/^operations\.0\.fields: .+\. It takes modelWorkload, chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
+      .toThrow(/^operations\.0\.fields: .+\. It takes modelWorkload, chiefOfStaff, mascotBody, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "codex" } } }]))
       .toThrow(/^operations\.0\.fields\.modelSelection\.model: .+\. It takes instanceId, model, effort, variant\.$/);
     expect(() => h.service.propose({ botId: h.chief.id, threadId: h.chief.threadId, plan: { operations: [{ action: "update", botId: h.peer.id, fields: { title: "Lead" } }] } }))
@@ -961,9 +961,63 @@ describe("a Chief making bots, whatever the plan", () => {
     expect(app.apply).toHaveBeenCalledTimes(1);
   });
 
-  it("still holds the workspace's own ceiling", () => {
+  it("applies a confirmed setup that crosses 100 bots without skipping approval", async () => {
     const app = full(97);
-    expect(() => app.propose([specialist("Scout"), specialist("Writer")])).toThrow(expect.objectContaining({ status: 409, message: "This setup exceeds the workspace bot limit" }));
+    const request = app.propose([specialist("Scout"), specialist("Writer")]);
+    expect(app.apply).not.toHaveBeenCalled();
+    expect((await app.resolve(request.requestId))?.result.state).toBe("applied");
+    expect(app.apply).toHaveBeenCalledOnce();
+    expect(app.store.bots).toHaveLength(101);
+  });
+
+  const dogs = (count: number, fields = {}) => ({ ...specialist("Pup"), count,
+    fields: { ...specialist("Pup").fields, mascotBody: "dog", ...fields } });
+
+  it("requires a decision even with direct apply, and denial leaves all 100 uncreated", async () => {
+    const app = full(0);
+    app.autoApply.mockReturnValue({ source: "profile" } as never);
+    const plan = await app.submit([dogs(100)]);
+    expect(plan.state).toBe("pending");
+    expect(plan.detail).toContain("@Pup 1 through @Pup 100");
+    expect(plan.detail).toContain('Mascot: "animal-dog"');
+    expect((await app.resolve(plan.requestId, "deny"))?.result.state).toBe("denied");
+    expect((await app.resolve(plan.requestId, "allow"))?.result.state).toBe("denied");
+    expect(app.store.bots).toHaveLength(2);
+    expect(app.apply).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid batch before making a card or changing any bots", () => {
+    const app = full(0);
+    for (const count of [0, 1, 2.5, 101]) expect(() => app.propose([dogs(count)])).toThrow();
+    expect(() => app.propose([dogs(2), specialist("Other")])).toThrow(/one create/);
+    expect(() => app.propose([dogs(2, { chiefOfStaff: true })])).toThrow(/ordinary specialists/);
+    expect(() => app.propose([dogs(100, { soul: "a".repeat(3000) })])).toThrow(/Shorten/);
+    expect(() => app.propose([dogs(2, { mascotBody: "animal-fictional" })])).toThrow(/mascotBody/);
+    expect(() => app.propose([dogs(2, { section: "Private" })])).toThrow(TeamSetupError);
+    expect(() => app.propose([dogs(2, { mcpServers: ["linear"] })])).toThrow(/existing bot/);
+    expect(() => app.propose([{ action: "update", botId: app.peer.id, fields: { mascotBody: "animal-dog" } }])).toThrow(/new bots only/);
+    expect(app.messages).toHaveLength(0);
+    expect(app.apply).not.toHaveBeenCalled();
+  });
+
+  it("cancels the entire batch when a numbered name is claimed while pending", async () => {
+    const app = full(0);
+    const plan = app.propose([dogs(100)]);
+    app.bot("Pup 100");
+    expect((await app.resolve(plan.requestId))?.result.state).toBe("cancelled");
+    expect(app.store.bots).toHaveLength(3);
+    expect(app.apply).not.toHaveBeenCalled();
+  });
+
+  it("still offers the owner a work bot past 100 without creating it automatically", async () => {
+    const app = full(99);
+    app.chief.defaultBot = {};
+    const text = "Check the weather every morning";
+    app.messages.push({ id: "weather", role: "user", text });
+    await app.service.offerFromChat(app.chief.id, app.chief.threadId, text, "", "weather",
+      () => ({ via: "engine", generateText: async () => JSON.stringify({ name: "Weather", icon: "tasks" }) }));
+    expect(app.messages.at(-1)?.card?.teamSetupRequest?.workBotOffer?.topic).toBe("Weather");
+    expect(app.apply).not.toHaveBeenCalled();
   });
 });
 

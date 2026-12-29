@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -162,6 +161,7 @@ class MainActivity : ComponentActivity() {
             hasRecordAudio = { app.permissions.recordAudioGranted() },
             requestRecordAudio = { onResult -> mic.ensure(onResult) },
             preferredLanguages = ::preferredLanguageTags,
+            currentLocale = { resources.configuration.locales[0] },
         )
         chatDrafts = ChatDraftHolder()
 
@@ -325,12 +325,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun preferredLanguageTags(): List<String> {
-        val list = LocaleList.getDefault()
-        return buildList(list.size()) {
-            for (i in 0 until list.size()) {
-                add(list[i].toLanguageTag())
-            }
-        }
+        val system = if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(android.app.LocaleManager::class.java)?.systemLocales
+        } else null
+        val phone = system ?: android.content.res.Resources.getSystem().configuration.locales
+        return com.openmausbot.companion.core.Dictation.phoneLanguageTags(
+            List(phone.size()) { phone[it].toLanguageTag() }, resources.configuration.locales[0].toLanguageTag(),
+        )
     }
 
     private companion object {

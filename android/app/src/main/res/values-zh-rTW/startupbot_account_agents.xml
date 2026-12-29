@@ -2,7 +2,7 @@
     <string name="account_agent_new">新增 AI Agent</string>
     <string name="account_agent_name">AI Agent 名稱</string>
     <string name="account_group_name">群組名稱</string>
-    <string name="account_group_member_help">從您的帳號中選擇 2–12 個 AI Agents。</string>
+    <string name="account_group_member_help">請至少選取 2 個 AI Agents。</string>
     <string name="account_group_default_responder">預設回覆的 AI Agent</string>
     <string name="account_group_managed">代管群組 · 每輪由一個選定的 AI Agent 回覆</string>
     <string name="account_group_unavailable">此對話暫時無法使用。請返回群組清單後再試一次。</string>

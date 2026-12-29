@@ -1,8 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { voiceComposer } from "../cloudflare/control-plane/inbox/public/inbox-voice.js";
+import { browserSpeechLanguage, voiceComposer } from "../cloudflare/control-plane/inbox/public/inbox-voice.js";
+import registry from "../shared/localization/registry.json" with {type:"json"};
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("keeps Inbox recognition compatible with the 19 live and 50 future language tags", () => {
+  expect(registry).toHaveLength(69);
+  for (const {id, tag} of registry) {
+    const expected = new Intl.Locale(tag).maximize();
+    expect(new Intl.Locale(browserSpeechLanguage(tag)).maximize().baseName).toBe(expected.baseName);
+    expect(browserSpeechLanguage(id)).toBe(browserSpeechLanguage(tag));
+  }
+});
 
 it("prepares an editable AI Twin caption only for a new recording, without overwriting drafts or accepting late results", async () => {
   let receive, request, staged;
@@ -177,5 +187,144 @@ it("restores the original draft on cancellation, ignoring stale speech and keepi
     expect(voice.active).toBe(false);
   } finally {
     voice.discard();
+  }
+});
+
+function micHarness() {
+  const button = () => document.createElement("button");
+  const recordButton = button(), dictateButton = button(), cancelButton = button(), draft = document.createElement("textarea");
+  draft.value = "Plan";
+  draft.maxLength = 100;
+  const stage = vi.fn(), error = vi.fn();
+  const voice = voiceComposer({
+    recordButton, dictateButton, cancelButton, draft, status: document.createElement("span"),
+    desktop: false, eligible: () => true, maxBytes: () => 1024, stage,
+    changed: () => voice.update(), error, t: key => key,
+  });
+  voice.update();
+  const pointer = (type, id = 1) => dictateButton["onpointer" + type]({ pointerId: id, isPrimary: true, button: 0 });
+  return { voice, recordButton, dictateButton, cancelButton, draft, error, stage, pointer };
+}
+
+it("asks again for browser dictation when the account changes and ignores the old session", () => {
+  const engines = [];
+  vi.stubGlobal("isSecureContext", true);
+  vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(true).mockReturnValue(false));
+  vi.stubGlobal("SpeechRecognition", class {
+    start() { engines.push(this); }
+    abort = vi.fn();
+  });
+  const { voice, dictateButton, draft } = micHarness();
+  try {
+    dictateButton.click();
+    engines[0].onend();
+    dictateButton.click();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    voice.resetAccount();
+    expect(engines[1].abort).toHaveBeenCalledOnce();
+    draft.value = "Second account";
+    dictateButton.click();
+    expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(engines).toHaveLength(2);
+    engines[1].onresult({ results: [[{ transcript: "late text" }]] });
+    expect(draft.value).toBe("Second account");
+    expect(voice.active).toBe(false);
+  } finally { voice.discard(); }
+});
+
+it("keeps browser recognition in the draft and waits for the final tail on stop", async () => {
+  const engines = [];
+  vi.stubGlobal("isSecureContext", true);
+  vi.stubGlobal("navigator", { language: "vi-VN" });
+  vi.stubGlobal("confirm", vi.fn(() => true));
+  vi.stubGlobal("SpeechRecognition", class {
+    start() { engines.push(this); }
+    stop = vi.fn();
+    abort = vi.fn();
+  });
+  const {voice, dictateButton, draft, error, stage} = micHarness();
+  const result = (engine, ...words) => engine.onresult({ results: words.map(transcript => [{transcript}]) });
+  try {
+    expect(dictateButton.hidden).toBe(false);
+    dictateButton.click();
+    const [engine] = engines;
+    expect(engine.lang).toBe("vi-VN");
+    expect(engine.interimResults && engine.continuous).toBe(true);
+    result(engine, "xin");
+    result(engine, "xin chào");
+    expect(draft.value).toBe("Plan xin chào");
+    dictateButton.click();
+    expect(engine.stop).toHaveBeenCalledOnce();
+    expect(voice.active).toBe(true);
+    result(engine, "xin chào", "bạn");
+    result(engine, "xin chào", "bạn");
+    engine.onend();
+    expect(voice.active).toBe(false);
+    expect(draft.value).toBe("Plan xin chào bạn");
+    dictateButton.click();
+    result(engines[1], "thử");
+    draft.value = "Manual edit";
+    draft.dispatchEvent(new Event("input"));
+    result(engines[1], "late");
+    expect(draft.value).toBe("Manual edit");
+    expect(engines[1].abort).toHaveBeenCalledOnce();
+    dictateButton.click();
+    engines[2].onerror({error:"language-not-supported"});
+    expect(engines[3].lang).toBe("en-US");
+    result(engines[2], "stale");
+    result(engines[3], "new words");
+    engines[3].onend();
+    expect(draft.value).toBe("Manual edit new words");
+    expect(stage).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  } finally { voice.discard(); }
+});
+
+it("a hold stages exactly one bounded recording without turning the release into dictation", async () => {
+  vi.useFakeTimers();
+  const dictate = vi.fn(async () => true);
+  vi.stubGlobal("startupbotInboxVoice", { onDictation: () => {}, requestMicrophone: async () => true, dictate });
+  const stop = vi.fn();
+  const getUserMedia = vi.fn(async () => ({getTracks: () => [{stop}]}));
+  vi.stubGlobal("navigator", { mediaDevices: {getUserMedia} });
+  vi.stubGlobal("MediaRecorder", class {
+    static isTypeSupported(type) { return type.includes("webm"); }
+    start() { this.state = "recording"; }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable({ data: new Blob(["audio"]) });
+      this.onstop();
+    }
+  });
+  const {voice, dictateButton, draft, error, stage, pointer} = micHarness();
+  try {
+    pointer("down");
+    await vi.advanceTimersByTimeAsync(399);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(dictateButton.disabled).toBe(false);
+    pointer("up", 2);
+    expect(stage).not.toHaveBeenCalled();
+    pointer("up");
+    dictateButton.dispatchEvent(new MouseEvent("click", {detail:1}));
+    expect(draft.value).toBe("Plan");
+    expect(stage).toHaveBeenCalledOnce();
+    expect(stage.mock.calls[0][0].name).toBe("startupbot-voice.webm");
+    expect(stop).toHaveBeenCalledOnce();
+    expect(dictate).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    pointer("down");
+    await vi.advanceTimersByTimeAsync(400);
+    pointer("cancel");
+    expect(stage).toHaveBeenCalledOnce();
+    expect(voice.active).toBe(false);
+    pointer("down");
+    await vi.advanceTimersByTimeAsync(60400);
+    expect(stage).toHaveBeenCalledTimes(2);
+    expect(voice.active).toBe(false);
+  } finally {
+    voice.discard();
+    vi.useRealTimers();
   }
 });

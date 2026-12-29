@@ -35,6 +35,30 @@ public enum Dictation {
         return draft(base: current, transcript: new)
     }
 
+    public static func speechLocales(
+        device: String?, app: Locale, supported: Set<Locale>
+    ) -> [Locale] {
+        var ordered: [Locale] = []
+        for preference in [device.map(Locale.init(identifier:)), app].compactMap({ $0 }) {
+            let language = preference.language
+            guard let code = language.languageCode else { continue }
+            let region = preference.region ?? Locale(identifier: language.maximalIdentifier).region
+            let matching = supported.filter { candidate in
+                candidate.language.languageCode == code && candidate.language.script == language.script
+            }.sorted { a, b in
+                if (a.region == region) != (b.region == region) { return a.region == region }
+                return canonicalIdentifier(a) < canonicalIdentifier(b)
+            }
+            for candidate in matching where !ordered.contains(candidate) { ordered.append(candidate) }
+        }
+        return ordered
+    }
+
+    public static func revisedTranscript(_ previous: String, hypothesis: String) -> String {
+        let next = hypothesis.trimmingCharacters(in: .whitespacesAndNewlines)
+        return next.isEmpty ? previous : next
+    }
+
     public static func localeCandidates(
         preferredLanguages: [String] = Locale.preferredLanguages,
         current: Locale = .current

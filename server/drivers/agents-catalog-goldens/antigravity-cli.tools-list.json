@@ -635,6 +635,9 @@
           "name": {
             "type": "string"
           },
+          "mascotBody": {
+            "type": "string"
+          },
           "role": {
             "type": "string"
           },
@@ -733,6 +736,11 @@
                 "key": {
                   "type": "string"
                 },
+                "count": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 100
+                },
                 "botId": {
                   "type": "string"
                 },
@@ -745,6 +753,9 @@
                       "maxLength": 100
                     },
                     "title": {
+                      "type": "string"
+                    },
+                    "mascotBody": {
                       "type": "string"
                     },
                     "chiefOfStaff": {

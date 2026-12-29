@@ -133,6 +133,7 @@ fun CompanionRoot(
     val resolution by tapCoordinator.resolution.collectAsState()
     var bondGeneration by rememberSaveable { mutableIntStateOf(0) }
     val homeDrafts: HomeDraftModel = viewModel()
+    val phoneDrafts: PhoneDraftModel = viewModel()
 
     LaunchedEffect(status) {
         if (NotificationTapCoordinator.leavesBond(status)) {
@@ -166,11 +167,27 @@ fun CompanionRoot(
             )
         }
         if (otherComputer != null && pendingNotification != null) {
+            val epoch by session.clientEpoch.collectAsState()
+            var discarding by remember(epoch, pendingNotification, otherComputer) { mutableStateOf(false) }
+            val switch = {
+                if (session.clientEpoch.value == epoch && otherComputer in session.connections.value) {
+                    session.switchComputer(otherComputer.id)
+                }
+            }
+            if (discarding) DiscardEditsDialog(onCancel = { discarding = false }, onDiscard = {
+                discarding = false
+                switch()
+            }) else
             AlertDialog(
                 onDismissRequest = { onPendingTargetConsumed(pendingNotification) },
                 title = { Text(stringResource(R.string.notification_other_computer)) },
                 confirmButton = {
-                    TextButton(onClick = { session.switchComputer(otherComputer.id) }) { Text(otherComputer.name) }
+                    TextButton(onClick = {
+                        val direct = phoneDrafts.active(session, session.connection.value?.id, epoch)
+                        if (homeDrafts.hasUnsentContent() || direct?.needsDiscardConfirmation == true) discarding = true else switch()
+                    }) {
+                        Text(workspaceLabels(connections)[otherComputer.id] ?: otherComputer.name)
+                    }
                 },
                 dismissButton = {
                     TextButton(onClick = { onPendingTargetConsumed(pendingNotification) }) { Text(stringResource(R.string.ui_cancel)) }
@@ -233,6 +250,7 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.CHATS -> key(connection?.id) {
+                            if (connection?.isMobileAccount == true) MobileReplySound()
                             val epoch by session.clientEpoch.collectAsState()
                             val links = remember(session, epoch) { Channel<String>(Channel.CONFLATED) }
                             Column(Modifier.fillMaxSize()) {
@@ -258,8 +276,11 @@ fun CompanionRoot(
                         OnboardingRoute.REVOKED -> if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
                             EmptyState(title = stringResource(R.string.mobile_sign_in_again), description = "") {
                                 MobileChatButton()
+                                val labels = workspaceLabels(connections)
                                 connections.filter { it.id != connection?.id }.forEach { other ->
-                                    TextButton(onClick = { session.switchComputer(other.id) }) { Text(other.name) }
+                                    TextButton(onClick = { session.switchComputer(other.id) }) {
+                                        Text(labels[other.id] ?: other.name)
+                                    }
                                 }
                                 TextButton(onClick = { session.signOut(); startPairing() }) { Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect)) }
                             }
@@ -332,12 +353,15 @@ private fun PairedScreen(
 
     when (val destination = navigator.current) {
         Destination.Roster -> key(hubEpoch) {
-            MobileHub(navigator, hubTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft) {
+            val shownTab = hubTab
+            MobileHub(navigator, shownTab, { hubTab = it }, homeDrafts, bondGeneration, owner, hubState, planDraft,
+                currentTab = { hubTab == shownTab }) {
                 hubTab == HubTab.HOME
             }
         }
         Destination.Settings -> SettingsScreen(
             accountDraft = planDraft,
+            hasHomeDraft = homeDrafts::hasUnsentContent,
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },
             onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) },
@@ -378,7 +402,15 @@ private fun ActionErrorDialog(session: Session) {
     AlertDialog(
         onDismissRequest = { session.actionError = null },
         title = { Text(stringResource(if (text == Session.TRANSCRIPT_SHARE_FAILED) R.string.chat_share_transcript else R.string.ui_something_went_wrong)) },
-        text = { Text(if (text == Session.TRANSCRIPT_SHARE_FAILED) stringResource(R.string.ui_something_went_wrong) else text) },
+        text = {
+            Text(when (text) {
+                Session.TRANSCRIPT_SHARE_FAILED -> stringResource(R.string.ui_something_went_wrong)
+                Session.UNCONFIRMED_SEND_LIMIT -> stringResource(R.string.ui_send_unconfirmed_limit)
+                Session.MOBILE_MESSAGE_TOO_LONG -> stringResource(R.string.share_too_much_text)
+                Session.UNCONFIRMED_SEND_MODEL_CHANGED -> stringResource(R.string.ui_retry_original_model)
+                else -> text
+            })
+        },
         confirmButton = {
             TextButton(onClick = { session.actionError = null }) { Text("OK") }
         },

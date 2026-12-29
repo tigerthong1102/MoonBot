@@ -30,12 +30,33 @@ public struct SearchLanding {
     public func merge(_ page: ThreadPage, into state: CompanionState, leafAtRequest: String?) throws -> CompanionState {
         guard Date() < deadline, pages <= maximumPages else { throw LandingError.limit }
         guard page.messages.contains(where: { $0.id == expectedID }) else { throw LandingError.unavailable }
+        let next = mergeSnapshot(page, into: state, leafAtRequest: leafAtRequest)
+        guard try JSONEncoder().encode(next.transcript(forThread: threadID)).count <= maximumBytes else { throw LandingError.limit }
+        return next
+    }
+
+    public func mergeSnapshot(_ page: ThreadPage, into state: CompanionState, leafAtRequest: String?) -> CompanionState {
         var bounded = page
-        let currentLeaf = leaf(in: state)
-        bounded.activeLeafId = currentLeaf != leafAtRequest ? currentLeaf : page.activeLeafId
+        let current = leaf(in: state)
+        if current != leafAtRequest {
+            bounded.activeLeafId = current
+            if let current, state.room(forThread: threadID) != nil, let tail = page.activeLeafId {
+                let rows = Dictionary((state.transcript(forThread: threadID) + page.messages).map { ($0.id, $0) },
+                                      uniquingKeysWith: { _, latest in latest })
+                var seen = Set<String>()
+                if rows[tail] == nil { bounded.activeLeafId = tail }
+                var cursor: String? = tail
+                while let id = cursor, seen.insert(id).inserted {
+                    if id == current {
+                        bounded.activeLeafId = tail
+                        break
+                    }
+                    cursor = rows[id]?.parentId
+                }
+            }
+        }
         var next = state
         next.merge(bounded, intoThread: threadID)
-        guard try JSONEncoder().encode(next.transcript(forThread: threadID)).count <= maximumBytes else { throw LandingError.limit }
         return next
     }
 

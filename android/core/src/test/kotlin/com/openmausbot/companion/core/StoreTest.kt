@@ -170,6 +170,80 @@ class StoreTest {
     }
 
     @Test
+    fun readingASiblingRetainsItsPagesUntilTheTranscriptChanges() {
+        val base = fleet().bots.first()
+        val id = base.threadId
+        val reply = message("b-answer", 2.0).copy(parentId = "a")
+        val task = BotTask(id, "Chat", 1.0, unread = true, unreadCount = 2, unreadThroughId = reply.id, unreadThroughAt = 2)
+        val bot = base.copy(tasks = listOf(task), messages = listOf(reply), hasMore = true, activeLeafId = reply.id)
+        var state = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
+            .prepend(ThreadPage(listOf(message("a")), false), id)
+        fun refresh(next: BotTask): CompanionState {
+            val sibling = bot.copy(threadId = "other", messages = emptyList(), activeLeafId = null, tasks = listOf(next))
+            return state.hydrate(Fleet(listOf(sibling), emptyList())).retainAccountPages(state)
+        }
+        state = refresh(task.copy(unreadCount = 1, lastReadMessageId = "a"))
+        assertEquals(listOf("a", reply.id), state.transcript(id).map(Message::id))
+        val read = task.copy(unread = false, unreadCount = null, unreadThroughId = null, unreadThroughAt = null,
+            lastReadMessageId = reply.id)
+        state = refresh(read)
+        assertEquals(listOf("a", reply.id), state.transcript(id).map(Message::id))
+        assertEquals(false, state.hasMore[id])
+        assertEquals(reply.id, state.activeLeafIds[id])
+        assertEquals(false, state.bots.single().tasks?.single()?.unread)
+        assertFalse(refresh(read.copy(updatedAt = 3.0)).hasLoadedPage(id))
+        assertFalse(refresh(read.copy(unread = true, unreadThroughId = "new-answer")).hasLoadedPage(id))
+    }
+
+    @Test
+    fun selectedAccountThreadRetainsItsScrollbackWhenOnlyThePageIsOmitted() {
+        val base = fleet().bots.first()
+        val id = base.threadId
+        val task = BotTask(id, "Chat", 1.0)
+        val rows = (1..100).map { n -> message("m$n", n.toDouble()).copy(parentId = "m" + (n - 1)) }
+        val bot = base.copy(
+            tasks = listOf(task), messages = rows.takeLast(50), hasMore = true, activeLeafId = rows.last().id,
+        )
+        val loaded = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
+            .prepend(ThreadPage(rows.take(50), true), id)
+        val deferred = bot.copy(messages = null, hasMore = null, activeLeafId = null)
+        fun refresh(next: Bot, previous: CompanionState = loaded) =
+            previous.hydrate(Fleet(listOf(next), emptyList())).retainAccountPages(previous)
+
+        val kept = refresh(deferred)
+        assertEquals(rows, kept.transcript(id))
+        assertEquals(rows.last().id, kept.activeLeafIds[id])
+        assertEquals(true, kept.hasMore[id])
+        val complete = kept.prepend(ThreadPage(listOf(message("m0", 0.0)), false), id)
+        val restored = refresh(deferred, complete)
+        assertEquals(101, restored.transcript(id).size)
+        assertEquals(false, restored.hasMore[id])
+
+        val sibling = deferred.copy(threadId = "sibling", messages = listOf(message("x")), activeLeafId = "x", hasMore = false)
+        assertEquals(rows, refresh(sibling).transcript(id))
+        val cleared = refresh(deferred.copy(messages = emptyList(), hasMore = false))
+        assertTrue(cleared.transcript(id).isEmpty())
+        assertTrue(cleared.hasLoadedPage(id))
+        assertNull(cleared.activeLeafIds[id])
+        val restricted = loaded.hydrate(Fleet(listOf(deferred), emptyList(), planOnly = true)).retainAccountPages(loaded)
+        assertTrue(restricted.transcript(id).isEmpty())
+        val newSession = refresh(deferred, CompanionState())
+        assertFalse(newSession.hasLoadedPage(id))
+        assertTrue(newSession.transcript(id).isEmpty())
+        for (next in listOf(
+            deferred.copy(id = "different-owner"), deferred.copy(tasks = emptyList()), deferred.copy(hidden = true),
+            deferred.copy(yourAccess = DraftGrant.VIEW), deferred.copy(tasks = listOf(task.copy(updatedAt = 2.0))),
+            deferred.copy(tasks = listOf(task.copy(unread = true, unreadThroughId = "new-answer"))),
+            deferred.copy(activeLeafId = "new-leaf"), deferred.copy(activeLeafId = rows.last().id),
+            deferred.copy(hasMore = false), deferred.copy(hasMore = true),
+        )) {
+            val changed = refresh(next)
+            assertFalse(changed.hasLoadedPage(id))
+            assertTrue(changed.transcript(id).isEmpty())
+        }
+    }
+
+    @Test
     fun accountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() {
         val base = fleet().bots.first()
         val id = base.threadId
@@ -261,6 +335,44 @@ class StoreTest {
         val state = hydrated.apply(Frame.Room(room.copy(messages = null, unread = true)))
         assertEquals(existing, state.transcript(room.threadId))
         assertEquals(true, state.roomForThread(room.threadId)?.unread)
+    }
+
+    @Test
+    fun aRoomPageKeepsLiveDescendantsInEitherArrivalOrder() {
+        val state = hydrated()
+        val id = state.rooms.first().threadId
+        val page = ThreadPage(listOf(message("parent", 2.0)), true, "parent")
+        val second = Frame.Message(id, message("child", 3.0).copy(parentId = "parent"))
+        val third = Frame.Message(id, message("last", 4.0).copy(parentId = "child"))
+        for (result in listOf(state.merge(page, id).apply(second).apply(third),
+            state.merge(page, id).apply(third).apply(second), state.apply(second).apply(third).merge(page, id))) {
+            assertEquals("last", result.activeLeafIds[id])
+            assertEquals(listOf("parent", "child", "last"), result.visibleTranscript(id).map(Message::id))
+        }
+    }
+
+    @Test
+    fun roomSearchAcceptsALaterDescendantButKeepsANewerLiveReply() {
+        val state = hydrated()
+        val id = state.rooms.first().threadId
+        val root = message("parent", 2.0)
+        val child = message("child", 3.0).copy(parentId = root.id)
+        val last = message("last", 4.0).copy(parentId = child.id)
+        val landing = SearchLanding(id, root.id)
+        val live = state.apply(Frame.Message(id, root)).apply(Frame.Message(id, child))
+        val page = ThreadPage(listOf(root, child, last), false, last.id)
+        val result = landing.mergeSnapshot(page, live, root.id)
+        assertEquals(last.id, result.activeLeafIds[id])
+        assertEquals(listOf(root.id, child.id, last.id), result.visibleTranscript(id).map(Message::id))
+        val stale = ThreadPage(listOf(root, child), false, child.id)
+        assertEquals(last.id, landing.merge(stale, live.apply(Frame.Message(id, last)), root.id).activeLeafIds[id])
+        assertEquals(last.id, landing.merge(page, live, root.id).activeLeafIds[id])
+        val partial = landing.merge(ThreadPage(listOf(root), true, last.id), live, root.id)
+        assertFalse(landing.isRendered(partial))
+        assertEquals(SearchHistoryCursor.Latest, landing.next(partial))
+        val refreshed = landing.merge(page, partial, last.id)
+        assertTrue(landing.isRendered(refreshed))
+        assertEquals(last.id, refreshed.activeLeafIds[id])
     }
 
     @Test

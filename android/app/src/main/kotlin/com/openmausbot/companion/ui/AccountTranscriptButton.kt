@@ -27,7 +27,11 @@ import kotlinx.coroutines.withContext
 internal fun AccountTranscriptButton(session: Session, connectionId: String) {
     val epoch by session.clientEpoch.collectAsState()
     var open by remember(connectionId, epoch) { mutableStateOf(false) }
-    SettingsButton(stringResource(R.string.ui_messages) + " · app.startupbot.ai") { open = true }
+    SettingsButton(stringResource(R.string.switch_web_chats), icon = R.drawable.ic_web_history) {
+        val current = session.connection.value
+        if (current?.id == connectionId && current.isMobileAccount && session.clientEpoch.value == epoch &&
+            !session.state.value.planOnly && session.status.value != Session.Status.Unauthorized) open = true
+    }
     if (!open) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -73,7 +77,9 @@ internal fun AccountTranscriptButton(session: Session, connectionId: String) {
                 else {
                     if (data.threads.isNullOrEmpty() && data.messages.isNullOrEmpty()) item { Text(stringResource(R.string.ui_desktop_empty)) }
                     items(data.threads.orEmpty(), key = { it.id }) { row ->
-                        SettingsButton(row.title) { thread = row.id }
+                        SettingsButton(row.title, trailing = {
+                            if (row.updated > 0L) Text(deviceClock(row.updated), color = secondaryTint)
+                        }) { thread = row.id }
                     }
                     if (data.before != null) item {
                         TextButton(onClick = { before = data.before }) { Text(stringResource(R.string.ui_load_earlier_messages)) }

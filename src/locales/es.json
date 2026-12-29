@@ -4177,6 +4177,7 @@
   "botPanel.group.uses": "Con qué trabaja",
   "botPanel.group.permissions": "Permisos",
   "botPanel.group.manage": "Gestionar bot",
+  "botPanel.page.settings": "Configuración del bot",
   "botPanel.on": "Activado",
   "botPanel.off": "Desactivado",
   "botPanel.access.title": "Acceso",

@@ -4391,6 +4391,7 @@
   "botPanel.page.chiefTeams": "Dodatkowe działy",
   "botPanel.page.webhooks": "Webhooki",
   "botPanel.page.slack": "Slack",
+  "botPanel.page.settings": "Ustawienia bota",
   "botPanel.page.overview": "Przegląd",
   "botPanel.page.prompt": "Co widzi {name}",
   "botPanel.page.history": "Historia",

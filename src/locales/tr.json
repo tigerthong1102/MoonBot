@@ -3924,6 +3924,7 @@
   "botPanel.group.uses": "Neyle çalışır",
   "botPanel.group.permissions": "İzinler",
   "botPanel.group.manage": "Botu yönet",
+  "botPanel.page.settings": "Bot ayarları",
   "botPanel.on": "Açık",
   "botPanel.off": "Kapalı",
   "botPanel.access.title": "Erişim",

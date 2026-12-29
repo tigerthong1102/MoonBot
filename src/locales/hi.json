@@ -2608,6 +2608,7 @@
   "botPanel.group.uses": "यह किसके साथ काम करता है",
   "botPanel.group.permissions": "अनुमतियाँ",
   "botPanel.group.manage": "बॉट प्रबंधित करें",
+  "botPanel.page.settings": "बॉट सेटिंग्स",
   "botPanel.on": "चालू",
   "botPanel.off": "बंद",
   "botPanel.access.title": "पहुँच",

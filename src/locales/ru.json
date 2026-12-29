@@ -4402,6 +4402,7 @@
   "botPanel.page.chiefTeams": "Дополнительные отделы",
   "botPanel.page.webhooks": "Вебхуки",
   "botPanel.page.slack": "Slack",
+  "botPanel.page.settings": "Настройки бота",
   "botPanel.page.overview": "Обзор",
   "botPanel.page.prompt": "Что видит {name}",
   "botPanel.page.history": "История",

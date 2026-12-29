@@ -2844,6 +2844,7 @@
   "botPanel.group.uses": "З чим працює",
   "botPanel.group.permissions": "Дозволи",
   "botPanel.group.manage": "Керування ботом",
+  "botPanel.page.settings": "Налаштування бота",
   "botPanel.on": "Увімкнено",
   "botPanel.off": "Вимкнено",
   "botPanel.access.title": "Доступ",

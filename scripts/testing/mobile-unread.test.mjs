@@ -5,6 +5,10 @@ import { nativeHistory } from "../../apps/ai-pilot/native-history.mjs";
 import { nativeUnread } from "../../apps/ai-pilot/native-unread.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
+function databaseTime(db) {
+  return Date.parse(db.prepare("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now') AS stamp").get().stamp);
+}
+
 it("acknowledges only the displayed web reply across sessions without clearing a newer mobile reply", async () => {
   const f = await startMobileFixture();
   try {
@@ -77,8 +81,8 @@ it("counts only new replies and acknowledges exactly the open account, thread an
     };
     await changeSnooze(0);
     expect(await status(alice)).toMatchObject({snoozedUntil:0,pinned:true});
-    const started = Date.now() - 60_000, beforeReply = Date.now();
-    const delayed = reply(started), afterReply = Date.now();
+    const beforeReply = databaseTime(f.ledger.db), started = beforeReply - 60_000;
+    const delayed = reply(started), afterReply = databaseTime(f.ledger.db);
     const latest = (await first(alice)).messages.at(-1);
     expect(latest).toMatchObject({id:delayed,role:"bot"});
     expect(latest.at).toBeGreaterThanOrEqual(beforeReply);
@@ -193,7 +197,7 @@ it("keeps old turns untouched, times new inserts per owner and still reads by ar
     const notices = nativeUnread(db);
     expect(db.prepare("SELECT count(*) AS n FROM mobile_reply_times").get().n).toBe(0);
     expect(notices.status("alice","chat")).toEqual({unread:false});
-    const before = Date.now();
+    const before = databaseTime(db);
     db.exec(`
       INSERT INTO mobile_turns VALUES('bob','chat','shared','question','new answer','limited',20);
       INSERT INTO mobile_turns VALUES('bob','chat','earlier','question','new answer','computer_needed',15);
@@ -201,10 +205,13 @@ it("keeps old turns untouched, times new inserts per owner and still reads by ar
       INSERT INTO mobile_account_group_threads VALUES('alice','group');
       INSERT INTO mobile_turns VALUES('alice','group','group-turn','question','group answer','complete',26);
     `);
+    const after = databaseTime(db);
     const bob = page("bob");
     expect(bob.map(m=>m.id)).toEqual(["earlier","earlier-answer","shared","shared-answer"]);
-    expect(bob[1].at).toBeGreaterThanOrEqual(before);
-    expect(bob[3].at).toBeGreaterThanOrEqual(before);
+    for (const answer of [bob[1], bob[3]]) {
+      expect(answer.at).toBeGreaterThanOrEqual(before);
+      expect(answer.at).toBeLessThanOrEqual(after);
+    }
     expect(page("alice").map(m=>m.at)).toEqual([12,12,25]);
     expect(notices.status("alice","group")).toEqual({unread:false});
     expect(db.prepare("SELECT count(*) AS n FROM mobile_reply_times").get().n).toBe(3);

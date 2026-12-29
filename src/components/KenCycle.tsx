@@ -1,4 +1,5 @@
 import { KenFigures } from "./KenFigures";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
@@ -118,7 +119,8 @@ function OpportunityCost({ amount, plan }: { amount: React.ReactNode; plan: stri
   return <div className="mt-1">
     <button type="button" className="max-w-full text-start font-medium touch:min-h-11 touch:py-2"
       aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
-      <span aria-hidden="true">{expanded ? "▴" : "▾"} </span>{t("room.review.opportunity")} · {amount}
+      <ChevronDown aria-hidden="true" size={12} className={expanded ? "me-1 inline-block rotate-180" : "me-1 inline-block"}/>
+      {t("room.review.opportunity")} · {amount}
     </button>
     <p id={id} hidden={!expanded} className="text-xs">{t("room.review.opportunityBasis")} · <bdi>{plan}</bdi></p>
   </div>;

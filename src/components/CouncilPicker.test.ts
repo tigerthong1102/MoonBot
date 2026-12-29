@@ -362,6 +362,9 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     const cost = cashChanges[0]!.parentElement!.querySelector<HTMLButtonElement>("button[aria-controls]")!;
     expect(cost.classList.contains("touch:min-h-11")).toBe(true);
     expect(cost.textContent).toContain("Opportunity cost · 6 USD");
+    const chevron = cost.querySelector("svg")!;
+    expect(chevron.getAttribute("width")).toBe("12");
+    expect(chevron.getAttribute("aria-hidden")).toBe("true");
     const basis = document.getElementById(cost.getAttribute("aria-controls")!)!;
     expect(basis.textContent).toContain("Risk control · A");
     expect(cost.getAttribute("aria-expanded")).toBe("false");
@@ -369,6 +372,7 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     for (const expanded of [true, false]) {
       flushSync(() => cost.click());
       expect(cost.getAttribute("aria-expanded")).toBe(String(expanded));
+      expect(chevron.classList.contains("rotate-180")).toBe(expanded);
       expect(basis.hidden).toBe(!expanded);
     }
     expect(cashChanges[1]!.parentElement!.querySelector("button[aria-controls]")).toBeNull();

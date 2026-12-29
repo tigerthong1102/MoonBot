@@ -167,13 +167,14 @@ export function PluginsPanel() {
   const statusGenerations = useRef(new Map<string, number>());
   const latestStatusRequests = useRef(new Map<string, number>());
   const inventoryRequest = useRef(0);
+  const listedServices = useRef<Record<string, ConnectorStatus>>({});
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
   const reconnecting = useRef(new Set<string>());
 
   useLinkExpiry(pendingUrls, setPendingUrls);
   useFirstLinkRecovery(
     !web && inventoryTrust === "legacy" && inventoryPhase === "ready" && !refreshing && configured,
-    inventory, pendingUrls, inventoryRequest, statusGenerations, setInventory,
+    inventory, listedServices, pendingUrls, inventoryRequest, statusGenerations, setInventory,
   );
 
   const forgetSettledUrls = (services: Record<string, ConnectorStatus>, requestGenerations: ReadonlyMap<string, number>) => {
@@ -229,6 +230,7 @@ export function PluginsPanel() {
     return (web ? preloadConnectedApps(true, false, true) : preloadConnectedApps(force || cached?.authoritative === false))
       .then(({ services, authoritative, refused, verifyFirstConnection }) => {
         if (request !== inventoryRequest.current) return {};
+        listedServices.current = services;
         setInventoryTrust(!web && verifyFirstConnection ? "legacy" : !authoritative || (web && refused) ? "stale" : "current");
         if (refused) setError({ key: "connectors.adminOnly" });
         setInventory((current) => mergeCompleteConnectorStatus(

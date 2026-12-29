@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { liveWorkOutcome, refreshWorkDecision, workDecisionKey, workIdInThread, workSourceSnapshot } from "@/state/work-decisions";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
+import { openPlaceBot } from "@/lib/place-chat";
+import { ownId, placeKeyOf } from "../../shared/place-ids";
 import { plainErrorLine } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { type OptionCardData } from "@/state/store";
@@ -13,7 +15,8 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const dispatch = useStoreDispatch();
   const bots = useStoreSelector(state => state.bots);
   const guest = useCloudGuest();
-  const canAnswer = useOwnerOrAdmin() !== false && !guest;
+  const ownerOrAdmin = useOwnerOrAdmin();
+  const canAnswer = ownerOrAdmin === true && !guest;
   const key = threadId && live.requestId ? workDecisionKey(threadId, live.requestId) : null;
   const decision = useStoreSelector(state => key ? state.workDecisions?.get(key) : undefined);
   const confirmed = !!(live.answered || live.dismissed || live.expired || live.teamSetupRequest?.result);
@@ -21,15 +24,24 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
   const result = card.teamSetupRequest?.result ?? (!confirmed && decision?.phase === "applied" ? decision.result : undefined);
   const created = result?.bots.find(bot => bot.action === "created");
   const createdId = workIdInThread(threadId, created?.id);
-  const available = createdId && bots.some(bot => bot.id === createdId && !bot.hidden);
-  const continuedHere = result?.state === "denied" && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
+  const destination = createdId ? bots.find(bot => bot.id === createdId) : undefined;
+  const available = destination && !destination.hidden;
+  const possibleContinuation = result?.state === "denied" && !!card.teamSetupRequest?.workBotOffer?.sourceMessageId;
+  const source = useStoreSelector<ReturnType<typeof workSourceSnapshot>>(state =>
+    possibleContinuation || decision?.phase === "applied" || decision?.phase === "uncertain"
+      ? workSourceSnapshot(state, card, threadId) : {}, sameFields);
+  const applied = decision?.phase === "applied" ? decision : undefined;
+  const legacyDecline = possibleContinuation && !source.source && !source.fork && !applied?.routing &&
+    (applied?.legacyDecline || (source.hasUnroutedSource && applied?.verification !== "dispatching"));
+  const continuedHere = possibleContinuation && !legacyDecline;
   const unresolved = decision?.phase === "applied" && decision.verification
     ? decision
     : decision?.phase === "uncertain" && (!confirmed || continuedHere || (result?.state === "applied" && live.teamSetupRequest?.workBotOffer?.sourceMessageId))
       ? decision : undefined;
-  const source = useStoreSelector(state => unresolved || continuedHere || decision?.phase === "applied" ? workSourceSnapshot(state, live, threadId) : {}, sameFields);
   const outcome = liveWorkOutcome(threadId, card, result, source);
-  const recovery = outcome ? undefined : unresolved;
+  const recovery = outcome || legacyDecline ? undefined : unresolved;
+  const remote = createdId && threadId && canAnswer && !destination && !recovery && result?.state === "applied"
+    ? placeKeyOf(threadId) : null;
   const section = useRef<HTMLElement>(null);
   const focused = useRef<string | null>(null);
   const recoveryButton = useCallback((button: HTMLButtonElement | null) => {
@@ -48,7 +60,7 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
     ? (outcome && decision.routing ? undefined : decision.error) ?? (available ? undefined : decision.navigationError)
     : undefined);
   const continued = continuedHere && !recovery && !appliedError && (outcome?.routing ?? (decision?.phase === "applied" ? decision.routing : undefined))?.state === "dispatched";
-  const keepReceipt = decision?.phase === "applied" && !!decision.routing && !outcome;
+  const keepReceipt = !!(applied?.routing || applied?.legacyDecline) && !outcome;
   useEffect(() => {
     if (!key || decision?.phase === "pending" || appliedError || recovery || keepReceipt) return;
     if (continuedHere && !outcome && canAnswer && messageId && card.teamSetupRequest && result) {
@@ -93,10 +105,13 @@ export function WorkBotOfferCard({ card: live, threadId, messageId }: { card: Op
       {!card.teamSetupRequest?.workBotOffer?.contextBlock && <button type="button" disabled={busy} onClick={() => decide("allow")} className={askPrimary(undefined).className}>{card.options[0]}</button>}
       <button type="button" disabled={busy} onClick={() => decide("deny")} className={card.teamSetupRequest?.workBotOffer?.contextBlock ? askPrimary(undefined).className : ASK_SECONDARY_BUTTON}>{t(card.teamSetupRequest?.workBotOffer?.contextBlock ? "workBotOffer.continueHere" : "notice.notNow")}</button>
     </div>}
-    {pending && !canAnswer && <p className="mt-2 text-sm">{t("chat.cloudGuest.ownerApproves")}</p>}
+    {pending && (guest || ownerOrAdmin === false) && <p className="mt-2 text-sm">{t("chat.cloudGuest.ownerApproves")}</p>}
     {!pending && !continuedHere && <div role="status" className="mt-2 text-sm text-ink-secondary">
-      {created ? available
-        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => dispatch({ type: "select", id: createdId })}>{t("canvas.openBotChat", { name: created.name })}</button>
+      {created ? createdId && (available || remote)
+        ? <button type="button" className={ASK_SECONDARY_BUTTON} onClick={() => {
+            if (remote) void openPlaceBot(ownId(createdId), dispatch, remote);
+            else dispatch({ type: "select", id: createdId });
+          }}>{t("canvas.openBotChat", { name: created.name })}</button>
         : null
         : card.held ?? result?.error ?? t(card.expired ? "approval.status.expired" : "approval.status.cancelled")}
     </div>}

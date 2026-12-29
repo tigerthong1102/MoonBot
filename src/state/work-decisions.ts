@@ -10,7 +10,7 @@ export type WorkDecision =
   | { phase: "pending" }
   | { phase: "failed"; error: string }
   | { phase: "uncertain"; error: string; checking?: boolean }
-  | { phase: "applied"; receipt?: OptionCardData; routing?: Route; checking?: boolean; verification?: "unknown" | "dispatching"; error?: string; navigationError?: string; result?: TeamSetupResult };
+  | { phase: "applied"; receipt?: OptionCardData; routing?: Route; checking?: boolean; verification?: "unknown" | "dispatching"; legacyDecline?: true; error?: string; navigationError?: string; result?: TeamSetupResult };
 export type WorkDecisionUpdate = { type: "workDecision"; key: string; snapshot?: WorkSourceSnapshot; expected?: WorkDecision; decision?: WorkDecision };
 export const workDecisionKey = (threadId: string, requestId: string) => JSON.stringify([threadId, requestId]);
 
@@ -42,7 +42,7 @@ export async function boundedWorkDecision<T>(start: (signal: AbortSignal) => Pro
 }
 
 type Route = Message["workBotRouting"];
-type WorkSourceSnapshot = { threadId?: string; source?: Route; fork?: Route; cleared?: number; deleted?: number };
+type WorkSourceSnapshot = { threadId?: string; source?: Route; fork?: Route; hasUnroutedSource?: boolean; cleared?: number; deleted?: number };
 
 export function workIdInThread(threadId: string | undefined, id: string | undefined) {
   if (!threadId || !id) return id;
@@ -60,13 +60,23 @@ export function workSourceSnapshot(state: AppState, offer: OptionCardData, threa
   const bot = state.bots?.find(row => row.id === botId && row.threadId === threadId);
   const panel = state.forkPanel;
   const fork = panel?.kind === "bot" && panel.ownerId === botId && panel.threadId === threadId ? panel : undefined;
+  const source = bot?.messages.find(row => row.id === id);
+  const copy = fork?.messages.find(row => row.id === id);
   return {
     threadId,
-    source: bot?.messages.find(row => row.id === id)?.workBotRouting,
-    fork: fork?.messages.find(row => row.id === id)?.workBotRouting,
+    source: source?.workBotRouting,
+    fork: copy?.workBotRouting,
+    hasUnroutedSource: !!(source || copy) && !source?.workBotRouting && !copy?.workBotRouting,
     cleared: state.clearRevisions?.[threadId] ?? 0,
     deleted: state.botDeletionRevision?.[botId] ?? 0,
   };
+}
+
+function conflictingRoute(threadId: string | undefined, current: NonNullable<Route>, route: NonNullable<Route>) {
+  if (current.targetBotId && route.targetBotId && workIdInThread(threadId, current.targetBotId) !== workIdInThread(threadId, route.targetBotId)) return true;
+  if (current.targetThreadId && route.targetThreadId && workIdInThread(threadId, current.targetThreadId) !== workIdInThread(threadId, route.targetThreadId)) return true;
+  if (current.ownerKey && route.ownerKey && current.ownerKey !== route.ownerKey) return true;
+  return !!(current.modelSelection && route.modelSelection && !sameJson(current.modelSelection, route.modelSelection));
 }
 
 function reconcileSource(state: AppState, key: string, snapshot: WorkSourceSnapshot, card: OptionCardData, route: NonNullable<Route>) {
@@ -79,13 +89,15 @@ function reconcileSource(state: AppState, key: string, snapshot: WorkSourceSnaps
   if (key !== workDecisionKey(threadId, route.requestId) || (state.clearRevisions?.[threadId] ?? 0) !== snapshot.cleared ||
       (state.botDeletionRevision?.[botId] ?? 0) !== snapshot.deleted) return state;
   function patch(messages: Message[], previous: Route) {
-    if (!previous || previous.requestId !== route.requestId || previous.recoveryBlocked ||
-        (previous.state !== "waiting_choice" && previous.state !== "dispatching")) return messages;
     const source = messages.find(row => row.id === id);
     const current = source?.workBotRouting;
-    if (!current || !sameJson(current, previous)) return messages;
-    if (previous.targetBotId && route.targetBotId && workIdInThread(threadId, previous.targetBotId) !== workIdInThread(threadId, route.targetBotId)) return messages;
-    return messages.map(row => row === source ? { ...row, workBotRouting: { ...previous, ...route } } : row);
+    if (!current || current.requestId !== route.requestId || current.recoveryBlocked ||
+        (current.state !== "waiting_choice" && current.state !== "dispatching")) return messages;
+    if (previous ? !sameJson(current, previous) : current.stopPending) return messages;
+    if (!previous && current.state === "dispatching" && (!current.targetBotId || !route.targetBotId)) return messages;
+    if (current.sourceBotId && workIdInThread(threadId, current.sourceBotId) !== botId) return messages;
+    if (conflictingRoute(threadId, current, route)) return messages;
+    return messages.map(row => row === source ? { ...row, workBotRouting: { ...current, ...route } } : row);
   }
   const bot = state.bots?.find(row => row.id === botId && row.threadId === threadId);
   if (bot) {
@@ -110,8 +122,12 @@ async function readMessage(threadId: string, id: string) {
   return page.messages.find(item => item.id === id);
 }
 
-async function verifyRouting(threadId: string, source: string, card: OptionCardData): Promise<WorkDecision> {
+async function verifyRouting(threadId: string, source: string, card: OptionCardData): Promise<Extract<WorkDecision, { phase: "applied" }>> {
   const message = await readMessage(threadId, source).catch(() => undefined);
+  const result = card.teamSetupRequest?.result;
+  if (message && !message.workBotRouting && result?.state === "denied") {
+    return { phase: "applied", receipt: card, result, legacyDecline: true };
+  }
   return routingOutcome(threadId, card, message?.workBotRouting);
 }
 
@@ -160,25 +176,34 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
   const checking: WorkDecision = { ...current, checking: true };
   dispatch({ type: "workDecision", key, expected: current, decision: checking });
   let decision: WorkDecision | undefined = current;
+  let verifiedSnapshot: WorkSourceSnapshot | undefined;
   try {
-    const card = current.phase === "applied" ? current.receipt : (await readMessage(threadId, messageId))?.card;
+    const card = current.phase === "uncertain" ? (await readMessage(threadId, messageId))?.card
+      : current.receipt ?? (current.result && { ...offer, teamSetupRequest: { ...setup, result: current.result } });
     const request = card?.teamSetupRequest;
     const source = setup.workBotOffer.sourceMessageId;
     if (!card || card.requestId !== offer.requestId || !request?.workBotOffer ||
         request.requestId !== offer.requestId || workIdInThread(threadId, request.threadId) !== threadId ||
         workIdInThread(threadId, request.botId) !== owner || request.workBotOffer.sourceMessageId !== source) return;
     if (request.result && !validResult(request.result)) return;
-    if (request.result || card.answered || card.dismissed || card.expired) {
-      decision = source && (request.result?.state === "applied" || request.result?.state === "denied")
-        ? await verifyRouting(threadId, source, card)
-        : { phase: "applied", receipt: card, result: request.result };
+    if (source && (request.result?.state === "applied" || request.result?.state === "denied")) {
+      const verified = await verifyRouting(threadId, source, card);
+      if (current.phase === "applied" && current.verification === "dispatching" &&
+          (!verified.routing || (current.routing && conflictingRoute(threadId, current.routing, verified.routing)))) {
+        decision = { ...current, receipt: card };
+        return;
+      }
+      decision = verified;
+      verifiedSnapshot = snapshot;
+    } else if (request.result || card.answered || card.dismissed || card.expired) {
+      decision = { phase: "applied", receipt: card, result: request.result };
     } else if (!card.held && request.workBotOffer.contextBlock === setup.workBotOffer.contextBlock) {
       decision = undefined;
     }
   } catch {
     if (current.phase === "uncertain") decision = { phase: "uncertain", error: t("error.plain.connection") };
   } finally {
-    dispatch({ type: "workDecision", key, expected: checking, decision, snapshot });
+    dispatch({ type: "workDecision", key, expected: checking, decision, snapshot: verifiedSnapshot });
   }
 }
 
@@ -228,7 +253,9 @@ export async function submitDecision(action: Extract<Action, { type: "decideRequ
     applied = true;
     if (key && Array.isArray(response?.result?.bots)) {
       result = response.result;
-      decision = { phase: "applied", result };
+      decision = response.routingState === "dispatching" && (result?.state === "applied" || result?.state === "denied")
+        ? { phase: "applied", result, verification: "dispatching" }
+        : { phase: "applied", result };
     }
     if (response?.settlementPending && typeof response.message === "string") {
       if (key) report(new Error(response.message));

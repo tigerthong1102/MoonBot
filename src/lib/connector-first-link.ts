@@ -49,6 +49,7 @@ type Services = Record<string, ConnectorStatus>;
 export function useFirstLinkRecovery(
   enabled: boolean,
   inventory: Services,
+  listedServices: RefObject<Services>,
   pages: Record<string, PendingAuthorization>,
   inventoryRequest: RefObject<number>,
   statusGenerations: RefObject<Map<string, number>>,
@@ -61,10 +62,10 @@ export function useFirstLinkRecovery(
     const generations = new Map(statusGenerations.current);
     const candidates = Object.keys(inventory).filter(slug => {
       const row = inventory[slug];
-      return /^[a-z0-9_-]+$/i.test(slug) && !pages[slug] && row.connected === false && !row.own
-        && (row.pending || /^(initiated|initializing|pending|failed|expired|revoked)$/i.test(row.status ?? ""))
-        && !row.accounts?.some(account => /^active$/i.test(account.status))
-        && checked.current.get(row) !== request;
+      if (!/^[a-z0-9_-]+$/i.test(slug) || pages[slug] || row.own || checked.current.get(row) === request) return false;
+      if (hasActiveConnection(row)) return !Object.hasOwn(listedServices.current, slug);
+      return row.connected === false
+        && (row.pending || /^(initiated|initializing|pending|failed|expired|revoked)$/i.test(row.status ?? ""));
     });
     if (!candidates.length) return;
     const controller = new AbortController();
@@ -78,6 +79,7 @@ export function useFirstLinkRecovery(
         Object.assign(verified, rows);
       }
       for (const slug of candidates) checked.current.set(inventory[slug], request);
+      for (const row of Object.values(verified)) checked.current.set(row, request);
       if (!Object.keys(verified).length) return;
       setInventory(current => {
         const next = { ...current };
@@ -90,7 +92,7 @@ export function useFirstLinkRecovery(
     };
     void reconcile();
     return () => controller.abort();
-  }, [enabled, inventory, pages, inventoryRequest, statusGenerations, setInventory]);
+  }, [enabled, inventory, listedServices, pages, inventoryRequest, statusGenerations, setInventory]);
 }
 
 export function displayLinks(inventory: Record<string, ConnectorStatus>, pages: Record<string, PendingAuthorization>, web: boolean) {

@@ -137,6 +137,15 @@ describe.each([["Simple", false], ["Advanced", true]])("a My Cloud bot's model b
 });
 
 describe("a My Cloud bot's model button", () => {
+  it("identifies the selected model in the folded header when the list is unavailable", async () => {
+    fixture.api.mockResolvedValue({ instances: [] });
+    flushSync(() => root.render(createElement(PlacedModelPill, { bot: scout(), chatHeader: true })));
+    await settle();
+    expect(pill().disabled).toBe(true);
+    expect(pill().title).toBe("cloud-opus. This bot's model is changed on My Cloud's page.");
+    expect(pill().getAttribute("aria-label")).toBe(pill().title);
+  });
+
   it("goes back to the plain pill when My Cloud stops answering, and comes back when the conversation's turn ends", async () => {
     render();
     await settle();

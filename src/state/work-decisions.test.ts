@@ -120,6 +120,159 @@ it.each(["offline", "dispatching", "wrong-target"])("checks the source again aft
   ]);
 });
 
+it.each(["allow", "deny"] as const)("keeps a dispatching %s response verifiable before the source page loads", async behavior => {
+  const { deps, read, refresh } = setup();
+  const create = behavior === "allow";
+  const result = create ? { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] } : { state: "denied", bots: [] };
+  const routing = { requestId: "request", state: "dispatched", targetBotId: create ? "created" : "host" };
+  const send = () => submitDecision({ ...action, behavior, openCreatedBot: create }, deps);
+  vi.mocked(api).mockResolvedValueOnce({ ok: true, result, routingState: "dispatching" })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ messages: [{ id: "source", workBotRouting: routing }] });
+  await send();
+  expect(read()).toMatchObject({ phase: "applied", result, verification: "dispatching" });
+  await send();
+  await refresh();
+  const receipt = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, result } };
+  expect(read()).toMatchObject({ phase: "applied", receipt, result, verification: "dispatching" });
+  await refresh();
+  expect(read()).toEqual({ phase: "applied", receipt, result, routing });
+  expect(vi.mocked(api).mock.calls.map(([url]) => url.split("/").pop())).toEqual([
+    "respond", "messages?limit=1&around=source", "messages?limit=1&around=source",
+  ]);
+  expect(deps.openCreated).not.toHaveBeenCalled();
+});
+
+it.each(["offline", "unrouted", "waiting_choice", "wrong-request", "wrong-source", "wrong-target", "wrong-thread"])(
+  "keeps Continue here dispatching when a stale source is loaded and refresh returns %s", async cause => {
+    const { deps, read } = setup();
+    const result = { state: "denied", bots: [] };
+    const old = { id: "source" };
+    const routing = { state: "dispatched", requestId: "request", sourceBotId: "host", targetBotId: "host", targetThreadId: "origin" };
+    const incoming = { ...routing };
+    if (cause === "waiting_choice") incoming.state = "waiting_choice";
+    if (cause === "wrong-request") incoming.requestId = "other";
+    if (cause === "wrong-source") incoming.sourceBotId = "other";
+    if (cause === "wrong-target") incoming.targetBotId = "other";
+    if (cause === "wrong-thread") incoming.targetThreadId = "other";
+    Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", messages: [old] }] });
+    const refresh = () => refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
+    vi.mocked(api).mockResolvedValueOnce({ ok: true, result, routingState: "dispatching" });
+    if (cause === "offline") vi.mocked(api).mockRejectedValueOnce(new Error("offline"));
+    else vi.mocked(api).mockResolvedValueOnce({ messages: [cause === "unrouted" ? old : { ...old, workBotRouting: incoming }] });
+    vi.mocked(api).mockResolvedValueOnce({ messages: [{ ...old, workBotRouting: routing }] });
+    await submitDecision({ ...action, behavior: "deny", openCreatedBot: false }, deps);
+    await refresh();
+    expect(read()).toMatchObject({ phase: "applied", verification: "dispatching", result });
+    expect(read()).not.toHaveProperty("legacyDecline");
+    expect(read()).not.toHaveProperty("routing");
+    await refresh();
+    expect(read()).toMatchObject({ phase: "applied", routing, result });
+    expect(read()).not.toHaveProperty("verification");
+    expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "GET", "GET"]);
+  },
+);
+
+it("keeps a verified dispatch destination through a failed read and a mismatched destination thread", async () => {
+  const { deps, send, read, refresh } = setup();
+  const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };
+  const receipt = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, result } };
+  const routing = { requestId: "request", state: "dispatching", targetBotId: "created", targetThreadId: "target" };
+  const page = (route: typeof routing) => ({ messages: [{ id: "source", workBotRouting: route }] });
+  vi.mocked(api).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ messages: [{ id: "item", card: receipt }] })
+    .mockResolvedValueOnce(page(routing))
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(page({ ...routing, state: "dispatched", targetThreadId: "other" }))
+    .mockResolvedValueOnce(page({ ...routing, state: "dispatched" }));
+  await send();
+  await refresh();
+  const row = { id: "source", workBotRouting: { requestId: "request", state: "waiting_choice" } };
+  Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", messages: [row] }] });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
+    expect(read()).toEqual({ phase: "applied", verification: "dispatching", result, receipt, routing });
+    expect(deps.current().bots[0].messages[0]).toBe(row);
+  }
+  await refresh();
+  expect(read()).toMatchObject({ phase: "applied", routing: { ...routing, state: "dispatched" } });
+  expect(read()).not.toHaveProperty("verification");
+});
+
+it.each(["waiting_choice", "dispatching", "cancelled", "other-request", "other-owner", "other-target", "other-thread", "new-model", "blocked", "stopping", "cleared", "deleted"])(
+  "reconciles a source page loaded during verification only for the same unfinished handoff (%s)", async scenario => {
+    const { deps, read, send } = setup();
+    const result = { state: "applied", bots: [{ id: "new", action: "created", name: "Jade" }] };
+    const card = { ...offer, teamSetupRequest: { ...offer.teamSetupRequest, result } };
+    const modelSelection = { instanceId: "local", model: "first" };
+    const initial = { requestId: "request", state: "waiting_choice", sourceBotId: "host", modelSelection };
+    const routing = { ...initial, state: "dispatched", targetBotId: "new", targetThreadId: "target" };
+    const current = { ...initial };
+    if (["dispatching", "other-target", "other-thread"].includes(scenario)) {
+      Object.assign(current, { ...routing, state: "dispatching", targetBotId: scenario === "other-target" ? "other" : "new",
+        targetThreadId: scenario === "other-thread" ? "other" : "target" });
+    }
+    if (scenario === "cancelled") current.state = "cancelled";
+    if (scenario === "other-request") current.requestId = "newer";
+    if (scenario === "other-owner") current.sourceBotId = "other";
+    if (scenario === "new-model") current.modelSelection = { ...modelSelection, model: "second" };
+    if (scenario === "blocked") Object.assign(current, { recoveryBlocked: true });
+    if (scenario === "stopping") Object.assign(current, { stopPending: { sendId: "next" } });
+    const row = { id: "source", text: "Fresh", workBotRouting: current };
+    const owner = { id: "host", threadId: "origin", messages: [row] };
+    const panel = { kind: "bot", ownerId: "host", threadId: "origin", messages: [row] };
+    vi.mocked(api).mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ messages: [{ id: "item", card }] })
+      .mockImplementationOnce(async () => {
+        Object.assign(deps.current(), { bots: [owner], forkPanel: panel });
+        if (scenario === "cleared") Object.assign(deps.current(), { clearRevisions: { origin: 1 } });
+        if (scenario === "deleted") Object.assign(deps.current(), { botDeletionRevision: { host: 1 } });
+        return { messages: [{ id: "source", text: "Old", workBotRouting: routing }] };
+      });
+    await send();
+    await refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
+    const expected = scenario === "waiting_choice" || scenario === "dispatching" ? { ...row, workBotRouting: routing } : row;
+    expect(deps.current().bots[0].messages).toEqual([expected]);
+    expect(deps.current().forkPanel?.messages).toEqual([expected]);
+    expect(read()).toMatchObject({ phase: "applied", routing, result });
+  },
+);
+
+it("distinguishes a loaded legacy source from missing, unrelated and routed rows", () => {
+  const { deps } = setup();
+  const snapshot = () => workSourceSnapshot(deps.current(), offer);
+  const unrouted = { id: "source", text: "Legacy" };
+  const panel = { kind: "bot", ownerId: "host", threadId: "other", messages: [unrouted] };
+  Object.assign(deps.current(), { forkPanel: panel });
+  expect(snapshot().hasUnroutedSource).toBeFalsy();
+  panel.threadId = "origin";
+  expect(snapshot().hasUnroutedSource).toBe(true);
+  const source = { ...unrouted, workBotRouting: { requestId: "request", state: "dispatching" } };
+  Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", messages: [source] }] });
+  expect(snapshot().hasUnroutedSource).toBeFalsy();
+});
+
+it("settles a legacy decline only after reading its exact unrouted source", async () => {
+  const { deps, read, refresh } = setup();
+  const result = { state: "denied", bots: [] };
+  const receipt = { ...offer, answered: "deny", teamSetupRequest: { ...offer.teamSetupRequest, result } };
+  vi.mocked(api).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ messages: [{ id: "item", card: receipt }] })
+    .mockResolvedValueOnce({ messages: [{ id: "other" }] })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ messages: [{ id: "source", text: "Legacy" }] });
+  await submitDecision({ ...action, behavior: "deny", openCreatedBot: false }, deps);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await refresh();
+    expect(read()).toMatchObject({ phase: "applied", receipt, verification: "unknown" });
+    expect(read()).not.toHaveProperty("legacyDecline");
+  }
+  await refresh();
+  expect(read()).toEqual({ phase: "applied", receipt, result, legacyDecline: true });
+  await refresh();
+  expect(vi.mocked(api).mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "GET", "GET", "GET", "GET"]);
+});
+
 it.each(["held_for_review", "dispatching", "dispatched", "interrupted", "wrong-target", "wrong-thread", "deleted", "newer", "cleared"])(
   "reconciles the original agent after an uncertain Continue here decision (%s)", async outcome => {
     const { deps, read } = setup();

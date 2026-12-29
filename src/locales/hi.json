@@ -3263,6 +3263,8 @@
   "mcp.team.onlyMeOn": "सिर्फ़ आप इसका इस्तेमाल कर सकते हैं। टीम के साथी अपने टीम पेज से अपनी कुंजी जोड़ सकते हैं।",
   "mcp.auth.loadingTools": "साइन इन हो गया। कनेक्ट हो रहा है…",
   "engineSetup.device.description": "अपना ChatGPT खाता Codex से जोड़ें। साइन-इन अपने ब्राउज़र में पूरा करें; न टर्मिनल चाहिए, न पासवर्ड साझा करना।",
+  "engineSetup.chatgpt.using": "ChatGPT Plan का इस्तेमाल हो रहा है",
+  "engineSetup.chatgpt.welcome": "आप अपने ChatGPT Plan का इस्तेमाल कर रहे हैं",
   "engineSetup.chatgpt.welcomeBody": "{app} में योग्य AI अनुरोध आपके ChatGPT Plan का इस्तेमाल करते हैं। इस्तेमाल और पहुँच को ChatGPT सेटिंग्स में प्रबंधित करें। आपका ChatGPT Plan StartupBot Cloud से अलग है।",
   "engineSetup.device.security": "सिर्फ़ वही कोड डालें जो आपने यहाँ माँगा था। इससे आपके बॉट के लिए Codex में साइन इन होता है और आपके खाते की सीमाएँ इस्तेमाल होती हैं। आपका पासवर्ड OpenAI के पास रहता है, और साइन-इन वहीं रहता है जहाँ आपके बॉट चलते हैं।",
   "engineSetup.device.enableNote": "अगर OpenAI कहे कि डिवाइस-कोड साइन-इन की अनुमति नहीं है, तो इसे ChatGPT → Settings → Security में चालू करें (शायद आपके ChatGPT एडमिन को करना पड़े), फिर दोबारा कोशिश करें।",

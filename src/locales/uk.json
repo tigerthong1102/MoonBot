@@ -3596,6 +3596,8 @@
   "mcp.team.onlyMeOn": "Цим можете користуватися лише ви. Колеги можуть додати власний ключ на своїй сторінці команди.",
   "mcp.auth.loadingTools": "Вхід виконано. Під’єднання…",
   "engineSetup.device.description": "Підключіть ваш акаунт ChatGPT до Codex. Завершіть вхід у власному браузері; термінал чи спільний пароль не потрібні.",
+  "engineSetup.chatgpt.using": "Використовується ChatGPT Plan",
+  "engineSetup.chatgpt.welcome": "Ви використовуєте свій ChatGPT Plan",
   "engineSetup.chatgpt.welcomeBody": "Відповідні запити до ШІ в {app} використовують ваш ChatGPT Plan. Керуйте використанням і доступом у налаштуваннях ChatGPT. Ваш ChatGPT Plan — окремо від StartupBot Cloud.",
   "engineSetup.device.start": "Підключити ChatGPT",
   "engineSetup.device.starting": "Отримуємо ваш код входу…",

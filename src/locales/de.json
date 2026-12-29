@@ -3535,6 +3535,8 @@
   "mcp.team.onlyMeOn": "Nur du kannst das nutzen. Teammitglieder können auf ihrer Teamseite einen eigenen Schlüssel hinzufügen.",
   "mcp.auth.loadingTools": "Angemeldet. Verbinde …",
   "engineSetup.device.description": "Verbinde dein ChatGPT-Konto mit Codex. Schließe die Anmeldung in deinem eigenen Browser ab; kein Terminal und kein Teilen von Passwörtern nötig.",
+  "engineSetup.chatgpt.using": "ChatGPT Plan aktiv",
+  "engineSetup.chatgpt.welcome": "Du nutzt deinen ChatGPT Plan",
   "engineSetup.chatgpt.welcomeBody": "Geeignete KI-Anfragen in {app} nutzen deinen ChatGPT Plan. Nutzung und Zugriff verwaltest du in den ChatGPT-Einstellungen. Dein ChatGPT Plan ist getrennt von StartupBot Cloud.",
   "engineSetup.device.security": "Gib nur einen Code ein, den du hier angefordert hast. Damit wird Codex für deine Bots angemeldet und nutzt die Limits deines Kontos. Dein Passwort bleibt bei OpenAI, und die Anmeldung bleibt dort, wo deine Bots laufen.",
   "engineSetup.device.enableNote": "Wenn OpenAI meldet, dass die Anmeldung per Gerätecode nicht erlaubt ist, schalte sie unter ChatGPT → Einstellungen → Sicherheit ein (eventuell muss das dein ChatGPT-Admin tun) und versuche es dann erneut.",

@@ -238,6 +238,46 @@ describe("first sign-in through an older broker", () => {
     expect(vi.mocked(api).mock.calls.filter(([path]) => path === "/api/connectors/apollo/authorize")).toHaveLength(1);
   });
 
+  it("rechecks a cached account omitted by the older broker before allowing another sign-in", async () => {
+    await open();
+    expect(tile().querySelector('[aria-label="Connected"]')).not.toBeNull();
+    const lookups = () => vi.mocked(api).mock.calls.filter(([path]) => path === "/api/connectors?services=apollo").length;
+    const refresh = async () => {
+      vi.mocked(preloadConnectedApps).mockResolvedValueOnce({ services: {}, authoritative: false, verifyFirstConnection: true });
+      await act(async () => byLabel(host, "Refresh connection status")!.click());
+    };
+    fixture.services = {};
+    await refresh();
+    expect(lookups()).toBe(1);
+    expect(byLabel(tile(), "Disconnect work from Apollo")).toBeTruthy();
+    expect(byLabel(tile(), "Connect")?.disabled).not.toBe(false);
+    fixture.services = { apollo: { connected: true, accounts: [{ id: "ca_other", alias: "other", status: "ACTIVE" }] } };
+    await refresh();
+    expect(lookups()).toBe(2);
+    expect(byLabel(tile(), "Disconnect other from Apollo")).toBeTruthy();
+    fixture.services = { apollo: { connected: false, status: "not_connected" } };
+    await refresh();
+    expect(lookups()).toBe(3);
+    expect(tile().querySelector('[aria-label="Connected"]')).toBeNull();
+    expect(byLabel(tile(), "Connect")?.disabled).toBe(false);
+    expect(fixture.launch).not.toHaveBeenCalled();
+    expect(deletes()).toEqual([]);
+    await act(async () => byLabel(tile(), "Connect")!.click());
+    await submitSignIn();
+    expect(lookups()).toBe(4);
+    expect(vi.mocked(api).mock.calls.filter(([path]) => path === "/api/connectors/apollo/authorize")).toHaveLength(1);
+  });
+
+  it("keeps an active account listed by the older broker without a second status read", async () => {
+    const apollo = { connected: true, accounts: [{ id: "ca_listed", alias: "listed", status: "ACTIVE" }] };
+    vi.mocked(preloadConnectedApps).mockResolvedValueOnce({ services: { apollo }, authoritative: false, verifyFirstConnection: true });
+    fixture.services = { apollo: { connected: false, status: "not_connected" } };
+    await open();
+    expect(byLabel(tile(), "Disconnect listed from Apollo")).toBeTruthy();
+    expect(vi.mocked(api).mock.calls.some(([path]) => path === "/api/connectors?services=apollo")).toBe(false);
+    expect(deletes()).toEqual([]);
+  });
+
   it("ignores late proof of absence after a newer refresh finds the connected account", async () => {
     const expired = { apollo: { connected: false, status: "EXPIRED" } };
     const pending = Promise.withResolvers<{ configured: boolean; services: typeof expired }>();

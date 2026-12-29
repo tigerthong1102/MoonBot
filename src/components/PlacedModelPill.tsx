@@ -55,7 +55,7 @@ export function PlacedModelPill({ bot, quiet = false, chatHeader = false }: { bo
   const offered = engines?.filter((engine) => engine === own || !modelSwitchNeedsAsk(mode, own?.driverKind, engine.driverKind)) ?? [];
   if (offered.length > 0) return <PlacedModelPicker bot={current} where={where} engines={offered} quiet={quiet} chatHeader={chatHeader} />;
   const said = t("together.inPlace.modelThere", { place: where.title });
-  return <button type="button" disabled data-placed-model="" data-chat-model={chatHeader || undefined} title={said} aria-label={`${model}. ${said}`}
+  return <button type="button" disabled data-placed-model="" data-chat-model={chatHeader || undefined} title={chatHeader ? `${model}. ${said}` : said} aria-label={`${model}. ${said}`}
     className={cn("flex h-9 min-w-0 max-w-[16rem] items-center gap-1.5 rounded-full px-3 text-[13px] text-ink-secondary disabled:cursor-default", !quiet && ELEVATED_FLOAT)}>
     <PlaceIcon place={where} size={14} className="text-ink-tertiary" />
     <span className="min-w-0 truncate">{model}</span>

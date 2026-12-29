@@ -7,12 +7,15 @@ import { WorkBotOfferCard } from "./WorkBotOfferCard";
 import { setLocale } from "@/lib/i18n";
 
 const dispatched = vi.hoisted(() => vi.fn());
-const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; verification?: string; checking?: boolean }>());
+const access = vi.hoisted(() => ({ ownerOrAdmin: true as boolean | null, guest: false }));
+const openPlaceBot = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/place-chat", () => ({ openPlaceBot }));
+const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; verification?: string; checking?: boolean; legacyDecline?: true }>());
 const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[] }[]);
-beforeEach(() => { bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
+beforeEach(() => { access.ownerOrAdmin = true; access.guest = false; bots.length = 0; dispatched.mockClear(); openPlaceBot.mockClear(); workDecisions.clear(); });
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions }, dispatch: dispatched }) }));
-vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("@/lib/cloud-guest", () => ({ useCloudGuest: () => false }));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => access.ownerOrAdmin }));
+vi.mock("@/lib/cloud-guest", () => ({ useCloudGuest: () => access.guest }));
 
 it("shows a clear keyboard-operable continue-here choice when files cannot be transferred", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -75,6 +78,45 @@ it("keeps a failed handoff on its own card, excludes concurrent choices and allo
     await render("alpha", "approved");
     expect(container.querySelector("[role=alert]")?.textContent).toBe("Still processing");
     expect(container.querySelector("button")).toBeNull();
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
+});
+
+it.each(["cloud", "s01efab23"])("opens a recovered %s agent from its card only on explicit selection", async place => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const threadId = `${place}:alpha`;
+  const card: OptionCardData = { title: "Create", subtitle: "Details", options: ["Create", "Cancel"], requestId: "first" };
+  const render = async (id: string, verification?: string) => {
+    const result = { state: "applied", bots: [{ id, action: "created", name: "Mango" }], newTeams: [] };
+    workDecisions.set(JSON.stringify([threadId, "first"]), { phase: "applied", result, verification });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId, messageId: "item" })));
+    return container.querySelector('[role="status"] button');
+  };
+  try {
+    for (const owner of [null, false]) {
+      access.ownerOrAdmin = owner;
+      expect(await render("new")).toBeNull();
+    }
+    access.ownerOrAdmin = true;
+    access.guest = true;
+    expect(await render("new")).toBeNull();
+    access.guest = false;
+    expect(await render("sffffffff:new")).toBeNull();
+    expect(await render("new", "unknown")).toBeNull();
+    bots.push({ id: `${place}:new`, hidden: true });
+    expect(await render("new")).toBeNull();
+    bots.length = 0;
+    for (const id of ["new", `${place}:new`]) {
+      const button = await render(id) as HTMLButtonElement;
+      expect(button?.textContent).toContain("Mango");
+      expect(openPlaceBot).not.toHaveBeenCalled();
+      await act(async () => button.click());
+      expect(openPlaceBot).toHaveBeenCalledExactlyOnceWith("new", expect.any(Function), place);
+      openPlaceBot.mockClear();
+    }
+    expect(dispatched).not.toHaveBeenCalled();
   } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
 });
 
@@ -155,6 +197,22 @@ it("keeps a confirmed Continue here offer recoverable without showing Cancelled"
     },
   };
   try {
+    const renderDecline = async () => {
+      await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+      expect(container.textContent).toMatch(/cancelled/i);
+      expect(container.textContent).not.toMatch(/Refresh|Continue here/);
+      expect(dispatched).not.toHaveBeenCalled();
+    };
+    bots.push({ id: "host", threadId: "alpha", messages: [{ id: "source" }] });
+    await renderDecline();
+    workDecisions.set(key, { phase: "applied", receipt: card, verification: "dispatching" });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(container.textContent).toContain("Refresh");
+    expect(container.textContent).not.toMatch(/cancelled/i);
+    expect(dispatched).not.toHaveBeenCalled();
+    bots.length = 0;
+    workDecisions.set(key, { phase: "applied", receipt: card, legacyDecline: true });
+    await renderDecline();
     workDecisions.set(key, { phase: "uncertain", error: "Offline" });
     await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
     expect(container.textContent).toContain("Refresh");
@@ -219,12 +277,12 @@ it.each(["denied", "applied"])("settles %s from the correct live source before o
   const root = createRoot(container);
   const key = JSON.stringify(["alpha", "first"]);
   const original = state === "denied";
-  const setup = {
+  const setup: NonNullable<OptionCardData["teamSetupRequest"]> = {
     version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
     requesterRevision: "r1", operations: [], newTeams: [],
     workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
   };
-  const card = { title: "Create Mango?", options: ["Create", "Cancel"], requestId: "first", teamSetupRequest: setup } as OptionCardData;
+  const card: OptionCardData = { title: "Create Mango?", subtitle: "Details", options: ["Create", "Cancel"], requestId: "first", teamSetupRequest: setup };
   const result = { state, bots: original ? [] : [{ action: "created", id: "new", name: "Mango" }], newTeams: [] };
   const receipt = { ...card, teamSetupRequest: { ...setup, result } };
   const route = {

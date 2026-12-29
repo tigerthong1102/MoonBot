@@ -3293,6 +3293,8 @@
   "mcp.team.onlyMeOn": "Vous seul pouvez l’utiliser. Vos coéquipiers peuvent ajouter leur propre clé depuis leur page d’équipe.",
   "mcp.auth.loadingTools": "Connecté. Connexion au serveur…",
   "engineSetup.device.description": "Connectez votre compte ChatGPT à Codex. Terminez la connexion dans votre propre navigateur ; ni terminal ni partage de mot de passe.",
+  "engineSetup.chatgpt.using": "ChatGPT Plan actif",
+  "engineSetup.chatgpt.welcome": "Vous utilisez votre ChatGPT Plan",
   "engineSetup.chatgpt.welcomeBody": "Les requêtes IA éligibles dans {app} utilisent votre ChatGPT Plan. Gérez l'utilisation et l'accès dans les paramètres de ChatGPT. Votre ChatGPT Plan est distinct de StartupBot Cloud.",
   "engineSetup.device.security": "Saisissez uniquement un code que vous avez demandé ici. Cela connecte Codex pour vos bots et utilise les limites de votre compte. Votre mot de passe reste chez OpenAI, et la connexion reste là où tournent vos bots.",
   "engineSetup.device.enableNote": "Si OpenAI indique que la connexion par code d’appareil n’est pas autorisée, activez-la dans ChatGPT → Paramètres → Sécurité (votre administrateur ChatGPT devra peut-être le faire), puis réessayez.",

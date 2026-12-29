@@ -4,6 +4,19 @@ import { digest } from "./ledger-digest.mjs";
 
 const lifetime=7*86400000;
 const notice="Cửa hàng dùng StartupBot để nhận đơn tự động. Tin nhắn và thông tin giao nhận dùng để xử lý đơn, có thể chuyển cho bếp hoặc nơi giao hàng đã ghép. Liên hệ và chat được dọn sau 7 ngày. Sổ hàng và tiền lưu lâu dài. Trong 7 ngày, mình có thể gợi ý từ đơn đã giao và báo chủ khi hàng bạn hỏi có lại. Nhắn “Nhớ thông tin: Sở thích: …” để lưu riêng hoặc “Quên thông tin” để xóa. Muốn nhớ mặt hàng và số lượng lâu hơn, nhắn “Nhớ món 90 ngày”. Xóa gợi ý bằng “Quên món”. Không gửi mật khẩu, OTP hoặc nội dung trái phép. Nhắn “Đồng ý” nếu bạn cho phép xử lý, sau đó gửi yêu cầu. Nhắn “Dừng bot” để rút lại.";
+export function cancelStockReply(store,row,customer){
+  const ticket=store.inbox.find(row,customer);
+  if(!ticket)return;
+  let mixed=false;
+  const removed=store.cancelPending(row,ticket.id,payload=>{
+    const alert=payload.replyScope?.stockAlert;
+    if(alert?.mixed)mixed=true;
+    return !!alert;
+  });
+  if(removed && mixed && store.inbox.care.reopenMixed(row,ticket))
+    store.publish(row,ticket.id,"Đã hủy tin nhắc hàng. Cần trả lời phần còn lại của khách.");
+}
+
 export function englishRequest(text){
   return /^(?:hi|hello|hey|i|we|what|please|can|how|do|could|price|quote|cost|thank|thanks|appointment|booking|is|are|when|where|refund|my|payment|help|need|would|opening hours|business hours|parking|address|location|notify me|let me know|suggest something|recommend something|stop stock alerts|the usual|same as last time|remember my details|remember my orders|forget my|repeat my last order|suggest my usual|order|pickup|pick up)\b/i.test(text.trim());
 }
@@ -59,8 +72,7 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     store.favorites.forget(row,customer);
     store.scrubSuggestions(row,"favorites-"+key.slice(0,16));
     if(forget){
-      const ticket=store.inbox.find(row,customer);
-      if(ticket)store.cancelPending(row,ticket.id,payload=>payload.replyScope?.stockAlert);
+      cancelStockReply(store,row,customer);
       const clearProfile=normalized.includes("forget my profile") || normalized.includes("quen thong tin");
       store.inbox.care.clear(row,customer,clearProfile);
       if(grant)grant.eventTime=Math.max(grant.eventTime,e.timestamp);

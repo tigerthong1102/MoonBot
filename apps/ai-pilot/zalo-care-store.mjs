@@ -7,9 +7,7 @@ const maxWatches=5;
 const peerOf=(row,customer)=>digest(JSON.stringify([row.endpoint,customer]));
 const scope=(r,peer)=>JSON.stringify(["zalo-care-v1",r.owner,r.slot,r.bot,r.endpoint,peer]);
 
-// A quiet request must not create a sale or an open support case. Only the
-// opaque conversation key and expiry are indexed. Readiness is recalculated
-// from the current shop in the same transaction as the stock adjustment.
+// Keep the customer's identity, preferences and messages inside the sealed payload.
 export function careStore(db,key,clock,put,find){
   db.exec("CREATE TABLE IF NOT EXISTS zalo_care(endpoint TEXT NOT NULL REFERENCES zalo_shops(endpoint) ON DELETE CASCADE,"+
     "peer TEXT NOT NULL,expires INTEGER NOT NULL,pending INTEGER NOT NULL,content BLOB NOT NULL,PRIMARY KEY(endpoint,peer));"+
@@ -112,8 +110,6 @@ export function careStore(db,key,clock,put,find){
   }
   function withdraw(row,state){
     const ticket=find(row,state.customer);
-    // Invalidate drafts based on removed information. Only close alerts
-    // that still belong to us, never unrelated complaints.
     if(ticket && ticket.state!=="closed"){
       if(ticket.version===state.ownAlert){
         if(state.watches.some(w=>w.notified))state.ownAlert=ticket.version+1;
@@ -131,18 +127,16 @@ export function careStore(db,key,clock,put,find){
     if(row.phase!=="active" || !row.data.book.shop.automatic)return;
     const records=db.prepare("SELECT peer,content,expires FROM zalo_care WHERE endpoint=? AND pending=1 AND expires>?")
       .all(row.endpoint,clock());
-    // One availability lookup per distinct request, even when the same
-    // lunch item was requested by hundreds of different customers.
-    const stock=new Map();
-    function inStock(w){
+    const availabilityByRequest=new Map();
+    function hasRequestedQuantity(w){
       const key=JSON.stringify([w.name,w.unit,w.count]);
-      if(!stock.has(key))stock.set(key,!!available(row.data.book,w));
-      return stock.get(key);
+      if(!availabilityByRequest.has(key))availabilityByRequest.set(key,!!available(row.data.book,w));
+      return availabilityByRequest.get(key);
     }
     for(const record of records){
       if(permission(row,record.peer)?.expires!==record.expires)continue;
       const state=JSON.parse(open(key,scope(row,record.peer),record.content));
-      const ready=state.watches.filter(w=>!w.notified && inStock(w));
+      const ready=state.watches.filter(w=>!w.notified && hasRequestedQuantity(w));
       if(!ready.length)continue;
       const customer=state.customer;
       const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
@@ -161,8 +155,6 @@ export function careStore(db,key,clock,put,find){
       write(row,state);
     }
   }
-  // A draft must be invalidated when the last serving is sold, even if
-  // another customer's checkout never wrote to this conversation.
   function version(row,ticket,state=read(row,ticket.customer)){
     if(ticket.state==="closed")return ticket.version;
     const mask=state?.watches.filter(w=>w.notified).reduce((bits,w,index)=>
@@ -183,11 +175,23 @@ export function careStore(db,key,clock,put,find){
     delete state.ownAlert;
     write(row,state);
   }
+  function reopenMixed(row,ticket){
+    if(ticket.state!=="waiting")return false;
+    ticket.state="open";
+    ticket.updated=clock();
+    ticket.version++;
+    put(row,ticket);
+    return true;
+  }
   function recoverStock(row,alert,id){
     const {customer}=alert;
     if(!customer || !permission(row,peerOf(row,customer)))return;
     const state=read(row,customer)??{customer,watches:[]};
     const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
+    if(alert.mixed){
+      if(ticket.id===id)reopenMixed(row,ticket);
+      return;
+    }
     const owned=alert.version===ticket.version && ticket.id===id;
     if(!owned && ticket.state==="closed"){
       for(const m of ticket.messages)m.resolved=true;
@@ -210,7 +214,7 @@ export function careStore(db,key,clock,put,find){
     put(row,ticket);
     write(row,state);
   }
-  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,version,recoverStock,
+  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,version,recoverStock,reopenMixed,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

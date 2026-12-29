@@ -62,6 +62,8 @@ it.each(["chuyển cho bảo vệ nhé","chuyển cho lễ tân","em sẽ trả 
 
 it.each(["đã trả bằng tiền mặt","trả bằng tiền mặt rồi","chuyển cho bảo vệ 60k","chuyển cho lễ tân rồi","60k chuyển cho bảo vệ",
   "Em trả tiền mặt rồi","Em vừa đưa 60.000 đồng cho shipper rồi","Tôi đã đưa tiền cho tài xế rồi",
+  "Em đã đưa cho anh giao hàng 60k","Em đã đưa ship 60k rồi","Em đã chuyển 1 phần rồi còn lại em gửi sau",
+  "Em đưa 60k cho anh shipper rồi","Em đưa 60k cho anh tài xế rồi","Em đưa 60k cho chị tài xế rồi",
   "Tài xế thu em 60k rồi","Shipper đã thu của em 60k","Em trả shipper 60k rồi","Em đã đưa shipper 60k",
   "Em mới gửi shipper 60.000 đồng","Tài xế thu tiền của em rồi","Em đưa anh shipper 60k rồi",
   "Tài xế nhận 60k rồi","Em đưa 60.000đ cho tài xế rồi","Shipper lấy tiền rồi",
@@ -534,7 +536,7 @@ it("retires a stale address challenge until payment is checked and a new code is
   expect(stepOrder(b,o.id,o.revision,"ready")).toBe(true);
 });
 it.each(["Em đã chuyển 1 phần rồi còn 30k","Em đã trả 1 phần rồi, còn lại trả khi giao",
-  "Em da chuyen 1 phan, con lai 30.000 dong"])("blocks driver collection until a partial payment is reconciled: %s",text=>{
+  "Em đã chuyển 1 phần rồi, 30k còn lại giao hàng em trả","Em da chuyen 1 phan, con lai 30.000 dong"])("blocks driver collection until a partial payment is reconciled: %s",text=>{
   const book=newOrderBook(),order=sampleMessage(book,"1 cơm gà giao 12 Lê Lợi")!;
   sampleMessage(book,confirmation(order),order);
   expect(stepOrder(book,order.id,order.revision,"ready")).toBe(true);

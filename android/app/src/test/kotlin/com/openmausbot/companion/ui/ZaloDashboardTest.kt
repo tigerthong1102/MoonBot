@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -27,6 +28,7 @@ import com.openmausbot.companion.core.*
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -72,20 +74,20 @@ class ZaloDashboardTest {
         }
     }
 
-    private fun snapshot(request: Int): String {
+    private fun snapshot(atQuota: Boolean = false, historyExpired: Boolean = false): String {
         fun order(
             id: String, item: String, phase: String, paid: Long,
             ref: String? = "DH001", expired: Boolean = false,
         ) = ZaloDesk.Order(id, id.drop(2).toLong(), 2, "An", phase, listOf(ZaloDesk.Item(item, 2.0)),
             80_000, paid, 0, dispatched = false, pickup = true, hold = false, offerQr = false,
-            customerRef = ref, contactExpired = expired, customerDelivery = if (request == 1) "pending" else null)
+            customerRef = ref, contactExpired = expired, customerDelivery = if (atQuota) "pending" else null)
         val desk = ZaloDesk(
-            "main", "shop", if (request < 3) 11 else 12, 2, true, true, 0, 1,
-            ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), sendLimitReached = request == 1,
+            "main", "shop", if (historyExpired) 12 else 11, 2, true, true, 0, 1,
+            ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), sendLimitReached = atQuota,
             orders = listOf(
                 order("DH021", "Cà phê", "kitchen", 0),
-                order("DH011", "Trà đào", "done", 20_000, expired = request >= 3),
-                order("DH014", "Bánh", "cancelled", 25_000, expired = request >= 3),
+                order("DH011", "Trà đào", "done", 20_000, expired = historyExpired),
+                order("DH014", "Bánh", "cancelled", 25_000, expired = historyExpired),
                 order("DH015", "Đã hết hạn", "done", 0, expired = true),
                 order("DH016", "Khách trùng tên", "done", 0, ref = "DH016"),
                 order("DH017", "Thiếu mã", "done", 0, ref = null),
@@ -95,7 +97,7 @@ class ZaloDashboardTest {
         return Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
     }
 
-    private fun localSession(scope: CoroutineScope, reply: (JsonObject) -> String = { snapshot(requests.size) }): Session {
+    private fun localSession(scope: CoroutineScope, reply: (JsonObject) -> String): Session {
         val origin = "https://account.example.invalid"
         val connection = requireNotNull(Connection.parse(origin)).copy(
             id = "mobile-" + "a".repeat(64), serverEnvironmentId = "startupbot-mobile:$origin",
@@ -129,8 +131,12 @@ class ZaloDashboardTest {
     }
 
     @Test fun historyIgnoresSearchAndStaysOutOfSharedSlipsWhileQuotaRefreshes() {
+        // Background reads must not consume the quota or expire a customer's history.
+        val response = AtomicReference(snapshot(atQuota = true))
+        val available = snapshot()
+        val expired = snapshot(historyExpired = true)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val session = localSession(scope)
+        val session = localSession(scope) { response.get() }
         try {
             compose.setContent {
                 CompanionTheme(darkTheme = false) {
@@ -142,6 +148,13 @@ class ZaloDashboardTest {
             fun visible(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
             val quota = "Đã hết lượt gửi."
             compose.waitUntil(8_000) { visible(quota) }
+            val initialReads = requests.size
+            compose.mainClock.advanceTimeBy(16_000)
+            compose.waitUntil(8_000) {
+                requests.size > initialReads && compose.onAllNodes(hasContentDescription("Làm mới") and isEnabled())
+                    .fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(quota, substring = true).assertIsDisplayed()
             compose.onNode(hasSetTextAction()).performTextReplacement("DH021")
             compose.onNodeWithText("Tin cho khách đang chờ gửi").assertIsDisplayed()
             val history = compose.onNodeWithText("Lịch sử khách · 3")
@@ -167,13 +180,17 @@ class ZaloDashboardTest {
             val shared = requireNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java))
             assertEquals(slip, shared.getStringExtra(Intent.EXTRA_TEXT))
             val refresh = compose.onNodeWithContentDescription("Làm mới")
+            val beforeUnlock = requests.size
+            response.set(available)
             refresh.performClick()
-            compose.waitUntil(8_000) { requests.size >= 2 && !visible(quota) }
-            assertFalse("revision" in requests[1])
+            compose.waitUntil(8_000) { requests.size > beforeUnlock && !visible(quota) }
+            assertTrue(requests.take(beforeUnlock + 1).all { "revision" !in it })
             history.assertExists()
+            val beforeExpiry = requests.size
+            response.set(expired)
             refresh.performClick()
-            compose.waitUntil(8_000) { requests.size >= 3 && !visible("Lịch sử khách") }
-            assertEquals(JsonPrimitive(11), requests[2]["revision"])
+            compose.waitUntil(8_000) { requests.size > beforeExpiry && !visible("Lịch sử khách") }
+            assertEquals(JsonPrimitive(11), requests[beforeExpiry]["revision"])
             assertTrue(requests.all { it["action"] == JsonPrimitive("desk") })
             compose.onNodeWithText("Trà đào", substring = true).assertDoesNotExist()
         } finally {
@@ -380,7 +397,7 @@ class ZaloDashboardTest {
                 JsonPrimitive("begin") -> ZaloConnection("candidate", slot = "main", id = "proposal", accountId = "123",
                     termsVersion = "v1", terms = listOf("Terms"), providerPlan = false, limit = 20)
                 JsonPrimitive("activate") -> ZaloConnection("active", slot = "main", thread = "shop")
-                JsonPrimitive("desk") -> return@localSession snapshot(1)
+                JsonPrimitive("desk") -> return@localSession snapshot(atQuota = true)
                 else -> error("Unexpected change")
             }
             Json.encodeToString(ZaloConnection.serializer(), result)

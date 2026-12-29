@@ -6,7 +6,7 @@ import {complaint,namesClosedOrder,paymentForCompletedOrder} from "./zalo-compla
 import {verificationHint} from "./zalo-work.mjs";
 import {answerFor,autoTopic} from "./zalo-knowledge.mjs";
 import {afterSaleFollowUp,captureTicket,fullShiftOrder,isAcknowledgement,needsOwnerReply,newOrderClause,syncOrderTicket,ticketMentionsPayment} from "./zalo-tickets.mjs";
-import {admitCustomer,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
+import {admitCustomer,cancelStockReply,privacyRequest,withdrawsPermission,automaticLabel,contactDeadline,englishRequest} from "./zalo-shop-consent.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { digest } from "./ledger-digest.mjs";
 import { Fault } from "./fault.mjs";
@@ -192,8 +192,7 @@ export function shopEvents(store,clock,desk=false) {
       const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
       if(request.cancel){
         store.cancelPending(row,id,payload=>payload.replyScope?.stockAlert || payload.replyScope?.watch);
-        const ticket=store.inbox.find(row,customer);
-        if(ticket)store.cancelPending(row,ticket.id,payload=>payload.replyScope?.stockAlert);
+        cancelStockReply(store,row,customer);
         care.stop(row,customer,e.timestamp);
       }
       if((request.watch || request.satisfied) && care.cancelled(row,customer,e.timestamp)){store.save(row);return true;}
@@ -298,6 +297,13 @@ export function shopEvents(store,clock,desk=false) {
     }
     if(afterSaleFollowUp(admitted,book.shop.products,active?latest.id:undefined)){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);
+      return true;
+    }
+    // A price enquiry quotes a total without opening an order. Never silently
+    // discard a follow-up confirmation, or reopen a customer's closed order.
+    const confirmation=!active && /^(?:chot|confirm) (dh\d+)-\d+$/.exec(text);
+    if(confirmation && !book.orders.some(o=>o.sender===customer && o.id.toLowerCase()===confirmation[1])){
+      captureTicket(store,row,customer,e,admitted,clock(),desk===true && !store.atLimit(row));
       return true;
     }
     if(!active && book.orders.length>=1000){

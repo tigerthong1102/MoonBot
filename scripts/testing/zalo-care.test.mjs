@@ -157,8 +157,6 @@ it("distinguishes enquiries and requests, rechecks live stock and routes a revie
   expect(a.tickets[0].check.vi).toContain("đã nhờ báo");
   const b=await stock(2);
   expect(b.tickets).toHaveLength(2);
-  // Two stock updates can share a timestamp. Use the conversation ID,
-  // not its page position, exactly as a client handling a notification must.
   const ticket=b.tickets.find(t=>t.id===a.tickets[0].id);
   expect(ticket.check.vi).toContain("đã nhờ báo");
   expect(b.tickets.find(t=>t.id!==ticket.id).check.vi).toContain("chỉ hỏi");
@@ -444,6 +442,28 @@ it("returns a stale owner reply to the original ticket without retrying or dupli
   await stock(2);
   expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
 });
+it.each(["sold","Hủy nhắc hàng","Quên món","Quên thông tin"])(
+  "keeps a complaint open when a queued reminder in the same reply becomes invalid: %s",async action=>{
+    await say("Khi nào có cơm gà báo em nhé");
+    const complaint="Đơn hôm qua giao thiếu";
+    await say(complaint);
+    const ready=await stock(1),ticket=ready.tickets[0];
+    expect(ticket.check.vi).toContain("đã nhờ báo");
+    await blockDelivery();
+    const reply="Cơm gà đã có lại rồi. Bạn cho mình mã đơn giao thiếu nhé.";
+    await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+      text:reply,consent:true},ready);
+    if(action==="sold")await stock(0);
+    else await say(action);
+    const row=await releaseDelivery(),current=row.tickets.find(t=>t.id===ticket.id);
+    expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+    expect(current).toMatchObject({state:"open",delivery:"cancelled",topic:ticket.topic});
+    expect(current.messages.filter(m=>m.text===complaint)).toHaveLength(1);
+    if(action==="sold")expect(current.check.vi).toContain("hiện không còn đủ");
+    else expect(current.check?.vi??"").not.toContain("đã nhờ báo");
+    expect((await alerts()).count).toBe(1);
+  });
+
 it("does not restore stopped reminders when queued availability becomes stale",async()=>{
   await stock(2);
   await blockDelivery();

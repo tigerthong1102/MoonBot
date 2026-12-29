@@ -277,12 +277,13 @@ function paymentClaim(text:string) {
 // Money plus a completion marker in the same clause distinguishes a
 // reported payment from giving the driver items or arranging future COD.
 const paymentAmount=String.raw`(?:\d{1,3}(?:[., ]\d{3})+|\d{4,}|\d+(?:[.,]\d+)? ?(?:k|d|dong|vnd|nghin|ngan|trieu))`;
-const collectionActor="(?:tai xe|shipper|nguoi giao hang|ben giao hang|nguoi giao|anh ship)";
+const collectionActor="(?:(?:anh|chi|ban) )?(?:tai xe|shipper|nguoi giao hang|ben giao hang|nguoi giao|giao hang|ship)";
 const cashValue="(?:du |duoc )?(?:tien(?: mat)?|cod|phi|coc|"+paymentAmount+")";
 const collect="(?:thu|lay|nhan)(?: (?:cua |tu )?(?:em|minh|toi|anh|chi|khach))?";
-const tender="(?:gui|dua|tra|nop)(?: (?:cho )?(?:anh |chi )?"+collectionActor+")?";
-const remainingPayment=new RegExp("^(?:roi\\b[\\s,.;:!?]*)?con (?:lai |thieu |no )?(?:"+paymentAmount+
-  "|(?:em |minh |toi )?(?:tra|thanh toan|ck|chuyen khoan|cod))\\b");
+const tender="(?:gui|dua|tra|nop)(?: (?:cho )?"+collectionActor+")?";
+const balanceTerms="(?:tra|thanh toan|ck|chuyen khoan|cod|gui sau)";
+const remainingPayment=new RegExp("^(?:roi\\b[\\s,.;:!?]*)?(?:"+paymentAmount+" (?:phan )?con (?:lai|thieu|no)|"+
+  "(?:phan )?con (?:lai |thieu |no )?(?:"+paymentAmount+"|(?:em |minh |toi )?"+balanceTerms+"))\\b");
 const driverHandoff=new RegExp("\\b(?:"+collect+"|"+tender+")$");
 const collectedByDriver=new RegExp("\\b"+collectionActor+" (?:da|vua|moi) "+collect+" "+cashValue+"\\b");
 const tendered=new RegExp("\\b(?:da|vua|moi) "+tender+" "+cashValue+"\\b");

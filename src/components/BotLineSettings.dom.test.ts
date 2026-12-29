@@ -217,3 +217,22 @@ it("shows operator setup for Linq without offering a Photon fallback", async () 
     expect(host.querySelector("section input, section button")).toBeNull();
   } finally { await act(async () => root.unmount()); }
 });
+
+it("shows the phone pairing QR alongside the full carrier phrase without submitting anything", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  const phrase = "SB-123456789 ALLOW SMS";
+  const post = vi.fn();
+  vi.mocked(api).mockImplementation(async (_, init) => {
+    if (init?.body) post();
+    return { configured: true, kind: "dedicated", number: "+12025550101",
+      pairing: { peer: "+12025550100", phrase, expires: Date.now() + 300_000 } };
+  });
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "x", name: "Mai", threadId: "y" } })));
+    await act(async () => host.querySelector("button")!.click());
+    expect(host.querySelector("section strong")?.textContent).toBe(phrase);
+    expect(host.querySelector('section svg[aria-label][width="190"]')).toBeTruthy();
+    expect(host.textContent).toContain("RCS");
+    expect(post).not.toHaveBeenCalled();
+  } finally { await act(async () => root.unmount()); }
+});

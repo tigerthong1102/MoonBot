@@ -8,7 +8,7 @@ const linqCopy = [
 ] satisfies LocaleKey[];
 
 const disclosures = [
-  ...linqCopy, "imessage.uncertain", "imessage.ownerOnly", "cloudAccount.signInAgain", "botAddress.denied", "botAddress.grantRead",
+  ...linqCopy, "line.skipped", "imessage.uncertain", "imessage.ownerOnly", "cloudAccount.signInAgain", "botAddress.denied", "botAddress.grantRead",
   "line.awaitingFirst", "line.proofMissing", "line.charge", "line.fallback", "line.consent",
   "line.order", "line.start", "imessage.stop", "botAddress.managedAccept", "botAddress.managedDetails",
   "botAddress.shared", "botAddress.sharedScope", "botAddress.sharedApproved", "botAddress.sharedRefresh",

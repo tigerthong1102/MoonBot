@@ -83,3 +83,12 @@ describe("the patch one app switch saves", () => {
     });
   });
 });
+
+it("preserves unrelated account restrictions when switching Email on and off", () => {
+  const limits = { gmail: ["ca_work"] };
+  const original = { apps: { gmail: "write" as const, email: "read" as const }, accounts: { ...limits, email: ["ca_bot"] } };
+  const disabled = withBotApp(original, ["gmail", "email"], "email", false);
+  expect(disabled).toEqual({ apps: { gmail: "write" }, accounts: limits });
+  expect(withBotApp(disabled, ["gmail", "email"], "email", true)?.accounts).toEqual(limits);
+  expect(original.accounts.email).toEqual(["ca_bot"]);
+});

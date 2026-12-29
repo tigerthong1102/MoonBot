@@ -63,7 +63,7 @@ export function containsIMessageCode(text: string): boolean {
 }
 
 export function isIMessageStop(text: string): boolean {
-  return /^(?:@StartupBot[\s,:]+)?STOP$/i.test(text.trim());
+  return /^(?:@StartupBot[\s,:]+)?(?:please\s+)?STOP(?:\s+(?:please|texting me|messaging me))?[.!]*$/i.test(text.trim());
 }
 
 export function normalizeIMessageAddress(raw: string): string | null {

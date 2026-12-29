@@ -57,10 +57,18 @@ struct TextingView: View {
                         Text("Bot address", tableName: "Texting")
                     }
                     Text(verbatim: request.code).font(.title3.monospaced()).textSelection(.enabled)
+                    if request.requiresCarrierConsent {
+                        Toggle(isOn: $input.carrierApproved) {
+                            Text("I agree to SMS or RCS replies and possible charges. Check that the Mac shows this exact phrase.", tableName: "Texting")
+                        }
+                        .accessibilityIdentifier("texting.scan.carrier")
+                    }
                     Button {
-                        guard request.current(at: .now) else { notice = "expired"; return }
-                        compose(.verify(request))
+                        guard let message = input.reviewedMessage(request) else { notice = "expired"; return }
+                        input.carrierApproved = false
+                        compose(message)
                     } label: { Text("Review verification message", tableName: "Texting") }
+                    .disabled(request.requiresCarrierConsent && !input.carrierApproved)
                 } footer: {
                     Text("Check the address and send only as a blue iMessage. Verify on the Mac, then enable replies for this chat.", tableName: "Texting")
                 }
@@ -121,6 +129,7 @@ struct TextingView: View {
                 PairingScannerSheet(validationTable: "Texting", scannerUnavailableHelp: Text("Enter the nine digits after SB- shown on the Mac. Send only as a blue iMessage.", tableName: "Texting")) { value in
                     guard let parsed = TextingChallenge.parse(value) else { return "Invalid or expired iMessage code" }
                     guard input.permits(parsed) else { return "Address mismatch" }
+                    input.carrierApproved = false
                     request = parsed
                     notice = nil
                     return nil

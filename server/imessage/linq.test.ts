@@ -269,3 +269,23 @@ it("requires the actual transport and authoritative receipt, even when old deliv
   await expect(read({ service: "iMessage", delivery_status: undefined })).rejects.toThrow("linq_unavailable");
   expect(await read({ delivery_status: "failed" })).toBe("failed");
 });
+
+it("checks the verified inbox for STOP after the last source lookup and before dispatch", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  const read = f.read.getMockImplementation()!;
+  f.read.mockImplementation(async path => {
+    const result = await read(path);
+    if (path === "/messages/" + f.item.id) f.inbox.unshift({ ...f.row, id: "stop-1234", parts: [{ type: "text", value: "STOP" }] });
+    return result;
+  });
+  const model = vi.fn(async () => "Four.");
+  const ended = vi.fn();
+  const session = lineSession(f.client, { line, peer: f.peer, space, fallback: false }, "local", "fixture", () => true, model, ended);
+  try {
+    await session.poll();
+    expect(model).toHaveBeenCalledOnce();
+    expect(f.send).not.toHaveBeenCalled();
+    expect(ended).toHaveBeenCalledExactlyOnceWith("ended");
+  } finally { session.stop(); }
+});

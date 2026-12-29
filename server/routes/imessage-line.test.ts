@@ -488,3 +488,28 @@ it("reserves one approved Linq number and verifies its sender through the deskto
   expect(new Set(methods)).toEqual(new Set(["GET"]));
   expect(f.generateText).not.toHaveBeenCalled();
 });
+
+it("keeps an anonymous delivery warning for the original task after unlink during dispatch", async () => {
+  const f = await fixture();
+  await f.arm();
+  const original = { ...f.bot };
+  const other = f.newTask();
+  let release!: () => void;
+  const lost = new Promise<void>(resolve => { release = resolve; });
+  f.client.reply.mockImplementationOnce(async (_line, _item, _body, _key, _signal, _fallback, beforeSend) => {
+    beforeSend?.();
+    await lost;
+    throw new Error("Lost response");
+  });
+  f.items.push({ id: "late", from: peer, text: "Hello", spaceId: "chat", at: Date.now() });
+  f.wake();
+  try {
+    await vi.waitFor(() => expect(f.client.reply).toHaveBeenCalledOnce(), { timeout: 4500 });
+    expect((await f.call({ action: "unlink" })).code).toBe(200);
+  } finally { release(); }
+  const state = (await f.call(undefined, original)).data;
+  expect(state.stopped).toBe("uncertain");
+  expect(state.linked ?? state.session ?? state.number).toBeUndefined();
+  expect((await f.call(undefined, other)).data.stopped).toBeUndefined();
+  expect(f.client.reply).toHaveBeenCalledOnce();
+}, 10000);

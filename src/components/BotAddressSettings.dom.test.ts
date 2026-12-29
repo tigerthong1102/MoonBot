@@ -281,3 +281,20 @@ it.each(["en", "vi"])("creates a hosted address only after confirming both discl
     setLocale(oldLocale);
   }
 });
+
+it("adds mailbox reads without replacing an explicit send grant or account restrictions", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"), root = createRoot(host);
+  const connectorScopes = { apps: { gmail: "read" as const, email: "write" as const }, accounts: { gmail: ["ca_work"] } };
+  const connectorTools = { email: { tools: ["EMAIL_SEND_MESSAGE"] }, gmail: { tools: ["GMAIL_FETCH_EMAILS"] } };
+  const bot = { id: "b1", name: "Mai", connectorScopes, connectorTools };
+  const patch = vi.fn();
+  vi.mocked(api).mockResolvedValue({ allowed: false, routines: [] });
+  try {
+    await act(async () => root.render(createElement(BotAddressSettings, { bot, patch })));
+    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-grant-mail-read]")!.click());
+    expect(patch).toHaveBeenCalledExactlyOnceWith({ connectorScopes,
+      connectorTools: { ...connectorTools, email: { tools: ["EMAIL_SEND_MESSAGE", ...EMAIL_READ_TOOL_NAMES] } } });
+  } finally { await act(async () => root.unmount()); }
+});

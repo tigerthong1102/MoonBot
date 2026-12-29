@@ -361,3 +361,17 @@ it("keeps the rolling 20-run limit across repeated starts, reconnects and restar
   expect((await f.arm()).status).toBe(200);
   expect((await f.call("PUT", { routine: null, assignment: (await f.approval()).assignment })).status).toBe(200);
 });
+
+it("keeps the same mailbox cursor across a transient network failure and stops on refusal", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  await f.call("POST", f.fields);
+  await f.arm();
+  f.recent.mockRejectedValueOnce(new EmailError("network", "Temporary failure"));
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(f.recent.mock.calls.map(call => call[2]?.next)).toEqual([undefined, 12, 12]);
+  expect(f.enqueue).toHaveBeenCalledOnce();
+  f.recent.mockRejectedValueOnce(new EmailError("password", "Refused"));
+  await vi.advanceTimersByTimeAsync(180_000);
+  expect(f.recent).toHaveBeenCalledTimes(4);
+});

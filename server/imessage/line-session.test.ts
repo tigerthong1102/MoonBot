@@ -216,3 +216,71 @@ it("waits for a pending delivery before using that reply in another turn", async
     expect(f.client.delivery).toHaveBeenCalledTimes(2);
   } finally { f.session.stop(); vi.useRealTimers(); }
 });
+
+it.each(["STOP", "edit", "delete"])("checks for %s during delivery before exposing a follow-up to AI", async change => {
+  const f = conversation();
+  try {
+    f.add("one", "First?");
+    f.add("two", "Second?");
+    await f.session.poll();
+    f.client.delivery.mockImplementationOnce(async () => {
+      if (change === "STOP") f.add("three", change);
+      else if (change === "edit") f.messages[1]!.text = "Changed";
+      else f.messages.pop();
+      return "delivered";
+    });
+    await f.session.poll();
+    await f.session.poll();
+    expect(f.generate).toHaveBeenCalledOnce();
+    expect(f.sent).toEqual(["one"]);
+  } finally { f.session.stop(); }
+});
+
+it.each(["STOP!", "Stop.", "Please stop", "Stop please", "Stop texting me"])("recognizes a clear opt-out: %s", async text => {
+  const f = conversation();
+  try {
+    f.add("one", text);
+    await f.session.poll();
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.ended).toHaveBeenCalledExactlyOnceWith("ended");
+  } finally { f.session.stop(); }
+});
+
+it("skips private codes without ending the chat or charging twice for an invalid answer", async () => {
+  const f = conversation();
+  try {
+    f.add("one", "Is 123456789 a code?");
+    f.add("two", "Any ideas?");
+    f.generate.mockResolvedValueOnce("123456789");
+    await f.session.poll();
+    expect(f.sent).toEqual([]);
+    expect(f.session.status.remaining).toBe(19);
+    expect(f.session.status.skipped).toBe(true);
+    f.add("three", "Stop wasting time and pick one tactic.");
+    await f.session.poll();
+    expect(f.generate).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(f.generate.mock.calls)).not.toContain("123456789");
+    expect(f.sent).toEqual(["three"]);
+    expect(f.ended).not.toHaveBeenCalled();
+  } finally { f.session.stop(); }
+});
+
+it.each([false, true])("combines a visible budget correction into one checked turn, edited=%s", async edited => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    const lines = ["Budget $200", "Correction, $20", "Only one hour", "What can I test?"];
+    lines.forEach((text, i) => f.add(String(i), text, Date.now() + 300 * i));
+    f.generate.mockImplementationOnce(async () => {
+      if (edited) f.messages[1]!.text = "Correction, $5";
+      return "Try one call.";
+    });
+    await f.session.poll();
+    await f.session.poll();
+    expect(f.generate).toHaveBeenCalledOnce();
+    expect(f.generate).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify({ text: lines.join("\n") })),
+      expect.any(AbortSignal), expect.any(Function));
+    expect(f.sent).toEqual(edited ? [] : ["3"]);
+    if (!edited) expect(f.session.status.remaining).toBe(19);
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});

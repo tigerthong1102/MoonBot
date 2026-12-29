@@ -126,14 +126,16 @@ export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, tran
     return invalidLinq();
   }
   async function reply(line: Line, expected: Incoming, text: string, key: string, signal?: AbortSignal, fallback = false,
-      beforeSend?: () => void): Promise<Receipt> {
+      beforeSend?: () => void, recheck?: () => Promise<void>): Promise<Receipt> {
     if (!/^[0-9a-f]{64}$/.test(key) || !text.trim() || text.length > IMESSAGE_LENGTH || !beforeSend) return invalidLinq();
     const { from: peer, spaceId: space } = expected;
     if (!lineCanReply(line, peer, fallback)) return invalidLinq();
     await live(line, peer, space, signal);
     const item = inbound(checked(message, await request("/messages/" + checked(id, expected.id), signal)), peer, space);
     if (!item || item.id !== expected.id || item.at !== expected.at || item.text !== expected.text) return invalidLinq();
-    await live(line, peer, space, signal);
+    // The session's scoped scan includes live assignment and participant checks.
+    if (recheck) await recheck();
+    else await live(line, peer, space, signal);
     signal?.throwIfAborted();
     beforeSend();
     const ack = checked(posted, await request("/chats/" + space + "/messages", signal, undefined,
@@ -154,5 +156,5 @@ export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, tran
     if (!allowedService(sent.service, peer, fallback)) return invalidLinq();
     return sent.delivery_status === "delivered" || sent.delivery_status === "read" ? "delivered" : "accepted";
   }
-  return { listLines, isAssigned, incoming, reply, delivery };
+  return { listLines, isAssigned, incoming, reply, replyWithScan: reply, delivery };
 }

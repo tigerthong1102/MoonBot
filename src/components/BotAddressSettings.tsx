@@ -42,8 +42,8 @@ function mailReadGrant({ connectorScopes: scopes, connectorTools: tools, composi
   const needsTools = tools !== undefined && existing !== "*" && !existing?.includes("EMAIL_READ_MESSAGE");
   if (!needsTools && (!scopes || scopes.apps[EMAIL_SLUG])) return;
   return {
-    ...(scopes && { connectorScopes: { ...scopes, apps: { ...scopes.apps, [EMAIL_SLUG]: "read" as const } } }),
-    ...(needsTools && { connectorTools: { ...tools, [EMAIL_SLUG]: { tools: [...EMAIL_READ_TOOL_NAMES] } } }),
+    ...(scopes && { connectorScopes: { ...scopes, apps: { ...scopes.apps, [EMAIL_SLUG]: scopes.apps[EMAIL_SLUG] ?? "read" as const } } }),
+    ...(needsTools && { connectorTools: { ...tools, [EMAIL_SLUG]: { tools: [...new Set([...(existing ?? []), ...EMAIL_READ_TOOL_NAMES])] } } }),
   };
 }
 

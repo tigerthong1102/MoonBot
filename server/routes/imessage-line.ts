@@ -104,7 +104,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
       return { configured: true, canOrder: canOrder && !row?.operation, kind: row?.kind ?? (inventory || pool ? "dedicated" : undefined),
         number: slot.line?.number, order: row?.status === "ready" ? undefined : row?.status,
         pairing: proof && proof.expires > Date.now() ? { peer: proof.peer, phrase: proof.phrase, expires: proof.expires } : undefined,
-        linked: slot.verified?.peer, stopped: slot.stopped, session: slot.session?.status, lastReply: slot.lastReply,
+        linked: slot.verified?.peer, stopped: slot.thread === thread ? slot.stopped : undefined, session: slot.session?.status, lastReply: slot.lastReply,
         offer: offer && offer.expires > Date.now() ? { token: offer.token, provider: offer.selected.provider,
           model: offer.selected.writer.selection.model } : undefined };
     }
@@ -123,8 +123,11 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     if (data.action === "stop" || data.action === "unlink") {
       revocations.set(bot, Symbol());
       const live = slots.get(bot);
-      if (data.action === "unlink") clear(bot);
-      else if (live) { live.pending?.abort(); live.session?.stop(); live.proof = live.offer = undefined; }
+      if (data.action === "unlink") {
+        clear(bot);
+        // Keep no address, proof, line or content. Only the originating task gets the warning.
+        if (live?.stopped === "uncertain") slots.set(bot, { thread: live.thread, stopped: "uncertain" });
+      } else if (live) { live.pending?.abort(); live.session?.stop(); live.proof = live.offer = undefined; }
       return json(res, 200, { configured: Boolean(service) });
     }
     if (current !== slots.get(bot) || generation !== revocations.get(bot)) return fail(409, "changed");
@@ -133,6 +136,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
     if (slot.pending || slot.session) return fail(409, "busy");
     if (current && slot.thread !== thread) {
       if (data.action !== "pair" || slot.verified || slot.line || slot.proof || slot.offer) return fail(409, "busy");
+      slot.stopped = slot.lastReply = undefined;
       slot.thread = thread;
     }
     slots.set(bot, slot);

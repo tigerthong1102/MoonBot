@@ -39,7 +39,9 @@ export function withBotApp(
     if (!apps[slug]) return undefined;
     delete apps[slug];
   }
-  return { apps };
+  const accounts = { ...scopes.accounts };
+  if (!on) delete accounts[slug];
+  return Object.keys(accounts).length ? { apps, accounts } : { apps };
 }
 
 /** The first app switched on while the bot's apps are off turns them on with only that app granted. */

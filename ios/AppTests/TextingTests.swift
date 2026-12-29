@@ -5,6 +5,28 @@ final class TextingTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 10)
     private let code = #"startupbot-imessage-v1:{"address":"+12025550100","destination":"bot@example.test","code":"SB-123456789","expires":310000}"#
 
+    func testPhoneQRNeedsSeparateConsentAndTheExactCarrierPhrase() throws {
+        let phone = code.replacingOccurrences(of: "bot@example.test", with: "+12025550101")
+        let v2 = phone.replacingOccurrences(of: "v1:", with: "v2:")
+        let qr = v2.replacingOccurrences(of: "SB-123456789", with: "SB-123456789 ALLOW SMS")
+        let request = try XCTUnwrap(TextingChallenge.parse(qr, now: now))
+        var input = TextingLinkInput(locale: Locale(identifier: "en_US"))
+        input.accepted = true
+        XCTAssertNil(input.reviewedMessage(request, now: now))
+        input.carrierApproved = true
+        XCTAssertEqual(input.reviewedMessage(request, now: now)?.body, "SB-123456789 ALLOW SMS")
+        XCTAssertNil(input.reviewedMessage(request, now: Date(timeIntervalSince1970: 310)))
+        input.sender = "+12025550102"
+        input.carrierApproved = true
+        XCTAssertNil(input.reviewedMessage(request, now: now))
+        for invalid in [phone, v2, qr.replacingOccurrences(of: "v2:", with: "v1:"),
+                        qr.replacingOccurrences(of: "+12025550101", with: "+12025550100"),
+                        qr.replacingOccurrences(of: "+12025550101", with: "bot@example.test"),
+                        qr.replacingOccurrences(of: "ALLOW SMS", with: "ALLOW SMS NOW")] {
+            XCTAssertNil(TextingChallenge.parse(invalid, now: now))
+        }
+    }
+
     func testChallengeBindsTwoDistinctAddressesAnExactCodeAndExpiration() throws {
         let request = try XCTUnwrap(TextingChallenge.parse(code, now: now))
         XCTAssertEqual(request.destination, "bot@example.test")

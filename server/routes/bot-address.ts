@@ -4,7 +4,7 @@ import { AGENTMAIL_CONSENT } from "../../shared/email.ts";
 import type { EmailConnectRequest } from "../../shared/email.ts";
 import { TEXTING_TERMS } from "../../shared/imessage.ts";
 import { claimAgentMail, serverAgentMail, type AgentMailProvider } from "../email/agentmail.ts";
-import { nextInboxArrival, type InboxUidCursor } from "../email/client.ts";
+import { EmailError, nextInboxArrival, type InboxUidCursor } from "../email/client.ts";
 import type { EmailService } from "../email/service.ts";
 import { BOT_MAIL_DELIVERY_PREFIX, BOT_MAIL_HOUR_MS } from "../email/store.ts";
 import type { WebhookManager, WebhookTrigger } from "../webhooks.ts";
@@ -73,6 +73,7 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
     const until = Date.now() + BOT_MAIL_HOUR_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cursor: InboxUidCursor;
+    let failures = 0;
     function stop() {
       clearTimeout(timer);
       if (watches.get(bot) === watch) watches.delete(bot);
@@ -92,7 +93,15 @@ export function botAddresses(service: EmailService, deps: AddressDeps, schema: z
       let release: (() => void) | undefined;
       try {
         if (!valid() || !service.store.canStartMailRun(bot)) return stop();
-        const arrival = await nextArrival(account!, service.guard, cursor);
+        let arrival: Awaited<ReturnType<typeof nextArrival>>;
+        try {
+          arrival = await nextArrival(account!, service.guard, cursor);
+          failures = 0;
+        } catch (error) {
+          // Retry only the read, from the unchanged cursor, within the original approval.
+          if (error instanceof EmailError && error.code === "network" && ++failures <= 2 && valid()) return schedule();
+          return stop();
+        }
         if (!valid()) return stop();
         // A backup or move can start during IMAP. Keep this UID pending until it is safe to persist the run.
         try { release = deps.claimRequest(); }

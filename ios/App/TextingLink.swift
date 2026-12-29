@@ -57,14 +57,18 @@ struct TextingChallenge: Decodable, Equatable {
     let code: String
     let expires: Int64
 
+    var requiresCarrierConsent: Bool { address.hasPrefix("+") && destination.hasPrefix("+") }
+
     static func parse(_ value: String, now: Date = .now) -> Self? {
-        let prefix = "startupbot-imessage-v1:"
+        let carrier = value.hasPrefix("startupbot-imessage-v2:")
+        let prefix = carrier ? "startupbot-imessage-v2:" : "startupbot-imessage-v1:"
         guard value.hasPrefix(prefix), value.utf8.count < 1024,
               let request = try? JSONDecoder().decode(Self.self, from: Data(value.dropFirst(prefix.count).utf8)),
               let source = TextingAddress.normalize(request.address), source == request.address.lowercased(),
               let bot = TextingAddress.normalize(request.destination), bot == request.destination.lowercased(),
-              source != bot, !(source.hasPrefix("+") && bot.hasPrefix("+")),
-              request.code.wholeMatch(of: #/SB-[0-9]{9}/#) != nil,
+              source != bot, carrier == request.requiresCarrierConsent,
+              (carrier ? request.code.wholeMatch(of: #/SB-[0-9]{9} ALLOW SMS/#) != nil
+                       : request.code.wholeMatch(of: #/SB-[0-9]{9}/#) != nil),
               request.current(at: now) else { return nil }
         return Self(address: source, destination: bot, code: request.code, expires: request.expires)
     }
@@ -135,6 +139,12 @@ struct TextingLinkInput {
     func permits(_ challenge: TextingChallenge) -> Bool {
         accepted && (sender.isEmpty || source == challenge.address)
             && (destination.isEmpty || TextingAddress.normalize(destination) == challenge.destination)
+    }
+
+    func reviewedMessage(_ challenge: TextingChallenge, now: Date = .now) -> TextingMessage? {
+        guard permits(challenge), challenge.current(at: now),
+              !challenge.requiresCarrierConsent || carrierApproved else { return nil }
+        return .verify(challenge)
     }
 
     mutating func switchAddressType() {

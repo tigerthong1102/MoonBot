@@ -9,7 +9,7 @@ export type LineState = {
   pairing?: { peer: string; phrase: string; expires: number };
   linked?: string;
   offer?: { token: string; provider: string; model: string };
-  session?: { lastReply?: "accepted" | "delivered"; peer: string; until: number; remaining: number; provider: string; model: string };
+  session?: { skipped?: boolean; lastReply?: "accepted" | "delivered"; peer: string; until: number; remaining: number; provider: string; model: string };
   lastReply?: "accepted" | "delivered";
   stopped?: "changed" | "ended" | "uncertain";
 };

@@ -133,6 +133,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
         {state.order && <p role="status">{t(state.order === "pending" ? "line.pending" : "line.failed")}</p>}
         {state.stopped && <p role="status">{t(`imessage.${state.stopped}`)}</p>}
         {lastReply && <p role="status">{t(lastReply === "delivered" ? "line.delivered" : "line.accepted")}</p>}
+        {session?.skipped && <p role="status">{t("line.skipped")}</p>}
         {session ? <>
           <p className="break-words"><bdi>{session.peer}</bdi> · {session.provider} · {session.model}</p>
           <button type="button" className="ui-button self-start" disabled={busy} onClick={() => void act("stop")}>{t("imessage.stop")}</button>
@@ -159,9 +160,10 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
           {pairing && state.number ? <>
             <p>{t("line.send", { peer: pairing.peer, number: state.number, time: new Date(pairing.expires).toLocaleTimeString() })}</p>
             <strong className="select-text font-mono" dir="ltr">{pairing.phrase}</strong>
-            {pairing.phrase.includes(" ALLOW SMS") ? <p>{t("line.fallback")}</p> :
-              <QRCodeSVG value={"startupbot-imessage-v1:" + JSON.stringify({ address: pairing.peer, destination: state.number,
-                code: pairing.phrase, expires: pairing.expires })} size={190} level="M" marginSize={4} aria-label={t("imessage.link")} />}
+            {pairing.phrase.endsWith(" ALLOW SMS") && <p>{t("line.fallback")}</p>}
+            <QRCodeSVG value={(pairing.phrase.endsWith(" ALLOW SMS") ? "startupbot-imessage-v2:" : "startupbot-imessage-v1:") +
+              JSON.stringify({ address: pairing.peer, destination: state.number, code: pairing.phrase, expires: pairing.expires })}
+              size={190} level="M" marginSize={4} aria-label={t("imessage.link")} />
             <button className="ui-button self-start" type="button" disabled={busy || !permitted}
               onClick={() => void act("verify")}>{t("line.check")}</button>
           </> : state.linked ? <>

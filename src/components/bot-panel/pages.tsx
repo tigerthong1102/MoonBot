@@ -62,7 +62,7 @@ export function AppsPage({ bot, derived }: PageContext) {
     if (web && next.connectorScopes) {
       // Browser chat can only invoke read tools, even after a grant.
       const grants = Object.keys(next.connectorScopes.apps).map(slug => [slug, "read" as const]);
-      patch({ connectorScopes: { apps: Object.fromEntries(grants) } });
+      patch({ connectorScopes: { ...next.connectorScopes, apps: Object.fromEntries(grants) } });
     } else if (!web && Object.keys(next).length > 0) patch(next);
   };
   const toggleServer = (name: string) => {

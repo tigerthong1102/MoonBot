@@ -15,7 +15,7 @@ final class VietnameseOnboardingTests: XCTestCase {
     }
 
     @MainActor
-    func testOptionalInviteAcceptsPastedShortLinkBeforeRequestingEmail() {
+    func testOptionalInviteAcceptsPastedShortLinkBeforeRequestingEmail() async throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-startupbot.ga4.optIn", "NO",
@@ -31,6 +31,20 @@ final class VietnameseOnboardingTests: XCTestCase {
         email.tap()
         email.typeText("tester@example.invalid")
         let next = app.buttons["mobile-login-send"]
+        // On iPad, typeText can temporarily hide the keyboard and move the sheet.
+        // Wait for the button to settle before sending a single tap.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        var frame = next.frame
+        var stableSince = ContinuousClock.now
+        while stableSince.duration(to: .now) < .seconds(1) {
+            guard ContinuousClock.now < deadline else { return XCTFail("Email action did not settle") }
+            try await Task.sleep(for: .milliseconds(150))
+            let current = next.frame
+            if current != frame || !next.isHittable || !next.isEnabled {
+                frame = current
+                stableSince = .now
+            }
+        }
         next.tap()
         let field = app.textFields["mobile-login-invitation"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))

@@ -84,6 +84,7 @@ export function paymentForCompletedOrder(raw,book,customer,at) {
 export function namesClosedOrder(raw,book,customer,at) {
   const q=normalizeOrderText(markShortfall(raw).replace(/(?<!\p{L})hoãn(?!\p{L})/giu,"postpone")
     .replace(/(?<!\p{L})chở(?!\p{L})/giu,"mang")
+    .replace(/(?<!\p{L})m[àáảãạ]i(?!\p{L})/giu,"other")
     .replace(/(?<!\p{L})đúng(?=\s+đơn(?!\p{L}))/giu,"correct")
     .replace(/(?<!\p{L})(?:đúng|dùng|đựng)(?=\s+(?:hết|tất cả)(?!\p{L}))/giu,"other")
     .replace(/[\r\n]+/g,"; ")).replace(/\b(?:da|bi) huy\b/g,"cancelled")

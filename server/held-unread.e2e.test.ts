@@ -21,6 +21,7 @@ it("holds a conversation marked unread with it open against being on screen, in 
     const reloaded = async () => ((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId)).tasks
       .find((task: any) => task.threadId === threadId) as { unread?: boolean; heldUnread?: string };
     const threadId = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).threadId as string;
+    const tail = async () => (await api("GET", `/api/threads/${threadId}/messages?limit=50`)).messages.at(-1).id as string;
     const answered = async (text: string) => {
       await api("POST", `/api/bots/${botId}/messages`, { threadId, text }, 202);
       await expect.poll(async () => (await reloaded()).unread, { timeout: 30_000 }).toBe(true);
@@ -38,13 +39,14 @@ it("holds a conversation marked unread with it open against being on screen, in 
       return held.bot.tasks.find((task: any) => task.threadId === threadId);
     };
     await answered("Summarize the queue.");
+    const firstReply = await tail();
     await api("POST", `/api/bots/${botId}/read`, { threadId });
 
     const told = await mark();
     expect(told, "another window is told").toMatchObject({ unread: true });
     expect(await reloaded(), "a reloaded page reads the same").toMatchObject({ unread: true, heldUnread: told.heldUnread });
     await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "seen" });
-    await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "seen" });
+    await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "seen", throughId: firstReply });
     expect(await reloaded(), "being on screen reads it no more").toMatchObject({ unread: true, heldUnread: told.heldUnread });
     await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "open" });
     expect(await reloaded(), "opening it again").toMatchObject({ unread: false });
@@ -58,7 +60,12 @@ it("holds a conversation marked unread with it open against being on screen, in 
     await mark();
     await answered("And the backlog?");
     expect(await reloaded(), "writing in it, then its reply").not.toHaveProperty("heldUnread");
-    await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "seen" });
+    const secondReply = await tail();
+    expect(secondReply).not.toBe(firstReply);
+    await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "seen", throughId: firstReply }, 409);
+    await api("POST", `/api/bots/${botId}/read`, { threadId, throughId: null }, 409);
+    expect(await reloaded(), "the newer reply remains unread").toMatchObject({ unread: true });
+    await api("POST", `/api/bots/${botId}/read`, { threadId, reason: "seen", throughId: secondReply });
     expect(await reloaded(), "a newer reply on screen is read").toMatchObject({ unread: false });
   } finally {
     otherWindow.close();

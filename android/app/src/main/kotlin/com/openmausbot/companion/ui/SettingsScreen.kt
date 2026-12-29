@@ -159,6 +159,7 @@ internal fun PrivacyDialog(
 internal fun SettingsScreen(
     onBack: () -> Unit,
     accountDraft: androidx.compose.runtime.MutableState<PlanConversation?>? = null,
+    hasHomeDraft: () -> Boolean = { false },
     onOpenRoutines: (() -> Unit)? = null,
     onOpenConnectedApps: (() -> Unit)? = null,
     onOpenVoice: (() -> Unit)? = null,
@@ -233,6 +234,19 @@ internal fun SettingsScreen(
     var reconnecting by remember { mutableStateOf(false) }
     var confirmingUnpair by remember(connection?.id) { mutableStateOf<(() -> Unit)?>(null) }
     var pendingComputerRemoval by remember { mutableStateOf<Pair<Connection, () -> Unit>?>(null) }
+    var pendingSwitch by remember(epoch, connections) { mutableStateOf<Connection?>(null) }
+    fun switchTo(computer: Connection) {
+        if (session.clientEpoch.value != epoch || computer !in session.connections.value ||
+            computer.id == session.connection.value?.id) return
+        haptics.play(TactileAction.SWITCH_COMPUTER)
+        session.switchComputer(computer.id)
+    }
+    pendingSwitch?.let { computer ->
+        DiscardEditsDialog(onCancel = { pendingSwitch = null }, onDiscard = {
+            pendingSwitch = null
+            switchTo(computer)
+        })
+    }
     var choosingActivity by remember { mutableStateOf(false) }
     var editingQuickReplies by remember { mutableStateOf(false) }
 
@@ -322,8 +336,7 @@ internal fun SettingsScreen(
             }
 
             SavedWorkspaceChoices(connections, connection?.id, labels = placeLabels, onChoose = { computer ->
-                haptics.play(TactileAction.SWITCH_COMPUTER)
-                session.switchComputer(computer.id)
+                if (hasHomeDraft()) pendingSwitch = computer else switchTo(computer)
             }, onRemove = { computer ->
                 pendingComputerRemoval = computer to session.prepareRemoval(computer.id, signOut = false)
             })
@@ -378,7 +391,7 @@ internal fun SettingsScreen(
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
                 SettingsButton(stringResource(R.string.phone_twin_title)+" · "+stringResource(R.string.workspace_resource_memory)) { showingLocalTwin = true }
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
-                MobileChatButton()
+                MobileChatButton(hasHomeDraft = hasHomeDraft)
                 connection?.takeIf { it.isMobileAccount && !accountState.planOnly }?.let { account ->
                     key(account.id) {
                         NativeTodayButton(session, account.id)

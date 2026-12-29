@@ -15,6 +15,7 @@ export function nativePath(path) {
 const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt|model)(?:\/([\da-fA-F-]{36}))?$/;
 const nativeResponseBytes = 64 * 1024 * 1024;
 const fleetTranscriptBytes = 8 * 1024 * 1024;
+const legacyGroupMemberLimit = 12;
 
 export function nativeChat(ledger, lists, origin, historyGeneration, models, personalBinding, metadataPreview = false, conversationEnabled = false) {
   const { db } = ledger;
@@ -424,7 +425,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     const config = models.readCatalog();
     const saved = profile(owner,id);
     const authoritativeChief = isChief(owner,id,threads,singleGroup,saved);
-    const notices = new Map(threads.filter(t => !t.shopReadOnly).map(t => [t.id,replies.status(owner,t.id)]));
+    const notices = new Map();
+    if (session.accountRosterV2) {
+      for (const t of threads) if (!t.shopReadOnly) notices.set(t.id,replies.status(owner,t.id));
+    }
     return { id, threadId:thread.id, name:saved?.name ?? (authoritativeChief ? mobileBotName(root.title) : root.title), title:authoritativeChief ? MOBILE_TITLE : "", chiefOfStaff:authoritativeChief, description:"",
       notifications:false, unread:Array.from(notices.values()).some(n=>n.unread), ...look(owner,id), createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
@@ -475,6 +479,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
   }
   function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages,shop,chiefMascot }) {
     const query = new URL(req.url,origin).searchParams;
+    session.accountRosterV2 = req.headers["x-startupbot-account-roster"] === "2";
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
     groupAuthority.guard(owner,path,body,req.method);
@@ -522,7 +527,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models, per
     }
     if (path === "/api/account-groups" && (get || post)) {
       if (get) {
-        const rows = db.prepare("SELECT id,name,created FROM mobile_account_groups WHERE owner=? ORDER BY created,id").all(owner);
+        const rows = db.prepare(`SELECT id,name,created FROM mobile_account_groups g
+          WHERE g.owner=? AND (? OR (SELECT count(*) FROM mobile_account_group_members m
+            WHERE m.owner=g.owner AND m.group_id=g.id)<=?) ORDER BY created,id`)
+          .all(owner,Number(session.accountRosterV2),legacyGroupMemberLimit);
         json(200,{contractVersion:1,groups:rows.map(row=>accountGroup(owner,row)),conversationSupported:groupAuthority.enabled,responderModes:["member"],durableGroupTurnState:groupAuthority.enabled,legacyFleetGroups:false,...groupAuthority.capability});
         return;
       }

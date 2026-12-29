@@ -50,6 +50,40 @@ afterEach(() => {
 });
 
 describe("a department's dialogs", () => {
+  it("preserves an untouched member while it is briefly hidden during another selection", async () => {
+    const member = bot("a", "Ada", { section: "Marketing" });
+    const other = bot("b", "Blake");
+    const renderRoster = (hidden: boolean) => {
+      fixture.state = { ...acme(), bots: [{ ...member, hidden }, other] };
+      draw(createElement(TeamDialog, { section: "Marketing", onClose: vi.fn() }));
+    };
+    renderRoster(false);
+    renderRoster(true);
+    act(() => document.querySelector<HTMLButtonElement>('[role="checkbox"][aria-label="Blake"]')!.click());
+    renderRoster(false);
+    expect(document.querySelector('[role="checkbox"][aria-label="Ada"]')!.getAttribute("aria-checked")).toBe("true");
+    await act(async () => { document.querySelector<HTMLButtonElement>("button.ui-button-primary")!.click(); });
+    expect(fixture.calls).toEqual([["/api/sidebar-sections?section=Marketing", { addBotIds: ["b"], removeBotIds: [] }]]);
+  });
+
+  it("frees a selection slot and excludes departed agents when the roster changes", async () => {
+    const bots = Array.from({ length: 101 }, (_, i) => bot(`agent-${i}`, `Agent ${i}`));
+    const renderDialog = () => draw(createElement(TeamDialog, { section: "Marketing", onClose: vi.fn() }));
+    fixture.state = { ...acme(), bots: [bot("former", "Former", { section: "Marketing" }), ...bots] };
+    renderDialog();
+    const boxes = () => [...document.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+    act(() => { for (const box of boxes().slice(0, 101)) box.click(); });
+    expect(boxes().at(-1)!.disabled).toBe(true);
+    fixture.state = { ...acme(), bots: bots.slice(1) };
+    renderDialog();
+    expect(boxes().at(-1)!.disabled).toBe(false);
+    act(() => boxes().at(-1)!.click());
+    await act(async () => { document.querySelector<HTMLButtonElement>("button.ui-button-primary")!.click(); });
+    expect(fixture.calls).toEqual([["/api/sidebar-sections?section=Marketing", {
+      addBotIds: bots.slice(1).map(b => b.id), removeBotIds: [],
+    }]]);
+  });
+
   it("keeps every candidate reachable but sends at most 100 moves when creating a department", async () => {
     const bots = Array.from({ length: 101 }, (_, i) => bot(`agent-${i}`, `Agent ${i}`));
     fixture.state = { ...acme(), bots };

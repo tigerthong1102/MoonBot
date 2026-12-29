@@ -156,8 +156,16 @@ it("acknowledges only visible completed replies, including streamed answers, aft
     expect(reads).toContainEqual({...scope,thread:saved,throughId:turns[0].id+"-answer"});
     answers[1].getBoundingClientRect = visible;
     history.dispatchEvent(new Event("scroll"));
+    const modal = document.createElement("dialog");
+    document.body.append(modal);
+    modal.showModal();
+    paint();
+    expect(reads).toHaveLength(2);
+    modal.close();
+    await idle();
     paint();
     expect(reads.at(-1).throughId).toBe(turns[1].id+"-answer");
+    modal.remove();
     el("prompt").value="Next question";
     el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
     await idle();
@@ -167,6 +175,12 @@ it("acknowledges only visible completed replies, including streamed answers, aft
     expect(reads.at(-1)).toEqual({...scope,thread:saved,throughId:sent+"-answer"});
     history.dispatchEvent(new Event("scroll"));
     paint();
+    expect(reads).toHaveLength(4);
+    history.dispatchEvent(new Event("scroll"));
+    const chat = el("chat");
+    const placeholder = document.createComment("unmounted");
+    chat.replaceWith(placeholder);
+    try { paint(); } finally { placeholder.replaceWith(chat); }
     expect(reads).toHaveLength(4);
   } finally {
     hidden.mockRestore();
@@ -190,8 +204,11 @@ it("restores a continuous page after another device adds more than a page of mes
   await idle();
   window.dispatchEvent(new Event("focus"));
   await vi.waitFor(()=>expect(el("transcript").querySelector("[data-turn]")?.dataset.turn).toBe(turns[14].id));
-  el("older").click(); await idle();
-  el("older").click(); await idle();
+  el("older").click();
+  await vi.waitFor(()=>expect(el("transcript").querySelector("[data-turn]")?.dataset.turn).toBe(turns[2].id));
+  await idle();
+  el("older").click();
+  await vi.waitFor(()=>expect(el("older").hidden).toBe(true));
   expect([...el("transcript").querySelectorAll("article.mine")].map(node=>node.dataset.turn)).toEqual(turns.map(t=>t.id));
   expect(el("older").hidden).toBe(true);
 });

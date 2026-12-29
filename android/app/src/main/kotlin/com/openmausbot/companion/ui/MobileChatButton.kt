@@ -135,10 +135,10 @@ internal class MobileCodeRequestModel : ViewModel() {
 internal fun mobileChatOrigin() = personalInboxOrigin(stringResource(R.string.startupbot_mobile_origin))
 
 @Composable
-internal fun MobileChatButton() {
+internal fun MobileChatButton(hasHomeDraft: () -> Boolean = { false }) {
     val origin = mobileChatOrigin() ?: return
     val connection = remember(origin) { Connection.parse(origin.toString()) } ?: return
-    MobileChatEntry(connection)
+    MobileChatEntry(connection, hasHomeDraft = hasHomeDraft)
 }
 
 @Composable
@@ -146,6 +146,7 @@ internal fun MobileChatEntry(
     connection: Connection,
     requestCode: (suspend (String) -> Boolean)? = null,
     requestDevice: suspend (String) -> CompanionClient.MobileDevice = { CompanionClient(connection, null).startMobileDevice(it) },
+    hasHomeDraft: () -> Boolean = { false },
     dialog: LoginDialogHost = { close, body, confirm, dismiss ->
         MobileFormDialog(stringResource(R.string.ui_startupbot), close, body, confirm, dismiss, pinLogin = true)
     },
@@ -153,7 +154,14 @@ internal fun MobileChatEntry(
     var showing by rememberSaveable { mutableStateOf(false) }
     var attemptId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     val codeRequest: MobileCodeRequestModel = viewModel()
-    if (!showing) OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
+    var confirmSignIn by remember(connection) { mutableStateOf(false) }
+    if (confirmSignIn) DiscardEditsDialog(onCancel = { confirmSignIn = false }, onDiscard = {
+        confirmSignIn = false
+        showing = true
+    })
+    if (!showing) OutlinedButton(onClick = {
+        if (hasHomeDraft()) confirmSignIn = true else showing = true
+    }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center)
     }
     if (showing) MobileEmailLogin(connection, requestCode, requestDevice, codeRequest, attemptId, dialog) {

@@ -1,16 +1,56 @@
 import CompanionCore
 import SwiftUI
 
+extension Session {
+    var homeCompanyScope: AccountWorkspaceScope? {
+        state.planOnly ? nil : accountWorkspaceScope
+    }
+
+    func companyWorkspaceRequest<T>(in scope: AccountWorkspaceScope,
+                                    whilePresented: @escaping @MainActor @Sendable () -> Bool,
+                                    operation: (CompanionClient, @Sendable () async throws -> Void) async throws -> T) async throws -> T {
+        let current: @MainActor @Sendable () -> Bool = {
+            !Task.isCancelled && self.homeCompanyScope == scope && whilePresented()
+        }
+        guard current() else { throw CancellationError() }
+        let result = try await accountWorkspaceRequest(scope) { client in
+            try await operation(client) {
+                guard await current() else { throw CancellationError() }
+            }
+        }
+        guard current() else { throw CancellationError() }
+        return result
+    }
+
+    func verifiedCompanyAccount(in scope: AccountWorkspaceScope,
+                                whilePresented: @escaping @MainActor @Sendable () -> Bool = { true }) async throws -> String? {
+        let since = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        async let activity = companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.mobileToday(since: Int64(since * 1000), beforeDispatch: $1)
+        }
+        async let schedules = companyWorkspaceRequest(in: scope, whilePresented: whilePresented) {
+            try await $0.mobileReminders(beforeDispatch: $1)
+        }
+        let (today, reminders) = try await (activity, schedules)
+        guard !Task.isCancelled, scope == homeCompanyScope, whilePresented() else { throw CancellationError() }
+        guard let account = today.opcAccount else { return nil }
+        guard !account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              account == reminders.account else { throw URLError(.cannotParseResponse) }
+        return account
+    }
+}
+
 struct CompanyWorkspaceView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    let connectionID: String
-    let revision: UUID
-    let account: String
+    let scope: AccountWorkspaceScope
+    @State private var account: String?
+    @State private var unavailable = false
+    @State private var reviewOnly = true
     @State private var index: CompanyIndex?
-    @State private var companyQuery: String
+    @State private var companyQuery = ""
     @State private var selection: AgentDirectory.NamedRow<CompanyIndex.Entry>?
     @State private var record: CompanyRecord?
     @State private var setup = CompanySetup()
@@ -20,19 +60,14 @@ struct CompanyWorkspaceView: View {
     @State private var failed = false
     @State private var kenLimited = false
     @State private var kenTooLong = false
-    @State private var busy = false
     @State private var ticket = UUID()
+    @State private var operation: Task<Void, Never>?
     @State private var preparedID: String?
 
-    init(connectionID: String, revision: UUID, account: String, search: String = "") {
-        self.connectionID = connectionID
-        self.revision = revision
-        self.account = account
-        _companyQuery = State(initialValue: search)
-    }
+    private var busy: Bool { operation != nil }
 
     private var current: Bool {
-        session.isMobileAccount && session.connection?.id == connectionID && session.clientRevision == revision
+        scope == session.homeCompanyScope
     }
 
     var body: some View {
@@ -40,8 +75,11 @@ struct CompanyWorkspaceView: View {
             ScrollViewReader { reader in
                 Form {
                     if current, phase == .active {
-                        if failed {
-                            Text("Could not confirm the change. Review the current list before trying again.")
+                        if unavailable {
+                            Text("Business profiles aren’t available for this account.")
+                        } else if failed {
+                            if account == nil { Text("Couldn't load") }
+                            else { Text("Could not confirm the change. Review the current list before trying again.") }
                             Button("Refresh") { run(nil) }
                         } else if editing, let index {
                             companySetup(index)
@@ -49,14 +87,6 @@ struct CompanyWorkspaceView: View {
                             company(record)
                         } else if let index {
                             companyPicker(index)
-                            if index.reviewOnly == true {
-                                Text("Ken is temporarily unavailable. Check your allowance or try again later.")
-                            } else {
-                                Button("Create") {
-                                    if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
-                                    editing = true
-                                }
-                            }
                         }
                         if busy { ProgressView() }
                     }
@@ -67,7 +97,7 @@ struct CompanyWorkspaceView: View {
                 }
             }
             .disabled(busy)
-            .navigationTitle("My company")
+            .navigationTitle("Business profiles")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -80,7 +110,7 @@ struct CompanyWorkspaceView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.disabled(busy)
+                    Button("Done") { close() }.disabled(busy && account != nil)
                 }
             }
         }
@@ -90,23 +120,22 @@ struct CompanyWorkspaceView: View {
         .alert("Shorten your question or remove an attachment.", isPresented: $kenTooLong) {
             Button("OK", role: .cancel) { }
         }
-        .interactiveDismissDisabled(busy)
-        .onChange(of: current, initial: true) { _, valid in if !valid { dismiss() } }
+        .interactiveDismissDisabled(busy && account != nil)
+        .onChange(of: current, initial: true) { _, valid in if !valid { close() } }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
-                if current && !editing && !failed { run(nil) }
+                if current && !editing && !failed && !unavailable { run(nil) }
             } else {
                 kenLimited = false
                 kenTooLong = false
-                ticket = UUID()
                 if busy { failed = true; editing = false; preview = false }
-                busy = false
+                cancelRequest()
                 selection = nil
                 record = nil
                 if !editing { index = nil }
             }
         }
-        .onDisappear { ticket = UUID() }
+        .onDisappear { cancelRequest() }
     }
 
     @ViewBuilder private func companyPicker(_ index: CompanyIndex) -> some View {
@@ -124,8 +153,20 @@ struct CompanyWorkspaceView: View {
                 }
             }
         }
+        if index.reviewOnly == true {
+            Text("Ken is temporarily unavailable. Check your allowance or try again later.")
+        } else {
+            Button {
+                if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
+                editing = true
+            } label: {
+                Label("Create", systemImage: "plus")
+            }
+        }
         if rows.isEmpty && !companyQuery.isEmpty {
             ContentUnavailableView.search(text: companyQuery)
+        } else if index.companies.isEmpty {
+            Text("Nothing to show yet").foregroundStyle(.secondary)
         }
         ForEach(rows) { row in
             Button {
@@ -221,7 +262,7 @@ struct CompanyWorkspaceView: View {
             }
         }
         if !value.revoked {
-            CompanyCompetitors(company: value, readOnly: value.paused || index?.reviewOnly == true) { run($0) }
+            CompanyCompetitors(company: value, readOnly: value.paused || reviewOnly) { run($0) }
                 .id(value.id)
             if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
                 KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value) { model, question, contextFrom, includeOutcome, sendType in
@@ -304,21 +345,33 @@ struct CompanyWorkspaceView: View {
         }
     }
 
+    private func cancelRequest() {
+        ticket = UUID()
+        operation?.cancel()
+        operation = nil
+    }
+
+    private func close() {
+        cancelRequest()
+        dismiss()
+    }
+
     private func run(_ action: CompanyAction?) {
         guard current, phase == .active, !busy else { return }
         let request = UUID()
         ticket = request
-        busy = true
         failed = false
-        Task { @MainActor in
-            defer { if ticket == request { busy = false } }
+        let presented: @MainActor @Sendable () -> Bool = { ticket == request && phase == .active }
+        operation = Task { @MainActor in
+            defer { if ticket == request { operation = nil } }
             do {
-                guard ticket == request, current else { return }
+                guard presented(), current else { return }
                 if let action {
-                    let next = try await session.mobileAccountRequest(connectionID: connectionID) {
-                        try await $0.company(account: account, action: action)
+                    guard let account else { throw CancellationError() }
+                    let next = try await session.companyWorkspaceRequest(in: scope, whilePresented: presented) {
+                        try await $0.company(account: account, action: action, beforeDispatch: $1)
                     }
-                    guard ticket == request, current else { return }
+                    guard presented(), current else { return }
                     if case .create = action {
                         setup = CompanySetup()
                         companyLanguage = .system
@@ -330,16 +383,27 @@ struct CompanyWorkspaceView: View {
                     }
                     index = nil
                 } else {
-                    let next = try await session.mobileAccountRequest(connectionID: connectionID) {
-                        try await $0.companies(account: account)
+                    let owner: String
+                    if let account { owner = account }
+                    else if let verified = try await session.verifiedCompanyAccount(in: scope, whilePresented: presented) {
+                        owner = verified
+                    } else {
+                        if presented(), current { unavailable = true }
+                        return
                     }
-                    guard ticket == request, current else { return }
+                    guard presented(), current else { return }
+                    let next = try await session.companyWorkspaceRequest(in: scope, whilePresented: presented) {
+                        try await $0.companies(account: owner, beforeDispatch: $1)
+                    }
+                    guard presented(), current else { return }
+                    account = owner
+                    reviewOnly = next.reviewOnly == true
                     index = next
                     selection = nil
                     record = nil
                 }
             } catch {
-                guard ticket == request, current else { return }
+                guard presented(), current else { return }
                 if case .kenPlan = action, case APIError.status(code: 409, message: "invalid_work") = error {
                     kenTooLong = true
                     return
@@ -671,28 +735,65 @@ private struct KenPlanSection: View {
     }
 }
 
+struct WorkspaceSwitchButton<Content: View>: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.hasHomeDraft) private var hasHomeDraft
+    @State private var pending: Request?
+    let saved: Connection
+    let revision: UUID
+    var beforeSwitch: () -> Void = {}
+    @ViewBuilder let label: () -> Content
+
+    private struct Request {
+        let saved: Connection
+        let revision: UUID
+    }
+
+    private func current(_ request: Request) -> Bool {
+        phase == .active && request.revision == session.clientRevision &&
+            request.saved == saved && session.connections.contains(request.saved) &&
+            session.connection?.id != request.saved.id
+    }
+
+    private func switchWorkspace(_ request: Request) {
+        guard current(request) else { return }
+        beforeSwitch()
+        session.switchComputer(to: request.saved.id)
+    }
+
+    var body: some View {
+        Button {
+            let request = Request(saved: saved, revision: revision)
+            guard current(request) else { return }
+            if hasHomeDraft { pending = request }
+            else { switchWorkspace(request) }
+        } label: { label() }
+        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { request in
+            Button(role: .destructive) { switchWorkspace(request) } label: {
+                Text("Discard changes", tableName: "StartupBotMobile")
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+}
+
 struct AgentWorkspaceDirectory: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
-    @Environment(\.locale) private var locale
     @State private var filter = ""
-    @State private var verifying = false
-    @State private var failed = false
-    @State private var company: CompanyScope?
-    private struct CompanyScope: Identifiable {
-        let id: String
-        let account: String
-        let search: String
-    }
     let revision: UUID
     let open: (Chat) -> Void
 
     private var current: Bool { phase == .active && revision == session.clientRevision }
 
-    private var companyQuery: String {
-        let term = filter.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(localized: "My company", locale: locale).localizedCaseInsensitiveCompare(term) == .orderedSame ? "" : term
+    static func available(in state: CompanionState, connectionCount: Int) -> Bool {
+        connectionCount > 1 || !state.sidebarSections.isEmpty || state.bots.contains { bot in
+            bot.hidden != true && bot.projects?.isEmpty == false && bot.threadGroups().contains { $0.project != nil }
+        }
     }
 
     private func matches(_ value: String) -> Bool {
@@ -703,33 +804,11 @@ struct AgentWorkspaceDirectory: View {
         NavigationStack {
             List {
                 if current {
-                    if session.isMobileAccount, let id = session.connection?.id {
-                        Button { verifyCompany(id) } label: {
-                            HStack {
-                                Label("My company", systemImage: "building.2")
-                                Spacer()
-                                if verifying {
-                                    ProgressView()
-                                } else if !companyQuery.isEmpty {
-                                    Label { Text(verbatim: companyQuery).lineLimit(1) } icon: {
-                                        Image(systemName: "magnifyingglass")
-                                    }.foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .accessibilityIdentifier("agents-company")
-                        .disabled(verifying || session.status != .live)
-                        if failed { Text("Could not load today’s activity.").foregroundStyle(.secondary) }
-                    }
                     if session.connections.count > 1 {
                         Section {
                             ForEach(session.connections.filter { matches(AgentDirectory.workspaceName($0, among: session.connections)) }) { saved in
                                 let selected = saved.id == session.connection?.id
-                                Button {
-                                    guard current, session.connections.contains(saved), !selected else { return }
-                                    dismiss()
-                                    session.switchComputer(to: saved.id)
-                                } label: {
+                                WorkspaceSwitchButton(saved: saved, revision: revision, beforeSwitch: { dismiss() }) {
                                     Label { Text(verbatim: AgentDirectory.workspaceName(saved, among: session.connections)) } icon: {
                                         Image(systemName: selected ? "checkmark" : "arrow.left.arrow.right")
                                     }
@@ -756,9 +835,6 @@ struct AgentWorkspaceDirectory: View {
                     Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                 }
             }
-            .sheet(item: $company) { value in
-                CompanyWorkspaceView(connectionID: value.id, revision: revision, account: value.account, search: value.search)
-            }
         }
     }
 
@@ -767,7 +843,6 @@ struct AgentWorkspaceDirectory: View {
     }
 
     private func hasMatches(_ labels: [String: String], roomLabels: [String: String]) -> Bool {
-        if session.isMobileAccount && session.connection != nil { return true }
         if session.connections.count > 1 && session.connections.contains(where: {
             matches(AgentDirectory.workspaceName($0, among: session.connections))
         }) { return true }
@@ -852,18 +927,4 @@ struct AgentWorkspaceDirectory: View {
         }
     }
 
-    private func verifyCompany(_ id: String) {
-        guard current, !verifying, session.isMobileAccount, session.status == .live, session.connection?.id == id else { return }
-        let search = companyQuery
-        verifying = true
-        failed = false
-        Task {
-            defer { verifying = false }
-            let since = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
-            let result = try? await session.mobileToday(connectionID: id, since: Int64(since * 1000))
-            guard current, session.isMobileAccount, session.status == .live, session.connection?.id == id else { return }
-            guard let account = result?.0.opcAccount, account == result?.1.account else { failed = true; return }
-            company = CompanyScope(id: id, account: account, search: search)
-        }
-    }
 }

@@ -29,7 +29,7 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   const [name, setName] = useState(section ?? "");
   const managing = Boolean(section) && !rename;
   const initialMembers = useRef(new Set(managing ? state.bots.filter(bot => !bot.hidden && (bot.section?.trim() ?? "") === section).map(bot => bot.id) : []));
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(initialMembers.current));
+  const [selection, setPicked] = useState<Set<string>>(() => new Set(initialMembers.current));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDivElement>(null);
@@ -46,7 +46,11 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   const personal = usePersonalBotControls();
   const lead = useOwnerOrAdmin() === false && !personal;
   const candidates = state.bots.filter((bot) => !bot.hidden && !bot.defaultBot?.person && (managing || !moving || (bot.section?.trim() ?? "") !== section) && (!lead || !managing || bot.yourAccess === "edit"));
-  const { addBotIds, removeBotIds, tooMany } = memberChanges(initialMembers.current, picked);
+  const eligible = new Set(candidates.map(bot => bot.id));
+  const available = (ids: Set<string>) => new Set([...ids].filter(id => eligible.has(id)));
+  const picked = available(selection);
+  const initial = available(initialMembers.current);
+  const { addBotIds, removeBotIds, tooMany } = memberChanges(initial, picked);
   const isToggleDisabled = (id: string) => {
     const member = initialMembers.current.has(id);
     return member === picked.has(id) && (member ? removeBotIds : addBotIds).length >= MAX_SECTION_BOT_IDS;
@@ -131,7 +135,7 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
             <BotPickerList bots={candidates} allBots={state.bots} picked={picked} isToggleDisabled={isToggleDisabled} emptyHint={t("team.noBots")} onToggle={(id) => setPicked((previous) => {
               const next = new Set(previous);
               if (next.has(id)) next.delete(id); else next.add(id);
-              return memberChanges(initialMembers.current, next).tooMany ? previous : next;
+              return memberChanges(initial, available(next)).tooMany ? previous : next;
             })} />
           </fieldset>
         </>}

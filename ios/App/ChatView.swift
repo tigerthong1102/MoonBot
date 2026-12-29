@@ -262,30 +262,32 @@ struct ChatView: View {
         filePreview == nil && permissionRequest == nil && personalApproval == nil
     }
 
-    struct PairedBotReceipt: Equatable {
+    struct PairedReceipt: Hashable {
         let revision: UUID
-        let botID: String
-        let threadID: String
+        let streamEpoch: UInt64
+        let conversationID: String
+        let throughID: String
 
-        init?(_ chat: Chat, revision: UUID, mobile: Bool, phase: ScenePhase) {
-            guard !mobile, phase == .active, case let .bot(bot) = chat, bot.unread else { return nil }
+        init?(_ chat: Chat, state: CompanionState, revision: UUID, streamEpoch: UInt64?, mobile: Bool, phase: ScenePhase) {
+            guard !mobile, phase == .active, let streamEpoch, chat.unread,
+                  let tail = state.unreadPairedTail(for: chat) else { return nil }
             self.revision = revision
-            botID = bot.id
-            threadID = bot.threadId
+            self.streamEpoch = streamEpoch
+            conversationID = chat.conversationID
+            throughID = tail
         }
     }
 
-    private var pairedBotReceipt: PairedBotReceipt? {
-        guard canShowReceipt, session.state.hasLoadedPage(forThread: threadId) else { return nil }
-        return PairedBotReceipt(current, revision: session.clientRevision, mobile: session.isMobileAccount, phase: scenePhase)
+    private var pairedReceipt: PairedReceipt? {
+        guard canShowReceipt, !session.pairingRequested, batchReview == nil else { return nil }
+        if let focus = session.focusedMessageId, messages.contains(where: { $0.id == focus }) { return nil }
+        return PairedReceipt(current, state: session.state, revision: session.clientRevision,
+                                streamEpoch: session.hasActivePairedReadSession ? session.pairedReadStreamEpoch : nil,
+                                mobile: session.isMobileAccount, phase: scenePhase)
     }
 
     private var unreadReplyID: String? {
         guard scenePhase == .active, current.unread, canShowReceipt else { return nil }
-        if case .room = current, !session.isMobileAccount {
-            if let focus = session.focusedMessageId, messages.contains(where: { $0.id == focus }) { return nil }
-            return session.state.unreadRoomTail(for: current)
-        }
         guard session.isMobileAccount, case let .bot(bot) = current else { return nil }
         return bot.tasks?.first { $0.threadId == bot.threadId }?.unreadThroughId
     }
@@ -298,6 +300,7 @@ struct ChatView: View {
     private var chatContent: some View {
         let transcript = rows
         let throughID = unreadReplyID
+        let paired = pairedReceipt
         VStack(spacing: 0) {
             conversationHeader.id(threadId)
             ScrollViewReader { proxy in
@@ -352,9 +355,11 @@ struct ChatView: View {
                                 }
                             }
                             .background {
-                                if case .room = current, let throughID, index == transcript.count - 1 {
-                                    VisibleReplyReceipt(id: throughID, chat: current)
-                                        .id(throughID)
+                                if index == transcript.count - 1 {
+                                    if let paired {
+                                        VisibleReplyReceipt(id: paired.throughID, chat: current, paired: paired)
+                                            .id(paired)
+                                    }
                                 }
                             }
                             .id(row.id)
@@ -491,10 +496,6 @@ struct ChatView: View {
         .onChange(of: session.state.hasLoadedPage(forThread: threadId)) { _, loaded in
             let requestedThread = threadId
             if !loaded { Task { await session.loadThreadIfNeeded(requestedThread) } }
-        }
-        .task(id: pairedBotReceipt) { [receipt = pairedBotReceipt] in
-            guard let receipt, !Task.isCancelled, receipt == pairedBotReceipt else { return }
-            await session.markRead(current)
         }
         .onChange(of: threadId) { previous, next in
             resetBatchReview()

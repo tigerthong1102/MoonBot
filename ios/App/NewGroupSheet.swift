@@ -6,18 +6,27 @@ struct NewGroupSheet: View {
     let created: (Room) -> Void
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var members = Set<String>()
+    struct Draft {
+        var name = ""
+        var members = Set<String>()
+
+        mutating func retainVisibleMembers(_ ids: Set<String>) {
+            members.formIntersection(ids)
+        }
+    }
+
+    @State private var draft = Draft()
     @State private var creating = false
 
     private var bots: [Bot] { session.state.bots.filter { $0.hidden != true } }
 
     var body: some View {
         let labels = AgentDirectory.qualifiers(bots: bots)
+        let visibleIDs = Set(bots.map(\.id))
         NavigationStack {
             List {
                 Section {
-                    TextField("Group name (optional)", text: $name)
+                    TextField("Group name (optional)", text: $draft.name)
                         .autocorrectionDisabled()
                 } header: {
                     Text("New group")
@@ -29,7 +38,7 @@ struct NewGroupSheet: View {
                 Section {
                     ForEach(bots) { bot in
                         Button {
-                            if members.contains(bot.id) { members.remove(bot.id) } else { members.insert(bot.id) }
+                            if draft.members.contains(bot.id) { draft.members.remove(bot.id) } else { draft.members.insert(bot.id) }
                             Haptics.selection()
                         } label: {
                             HStack(spacing: 12) {
@@ -42,13 +51,13 @@ struct NewGroupSheet: View {
                                     }
                                 }
                                 Spacer()
-                                Image(systemName: members.contains(bot.id) ? "checkmark.circle.fill" : "circle")
+                                Image(systemName: draft.members.contains(bot.id) ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 22))
-                                    .foregroundStyle(members.contains(bot.id) ? MausPalette.color(bot.color) : Color.secondary.opacity(0.4))
+                                    .foregroundStyle(draft.members.contains(bot.id) ? MausPalette.color(bot.color) : Color.secondary.opacity(0.4))
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(members.contains(bot.id) ? .isSelected : [])
+                        .accessibilityAddTraits(draft.members.contains(bot.id) ? .isSelected : [])
                     }
                 }
                 header: { Text(verbatim: AgentDirectory.title).textCase(nil) }
@@ -62,12 +71,15 @@ struct NewGroupSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        let ordered = bots.map(\.id).filter(members.contains)
-                        guard !creating, !ordered.isEmpty, ordered.count == members.count else { return }
+                        let ordered = bots.map(\.id).filter(draft.members.contains)
+                        guard !creating, !ordered.isEmpty, ordered.count == draft.members.count else { return }
                         let revision = session.clientRevision
+                        let name = draft.name
                         creating = true
                         Task {
-                            if let room = await session.createRoom(name: name, memberIds: ordered),
+                            if revision == session.clientRevision, draft.members == Set(ordered),
+                               draft.members.isSubset(of: bots.map(\.id)),
+                               let room = await session.createRoom(name: name, memberIds: ordered),
                                revision == session.clientRevision {
                                 Haptics.success()
                                 created(room)
@@ -75,10 +87,11 @@ struct NewGroupSheet: View {
                             creating = false
                         }
                     }
-                    .disabled(members.isEmpty || creating || !members.isSubset(of: bots.map(\.id)))
+                    .disabled(draft.members.isEmpty || creating || !draft.members.isSubset(of: visibleIDs))
                 }
             }
         }
+        .onChange(of: visibleIDs) { _, ids in draft.retainVisibleMembers(ids) }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(creating)
         .presentationDragIndicator(.visible)

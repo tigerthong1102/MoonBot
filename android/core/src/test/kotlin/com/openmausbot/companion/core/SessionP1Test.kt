@@ -619,6 +619,111 @@ class SessionP1Test {
         session.disconnect()
     }
 
+    private suspend fun TestScope.liveReadSession(
+        frames: MutableSharedFlow<StreamFrame> = MutableSharedFlow(extraBufferCapacity = 8),
+        response: (RecordedRequest) -> MockResponse,
+    ): Session {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.method == "POST") response(request) else MockResponse().setResponseCode(404)
+        }
+        val line = Message("reply-a", Message.Role.BOT, Message.Kind.TEXT, 1.0, text = "Visible")
+        val bot = bot("b1", "task-a", "task-a").copy(unread = true, messages = listOf(line))
+        val group = room("group", "task-b", "task-b").copy(
+            unread = true, tasks = listOf(BotTask("task-b", "Group", 1.0, unread = true)),
+            messages = listOf(line.copy(id = "reply-b")),
+        )
+        val session = session(streamFrames = frames) { Fleet(listOf(bot), listOf(group)) }
+        session.connect()
+        runCurrent()
+        frames.emit(StreamFrame(Frame.Hello("fixture:1", false), 1))
+        runCurrent()
+        assertTrue(session.hasActivePairedReadSession)
+        return session
+    }
+
+    @Test
+    fun stalePairedReceiptIsQuietAndDoesNotChangeExplicitRead() = runTest {
+        val reads = java.util.concurrent.ConcurrentLinkedQueue<RecordedRequest>()
+        val session = liveReadSession { request ->
+            reads.add(request)
+            if (reads.size == 1) MockResponse().setResponseCode(409) else json("{}")
+        }
+        val chat = Chat.BotChat(session.state.value.bots.single())
+        assertFalse(session.markRead(chat, visibleTail = "reply-a"))
+        assertNull(session.actionError)
+        assertEquals(mapOf("threadId" to "task-a", "throughId" to "reply-a", "reason" to "seen"), body(reads.first()))
+        assertTrue(session.markRead(chat))
+        assertEquals(mapOf("threadId" to "task-a"), body(reads.last()))
+        assertEquals(2, reads.size)
+        session.disconnect()
+    }
+
+    @Test
+    fun delayedBotAndRoomRead401CannotRevokeANewGreetingOnTheSameClient() = runTest {
+        val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 8)
+        val arrived = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        val reads = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val session = liveReadSession(frames) { request ->
+            reads.add(requireNotNull(request.path))
+            if (release.count != 0L) {
+                arrived.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+                MockResponse().setResponseCode(401)
+            } else json("{}")
+        }
+        val bot = Chat.BotChat(session.state.value.bots.single())
+        val room = Chat.RoomChat(session.state.value.rooms.single())
+        val epoch = session.clientEpoch.value
+        val greeting = session.pairedReadStreamEpoch.value
+        val pendingBot = async { session.markRead(bot, "reply-a", "fixture", epoch, greeting) }
+        val pendingRoom = async { session.markRead(room, "reply-b", "fixture", epoch, greeting) }
+        try {
+            runCurrent()
+            assertTrue(arrived.await(5, TimeUnit.SECONDS))
+            frames.emit(StreamFrame(Frame.Hello("fixture:2", true), 2))
+            runCurrent()
+            assertEquals(epoch, session.clientEpoch.value)
+            assertTrue(session.isCurrentPairedReadScope("fixture", epoch, greeting + 1))
+            assertFalse(session.markRead(bot, "reply-a", "fixture", epoch, greeting))
+            assertFalse(session.markRead(room, "reply-b", "fixture", epoch, greeting))
+            assertEquals(listOf("/api/bots/b1/read", "/api/groups/group/read"), reads.sorted())
+        } finally { release.countDown() }
+        assertFalse(pendingBot.await())
+        assertFalse(pendingRoom.await())
+        assertEquals(Session.Status.Live, session.status.value)
+        assertTrue(session.isCurrentPairedReadScope("fixture", epoch, greeting + 1))
+        assertTrue(session.markRead(bot, "reply-a"))
+        assertTrue(session.markRead(room, "reply-b"))
+        assertEquals(4, reads.size)
+        session.disconnect()
+    }
+
+    @Test
+    fun pairedReceiptsRequireTheCurrentUnreadVisibleTailWithoutAHold() = runTest {
+        val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 8)
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        val session = liveReadSession(frames) { reads.incrementAndGet(); json("{}") }
+        val bot = Chat.BotChat(session.state.value.bots.single())
+        val room = Chat.RoomChat(session.state.value.rooms.single())
+        assertFalse(session.markRead(bot, "other"))
+        assertFalse(session.markRead(room, "other"))
+        assertFalse(session.markRead(bot, "reply-a") { false })
+        assertFalse(session.markRead(room, "reply-b") { false })
+        for ((unread, hold) in listOf(true to "", false to null)) {
+            val botTasks = bot.bot.tasks!!.map { it.copy(unread = unread, heldUnread = hold) }
+            val roomTasks = room.room.tasks!!.map { it.copy(unread = unread, heldUnread = hold) }
+            frames.emit(StreamFrame(Frame.Bot(bot.bot.copy(tasks = botTasks)), null))
+            frames.emit(StreamFrame(Frame.Room(room.room.copy(tasks = roomTasks)), null))
+            runCurrent()
+            assertFalse(session.markRead(bot, "reply-a"))
+            assertFalse(session.markRead(room, "reply-b"))
+        }
+        assertEquals(0, reads.get())
+        session.disconnect()
+    }
+
     @Test
     fun failedReadAcknowledgementStaysQuietAndCanBeRetried() = runTest {
         val session = session()

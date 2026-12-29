@@ -14,32 +14,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatSummary
 import com.openmausbot.companion.core.Connection
-import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.SidebarSection
 import com.openmausbot.companion.core.displayTitle
 import com.openmausbot.companion.core.forTask
 import com.openmausbot.companion.core.threadGroups
-import java.time.LocalDate
-import java.time.ZoneId
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AgentWorkspaceSheet(
-    session: Session,
     active: Connection,
     connections: List<Connection>,
     sections: List<SidebarSection>,
     summaries: List<ChatSummary>,
+    hasHomeDraft: () -> Boolean,
     onDismiss: () -> Unit,
     onOpen: (Chat) -> Unit,
     onSwitch: (Connection) -> Unit,
@@ -62,11 +54,12 @@ internal fun AgentWorkspaceSheet(
             if (bots.isEmpty() && rooms.isEmpty()) null else Triple(section, bots, rooms)
         }
     }
-    val projects = remember(summaries, matching) {
+    val untitled = stringResource(R.string.ui_thread_untitled)
+    val projects = remember(summaries, matching, untitled) {
         summaries.flatMap { row ->
             val bot = (row.chat as? Chat.BotChat)?.bot
             if (bot == null || bot.hidden == true || bot.projects.isNullOrEmpty()) emptyList()
-            else bot.threadGroups(matching = if (matches(owner(bot))) "" else matching)
+            else bot.threadGroups(matching = if (matches(owner(bot))) "" else matching, untitled = untitled)
                 .filter { it.project != null && it.tasks.isNotEmpty() }.map { bot to it }
         }
     }
@@ -76,22 +69,28 @@ internal fun AgentWorkspaceSheet(
             DismissibleSheetTitle(stringResource(R.string.ui_workspace), onDismiss)
             if (target != null) {
                 if (!target.isMobileAccount) Text(stringResource(R.string.ui_each_computer_is_paired_separately_only_the_selected_computer_is))
-                Button(onClick = { onSwitch(target) }) { Text(stringResource(R.string.ui_use, places[target.id] ?: target.name)) }
+                var confirmDiscard by remember(active.id, target) { mutableStateOf(false) }
+                Button(onClick = { if (hasHomeDraft()) confirmDiscard = true else onSwitch(target) }) {
+                    Text(stringResource(R.string.ui_use, places[target.id] ?: target.name))
+                }
+                if (confirmDiscard) DiscardEditsDialog(
+                    onCancel = { confirmDiscard = false },
+                    onDiscard = { confirmDiscard = false; onSwitch(target) },
+                )
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
             } else {
-                if (connections.size > 4 || summaries.size > 4 || sections.size + projects.size > 4 || search.isNotEmpty()) {
+                if (connections.size > 4 || summaries.size > 4 || sections.size + projects.size > 4 ||
+                    projects.sumOf { it.second.tasks.size } > 4 || search.isNotEmpty()) {
                     OutlinedTextField(search, { search = it; expanded = null }, Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.ui_search)) }, singleLine = true)
                 }
-                val showCompanies = active.isMobileAccount && matches(stringResource(R.string.company_index_title))
                 LazyColumn(modifier = Modifier.weight(1f, fill = false).testTag("workspace-directory"),
                     contentPadding = PaddingValues(vertical = 8.dp)) {
-                    if (showCompanies) item(key = "company") { DirectoryCompanies(session, active.id) }
                     if (alternatives.isNotEmpty()) item(key = "places") {
                         Text(places[active.id] ?: active.name, fontWeight = FontWeight.SemiBold)
                         SavedWorkspaceChoices(alternatives, active.id, confirmSeparately = true, labels = places) { chosen = it }
                     }
-                    if (!showCompanies && alternatives.isEmpty() && departments.isEmpty() && projects.isEmpty()) {
+                    if (alternatives.isEmpty() && departments.isEmpty() && projects.isEmpty()) {
                         item(key = "empty") { Text(stringResource(R.string.ui_nothing_matches)) }
                     }
                     departments.forEach { (section, bots, rooms) ->
@@ -126,7 +125,7 @@ internal fun AgentWorkspaceSheet(
                             bot.forTask(task.threadId)?.let { selected ->
                                 TextButton(onClick = { onOpen(Chat.BotChat(selected)) },
                                     modifier = Modifier.testTag("directory-thread." + task.threadId).fillMaxWidth()) {
-                                    Text(task.displayTitle(stringResource(R.string.ui_thread_untitled)), Modifier.weight(1f))
+                                    Text(task.displayTitle(untitled), Modifier.weight(1f))
                                 }
                             }
                         }
@@ -144,39 +143,5 @@ private fun DirectoryHeading(name: String, detail: String, expanded: Boolean, to
         Text(detail, Modifier.widthIn(max = 112.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
             stringResource(if (expanded) R.string.ui_expanded else R.string.ui_collapsed))
-    }
-}
-
-@Composable
-private fun DirectoryCompanies(session: Session, id: String) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val phase by lifecycle.currentStateFlow.collectAsState()
-    val attempt by session.companyReadScope.collectAsState()
-    val status by session.status.collectAsState()
-    val live = status == Session.Status.Live && phase == Lifecycle.State.RESUMED
-    var result by remember(attempt, live) { mutableStateOf<Session.CompanySummary?>(null) }
-    var loading by remember(attempt, live) { mutableStateOf(false) }
-    var unavailable by remember(attempt, live) { mutableStateOf(false) }
-    val company = result
-    if (company != null && live && company.greetedAttempt == attempt) {
-        key(company.scopeKey) { CompanySummaryPanel(company, lifecycle, enabled = true, initiallyOpen = true) }
-    } else {
-        TextButton(enabled = live && !loading, onClick = { loading = true }) {
-            Text(stringResource(R.string.company_index_title))
-            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        }
-        if (unavailable) Text(stringResource(R.string.company_index_unavailable))
-    }
-    LaunchedEffect(loading, live, attempt) {
-        if (!loading || !live) return@LaunchedEffect
-        val since = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val snapshot = try { session.mobileToday(id, since) } catch (cancelled: CancellationException) {
-            currentCoroutineContext().ensureActive()
-            null
-        }
-        currentCoroutineContext().ensureActive()
-        result = snapshot?.company?.takeIf { it.greetedAttempt == attempt }
-        unavailable = result == null
-        loading = false
     }
 }

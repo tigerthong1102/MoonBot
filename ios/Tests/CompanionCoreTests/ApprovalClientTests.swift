@@ -980,6 +980,75 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: data), ["threadId":"task-a","turnId":"turn-a"])
     }
 
+    func testPairedBotSeenNeverRetriesAStaleTailAsAnUnboundedRead() async throws {
+        ApprovalRequestStub.status = 409
+        ApprovalRequestStub.responseBody = Data(#"{"error":"The conversation has changed"}"#.utf8)
+        do {
+            try await client.markRead(botId: "bot-1", threadId: "thread-a", throughId: "last-visible")
+            XCTFail("A stale read receipt must not succeed")
+        } catch APIError.status(let status, _) {
+            XCTAssertEqual(status, 409)
+        }
+        XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot-1/read"])
+        let body = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: body),
+                       ["threadId":"thread-a","throughId":"last-visible","reason":"seen"])
+    }
+
+    func testPairedBotSeenRequiresBothBoundariesAndRechecksBeforeDispatch() async throws {
+        for (thread, tail) in [(nil as String?, "last-visible"), ("", "last-visible"), ("thread-a", "")] {
+            do {
+                try await client.markRead(botId: "bot-1", threadId: thread, throughId: tail)
+                XCTFail("Invalid receipt reached the network")
+            } catch APIError.badURL {}
+        }
+        do {
+            try await client.markRead(botId: "bot-1", threadId: "thread-a", throughId: "last-visible") {
+                throw CancellationError()
+            }
+            XCTFail("The conversation was no longer visible")
+        } catch is CancellationError {}
+        XCTAssertTrue(ApprovalRequestStub.paths.isEmpty)
+    }
+
+    func testOnlyMobileAccountRequestsTheNewRosterOnEachSnapshot() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        ApprovalRequestStub.responseBody = Data("""
+        {"contractVersion":1,"bots":[],"groups":[],"separateAgentCreation":true,"legacyFleetGroups":false,
+         "groupConversationSupported":true,"groupResponderModes":["member"],"conversationSupported":true,
+         "responderModes":["member"],"durableGroupTurnState":true,"groupConsentVersion":"group-managed-ai-v2","groupConsentScope":"group"}
+        """.utf8)
+        let header = "X-StartupBot-Account-Roster"
+        _ = try await mobile.fleet()
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: header), "2")
+        _ = try await mobile.accountAgentRoster {}
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: header), "2")
+        _ = try await mobile.accountGroupRoster {}
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: header), "2")
+        _ = try await client.fleet()
+        XCTAssertNil(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: header))
+    }
+
+    func testMobileAccountReplyReceiptKeepsItsOriginalBody() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        try await mobile.markRead(botId: "bot-1", threadId: "thread-a", throughId: "fifth-answer")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot-1/read")
+        let body = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: body), ["threadId":"thread-a","throughId":"fifth-answer"])
+    }
+
     func testConversationActionsKeepTheCapturedThread() async throws {
         func assertTarget(_ path: String) throws {
             XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, path)
@@ -993,9 +1062,12 @@ final class ApprovalClientTests: XCTestCase {
         try assertTarget("/api/bots/bot-1/interrupt")
         try await client.markRead(botId: "bot-1", threadId: "thread-a")
         try assertTarget("/api/bots/bot-1/read")
+        let explicit = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: explicit), ["threadId":"thread-a"])
         try await client.markRead(botId: "bot-1", threadId: "thread-a", throughId: "fifth-answer")
         let seen = try XCTUnwrap(ApprovalRequestStub.capturedBody)
-        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: seen), ["threadId":"thread-a","throughId":"fifth-answer"])
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: seen),
+                       ["threadId":"thread-a","throughId":"fifth-answer","reason":"seen"])
         try await client.markRead(roomId: "channel-1", threadId: "thread-a", throughId: "last-visible")
         try assertTarget("/api/groups/channel-1/read")
         let receipt = try XCTUnwrap(ApprovalRequestStub.capturedBody)

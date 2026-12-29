@@ -54,6 +54,8 @@ internal class HomeDraftModel : ViewModel() {
     private var bond: Bond? = null
     private val drafts = mutableMapOf<HomeOwner, ChatDraftHolder>()
 
+    fun hasUnsentContent(): Boolean = drafts.values.any { it.hasUnsentContent() }
+
     fun clear() {
         drafts.clear()
         bond = null
@@ -120,6 +122,12 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
         tab == HubTab.AGENTS && planConnection != null -> HubTab.HOME
         else -> tab
     }
+    val companyEntry: (@Composable () -> Unit)? = if (accountId == null || state.planOnly) null else ({
+        CompanyEntry(session) {
+            currentTab() && navigator.current == Destination.Roster &&
+                session.state.value.homeOwner(session.connection.value?.id, session.clientEpoch.value) == owner
+        }
+    })
     BackHandler(enabled = active != HubTab.HOME && (hasHome || active == HubTab.CONNECT)) {
         select(if (!hasHome) HubTab.AGENTS else HubTab.HOME)
     }
@@ -160,12 +168,13 @@ internal fun MobileHub(navigator: CompanionNavigator, tab: HubTab, select: (HubT
                                 HomeWelcome(chief, savedModel, choices, onProvider = openHomeAI, onSearch = { search = true; select(HubTab.AGENTS) },
                                     onOpen = { if (current()) navigator.open(chat) },
                                     onOpenChat = { if (current()) navigator.openRecent(it) },
-                                    onSettings = { navigator.push(Destination.Settings) }, desktop = desktop, create = create)
+                                    onSettings = { navigator.push(Destination.Settings) }, desktop = desktop, companyEntry = companyEntry, create = create)
                             })
                     })
                 }
                 else -> RosterScreen(navigator, initialSearch = search, onSearchHandled = { search = false },
-                    agentsTab = true, currentTab = currentTab)
+                    agentsTab = true, companyEntry = if (hasHome) null else companyEntry,
+                    hasHomeDraft = drafts::hasUnsentContent, currentTab = currentTab)
             }
         }
         Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp),
@@ -275,7 +284,8 @@ private fun rememberHomeDesktop(session: Session, epoch: Long, status: Session.S
 internal fun HomeWelcome(chief: Bot, savedModel: PhoneModelSummary?, choices: (@Composable () -> Unit)?,
                     onProvider: (() -> Unit)?, onSearch: () -> Unit,
                     onOpen: () -> Unit, onOpenChat: (Chat) -> Unit, onSettings: () -> Unit,
-                    desktop: HomeDesktopAction? = null, create: @Composable () -> Unit = {}) {
+                    desktop: HomeDesktopAction? = null, companyEntry: (@Composable () -> Unit)? = null,
+                    create: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(CompanionSpacing.tight), verticalAlignment = Alignment.CenterVertically) {
             PersonalInboxButton(compact = true)
@@ -293,12 +303,13 @@ internal fun HomeWelcome(chief: Bot, savedModel: PhoneModelSummary?, choices: (@
                     BotAvatar(chief, if (compact) 48.dp else if (showingChoices) 64.dp else 76.dp)
                     Text(chief.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 }
-                if (showingChoices) choices()
-                else {
+                if (!showingChoices) {
                     Text(stringResource(R.string.hub_home_slogan), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                    if (desktop?.name != null) LinkedComputerButton(desktop)
                 }
+                companyEntry?.invoke()
+                if (showingChoices) choices()
+                else if (desktop?.name != null) LinkedComputerButton(desktop)
             }
         }
     }

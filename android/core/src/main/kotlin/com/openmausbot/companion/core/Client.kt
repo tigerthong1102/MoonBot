@@ -1188,14 +1188,21 @@ class CompanionClient(
         makeRequest("POST", "/api/bots/${segment(botId)}/computer/join"),
     )
 
-    suspend fun markBotRead(botId: String, threadId: String? = null, throughId: String? = null) {
+    suspend fun markBotRead(
+        botId: String, threadId: String? = null, throughId: String? = null, beforeDispatch: suspend () -> Unit = {},
+    ) {
         sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/read", body = jsonBody(
-            "threadId" to threadId, "throughId" to throughId?.takeIf { connection.isMobileAccount },
-        )))
+            "threadId" to threadId, "throughId" to throughId,
+            "reason" to "seen".takeIf { throughId != null && !connection.isMobileAccount },
+        )), beforeDispatch)
     }
 
-    suspend fun markRoomRead(roomId: String, threadId: String? = null, throughId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId, "throughId" to throughId)))
+    suspend fun markRoomRead(
+        roomId: String, threadId: String? = null, throughId: String? = null, beforeDispatch: suspend () -> Unit = {},
+    ) {
+        sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody(
+            "threadId" to threadId, "throughId" to throughId,
+        )), beforeDispatch)
     }
 
     @Serializable data class AiSchedule(val id: String, val prompt: String, val time: String, val timeZone: String,
@@ -1731,6 +1738,10 @@ class CompanionClient(
                 token?.let {
                     header("Authorization", "Bearer $it")
                     if (path.startsWith("/api/")) header("X-StartupBot-Transfer-Source", "1")
+                    if (it.startsWith("sb_mobile_") && (path == "/api/bots" || path.startsWith("/api/bots/") ||
+                            path == "/api/account-agents" || path == "/api/account-groups")) {
+                        header("X-StartupBot-Account-Roster", "2")
+                    }
                 }
             }
             .build()
@@ -1759,8 +1770,8 @@ class CompanionClient(
         }
     }
 
-    private suspend fun sendUnit(request: Request) {
-        val raw = perform(request)
+    private suspend fun sendUnit(request: Request, beforeDispatch: suspend () -> Unit = {}) {
+        val raw = perform(request, beforeDispatch = beforeDispatch)
         check(raw)
     }
 

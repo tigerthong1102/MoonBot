@@ -518,6 +518,10 @@ public struct CompanionClient: Sendable {
                 throw APIError.badURL
             }
             if path.hasPrefix("/api/") { request.setValue("1", forHTTPHeaderField: "X-StartupBot-Transfer-Source") }
+            if token.hasPrefix("sb_mobile_"),
+               path == "/api/bots" || path.hasPrefix("/api/bots/") || path == "/api/account-agents" || path == "/api/account-groups" {
+                request.setValue("2", forHTTPHeaderField: "X-StartupBot-Account-Roster")
+            }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
@@ -788,13 +792,15 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
     }
 
-    public func companies(account: String) async throws -> CompanyIndex {
-        try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]), as: CompanyIndex.self)
+    public func companies(account: String, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> CompanyIndex {
+        try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]),
+                       as: CompanyIndex.self, beforeDispatch: beforeDispatch)
     }
-    public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
+    public func company(account: String, action: CompanyAction,
+                        beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> CompanyRecord {
         var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
         if case .kenPlan = action { request.timeoutInterval = 180 }
-        let result = try await send(request, as: CompanyRecord.self)
+        let result = try await send(request, as: CompanyRecord.self, beforeDispatch: beforeDispatch)
         try action.verifyMarketChange(result)
         if case let .kenOutcome(source, id, text) = action {
             guard result.id == source.id, result.revision > source.revision,
@@ -902,12 +908,13 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: WorkspaceReview.self)
     }
 
-    public func mobileToday(since: Int64) async throws -> TodayActivity {
-        try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]), as: TodayActivity.self)
+    public func mobileToday(since: Int64, beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> TodayActivity {
+        try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]),
+                       as: TodayActivity.self, beforeDispatch: beforeDispatch)
     }
 
-    public func mobileReminders() async throws -> ReminderList {
-        try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
+    public func mobileReminders(beforeDispatch: @Sendable () async throws -> Void = {}) async throws -> ReminderList {
+        try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self, beforeDispatch: beforeDispatch)
     }
 
     public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Bool = false) async throws -> ReminderList {
@@ -2699,16 +2706,28 @@ public struct CompanionClient: Sendable {
         )
     }
 
-    public func markRead(botId: String, threadId: String? = nil, throughId: String? = nil) async throws {
+    public func markRead(botId: String, threadId: String? = nil, throughId: String? = nil,
+                         beforeDispatch: @Sendable () async throws -> Void = {}) async throws {
         var body = threadId.map { ["threadId": $0] }
-        body?["throughId"] = throughId
-        try await send(try makeRequest("POST", "/api/bots/\(botId)/read", body: body))
+        if let throughId {
+            guard threadId?.isEmpty == false, !throughId.isEmpty else { throw APIError.badURL }
+            body?["throughId"] = throughId
+            if token?.hasPrefix("sb_mobile_") != true, connection.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true {
+                body?["reason"] = "seen"
+            }
+        }
+        let request = try makeRequest("POST", "/api/bots/\(botId)/read", body: body)
+        let (data, response) = try await perform(request, beforeDispatch: beforeDispatch)
+        try Self.check(response, data)
     }
 
-    public func markRead(roomId: String, threadId: String? = nil, throughId: String? = nil) async throws {
+    public func markRead(roomId: String, threadId: String? = nil, throughId: String? = nil,
+                         beforeDispatch: @Sendable () async throws -> Void = {}) async throws {
         var body = threadId.map { ["threadId": $0] }
         body?["throughId"] = throughId
-        try await send(try makeRequest("POST", "/api/groups/\(roomId)/read", body: body))
+        let request = try makeRequest("POST", "/api/groups/\(roomId)/read", body: body)
+        let (data, response) = try await perform(request, beforeDispatch: beforeDispatch)
+        try Self.check(response, data)
     }
 
 

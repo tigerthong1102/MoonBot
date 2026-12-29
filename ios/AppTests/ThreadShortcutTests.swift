@@ -6,6 +6,37 @@ import XCTest
 
 final class ThreadShortcutTests: XCTestCase {
     @MainActor
+    func testNewGroupRetainsNameAndVisibleMembersAfterDeletion() {
+        var draft = NewGroupSheet.Draft(name: "  Launch team  ", members: ["a", "b"])
+        draft.retainVisibleMembers(["c", "a"])
+        XCTAssertEqual(draft.name, "  Launch team  ")
+        XCTAssertEqual(draft.members, ["a"])
+        draft.retainVisibleMembers(["a", "b", "c"])
+        XCTAssertEqual(draft.members, ["a"])
+        draft.members.insert("c")
+        XCTAssertEqual(draft.members, ["a", "c"])
+        draft.retainVisibleMembers([])
+        XCTAssertTrue(draft.members.isEmpty)
+        XCTAssertEqual(draft.name, "  Launch team  ")
+    }
+
+    @MainActor
+    func testWorkspaceDirectoryRequiresAnActualDestination() throws {
+        var state = CompanionState()
+        XCTAssertFalse(AgentWorkspaceDirectory.available(in: state, connectionCount: 1))
+        XCTAssertTrue(AgentWorkspaceDirectory.available(in: state, connectionCount: 2))
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        bot.section = "Studio"
+        bot.pinned = false
+        bot.hidden = false
+        state.bots = [bot]
+        XCTAssertTrue(AgentWorkspaceDirectory.available(in: state, connectionCount: 1))
+        state.bots[0].hidden = true
+        XCTAssertFalse(AgentWorkspaceDirectory.available(in: state, connectionCount: 1))
+    }
+
+    @MainActor
     func testVoiceCaptionWaitsForPermissionAndIgnoresCancelledRequests() async {
         let caption = InboxVoiceCaption()
         for status in [SFSpeechRecognizerAuthorizationStatus.authorized, .denied, .restricted, .notDetermined] {
@@ -38,21 +69,72 @@ final class ThreadShortcutTests: XCTestCase {
     func testPairedUnreadReplyBecomesEligibleOnActivationWithoutAnotherUnreadTransition() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
         var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
-        typealias Receipt = ChatView.PairedBotReceipt
+        typealias Receipt = ChatView.PairedReceipt
         let revision = UUID()
+        var state = CompanionState()
+        bot.tasks?[0].unread = true
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        func receipt(_ phase: ScenePhase, mobile: Bool = false, epoch: UInt64? = 1) -> Receipt? {
+            Receipt(.bot(bot), state: state, revision: revision, streamEpoch: epoch, mobile: mobile, phase: phase)
+        }
         bot.unread = false
-        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
+        XCTAssertNil(receipt(.active))
         bot.unread = true
-        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: false, phase: .inactive))
-        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: false, phase: .background))
-        let active = try XCTUnwrap(Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
-        XCTAssertEqual(active.threadID, bot.threadId)
-        XCTAssertEqual(active.botID, bot.id)
-        XCTAssertEqual(active, Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
-        XCTAssertNotEqual(active, Receipt(.bot(bot), revision: UUID(), mobile: false, phase: .active))
-        XCTAssertNil(Receipt(.bot(bot), revision: revision, mobile: true, phase: .active))
+        XCTAssertNil(receipt(.inactive))
+        XCTAssertNil(receipt(.background))
+        XCTAssertNil(receipt(.active, epoch: nil))
+        let active = try XCTUnwrap(receipt(.active))
+        XCTAssertEqual(active.conversationID, Chat.bot(bot).conversationID)
+        XCTAssertEqual(active.throughID, "preview-gmail-reply")
+        XCTAssertEqual(active, receipt(.active))
+        XCTAssertNotEqual(active, receipt(.active, epoch: 2))
+        XCTAssertNotEqual(active, Receipt(.bot(bot), state: state, revision: UUID(), streamEpoch: 1, mobile: false, phase: .active))
+        XCTAssertNil(receipt(.active, mobile: true))
         bot.threadId = "another"
-        XCTAssertNotEqual(active, Receipt(.bot(bot), revision: revision, mobile: false, phase: .active))
+        XCTAssertNil(receipt(.active))
+    }
+
+    @MainActor
+    func testPairedBotReceiptRequiresTheLoadedCurrentBranchAndRespectsHeldUnread() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        var bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        let thread = bot.threadId
+        bot.tasks?[0].unread = true
+        let chat = Chat.bot(bot)
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.hasMore[thread] = nil
+        XCTAssertNil(state.unreadPairedBotTail(for: chat))
+        state.hasMore[thread] = false
+        state.activeLeafIds[thread] = "unloaded-leaf"
+        XCTAssertNil(state.unreadPairedBotTail(for: chat))
+        state.activeLeafIds[thread] = nil
+        XCTAssertEqual(state.unreadPairedBotTail(for: chat), "preview-gmail-reply")
+        for held in ["", "preview-gmail-reply"] {
+            state.bots[0].tasks?[0].heldUnread = held
+            XCTAssertNil(state.unreadPairedBotTail(for: chat))
+        }
+        state.bots[0].tasks?[0].heldUnread = nil
+        state.bots[0].tasks?[1].heldUnread = "other-thread"
+        let revision = UUID()
+        func receipt() -> ChatView.PairedReceipt? {
+            ChatView.PairedReceipt(chat, state: state, revision: revision, streamEpoch: 1, mobile: false, phase: .active)
+        }
+        let prior = try XCTUnwrap(receipt())
+        state.messages[thread]?.append(try JSONDecoder().decode(Message.self, from: Data("""
+        {"id":"new-reply","parentId":"preview-gmail-reply","role":"bot","kind":"text","text":"Next","at":1789088430001}
+        """.utf8)))
+        XCTAssertEqual(receipt(), prior)
+        state.activeLeafIds[thread] = "new-reply"
+        XCTAssertNotEqual(receipt(), prior)
+        XCTAssertEqual(receipt()?.throughID, "new-reply")
+        state.bots[0].tasks?[0].unread = false
+        XCTAssertNil(receipt())
+        state.bots[0].tasks?[0].unread = true
+        state.messages[thread] = []
+        XCTAssertNil(receipt())
+        state.bots = []
+        XCTAssertNil(receipt())
     }
 
     @MainActor

@@ -95,6 +95,10 @@ enum AgentDirectory {
 private enum RosterTab { case home, bots, messages, connect }
 private enum RosterPage { case home, bots, search }
 
+extension EnvironmentValues {
+    @Entry var hasHomeDraft: Bool = false
+}
+
 struct ChatListView: View {
     @EnvironmentObject private var providerHome: ProviderHome
     @EnvironmentObject private var session: Session
@@ -110,9 +114,9 @@ struct ChatListView: View {
     private var findingBot: Bool { searchTerm.hasPrefix("@") }
     @State private var path = NavigationPath()
     @StateObject private var homeSpeech = SpeechDictation()
-    @State private var homeDraft = ""
+    @Binding var homeDraft: String
     @State private var homeImport: HomeChatStarter.ImportTarget?
-    @State private var homeDraftContext: HomeChatLaunch.Context?
+    @Binding var homeDraftContext: HomeChatLaunch.Context?
     @State private var searchResults: [SearchHit] = []
     @State private var resultsQuery = ""
     @State private var openingSearch: Task<Void, Never>?
@@ -138,6 +142,7 @@ struct ChatListView: View {
     @State private var creatingBot = false
     @State private var showingNewSection = false
     @State private var directoryRevision: UUID?
+    @State private var companyWorkspace: AccountWorkspaceScope?
     @State private var expandedBots = Set<String>()
     @State private var collapsedDepartments = Set<String>()
     @State private var collapsedFolders = Set<String>()
@@ -150,6 +155,7 @@ struct ChatListView: View {
         NavigationStack(path: $path) {
             presentedRoster
         }
+        .environment(\.hasHomeDraft, !homeDraft.isEmpty || homeImport != nil)
         .environmentObject(homeSpeech)
         .onChange(of: query) { _, _ in cancelOpeningSearch() }
         .onChange(of: path.count) { _, _ in cancelOpeningSearch() }
@@ -255,6 +261,12 @@ struct ChatListView: View {
             .onChange(of: session.accountWorkspaceIdentity) { _, identity in
                 accountDirectory.updateIdentity(identity)
                 accountAgentSheet = nil; accountGroupSheet = nil
+            }
+            .onChange(of: session.homeCompanyScope) { _, scope in
+                if companyWorkspace != scope { companyWorkspace = nil }
+            }
+            .onChange(of: directoryAvailable) { _, available in
+                if !available { directoryRevision = nil }
             }
             .onChange(of: tab) { _, _ in
                 homeSpeech.stop()
@@ -542,6 +554,7 @@ struct ChatListView: View {
 
     private var homeIsVisible: Bool {
         tab == .home && path.isEmpty && searchOrigin == nil && homeImport == nil
+            && companyWorkspace == nil
             && !session.pairingRequested && !showingTwin && !showingUpdates && managingThreads == nil
             && accountAgentSheet == nil && accountGroupSheet == nil && !creatingBot && !showingNewGroup && !showingNewSection
     }
@@ -554,8 +567,11 @@ struct ChatListView: View {
     private var homePage: some View {
         Group {
             if let connection = session.connection, !awaitingWorkspace {
-                HomeChats(store: ThreadShortcuts(connection)) {
-                    canSwitchFromHome
+                HomeChats(store: ThreadShortcuts(connection), canSwitch: { canSwitchFromHome }) { scope in
+                    guard homeIsVisible, scope == session.homeCompanyScope, iconPhase == .active else { return }
+                    homeSpeech.stop()
+                    homeComposerFocused = false
+                    companyWorkspace = scope
                 }
             } else {
                 GeometryReader { geometry in
@@ -581,13 +597,15 @@ struct ChatListView: View {
             HomeChatStarter(focused: $homeComposerFocused, importing: $homeImport, draft: $homeDraft,
                             draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
         }
+        .sheet(item: $companyWorkspace) { scope in
+            if scope == session.homeCompanyScope {
+                CompanyWorkspaceView(scope: scope).id(scope)
+            }
+        }
     }
 
     private var directoryAvailable: Bool {
-        session.isMobileAccount || session.connections.count > 1 || !session.state.sidebarSections.isEmpty ||
-            session.state.bots.contains { bot in
-                bot.hidden != true && bot.projects?.isEmpty == false && bot.threadGroups().contains { $0.project != nil }
-            }
+        AgentWorkspaceDirectory.available(in: session.state, connectionCount: session.connections.count)
     }
 
     private func header(_ page: RosterPage) -> some View {

@@ -12,6 +12,7 @@ struct HomeChats: View {
     @State private var showingComputers = false
     let store: ThreadShortcuts
     var canSwitch: () -> Bool = { true }
+    let openCompany: (AccountWorkspaceScope) -> Void
 
     private var allowsSwitch: Bool {
         canSwitch() && !enteringKey && !showingComputers && scenePhase == .active
@@ -26,6 +27,34 @@ struct HomeChats: View {
     private var lookup: Lookup? {
         guard scenePhase == .active, let scope = session.liveAIAccount else { return nil }
         return Lookup(owner: scope, revision: session.workspaceLiveRevision, connections: session.connections)
+    }
+
+    @ViewBuilder private var companyRow: some View {
+        if let scope = session.homeCompanyScope {
+            Button {
+                guard scenePhase == .active, openingComputer == nil, !enteringKey, !showingComputers,
+                      session.homeCompanyScope == scope else { return }
+                openCompany(scope)
+            } label: {
+                HStack(spacing: CompanionSpacing.small) {
+                    Image(systemName: "building.2").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                    Text("Business profiles").multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward").font(CompanionType.detail)
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+                .font(CompanionType.content.weight(.medium))
+                .padding(.horizontal, CompanionSpacing.row)
+                .padding(.vertical, CompanionSpacing.tight)
+                .frame(minHeight: CompanionSpacing.tapTarget)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: CompanionSpacing.row))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-company")
+            .disabled(openingComputer != nil || enteringKey || showingComputers)
+            .padding(.horizontal, CompanionLayout.listInset)
+        }
     }
 
     @ViewBuilder private func pairedSource(_ match: LinkedAIComputer) -> some View {
@@ -93,6 +122,7 @@ struct HomeChats: View {
                     VStack(spacing: CompanionSpacing.row) {
                         HomeChiefWelcome(needsAI: needsAI)
                             .disabled(openingComputer != nil)
+                        companyRow
                         if needsAI {
                             HomeAIChoices(enteringKey: $enteringKey, showingComputers: $showingComputers, showsHint: current == nil)
                         }
@@ -104,6 +134,8 @@ struct HomeChats: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         HomeChiefWelcome(compact: true)
                             .disabled(openingComputer != nil)
+                        companyRow
+                            .padding(.bottom, CompanionSpacing.small)
                         if let current { pairedSource(current) }
                         if entries.count > 1 {
                             Text("Recent chats", tableName: "ThreadShortcuts")

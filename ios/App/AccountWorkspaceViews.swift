@@ -103,8 +103,25 @@ struct AccountGroupCreateSheet: View {
                         .disabled(locked)
                         .accessibilityIdentifier("account-group-name")
                 }
+                if verified?.groups == nil {
+                    if let live = session.accountWorkspaceScope, live.identity == scope.identity {
+                        if directory.refreshingScope == live {
+                            ProgressView("Loading…")
+                        } else {
+                            Section {
+                                Text("Unable to load")
+                                Button("Retry") {
+                                    Task { await directory.retryGroupRoster(session, for: scope) }
+                                }
+                                .accessibilityIdentifier("account-group-reload")
+                            }
+                        }
+                    } else {
+                        Label("Not connected", systemImage: "wifi.slash")
+                    }
+                }
                 Section {
-                    if verified?.agents.separateAgentCreation == true {
+                    if verified?.groups?.supported == true && verified?.agents.separateAgentCreation == true {
                         Button { addingAgent = true } label: {
                             Label { Text("New AI Agent", tableName: "AccountWorkspace") } icon: { Image(systemName: "plus") }
                         }
@@ -133,7 +150,7 @@ struct AccountGroupCreateSheet: View {
                         .accessibilityAddTraits(members.contains(bot.id) ? .isSelected : [])
                     }
                 } header: { Text(verbatim: AgentDirectory.title).textCase(nil) }
-                footer: { if members.count < 2 { Text("Select at least 2 AI Agents.", tableName: "AccountWorkspace") } }
+                footer: { if verified?.groups?.supported == true && ordered.count < 2 { Text("Select at least 2 AI Agents.", tableName: "AccountWorkspace") } }
                 if !ordered.isEmpty && verified != nil {
                     Picker(selection: $responder) {
                         let labels = AgentDirectory.displayNames(agents)

@@ -350,10 +350,12 @@ function addTransferButton(answer,source) {
 const displayedReplies = new WeakSet();
 let readFrame;
 function scheduleRead() {
-  if (readFrame || pageClosed || document.hidden || !account || !thread || el("chat").hidden) return;
+  const chat = el("chat");
+  if (readFrame || pageClosed || document.hidden || !account || !thread || !chat || chat.hidden) return;
   readFrame = requestAnimationFrame(() => {
     readFrame = undefined;
-    if (pageClosed || document.hidden || !account || !thread || !Number.isSafeInteger(historyGeneration) || el("chat").hidden) return;
+    if (pageClosed || document.hidden || !account || !thread || !Number.isSafeInteger(historyGeneration) ||
+        chat !== el("chat") || chat.hidden || document.querySelector("dialog[open]")) return;
     const bounds = el("history").getBoundingClientRect();
     const top = Math.max(0,bounds.top), bottom = Math.min(window.innerHeight,bounds.bottom);
     const answers = el("transcript").querySelectorAll("[data-through-id]");
@@ -375,6 +377,7 @@ function trackReply(answer,id,state,hasText) {
   scheduleRead();
 }
 el("history").addEventListener("scroll", scheduleRead, {passive:true});
+document.addEventListener("close", scheduleRead, true);
 window.addEventListener("scroll", scheduleRead, {passive:true});
 window.addEventListener("resize", scheduleRead);
 function renderAnswer(answer, turn) {

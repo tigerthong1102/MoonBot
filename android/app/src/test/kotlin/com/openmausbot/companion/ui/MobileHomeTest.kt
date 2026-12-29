@@ -14,6 +14,7 @@ import com.openmausbot.companion.core.Fleet
 import com.openmausbot.companion.core.Message
 import com.openmausbot.companion.core.ModelSelection
 import com.openmausbot.companion.core.PhoneProvider
+import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.storage.ThreadShortcuts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -29,6 +30,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MobileHomeTest {
+    @Test fun companyEntryRequiresVerifiedLiveMobileAccountOutsidePlanOnly() {
+        assertTrue(companyEntryAllowed(true, false, Session.Status.Live, "verified"))
+        assertFalse(companyEntryAllowed(false, false, Session.Status.Live, "verified"))
+        assertFalse(companyEntryAllowed(true, true, Session.Status.Live, "verified"))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Unauthorized, "verified"))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Offline("offline"), "verified"))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Live, null))
+        assertFalse(companyEntryAllowed(true, false, Session.Status.Live, " "))
+    }
+
     @Test fun cancelledProviderVerificationCannotPersistAndCancelledCommitStillBindsOnce() = runBlocking {
         val events = mutableListOf<String>()
         launch {

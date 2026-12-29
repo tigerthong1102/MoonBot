@@ -29,11 +29,12 @@ async function signIn(name, desktopDrafts = "deny") {
   expect(environment).toEqual(await (await fetch(fixture.url + "/.well-known/openmausbot/environment")).json());
   return token;
 }
-function request(token, path, body) {
+function request(token, path, body, headers) {
   return fetch(fixture.url + path, { method:body ? "POST" : "GET",
-    headers:{ authorization:"Bearer " + token, "content-type":"application/json" },
+    headers:{ ...headers, authorization:"Bearer " + token, "content-type":"application/json" },
     body:body && JSON.stringify(body) });
 }
+const accountRoster = {"X-StartupBot-Account-Roster":"2"};
 
 async function acknowledgeGroupConsent(token,owner,group) {
   const consentPath="/api/account-groups/"+group.id+"/consent";
@@ -720,7 +721,7 @@ it("hydrates the complete fleet within the transcript byte budget and pages defe
   });
   await fixture.reopen();
   for (const path of ["/api/bots?messages=50","/api/account-agents"]) {
-    const response = await request(token,path);
+    const response = await request(token,path,undefined,accountRoster);
     expect(response.status).toBe(200);
     const raw = Buffer.from(await response.arrayBuffer());
     expect(raw.length).toBeLessThan(64 * 1024 * 1024);
@@ -736,6 +737,10 @@ it("hydrates the complete fleet within the transcript byte budget and pages defe
     expect(bytes).toBeLessThanOrEqual(8 * 1024 * 1024);
     const deferred = result.bots.find(bot=>!bot.messages && turns.has(bot.threadId));
     expect(deferred).toBeDefined();
+    expect(deferred.unread).toBe(true);
+    expect(deferred.tasks.find(t=>t.threadId===deferred.threadId)).toMatchObject({
+      unread:true,unreadCount:26,unreadThroughId:turns.get(deferred.threadId).at(-1),
+    });
     expect(deferred).not.toHaveProperty("activeLeafId");
     expect(deferred).not.toHaveProperty("hasMore");
     for (const bot of [pages[1],deferred]) {
@@ -829,17 +834,28 @@ it("retains distinct IDs across a large agent directory, repeated names and larg
     ids.push(bot.id);
   }
   expect(new Set(ids).size).toBe(101);
+  const rosters = [ids,ids.slice(0,13),ids.slice(0,12)];
   for (let i=0; i<31; i++) {
-    const memberIds = i === 0 ? ids : [ids[0],ids[i]];
-    const response = await request(token,"/api/account-groups",{name:"Group "+i,memberIds,requestId:randomUUID()});
+    const memberIds = rosters[i] ?? [ids[0],ids[i]];
+    const response = await request(token,"/api/account-groups",{name:"Group "+i,memberIds,requestId:randomUUID()},accountRoster);
     expect(response.status).toBe(201);
     expect((await response.json()).group.memberIds).toEqual(memberIds);
   }
   const roster = await (await request(token,"/api/bots")).json();
   expect(roster.bots.map(bot=>bot.id).sort()).toEqual([...ids].sort());
   expect(roster.bots.filter(bot=>bot.chiefOfStaff)).toHaveLength(1);
-  expect((await (await request(token,"/api/account-groups")).json()).groups).toHaveLength(31);
+  const list = async headers => (await (await request(token,"/api/account-groups",undefined,headers)).json()).groups;
+  const all = await list(accountRoster);
+  expect(all).toHaveLength(31);
+  expect(all.find(g=>g.name==="Group 1").memberIds).toEqual(ids.slice(0,13));
+  const legacy = await list();
+  expect(legacy).toEqual(all.filter(g=>g.memberIds.length<=12));
+  expect(legacy).toHaveLength(29);
+  expect(legacy.find(g=>g.name==="Group 2").memberIds).toEqual(ids.slice(0,12));
+  expect(await list({"X-StartupBot-Account-Roster":"unknown"})).toEqual(legacy);
+  expect(await list(accountRoster)).toEqual(all);
   const outsider = await signIn("different-team");
+  expect((await (await request(outsider,"/api/account-groups",undefined,accountRoster)).json()).groups).toEqual([]);
   expect((await request(outsider,"/api/bots/"+ids[100]+"/tasks",{})).status).toBe(404);
 },30000);
 

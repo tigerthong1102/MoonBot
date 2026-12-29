@@ -52,8 +52,9 @@ it("counts only new replies and acknowledges exactly the open account, thread an
       const result = await f.call("/login",null,{client:"companion",desktopDrafts:"deny",email,otp:"12345678"});
       return (await result.json()).token;
     };
-    const request = (token,path,body) => fetch(f.url+path,{method:body?"POST":"GET",
-      headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body && JSON.stringify(body)});
+    const request = (token,path,body,roster={"X-StartupBot-Account-Roster":"2"}) => fetch(f.url+path,{method:body?"POST":"GET",
+      headers:{authorization:"Bearer "+token,"content-type":"application/json",...roster},
+      body:body && JSON.stringify(body)});
     const alice = await signIn("alice"), bob=await signIn("bob");
     const first = async token => (await (await request(token,"/api/bots?messages=1")).json()).bots[0];
     const bot = await first(alice);
@@ -98,6 +99,27 @@ it("counts only new replies and acknowledges exactly the open account, thread an
     expect((await status(alice)).unread).toBe(false);
     const five=Array.from({length:5},reply);
     const throughId=five.at(-1);
+    expect(await status(alice)).toMatchObject({unread:true,unreadCount:5,unreadThroughId:throughId});
+    const legacy = async (path,body) => {
+      const result = await request(alice,path,body,{});
+      expect(result.status).toBe(200);
+      return result.json();
+    };
+    for (const roster of ["/api/bots?messages=1","/api/account-agents?messages=1"]) {
+      const current = (await (await request(alice,roster)).json()).bots[0];
+      expect(current).toMatchObject({unread:true,tasks:[{threadId,unreadThroughId:throughId}]});
+      const original = (await legacy(roster)).bots[0];
+      expect(original.unread).toBe(false);
+      expect(original.tasks[0].threadId).toBe(threadId);
+      expect(Object.keys(original.tasks[0]).filter(key=>key.startsWith("unread"))).toEqual([]);
+    }
+    const switchPath = "/api/bots/"+bot.id+"/tasks/"+threadId;
+    const switched = (await legacy(switchPath,{})).bot;
+    expect(switched.unread).toBe(false);
+    expect(switched.tasks[0]).not.toHaveProperty("unreadThroughId");
+    expect((await (await request(alice,switchPath,{})).json()).bot.tasks[0].unreadThroughId).toBe(throughId);
+    expect(await legacy(path,{threadId})).toEqual({ok:true});
+    expect((await request(alice,path,{threadId})).status).toBe(200);
     expect(await status(alice)).toMatchObject({unread:true,unreadCount:5,unreadThroughId:throughId});
     const until = Date.now()+60000;
     await changeSnooze(until);

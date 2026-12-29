@@ -34,6 +34,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -62,6 +64,7 @@ import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatTarget
+import com.openmausbot.companion.core.CompanyIndex
 import com.openmausbot.companion.core.CompanionEndpoint
 import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.Connection
@@ -89,6 +92,7 @@ import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.QueuedSend
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.StreamFrame
+import com.openmausbot.companion.core.ThreadPage
 import com.openmausbot.companion.core.target
 import com.openmausbot.companion.dictation.DictationAudioFocus
 import com.openmausbot.companion.dictation.EngineOpener
@@ -277,6 +281,65 @@ class AndroidThreadNavigationTest {
         compose.waitForIdle()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         assertEquals(Destination.Roster, navigator.current)
+    }
+
+    @Test fun settingsSwitchProtectsHomeTextOnCancelAndSwitchesOnlyAfterDiscard() {
+        val office = Connection(id = "other", name = "Other office", host = "127.0.0.1", port = server.port)
+        val holder = HomeDraftModel()
+        val draft = holder.forOwner(1, HomeOwner("thread-fixture", 1L, "chief", "main", null), emptyMap())
+        draft.composer("main").onTypedChange("Keep this draft")
+        mount(additionalConnections = mapOf(office to "second-fixture")) {
+            SettingsScreen(onBack = {}, hasHomeDraft = holder::hasUnsentContent)
+        }
+        val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
+        use.performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals("Keep this draft", draft.composer("main").text)
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        use.performScrollTo().performClick()
+        compose.onNodeWithText("Discard changes").performClick()
+        compose.waitUntil(5_000) { scene.session.connection.value?.id == office.id }
+    }
+
+    @Test fun workspaceSwitchWithHomeAttachmentRequiresDiscardBeforeChangingAccounts() {
+        val navigator = CompanionNavigator()
+        val office = Connection(id = "other", name = "Other office", host = "127.0.0.1", port = server.port)
+        val holder = HomeDraftModel()
+        val owner = HomeOwner("thread-fixture", 1L, "chief", "main", null)
+        val draft = holder.forOwner(1, owner, emptyMap())
+        draft.attachments("main").preparing.value = true
+        mount(additionalConnections = mapOf(office to "second-fixture")) {
+            RosterScreen(navigator, agentsTab = true, hasHomeDraft = holder::hasUnsentContent)
+        }
+        compose.onNodeWithText(AI_AGENTS_TITLE).performClick()
+        compose.onNodeWithText(office.name).performScrollTo().performClick()
+        val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
+        use.performClick()
+        compose.onNodeWithText("Discard unsaved changes?").assertIsDisplayed()
+        compose.onNode(hasText("Cancel") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
+        assertTrue(holder.hasUnsentContent())
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        use.performClick()
+        compose.onNodeWithText("Discard changes").performClick()
+        compose.waitUntil(5_000) { scene.session.connection.value?.id == office.id }
+    }
+
+    @Test @Config(qualifiers = "vi-rVN")
+    fun workspaceSearchFindsLocalizedUntitledThreadInOneLargeProject() {
+        val navigator = CompanionNavigator()
+        val agent = fixture.copy(
+            projects = listOf(com.openmausbot.companion.core.BotProject("project", "Launch")),
+            threadId = "launch-1",
+            tasks = (1..100).map { index ->
+                BotTask("launch-$index", if (index == 100) "" else "Thread $index", index.toDouble(), projectId = "project")
+            },
+        )
+        mount(bot = agent) { RosterScreen(navigator, agentsTab = true) }
+        compose.onNodeWithText(AI_AGENTS_TITLE).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(compose.activity.getString(R.string.ui_thread_untitled))
+        compose.onNodeWithText("📁 Launch").performClick()
+        compose.onNodeWithTag("directory-thread.launch-100").performScrollTo().performClick()
+        assertEquals(Destination.Chat(ChatTarget.Bot(agent.id, "launch-100")), navigator.current)
     }
 
     @Test @Config(qualifiers = "w390dp-h900dp-mdpi")
@@ -1805,6 +1868,162 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("5").assertIsDisplayed()
     }
 
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyAtHomeWithNoRecentChatsOffersRetryOnlyForTransientErrors() {
+        val chief = fixture.copy(name = "Ken", chiefOfStaff = true, threadId = fixture.id,
+            tasks = listOf(BotTask(fixture.id, "StartupBot", 1.0)), messages = emptyList())
+        var attempts = 0
+        mount(bot = chief, mobile = true, startStream = true) {
+            HomeWelcome(chief, null, choices = { Text("Choose a provider") }, onProvider = null, onSearch = {},
+                onOpen = {}, onOpenChat = {}, onSettings = {}, companyEntry = {
+                    CompanySummaryPanel(current = { true }) {
+                        if (++attempts == 1) CompanyAccess.Failed else CompanyAccess.NotEnabled
+                    }
+                })
+        }
+        compose.onNodeWithTag("home-thread." + chief.id).assertDoesNotExist()
+        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
+        assertTrue(row.getUnclippedBoundsInRoot().bottom <= compose.onNodeWithText("Choose a provider").getUnclippedBoundsInRoot().top)
+        assertEquals(0, attempts)
+        row.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_unavailable)).assertIsDisplayed()
+        val refresh = compose.onNodeWithText(compose.activity.getString(R.string.company_index_refresh))
+        refresh.performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_not_enabled)).assertIsDisplayed()
+        refresh.assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_unavailable)).assertDoesNotExist()
+        assertEquals(2, attempts)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyAtHomeWithOneChatClosesBeforeReadingADifferentAccount() {
+        val chief = fixture.copy(name = "Ken", chiefOfStaff = true, tasks = fixture.tasks!!.take(1))
+        var scope = "first"
+        var reads = 0
+        mount(bot = chief, mobile = true, startStream = true) {
+            HomeWelcome(chief, null, choices = null, onProvider = null, onSearch = {}, onOpen = {},
+                onOpenChat = {}, onSettings = {}, companyEntry = {
+                    CompanySummaryPanel(current = { true }) {
+                        CompanyAccess.Granted(scope) {
+                            reads++
+                            CompanyIndex(1L, listOf(CompanyIndex.Entry("a", "Orchard")), false)
+                        }
+                    }
+                })
+        }
+        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
+        assertTrue(row.getUnclippedBoundsInRoot().bottom <= compose.onNodeWithTag("home-thread.first").getUnclippedBoundsInRoot().top)
+        compose.onNodeWithText(compose.activity.getString(R.string.home_recent_chats)).assertDoesNotExist()
+        row.performClick()
+        compose.onNodeWithText("Orchard").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.runOnIdle { scope = "other" }
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_refresh)).performClick()
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.onNodeWithText("Orchard").assertDoesNotExist()
+        assertEquals(1, reads)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    fun companyFallbackOnAgentsNeedsNoWorkspaceDirectoryAndRejectsLateAuthorization() {
+        val navigator = CompanionNavigator()
+        val presented = androidx.compose.runtime.mutableStateOf(true)
+        val pending = CompletableDeferred<CompanyAccess>()
+        var attempts = 0
+        var reads = 0
+        mount(bot = fixture.copy(chiefOfStaff = false, section = null), mobile = true, startStream = true) {
+            RosterScreen(navigator, agentsTab = true, companyEntry = {
+                CompanySummaryPanel(current = { presented.value }) {
+                    attempts++
+                    pending.await()
+                }
+            })
+        }
+        compose.onNode(hasText(AI_AGENTS_TITLE) and hasClickAction()).assertDoesNotExist()
+        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
+        row.assertTextContains(compose.activity.getString(R.string.company_index_title))
+        assertEquals(0, attempts)
+        row.performClick()
+        compose.runOnIdle {
+            assertEquals(1, attempts)
+            presented.value = false
+            pending.complete(CompanyAccess.Granted("old") { reads++; CompanyIndex(1L, emptyList(), false) })
+        }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.runOnIdle { presented.value = true }
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        assertEquals(0, reads)
+        assertEquals(1, attempts)
+        assertEquals(Destination.Roster, navigator.current)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-mdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun companyAtHomeOpensOnlyOnTapStopsDictationAndKeepsSearchUntilCleared() {
+        val chief = fixture.copy(name = "Ken", chiefOfStaff = true)
+        val listeners = mutableListOf<SpeechEngine.Listener>()
+        val microphone = fixtureMicrophone(listeners)
+        val companies = listOf(CompanyIndex.Entry("a", "Orchard"), CompanyIndex.Entry("b", "Ocean")) +
+            (1..200).map { CompanyIndex.Entry(it.toString(), "Studio #$it") }
+        var visits = 0
+        var loads = 0
+        mount(bot = chief, mobile = true, startStream = true, dictation = microphone) {
+            HomeWelcome(chief, null, choices = null, onProvider = null, onSearch = {}, onOpen = { visits++ },
+                onOpenChat = { visits++ }, onSettings = {}, desktop = HomeDesktopAction("Studio", true, false) { visits++ },
+                companyEntry = {
+                    CompanySummaryPanel(current = { true }) {
+                        check(!microphone.isListening.value && !microphone.isStarting.value)
+                        loads++
+                        CompanyAccess.Granted("owner") {
+                            CompanyIndex(loads.toLong(), if (loads == 1) companies else companies.take(1), false)
+                        }
+                    }
+                })
+        }
+        val row = compose.onNodeWithTag("my-company").assertIsDisplayed()
+        val bounds = row.getUnclippedBoundsInRoot()
+        assertTrue(bounds.bottom - bounds.top >= 48.dp)
+        assertTrue(compose.onNodeWithText(compose.activity.getString(R.string.hub_home_slogan)).getUnclippedBoundsInRoot().bottom <= bounds.top)
+        assertTrue(bounds.bottom <= compose.onNodeWithText(compose.activity.getString(R.string.ui_computer) + " · Studio").getUnclippedBoundsInRoot().top)
+        assertTrue(bounds.bottom <= compose.onNodeWithTag("home-thread.second").getUnclippedBoundsInRoot().top)
+        compose.runOnIdle {
+            assertEquals(0, loads)
+            microphone.bind(compose.activity)
+            microphone.toggle(capturing = "Draft")
+            assertTrue(microphone.isListening.value || microphone.isStarting.value)
+        }
+        row.performClick()
+        compose.onNodeWithText("Orchard").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(1, loads)
+            listeners.single().onPartial("late transcript")
+            assertFalse(microphone.transcript.value.contains("late transcript"))
+            microphone.unbind(compose.activity)
+        }
+        val list = compose.onNodeWithTag("company-list")
+        list.performScrollToIndex(companies.size + 2)
+        compose.onNodeWithText("Studio #200").assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).assertIsDisplayed()
+        list.performScrollToIndex(0)
+        val search = compose.onNode(hasSetTextAction())
+        search.performClick()
+        search.performTextReplacement("Oce")
+        search.performImeAction()
+        search.assertIsNotFocused()
+        compose.onNodeWithText("Orchard").assertDoesNotExist()
+        compose.onNodeWithText("Ocean").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.company_index_refresh)).performScrollTo().performClick()
+        search.assertTextContains("Oce")
+        search.performTextReplacement("")
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Orchard").assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performClick()
+        compose.onNodeWithTag("companySummary").assertDoesNotExist()
+        compose.onNodeWithText("Orchard").assertDoesNotExist()
+        assertEquals(2, loads)
+        assertEquals(0, visits)
+    }
+
     @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun messageAlertHomeRecentShowsOnlyIncomingCountAndOpensTheExactThread() {
@@ -2521,6 +2740,66 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun pairedSecondaryConversationRequiresSuccessfulHistoryAndVisibleTailBeforeRead() {
+        val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
+        val window = object : androidx.compose.ui.platform.WindowInfo {
+            override val isWindowFocused: Boolean get() = true
+        }
+        val bot = fixture.copy(tasks = fixture.tasks!!.map { it.copy(unread = it.threadId == "second") })
+        val destination = Destination.Chat(ChatTarget.Bot(bot.id, "second"))
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val retry = androidx.compose.runtime.mutableStateOf(false)
+        val failures = AtomicInteger()
+        fun reads() = requests.filter { it.path == "/api/bots/${bot.id}/read" }
+        answerAction = { json("""{"ok":true}""") }
+        answerHistory = {
+            if (arrived.count > 0) {
+                arrived.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+                MockResponse().setResponseCode(503)
+            } else json("""{"messages":[{"id":"reply","role":"bot","kind":"text","at":1,"text":"Visible reply"}],"hasMore":false}""")
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(bot = bot) {
+            val state by scene.session.state.collectAsState()
+            val epoch by scene.session.clientEpoch.collectAsState()
+            val status by scene.session.status.collectAsState()
+            val chat = (ThreadResolution.resolve(state, destination) as ThreadResolution.Result.Open).chat
+            androidx.compose.runtime.LaunchedEffect(retry.value, status) {
+                if (status != Session.Status.Live) return@LaunchedEffect
+                scene.session.loadThreadIfNeeded(chat.threadId)
+                if (!scene.session.state.value.hasLoadedPage(chat.threadId)) failures.incrementAndGet()
+            }
+            CompositionLocalProvider(LocalLifecycleOwner provides owner, androidx.compose.ui.platform.LocalWindowInfo provides window) {
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                val rows = state.visibleTranscript(chat.threadId)
+                ChatReadReceipt(chat, state, list, epoch, desktopControls = true, covered = false,
+                    roomTail = rows.lastOrNull()?.id)
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(160.dp).testTag("paired-page"), state = list) {
+                    item { androidx.compose.foundation.layout.Spacer(Modifier.height(350.dp)) }
+                    for (row in rows) item(key = row.id) { Text(row.text.orEmpty(), Modifier.height(64.dp)) }
+                }
+            }
+        }
+        try {
+            compose.waitUntil(5_000) { arrived.count == 0L }
+            compose.runOnIdle { assertTrue(reads().isEmpty()) }
+        } finally { release.countDown() }
+        compose.waitUntil(5_000) { failures.get() == 1 && scene.httpIdle }
+        compose.runOnIdle {
+            assertTrue(reads().isEmpty())
+            retry.value = true
+        }
+        compose.waitUntil(5_000) { scene.session.state.value.hasLoadedPage("second") }
+        compose.runOnIdle { assertTrue(reads().isEmpty()) }
+        compose.onNodeWithTag("paired-page").performScrollToIndex(1)
+        compose.onNodeWithText("Visible reply").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.waitForIdle(); reads().isNotEmpty() }
+        assertEquals("""{"threadId":"second","throughId":"reply","reason":"seen"}""", reads().single().body.readUtf8())
+    }
+
+    @Test
     fun groupHistoryAcknowledgesOnlyTheVisibleLoadedPageOfTheChosenThread() {
         val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
         val window = object : androidx.compose.ui.platform.WindowInfo {
@@ -2537,12 +2816,14 @@ class AndroidThreadNavigationTest {
         nav.openRecent(Chat.RoomChat(group.copy(threadId = "b")))
         fun reads() = requests.filter { it.path == "/api/groups/${group.id}/read" }
         answerAction = { json("""{"ok":true}""") }
+        answerHistory = { json(CompanionJson.encodeToString(ThreadPage.serializer(), ThreadPage(listOf(line) + steps, false))) }
         compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         mount(rooms = listOf(group)) {
-            val source by scene.session.state.collectAsState()
+            val state by scene.session.state.collectAsState()
             val epoch by scene.session.clientEpoch.collectAsState()
-            val state = if (page.value) source.copy(hasMore = source.hasMore + ("b" to false),
-                messages = source.messages + ("b" to (listOf(line) + steps))) else source
+            androidx.compose.runtime.LaunchedEffect(page.value) {
+                if (page.value) scene.session.loadThreadIfNeeded("b")
+            }
             val result = ThreadResolution.resolve(state, nav.current as Destination.Chat)
             val chat = (result as ThreadResolution.Result.Open).chat
             CompositionLocalProvider(LocalLifecycleOwner provides owner, androidx.compose.ui.platform.LocalWindowInfo provides window) {
@@ -2561,6 +2842,7 @@ class AndroidThreadNavigationTest {
             assertTrue(reads().isEmpty())
             page.value = true
         }
+        compose.waitUntil(5_000) { scene.session.state.value.hasLoadedPage("b") }
         compose.runOnIdle { assertTrue(reads().isEmpty()) }
         compose.onNodeWithTag("group-page").performScrollToIndex(1)
         compose.onNodeWithText("Reply in B").assertIsDisplayed()

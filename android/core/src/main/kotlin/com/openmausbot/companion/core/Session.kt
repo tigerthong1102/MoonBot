@@ -2728,18 +2728,35 @@ class Session(
         }
     }
 
-    suspend fun markRead(chat: Chat, roomTail: String? = null): Boolean =
-        requestCurrent(quietly = true) {
+    suspend fun markRead(
+        chat: Chat, visibleTail: String? = null, connectionId: String? = _connection.value?.id,
+        epoch: Long = clientEpoch.value, streamEpoch: Long = pairedReadStreamEpoch.value,
+        stillVisible: () -> Boolean = { true },
+    ): Boolean {
+        val origin = client ?: return false
+        if (origin.connection.id != connectionId || epoch != clientEpoch.value) return false
+        if (visibleTail != null && !origin.connection.isMobileAccount) {
+            return pairedInventoryRead(connectionId, epoch, streamEpoch, {
+                stillVisible() && _state.value.hasUnreadTail(chat, visibleTail)
+            }) { paired, confirm ->
+                when (chat) {
+                    is Chat.BotChat -> paired.markBotRead(chat.id, chat.threadId, visibleTail, confirm)
+                    is Chat.RoomChat -> paired.markRoomRead(chat.id, chat.threadId, visibleTail, confirm)
+                }
+                true
+            } == true
+        }
+        return requestCurrent(origin, quietly = true) {
             when (chat) {
                 is Chat.BotChat -> {
-                    val through = if (it.connection.isMobileAccount) chat.readBoundary else null
                     if (it.connection.isMobileAccount && !_state.value.hasReadBoundary(chat)) return@requestCurrent false
-                    it.markBotRead(chat.bot.id, chat.threadId, through)
+                    it.markBotRead(chat.id, chat.threadId, if (it.connection.isMobileAccount) chat.readBoundary else null)
                 }
-                is Chat.RoomChat -> it.markRoomRead(chat.room.id, chat.threadId, roomTail)
+                is Chat.RoomChat -> it.markRoomRead(chat.id, chat.threadId, visibleTail)
             }
             true
         } == true
+    }
 
     suspend fun loadThread(threadId: String) {
         val revision = _state.value.clearRevisions[threadId]
@@ -3734,6 +3751,26 @@ class Session(
             credential.startsWith("omb_pair_") ||
                 !(credential.length == 6 && credential.all { it in '0'..'9' })
     }
+}
+
+fun CompanionState.hasUnreadTail(chat: Chat, tail: String?): Boolean {
+    val thread = chat.threadId
+    if (!chat.unread || tail.isNullOrBlank() || !hasLoadedPage(thread) || thread in pendingEdits) return false
+    val tasks = when (chat) {
+        is Chat.BotChat -> {
+            val selected = bot(chat.id)?.forTask(thread) ?: return false
+            if (!selected.unread || selected.hidden == true) return false
+            selected.tasks
+        }
+        is Chat.RoomChat -> {
+            val selected = rooms.singleOrNull { it.id == chat.id }?.forTask(thread) ?: return false
+            if (!selected.unread) return false
+            selected.tasks
+        }
+    }
+    if (tasks.orEmpty().any { it.threadId == thread && it.heldUnread != null }) return false
+    val leaf = if (thread in activeLeafIds) activeLeafIds[thread] else botForThread(thread)?.activeLeafId
+    return (leaf == null || leaf == tail) && visibleTranscript(thread).lastOrNull()?.id == tail
 }
 
 class PairingInProgressException : IllegalStateException("Another pairing attempt is already in progress.")

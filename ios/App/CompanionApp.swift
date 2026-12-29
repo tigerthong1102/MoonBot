@@ -99,6 +99,32 @@ struct CompanionApp: App {
 struct RootView: View {
     @StateObject private var providerHome = ProviderHome()
     @EnvironmentObject private var session: Session
+    private struct DraftOwner: Equatable {
+        let connection: String
+        let revision: UUID
+        let history: UUID
+    }
+    private struct HomeInput {
+        var owner: DraftOwner?
+        var text = ""
+        var context: HomeChatLaunch.Context?
+    }
+    @State private var input = HomeInput()
+    private var owner: DraftOwner? {
+        guard session.status != .unauthorized, session.status != .unpaired,
+              let id = session.connection?.id else { return nil }
+        return DraftOwner(connection: id, revision: session.clientRevision, history: session.accountWorkspaceHistoryRevision)
+    }
+    private var draft: Binding<HomeInput> {
+        let expected = owner
+        return Binding(get: {
+            guard let expected, owner == expected, input.owner == expected else { return HomeInput() }
+            return input
+        }, set: { value in
+            guard let expected, owner == expected else { return }
+            input = HomeInput(owner: expected, text: value.text, context: value.context)
+        })
+    }
     @AppStorage(CompanionOnboardingPreferences.welcomeSeenKey) private var hasSeenWelcome = false
     @AppStorage("companion.onboarding.notificationsSeen") private var hasSeenNotificationPrompt = false
     @AppStorage(CompanionOnboardingPreferences.pendingNotificationOnboardingKey)
@@ -141,7 +167,7 @@ struct RootView: View {
                 }
                 .onAppear { hasSeenWelcome = true }
             case .chats:
-                ChatListView()
+                ChatListView(homeDraft: draft.text, homeDraftContext: draft.context)
                     .modifier(ArticleAlertDelivery())
                     .id(session.connection?.id)
                     .onAppear {
@@ -154,7 +180,9 @@ struct RootView: View {
                     Text("Sign in again to continue chatting", tableName: "StartupBotMobile")
                     MobileChatButton()
                     ForEach(session.connections.filter { $0.id != session.connection?.id }) { other in
-                        Button(other.name) { session.switchComputer(to: other.id) }
+                        Button(AgentDirectory.workspaceName(other, among: session.connections)) {
+                            session.switchComputer(to: other.id)
+                        }
                     }
                     Button("Connect computer", action: { session.signOut(); startPairing() })
                 }.padding()
@@ -179,6 +207,9 @@ struct RootView: View {
             session.beginPairing()
         }
         .environmentObject(providerHome)
+        .onChange(of: owner) { _, active in
+            if input.owner != active { input = HomeInput() }
+        }
         .onAppear {
             providerHome.update(session.providerHomeScope, restore: hasSeenWelcome)
             reconcileNotificationOnboarding()
@@ -201,9 +232,14 @@ struct RootView: View {
             set: { if !$0 { session.notificationComputer = nil } }
         ), presenting: session.notificationComputer) { target in
             if let id = target.connectionID, let computer = session.connections.first(where: { $0.id == id }) {
-                Button(computer.name) { Task { await session.confirmNotificationComputer(target) } }
+                Button(AgentDirectory.workspaceName(computer, among: session.connections),
+                       role: draft.wrappedValue.text.isEmpty ? nil : .destructive) {
+                    Task { await session.confirmNotificationComputer(target) }
+                }
             }
             Button("Cancel", role: .cancel) { }
+        } message: { _ in
+            if !draft.wrappedValue.text.isEmpty { Text("Discard unsaved changes?", tableName: "StartupBotMobile") }
         }
         .alert(
             "Something went wrong",

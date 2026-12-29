@@ -166,11 +166,24 @@ fun CompanionRoot(
             )
         }
         if (otherComputer != null && pendingNotification != null) {
+            val epoch by session.clientEpoch.collectAsState()
+            var discarding by remember(epoch, pendingNotification, otherComputer) { mutableStateOf(false) }
+            val switch = {
+                if (session.clientEpoch.value == epoch && otherComputer in session.connections.value) {
+                    session.switchComputer(otherComputer.id)
+                }
+            }
+            if (discarding) DiscardEditsDialog(onCancel = { discarding = false }, onDiscard = {
+                discarding = false
+                switch()
+            }) else
             AlertDialog(
                 onDismissRequest = { onPendingTargetConsumed(pendingNotification) },
                 title = { Text(stringResource(R.string.notification_other_computer)) },
                 confirmButton = {
-                    TextButton(onClick = { session.switchComputer(otherComputer.id) }) { Text(otherComputer.name) }
+                    TextButton(onClick = { if (homeDrafts.hasUnsentContent()) discarding = true else switch() }) {
+                        Text(workspaceLabels(connections)[otherComputer.id] ?: otherComputer.name)
+                    }
                 },
                 dismissButton = {
                     TextButton(onClick = { onPendingTargetConsumed(pendingNotification) }) { Text(stringResource(R.string.ui_cancel)) }
@@ -259,8 +272,11 @@ fun CompanionRoot(
                         OnboardingRoute.REVOKED -> if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
                             EmptyState(title = stringResource(R.string.mobile_sign_in_again), description = "") {
                                 MobileChatButton()
+                                val labels = workspaceLabels(connections)
                                 connections.filter { it.id != connection?.id }.forEach { other ->
-                                    TextButton(onClick = { session.switchComputer(other.id) }) { Text(other.name) }
+                                    TextButton(onClick = { session.switchComputer(other.id) }) {
+                                        Text(labels[other.id] ?: other.name)
+                                    }
                                 }
                                 TextButton(onClick = { session.signOut(); startPairing() }) { Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect)) }
                             }
@@ -341,6 +357,7 @@ private fun PairedScreen(
         }
         Destination.Settings -> SettingsScreen(
             accountDraft = planDraft,
+            hasHomeDraft = homeDrafts::hasUnsentContent,
             onBack = navigator::pop,
             onOpenRoutines = { navigator.push(Destination.Routines) },
             onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) },

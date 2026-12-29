@@ -37,6 +37,8 @@ final class AccountWorkspaceFixture: URLProtocol {
     private static var pagedReceiptStatus: Int?
     private static var receiptLookups = [String]()
     private static var heldIdentity: AccountWorkspaceFixture?
+    private static var delayedCompanyPath: String?
+    private static var heldCompanyRead: AccountWorkspaceFixture?
     private static var holdConsentRead = false
     private static var heldConsentRead: (AccountWorkspaceFixture, [String: Any])?
     private static var deferRoster = false
@@ -47,6 +49,8 @@ final class AccountWorkspaceFixture: URLProtocol {
     private static var batchAccount = consentAccount
     private static var invalidBatchReceipt = false
     private static var groupFailures = 0
+    private static var failRosterPath: String?
+    private static var createdName: String?
     private static var sendFailures = 0
     private static var nextRefusal: (status: Int, evidence: Bool, wrongThread: Bool)?
     private static var admitted: [String: Any]?
@@ -66,7 +70,9 @@ final class AccountWorkspaceFixture: URLProtocol {
                       delayedRunningFailure: Bool = false, oldGroup: Bool = false, oldConsent: Bool = false, unbound: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         unboundConsent = unbound; wrongConsentGroup = false
+        failRosterPath = nil; createdName = nil
         holdIdentity = false; heldIdentity = nil
+        delayedCompanyPath = nil; heldCompanyRead = nil
         delayGreeting = false; heldGreeting = nil
         eventFeed = nil; pagedReceiptStatus = nil; receiptLookups = []
         calls = []; oldGateway = old; legacyGroupContract = oldGroup; legacyConsentContract = oldConsent;
@@ -130,6 +136,15 @@ final class AccountWorkspaceFixture: URLProtocol {
     }
 
     static func delayIdentityCheck() { lock.lock(); holdIdentity = true; lock.unlock() }
+    static func delayCompanyRead(_ path: String) {
+        lock.lock(); delayedCompanyPath = path; lock.unlock()
+    }
+    static func rejectCompanyRead() -> Bool {
+        lock.lock(); let held = heldCompanyRead; heldCompanyRead = nil; lock.unlock()
+        guard let held else { return false }
+        held.respond(401, payload: ["error":"signed_out"])
+        return true
+    }
     static func identityPending() -> Bool { lock.lock(); defer { lock.unlock() }; return heldIdentity != nil }
     static func releaseIdentityCheck() -> Bool {
         lock.lock(); let item = heldIdentity; heldIdentity = nil; lock.unlock()
@@ -152,6 +167,10 @@ final class AccountWorkspaceFixture: URLProtocol {
         return result
     }
     static func captures() -> [Capture] { lock.lock(); defer { lock.unlock() }; return calls }
+    static func failNextRoster(_ path: String) {
+        lock.lock(); defer { lock.unlock() }
+        failRosterPath = path
+    }
     static func changeBatchOwner(account: String = AccountWorkspaceFixture.consentAccount, history: Int = 0, invalidReceipt: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         batchHistory = history
@@ -249,6 +268,12 @@ final class AccountWorkspaceFixture: URLProtocol {
         Self.lock.lock()
         Self.calls.append(.init(method:method,path:url.path,body:body,authorized:authorized))
         guard authorized else { Self.lock.unlock(); respond(401,payload:["error":"signed_out"]); return }
+        if method == "GET", url.path == Self.delayedCompanyPath {
+            Self.delayedCompanyPath = nil
+            Self.heldCompanyRead = self
+            Self.lock.unlock()
+            return
+        }
         if method=="GET",url.path=="/api/events" {
             Self.lock.unlock()
             let response=HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"text/event-stream"])!
@@ -263,22 +288,41 @@ final class AccountWorkspaceFixture: URLProtocol {
         }
         var status = 200; var payload: [String: Any] = [:]
         switch (method,url.path) {
+        case ("GET","/api/today"):
+            payload = ["lines": [], "moreLines": 0, "reminders": []]
+            if !Self.oldGateway { payload["opcAccount"] = Self.consentAccount }
+        case ("GET","/api/reminders"):
+            payload = ["revision": 1, "reminders": [], "account": Self.batchAccount]
         case ("GET","/api/bots"):
             payload = ["bots": [], "groups": []]
         case ("GET","/api/account-agents"):
-            if Self.oldGateway { status=404; payload=["error":"not_found"] }
+            if Self.failRosterPath == "/api/account-agents" {
+                Self.failRosterPath = nil; status = 503; payload = ["error":"busy"]
+            } else if Self.oldGateway { status=404; payload=["error":"not_found"] }
             else if Self.deferRoster { Self.deferred = self; Self.lock.unlock(); return }
-            else { payload=Self.agents() }
+            else {
+                payload=Self.agents()
+                if let name = Self.createdName, var bots = payload["bots"] as? [[String: Any]] {
+                    bots.append(Self.bot(Self.createdAgent, name))
+                    payload["bots"] = bots
+                }
+            }
         case ("POST","/api/account-agents"):
             if Self.agentFailures > 0 { Self.agentFailures -= 1;status=500;payload=["error":"fixture_failure"] }
             else if let count = body["count"] as? Int {
                 payload = ["createdCount": count, "requestId": Self.invalidBatchReceipt ? "wrong" : (body["requestId"] as? String ?? "")]
             }
-            else { status=201;payload=["bot":Self.bot(Self.createdAgent, body["name"] as? String ?? "") ] }
+            else {
+                Self.createdName = body["name"] as? String
+                status=201;payload=["bot":Self.bot(Self.createdAgent, Self.createdName ?? "") ]
+            }
         case ("POST","/api/bots"):
             status=201;payload=["bot":Self.bot(Self.chief,"Ken",chief:true)]
         case ("GET","/api/account-groups"):
             payload=["contractVersion":1,"groups":[Self.descriptor()],"conversationSupported":true,"responderModes":["member"],"legacyFleetGroups":false,"durableGroupTurnState":true,"groupConsentVersion":"group-managed-ai-v2","groupConsentScope":"group"]
+            if Self.failRosterPath == "/api/account-groups" {
+                Self.failRosterPath = nil; status = 503; payload = ["error":"busy"]
+            }
         case ("POST","/api/account-groups"):
             if Self.groupFailures > 0 { Self.groupFailures -= 1;status=500;payload=["error":"fixture_failure"] }
             else { status=201;payload=["group":Self.descriptor()] }
@@ -383,6 +427,48 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         return try await session.decideGroupConsent(snapshot, accepted: true, scope: scope, groupID: AccountWorkspaceFixture.group)
     }
 
+    func testHomeCompanyScopeRejectsStaleAndUnsupportedSessions() async throws {
+        AccountWorkspaceFixture.reset()
+        let (connection, transport, client) = try newClient()
+        defer {
+            transport.invalidateAndCancel()
+            AccountSharingPreference.forget(connection.id)
+            AccountWorkspaceFixture.reset()
+        }
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+        let scope = try XCTUnwrap(session.homeCompanyScope)
+        XCTAssertTrue(session.state.bots.isEmpty)
+        XCTAssertTrue(AccountWorkspaceFixture.captures().isEmpty)
+        let owner = try await session.verifiedCompanyAccount(in: scope)
+        XCTAssertEqual(owner, AccountWorkspaceFixture.consentAccount)
+        XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path).sorted(), ["/api/reminders", "/api/today"])
+        AccountWorkspaceFixture.changeBatchOwner(account: "different")
+        do {
+            _ = try await session.verifiedCompanyAccount(in: scope)
+            XCTFail("Mismatched company and reminder accounts")
+        } catch let error as URLError { XCTAssertEqual(error.code, .cannotParseResponse) }
+        AccountWorkspaceFixture.reset(old: true)
+        let unsupported = try await session.verifiedCompanyAccount(in: scope)
+        XCTAssertNil(unsupported)
+        let priorRequests = AccountWorkspaceFixture.captures().count
+        session.replaceFixtureClient(client, restartRuntime: false)
+        XCTAssertNotEqual(session.homeCompanyScope, scope)
+        do {
+            _ = try await session.verifiedCompanyAccount(in: scope)
+            XCTFail("A replaced session must not authorize an old route")
+        } catch is CancellationError {}
+        XCTAssertEqual(AccountWorkspaceFixture.captures().count, priorRequests)
+        session.disconnect()
+        XCTAssertNil(session.homeCompanyScope)
+        let plan = try JSONDecoder().decode(Fleet.self, from: Data(#"{"bots":[],"groups":[],"planOnly":true}"#.utf8))
+        let planSession = Session(fixtureClient: client, fleet: plan, fixtureToken: "sb_mobile_fixture_synthetic")
+        XCTAssertNil(planSession.homeCompanyScope)
+        var computer = connection
+        computer.serverEnvironmentId = nil
+        let paired = Session(fixtureClient: CompanionClient(connection: computer, token: "fixture", session: transport))
+        XCTAssertNil(paired.homeCompanyScope)
+    }
+
     func testOldGatewayKeepsLegacyNewThreadAndDoesNotAdvertiseOrWriteNewRoutes() async throws {
         AccountWorkspaceFixture.reset(old:true)
         let (connection,transport,client)=try newClient()
@@ -480,6 +566,27 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         XCTAssertTrue(AgentDirectory.accountGroups(directory.current(session), matching: "Fixture").isEmpty)
         XCTAssertEqual(AccountWorkspaceFixture.captures().map(\.path),["/api/account-agents"],"Do not discover or advertise the unsafe older group contract")
     }
+    func testGroupRosterRecoveryNeverRepeatsSuccessfulAgentCreation() async throws {
+        for path in ["/api/account-agents", "/api/account-groups"] {
+            AccountWorkspaceFixture.reset()
+            let (connection, transport, client) = try newClient()
+            defer { transport.invalidateAndCancel(); AccountSharingPreference.forget(connection.id) }
+            let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+            let scope = try XCTUnwrap(session.accountWorkspaceScope)
+            let directory = AccountAgentDirectory()
+            await directory.refresh(session, scope: scope)
+            let member = try await directory.createAgent(name: "Planner", session, scope: scope)
+            AccountWorkspaceFixture.failNextRoster(path)
+            await directory.refresh(session, scope: scope)
+            XCTAssertNil(directory.current(session)?.groups)
+            await directory.retryGroupRoster(session, for: scope)
+            let restored = try XCTUnwrap(directory.current(session))
+            XCTAssertEqual(restored.groups?.supported, true)
+            XCTAssertTrue(restored.agents.bots.contains { $0.id == member.id })
+            XCTAssertEqual(AccountWorkspaceFixture.captures().filter { $0.method == "POST" && $0.path == "/api/account-agents" }.count, 1)
+        }
+    }
+
     func testScopedCreationAndGroupChatRetryConsentAndThreadRotation() async throws {
         AccountWorkspaceFixture.reset(failOnce:true)
         let (connection,transport,client)=try newClient()
@@ -1164,6 +1271,103 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         await directory.refresh(session,scope:fresh)
         XCTAssertEqual(directory.current(session)?.agents.separateAgentCreation,true)
         XCTAssertNil(directory.current(session, for: old))
+    }
+
+    func testCompanyPreflightUnauthorizedOnlyRejectsTheRequestingSession() async throws {
+        for path in ["/api/today", "/api/reminders"] {
+            for replace in [false, true] {
+                AccountWorkspaceFixture.reset()
+                let (connection, transport, client) = try newClient()
+                defer {
+                    transport.invalidateAndCancel()
+                    AccountSharingPreference.forget(connection.id)
+                    AccountWorkspaceFixture.reset()
+                }
+                let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+                let scope = try XCTUnwrap(session.homeCompanyScope)
+                AccountWorkspaceFixture.delayCompanyRead(path)
+                let check = Task { try await session.verifiedCompanyAccount(in: scope) }
+                for _ in 0..<150 where AccountWorkspaceFixture.captures().count < 2 {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                guard AccountWorkspaceFixture.captures().map(\.path).sorted() == ["/api/reminders", "/api/today"] else {
+                    check.cancel()
+                    return XCTFail("Expected both company account reads")
+                }
+                if replace { session.replaceFixtureClient(client, restartRuntime: false) }
+                let active = try XCTUnwrap(session.homeCompanyScope)
+                XCTAssertEqual(active == scope, !replace)
+                XCTAssertTrue(AccountWorkspaceFixture.rejectCompanyRead())
+                do {
+                    _ = try await check.value
+                    XCTFail("An unauthorized account must not open business profiles")
+                } catch let error as APIError {
+                    XCTAssertTrue(error.isUnauthorized)
+                } catch is CancellationError {
+                    XCTAssertNotEqual(session.homeCompanyScope, scope)
+                }
+                XCTAssertEqual(session.status, replace ? .live : .unauthorized, path)
+                XCTAssertEqual(session.homeCompanyScope, replace ? active : nil, path)
+            }
+        }
+    }
+
+    @MainActor private final class CompanyPresentation {
+        var ticket = UUID()
+    }
+
+    func testCompanyDispatchRechecksPresentationAndSessionAfterIssuerValidation() async throws {
+        var setup = CompanySetup()
+        setup.name = "Studio"
+        setup.goal = "Launch"
+        setup.product = "Books"
+        setup.audience = "Readers"
+        setup.source = "Fixture"
+        setup.stage = "new"
+        let create = CompanyAction.create(setup, version: 1, language: "en")
+        for write in [false, true] {
+            for replace in [false, true] {
+                AccountWorkspaceFixture.reset()
+                let (connection, transport, client) = try newClient()
+                defer {
+                    transport.invalidateAndCancel()
+                    AccountSharingPreference.forget(connection.id)
+                    AccountWorkspaceFixture.reset()
+                }
+                let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+                let scope = try XCTUnwrap(session.homeCompanyScope)
+                let presentation = CompanyPresentation()
+                let ticket = presentation.ticket
+                let account = AccountWorkspaceFixture.consentAccount
+                AccountWorkspaceFixture.delayIdentityCheck()
+                let request = Task {
+                    try await session.companyWorkspaceRequest(in: scope, whilePresented: { presentation.ticket == ticket }) { client, confirm in
+                        if write {
+                            _ = try await client.company(account: account, action: create, beforeDispatch: confirm)
+                        } else {
+                            _ = try await client.companies(account: account, beforeDispatch: confirm)
+                        }
+                    }
+                }
+                for _ in 0..<150 where !AccountWorkspaceFixture.identityPending() {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                guard AccountWorkspaceFixture.identityPending() else {
+                    request.cancel()
+                    return XCTFail("Expected issuer validation before the company POST")
+                }
+                if replace { session.replaceFixtureClient(client, restartRuntime: false) }
+                else { presentation.ticket = UUID() }
+                XCTAssertTrue(AccountWorkspaceFixture.releaseIdentityCheck())
+                do {
+                    try await request.value
+                    XCTFail("An expired presentation or session cannot dispatch")
+                } catch is CancellationError {}
+                XCTAssertTrue(AccountWorkspaceFixture.captures().isEmpty)
+                XCTAssertFalse(AccountWorkspaceFixture.identityChecks().1)
+                XCTAssertEqual(session.status, .live)
+            }
+        }
     }
 }
 #endif

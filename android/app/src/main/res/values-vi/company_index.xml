@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="company_index_title">Công ty của tôi</string>
+    <string name="company_index_title">Hồ sơ kinh doanh</string>
+    <string name="company_index_not_enabled">Tài khoản này chưa hỗ trợ hồ sơ kinh doanh.</string>
     <string name="company_index_note">Danh sách công ty chỉ để xem. Không khởi chạy công việc nào.</string>
     <string name="company_index_unavailable">Không tải được danh sách công ty. Kiểm tra tài khoản hoặc tải lại.</string>
     <string name="company_index_review_only">Quyền chỉ xem xét.</string>

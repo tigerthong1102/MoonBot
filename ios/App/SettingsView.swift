@@ -417,10 +417,8 @@ struct ConnectedComputersView: View {
             if !otherComputers.isEmpty {
                 Section("Other computers") {
                     ForEach(otherComputers) { computer in
-                        Button {
-                            Haptics.selection()
-                            session.switchComputer(to: computer.id)
-                        } label: {
+                        WorkspaceSwitchButton(saved: computer, revision: session.clientRevision,
+                                              beforeSwitch: { Haptics.selection() }) {
                             HStack(spacing: CompanionSpacing.row) {
                                 ProfileAvatar(name: computer.name, size: 38)
                                 VStack(alignment: .leading, spacing: 3) {
@@ -452,7 +450,7 @@ struct ConnectedComputersView: View {
             if !otherAccounts.isEmpty {
                 Section {
                     ForEach(otherAccounts) { account in
-                        Button { session.switchComputer(to: account.id) } label: {
+                        WorkspaceSwitchButton(saved: account, revision: session.clientRevision) {
                             ComputerSettingsRow(name: Text(verbatim: AgentDirectory.workspaceName(account, among: session.connections)), status: Text("Tap to switch"),
                                                 connected: false, symbol: "iphone")
                         }

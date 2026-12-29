@@ -215,10 +215,24 @@ struct ConversationExcerpt: View {
 }
 
 extension CompanionState {
+    func unreadPairedTail(for chat: Chat) -> String? {
+        chat.isBot ? unreadPairedBotTail(for: chat) : unreadRoomTail(for: chat)
+    }
+
+    func unreadPairedBotTail(for chat: Chat) -> String? {
+        guard case let .bot(bot) = chat, bot.unread, hasLoadedPage(forThread: bot.threadId),
+              let selected = self.bot(bot.id)?.projected(forThread: bot.threadId), selected.unread,
+              selected.tasks?.first(where: { $0.threadId == bot.threadId })?.heldUnread == nil,
+              let tail = visibleTranscript(forThread: bot.threadId).last?.id, !tail.isEmpty,
+              (activeLeafIds[bot.threadId] ?? selected.activeLeafId).map({ $0 == tail }) ?? true else { return nil }
+        return tail
+    }
+
     func unreadRoomTail(for chat: Chat) -> String? {
         guard case let .room(room) = chat, hasLoadedPage(forThread: room.threadId),
               let selected = rooms.first(where: { $0.id == room.id })?.projected(forThread: room.threadId),
-              selected.unread, let tail = visibleTranscript(forThread: room.threadId).last?.id,
+              selected.unread, selected.tasks?.first(where: { $0.threadId == room.threadId })?.heldUnread == nil,
+              let tail = visibleTranscript(forThread: room.threadId).last?.id, !tail.isEmpty,
               activeLeafIds[room.threadId].map({ $0 == tail }) ?? true else { return nil }
         return tail
     }
@@ -238,6 +252,7 @@ extension CompanionState {
 struct VisibleReplyReceipt: View {
     let id: String
     let chat: Chat
+    var paired: ChatView.PairedReceipt? = nil
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase: ScenePhase
     @State private var visible = false
@@ -251,13 +266,13 @@ struct VisibleReplyReceipt: View {
             } action: { visible = $0 }
             .task(id: visible) {
                 guard visible, phase == .active, !Task.isCancelled else { return }
-                if case .room = chat {
-                    let revision = session.clientRevision
+                if let paired {
                     do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                    guard !Task.isCancelled, visible, phase == .active, session.clientRevision == revision,
-                          session.status == .live,
-                          session.state.unreadRoomTail(for: chat) == id else { return }
-                }
+                    guard !Task.isCancelled, visible, phase == .active, session.status == .live,
+                          !session.isMobileAccount, paired.revision == session.clientRevision,
+                          paired.streamEpoch == session.pairedReadStreamEpoch,
+                          paired.conversationID == chat.conversationID, paired.throughID == id else { return }
+                } else if !session.isMobileAccount || !chat.isBot { return }
                 await session.markRead(chat, throughId: id)
             }
     }

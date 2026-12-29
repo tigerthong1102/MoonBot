@@ -155,6 +155,12 @@ final class AccountAgentDirectory: ObservableObject {
         return live
     }
 
+    func retryGroupRoster(_ session: Session, for draft: AccountWorkspaceScope) async {
+        guard let live = session.accountWorkspaceScope, live.identity == draft.identity,
+              refreshingScope != live, current(session)?.groups == nil else { return }
+        await refresh(session, scope: live)
+    }
+
     func refresh(_ session: Session, scope: AccountWorkspaceScope?) async {
         updateIdentity(session.accountWorkspaceIdentity)
         guard let scope, scope == session.accountWorkspaceScope else { snapshot = nil; return }

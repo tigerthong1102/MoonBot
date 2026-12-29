@@ -127,6 +127,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, onSearchHandled: () -> Unit = {},
                  agentsTab: Boolean = false, home: (@Composable (@Composable () -> Unit) -> Unit)? = null,
+                 companyEntry: (@Composable () -> Unit)? = null, hasHomeDraft: () -> Boolean = { false },
                  currentTab: () -> Boolean = { true }) {
     val environment = LocalCompanion.current
     val session = environment.session
@@ -233,7 +234,7 @@ fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, 
     val workspaceName = connection?.let { placeLabels[it.id] ?: it.name }
     val rosterFocus = LocalFocusManager.current
     val activeWorkspace = connection?.takeIf { active ->
-        agentsTab && (active.isMobileAccount || connections.any { it.id != active.id } || sections.isNotEmpty() || hasProjectThreads)
+        agentsTab && (connections.any { it.id != active.id } || sections.isNotEmpty() || hasProjectThreads)
     }
     var showingWorkspaces by remember(activeWorkspace?.id, clientEpoch) { mutableStateOf(false) }
     var creatingThreads by remember { mutableStateOf(emptySet<String>()) }
@@ -483,7 +484,7 @@ fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, 
                     },
                 )
                 StatusBanner()
-
+                if (agentsTab) companyEntry?.invoke()
                 PullToRefreshBox(
                     isRefreshing = refreshing,
                     onRefresh = {
@@ -710,7 +711,8 @@ fun RosterScreen(navigator: CompanionNavigator, initialSearch: Boolean = false, 
         }
 
         if (showingWorkspaces && activeWorkspace != null) {
-            AgentWorkspaceSheet(session, activeWorkspace, connections, sections, summaries, onDismiss = { showingWorkspaces = false },
+            AgentWorkspaceSheet(activeWorkspace, connections, sections, summaries, hasHomeDraft = hasHomeDraft,
+                onDismiss = { showingWorkspaces = false },
                 onOpen = { chat ->
                     if (showingWorkspaces && currentTab() && navigator.current == Destination.Roster &&
                         lifecycle.currentState == Lifecycle.State.RESUMED && session.clientEpoch.value == createEpoch &&

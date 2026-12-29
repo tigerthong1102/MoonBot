@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MobileChatButton: View {
     @EnvironmentObject private var session: Session
+    @Environment(\.hasHomeDraft) private var hasHomeDraft
     @State private var presenting = false
     var title: LocalizedStringKey = "Sign up or sign in"
 
@@ -34,7 +35,7 @@ struct MobileChatButton: View {
     var body: some View {
         if let connection = Self.connection, visible || presenting || choosingAccount {
             let action = Button {
-                if savedAccounts.isEmpty { presenting = true }
+                if savedAccounts.isEmpty && !hasHomeDraft { presenting = true }
                 else { choosingAccount = true }
             } label: {
                 Label { Text(title, tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
@@ -50,9 +51,17 @@ struct MobileChatButton: View {
             .controlSize(.large)
             .confirmationDialog(Text(title, tableName: "StartupBotMobile"), isPresented: $choosingAccount, titleVisibility: .visible) {
                 ForEach(savedAccounts) { account in
-                    Button { session.switchComputer(to: account.id) } label: { Text(verbatim: account.name) }
+                    Button(role: hasHomeDraft ? .destructive : nil) {
+                        guard savedAccounts.contains(account) else { return }
+                        session.switchComputer(to: account.id)
+                    } label: { Text(verbatim: AgentDirectory.workspaceName(account, among: session.connections)) }
                 }
-                Button { presenting = true } label: { Text("Sign in to another account", tableName: "StartupBotMobile") }
+                Button(role: hasHomeDraft ? .destructive : nil) { presenting = true } label: {
+                    Text("Sign in to another account", tableName: "StartupBotMobile")
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if hasHomeDraft { Text("Discard unsaved changes?", tableName: "StartupBotMobile") }
             }
             .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection).environmentObject(session) }
         }

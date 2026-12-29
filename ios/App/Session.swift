@@ -559,7 +559,8 @@ final class Session: ObservableObject {
             }
             connection = preview
 #if MOBILE_CHAT_FIXTURE
-            if standalone && (arguments.contains("-deletion-preview") || arguments.contains("-history-preview") || arguments.contains("-consent-preview")) {
+            if standalone && (arguments.contains("-deletion-preview") || arguments.contains("-history-preview") ||
+                              arguments.contains("-consent-preview") || arguments.contains("-company-preview")) {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [DeletionPreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "fixture", session: URLSession(configuration: config))
@@ -2598,22 +2599,30 @@ final class Session: ObservableObject {
         }
     }
 
-    func markRead(_ chat: Chat, throughId: String? = nil) async {
-        if case .room = chat, let throughId {
-            guard !isMobileAccount, state.unreadRoomTail(for: chat) == throughId else { return }
-        } else if let throughId {
-            guard isMobileAccount, case let .bot(bot) = chat,
-                  state.bot(bot.id)?.tasks?.contains(where: {
-                      $0.threadId == bot.threadId && $0.unreadThroughId == throughId && $0.unread == true
-                  }) == true,
-                  state.visibleTranscript(forThread: bot.threadId).contains(where: { $0.id == throughId && $0.role == .bot })
-            else { return }
-        } else if isMobileAccount { return }
-        await perform(quietly: true) {
-            switch chat {
-            case let .bot(bot): try await $0.markRead(botId: bot.id, threadId: bot.threadId, throughId: throughId)
-            case let .room(room): try await $0.markRead(roomId: room.id, threadId: room.threadId, throughId: throughId)
+    func markRead(_ chat: Chat, throughId: String) async {
+        if !isMobileAccount {
+            guard let connectionID = connection?.id else { return }
+            _ = await pairedInventoryRead(connectionID: connectionID, revision: clientRevision,
+                                          streamEpoch: pairedReadStreamEpoch, allows: { _ in
+                self.state.unreadPairedTail(for: chat) == throughId
+            }) { origin, confirm in
+                switch chat {
+                case let .bot(bot):
+                    try await origin.markRead(botId: bot.id, threadId: bot.threadId, throughId: throughId, beforeDispatch: confirm)
+                case let .room(room):
+                    try await origin.markRead(roomId: room.id, threadId: room.threadId, throughId: throughId, beforeDispatch: confirm)
+                }
             }
+            return
+        }
+        guard case let .bot(bot) = chat,
+              state.bot(bot.id)?.tasks?.contains(where: {
+                  $0.threadId == bot.threadId && $0.unreadThroughId == throughId && $0.unread == true
+              }) == true,
+              state.visibleTranscript(forThread: bot.threadId).contains(where: { $0.id == throughId && $0.role == .bot })
+        else { return }
+        await perform(quietly: true) {
+            try await $0.markRead(botId: bot.id, threadId: bot.threadId, throughId: throughId)
         }
     }
 

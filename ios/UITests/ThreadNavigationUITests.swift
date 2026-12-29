@@ -235,6 +235,63 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testWorkspaceSwitchCanBeCancelledWithoutLosingHomeDraft() async throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true, workspaces: true)
+        let input = app.textFields["home-chat-input"]
+        let draft = "Draft for this account"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
+        app.buttons["home-chat-hide-keyboard"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+
+        func cancelSwitch() {
+            let other = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "MacBook Air")).firstMatch
+            XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            other.tap()
+            let discard = app.buttons["Discard changes"]
+            XCTAssertTrue(discard.waitForExistence(timeout: 5))
+            app.buttons["Cancel"].tap()
+            XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+
+        func assertDraftPreserved() {
+            XCTAssertTrue(input.waitForExistence(timeout: 5))
+            XCTAssertEqual(input.value as? String, draft)
+        }
+
+        app.tabBars.buttons["AI Agents"].tap()
+        let workspace = app.buttons["agents-workspace-switch"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 5))
+        workspace.tap()
+        cancelSwitch()
+        app.buttons["Close"].firstMatch.tap()
+        app.tabBars.buttons["Home"].tap()
+        assertDraftPreserved()
+
+        app.buttons["Settings"].tap()
+        let computers = app.descendants(matching: .any).matching(identifier: "settings-computers").firstMatch
+        XCTAssertTrue(computers.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        computers.tap()
+        let bar = app.navigationBars["Computers"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        cancelSwitch()
+        bar.buttons.firstMatch.tap()
+        let settings = app.navigationBars["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons.firstMatch.tap()
+        assertDraftPreserved()
+
+        let help = app.buttons["home-subscription-help"]
+        XCTAssertTrue(help.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        help.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        cancelSwitch()
+        bar.buttons.firstMatch.tap()
+        assertDraftPreserved()
+    }
+
+    @MainActor
     func testWorkspaceProjectOpensItsSelectedThread() {
         let app = launchPreview()
         let workspace = app.buttons["agents-workspace-switch"]
@@ -421,6 +478,25 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(allow.exists)
         XCTAssertTrue(send.isEnabled)
         recordScreenshot("Next draft", in: app)
+    }
+
+    @MainActor
+    func testCancellingPairingRestoresHomeDraftOnTheSameAccount() async throws {
+        let app = launchPreview(standalone: true, computerHelp: true, home: true, chiefEmpty: true)
+        let input = app.textFields["home-chat-input"]
+        let draft = "Keep this while I connect"
+        enterDraft(draft, into: input, in: app)
+        try await waitForDraft(draft, in: input)
+        app.buttons["home-chat-hide-keyboard"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let help = app.buttons["home-subscription-help"]
+        XCTAssertTrue(help.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        help.tap()
+        let cancel = app.buttons["Not now"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        try await waitForDraft(draft, in: input)
     }
 
     @MainActor
@@ -1047,6 +1123,61 @@ final class ThreadNavigationUITests: XCTestCase {
 
     #if MOBILE_CHAT_FIXTURE
     @MainActor
+    func testHomeCompanyOpensOnlyTheDirectoryAndKeepsDraft() async throws {
+        for count in [0, 1, 3] {
+            let app = launchPreview(standalone: true, computerHelp: count <= 1, home: true,
+                                    quietHome: count == 1, chiefEmpty: count == 0, companyCount: count)
+            let row = app.buttons["home-company"]
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(row.label, "Business profiles")
+            XCTAssertEqual(app.buttons.matching(identifier: "home-company").count, 1)
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            if count > 0 {
+                let recent = app.buttons[count == 1 ? "home-thread.preview-help" : "home-thread.preview-gmail"]
+                XCTAssertTrue(recent.waitForExistence(timeout: 5))
+                XCTAssertLessThanOrEqual(row.frame.maxY, recent.frame.minY + 1)
+            }
+            recordScreenshot("Home company entry with \(count) recent chats", in: app)
+            let draft = "Synthetic draft"
+            let input = app.textFields["home-chat-input"]
+            if count == 0 {
+                enterDraft(draft, into: input, in: app)
+                try await waitForDraft(draft, in: input)
+                app.buttons["home-chat-hide-keyboard"].tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            }
+            row.tap()
+            let bar = app.navigationBars["Business profiles"]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            let create = app.buttons["Create"]
+            XCTAssertTrue(create.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Create")).count, 1)
+            let first = app.buttons["Maple Studio"]
+            XCTAssertEqual(first.exists, count > 0)
+            if count > 0 { XCTAssertLessThanOrEqual(create.frame.maxY, first.frame.minY + 1) }
+            XCTAssertEqual(app.staticTexts["Nothing to show yet"].exists, count == 0)
+            let search = app.textFields["company-search"]
+            XCTAssertEqual(search.exists, count > 1)
+            recordScreenshot("Company directory with \(count) entries", in: app)
+            if count > 1 {
+                enterDraft("River", into: search, in: app)
+                XCTAssertTrue(app.buttons["Maple Studio"].waitForNonExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["River Studio"].exists)
+            }
+            bar.buttons["Done"].tap()
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            if count == 0 {
+                XCTAssertEqual(input.value as? String, draft)
+                app.tabBars.buttons["AI Agents"].tap()
+                XCTAssertTrue(app.buttons["roster-bot.fixture-chief"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["agents-workspace-switch"].exists)
+            }
+        }
+        let computer = launchPreview(home: true)
+        XCTAssertFalse(computer.buttons["home-company"].exists)
+    }
+
+    @MainActor
     func testEraseHistoryIsAtEndOfStandaloneSettings() {
         let app = launchPreview(standalone: true)
         app.buttons["Settings"].tap()
@@ -1104,7 +1235,7 @@ final class ThreadNavigationUITests: XCTestCase {
     #endif
 
     @MainActor
-    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false) -> XCUIApplication {
+    private func launchPreview(queue: Bool = false, standalone: Bool = false, computerHelp: Bool = false, home: Bool = false, deletion: Bool? = nil, quietHome: Bool = false, emptyHome: Bool = false, chiefEmpty: Bool = false, chiefLegacyTitle: Bool = false, fiveReplies: Bool = false, history: Bool = false, deepSeek: Bool = false, consent: Bool = false, companyCount: Int? = nil, workspaces: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         if app.state != .notRunning {
@@ -1120,6 +1251,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.notificationsSeen", "YES"
         ]
         if consent { app.launchArguments.append("-consent-preview") }
+        if let companyCount { app.launchArguments += ["-company-preview", "-company-count-\(companyCount)"] }
         if history { app.launchArguments.append("-history-preview") }
         if deepSeek { app.launchArguments.append("-deepseek-thread-preview") }
         if fiveReplies { app.launchArguments.append("-five-replies-preview") }
@@ -1130,6 +1262,7 @@ final class ThreadNavigationUITests: XCTestCase {
         if chiefEmpty { app.launchArguments.append("-chief-empty-home-preview") }
         if chiefLegacyTitle { app.launchArguments.append("-chief-legacy-thread-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
+        if workspaces { app.launchArguments.append("-computer-switcher-preview") }
         if let deletion {
             app.launchArguments.append("-deletion-preview")
             if deletion { app.launchArguments.append("-deletion-available") }

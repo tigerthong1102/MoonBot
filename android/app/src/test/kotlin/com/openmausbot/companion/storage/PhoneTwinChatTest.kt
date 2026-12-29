@@ -1136,6 +1136,7 @@ class PhoneTwinChatTest {
     @Test fun sharedPlanSubjectsKeepThePriceAndAnAttributedBuyerParagraphIsExcluded() {
         PhoneTwinChat(File(temp.root,"common-plan.db")).use { chat ->
             val memory = chat.memory
+            memory.addDocument("Formatted","**Khách nói:**\nGiá bán gói A: 9 USD.")
             memory.addDocument("Quote","Khách nói như sau:\nGiá bán gói A: 8 USD.")
             assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
             val common = "Gói A và gói B đều có giá bán 29 USD."
@@ -1193,8 +1194,24 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun inlineCostLabelsApplyToAllPlans() {
+        val headings = listOf("**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**")
+        for ((i,title) in headings.withIndex()) {
+            PhoneTwinChat(File(temp.root,"costs-$i.db")).use { chat ->
+                val costs = "$title Gói A: 12 USD, Gói B: 15 USD."
+                chat.memory.addDocument("Cost",costs)
+                for (plan in listOf("A","B")) assertTrue(chat.memory.draftPassages("Giá bán gói $plan?").isEmpty())
+                chat.memory.addDocument("Rates","$costs\n**Giá bán:** Gói A: 29 USD, Gói B: 35 USD.")
+                for ((plan,amount) in listOf("A" to "29 USD","B" to "35 USD")) {
+                    val sale = chat.memory.draftPassages("Giá bán gói $plan?").single()
+                    assertTrue(sale.contains(amount) && !sale.contains("12 USD") && !sale.contains("15 USD"))
+                }
+            }
+        }
+    }
+
     @Test fun emphasizedPurchaseHeadingsKeepCostsOutOfSales() {
-        val headings = listOf("**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**")
+        val headings = listOf("**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**","Giá **mua**:")
         for ((i,title) in headings.withIndex()) {
             PhoneTwinChat(File(temp.root,"emphasis-$i.db")).use { chat ->
                 val internal = "$title\nGói A: 12 USD"

@@ -90,13 +90,13 @@ function priceHeading(line:string) {
 }
 
 export function withoutPurchaseCosts(text:string) {
-  if (!cost.test(text.normalize("NFC"))) return text;
+  if (!cost.test(priceLine(text))) return text;
   const parents:boolean[]=[];
   let purchase=false, saleList=false;
   let pendingPlan="", pendingSale="";
   const keep:string[]=[];
   const rows=text.split(/\r\n?|[\n\f\u2028\u2029]/u);
-  for (const line of rows.flatMap(row=>cost.test(row.normalize("NFC"))
+  for (const line of rows.flatMap(row=>cost.test(priceLine(row))
     ? row.normalize("NFC").split(/(?:[;；]|[,，](?!\p{N})|(?<=[.!?。！？])|[ \t]+(?:và|hay|hoặc|so với))[ \t]*(?=giá[ \t]+(?:mua|bán)(?!\p{L}))/iu)
     : row)) {
     const value=priceLine(line);
@@ -232,8 +232,9 @@ function scopePriceLists(text:string, wanted:readonly string[]) {
     if (!labels(fold(line)).length) return line;
     let heading="";
     return planLines(line,wanted).map(({line:part,hasLabel})=>{
-      if (/(?<!\p{L})giá\s+(?:mua|bán)(?!\p{L})/iu.test(part)) {
-        heading=/^\s*((?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（][^()（）\n]+[)）])?(?:\s*[:：]|(?=\s+gói(?!\p{L}))))/iu.exec(part)?.[1] ?? "";
+      const title=priceLine(part).replace(/^(?:#{1,6}|[-+•])\s+/u,"");
+      if (/(?<!\p{L})giá\s+(?:mua|bán)(?!\p{L})/iu.test(title)) {
+        heading=/^\s*((?:bảng\s+)?giá\s+(?:mua|bán)(?:\s*[(（][^()（）\n]+[)）])?(?:\s*[:：]|(?=\s+gói(?!\p{L}))))/iu.exec(title)?.[1] ?? "";
         return part;
       }
       if (!heading || !hasLabel) return part;
@@ -244,21 +245,26 @@ function scopePriceLists(text:string, wanted:readonly string[]) {
 
 export function recordedPlanText(text:string, label:string | readonly string[], saleRequest:boolean, saleOnly=false) {
   const value=text.normalize("NFC").trimStart();
-  const quoted=customerStatement.test(value);
+  const classified=priceLine(value);
+  const quoted=customerStatement.test(classified);
   if (quoted && !saleRequest) return;
   const wanted=typeof label==="string" ? [label] : label;
   const otherPlans=saleRequest && wanted.length && labels(fold(value)).some(id=>!wanted.includes(id));
-  if (!quoted && !otherPlans && !(saleOnly && cost.test(value))) return text;
-  let passage=quoted ? ownerLines(value) : value;
-  const markdownCosts=saleOnly && cost.test(passage) && /^[ \t]*#{1,6}\s/mu.test(passage);
+  if (!quoted && !otherPlans && !(saleOnly && cost.test(classified))) return text;
+  let passage=quoted ? ownerLines(classified) : value;
+  const markdownCosts=saleOnly && cost.test(priceLine(passage)) && /^[ \t]*#{1,6}\s/mu.test(passage);
   if (wanted.length) passage=scopePriceLists(passage,wanted);
   if (markdownCosts) passage=withoutPurchaseCosts(passage);
   if (wanted.length) {
-    let beforePlans=true;
-    passage=planLines(passage,wanted).filter(({line,matches,hasLabel})=>{
+    let beforePlans=true, rowSelected=false;
+    passage=planLines(passage,wanted).map(({line,matches,hasLabel})=>{
       if (hasLabel) beforePlans=false;
-      return beforePlans || matches || (!markdownCosts && !hasLabel && priceHeading(line));
-    }).map(({line})=>line).join("").trim().replace(/[,，;；]$/u,"")
+      const keep=beforePlans || matches || (!markdownCosts && !hasLabel && priceHeading(line));
+      const end=/[\r\n\f\u2028\u2029]$/u.test(line);
+      const result=keep ? line : rowSelected && end ? "\n" : "";
+      rowSelected=!end && (keep || rowSelected);
+      return result;
+    }).join("").trim().replace(/[,，;；]$/u,"")
       .replace(/^(?:vs\.?|versus|and|or|và|so với|hoặc)\s+(?=giá\s+(?:bán|mua)|(?:gói|goi|plan|tier|model|series|sku)\s)/iu,"");
   }
   if (saleOnly && !markdownCosts) passage=withoutPurchaseCosts(passage);

@@ -804,7 +804,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         val result = StringBuilder()
         var start = 0
         for (match in annotation.findAll(text)) {
-            val inside = priceLine(match.value).drop(1).dropLast(1).trim()
+            val inside = priceLine(match.value).replace(emphasis,"").drop(1).dropLast(1).trim()
             if (!purchasePrice.containsMatchIn(inside)) continue
             if (!costValue.matches(inside)) return null
             result.append(text, start, match.range.first)
@@ -879,7 +879,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         .joinToString("\n").takeIf { it.isNotBlank() }
 
     private fun salePassage(body: String, buying: Boolean, ids: List<String>): String? {
-        val text = priceLine(body)
+        val text = priceLine(body).replace(emphasis,"")
         val quoted = customerClaim.containsMatchIn(text)
         val otherPlans = ids.isNotEmpty() && queryTerms(text).any { ' ' in it && it !in ids }
         if (!quoted && !otherPlans && (buying || !purchasePrice.containsMatchIn(text))) return body
@@ -891,7 +891,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         var pendingPlan: String? = null
         var applies = true
         val recent = mutableListOf<String>()
-        for (owner in if (quoted) ownerLines(body) else body.lineSequence()) {
+        for (owner in if (quoted) ownerLines(body.replace(emphasis,"")) else body.lineSequence()) {
             if (owner.isBlank()) continue
             val ownerLine = if (buying) owner else withoutCostAnnotations(owner) ?: return null
             val retained = StringBuilder()
@@ -937,7 +937,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 val purchasing = purchasePrice.containsMatchIn(clause) && !selling
                 if (selling || purchasing) {
                     purchaseOnly = !buying && purchasing
-                    inlineHeading = if (applies) null else priceHeading.find(part.trimStart())?.value
+                    inlineHeading = if (applies) null else priceHeading.find(part.replace(emphasis,"").trimStart())?.value
                 }
                 if (selling) inPurchase = false
                 if (!buying && purchasing) {

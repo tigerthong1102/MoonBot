@@ -206,7 +206,20 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
       assert.equal(retail(claim),undefined);
       assert.equal(retail(claim+"\n"+price),price);
     }
+    assert.equal(retail("**Khách nói:**\nGiá bán gói B: 8 USD."),undefined);
     assert.equal(retail("Khách nói như sau:\nGiá bán gói B: 8 USD."),undefined);
+    for (const title of ["**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**"]) {
+      const inline=title+" Gói A: 12 USD, Gói B: 15 USD.";
+      const separate=title+"\nGói A: 12 USD\nGói B: 15 USD.";
+      for (const [label,amount] of [["goi a","29 USD"],["goi b","35 USD"]]) {
+        for (const list of [inline,separate,"Giá mua gói A 12 USD và gói B 15 USD."]) {
+          assert.equal(retail(list,label),undefined);
+          const sale=retail(list+"\n**Giá bán:** Gói A: 29 USD, Gói B: 35 USD.",label);
+          assert.ok(sale?.includes(amount),JSON.stringify({list,label,sale}));
+          assert.doesNotMatch(sale,/12 USD|15 USD/u);
+        }
+      }
+    }
     const separate="Giá bán gói A: 19 USD.\nGiá bán gói B: 29 USD.\nCả hai chỉ cho Acme và chưa bao gồm VAT. Cả hai tối đa 5 người dùng.";
     const purchase="Giá mua:\nGói A:\n12 USD\nGiá bán:\n29 USD";
     assert.equal(retail(purchase,"goi a"),"Gói A:\nGiá bán:\n29 USD");

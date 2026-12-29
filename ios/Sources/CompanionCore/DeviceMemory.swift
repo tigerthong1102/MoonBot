@@ -856,9 +856,9 @@ extension PhoneTwinChat {
     private static func ownerPriceText(_ text:String, includePurchase:Bool) -> String? {
         let lines = text.split(omittingEmptySubsequences:false,whereSeparator:\.isNewline).map(String.init)
         var owned = [String]()
-        let quoted = text.precomposedStringWithCanonicalMapping.range(of:customerClaim,options:.regularExpression) != nil
-        for line in quoted ? ownerLines(lines) : lines {
-            let value = line.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
+        let quoted = priceLine(text).range(of:customerClaim,options:.regularExpression) != nil
+        for line in quoted ? ownerLines(lines.map(priceLine)) : lines {
+            let value = priceLine(line)
             if value.range(of:#"(?i)^(?:ví dụ|examples?)\s*[:：]$"#,options:.regularExpression) != nil { continue }
             if !includePurchase && value.range(of:#"(?i)[(（][^()（）]*\bgiá\s+mua\b"#,options:.regularExpression) != nil {
                 guard let cleaned = purchaseAnnotation?.stringByReplacingMatches(in:value,range:NSRange(value.startIndex...,in:value),withTemplate:""),
@@ -890,11 +890,11 @@ extension PhoneTwinChat {
         var title:String?
         var previous = [String]()
         return clauses.map { line in
-            let value = line.precomposedStringWithCanonicalMapping.trimmingCharacters(in:.whitespaces)
+            let value = priceLine(line).replacingOccurrences(of:#"^(?:#{1,6}|[-+•])\s+"#,with:"",options:.regularExpression)
             let plans = queryTerms(offerSubject(value)).filter { $0.contains(" ") }
             defer { previous = plans }
             if value.range(of:#"(?i)\bgiá\h+(?:mua|bán)\b"#,options:.regularExpression) != nil {
-                title = value.range(of:#"(?i)^giá\h+(?:mua|bán)\b(?:\h*[(（][^()（）]+[)）])?(?:\h*[:：](?=\h*\S)|(?=\h+gói\b))"#,options:.regularExpression).map { String(value[$0]) }
+                title = value.range(of:#"(?i)^(?:bảng\h+)?giá\h+(?:mua|bán)\b(?:\h*[(（][^()（）]+[)）])?(?:\h*[:：](?=\h*\S)|(?=\h+gói\b))"#,options:.regularExpression).map { String(value[$0]) }
             } else if let title, !plans.isEmpty || priceEvidence(value) {
                 if plans == previous && !plans.isEmpty && (includePurchase || !title.lowercased().contains("mua")) { return line }
                 return title + " " + value

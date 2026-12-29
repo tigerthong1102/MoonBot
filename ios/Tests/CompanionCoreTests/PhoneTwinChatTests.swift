@@ -294,7 +294,16 @@ final class PhoneTwinChatTests: XCTestCase {
             XCTAssertTrue(a.contains("19 USD") && !a.contains("35 USD"))
             XCTAssertTrue(b.contains("35 USD") && !b.contains("19 USD"))
         }
-        for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**"] {
+        XCTAssertTrue(try passages(second,"**Khách nói:**\nGiá bán gói B: 8 USD.").isEmpty)
+        for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","Giá **mua**:","**Giá** mua:","- **Giá mua:**"] {
+            let costs = title+" Gói A: 12 USD, Gói B: 15 USD."
+            for (query,amount) in [(first,"29 USD"),(second,"35 USD")] {
+                XCTAssertTrue(try passages(query,costs).isEmpty)
+                let sale = try XCTUnwrap(passages(query,costs+"\n**Giá bán:** Gói A: 29 USD, Gói B: 35 USD.").first)
+                XCTAssertTrue(sale.contains(amount) && !sale.contains("12 USD") && !sale.contains("15 USD"))
+            }
+        }
+        for title in ["**Giá mua:**","__Giá mua:__","*Giá mua*:","## **Giá mua (USD):**","Giá **mua**:"] {
             let internalPrice = title+"\nGói A: 12 USD"
             XCTAssertTrue(try passages(first,internalPrice).isEmpty)
             let sale = try XCTUnwrap(passages(first,internalPrice+"\n**Giá bán:**\nGói A: 29 USD").first)

@@ -12,6 +12,7 @@ vi.mock("@/state/api", async original => ({ ...await original<object>(), api: vi
 
 let host: HTMLElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.config = { cloudHome: true, team: false };
   fixture.owner = true;
   vi.mocked(api).mockReset();

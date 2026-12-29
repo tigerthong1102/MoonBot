@@ -314,6 +314,16 @@ it("automatically assigns approved dedicated numbers to separate bots without pu
   expect(f.client.assignShared).not.toHaveBeenCalled();
 });
 
+it("pairs a leading-plus Apple ID without carrier consent and refuses SMS fallback for email", async () => {
+  const f = await fixture(false, new Set([number]));
+  const input = { ...pair, peer: "+tag@example.test", kind: "dedicated" };
+  expect((await f.call({ ...input, fallback: true })).code).toBe(400);
+  const result = await f.call(input);
+  expect(result.data.pairing?.phrase).toMatch(/^SB-\d{9}$/);
+  expect(result.data.pairing?.peer).toBe(input.peer);
+  expect(f.client.provisionDedicated).not.toHaveBeenCalled();
+});
+
 it("never replaces a changed line and never falls back to a paid order when the pool runs out", async () => {
   const f = await fixture(true, new Set([number]));
   const input = { ...pair, kind: "dedicated", fallback: true };

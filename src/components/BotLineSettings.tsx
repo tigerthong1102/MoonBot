@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Phone } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { LINE_CONSENT, type LineState } from "../../shared/imessage-service";
-import { botContact, normalizeIMessageAddress, TEXTING_TERMS } from "../../shared/imessage";
+import { botContact, isIMessagePhone, normalizeIMessageAddress, TEXTING_TERMS } from "../../shared/imessage";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { TextingPhoneField, defaultTextingPhoneDraft, textingPhoneNumber } from "./TextingPhoneField";
@@ -22,6 +22,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
   const id = useId();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<LineState>();
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [apple, setApple] = useState(false);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState(defaultTextingPhoneDraft);
@@ -41,8 +42,9 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     setEmail(""); setPhone(defaultTextingPhoneDraft()); reset();
   }
   const purchase = kind === "dedicated" && state?.canOrder === true;
-  const fallback = kind === "dedicated" && Boolean(address?.startsWith("+"));
+  const fallback = kind === "dedicated" && isIMessagePhone(address);
   const pairing = state?.pairing, session = state?.session, offer = state?.offer;
+  const mayBeRunning = Boolean(session) || unconfirmed;
   const lastReply = session?.lastReply ?? state?.lastReply;
   const permitted = accepted && approved;
   const contact = state?.number ? botContact(state.number) : null;
@@ -58,23 +60,27 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       reading = true;
       try {
         const result = await api<LineState>(path, { signal: abort.signal, background: true });
+        if (typeof result?.configured !== "boolean") throw new Error("invalid_line_state");
         if (rev === seq.current && !abort.signal.aborted) {
           setState(result);
+          setUnconfirmed(false);
           setReadNotice("");
         }
       } catch (error) {
         if (rev === seq.current && !abort.signal.aborted) {
           setState(undefined);
           const denied = accessNotice(error);
-          if (denied) clearSender();
+          const transient = !(error instanceof ApiError) || error.status >= 500 || [408, 429].includes(error.status);
+          setUnconfirmed(transient && mayBeRunning);
+          if (!transient) clearSender();
           setReadNotice(denied ?? t("line.failed"));
         }
       } finally { reading = false; }
     }
     void refresh();
-    const timer = open || session ? setInterval(() => void refresh(), 6000) : undefined;
+    const timer = open || mayBeRunning ? setInterval(() => void refresh(), 6000) : undefined;
     return () => { clearInterval(timer); abort.abort(); };
-  }, [path, open, Boolean(session)]);
+  }, [path, open, mayBeRunning]);
   useEffect(() => () => request.current?.abort(), []);
   async function act(action: Action) {
     const revoke = action === "stop" || action === "unlink";
@@ -91,14 +97,14 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
       const result = await api<LineState>(path, { method: "POST", headers: { "content-type": "application/json" },
         signal: controller.signal, timeoutMs: 65_000, body: JSON.stringify(input) });
       if (controller.signal.aborted) return;
-      setState(result); setPaid(false); setCarrier(false);
+      setState(result); setUnconfirmed(false); setPaid(false); setCarrier(false);
       if (revoke) { clearSender(); setState(await api<LineState>(path, { signal: controller.signal })); }
     } catch (err) {
       if (controller.signal.aborted) return;
       const reason = err instanceof ApiError ? err.body?.error : undefined;
       const denied = accessNotice(err);
       if (denied) {
-        setState(undefined); clearSender(); setReadNotice(denied); return;
+        setState(undefined); setUnconfirmed(false); clearSender(); setReadNotice(denied); return;
       }
       setNotice(t(action === "verify" && reason === "awaiting_first_message" ? "line.awaitingFirst" :
         reason === "not_linked" ? "line.proofMissing" : reason === "model" ? "imessage.model" :
@@ -111,7 +117,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     }
   }
   return <SettingsFoldRow id="bot-line" panelId={id} title={t("line.title")}
-    subtitle={session ? t("imessage.running", { time: new Date(session.until).toLocaleTimeString(), count: session.remaining }) :
+    subtitle={!open && readNotice ? readNotice : session ? t("imessage.running", { time: new Date(session.until).toLocaleTimeString(), count: session.remaining }) :
       state?.number ?? t("line.subtitle", { bot: bot.name })}
     leading={<SettingsMark><Phone size={18} /></SettingsMark>} open={open} onToggle={() => {
       if (busy) return;
@@ -120,6 +126,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
     {open && <section className="flex flex-col gap-3 px-4 pb-4 text-[13px] text-ink">
       {readNotice && <p role="alert">{readNotice}</p>}
       {notice && !readNotice && <p role="alert">{notice}</p>}
+      {unconfirmed && <button type="button" className="ui-button self-start" disabled={busy} onClick={() => void act("stop")}>{t("imessage.stop")}</button>}
       {state && !state.configured && <>
         <p>{t("line.setup")}</p>
         <a href="https://docs.linqapp.com/channel/imessage/getting-started/authentication/" className="self-start underline" target="_blank" rel="noreferrer">{t("line.connect")}</a>
@@ -170,7 +177,7 @@ export function BotLineSettings({ bot }: { bot: { id: string; threadId: string; 
           </> : state.linked ? <>
             <p>{t("imessage.linked")} <bdi>{state.linked}</bdi> · <bdi>{state.number}</bdi></p>
             {contact && <QRCodeSVG value={contact} size={144} marginSize={4} aria-label={t("line.contact")} />}
-            {kind === "dedicated" && state.linked.startsWith("+") && <p>{t("line.fallback")}</p>}
+            {kind === "dedicated" && isIMessagePhone(state.linked) && <p>{t("line.fallback")}</p>}
             {offer && <p>{t("line.consent", { peer: state.linked, model: offer.provider + " / " + offer.model })}</p>}
             <button type="button" className="ui-button self-start" disabled={busy || !permitted}
               onClick={() => void act(offer ? "start" : "review")}>{t(offer ? "line.start" : "line.review")}</button>

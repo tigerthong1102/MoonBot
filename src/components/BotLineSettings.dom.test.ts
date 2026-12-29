@@ -10,7 +10,7 @@ vi.mock("@/state/api", async original => ({ ...await original<object>(), api: vi
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
 afterEach(() => { vi.mocked(api).mockReset(); vi.unstubAllGlobals(); });
 
-it("never orders during render, defaults to shared and requires explicit approval for a paid line", async () => {
+it.each(["hello@example.test", "+tag@example.test"])("never orders during render and requires explicit approval for a paid line with %s", async email => {
   const host = document.createElement("div"), root = createRoot(host);
   const posted: unknown[] = [];
   vi.mocked(api).mockImplementation(async (_, init) => {
@@ -32,7 +32,7 @@ it("never orders during render, defaults to shared and requires explicit approva
     await click(Array.from(host.querySelectorAll("button")).find(b => b.textContent === "Use an Apple ID email instead")!);
     const input = host.querySelector<HTMLInputElement>('input[type="email"]')!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "hello@example.test");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, email);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(checks()).toHaveLength(4);
@@ -44,7 +44,7 @@ it("never orders during render, defaults to shared and requires explicit approva
     await click(checks()[3]!);
     expect(order.disabled).toBe(false);
     await click(order);
-    expect(posted).toEqual([{ action: "pair", accept: TEXTING_TERMS, provider: LINE_CONSENT, peer: "hello@example.test",
+    expect(posted).toEqual([{ action: "pair", accept: TEXTING_TERMS, provider: LINE_CONSENT, peer: email,
       kind: "dedicated", purchase: true, fallback: false }]);
     expect(host.textContent).toContain("without another purchase");
   } finally { await act(async () => root.unmount()); }
@@ -206,6 +206,50 @@ it.each([
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(notice);
     expect(host.textContent).not.toContain("Private");
     expect(vi.mocked(api).mock.calls.filter(([, init]) => init?.body)).toHaveLength(1);
+  } finally { await act(async () => root.unmount()); vi.useRealTimers(); }
+});
+
+it.each(["recover", "stop", "denied", "truncated"])("keeps a private stop action after repeated offline status checks while collapsed (%s)", async mode => {
+  vi.useFakeTimers();
+  const host = document.createElement("div"), root = createRoot(host);
+  const posted: string[] = [];
+  let error = 0, active = true;
+  vi.mocked(api).mockImplementation(async (_, init) => {
+    if (init?.body) {
+      posted.push(JSON.parse(String(init.body)).action);
+      active = false;
+      return { configured: true };
+    }
+    if (error === 200) return {};
+    if (error) throw new ApiError("Private network detail", error);
+    return { configured: true, session: active ? {
+      peer: "owner@example.test", model: "Private model", provider: "Test", remaining: 9, until: Date.now() + 60000,
+    } : undefined };
+  });
+  const tick = () => act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+  const stop = () => [...host.querySelectorAll("button")].find(b => b.textContent === "Stop automatic replies");
+  try {
+    await act(async () => root.render(createElement(BotLineSettings, { bot: { id: "bot", threadId: "t", name: "Test" } })));
+    error = mode === "truncated" ? 200 : 503;
+    await tick();
+    await tick();
+    const reads = vi.mocked(api).mock.calls.length;
+    if (mode === "recover") error = 0;
+    await tick();
+    expect(vi.mocked(api).mock.calls.length).toBeGreaterThan(reads);
+    await act(async () => host.querySelector("button")!.click());
+    expect(stop()).toBeTruthy();
+    if (mode === "recover") {
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(host.textContent).toContain("owner@example.test");
+    } else {
+      expect(host.textContent).not.toMatch(/owner@example|Private/);
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain("confirm the Linq connection");
+      if (mode === "stop") await act(async () => stop()!.click());
+      else { error = 403; await tick(); expect(host.textContent).toContain("Only the bot owner"); }
+      expect(stop()).toBeUndefined();
+    }
+    expect(posted).toEqual(mode === "stop" ? ["stop"] : []);
   } finally { await act(async () => root.unmount()); vi.useRealTimers(); }
 });
 

@@ -66,11 +66,15 @@ export function isIMessageStop(text: string): boolean {
   return /^(?:@StartupBot[\s,:]+)?(?:please\s+)?STOP(?:\s+(?:(?:texting|messaging|contacting)\s+me|sending\s+(?:me\s+)?(?:texts|messages|replies)|(?:these\s+)?(?:messages|texts|replies)))?(?:,?\s+please)?[.!]*$/i.test(text.trim());
 }
 
+export function isIMessagePhone(value: string | null): boolean {
+  return value !== null && /^\+[1-9]\d{5,14}$/.test(value);
+}
+
 export function normalizeIMessageAddress(raw: string): string | null {
   const value = raw.trim();
   if (/^\+[0-9 ()-]+$/.test(value)) {
     const phone = value.replace(/[ ()-]/g, "");
-    return /^\+[1-9]\d{5,14}$/.test(phone) ? phone : null;
+    return isIMessagePhone(phone) ? phone : null;
   }
   if (value.length > 254 || value.includes("..")) return null;
   return /^[a-z0-9_%+'-][a-z0-9._%+'-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(value) &&

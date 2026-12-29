@@ -106,7 +106,7 @@ it("restricts allocation to explicit active iMessage lines with the same resourc
   await expect(f.client.listLines()).rejects.toThrow("linq_unavailable");
 });
 
-it.each(["owner@example.test", "+12025550102"])("pairs only the scoped direct chat and polls exactly one answer for %s", async peer => {
+it.each(["owner@example.test", "+tag@example.test", "+12025550102"])("pairs only the scoped direct chat and polls exactly one answer for %s", async peer => {
   vi.useFakeTimers();
   const f = fixture(peer);
   expect(await f.client.incoming(line, f.item.at, undefined, { peer })).toEqual([f.item]);
@@ -115,7 +115,7 @@ it.each(["owner@example.test", "+12025550102"])("pairs only the scoped direct ch
   f.inbox.push(f.row, { ...f.row, id: "sms-message", service: "SMS" }, { ...f.row, id: "wrong-peer", from: "other@example.test" });
   const generate = vi.fn(async () => "Four.");
   const finished = vi.fn();
-  const session = lineSession(f.client, { line, peer, space, fallback: peer.startsWith("+") }, "fixture", "local", () => true, generate, finished);
+  const session = lineSession(f.client, { line, peer, space, fallback: peer === "+12025550102" }, "fixture", "local", () => true, generate, finished);
   try {
     await vi.advanceTimersByTimeAsync(2500);
     expect(generate).toHaveBeenCalledOnce();
@@ -278,6 +278,12 @@ it.each(["OPT OUT", "Opt-Out", "optout", "UNSUBSCRIBE", "QUIT", "CANCEL", "END"]
     expect(generate).not.toHaveBeenCalled();
     expect(f.send).not.toHaveBeenCalled();
   } finally { session.stop(); }
+});
+
+it("rejects a carrier receipt for a leading-plus email even if fallback was requested", async () => {
+  const f = fixture("+tag@example.test");
+  f.sent.service = "SMS";
+  await expect(f.client.delivery(line, f.peer, space, f.sent.id, new AbortController().signal, true)).rejects.toThrow("linq_unavailable");
 });
 
 it("requires the actual transport and authoritative receipt, even when old delivered flags are set", async () => {

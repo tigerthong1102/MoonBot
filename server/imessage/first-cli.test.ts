@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
+import { parse } from "yaml";
 import { desktopFirstMessage, firstMessage } from "./first-cli.ts";
 import { firstMessageRefusal, runFirstMessageCli, runTextingCli } from "../texting-cli.ts";
 import { messagingOwnerHome } from "./owner-workspace.ts";
@@ -161,6 +162,19 @@ it("guides existing conversations to a verified preview without creating a revie
   expect(call).toHaveBeenCalledTimes(1);
   expect(call).toHaveBeenCalledWith({ ...payload, mode: "review" });
   expect(readdirSync(dir)).toEqual([]);
+});
+
+it("keeps the packaged desktop and its helpers outside personal Messages automation", () => {
+  const root = new URL("../../", import.meta.url);
+  const { mac } = parse(readFileSync(new URL("electron-builder.yml", root), "utf8"));
+  expect(mac.hardenedRuntime).toBe(true);
+  expect(mac.extendInfo?.NSAppleEventsUsageDescription).toBeUndefined();
+  for (const path of [mac.entitlements, mac.entitlementsInherit]) {
+    expect(path).toMatch(/^build\/[\w.-]+\.plist$/);
+    const profile = readFileSync(new URL(path, root), "utf8");
+    expect(profile).toContain("<plist");
+    expect(profile).not.toContain("com.apple.security.automation.apple-events");
+  }
 });
 
 it("never requests Messages or disk access for a local review or status check", () => {

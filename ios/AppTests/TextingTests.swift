@@ -119,6 +119,25 @@ final class TextingTests: XCTestCase {
         XCTAssertEqual(input.manualMessage?.body, "SB-123456789")
     }
 
+    func testLeadingPlusEmailUsesTheSamePhraseInQRAndManualPairing() throws {
+        let email = "+tag@example.test"
+        let qr = code.replacingOccurrences(of: "+12025550100", with: email)
+            .replacingOccurrences(of: "bot@example.test", with: "+12025550101")
+        let request = try XCTUnwrap(TextingChallenge.parse(qr, now: now))
+        XCTAssertFalse(request.requiresCarrierConsent)
+        XCTAssertNil(TextingChallenge.parse(qr.replacingOccurrences(of: "v1:", with: "v2:")
+            .replacingOccurrences(of: "SB-123456789", with: "SB-123456789 ALLOW SMS"), now: now))
+        var input = TextingLinkInput(locale: Locale(identifier: "en_US"), destination: request.destination)
+        input.switchAddressType()
+        input.sender = email
+        input.digits = "123456789"
+        input.accepted = true
+        XCTAssertEqual(input.manualMessage?.body, request.code)
+        XCTAssertEqual(input.reviewedMessage(request, now: now)?.body, request.code)
+        input.destination = "+other@example.test"
+        XCTAssertNil(input.manualMessage)
+    }
+
     func testInternationalNumbersAndContactDrafts() {
         var input = TextingLinkInput(locale: Locale(identifier: "en"), region: "VN")
         XCTAssertEqual(input.countryCode, "+84")

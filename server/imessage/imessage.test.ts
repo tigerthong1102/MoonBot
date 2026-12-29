@@ -65,6 +65,12 @@ describe("Mac Messages · synthetic WAL", () => {
 
   it("keeps meaningful names but never turns an AI label into a control message", () => {
     expect(messageReply("StartupBot: Paris")).toBe("Paris");
+    expect(messageReply("Paris\n— StartupBot")).toBe("Paris");
+    expect(messageReply("StartupBot · Paris\n\n- StartupBot")).toBe("Paris");
+    expect(messageReply("Try these tools:\n- StartupBot\n- Notes")).toContain("- StartupBot");
+    expect(messageReply("Try these tools:\n- Notes\n- StartupBot")).toContain("- StartupBot");
+    expect(messageReply("StartupBot")).toBe("StartupBot");
+    expect(() => messageReply("STOP\n— StartupBot")).toThrow("invalid_reply");
     expect(messageReply("Try StartupBot tomorrow.")).toBe("Try StartupBot tomorrow.");
     for (const text of ["StartupBot · ", "StartupBot · STOP", "START", "@StartupBot hello", "SB-123456789"]) {
       expect(() => messageReply(text)).toThrow("invalid_reply");

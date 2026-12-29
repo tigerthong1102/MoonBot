@@ -23,6 +23,7 @@ vi.mock("../BotAddressSettings", () => ({ BotAddressSettings: ({ bot }: { bot: {
 
 let host: HTMLElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.dispatch.mockReset();
   fixture.selectedId = "room:team";
   fixture.config = { cloudHome: false, team: false };

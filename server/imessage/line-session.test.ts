@@ -305,6 +305,92 @@ it.each(["Budget $200.", "Can I spend $200?"])("retains the correction to %s in 
   } finally { f.session.stop(); vi.useRealTimers(); }
 });
 
+it("shows a skipped private code alongside a valid question until a later valid turn", async () => {
+  const f = conversation();
+  try {
+    f.add("one", "Which plan?");
+    f.add("secret", "My code is 123456789");
+    await f.session.poll();
+    expect(f.session.status.skipped).toBe(true);
+    expect(f.sent).toEqual(["one"]);
+    f.add("two", "How long?");
+    await f.session.poll();
+    expect(f.session.status.skipped).toBeUndefined();
+    expect(JSON.stringify(f.generate.mock.calls)).not.toContain("123456789");
+    expect(f.sent).toEqual(["one", "two"]);
+  } finally { f.session.stop(); }
+});
+
+it.each(["next turn", "long wait", "last turn", "withdrawn", "STOP"])("suppresses a stale answer when a correction arrives during generation (%s)", async mode => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    const prior = mode === "last turn" ? 19 : 0;
+    for (let i = 0; i < prior; i++) {
+      f.add(String(i), "Next?");
+      await f.session.poll();
+    }
+    f.add("original", "Can I spend $200?");
+    f.generate.mockImplementationOnce(async () => {
+      if (mode === "long wait") vi.setSystemTime(Date.now() + 38_000);
+      f.add("revision", "Correction, $20.", Date.now() + 300);
+      return "Spend $200.";
+    });
+    await f.session.poll();
+    expect(f.sent).toHaveLength(prior);
+    expect(f.session.status.remaining).toBe(19 - prior);
+    if (mode === "withdrawn") f.messages.pop();
+    if (mode === "STOP") f.add("stop", "STOP", Date.now() + 400);
+    await f.session.poll();
+    if (mode === "next turn" || mode === "long wait") {
+      expect(f.generate.mock.calls[1]?.[0]).toContain(JSON.stringify({ text: "Can I spend $200?\nCorrection, $20." }));
+      expect(f.generate.mock.calls[1]?.[0]).not.toContain("Spend $200.");
+      expect(f.sent).toEqual(["revision"]);
+      expect(f.session.status.remaining).toBe(18);
+    } else {
+      expect(f.generate).toHaveBeenCalledTimes(prior + 1);
+      expect(f.sent).toHaveLength(prior);
+      if (mode === "last turn") expect(f.session.status.skipped).toBe(true);
+    }
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it.each(["queued", "during generation"])("keeps an independent follow-up outside the burst window (%s)", async mode => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    f.add("one", "Which plan?");
+    function followUp() {
+      f.add("two", "Actually, when can we launch?", Date.now() + 3001);
+      f.add("three", "What about support?", Date.now() + 3500);
+    }
+    if (mode === "queued") followUp();
+    else f.generate.mockImplementationOnce(async () => { followUp(); return "Try the free plan."; });
+    for (let i = 0; i < 3; i++) await f.session.poll();
+    expect(f.sent).toEqual(["one", "two", "three"]);
+    expect(f.ended).not.toHaveBeenCalled();
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
+it("skips an oversized revision without dispatching an outdated answer or clearing unrelated questions", async () => {
+  vi.useFakeTimers();
+  const f = conversation();
+  try {
+    f.add("one", "What is the plan for " + "A".repeat(900) + "?");
+    f.generate.mockImplementationOnce(async () => {
+      f.add("two", "Correction, " + "B".repeat(900), Date.now() + 200);
+      f.add("three", "Separate question?", Date.now() + 4000);
+      return "Old plan";
+    });
+    await f.session.poll();
+    expect(f.session.status.skipped).toBe(true);
+    await f.session.poll();
+    expect(f.sent).toEqual(["three"]);
+    expect(f.ended).not.toHaveBeenCalled();
+    expect(f.generate.mock.calls[1]?.[0]).not.toContain("Old plan");
+  } finally { f.session.stop(); vi.useRealTimers(); }
+});
+
 it("withdraws a changed prompt while the provider waits for a model slot", async () => {
   vi.useFakeTimers();
   const f = conversation();

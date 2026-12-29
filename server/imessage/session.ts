@@ -20,7 +20,9 @@ export function validText(text: string) {
 }
 
 export function messageReply(raw: string) {
-  const text = raw.trim().replace(/^(?:StartupBot\s*[·:]\s*)+/i, "");
+  const plain = raw.trim().replace(/^(?:StartupBot\s*[·:]\s*)+/i, "");
+  const text = plain.replace(/\r?\n[ \t]*[—–-][ \t]*StartupBot$/i, (suffix, at: number) =>
+    /(?:^|\n)[ \t]*[-*•–—][ \t]+/u.test(plain.slice(0, at)) ? suffix : "").trimEnd();
   if (!validText(text) || redactSecretsInText(text) !== text || isIMessageStop(text) ||
       /^(?:START$|@StartupBot(?:[\s,:]|$))/i.test(text)) throw new Error("invalid_reply");
   return text;

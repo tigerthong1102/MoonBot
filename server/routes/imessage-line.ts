@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { normalizeIMessageAddress, TEXTING_TERMS, isIMessageStop } from "../../shared/imessage.ts";
+import { isIMessagePhone, normalizeIMessageAddress, TEXTING_TERMS, isIMessageStop } from "../../shared/imessage.ts";
 import { LINE_CONSENT, type LineState } from "../../shared/imessage-service.ts";
 import { sameModelSelection } from "../../shared/thread-model.ts";
 import { botMoveRefusal } from "../bot-moves.ts";
@@ -167,7 +167,7 @@ export function createLineRoutes(deps: Deps, personal: () => boolean, instance: 
         if (service.source === "linq" && (!pool || data.kind !== "dedicated" || data.purchase)) return fail(400, "invalid");
         const peer = normalizeIMessageAddress(data.peer);
         if (!peer || slot.verified || ((inventory || pool) && data.kind !== "dedicated")) return fail(400, "invalid");
-        const fallback = data.kind === "dedicated" && peer.startsWith("+");
+        const fallback = data.kind === "dedicated" && isIMessagePhone(peer);
         if (data.fallback !== fallback) return fail(400, "invalid");
         const row = registry.get(bot);
         const order = data.kind === "dedicated" && !inventory && !pool && !row?.operation;

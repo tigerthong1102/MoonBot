@@ -1,12 +1,16 @@
 import Foundation
 
 enum TextingAddress {
+    static func isPhone(_ address: String) -> Bool {
+        address.wholeMatch(of: #/\+[1-9][0-9]{5,14}/#) != nil
+    }
+
     static func normalize(_ raw: String) -> String? {
         let value = raw.trimmingCharacters(in: .whitespaces)
         guard !value.isEmpty, value.utf8.count <= 254 else { return nil }
         if value.wholeMatch(of: #/\+[0-9 ()-]+/#) != nil {
             let number = value.filter { !" ()-".contains($0) }
-            return number.wholeMatch(of: #/\+[1-9][0-9]{5,14}/#) != nil ? number : nil
+            return isPhone(number) ? number : nil
         }
         guard !value.contains(".."), !value.contains(".@"),
               value.wholeMatch(of: #/[a-zA-Z0-9_%+'-][a-zA-Z0-9._%+'-]{0,63}@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}/#) != nil else { return nil }
@@ -57,7 +61,7 @@ struct TextingChallenge: Decodable, Equatable {
     let code: String
     let expires: Int64
 
-    var requiresCarrierConsent: Bool { address.hasPrefix("+") && destination.hasPrefix("+") }
+    var requiresCarrierConsent: Bool { TextingAddress.isPhone(address) && TextingAddress.isPhone(destination) }
 
     static func parse(_ value: String, now: Date = .now) -> Self? {
         let carrier = value.hasPrefix("startupbot-imessage-v2:")
@@ -90,13 +94,13 @@ struct TextingLinkInput {
 
     // Phone pairing requires a separate review of the complete carrier phrase.
     var carrierPhrase: String? {
-        guard !useEmail, source != nil, TextingAddress.normalize(destination)?.hasPrefix("+") == true,
-              source != TextingAddress.normalize(destination), digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
+        guard !useEmail, let source, let bot = TextingAddress.normalize(destination), TextingAddress.isPhone(bot),
+              source != bot, digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
         return "SB-" + digits + " ALLOW SMS"
     }
 
     var manualMessage: TextingMessage? {
-        guard let recipient, recipient.hasPrefix("+"), digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
+        guard let recipient, TextingAddress.isPhone(recipient), digits.wholeMatch(of: #/[0-9]{9}/#) != nil else { return nil }
         if useEmail { return .manual(recipient, "SB-" + digits) }
         guard carrierApproved, let carrierPhrase else { return nil }
         return .manual(recipient, carrierPhrase)

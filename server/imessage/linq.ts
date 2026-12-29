@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IMESSAGE_LENGTH, isIMessageStop, normalizeIMessageAddress } from "../../shared/imessage.ts";
+import { IMESSAGE_LENGTH, isIMessagePhone, isIMessageStop, normalizeIMessageAddress } from "../../shared/imessage.ts";
 import { lineCanReply } from "./line-policy.ts";
 import { checked, invalidLinq, linqHttp } from "./linq-http.ts";
 import type { PhotonIncoming as Incoming, PhotonLine as Line, PhotonReceipt as Receipt, PhotonScope as Scope } from "./photon.ts";
@@ -50,7 +50,7 @@ function inbound(m: Message, peer: string, space: string): Incoming | undefined 
   return { id: m.id, spaceId: space, from: peer, text: part.value, at };
 }
 function allowedService(service: string | null | undefined, peer: string, fallback: boolean) {
-  return service === "iMessage" || (fallback && peer.startsWith("+") && (service === "SMS" || service === "RCS"));
+  return service === "iMessage" || (fallback && isIMessagePhone(peer) && (service === "SMS" || service === "RCS"));
 }
 
 export function createLinqClient(apiKey: string, pool: ReadonlySet<string>, transport: typeof fetch = fetch) {

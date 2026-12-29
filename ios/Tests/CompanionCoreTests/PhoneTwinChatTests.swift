@@ -299,6 +299,14 @@ final class PhoneTwinChatTests: XCTestCase {
             let found = try XCTUnwrap(passages(first,sheet).first)
             XCTAssertTrue(found.contains("29 USD") && found.contains("Gói A") && !found.contains("12 USD"),lead)
         }
+        let costTable = "Gói,Giá mua (USD),Ghi chú\nGói A,12,Chưa có giá bán\nGói B,19,Chờ duyệt"
+        for entry in [costTable,costTable.replacingOccurrences(of:",12,",with:",,")] {
+            XCTAssertTrue(try passages(first,entry).isEmpty)
+            XCTAssertTrue(try passages(second,entry).isEmpty)
+            for sale in ["Giá bán gói A: 29 USD, chưa gồm VAT.","Giá bán gói A: 29,99 USD.","Giá bán gói A: 29 USD; tối đa 5 người dùng."] {
+                XCTAssertEqual(try passages(first,entry+"\n"+sale),[sale])
+            }
+        }
         for sheet in ["Gói,Giá mua\nGói A,12 USD","Gói;Giá mua (USD)\nGói A;12 USD",
                       "Gói\tGiá mua\nGói A\t12 USD","| Gói | **Giá mua** |\n|---|---|\n| Gói A | 12 USD |",
                       "Gói,Giá mua,Giá bán\nGói A,12 USD,17 USD","Gói,Giá mua,Ghi chú\nGói A,12 USD,Chưa có giá bán","\"Gói\",\"Giá mua\"\n\"Gói A\",\"12 USD\""] {

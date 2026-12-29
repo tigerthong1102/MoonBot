@@ -1194,6 +1194,22 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun purchaseColumnNotesCannotStartRetailSections() {
+        val costs = "Gói,Giá mua (USD),Ghi chú\nGói A,12,Chưa có giá bán\nGói B,19,Chờ duyệt"
+        for ((i,entry) in listOf(costs,costs.replace(",12,",",,")).withIndex()) {
+            for ((j,sale) in listOf("Giá bán gói A: 29 USD, chưa gồm VAT.","Giá bán gói A: 29,99 USD.","Giá bán gói A: 29 USD; tối đa 5 người dùng.").withIndex()) {
+                PhoneTwinChat(File(temp.root,"columns-$i-$j.db")).use { chat ->
+                    val first = "Giá bán gói A?"
+                    chat.memory.addDocument("Cost",entry)
+                    assertTrue(chat.memory.draftPassages(first).isEmpty())
+                    assertTrue(chat.memory.draftPassages("Giá bán gói B?").isEmpty())
+                    chat.memory.addDocument("Rates","$entry\n$sale")
+                    assertEquals(setOf(sale),chat.memory.draftPassages(first))
+                }
+            }
+        }
+    }
+
     @Test fun saleHeadingsAndTableColumnsPreservePriceOwnership() {
         val question = "Giá bán gói A?"
         for ((i,lead) in listOf("- ","* ","1. ","2) ","+ ","• ","> ").withIndex()) {

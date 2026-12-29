@@ -23,6 +23,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val planStart = Regex("""^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\b""",RegexOption.IGNORE_CASE)
         private val noteTime = Regex("""\p{N}{1,2}[:.]\p{N}{2}[:.]\p{N}{2}(?!.*\.\p{L}[\p{L}\p{N}]*$)""")
         private val saleTitle = Regex("""^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])""")
+        private val planSaleTitle = Regex("""^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\s*[:：-]?\s+(?:giá\s+)?bán(?!\p{L})""")
+        private val saleColumn = Regex("""^\|?\s*["“]?(?:(?:tên\s+)?(?:gói|sản phẩm)|plan|tier|model|series|sku)["”]?\s*[,，;；|\t](?:.*[,，;；|\t])?\s*["“]?\s*giá\s+bán(?!\p{L})""")
         private val planSale = Regex("""(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})""")
         private val saleVerb = Regex("""(?<![\p{L}\p{N}])bán(?![\p{L}\p{N}])""")
         private val priceRecipient = Regex("""(?:^|\s+)cho\s+khách(?![\p{L}\p{N}]).*$""")
@@ -898,10 +900,14 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         for (owner in if (quoted) ownerLines(rows.replace(emphasis,"")) else rows.lineSequence()) {
             if (!buying) {
                 val value = priceLine(owner).replace(emphasis,"")
+                if (table && value.isBlank()) continue
                 if (value.none { it in ",，;；|\t" }) table = false
                 else if (purchasePrice.containsMatchIn(value)) {
                     if (!priceEvidence(value)) table = true
-                } else if (table && sellingPrice.containsMatchIn(value) && !priceEvidence(value)) table = false
+                } else if (table) {
+                    val title = value.replaceFirst(listMarker,"")
+                    if (saleTitle.containsMatchIn(title) || planSaleTitle.containsMatchIn(title) || saleColumn.containsMatchIn(title)) table = false
+                }
                 if (table) continue
             }
             if (owner.isBlank()) continue

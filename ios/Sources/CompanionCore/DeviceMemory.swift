@@ -857,6 +857,10 @@ extension PhoneTwinChat {
         priceLine(line).replacingOccurrences(of:#"^(?:(?:[-+>•]|\d{1,6}[.)])\h+)+"#,with:"",options:.regularExpression)
     }
 
+    private static let saleTitle = #"(?i)^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])"#
+    private static let planSaleTitle = #"(?i)^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\s*[:：-]?\s+(?:giá\s+)?bán(?!\p{L})"#
+    private static let saleColumn = #"(?i)^\|?\s*["“]?(?:(?:tên\s+)?(?:gói|sản phẩm)|plan|tier|model|series|sku)["”]?\s*[,，;；|\t](?:.*[,，;；|\t])?\s*["“]?\s*giá\s+bán(?!\p{L})"#
+
     private static func ownerPriceText(_ text:String, includePurchase:Bool) -> String? {
         let lines = text.split(omittingEmptySubsequences:false,whereSeparator:\.isNewline).map(String.init)
         var owned = [String]()
@@ -865,11 +869,12 @@ extension PhoneTwinChat {
         for line in quoted ? ownerLines(lines.map(priceLine)) : lines {
             let value = priceTitle(line)
             if !includePurchase {
+                if table && value.isEmpty { continue }
                 if value.rangeOfCharacter(from:CharacterSet(charactersIn:",，;；|\t")) == nil {
                     table = false
                 } else if value.range(of:#"(?i)\bgiá\s+mua\b"#,options:.regularExpression) != nil {
                     if !priceEvidence(value) { table = true }
-                } else if table && value.range(of:#"(?i)\bgiá\s+bán\b"#,options:.regularExpression) != nil && !priceEvidence(value) {
+                } else if table && [saleTitle,planSaleTitle,saleColumn].contains(where:{ value.range(of:$0,options:.regularExpression) != nil }) {
                     table = false
                 }
                 if table { continue }
@@ -944,7 +949,7 @@ extension PhoneTwinChat {
             } else if recent.count == 2 && bothPlans(value) {
                 selected = recent.contains(where:requested.contains)
             }
-            let sale = value.range(of:#"(?i)^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])"#,options:.regularExpression) != nil ||
+            let sale = value.range(of:saleTitle,options:.regularExpression) != nil ||
                 (value.range(of:#"(?i)(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})"#,options:.regularExpression) != nil &&
                  (priceEvidence(value) || (!plans.isEmpty && heading)))
             if saleList && !plans.isEmpty && depth > 0 { parents.removeAll() }

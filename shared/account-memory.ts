@@ -86,13 +86,17 @@ function priceTitle(line:string) {
   return priceLine(line).replace(/^(?:(?:[-+>•]|\d{1,6}[.)])[ \t]+)+/u,"");
 }
 
+const saleTitle=/^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])/iu;
+const planSaleTitle=/^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\s*[:：-]?\s+(?:giá\s+)?bán(?!\p{L})/iu;
+const saleColumn=/^\|?\s*["“]?(?:(?:tên\s+)?(?:gói|sản phẩm)|plan|tier|model|series|sku)["”]?\s*[,，;；|\t](?:.*[,，;；|\t])?\s*["“]?\s*giá\s+bán(?!\p{L})/iu;
 function withoutPurchaseTables(text:string) {
   let table=false;
   return text.split(/\r\n?|[\n\f\u2028\u2029]/u).filter(line=>{
     const value=priceTitle(line);
+    if (!value) return !table;
     if (!/[,，;；|\t]/u.test(value)) table=false;
     else if (cost.test(value) && !priceEvidence(value)) table=true;
-    else if (table && /(?<!\p{L})giá\s+bán(?!\p{L})/iu.test(value) && !cost.test(value) && !priceEvidence(value)) table=false;
+    else if (table && !cost.test(value) && (saleTitle.test(value) || planSaleTitle.test(value) || saleColumn.test(value))) table=false;
     return !table;
   }).join("\n");
 }
@@ -117,7 +121,7 @@ export function withoutPurchaseCosts(text:string) {
     const value=priceTitle(line);
     const depth=/^(#{1,6})\s/u.exec(value)?.[1].length ?? 0;
     const named=labels(fold(value)).length>0;
-    const selling=/^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])/iu.test(value) ||
+    const selling=saleTitle.test(value) ||
       (/(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})/iu.test(value) && (priceEvidence(value) || (named && /[:：]$/u.test(value))));
     if (saleList && named && depth) parents.length=0;
     if (value) saleList=!depth && selling && priceHeading(value);

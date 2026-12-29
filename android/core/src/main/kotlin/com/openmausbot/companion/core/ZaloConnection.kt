@@ -40,6 +40,7 @@ class ZaloDesk(
     val answers: Answers? = null,
     val phase: String? = null, val canManage: Boolean = false,
     val answerReview: Boolean = false,
+    val sendingPaused: Boolean = false,
 ) {
     @Serializable
     class Answers(val text: String, val automatic: Boolean, val draftOnly: Boolean = false)

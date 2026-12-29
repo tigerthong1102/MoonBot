@@ -24,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -47,6 +49,7 @@ private class ZaloAnswerDraft(saved: ZaloDesk.Answers) {
     val expanded = mutableStateOf(false)
     val text = mutableStateOf(saved.text)
     val automatic = mutableStateOf(saved.automatic)
+    val rejected = mutableStateOf(false)
 }
 
 @Composable
@@ -59,6 +62,7 @@ private fun ZaloAnswersEditor(
     var expanded by draft.expanded
     var text by draft.text
     var auto by draft.automatic
+    var rejected by draft.rejected
     var invalid by remember { mutableStateOf(false) }
     var choices by remember { mutableStateOf<List<String>>(emptyList()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -115,14 +119,18 @@ private fun ZaloAnswersEditor(
                         TextButton(onClick = {
                             val next = (if (text.isEmpty()) "" else text + "\n") + line
                             invalid = next.length > 6000
-                            if (!invalid) text = next
+                            if (!invalid) { text = next; rejected = false }
                         }, enabled = editable && line !in text.lines()) { Text("+ $line") }
                     }
                 }
                 TextButton({ choices = emptyList() }) { Text(tr("Đóng danh sách", "Close list")) }
             }
-            OutlinedTextField(text, { text = it; invalid = false }, Modifier.fillMaxWidth(), enabled = editable, minLines = 3, maxLines = 8,
+            OutlinedTextField(text, { text = it; invalid = false; rejected = false }, Modifier.fillMaxWidth(),
+                enabled = editable, minLines = 3, maxLines = 8, isError = rejected || text.length > 6000,
                 placeholder = { Text(tr("Câu hỏi = câu trả lời công khai", "Question = public answer")) })
+            if (rejected) Text(tr("Chưa lưu. Mỗi dòng cần một câu hỏi riêng theo mẫu “Câu hỏi = Câu trả lời”. Chỉ dùng thông tin cố định, không ghi giá, thanh toán hay thao tác đơn.",
+                "Not saved. Use a unique question = answer on each line. Include only fixed facts, leaving out prices, payments and order actions."),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
             if (invalid || text.length > 6000) Text(tr("Kiểm tra tệp bài học AI Twin và giới hạn 6.000 ký tự cho các câu đã chọn.",
                 "Check the AI Twin lessons file and the 6,000-character selection limit."), color = MaterialTheme.colorScheme.error)
             if (!saved.draftOnly) ZaloCheckbox(tr("Tự trả lời khi khớp", "Auto-reply on a match"), auto, enabled = editable) {
@@ -131,7 +139,7 @@ private fun ZaloAnswersEditor(
             Text(if (auto) tr("Chỉ tự trả lời thông tin cố định như giờ mở cửa, địa chỉ hoặc liên hệ. Câu khác cần bạn duyệt.",
                 "Auto-replies are for fixed facts such as hours, location or contact details. Review other replies yourself.")
                 else tr("Ken chỉ gợi ý để bạn duyệt.", "Ken only suggests replies for review."))
-            Button(onClick = { save(text, auto) }, enabled = canSave && text.length <= 6000 &&
+            Button(onClick = { save(text, auto) }, enabled = canSave && !rejected && text.length <= 6000 &&
                 (text != saved.text || auto != saved.automatic)) { Text(tr("Lưu cho Bot này", "Save for this bot")) }
         }
     }
@@ -189,8 +197,14 @@ internal fun ZaloDashboard(
             order.paid == 0L && order.phase != "done") return null
         return tr("Đã thu ", "Received ") + money(order.paid) + tr(" · Còn ", " · Due ") + money(order.total - order.paid)
     }
+    val view = data
+    val phase = view?.phase ?: shop.phase
+    val answers = view?.answers?.takeIf { view.active && phase == "active" }
+    // Drafts survive lazy row disposal but must never be saved in an Android instance-state bundle.
+    val answerDraft = remember(owner.binding, shop.slot, shop.thread, epoch, view?.authority,
+        answers?.text, answers?.automatic, answers?.draftOnly) { answers?.let(::ZaloAnswerDraft) }
     suspend fun load(page: Int? = null, edit: ZaloRequest.Edit? = null) {
-        if (busy || disconnected || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (busy || disconnected || confirm != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val prior = data
         val draftIds = drafts.filterValues { it.isNotEmpty() }.keys.sorted()
         if (page != null) focusTicket = null
@@ -222,8 +236,11 @@ internal fun ZaloDashboard(
                 }
             }
             val result = session.zaloConnection(epoch, action)
+            if (edit == null && confirm != null) return
             val next = result?.desk
             when {
+                edit is ZaloRequest.Answers && result?.phase == "invalid_answers" && answerDraft != null ->
+                    answerDraft.rejected.value = true
                 edit == ZaloRequest.Control.DISCONNECT && result?.phase == "disconnected" &&
                     result.slot == shop.slot && result.thread == shop.thread -> {
                     warning = null
@@ -251,6 +268,13 @@ internal fun ZaloDashboard(
             }
         } finally { writing = false; busy = false }
     }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) confirm = null
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(owner.binding, shop.slot, shop.thread, epoch, focus, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive && !disconnected) { load(); delay(15_000) }
@@ -262,15 +286,9 @@ internal fun ZaloDashboard(
         Text(shopLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         IconButton(onClick = { scope.launch { load() } }, enabled = !busy && !disconnected) { Icon(Icons.Filled.Refresh, tr("Làm mới", "Refresh")) }
     }
-    val view = data
     val histories = remember(view) { view?.customerHistories().orEmpty() }
-    val phase = view?.phase ?: shop.phase
     val write = view?.active == true && phase == "active" && !busy && warning == null
     val paused = view?.active == false && phase == "paused"
-    val answers = view?.answers?.takeIf { view.active && phase == "active" }
-    // Drafts survive lazy row disposal but must never be saved in an Android instance-state bundle.
-    val answerDraft = remember(owner.binding, shop.slot, shop.thread, epoch, view?.authority,
-        answers?.text, answers?.automatic, answers?.draftOnly) { answers?.let(::ZaloAnswerDraft) }
     LazyColumn(Modifier.fillMaxWidth().imePadding(), state = list, contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -309,6 +327,11 @@ internal fun ZaloDashboard(
                 Text(tr("2. Mở “Đối chiếu tin chưa rõ kết quả” nếu có. So sánh nội dung và giờ gửi với hội thoại Zalo.", "2. Open “Review uncertain receipts” if shown. Compare the reply and time with the Zalo chat."))
                 Text(tr("3. Nếu khách đã nhận, chọn “Đã kiểm tra, bên nhận có tin”. Nếu muốn bỏ tin này, chọn “Dừng câu trả lời này”.", "3. If the reply arrived, choose “I verified the message arrived”. To discard it, choose “Stop this reply”."))
             }
+        }
+        if (view.sendingPaused && !view.answerReview) item {
+            Text(tr("Cửa hàng tạm dừng gửi vì có tin chưa rõ kết quả. Đừng gửi lại. Trên StartupBot bản web, mở Zalo, chọn cửa hàng này rồi chọn “Đối chiếu tin chưa rõ kết quả”.",
+                "Sending is paused because a message is unconfirmed. Don’t resend. In StartupBot on the web, open Zalo, select this shop and choose “Review uncertain receipts”."),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
         }
         if (view.sendLimitReached) item {
             Text(tr("Đã hết lượt gửi. Kiểm tra các tin đang chờ trước khi báo khách.",
@@ -591,13 +614,18 @@ internal fun ZaloDashboard(
                                     modifier = Modifier.semantics { stateDescription = title },
                                 ) { Text(suggestion) }
                             }
+                            val excess = draft.trim().length - 1500
                             OutlinedTextField(draft, { drafts[ticket.id] = it }, Modifier.fillMaxWidth(), enabled = !writing,
+                                maxLines = 8, isError = excess > 0,
                                 label = { Text(tr("Trả lời khách", "Reply to customer")) })
+                            if (excess > 0) Text(tr("Vượt $excess ký tự. Tối đa 1.500 ký tự.",
+                                "$excess ${if (excess == 1) "character" else "characters"} over the 1,500 limit."),
+                                color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = {
                                 val prompt = tr("Gửi vào hội thoại ", "Send to conversation ") + code + "?"
                                 confirm = prompt to ZaloRequest.Reply(ticket, draft.trim())
                             }, modifier = Modifier.semantics { stateDescription = title },
-                                enabled = ticket.canReply && write && draft.isNotBlank() && draft.trim().length <= 1500) { Text(tr("Gửi", "Send")) }
+                                enabled = ticket.canReply && write && draft.isNotBlank() && excess <= 0) { Text(tr("Gửi", "Send")) }
                         }
                         if (text.isNotBlank()) ZaloShareTools(text, vi)
                     }

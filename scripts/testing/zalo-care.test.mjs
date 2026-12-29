@@ -50,6 +50,9 @@ it("keeps requests out of orders, shifts and revenue, notifying only the shop on
   expect((await stock(3)).tickets[0].version).toBe(ticket.version);
   const row=await stock(1);
   expect(row.tickets[0].check.vi).toContain("không còn đủ");
+  expect(row.tickets[0].version).not.toBe(ticket.version);
+  await expect(test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+    text:"Đủ phần rồi",consent:true},ready)).rejects.toThrow("shop_changed");
   expect(row.orders).toEqual([]);
   expect((await test.command("report",{period:"all"})).totals.gross).toBe(0);
   await say("Hủy nhắc hàng");
@@ -67,6 +70,32 @@ it.each(["Hủy nhắc hàng","Stop stock alerts"])("rejects a stale draft when 
   await expect(test.command("ticketReply",{...scope,text:"Cơm gà có lại rồi",consent:true,
     ticketVersion:taken.tickets[0].version},taken)).rejects.toThrow("shop_changed");
   expect(JSON.stringify(test.bot.sent)).not.toContain("Cơm gà có lại rồi");
+});
+it("checks a drafted availability reply after another customer takes the last item",async()=>{
+  await say("Khi nào có cơm gà báo em nhé");
+  const ready=await stock(1), ticket=ready.tickets[0];
+  await say("1 cơm gà tự lấy","second");
+  const next=await say("Chốt DH001-1","second");
+  expect(next.orders[0].phase).toBe("kitchen");
+  const stale={id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,text:"Có hàng rồi nhé",consent:true};
+  await expect(test.command("ticketReply",stale,ready)).rejects.toThrow("shop_changed");
+  await expect(test.command("ticketReply",stale,next)).rejects.toThrow("shop_changed");
+  expect(JSON.stringify(test.bot.sent)).not.toContain(stale.text);
+});
+it("replaces an unmet reminder if a new smaller request can already be filled",async()=>{
+  await say("Khi nào có 3 cơm gà báo em nhé");
+  await stock(1);
+  await say("Khi nào có 1 cơm gà báo em nhé");
+  expect((await stock(3)).ticketTotal).toBe(0);
+});
+it("does not clear a separate restock request when answering a complaint",async()=>{
+  await say("Khi nào có cơm gà báo em nhé");
+  await say("Đơn hôm qua giao thiếu");
+  const row=await stock(1),t=row.tickets[0];
+  expect(t.check.vi).toContain("đã nhờ báo");
+  const answered=await test.command("ticketReply",{authority:row.authority,id:t.id,ticketVersion:t.version,
+    text:"Bạn gửi giúp mình mã đơn nhé",consent:true},row);
+  expect(answered.tickets[0].check.vi).toContain("đã nhờ báo");
 });
 it("clears the exact reminder when the customer confirms, not at the quotation",async()=>{
   await say("Khi nào có cơm gà báo em nhé");
@@ -158,6 +187,18 @@ it("never carries an expired, withdrawn or forgotten request across a new grant"
   await stock(5);
   expect((await alerts()).count).toBe(0);
 });
+it.each([["Quên món","Quên thông tin"],["Forget my orders","Forget my profile"]])(
+  "clears item reminders but keeps the separate profile after %s",async(items,profile)=>{
+    await say("Nhớ thông tin: Tên: Mai; Sở thích: Cơm chay");
+    await say("Khi nào có cơm gà báo em nhé");
+    await say(items);
+    await stock(2);
+    expect((await alerts()).count).toBe(0);
+    const row=await say("Có chỗ đậu xe không?");
+    expect(row.tickets[0].check.vi).toContain("Mai · Thích Cơm chay");
+    const erased=await say(profile);
+    expect(JSON.stringify(erased.tickets)).not.toContain("Mai");
+  });
 it("remembers only declared fields for this private chat, keeps them out of suggestions and never fills checkout",async()=>{
   const user="first";
   const receipt=await say("Nhớ thông tin: Tên: Mai; Tuổi: 32; SĐT: 0900000011; Địa chỉ: 11 Phố X; Sở thích: Cơm chay",user);

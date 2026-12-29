@@ -456,7 +456,7 @@ function CounterDialog({web,initial,close,openZalo}:DialogProps & {openZalo:(pan
           }}><option value="kiotviet">KiotViet Retail</option><option value="sapo">Sapo Web</option></Select></label>
           {!link?<button className={button} onClick={()=>setPanel(provider)}>{t("connectors.action.connect")} {title(provider)}</button>:<>
             <p>{title(provider)} · {link.store}</p>
-            {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{provider==="sapo"?t("business.retail.view"):t("business.transfer.loadCatalog")}</button>:<>
+            {!catalog?<button className={button} onClick={()=>void run(openCatalog)}>{provider==="sapo"?t("business.order.choose"):t("business.transfer.loadCatalog")}</button>:<>
               {provider==="kiotviet"?<label>{t("business.transfer.branch")}<Select size="body" className={picker} aria-label={t("business.transfer.branch")} value={branch} onChange={e=>{setBranch(Number(e.target.value));setProof(undefined);}}>
                 <option value={0}>{t("business.transfer.chooseBranch")}</option>{catalog.branches.map(a=><option key={a.id} value={a.id}>{a.name} #{a.id}</option>)}</Select>
                 {catalog.branches.map(a=>a.id===branch && <bdi key={a.id} className="mt-1 block text-ink-secondary">{a.name} #{a.id}</bdi>)}</label>:<p>{t("business.transfer.sapoDestination")}</p>}

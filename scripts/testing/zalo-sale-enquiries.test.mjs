@@ -16,6 +16,16 @@ async function setup(desk=true,products=[{name:"Cơm gà",price:45000,limit:5}])
   await test.activate();
   return test;
 }
+it.each(["2 cơm gà ship 23 Lê Lợi hết nhiêu?","2 com ga giao 23 le loi het bn"])(
+  "quotes the delivery total without creating or reserving an order · %s",async query=>{
+    const {hook,event,command,bot,f}=await setup();
+    await hook(event("ask",query));
+    await vi.waitFor(()=>expect(bot.sent.at(-1)?.text).toContain("Tổng 105.000 ₫"));
+    expect(bot.sent.at(-1).text).toContain("chưa lên đơn");
+    expect(bot.sent.at(-1).text).not.toContain("23 Lê Lợi");
+    expect((await command("sync")).orders).toEqual([]);
+    expect(f.generations).toHaveLength(0);
+  });
 it.each(["Bí đỏ","Súp bí đỏ"])("distinguishes %s from spilled food in quotes, purchases and availability requests",async name=>{
   const {hook,event,command,bot}=await setup(true,[{name,price:27000,limit:5}]);
   for(const [i,item] of [name,name==="Bí đỏ"?"bi do":"sup bi do"].entries()){

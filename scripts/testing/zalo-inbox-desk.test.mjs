@@ -32,7 +32,8 @@ it.each(["owner","staff"])("keeps a closed parking enquiry and its queued acknow
   const store={save:vi.fn(),publish:vi.fn(),record:vi.fn(),acknowledged:()=>true,
     enqueue:(_row,id)=>pending.add(id),cancelPending:(_row,id)=>pending.delete(id),
     releasePending:vi.fn(),cancelRole:vi.fn(),inventory:{delivered:vi.fn()},
-    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{care:{handled:vi.fn(),clear:vi.fn()},find:()=>ticket,byId:()=>ticket,put:(_row,item)=>{ticket=item;}}};
+    favorites:{request:vi.fn(),completed:vi.fn()},inbox:{care:{handled:vi.fn(),clear:vi.fn(),
+      read:vi.fn(),version:(_row,item)=>item.version},find:()=>ticket,byId:()=>ticket,put:(_row,item)=>{ticket=item;}}};
   const events=shopEvents(store,()=>now,true);
   const send=(text,person={sender:"buyer",chat:"room"})=>events.inbound(row,{
     senderId:person.sender,conversationId:person.chat,timestamp:++now,messageId:String(now),text});

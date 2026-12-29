@@ -518,6 +518,11 @@ it.each([
   "DH001 giao thiếu 1 phần. Đừng cử tài xế tới nữa",
   "DH001 giao thiếu 1 phần. Tôi không còn ở địa chỉ cũ, mai hẵng giao",
   "DH001 giao thiếu 1 phần. Bảo tài xế quay đầu ngay nhé",
+  "DH001 giao thiếu 1 phần, báo tài xế quay xe đi, mình không lấy nữa",
+  "DH001 giao thiếu 1 phần. Dừng hết các đơn",
+  "DH001 giao thiếu 1 phần. Dừng đơn giúp em",
+  "DH001 giao thiếu 1 phần. Đừng tiếp tục giao nữa",
+  "DH001 giao thiếu 1 phần, tài xế thu em 60k rồi",
   "DH001 giao thiếu 1 phần nên em từ chối nhận hàng đang tới",
   "DH001 giao thiếu 1 phần giờ em từ chối nhận hàng",
   "DH001 bị đổ hết giờ giao vào 19h nhé",
@@ -749,6 +754,8 @@ it.each([0,1])("preserves the driver failure and the customer hold with %i sends
 });
 
 it.each(["Đơn DH001 giao thiếu vì tài xế chở nhầm hàng.",
+  "DH001 giao đúng đơn nhưng thiếu 1 phần.",
+  "DH001 hôm qua giao thiếu nên em đã dừng đơn.",
   "Đơn DH001 hôm qua không có giao đủ 3 suất, giao thiếu một suất.",
   "Đơn DH001 tôi nhận hàng lúc 12h nhưng giao thiếu 1 phần",
   "Đơn DH001 đã nhận hàng lúc 12h, kiểm lại giúp tôi vì giao thiếu một phần",
@@ -764,6 +771,7 @@ it.each(["Đơn DH001 giao thiếu vì tài xế chở nhầm hàng.",
   "DH001 giao thiếu, hôm qua giao muộn hơn giờ hẹn.",
   "DH001 giao thiếu. Hôm qua tài xế đã quay lại lấy hàng rồi nhé.",
   "DH001 giao nhầm, hôm qua em đã bảo tài xế quay đầu về rồi.",
+  "DH001 giao nhầm, hôm qua em đã bảo tài xế quay xe rồi.",
   "DH001 giao nhầm, hôm qua lúc 7 giờ em đã bảo tài xế quay đầu về rồi.",
   "Đơn DH001 giao thiếu. Tài xế của shop đã đến lúc 12h hôm đó.",
   "Đơn DH001 hôm qua giao thiếu. Hôm đó tài xế đến lúc 7 giờ.",
@@ -836,6 +844,8 @@ it("separates a past cancellation from current instructions in the same message"
     "Refund this order DH001", "DH001 never arrived, refund this one please"])
     expect(namesClosedOrder(q,book,"a",4),q).toBe(true);
   for(const q of ["không giao đơn hôm nay nữa","chuyển sang tự lấy","khoan ship","đổi sang giao 15 Lê Lợi giúp em",
+    "kêu tài xế quay xe","shipper quay xe đi","mình ko lấy nữa","đừng qua nữa","đừng tới nữa","đừng đến nữa",
+    "dung het cac don","dừng tất cả đơn","đừng có tiếp tục ship","dừng chuyển hàng",
     "giao qua 25 Lê Lợi","ship qua 25 Lê Lợi","đừng có thu tiền","chưa cần giao","nhờ tài xế quay lại",
     "em đã CK cho đơn hôm nay rồi","đơn thứ 2 đổi địa chỉ","ko giao nữa","I paid for today's order","I already paid","đã chuyển khoản"]){
     expect(namesClosedOrder("DH001 giao thiếu, "+q,book,"a",4),q).toBe(false);

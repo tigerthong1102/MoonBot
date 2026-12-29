@@ -96,6 +96,7 @@ export function namesClosedOrder(raw,book,customer,at) {
   // Never let the past reference hide a current delivery or payment change.
   const q=normalizeOrderText(markShortfall(raw).replace(/(?<!\p{L})hoãn(?!\p{L})/giu,"postpone")
     .replace(/(?<!\p{L})chở(?!\p{L})/giu,"mang")
+    .replace(/(?<!\p{L})đúng(?=\s+đơn(?!\p{L}))/giu,"correct")
     .replace(/[\r\n]+/g,"; ")).replace(/\b(?:da|bi) huy\b/g,"cancelled")
     // Resolve references to a day against the closest explicit date.
     .replace(/\bhom do\b/g,(term,offset,text)=>{
@@ -105,7 +106,7 @@ export function namesClosedOrder(raw,book,customer,at) {
     // Exclude reported speech and elapsed waits, not a later request
     // appended to the same message.
     .replace(/\b(?:da|vua|tung) (?:phai )?(?:doi|cho)(?: them)? (?=(?:\d+|mot|hai|ba) ?(?:phut|gio|tieng|ngay|p|ph|h|min(?:ute)?s?)\b)/g,"waited ")
-    .replace(/\b(?:da|vua|tung) (?:bao|keu|nho|goi|nhan|yeu cau|cho) (?:anh )?(?:tai xe|shipper) (?:quay (?:lai|ve|dau)|tro ve|vong lai|dung xe)\b/g,
+    .replace(/\b(?:da|vua|tung) (?:bao|keu|nho|goi|nhan|yeu cau|cho) (?:anh )?(?:tai xe|shipper) (?:quay (?:lai|ve|dau|xe)|tro ve|vong lai|dung xe)\b/g,
       (verb,offset,text)=>{
         // A current order can follow yesterday's complaint in one sentence.
         // “con tôi” and “còn ở nhà” alone do not identify a new trip.
@@ -141,7 +142,7 @@ export function namesClosedOrder(raw,book,customer,at) {
   const directive=q.replace(/[\s,;:.!?…–—-]+/g," ");
   const waitForApproval=/\b(?:cho|doi) (?:.{0,48}\b(?:roi moi|moi duoc|roi hay|roi|moi|hay)|(?:(?:em|minh|toi|anh|chi|khach) )?(?:xac nhan|dong y|(?:nhan|bao|goi|phan hoi) lai)\b.{0,45}) (?:di )?(?:giao|ship|gui|mang|thu)\b/;
   const reschedule=/\b(?:giao|ship|gui|mang|thu) (?:lai )?(?:hang |don )?(?:sau|truoc|muon hon|tre hon|som hon|luc)\b/;
-  const recall=/\b(?:quay (?:lai|ve|dau)|tro ve|vong lai|dung xe)\b/;
+  const recall=/\b(?:quay (?:lai|ve|dau|xe)|tro ve|vong lai|dung xe)\b/;
   // Scope time markers to the instruction. A polite ending can also
   // accompany an account of a completed trip.
   const pastTrip=/\b(?:hom qua|hom kia|hom truoc|lan truoc|lan do|cach day|(?:da|vua) (?:giao|ship|nhan hang|quay|tro ve|vong lai|dung xe)|(?:tai xe|shipper) (?:\w+ ){0,4}(?:da|vua) (?:den|toi)|(?:toi|em|minh) nhan hang luc|yesterday|ago|arrived|received)\b/;
@@ -162,6 +163,11 @@ export function namesClosedOrder(raw,book,customer,at) {
     if(/\b(?:dung|khoan|khoi) (?:cu|goi|bao|keu) (?:tai xe|shipper)\b/.test(part))return true;
     if(recall.test(part) && /\b(?:bao|keu|nho|goi|vui long|yeu cau|nhan|hay|cho) (?:anh )?(?:tai xe|shipper) (?:quay|tro ve|vong lai|dung xe)\b/.test(part))return true;
     if(pastTrip.test(part))return false;
+    // A complaint can be followed by a stop request without a second ID.
+    // Keep a report of receiving the correct order ("đúng đơn") distinct.
+    if(/(?<!\b(?:da|vua|tung|giao|nhan) )\bdung (?:het (?:cac )?|tat ca (?:cac )?|cac )?don\b(?! (?:do|ay|cu|truoc|dh[ -]?\d+)\b)/.test(part) ||
+      /\bdung (?:co )?(?:tiep tuc (?:giao|ship|gui|thu)|chuyen hang)\b/.test(part))return true;
+    if(/\b(?:(?:khong|ko|k) lay|(?:dung|khoi) (?:qua|den|toi)) nua\b/.test(part))return true;
     if(destinationChange.test(part) || refusal.test(part) || /\btu choi nhan (?:hang|don)\b/.test(part))return true;
     if(!/\bdh[ -]?\d+\b/.test(part) && /\b(?:tu choi|khong|ko|k) nhan hang\b(?! (?:du|thieu|dung))/.test(part))return true;
     if(!travel.test(part))return false;

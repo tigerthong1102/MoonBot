@@ -19,6 +19,9 @@ it("flags a lost auto-reply receipt without exposing the conversation, looking u
     await hook(event("private-buyer",question));
     await vi.waitFor(async()=>expect((await command("sync")).held?.orderId).toBe("answers"));
     const binding="a".repeat(64);
+    const invalid={action:"answers",slot,thread,binding,revision:row.revision,authority:row.authority,consent:true,text:"Thiếu dấu bằng",automatic:false};
+    expect(await mobileZaloConnection(invalid,async()=>({phase:"invalid_answers",privateData:"hidden"}))).toEqual({phase:"invalid_answers"});
+    await expect(mobileZaloConnection({action:"desk",slot,thread,binding},async()=>({phase:"invalid_answers"}))).rejects.toThrow("shop_changed");
     const attention=()=>mobileZaloConnection({action:"attention",binding},request=>command(request.action));
     const mobile=await attention();
     expect(mobile.attention).toEqual({count:1,kind:"question",topic:"answerReview",id:expect.stringMatching(/^YC-held-/),thread});
@@ -43,7 +46,12 @@ it("flags a lost auto-reply receipt without exposing the conversation, looking u
         expect(ticket.draftOnly).toBeUndefined();
       }
     }
+    const paused=await readDesk({held:{role:"driver",orderId:"DH002"}});
+    expect(paused.desk.sendingPaused).toBe(true);
+    expect(paused.desk.answerReview).toBeUndefined();
+    expect(paused.desk.tickets[0].draftOnly).toBe(true);
     const restored=await readDesk({held:undefined,providerPlan:false,limit:10,used:8});
+    expect(restored.desk.sendingPaused).toBeUndefined();
     expect(restored.desk.tickets[0].canReply).toBe(true);
     expect(restored.desk.tickets[0].draftOnly).toBeUndefined();
     for(const privateValue of [question,"private-buyer",held.held.id])expect(JSON.stringify(blocked)).not.toContain(privateValue);

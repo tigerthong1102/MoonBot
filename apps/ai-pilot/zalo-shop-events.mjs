@@ -189,15 +189,22 @@ export function shopEvents(store,clock,desk=false) {
         return true;
       }
       let reply=request.reply;
-      if(request.cancel)care.stop(row,customer,e.timestamp);
-      if(request.watch && care.cancelled(row,customer,e.timestamp)){store.save(row);return true;}
-      const saved=(request.card || request.watch)?care.remember(row,customer,e,request):true;
+      if(request.cancel){
+        const ticket=store.inbox.find(row,customer);
+        if(ticket)store.cancelPending(row,ticket.id,payload=>payload.replyScope?.stockAlert);
+        care.stop(row,customer,e.timestamp);
+      }
+      if((request.watch || request.satisfied) && care.cancelled(row,customer,e.timestamp)){store.save(row);return true;}
+      const saved=(request.card || request.watch || request.satisfied)?care.remember(row,customer,e,request):true;
       if(saved==="stale"){store.save(row);return true;}
       if(!saved){
         reply=/^(?:please |notify |let me )/.test(text)?"You have five pending reminders. Send “Stop stock alerts” to clear them.":
           "Bạn đã có 5 lời nhắc. Nhắn “Hủy nhắc hàng” để xóa trước khi thêm mới.";
       }
-      // Never forward a profile command to an order, a ticket, or a model.
+      if(request.satisfied && desk && store.atLimit(row)){
+        captureTicket(store,row,customer,e,admitted,clock(),false);
+        return true;
+      }
       if(!store.recentAnswer(row,e.conversationId,reply) && !(desk && store.atLimit(row))){
         const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
         store.enqueue(row,id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer));
@@ -295,6 +302,7 @@ export function shopEvents(store,clock,desk=false) {
       captureTicket(store,row,customer,e,admitted,clock(),desk===true||(!desk&&overflow),{overflow});
       return true;
     }
+    if(active && autoTopic(admitted) && tryGuide())return true;
     const ticket=!active && store.inbox.find(row,customer);
     // A full ticket can have older instructions outside its retained history.
     // Customers often send one instruction in several short messages.

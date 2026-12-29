@@ -3,6 +3,7 @@ import {digest} from "./ledger-digest.mjs";
 import {open,seal} from "./ledger-seal.mjs";
 import {available,careHint} from "./zalo-care.mjs";
 
+const maxWatches=5;
 const peerOf=(row,customer)=>digest(JSON.stringify([row.endpoint,customer]));
 const scope=(r,peer)=>JSON.stringify(["zalo-care-v1",r.owner,r.slot,r.bot,r.endpoint,peer]);
 
@@ -51,6 +52,14 @@ export function careStore(db,key,clock,put,find){
     if(!g)return;
     const state=read(row,customer)??{customer,watches:[]};
     let changed=false;
+    if(request?.satisfied){
+      const {name,unit}=request.satisfied;
+      const prior=state.watches.find(w=>w.name===name && w.unit===unit);
+      if(prior && prior.at>event.timestamp)return "stale";
+      if(!prior)return true;
+      state.watches.splice(state.watches.indexOf(prior),1);
+      changed=prior.notified;
+    }
     if(request?.card){
       // Mobile events may arrive out of sequence. A new name says
       // nothing about the freshness of a separately corrected phone.
@@ -74,7 +83,7 @@ export function careStore(db,key,clock,put,find){
       }
       if(existing?.explicit && !request?.watch)continue;
       if(existing?.notified)changed=true;
-      if(!existing && state.watches.length>=5){
+      if(!existing && state.watches.length>=maxWatches){
         if(request?.watch)return false;
         continue;
       }
@@ -152,6 +161,14 @@ export function careStore(db,key,clock,put,find){
       write(row,state);
     }
   }
+  // A draft must be invalidated when the last serving is sold, even if
+  // another customer's checkout never wrote to this conversation.
+  function version(row,ticket,state=read(row,ticket.customer)){
+    if(ticket.state==="closed")return ticket.version;
+    const mask=state?.watches.filter(w=>w.notified).reduce((bits,w,index)=>
+      available(row.data.book,w)?bits:bits|(1<<index),0)??0;
+    return ticket.version+mask*2**40;
+  }
   function taking(row,ticket){
     const state=read(row,ticket.customer);
     if(state?.ownAlert===ticket.version-1){
@@ -166,7 +183,7 @@ export function careStore(db,key,clock,put,find){
     delete state.ownAlert;
     write(row,state);
   }
-  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,
-    hint:(row,customer)=>careHint(read(row,customer),row.data.book),
+  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,version,
+    hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

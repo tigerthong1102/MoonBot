@@ -303,7 +303,9 @@ export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=
 }
 export function updateTicket(store,row,b,now){
   const item=store.inbox.byId(row,b.id);
-  if(!item||b.authority!==row.data.authority||item.version!==b.ticketVersion||row.phase!=="active")throw new Fault(409,"shop_changed");
+  const care=store.inbox.care;
+  const profile=item && (care.read(row,item.customer)??null);
+  if(!item||b.authority!==row.data.authority||care.version(row,item,profile)!==b.ticketVersion||row.phase!=="active")throw new Fault(409,"shop_changed");
   const key=digest(JSON.stringify([row.endpoint,item.customer]));
   const grant=row.data.grants?.[key];
   if(grant?.state!=="allowed"||grant.expires<=now)throw new Fault(409,"shop_changed");
@@ -312,7 +314,9 @@ export function updateTicket(store,row,b,now){
     if(b.consent!==true||!text||text.length>1500||item.state==="closed"||store.unsettledSend(row,item.id))throw new Fault(409,"shop_changed");
     const chat=JSON.parse(item.customer)[1];
     const question=item.messages.findLast(m=>m.from==="customer");
-    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,replyScope(question?.text,text,question?.order));
+    const scope=replyScope(question?.text,text,question?.order);
+    if(profile?.ownAlert===item.version)scope.stockAlert=true;
+    store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,scope);
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);
     item.state="waiting";
@@ -323,7 +327,7 @@ export function updateTicket(store,row,b,now){
   item.version++;
   item.updated=now;
   store.inbox.put(row,item);
-  if(b.action==="ticketReply" || item.state==="closed")store.inbox.care.handled(row,item.customer);
+  if(item.state==="closed" || (b.action==="ticketReply" && profile?.ownAlert===item.version-1))care.handled(row,item.customer);
   else store.inbox.care.taking(row,item);
   store.publish(row,item.id,b.action==="ticketReply"?"Đã xếp gửi phản hồi của chủ cửa hàng.":"Đã đổi trạng thái yêu cầu.");
   store.save(row);

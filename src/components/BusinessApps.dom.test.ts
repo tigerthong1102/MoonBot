@@ -327,7 +327,7 @@ it("uses the app menu for the destination and the selected language for shared l
     expect(dialog()?.querySelector('button[aria-label="Aktualisieren"]')).toBeTruthy();
     await pickOption('button[aria-label="Destination"]',"sapo",dialog()!);
     expect(dialog()?.textContent).not.toContain("Load branches and prices");
-    await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="View catalog")!.click());
+    await act(async()=>[...dialog()!.querySelectorAll("button")].find(b=>b.textContent==="Choose an order")!.click());
     expect(dialog()?.textContent).toContain("Orders go to the Sapo Web store");
     const amount=new Intl.NumberFormat(intlLocale(),{style:"currency",currency:"VND"}).format(125000);
     expect(dialog()?.querySelector('option[value="DH001"]')?.textContent).toContain(amount);
@@ -437,7 +437,7 @@ it("keeps orders with notes out of the POS menu and identifies unresolved transf
     await act(async()=>root.render(createElement(BusinessDialog,{web:true,initial:"pos",close:vi.fn()})));
     expect(dialog()?.textContent).toContain("Transfers to check (1)");
     expect(dialog()?.textContent).toContain("DH003 · Sapo Web · shop-b");
-    await click("View catalog");
+    await click("Choose an order");
     expect(dialog()?.textContent).toContain("special instructions");
     expect(dialog()?.textContent).toContain("DH001");
     const orders=Array.from(dialog()!.querySelectorAll<HTMLOptionElement>("option"),o=>o.value).filter(id=>id.startsWith("DH"));

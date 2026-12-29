@@ -27,20 +27,23 @@ const month="(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|j
 const namedDate=new RegExp("\\b(?:"+month+"\\.? \\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)? (?:of )?"+month+")\\b");
 function scheduleDate(value) {
   // Recognize full dates before masking time ranges such as 9-5.
-  if(/\b(?:\d{4}[/-]\d{1,2}[/-]\d{1,2}|(?:\d{1,2}[/-]){2}\d{2,4})\b/.test(value))return true;
+  if(/\b(?:\d{4}[./-]\d{1,2}[./-]\d{1,2}|(?:\d{1,2}[./-]){2}\d{2,4})\b/.test(value))return true;
   if(/\b(?:nghi|dong cua|closed|shut) (?:vao |tu |den |on |from |until )?(?:ngay )?\d{1,2}[/-]\d{1,2}\b/.test(value))return true;
   const dates=value.replace(/\b(?:duong|pho|so|hem) \d{1,2}\/\d{1,2}\b/g,"street")
     .replace(/\b24\/7\b(?!\/)/g,"always")
     .replace(/\b(?:[01]?\d|2[0-3])(?::[0-5]\d)?-(?:[01]?\d|2[0-3])(?::[0-5]\d)?\b/g,"hours");
-  return /\b(?:(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])|(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}|tet|christmas|new year['’]?s? day)\b/.test(dates);
+  return /\b(?:(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])|(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}|tet|quoc khanh|mung \d{1,2}|christmas|new year['’]?s? (?:day|eve))\b/.test(dates);
 }
 const scheduleTopic=/\b(?:nghi|dong cua|mo cua|mo lai|gio (?:lam viec|hoat dong|mo|dong)|open(?:ing|s)?|clos(?:e[ds]?|ing)|shut|reopen(?:s|ing)?|hours|holiday)\b/;
 function temporarySchedule(schedule) {
   if(scheduleDate(schedule) || namedDate.test(schedule))return true;
   // A relative announcement expires even if the owner did not specify
   // a date. Never turn an interruption into the shop's recurring hours.
-  if(/\b(?:tam thoi|cho den khi|until further notice|for the time being)\b/.test(schedule))return true;
-  if(/\b(?:(?:nghi|dong cua|khong mo cua) (?:do|vi|de)|(?:closed|shut|not open) (?:because|due to|owing to|for the next))\b/.test(schedule))return true;
+  // "Mai" can also be a shop name, and "mốt" folds to the number one.
+  if(/(?:^|[.!?;] )(?:mai\b|mot[, ]+(?:co|shop|quan|tiem|ben|cua hang|mo|dong|nghi|may gio|gio mo|gio dong|luc)\b)/.test(schedule) ||
+    /\b(?:ngay|vao) (?:mai|mot)\b|\b(?:nghi|mo cua|dong cua|sang|trua|chieu|toi) (?:mai|mot)(?:$|[.!?,]| (?:shop|quan|tiem|co|mo|dong|nghi|may gio)\b)/.test(schedule))return true;
+  if(/\b(?:tam thoi|cho den khi|until further notice|for the time being|for the rest of (?:the|this) (?:day|week|month|year)|indefinitely)\b/.test(schedule))return true;
+  if(/\b(?:(?:nghi(?: ban)?|dong cua|khong mo cua) (?:do|vi|de)|(?:closed|shut|not open) (?:because|due to|owing to|for the next|for the holidays)|(?:opening|closing) (?:is )?delayed)\b/.test(schedule))return true;
   if(disrupted(schedule))return true;
   return expiringHours(schedule);
 }
@@ -65,8 +68,10 @@ function expiringHours(schedule){
   // Only allow durations that describe a repeating interval. "Every
   // day" can describe hours in a day but cannot cancel a multi-day expiry.
   if(/\b(?:for (?:the )?next|over the next|(?:in|within) (?:the )?next|trong (?:vai|\d+) (?:ngay|tuan|thang) toi)\b/.test(schedule))return true;
-  const duration=/\b(in|for|after|within|until|sau|trong|con|nghi) (?:\d+(?:[.,]\d+)?|an?|one|two|three|several|a few|few|half an?|vai|mot|hai|ba|nua) ?(minutes?|mins?|hours?|days?|weeks?|months?|phut|gio|tieng|ngay|tuan|thang)\b/g;
-  if(/\btrong vong\b(?! (?:\d+(?:[.,]\d+)?|mot|hai|ba|nua) ?(?:gio|tieng|phut|ngay|tuan|thang)\b)/.test(schedule))return true;
+  const count="(?:\\d+(?:[.,]\\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|several|a few|few|half an?|vai|mot|hai|ba|bon|tu|nam|sau|bay|tam|chin|muoi|nua)";
+  const units="(minutes?|mins?|hours?|days?|weeks?|months?|phut|gio|tieng|ngay|hom|bua|tuan|thang)";
+  const duration=new RegExp("\\b(in|for|after|within|until|sau|trong|con|nghi) "+count+" ?"+units+"\\b","g");
+  if(new RegExp("\\btrong vong\\b(?! "+count+" ?"+units+"\\b)").test(schedule))return true;
   const periods=schedule.replace(/\btrong vong\b/g,"trong");
   for(const match of periods.matchAll(duration)){
     if(!["for","trong","nghi"].includes(match[1]))return true;
@@ -96,7 +101,8 @@ function temporary(value) {
   // A date may precede the closure or follow it. Keep 24/7 and street
   // numbers out of the date check for ordinary hours and directions.
   const schedule=value.replace(/\b(?:duong|pho|so|hem) \d{1,2}\/\d{1,2}\b/g,"street");
-  if(/\b(?:ngay|dated?|on) \d{1,2}[/-]\d{1,2}\b/.test(schedule))return true;
+  if(/\b(?:ngay|dated?|on) \d{1,2}[./-]\d{1,2}\b/.test(schedule))return true;
+  if(/\b(?:den|toi) khi co thong bao moi\b|\bdang mo(?:$|[.!?,]| (?:nhe|nha|a|khong|ko)\b)/.test(value))return true;
   if(scheduleTopic.test(schedule)?temporarySchedule(schedule):disrupted(schedule))return true;
   if(/\b(?:(?:sang|trua|chieu|toi|dem) nay|(?:this|next|last) (?:morning|noon|afternoon|evening|night))\b/.test(value))return true;
   if(/\b(?:open(?:ing)?|clos(?:e[ds]?|ing)|shut|reopen(?:s|ing)?|hours|holiday)\b/.test(value) &&
@@ -106,9 +112,9 @@ function temporary(value) {
   // Live opening status is different from a recurring schedule, even when
   // the saved reply is just "Yes" or "Có".
   if(/\b(?:(?:dang|vua|moi|van|da|sap) (?:mo|dong) cua|(?:mo|dong) cua (?:chua|roi)|(?:still|already|just|recently) (?:open|opened|closed)|(?:open|closed) (?:yet|for the day))\b/.test(value))return true;
-  if(/\b(?:(?:this|next|last) (?:week|weekend|month|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:tuan|thang|nam|thu (?:hai|ba|tu|nam|sau|bay|[2-7])|chu nhat) (?:nay|toi|sau|vua roi))\b/.test(value))return true;
+  if(/\b(?:(?:this|this coming|next|last) (?:week|weekend|month|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:tuan|thang|nam|thu (?:hai|ba|tu|nam|sau|bay|[2-7])|chu nhat) (?:nay|toi|sau|vua roi))\b/.test(value))return true;
   // Match dates only with an opening or closure, not in street names.
-  if(/\b(?:nghi|dong cua|mo cua|mo lai) (?:(?:tu |den |toi |vao )?ngay \d{1,2}|(?:den|toi) (?:thu|chu nhat))\b/.test(schedule))return true;
+  if(/\b(?:nghi(?: ban)?|dong cua|mo cua|mo lai) (?:(?:tu |den |toi |vao )?ngay \d{1,2}|(?:den|toi) (?:thu|chu nhat))\b/.test(schedule))return true;
   if(/\b(?:closed|shut|reopen(?:s|ing)?) (?:until|through|till|(?:on |from )?\d{1,2}[/-]\d{1,2})\b/.test(value))return true;
   // "Bãi xe trong sân" is a location. "Bãi xe đang trống" is live availability.
   if(/\b(?:fully booked|at capacity|booked (?:out|up)|(?:cho (?:dau|do|gui) xe|bai xe|cho ngoi) (?:da )?het)\b/.test(value))return true;
@@ -116,9 +122,11 @@ function temporary(value) {
   if(/\b(?:bai (?:giu |gui |dau |do )?xe|cho (?:gui|dau|do) xe|cho ngoi|ban|ghe) trong(?:$|[?!.,]|\s+(?:khong|ko|k|chua|roi|nhe|a)\b)/.test(value))return true;
   if(/\b(?:(?:open|empty|unoccupied) (?:parking )?(?:spaces?|spots?|seats?|tables?|slots?)|(?:spaces?|spots?|seats?|tables?|slots?) (?:are |is )?(?:all )?(?:empty|open|unoccupied))\b/.test(value))return true;
   if(/\b(?:bai (?:giu |gui |dau |do )?xe|cho (?:gui|dau|do) xe|cho ngoi|ban|ghe) (?:(?:da |vua |dang )?(?:kin|day|chat)|dang trong)\b/.test(value))return true;
-  if(/\b(?:trong (?:vai |it )?cho|kin roi|co nguoi dat|khong nhan them khach)\b/.test(value))return true;
-  if(/\b(?:spaces?|spots?|seats?|tables?|slots?|parking) (?:are |is )?(?:all )?(?:taken|occupied)\b/.test(value))return true;
-  return /\b(?:dang (?:kin|day|het|dong cua|sua chua)|(?:sang|trua|chieu|toi) mai|cuoi tuan nay|ngay kia|this weekend|this week|at the moment|for now|as of|now|today|tonight|tomorrow|currently|right away|temporarily|hom nay|ngay mai|hien tai|bay gio|luc nay|tuan nay|cho trong|het cho|kin cho|day cho|full|vacant|available|remaining|spaces? left|closed for repairs)\b/.test(value);
+  if(/\b(?:trong (?:vai |it )?cho|kin (?:roi|ban|ghe)|co nguoi dat|khong nhan them khach)\b/.test(value))return true;
+  if(/\b(?:cho ngoi|du cho|co cho)\b/.test(value) && /\b(?:luc|vao) \d{1,2}(?:h\d{0,2}|:| gio)/.test(value))return true;
+  if(/\b(?:spaces?|spots?|seats?|tables?|slots?|parking(?: lot| area)?) (?:are |is )?(?:(?:all|completely|fully) )?(?:taken|occupied|packed)\b/.test(value))return true;
+  if(/\bno (?:free )?(?:parking )?(?:spaces?|spots?|seats?|tables?|slots?)\b/.test(value))return true;
+  return /\b(?:dang (?:kin|day|het|dong cua|sua chua)|(?:sang|trua|chieu|toi) mai|cuoi tuan nay|ngay kia|this weekend|this week|at the moment|at present|for now|as of|now|today|tonight|tomorrow|currently|right away|temporarily|hom nay|ngay mai|hien tai|bay gio|luc nay|tuan nay|cho trong|het cho|kin cho|day cho|full|vacant|available|remaining|spaces? left|closed for repairs)\b/.test(value);
 }
 function staticAnswer(text) {
   if(/[\p{Cc}\p{Cf}]/u.test(text) || !safe(text))return false;
@@ -173,11 +181,17 @@ function parkingFact(q) {
     /^is (?:the |your )?parking(?: lot| area)? (?:free|secure|covered|(?:on|to) the (?:left|right)(?: of the (?:shop|entrance|store))?)$/.test(q);
 }
 
+function seatingFact(q) {
+  if(!/\bcho ngoi\b/.test(q))return true;
+  // A standing yes about seating says nothing about room for a particular party.
+  return /^(?:cho hoi )?(?:(?:shop|quan|ben minh) )?(?:co )?cho ngoi(?: (?:cho em be|trong nha|ngoai troi|tai cho))?(?: (?:khong|ko|k|o dau))?$/.test(q);
+}
+
 export function autoTopic(text) {
   // Only stable public subjects may bypass owner review. A matching lesson
   // alone does not turn an arbitrary request into an automatic action.
   const q=key(text).replace(/\bcua hang\b/g,"shop");
-  if(hasPreparation(q) || temporary(q) || !parkingFact(q) || /\b(?:da |dang )?(?:kin|day) chua\b/.test(q))return false;
+  if(hasPreparation(q) || temporary(q) || !parkingFact(q) || !seatingFact(q) || /\b(?:da |dang )?(?:kin|day) chua\b/.test(q))return false;
   // Do not use a standing answer as a promise to reserve a space or seat.
   if(/\bsecure\b/.test(q) && !/\bparking\b/.test(q))return false;
   const request=q.replace(/\b(?:on|to) (?:the )?left\b/g," ");

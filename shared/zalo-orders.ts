@@ -279,10 +279,15 @@ function paymentClaim(text:string) {
 const paymentAmount=String.raw`(?:\d{1,3}(?:[., ]\d{3})+|\d{4,}|\d+(?:[.,]\d+)? ?(?:k|d|dong|vnd|nghin|ngan|trieu))`;
 const collectionActor="(?:tai xe|shipper|nguoi giao hang|ben giao hang|nguoi giao|anh ship)";
 const cashValue="(?:du |duoc )?(?:tien(?: mat)?|cod|phi|coc|"+paymentAmount+")";
-const collectedByDriver=new RegExp("\\b"+collectionActor+" (?:da|vua|moi) (?:thu|lay|nhan) "+cashValue+"\\b");
-const tendered=new RegExp("\\b(?:da|vua|moi) (?:gui|dua|tra|nop) "+cashValue+"\\b");
-const completedCash=new RegExp("\\b(?:"+collectionActor+" (?:thu|lay|nhan)|gui|dua|tra|nop) "+cashValue+
-  "(?: ?(?:d|dong|vnd|₫))?(?: (?:cho |qua )?(?:"+collectionActor+"|shop|quan|momo|zalopay))? (?:roi|xong)\\b");
+const collect="(?:thu|lay|nhan)(?: (?:cua |tu )?(?:em|minh|toi|anh|chi|khach))?";
+const tender="(?:gui|dua|tra|nop)(?: (?:cho )?(?:anh |chi )?"+collectionActor+")?";
+const remainingPayment=new RegExp("^(?:roi\\b[\\s,.;:!?]*)?con (?:lai |thieu |no )?(?:"+paymentAmount+
+  "|(?:em |minh |toi )?(?:tra|thanh toan|ck|chuyen khoan|cod))\\b");
+const driverHandoff=new RegExp("\\b(?:"+collect+"|"+tender+")$");
+const collectedByDriver=new RegExp("\\b"+collectionActor+" (?:da|vua|moi) "+collect+" "+cashValue+"\\b");
+const tendered=new RegExp("\\b(?:da|vua|moi) "+tender+" "+cashValue+"\\b");
+const completedCash=new RegExp("\\b(?:"+collectionActor+" "+collect+"|"+tender+") "+cashValue+
+  "(?: ?(?:d|dong|vnd|₫))?(?: (?:cho |qua )?(?:"+collectionActor+"|shop|quan|momo|zalopay)| cua (?:em|minh|toi|anh|chi|khach))? (?:roi|xong)\\b");
 
 // Ticket labels, prior messages and live orders must see the same payment
 // evidence. Classify physical units before accent folding, never afterwards.
@@ -295,7 +300,8 @@ export function paymentText(raw:string) {
   const text=source.replace(/(?<![\p{L}\p{N}])(\p{L}+) (?:(?:đủ|du|được|duoc|you) )?\d+(?:[., ]\d+)* ?(\p{L}+)(?![\p{L}\p{N}])/gu,
     (match,word,unit,offset)=>{
       const verb=normalizeOrderText(word);
-      if(!/^(?:gui|thu|lay|nhan|tra|dua|nop|chuyen|sent|wired)$/.test(verb))return match;
+      if(!/^(?:gui|thu|lay|nhan|tra|dua|nop|chuyen|sent|wired)$/.test(verb) &&
+        !driverHandoff.test(normalizeOrderText(source.slice(Math.max(0,offset-72),offset+word.length))))return match;
       if(!handoffUnit(unit,verb==="sent" || verb==="wired"))return match;
       // An explicit money subject still stands when the next clause
       // starts with a quantity, even without sentence punctuation.
@@ -305,7 +311,9 @@ export function paymentText(raw:string) {
       // A counter such as "phần" may describe a share of a payment. An
       // explicit balance or payment channel outweighs a possible item unit.
       if(normalizeOrderText(unit)==="phan"){
-        const tail=normalizeOrderText(source.slice(offset+match.length,offset+match.length+100)).split(/[.!?;,\n]/,1)[0];
+        const after=normalizeOrderText(source.slice(offset+match.length,offset+match.length+100)).replace(/^[\s,.;:!?]+/,"");
+        if(remainingPayment.test(after))return match;
+        const tail=after.split(/[.!?;,\n]/,1)[0];
         const balance=/^con (?:lai|thieu|no|phai tra)\b/.test(tail);
         const channel=/^(?:(?:qua|bang|vao|ve|den|toi|tu|tren) )?(?:momo|zalopay|ngan hang|tai khoan|chuyen khoan|ck|bank|vi dien tu)\b/;
         if(/^(?:tien|thanh toan|du no|no|con (?:no|phai tra)|coc|tra (?:truoc|sau))\b/.test(tail) || channel.test(tail) ||
@@ -786,11 +794,13 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
     if (order.hold) return order.id+" đang được cửa hàng kiểm tra.";
     return order.id+" · "+(order.question || ({review:"Đang kiểm tra.",kitchen:"Đang chuẩn bị hàng.",shipping:order.pickup?"Đã sẵn sàng để lấy.":order.dispatched?"Đang trên đường giao.":"Đã chuẩn bị xong, đang chờ giao.",done:"Đã hoàn tất.",cancelled:"Đã hủy.",missing:"Đang chờ thông tin.",quote:"Đang chờ xác nhận."})[order.phase]);
   }
+  const asked=/^co du (.+) khong$/.exec(q)?.[1];
   for (const p of b.shop.products) {
-    const name=normalizeOrderText(p.name),unit=normalizeOrderText(p.unit ?? "phần");
+    const name=normalizeOrderText(p.name);
     const rest=q.startsWith(name+" ")?q.slice(name.length+1):"";
+    if(!rest && !asked?.endsWith(" "+name))continue;
+    const unit=normalizeOrderText(p.unit ?? "phần");
     const stock=(scaled(p.limit)-scaled(used(b,p.name)))/1000;
-    const asked=/^co du (.+) khong$/.exec(q)?.[1];
     let prefix="",requested=0;
     if (asked?.endsWith(" "+name)) {
       const n=quantity(asked.slice(0,-name.length).trim(),p.unit);
@@ -817,7 +827,7 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
   const question=priceQuery.replace(/^((?:bao gia|xin gia|gia) .+?) (?:hom nay|thoi|nhe|please)$/,
     (full:string,short:string)=>b.shop.products.some(p=>full.endsWith(" "+normalizeOrderText(p.name)))?full:short);
   const service=servicePriceQuestion(question,b.shop.products);
-  const intent=service ?? question.replace(/ la bao nhieu\b/," bao nhieu");
+  const intent=service ?? question.replace(/ la bao nhieu\b/," bao nhieu").replace(/ het bao nhieu$/," bao nhieu");
   if (/^(?:gia |bao gia |xin gia )| (?:gia )?(?:bao nhieu|may tien|nhieu tien)(?: tien)?(?: vay| a| nhe)?$/.test(intent)) {
     const words=intent.replace(/^(?:gia |bao gia |xin gia )/,"").replace(/ (?:gia )?(?:bao nhieu|may tien|nhieu tien)(?: tien)?(?: vay| a| nhe)?$/,"");
     // Match price phrasing without accents, then parse the customer's own
@@ -860,7 +870,13 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
         return label+(englishPrice?englishMoney(amount):money(amount));
       }).join("\n");
     }
-    if (!detail.conflict && !detail.address && detail.items.length) {
+    const deliveryQuote=!!detail.address && !detail.pickup && !englishPrice && !service &&
+      (!order || order.phase==="done" || order.phase==="cancelled") &&
+      /^\d/.test(words) && / (?:het )?bao nhieu$/.test(q) &&
+      validAddress(detail.address) && !mentionsPayment(input) && !hasPreparation(normalizeOrderText(input),input) &&
+      !/\b(?:chot|dat|them|sua|huy|thieu|nham|doi|tam dung|khoan|khoi)\b/.test(q) &&
+      !/\b(?:tra|kem|va|voi|cong|cung|lay|gui|xin|cho|bo|tang|goi|tinh|mua|giao|ship)\b|[+&]/.test(normalizeOrderText(detail.address));
+    if (!detail.conflict && (!detail.address || deliveryQuote) && detail.items.length) {
       let total=0,complete=true;
       const lines:string[]=[];
       for (const item of detail.items) {
@@ -882,6 +898,9 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
         complete=false;
       }
       if (!complete) return lines.join(", ")+".";
+      if(deliveryQuote && Number.isSafeInteger(total+b.shop.fee))
+        return lines.join(", ")+" · Tiền hàng "+money(total)+" · Phí giao "+money(b.shop.fee)+
+          " · Tổng "+money(total+b.shop.fee)+". Đây là báo giá, chưa lên đơn.";
       if (englishPrice && Number.isSafeInteger(total)) return lines.join(", ")+" · Subtotal "+englishMoney(total)+
         (service?".":detail.pickup?". Free pickup.":". Delivery "+englishMoney(b.shop.fee)+".");
       if (Number.isSafeInteger(total)) return lines.join(", ")+

@@ -58,14 +58,15 @@ export function ticketStore(db,key,clock){
       const review=ownerCheck(source,row.data.book);
       const hint=source.state!=="closed" && source.messages.filter(m=>m.from==="customer" && !m.resolved)
         .map(m=>verificationHint(m.text)).findLast(Boolean);
-      const checks=[review,hint,source.state!=="closed" && care.hint(row,source.customer)].filter(Boolean);
+      const account=source.state==="closed"?null:care.read(row,source.customer)??null;
+      const checks=[review,hint,source.state!=="closed" && care.hint(row,account)].filter(Boolean);
       const check=checks.length?{vi:checks.map(c=>c.vi).join(" "),en:checks.map(c=>c.en).join(" ")}:undefined;
       const {customer:_contact,...item}=source;
       const last=item.messages.findLast(m=>m.from!=="ken");
       const draft=item.state!=="closed" && last?.from==="customer" && answerFor(row.data.answers,last.text,row.data.book.shop.products);
       const suggestions=check?[]:draft?[draft]:replyOptions(item);
       const messages=item.messages.map(({order:_order,recoveredAtPosition:_position,resolved:_resolved,...message})=>message);
-      return {...item,messages,...(check?{check}:{}),...(suggestions.length?{suggestions}:{}),delivery:delivery.get(item.id)?.customer};
+      return {...item,version:care.version(row,source,account),messages,...(check?{check}:{}),...(suggestions.length?{suggestions}:{}),delivery:delivery.get(item.id)?.customer};
     });
     return {tickets,ticketPage:index,ticketPages:pages,ticketTotal:n,ticketOpen:n-closed};
   }

@@ -237,6 +237,75 @@ class ZaloDashboardTest {
         }
     }
 
+    @Test fun pausedSendingExplainsTheHoldAndRejectedAnswersStayEditable() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val ticket = ZaloDesk.Ticket("YC-123456", "open", false, 1, messages = emptyList(), draftOnly = true)
+        val session = localSession(scope) { request ->
+            if (request["action"] == JsonPrimitive("answers")) """{"phase":"invalid_answers"}"""
+            else {
+                val desk = ZaloDesk("main", "shop", 1, 2, true, true, 0, 1,
+                    ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), sendingPaused = true,
+                    orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = listOf(ticket),
+                    answers = ZaloDesk.Answers("Hours = 8am", false))
+                Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
+            }
+        }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        Column { ZaloDashboard(session, session.clientEpoch.value, owner, shop, true, ticket.id) {} }
+                    }
+                }
+            }
+            fun visible(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.waitUntil(8_000) { visible("Cửa hàng tạm dừng gửi") }
+            assertTrue(visible("Đối chiếu tin chưa rõ kết quả"))
+            assertFalse(visible("Dừng câu trả lời này"))
+            compose.onNodeWithText("Câu trả lời công khai").performClick()
+            compose.onNodeWithText("Hours = 8am").performScrollTo().performTextReplacement("Hours 9am")
+            val save = compose.onNodeWithText("Lưu cho Bot này")
+            save.performScrollTo().performClick()
+            compose.onNodeWithText("Xác nhận").performClick()
+            compose.waitUntil(8_000) { visible("Chưa lưu. Mỗi dòng") }
+            save.assertIsNotEnabled()
+            compose.onNodeWithText("Hours 9am").performTextReplacement("Hours = 9am")
+            assertFalse(visible("Chưa lưu. Mỗi dòng"))
+            assertEquals(1, requests.count { it["action"] == JsonPrimitive("answers") })
+            assertFalse(requests.any { it["action"] == JsonPrimitive("ticketReply") })
+        } finally { scope.cancel() }
+    }
+
+    @Test fun fullRefreshAtQuotaDoesNotInterruptConfirmation() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val session = localSession(scope) {
+            val desk = ZaloDesk("main", "shop", 1, 2, true, true, 0, 1,
+                ZaloDesk.Totals(0, 0, 0, 0, 0, 0, 0), phase = "active", canManage = true, sendLimitReached = true,
+                orders = emptyList(), stock = emptyList(), messages = emptyList(), tickets = emptyList())
+            Json.encodeToString(ZaloConnection.serializer(), ZaloConnection("desk", desk = desk))
+        }
+        try {
+            compose.setContent {
+                CompanionTheme(darkTheme = false) {
+                    if (session.restoreState.collectAsState().value == Session.RestoreState.Ready) {
+                        Column { ZaloDashboard(session, session.clientEpoch.value, owner, shop, true) {} }
+                    }
+                }
+            }
+            compose.waitUntil(8_000) { compose.onAllNodesWithText("Đã hết lượt gửi.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Sổ ca").performClick()
+            compose.onNodeWithText("Tạm dừng Bot").performScrollTo().performClick()
+            val count = requests.size
+            compose.mainClock.advanceTimeBy(16_000)
+            compose.onNodeWithText("Xác nhận").assertIsDisplayed()
+            assertEquals(count, requests.size)
+            compose.onNodeWithText("Hủy").performClick()
+            compose.onNodeWithContentDescription("Làm mới").performClick()
+            compose.waitUntil(8_000) { requests.size > count }
+            assertTrue(requests.all { it["action"] == JsonPrimitive("desk") })
+        } finally { scope.cancel() }
+    }
+
     @Test fun answerReviewOpensMessagesWithoutLookingUpOrResendingTheReply() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val session = localSession(scope) {
@@ -415,6 +484,12 @@ class ZaloDashboardTest {
             compose.onNodeWithText("Gửi").performClick()
             compose.onNodeWithText("Gửi vào hội thoại 123456?").assertIsDisplayed()
             compose.onNodeWithText("Hủy").performClick()
+            val reply = compose.onNode(hasSetTextAction())
+            reply.performTextReplacement("a".repeat(1499) + "🙂")
+            compose.onNodeWithText("Vượt 1 ký tự. Tối đa 1.500 ký tự.").assertExists()
+            compose.onNodeWithText("Gửi").assertIsNotEnabled()
+            reply.performTextReplacement(answer)
+            compose.onNodeWithText("Vượt 1 ký tự. Tối đa 1.500 ký tự.").assertDoesNotExist()
             assertEquals(3, requests.size)
             compose.onNodeWithText("Trước").performScrollTo().performClick()
             waitFor("Trang trước")

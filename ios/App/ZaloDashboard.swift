@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 
 private struct ZaloAnswersEditor: View {
     struct Draft {
-        var text: String?
+        var text: String? { didSet { rejected = false } }
         var automatic: Bool?
+        var rejected = false
     }
     let saved: ZaloConnection.Answers
     let vi, busy: Bool
@@ -51,6 +52,12 @@ private struct ZaloAnswersEditor: View {
                 Text(tr("Kiểm tra tệp bài học AI Twin và giới hạn 6.000 ký tự cho các câu đã chọn.", "Check the AI Twin lessons file and the 6,000-character selection limit."))
                     .foregroundStyle(.red)
             }
+            if draft.rejected {
+                Text(tr("Chưa lưu. Mỗi dòng cần một câu hỏi riêng theo mẫu “Câu hỏi = Câu trả lời”. Chỉ dùng thông tin cố định, không ghi giá, thanh toán hay thao tác đơn.",
+                        "Not saved. Use a unique question = answer on each line. Include only fixed facts, leaving out prices, payments and order actions."))
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("zalo-answers-rejected")
+            }
             if saved.draftOnly != true {
                 Toggle(tr("Tự trả lời khi khớp", "Auto-reply on a match"), isOn: Binding(get: { enabled }, set: { draft.automatic = $0 }))
             }
@@ -60,7 +67,7 @@ private struct ZaloAnswersEditor: View {
                 .foregroundStyle(.secondary)
             Button(tr("Lưu cho Bot này", "Save for this bot")) { save(text, enabled) }
                 .buttonStyle(.borderless).frame(minHeight: 44)
-                .disabled(busy || text.utf16.count > 6000 || (text == saved.text && enabled == saved.automatic))
+                .disabled(busy || draft.rejected || text.utf16.count > 6000 || (text == saved.text && enabled == saved.automatic))
         } label: {
             Label(tr("Câu trả lời công khai", "Public answers"), systemImage: "book")
         }
@@ -227,7 +234,15 @@ struct ZaloDashboard: View {
                         currentPhase == "disconnecting" ? tr("Chưa xác nhận ngắt kết nối. Kiểm tra trong Sổ ca.", "Disconnection unconfirmed. Check Shift.") :
                         tr("Chỉ xem · Cần kết nối lại", "Read only · Reconnect to manage"))
                 }
-                if desk.answerReview == true { ZaloAnswerReview(vi: vi) }
+                if desk.answerReview == true {
+                    ZaloAnswerReview(vi: vi)
+                } else if desk.sendingPaused == true {
+                    Label(tr("Cửa hàng tạm dừng gửi vì có tin chưa rõ kết quả. Đừng gửi lại. Trên StartupBot bản web, mở Zalo, chọn cửa hàng này rồi chọn “Đối chiếu tin chưa rõ kết quả”.",
+                             "Sending is paused because a message is unconfirmed. Don’t resend. In StartupBot on the web, open Zalo, select this shop and choose “Review uncertain receipts”."),
+                          systemImage: "exclamationmark.bubble")
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("zalo-sending-paused")
+                }
                 if desk.sendLimitReached == true {
                     Label(tr("Đã hết lượt gửi. Kiểm tra các tin đang chờ trước khi báo khách.", "Sending limit reached. Check queued messages before contacting customers."), systemImage: "exclamationmark.bubble")
                         .foregroundStyle(.red)
@@ -788,11 +803,17 @@ struct ZaloDashboard: View {
                     }
                     TextField(tr("Trả lời khách", "Reply to customer"), text: Binding(
                         get: { drafts[ticket.id] ?? "" }, set: { drafts[ticket.id] = $0 }
-                    ), axis: .vertical).disabled(writing)
+                    ), axis: .vertical).lineLimit(1...8).disabled(writing)
                     let text = drafts[ticket.id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
+                    let excess = text.utf16.count - 1500
+                    if excess > 0 {
+                        Text(verbatim: tr("Vượt \(excess) ký tự. Tối đa 1.500 ký tự.",
+                                          "\(excess) \(excess == 1 ? "character" : "characters") over the 1,500 limit."))
+                            .foregroundStyle(.red)
+                    }
                     Button(tr("Gửi", "Send"), systemImage: "paperplane") { change = .reply(ticket, text); asked = true }
                         .accessibilityValue(Text(verbatim: ticketTitle(ticket)))
-                        .disabled(!ticket.canReply || busy || warning != nil || text.isEmpty || text.utf16.count > 1500)
+                        .disabled(!ticket.canReply || busy || warning != nil || text.isEmpty || excess > 0)
                 }
                 if !ticket.messages.isEmpty { sharing(ticket.messages.map(messageLine).joined(separator: "\n")) }
             }
@@ -930,6 +951,10 @@ struct ZaloDashboard: View {
             try Task.checkCancellation()
             _ = try session.reviewClient(revision)
             if case .desk = request, asked || change != nil { return }
+            if case .change(_, _, .answers, _) = request, result.phase == "invalid_answers" {
+                answerDraft.rejected = true
+                return
+            }
             if case .change(_, _, .control(.disconnect), _) = request, result.phase == "disconnected",
                result.slot == shop.slot, result.thread == shop.thread {
                 warning = nil

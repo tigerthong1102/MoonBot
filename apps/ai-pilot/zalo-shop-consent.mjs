@@ -59,7 +59,10 @@ export function admitCustomer(store,row,e,customer,normalized,now,sales,received
     store.favorites.forget(row,customer);
     store.scrubSuggestions(row,"favorites-"+key.slice(0,16));
     if(forget){
-      store.inbox.care.clear(row,customer,true);
+      const ticket=store.inbox.find(row,customer);
+      if(ticket)store.cancelPending(row,ticket.id,payload=>payload.replyScope?.stockAlert);
+      const clearProfile=normalized.includes("forget my profile") || normalized.includes("quen thong tin");
+      store.inbox.care.clear(row,customer,clearProfile);
       if(grant)grant.eventTime=Math.max(grant.eventTime,e.timestamp);
       if(grant?.state==="allowed" && row.phase==="active")store.enqueue(row,"forgot-"+key.slice(0,16),"customer",e.conversationId,
         normalized.includes("forget my profile")?"Your profile, reminders and suggestions have been cleared.":

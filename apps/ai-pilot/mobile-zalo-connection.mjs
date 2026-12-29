@@ -159,6 +159,7 @@ async function desk(input,call,counter) {
     }
   }
   const r=await call(command);
+  if(action==="answers" && r.phase==="invalid_answers")return {phase:"invalid_answers"};
   if(action==="disconnect"){
     if(r.phase!=="off" || r.slot!==slot || r.localOnly)throw new Fault(409,"shop_changed");
     return {phase:"disconnected",slot,thread};
@@ -221,6 +222,7 @@ async function desk(input,call,counter) {
   return {phase:"desk",slot,name:r.name,desk:{slot,thread,unitNames,printing,printBlock,revision:r.revision,authority:r.authority,
     phase:r.phase,canManage:r.canManage===true,
     ...(!r.providerPlan && r.used>=r.limit?{sendLimitReached:true}:{}),
+    ...(r.held?{sendingPaused:true}:{}),
     ...(r.held?.orderId==="answers"?{answerReview:true}:{}),
     ...(r.draftVersions?{draftVersions:r.draftVersions}:{}),
     ...(r.answers?{answers:r.answers}:{}),

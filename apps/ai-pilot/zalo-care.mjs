@@ -105,7 +105,7 @@ export function careRequest(input,book,read,active=false){
   }
   const product=available(book,item);
   const title=label(item,english);
-  if(product)return {reply:english?"In stock now: "+title+". No reservation made.":"Hiện có đủ "+title+". Chưa giữ hàng."};
+  if(product)return {satisfied:item,reply:english?"In stock now: "+title+". No reservation made.":"Hiện có đủ "+title+". Chưa giữ hàng."};
   return {watch:item,reply:english?"I’ll alert the shop when there’s enough stock for "+title+" during this chat (up to 7 days). No reservation. Send “Stop stock alerts” to cancel.":
     "Mình sẽ báo chủ khi có đủ "+title+" trong thời hạn trò chuyện, tối đa 7 ngày. Chưa giữ hàng. Nhắn “Hủy nhắc hàng” để dừng."};
 }

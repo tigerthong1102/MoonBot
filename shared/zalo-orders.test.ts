@@ -6,6 +6,27 @@ import {
 } from "./zalo-orders.ts";
 import { lunchShift, sampleMessage, supplement } from "./zalo-order-samples.ts";
 
+it("includes tea in a delivery estimate and does not bury extras in the address",()=>{
+  const book=newOrderBook();
+  for(const extra of ["kèm nước ngọt","kem canh","với 1 bánh","và cà phê"])
+    expect(serviceAnswer(book,"2 cơm gà giao 12 Lê Lợi "+extra+" bao nhiêu?")).toBeUndefined();
+  expect(serviceAnswer(book,"2 trà tắc giao 12 Lê Lợi hết bao nhiêu?")).toContain("Tổng");
+  expect(serviceAnswer(book,"2 cơm gà + 1 trà tắc giao 12 Lê Lợi hết bao nhiêu?")).toContain("Tổng");
+  expect(book.orders).toEqual([]);
+});
+
+it("skips inventory reads for a general question regardless of catalog size",()=>{
+  const book=newOrderBook();
+  const order=sampleMessage(book,"1 cơm gà tự lấy")!;
+  let reads=0;
+  const phase=order.phase;
+  Object.defineProperty(order,"phase",{get(){reads++;return phase;}});
+  expect(serviceAnswer(book,"Mấy giờ mở cửa?")).toBeUndefined();
+  expect(reads).toBe(0);
+  expect(serviceAnswer(book,"Giá cơm gà")).toContain("45.000");
+  expect(reads).toBe(1);
+});
+
 it.each(["Em tự lấy nha","mình ghé lấy","em qua lấy nhé","Mình tự lấy","tôi đến lấy ạ"])(
   "retains a stand-alone pickup choice before the item · %s",text=>{
     const book=newOrderBook();
@@ -41,6 +62,8 @@ it.each(["chuyển cho bảo vệ nhé","chuyển cho lễ tân","em sẽ trả 
 
 it.each(["đã trả bằng tiền mặt","trả bằng tiền mặt rồi","chuyển cho bảo vệ 60k","chuyển cho lễ tân rồi","60k chuyển cho bảo vệ",
   "Em trả tiền mặt rồi","Em vừa đưa 60.000 đồng cho shipper rồi","Tôi đã đưa tiền cho tài xế rồi",
+  "Tài xế thu em 60k rồi","Shipper đã thu của em 60k","Em trả shipper 60k rồi","Em đã đưa shipper 60k",
+  "Em mới gửi shipper 60.000 đồng","Tài xế thu tiền của em rồi","Em đưa anh shipper 60k rồi",
   "Tài xế nhận 60k rồi","Em đưa 60.000đ cho tài xế rồi","Shipper lấy tiền rồi",
   "em đã chuyển cho bảo vệ","trả bằng chuyển khoản","chuyển cho shop rồi",
   "Em trả bằng tiền mặt, tài xế đã nhận 60k rồi.","Shipper thu 60.000đ rồi. Em trả bằng tiền mặt."])(
@@ -56,7 +79,8 @@ it("does not mistake an item receipt for a cash receipt",()=>{
   expect(mentionsPayment("Em đã đưa 3 phần cho tài xế rồi.")).toBe(false);
   expect(mentionsPayment("Em sẽ đưa 60k cho tài xế khi nhận hàng.")).toBe(false);
   expect(mentionsPayment("Tài xế nhận hàng rồi.")).toBe(false);
-  for(const text of ["Tài xế đã nhận 1000 tem","Em đã gửi 1000 tờ cho tài xế rồi","Em đã gửi 1.000 tờ rồi","Em vừa đưa 1000ml cho tài xế"]){
+  for(const text of ["Em sẽ trả shipper 60k","Em đưa shipper 2 hộp rồi","Tài xế vừa thu của em 1000 tem",
+    "Em đã đưa shipper 1000 tờ","Em vừa đưa cho anh tài xế 1000ml","Tài xế đã nhận 1000 tem","Em đã gửi 1000 tờ cho tài xế rồi","Em đã gửi 1.000 tờ rồi","Em vừa đưa 1000ml cho tài xế"]){
     expect(mentionsPayment(text),text).toBe(false);
     expect(mentionsPayment(text+". Khách đưa 60000 rồi"),text).toBe(true);
   }
@@ -509,6 +533,19 @@ it("retires a stale address challenge until payment is checked and a new code is
   expect(o.address).toBe("41 Lê Lợi");
   expect(stepOrder(b,o.id,o.revision,"ready")).toBe(true);
 });
+it.each(["Em đã chuyển 1 phần rồi còn 30k","Em đã trả 1 phần rồi, còn lại trả khi giao",
+  "Em da chuyen 1 phan, con lai 30.000 dong"])("blocks driver collection until a partial payment is reconciled: %s",text=>{
+  const book=newOrderBook(),order=sampleMessage(book,"1 cơm gà giao 12 Lê Lợi")!;
+  sampleMessage(book,confirmation(order),order);
+  expect(stepOrder(book,order.id,order.revision,"ready")).toBe(true);
+  sampleMessage(book,text,order);
+  expect(order.paymentReview).toBe(true);
+  expect(stepOrder(book,order.id,order.revision,"resume")).toBe(false);
+  expect(reconcile(book,order.id,order.revision,30000)).toBe(true);
+  expect(stepOrder(book,order.id,order.revision,"resume")).toBe(true);
+  expect(book.notes.filter(n=>n.to==="driver").at(-1)?.text).toContain("Thu hộ 30.000 ₫");
+});
+
 it("requires verification for payment claims and never forwards the old address or kitchen instructions to the driver",()=>{
   const b=newOrderBook(),o=sampleMessage(b,"2 cơm gà không hành giao 12 Lê Lợi")!;
   expect(o.hold).toBeTruthy();

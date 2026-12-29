@@ -46,7 +46,6 @@ import { mobileHandoff } from "./mobile-handoff.mjs";
 import { mobileSessions } from "./mobile-sessions.mjs";
 import { catalog, digest, Fault } from "./ledger.mjs";
 
-
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
 const reportResources=new Map([
@@ -603,6 +602,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           const pending = business ? accounts.zaloCounter(session.token,command) : accounts.zaloConnection(session.token,command);
           return pending.catch(error => {
             if (!(error instanceof ControlPlaneError)) throw error;
+            if (!business && command.action==="answers" && error.status===400 && error.code==="invalid_answers") return {phase:"invalid_answers"};
             if (error.status === 400) throw new Fault(400,error.code === "oa_unverified" ? "oa_unverified" : "invalid_request");
             if (command.action === "activate" && error.status === 409 && error.code === "shop_managed")
               return {slot:command.slot,phase:"managed"};

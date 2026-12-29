@@ -48,6 +48,11 @@ final class ZaloConnectionTests: XCTestCase {
         """#
         XCTAssertEqual(try decode(body).desk?.answerReview, true)
         XCTAssertNil(try decode(body.replacingOccurrences(of: #""answerReview":true,"#, with: "")).desk?.answerReview)
+        let ordinaryHold = body.replacingOccurrences(of: #""answerReview":true,"#, with: #""sendingPaused":true,"#)
+        XCTAssertNil(try decode(ordinaryHold).desk?.answerReview)
+        XCTAssertEqual(try decode(ordinaryHold).desk?.sendingPaused, true)
+        XCTAssertNil(try decode(body).desk?.sendingPaused)
+        XCTAssertEqual(try decode(#"{"phase":"invalid_answers"}"#).phase, "invalid_answers")
     }
 
     func testApprovalUsesVerifiedBotAndOwnerWithoutResendingToken() throws {

@@ -57,6 +57,8 @@ it("keeps perishable information out of public lessons without rejecting contact
 
 it("does not reuse a saved time-specific question as a standing promise",()=>{
   for(const q of ["What time do you open on 12/25?","25/12 mấy giờ mở cửa?",
+    "Mai quán mở cửa mấy giờ?","Mốt mấy giờ mở cửa?","Mấy giờ mở cửa 31.12.2026?",
+    "Mai bên shop mở cửa mấy giờ?","Ngày mốt có mở cửa mấy giờ?","Mấy giờ mở cửa vào mai?",
     "What time do you close this evening?","Mấy giờ mở cửa tối nay?",
     "Sáng nay mấy giờ mở cửa?","When do you open on 31 December?","Giờ mở cửa ngày 31 tháng 12?"]){
     expect(autoTopic(q),q).toBe(false);
@@ -119,6 +121,15 @@ it("rejects temporary closures and occupancy in both new and previously saved an
     "In 30 minutes.","Sau 10 phút.","Open in 10 minutes","We will be closed for 3 days","We reopen in an hour.",
     "We are closed on December 31, 2026.","Closed on 31st of December.","We reopen on 2026-12-31.",
     "Quán nghỉ ngày 31 tháng 12.","Tối nay đóng cửa sớm.","We open this afternoon.",
+    "Mai shop nghỉ.","Mai mở cửa từ 9h.","Ngày 31.12.2026 quán nghỉ.","Nghỉ mùng 1 đến mùng 5.",
+    "Mai bên em nghỉ.","Nghỉ bán tới thứ 5.","Mai có mở cửa lúc 8h.",
+    "Bên mình đóng cửa từ thứ hai đến khi có thông báo mới.","Shop nghỉ bán do ngập.","Quán nghỉ hai hôm.",
+    "Quán ngưng phục vụ đến khi có thông báo mới.","Đang mở nhé.","Quán nghỉ lễ Quốc Khánh.",
+    "Closed for four days.","We reopen in four days.","Quán nghỉ bốn ngày.","Quán nghỉ vài bữa.",
+    "We are closed this coming Saturday.","Closed indefinitely.","We're closed at present.",
+    "Our hours have changed for the rest of the month.","Quán kín bàn rồi.",
+    "Parking lot is completely occupied.","Parking is packed.","Parking lot has no free spaces.","There are no parking spaces.",
+    "We are closed on New Year’s Eve.","Closed for the holidays.","Opening delayed due to flooding.",
     "Quán đang nghỉ bán.","Bên mình tạm ngưng phục vụ.","We are closed for renovations.",
     "There are three open parking spots.","Parking spaces are empty.","Bãi xe trống.",
     "Parking is fully booked.","The parking lot is at capacity.","Chỗ đậu xe đã hết."]){
@@ -129,6 +140,9 @@ it("rejects temporary closures and occupancy in both new and previously saved an
   const closed="Bãi xe ngừng hoạt động để sửa chữa.";
   expect(()=>compileAnswers("Chỗ đậu xe = "+closed,true)).toThrow();
   expect(answerFor({entries:[["cho dau xe",closed]],automatic:true},"Chỗ đậu xe?")).toBeUndefined();
+  const party="Có đủ chỗ cho 10 người lúc 18h.";
+  expect(()=>compileAnswers("Có chỗ ngồi không = "+party,true)).toThrow();
+  expect(answerFor({entries:[["co cho ngoi khong",party]],automatic:true},"Có chỗ ngồi không?")).toBeUndefined();
   for(const [q,a] of [["Giờ mở cửa","Quán mở cửa 24/7."],["Opening hours","Open 24/7."],
     ["Are you open on Sundays?","Yes."],["Opening hours","Closed on Sundays."],["Opening hours","Open from 0800 to 1800"],
     ["Opening hours","Our opening hours are 24/7."],["Opening hours","Open 0800-1700"],
@@ -138,7 +152,8 @@ it("rejects temporary closures and occupancy in both new and previously saved an
     ["Opening hours","Our repair shop is open 9-5 Monday through Friday."],
     ["Giờ mở cửa","Cửa hàng sửa chữa điện thoại mở cửa từ 8h đến 18h."],
     ["Giờ mở cửa","Nghỉ trong 1 giờ mỗi ngày."],["Opening hours","Open daily for 8 hours."],
-    ["Opening hours","Open for 3 days every week."],
+    ["Opening hours","Open for 3 days every week."],["Opening hours","Open for four days every week."],
+    ["Giờ mở cửa","Mỗi ngày quán mở cửa trong vòng bốn giờ."],
     ["Opening hours","Every day we open at 8, then close for an hour at noon."],
     ["Opening hours","We open daily for 4 hours in the morning, then for 4 hours in the evening."],
     ["Giờ mở cửa","Quán nghỉ trưa trong vòng 1 tiếng mỗi ngày."],["Giờ mở cửa","Nghỉ trưa trong vòng 1,5 giờ mỗi ngày."],
@@ -160,6 +175,8 @@ it("rejects temporary closures and occupancy in both new and previously saved an
     ["Opening hours","Closing time for repairs is 6 pm every day."],["Opening hours","Our repair desk's closing time is 6pm."],
     ["Opening hours","Our closing time is 6 pm daily for phone repairs."],
     ["Mấy giờ mở cửa?","Mở cửa từ 8h đến 18h."],["Địa chỉ","12/3 đường Gia Long, Quận 10"],
+    ["Giờ mở cửa","Shop Mai mở cửa từ 8h đến 18h."],["Địa chỉ","12 đường Hoàng Mai."],
+    ["Có chỗ ngồi không?","Có."],["Quán có chỗ ngồi ngoài trời không?","Có."],
     ["Chỗ đậu xe","Bãi xe trong sân, đường 3/2."],["Is there parking?","On the left of the main entrance."],
     ["Parking","Parking is free."],["Is parking on the left?","Yes."],["Do you have secure parking?","Yes."],
     ["Is your parking secure?","Yes."],["How secure is the parking lot?","It is monitored."],
@@ -184,6 +201,7 @@ it("sends two different approved questions with the same answer and suppresses o
 
 it("keeps availability questions with evergreen-looking answers in review",async()=>{
   const questions=["Mấy giờ mở cửa tối nay?","What time do you close this evening?","Chỗ đậu xe đã kín chưa?","Are there open tables?","Is there parking left?",
+    "Có chỗ ngồi cho nhóm 10 người lúc 18h không?","Có chỗ ngồi cho năm người không?","Chỗ ngồi lúc 7h tối?",
     "Chỗ đậu xe trống không?","Cho dau xe trong ko?","Do you have any empty parking spaces?",
     "Can you secure parking for me?","Is there any room left in the parking lot?",
     "Please secure parking","Is there space left on the left side of the parking lot?",
@@ -600,6 +618,21 @@ it.each(["Em đã bank rồi","Không hành nhé"])("separates completed enquiri
   const current=await fixture.command("sync");
   expect(current.tickets[0].messages[0].text).toBe(first);
   expect(current.orders[0]).toMatchObject({phase:"quote"});
+});
+
+it("answers approved opening hours without pausing a quote or kitchen order",async()=>{
+  await save(await fixture.command("sync"),guide,true);
+  await chat("Mai","1 cơm gà tự lấy",true);
+  for(const phase of ["quote","kitchen"]){
+    if(phase==="kitchen")await chat("Mai","Chốt DH001-1");
+    await chat("Mai",question);
+    const row=await fixture.command("sync");
+    expect(row.orders[0].phase).toBe(phase);
+    expect(row.orders[0].hold).toBeFalsy();
+    expect(row.ticketOpen).toBe(0);
+  }
+  await vi.waitFor(()=>expect(replies("Mai").join(" ")).toContain("Mở cửa từ 8h đến 18h."));
+  expect(fixture.f.generations).toHaveLength(0);
 });
 
 it.each([true,false])("keeps matching lessons out of the live order path (automatic=%s)",async automatic=>{

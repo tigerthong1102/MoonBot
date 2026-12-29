@@ -823,7 +823,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       const actions=node(focus,"div","","controls");
       for(const {filter:key,label,count} of tasks) {
         button(actions,label+(key==="ready"?"":" · "+count+tr(" đơn",count===1?" order":" orders")),()=>{
-          find.value=search="";selectFilter(key);
+          find.value=search="";filterOrderResults(key);
         });
       }
       const sheet=pickSheet(s.orders);
@@ -859,18 +859,14 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
     const tabs=node(main,"div","","controls zalo-tabs");
     const compact=node(main,"select","","zalo-filter");
     compact.setAttribute("aria-label",tr("Lọc đơn hàng","Filter orders"));
-    // Changing an order filter only affects results. Leave the other
-    // panes mounted, including any reply or public answer being edited.
-    function selectFilter(key){
+    function filterOrderResults(key){
       filter=key;limit=20;compact.value=key;
-      // Once a task has selected a filter it is no longer being viewed.
-      // Leaving the details open would defer new orders on every poll.
       const tasks=main.querySelector(".zalo-tasks[open]");
       if(tasks)tasks.open=false;
       for(const button of tabs.children)button.setAttribute("aria-pressed",String(button.dataset.filter===key));
       results();panel.scrollTop=0;
     }
-    compact.onchange=()=>selectFilter(compact.value);
+    compact.onchange=()=>filterOrderResults(compact.value);
     for (const [key,match] of Object.entries(groups)) {
       const n=s.orders.filter(match).length;
       if(!n && key!==filter && Object.hasOwn(extraFilters,key))continue;
@@ -878,7 +874,7 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       const option=node(compact,"option",title+" · "+n);
       option.value=key;
       option.selected=key===filter;
-      const b=button(tabs,title+" "+n,()=>selectFilter(key));
+      const b=button(tabs,title+" "+n,()=>filterOrderResults(key));
       b.dataset.filter=key;
       b.setAttribute("aria-pressed",String(key===filter));
     }

@@ -108,7 +108,7 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
       for(const id of new Set(draftIds)){
         if(typeof id!=="string" || !/^YC-[a-z0-9-]{1,64}$/i.test(id) || visible.has(id))continue;
         const ticket=store.inbox.byId(row,id);
-        if(ticket && ticket.state!=="closed")data.draftVersions[id]=ticket.version;
+        if(ticket && ticket.state!=="closed")data.draftVersions[id]=store.inbox.care.version(row,ticket);
       }
     }
     if(row.data.operator || row.data.counterLink)data.cashier=cashierView(row.data,clock());
@@ -132,8 +132,10 @@ export function createChannel({ledger,settings,http,changed,slot,books,selfServi
   function requireVersion(owner,b) {
     const row=current(owner);
     if (!row || row.thread!==b.thread) fail("shop_changed");
-    if(["ticketState","ticketReply"].includes(b.action) && b.authority===row.data.authority &&
-        store.inbox.byId(row,b.id)?.version===b.ticketVersion)return row;
+    if(["ticketState","ticketReply"].includes(b.action) && b.authority===row.data.authority){
+      const ticket=store.inbox.byId(row,b.id);
+      if(ticket && store.inbox.care.version(row,ticket)===b.ticketVersion)return row;
+    }
     if (row.revision===b.revision) return row;
     // Incoming messages do not invalidate owner settings if their authority is unchanged.
     if (b.action==="importCatalog" && b.firstCatalog===true && row.data.authorization?.mode==="ready" &&

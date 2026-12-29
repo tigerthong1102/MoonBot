@@ -16,6 +16,8 @@ func retailTransferReceipt(send: () async throws -> RetailConnection,
               let id = response.remote, id.range(of: #"^[1-9][0-9]{0,18}\z"#, options: .regularExpression) != nil
         else { throw APIError.badURL }
         return (id, response.result == "changed")
+    } catch RetailRequest.TransferError.previewRequired {
+        throw RetailRequest.TransferError.previewRequired
     } catch {
         if !Task.isCancelled { await recover() }
         throw error
@@ -541,6 +543,15 @@ struct RetailConnectionSheet: View {
         operation = Task { @MainActor in
             defer { busy = false }
             do { try await work() }
+            catch RetailRequest.TransferError.previewRequired {
+                notice = order + tr(" · Lần chuyển này chưa gửi. Kiểm tra trạng thái đơn rồi xem trước lại.",
+                                    " · This transfer was not sent. Check the order status and preview again.")
+                do { try await refresh() }
+                catch {
+                    problem = tr("Chưa tải được dữ liệu mới. Bấm Làm mới trước khi xem lại đơn.",
+                                 "Couldn’t load the latest data. Tap Refresh before reviewing the order.")
+                }
+            }
             catch is CancellationError where !uncertain {
                 // A missing mobile client can also cancel the first read while the sheet is still visible.
                 guard !Task.isCancelled, session.clientRevision == revision, session.isMobileAccount,

@@ -1,5 +1,6 @@
 import {englishRequest,contactDeadline,automaticLabel} from "./zalo-shop-consent.mjs";
 import {randomBytes} from "node:crypto";
+import {available} from "./zalo-care.mjs";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
 import {catalogPurchase,hasOrderDetails,mentionsPayment,paymentEvidence} from "../../shared/zalo-orders.ts";
@@ -315,7 +316,8 @@ export function updateTicket(store,row,b,now){
     const chat=JSON.parse(item.customer)[1];
     const question=item.messages.findLast(m=>m.from==="customer");
     const scope=replyScope(question?.text,text,question?.order);
-    if(profile?.ownAlert===item.version)scope.stockAlert=true;
+    if(profile?.ownAlert===item.version)scope.stockAlert={customer:item.customer,version:item.version+1,
+      items:profile.watches.filter(w=>w.notified).map(w=>({...w,ready:!!available(row.data.book,w)}))};
     store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,scope);
     item.messages.push({from:"owner",text,at:now});
     item.messages=item.messages.slice(-24);

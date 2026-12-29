@@ -44,6 +44,20 @@ final class ConnectorDirectoryTests: XCTestCase {
     }
 
     @MainActor
+    func testStaleTransferPropagatesForFreshPreviewWithoutAnUncertainReceiptRead() async throws {
+        var sends = 0
+        do {
+            _ = try await retailTransferReceipt(send: {
+                sends += 1
+                throw RetailRequest.TransferError.previewRequired
+            }, recover: { XCTFail("The sheet reloads the inventory for a fresh preview") })
+            XCTFail("A refused transfer has no receipt")
+        } catch RetailRequest.TransferError.previewRequired {
+            XCTAssertEqual(sends, 1)
+        }
+    }
+
+    @MainActor
     func testUnconfirmedRetailTransferReadsDetailsOnceWithoutResubmitting() async throws {
         let replies: [String?] = [
             #"{"result":"unknown"}"#, #"{"result":"unknown","remote":"42"}"#,

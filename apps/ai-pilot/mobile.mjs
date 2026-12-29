@@ -608,7 +608,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
               return {slot:command.slot,phase:"managed"};
             if (error.status === 401) throw new Fault(401,"signed_out");
             if (error.status === 429) throw new Fault(429,"rate_limited");
-            if (error.status === 409) throw new Fault(409,"shop_changed");
+            if (error.status === 409) throw new Fault(409,business && command.action==="transfer" && error.code==="refresh" ? "retail_preview_required":"shop_changed");
             throw new Fault(503,"unavailable");
           });
         };

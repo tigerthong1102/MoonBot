@@ -183,7 +183,34 @@ export function careStore(db,key,clock,put,find){
     delete state.ownAlert;
     write(row,state);
   }
-  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,version,
+  function recoverStock(row,alert,id){
+    const {customer}=alert;
+    if(!customer || !permission(row,peerOf(row,customer)))return;
+    const state=read(row,customer)??{customer,watches:[]};
+    const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
+    const owned=alert.version===ticket.version && ticket.id===id;
+    if(!owned && ticket.state==="closed"){
+      for(const m of ticket.messages)m.resolved=true;
+      ticket.topic="message";
+    }
+    const restored=[];
+    for(const {ready:_ready,...w} of alert.items){
+      if(state.watches.length>=maxWatches || state.watches.some(x=>x.name===w.name && x.unit===w.unit))continue;
+      state.watches.push({...w,notified:true});
+      restored.push(w);
+    }
+    if(!alert.version){
+      for(const w of alert.items)ticket.messages.push({from:"customer",text:w.text,at:w.at,resolved:true});
+      ticket.messages=ticket.messages.slice(-24);
+    }
+    if(restored.length && (owned || ticket.state==="closed" || state.ownAlert===ticket.version))state.ownAlert=ticket.version+1;
+    ticket.state="open";
+    ticket.updated=clock();
+    ticket.version++;
+    put(row,ticket);
+    write(row,state);
+  }
+  return {read,remember,clear,stop,cancelled,restock,remove,handled,taking,version,recoverStock,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

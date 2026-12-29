@@ -271,7 +271,12 @@ export function createControlPlaneClient({
     }
     if (!response.ok) {
       const failure = plainObject(payload)?.error;
-      const rawCode = stringValue(path === "/v1/connections/zalo" ? plainObject(failure)?.code : failure);
+      // Only the counter's explicit pre-submission refusal can release the transfer preview.
+      const transfer = path === "/v1/connections/business" && body?.action === "transfer";
+      const stale = transfer && response.status === 409 && plainObject(failure)?.code === "refresh" &&
+        Object.keys(payload).length === 1 && Object.keys(failure).length === 1;
+      const rawCode = transfer ? (stale ? "refresh" : null)
+        : stringValue(path === "/v1/connections/zalo" ? plainObject(failure)?.code : failure);
       const code = rawCode !== null && /^[a-z0-9_]{1,64}$/.test(rawCode)
         ? rawCode
         : null;

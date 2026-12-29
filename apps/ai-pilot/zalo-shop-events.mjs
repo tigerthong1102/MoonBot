@@ -189,7 +189,9 @@ export function shopEvents(store,clock,desk=false) {
         return true;
       }
       let reply=request.reply;
+      const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
       if(request.cancel){
+        store.cancelPending(row,id,payload=>payload.replyScope?.stockAlert || payload.replyScope?.watch);
         const ticket=store.inbox.find(row,customer);
         if(ticket)store.cancelPending(row,ticket.id,payload=>payload.replyScope?.stockAlert);
         care.stop(row,customer,e.timestamp);
@@ -206,8 +208,9 @@ export function shopEvents(store,clock,desk=false) {
         return true;
       }
       if(!store.recentAnswer(row,e.conversationId,reply) && !(desk && store.atLimit(row))){
-        const id="favorites-"+digest(JSON.stringify([row.endpoint,customer])).slice(0,16);
-        store.enqueue(row,id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer));
+        const scope=request.satisfied?{stockAlert:{customer,items:[{...request.satisfied,explicit:true,
+          at:e.timestamp,text:admitted.slice(0,300),ready:true}]}}:request.watch?{watch:true}:undefined;
+        store.enqueue(row,id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,scope);
       }
       store.save(row);return true;
     }

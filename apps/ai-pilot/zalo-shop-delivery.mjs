@@ -1,4 +1,5 @@
 import { paymentPhoto } from "./zalo-payment.mjs";
+import {available} from "./zalo-care.mjs";
 import { Fault } from "./fault.mjs";
 import {answerFor,autoTopic} from "./zalo-knowledge.mjs";
 import {automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
@@ -51,7 +52,7 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       size=Math.min(size,perSecond-n);
     }
     const batch=[],peers=new Set(),orders=new Set();
-    let used;
+    let used,full;
     for(const item of items) {
       const {recipient,text,paymentRef,sendLimit,providerPlan,expires,replyScope}=store.unpack(meta,item);
       // Ordering barriers include staff handoffs, payment QR and legacy records.
@@ -59,7 +60,8 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       const independent=item.role==="customer" && !paymentRef && Number.isSafeInteger(sendLimit);
       const order=item.orderId.startsWith("DH") ? item.orderId : undefined;
       if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
-      const row=independent?meta:store.load(owner);
+      const stock=replyScope?.stockAlert;
+      const row=independent && !stock?meta:(full??=store.load(owner));
       const disabled=item.orderId==="answers" && !answersAllowed();
       if (disabled || !Number.isSafeInteger(expires) || expires<=clock() || clock()-item.created>15*60000 || (item.role!=="customer" && row.data.roles[item.role]?.chat!==recipient)) {
         if(batch.length)break;
@@ -71,6 +73,15 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
         if(item.role==="driver" && row.data.book.driverRetries?.[item.orderId]===item.id)store.save(row);
         else if(item.orderId!=="answers" || !(expires>clock()) || !recoverAnswer(store.load(owner),replyScope?.guide,item.position))
           store.touch(row);
+        return {cancelled:true};
+      }
+      if(stock?.items?.some(w=>w.ready!==!!available(row.data.book,w))){
+        if(batch.length)break;
+        db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL WHERE id=? AND status='pending'")
+          .run(item.id);
+        store.inbox.care.recoverStock(row,stock,item.orderId);
+        store.publish(row,item.orderId,"Tồn kho đã thay đổi. Chưa gửi phản hồi. Kiểm tra lại trong hộp thư.");
+        store.touch(row);
         return {cancelled:true};
       }
       if(!plan(owner,independent?providerPlan:row.data.authorization?.providerPlan)){

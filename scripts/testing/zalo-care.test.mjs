@@ -400,3 +400,57 @@ it("matches unaccented text, literal product and unit without guessing quantitie
     expect(careRequest("Nhớ thông tin: Tên: "+text,book,undefined,true).privateConflict).toBe(true);
   expect(careRequest("Nhớ thông tin: SĐT: 123; Tên: Mai",book).card).toBeUndefined();
 });
+
+async function blockDelivery(){
+  test.bot.lose=true;
+  await say("Menu","blocker");
+  test.bot.lose=false;
+  await vi.waitFor(async()=>expect((await sync()).held).toBeTruthy());
+}
+async function releaseDelivery(){
+  const row=await sync();
+  await test.command("resolve",{id:row.held.id,verdict:"received",consent:true},row);
+  await vi.waitFor(async()=>expect((await sync()).queue.pending??0).toBe(0));
+  return sync();
+}
+it("rechecks queued stock replies for the precise quantity before delivery",async()=>{
+  await stock(2);
+  await blockDelivery();
+  await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  await say("Khi nào có cơm gà báo em nhé","second");
+  await stock(1);
+  const row=await releaseDelivery();
+  expect(test.bot.sent.map(m=>m.chat_id)).toEqual(["room-blocker","room-second"]);
+  expect(row.ticketOpen).toBe(1);
+  expect(row.tickets[0].check.vi).toContain("2 Cơm gà hiện không còn đủ");
+  await say("Hủy nhắc hàng");
+  expect((await alerts()).count).toBe(0);
+});
+it("returns a stale owner reply to the original ticket without retrying or duplicating the question",async()=>{
+  const request="Khi nào có đủ 2 suất cơm gà báo em nhé";
+  await say(request);
+  const ready=await stock(2),ticket=ready.tickets[0];
+  await blockDelivery();
+  const reply="Có đủ 2 phần rồi.";
+  await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+    text:reply,consent:true},ready);
+  await stock(1);
+  const row=await releaseDelivery();
+  expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+  expect(row.tickets[0]).toMatchObject({id:ticket.id,state:"open",delivery:"cancelled"});
+  expect(row.tickets[0].check.vi).toContain("2 Cơm gà hiện không còn đủ");
+  expect(row.tickets[0].messages.filter(m=>m.from==="customer").map(m=>m.text)).toEqual([request]);
+  expect((await alerts()).count).toBe(1);
+  await stock(2);
+  expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+});
+it("does not restore stopped reminders when queued availability becomes stale",async()=>{
+  await stock(2);
+  await blockDelivery();
+  await say("Khi nào có đủ 2 suất cơm gà báo em nhé");
+  await say("Hủy nhắc hàng");
+  await stock(0);
+  const row=await releaseDelivery();
+  expect(row.ticketTotal).toBe(0);
+  expect(test.bot.sent.filter(m=>m.chat_id==="room-first").map(m=>m.text)).toEqual([expect.stringContaining("Đã hủy")]);
+});

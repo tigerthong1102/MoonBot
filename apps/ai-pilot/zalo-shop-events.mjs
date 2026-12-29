@@ -211,7 +211,8 @@ export function shopEvents(store,clock,desk=false) {
       }
       if(!store.recentAnswer(row,e.conversationId,reply) && !(desk && store.atLimit(row))){
         const scope=request.satisfied?{stockAlert:{customer,items:[{...request.satisfied,explicit:true,
-          at:e.timestamp,text:admitted.slice(0,300),ready:true}]}}:request.watch?{watch:{...request.watch,explicit:true,at:e.timestamp}}:undefined;
+          at:e.timestamp,text:admitted.slice(0,300),ready:true}]}}:request.watch?{watch:{...request.watch,explicit:true,at:e.timestamp}}:
+          request.recommendation?{recommendation:{customer,question:admitted}}:undefined;
         if(coverage?.fallbackFor)scope.stockAlert.fallbackFor=coverage.fallbackFor;
         store.enqueue(row,id,"customer",e.conversationId,reply,undefined,contactDeadline(row,customer),false,scope);
       }
@@ -262,7 +263,12 @@ export function shopEvents(store,clock,desk=false) {
       }
     }
     const profile=row.data.assistant;
-    const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp);
+    // A shop correction belongs to this buyer and this item only. Read it
+    // lazily, once per event, so unrelated messages need no extra query.
+    let denials;
+    const disputed=item=>(denials??=care.read(row,customer)?.denials??[])
+      .some(w=>w.name===item.name && w.unit===item.unit);
+    const favorite=profile!=="marketing" && store.favorites.request(row,customer,text,hello,active,e.timestamp,disputed);
     if(favorite?.reply){
       if(store.recentAnswer(row,e.conversationId,favorite.reply)){store.save(row);return true;}
       if(desk && store.atLimit(row)){
@@ -356,7 +362,7 @@ export function shopEvents(store,clock,desk=false) {
     const intake=profile==="marketing" && (!latest || ["done","cancelled"].includes(latest.phase));
     const alreadyHeld=latest?.hold,quoted=latest?.phase==="quote";
     const o=receiveOrder(intake?{...book,shop:{...book.shop,automatic:false}}:book,{id:e.messageId,customer:latest?.customer || "Khách "+((book.sequence ?? 0)+1),
-      sender:customer,text:e.text,at:e.timestamp,checkPreparation,checkPayment,checkApproval});
+      sender:customer,text:e.text,at:e.timestamp,checkPreparation,checkPayment,checkApproval},disputed);
     if (intake && o) book.sequence=Number(o.id.slice(2));
     book.seen.length=0;
     if (!o) return false;

@@ -15,6 +15,18 @@ it("includes tea in a delivery estimate and does not bury extras in the address"
   expect(book.orders).toEqual([]);
 });
 
+it.each(["confirm","cancel","revise"])("checks a disputed item after a quote · %s",action=>{
+  const book=newOrderBook();
+  const event={sender:"buyer",customer:"Mai",text:"2 cơm gà tự lấy",at:1,id:"1"};
+  const order=receiveOrder(book,event)!;
+  expect(order.phase).toBe("quote");
+  const text=action==="confirm"?confirmation(order):action==="cancel"?"Hủy đơn":"Đổi thành 3";
+  receiveOrder(book,{...event,text,at:2,id:"2"},item=>item.name==="Cơm gà");
+  expect(order.phase).toBe(action==="cancel"?"cancelled":"review");
+  expect(used(book,"Cơm gà")).toBe(0);
+  expect(book.notes.some(n=>n.to==="kitchen")).toBe(false);
+});
+
 it("skips inventory reads for a general question regardless of catalog size",()=>{
   const book=newOrderBook();
   const order=sampleMessage(book,"1 cơm gà tự lấy")!;

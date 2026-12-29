@@ -600,6 +600,8 @@ it.each([
   "DH001 missing item, please don’t cook any more", "DH001 wrong item no nuts please",
   "DH001 sai món! Đừng cho lạc", "DH001 wrong item, no peanuts please",
   "DH001 giao nhầm, thôi khỏi giao","DH001 giao thiếu, món này mình chuyển tiền rồi",
+  "DH001 giao thiếu, em không lấy hàng nữa","DH001 giao thiếu, dừng tất cả giúp em",
+  "DH001 giao thiếu, em không nhận đồ nữa","DH001 giao thiếu, dừng hết đi",
   "DH001 giao thiếu, hôm nay gửi tới 25 Lê Lợi giúp em.",
   "Hôm qua, đơn hàng em vừa đặt có mã là DH001 giao thiếu, còn đơn của em đang trên đường thì em vừa bảo tài xế quay về.",
   "Hôm qua, đơn hàng em vừa đặt có mã là DH001 giao thiếu, với đơn bên công ty đang trên đường thì em vừa bảo tài xế quay về.",
@@ -770,6 +772,8 @@ it.each([0,1])("preserves the driver failure and the customer hold with %i sends
 it.each(["Đơn DH001 giao thiếu vì tài xế chở nhầm hàng.",
   "DH001 giao đúng đơn nhưng thiếu 1 phần.",
   "DH001 hôm qua giao thiếu nên em đã dừng đơn.",
+  "DH001 giao thiếu, hôm qua em không lấy hàng nữa.",
+  "DH001 giao thiếu, em đã dừng hết rồi.",
   "Đơn DH001 hôm qua không có giao đủ 3 suất, giao thiếu một suất.",
   "Đơn DH001 tôi nhận hàng lúc 12h nhưng giao thiếu 1 phần",
   "Đơn DH001 đã nhận hàng lúc 12h, kiểm lại giúp tôi vì giao thiếu một phần",
@@ -855,7 +859,8 @@ it("separates a past cancellation from current instructions in the same message"
   const book={orders:[{id:"DH002",sender:"a",at:3,phase:"shipping"},{id:"DH001",sender:"a",at:1,phase:"cancelled"}]};
   for(const q of ["Đơn DH001 đã hủy, bao giờ hoàn tiền?","Hoàn tiền giúp em đơn đã hủy DH001","Refund for cancelled DH001",
     "DH001 giao thiếu và còn thiếu 1 hộp", "DH001 delivered to 12 Hill St had missing items and I want a refund",
-    "Refund this order DH001", "DH001 never arrived, refund this one please"])
+    "Refund this order DH001", "DH001 never arrived, refund this one please",
+    "DH001 giao thiếu, đúng hết", "DH001 giao thiếu, dùng hết rồi", "DH001 giao thiếu, em đã không lấy hàng nữa"])
     expect(namesClosedOrder(q,book,"a",4),q).toBe(true);
   for(const q of ["không giao đơn hôm nay nữa","chuyển sang tự lấy","khoan ship","đổi sang giao 15 Lê Lợi giúp em",
     "kêu tài xế quay xe","shipper quay xe đi","mình ko lấy nữa","đừng qua nữa","đừng tới nữa","đừng đến nữa",

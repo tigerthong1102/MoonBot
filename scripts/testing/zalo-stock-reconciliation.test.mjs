@@ -170,6 +170,53 @@ describe("stock checks for a returning customer",()=>{
     expect(messages()).not.toContain(answer);
     expect((await sync()).tickets[0].state).toBe("open");
   });
+  async function reportShortage(){
+    await say(q);
+    await count(chicken,2);
+    await reply("Cơm gà hết rồi.");
+    await vi.waitFor(()=>expect(messages()).toContain("Cơm gà hết rồi."));
+    now+=12000;
+  }
+  it("does not suggest a customer's disputed item, while keeping the rest of their preferences",async()=>{
+    await count(vegan,4);
+    await say("Nhớ thông tin: Sở thích: Cơm gà, Cơm chay");
+    await reportShortage();
+    await say("Gợi ý theo sở thích");
+    await vi.waitFor(()=>expect(messages().at(-1)).toContain(vegan));
+    expect(messages().at(-1)).not.toContain(chicken);
+  });
+  it("checks preferences against stock again after a blocked send",async()=>{
+    await count(chicken,2);
+    await say("Nhớ thông tin: Sở thích: Cơm gà");
+    await block();
+    await say("Gợi ý theo sở thích");
+    await count(chicken,0);
+    await release();
+    expect(messages().at(-1)).toContain("Chưa có món");
+    expect(messages().at(-1)).not.toContain(chicken);
+  });
+  it("holds a disputed order without preventing another buyer from getting a quote",async()=>{
+    await reportShortage();
+    const order=(await say("2 cơm gà tự lấy")).orders[0];
+    expect(order).toMatchObject({phase:"review",hold:expect.stringContaining("tồn kho")});
+    expect((await say("Chốt "+order.id+"-"+order.revision)).orders[0].phase).toBe("review");
+    expect((await say("2 cơm gà tự lấy","second")).orders[0].phase).toBe("quote");
+    expect(messages().some(t=>t.includes("Đã nhận đơn"))).toBe(false);
+  });
+  it("withholds a disputed repeat basket until inventory is reconciled",async()=>{
+    await count(chicken,2);
+    const draft=(await say("2 cơm gà tự lấy")).orders[0];
+    let row=await say("Chốt "+draft.id+"-"+draft.revision);
+    for(const step of ["ready","delivered"]){
+      const o=row.orders[0];
+      row=await test.command("step",{id:o.id,authority:row.authority,orderAt:o.at,orderRevision:o.revision,step},row);
+    }
+    expect(row.orders[0].phase).toBe("done");
+    await reportShortage();
+    expect((await say("Như cũ")).orders).toHaveLength(1);
+    await count(chicken,2);
+    expect((await say("Như cũ")).orders[0].phase).toBe("missing");
+  });
   async function block(){
     test.bot.lose=true;
     await say("Menu","blocker");
@@ -301,7 +348,8 @@ describe("stock checks for a returning customer",()=>{
     await release();
     expect(messages().filter(t=>t.includes("Hiện có đủ") || t===text)).toEqual([text]);
   });
-  it.each(["Cơm gà có sẵn 1 suất thôi.","Cơm gà có rồi nhưng chỉ đủ 1 suất.","Cơm gà có rồi, chỉ còn một suất."])
+  it.each(["Cơm gà có sẵn 1 suất thôi.","Cơm gà có rồi nhưng chỉ đủ 1 suất.","Cơm gà có rồi, chỉ còn một suất.",
+      "Cơm gà có rồi nhưng còn một suất thôi.","Cơm gà có rồi, có người đặt hết rồi.","Cơm gà còn 2 suất, một suất đã bán."])
     ("keeps a larger request pending after the shop says %s",async text=>{
       await say(q);
       await count(chicken,2);
@@ -430,6 +478,12 @@ it.each([
   ["Cơm gà","Cơm gà ngày mai chỉ còn 2 suất.",undefined],
   ["Cơm gà","Cơm gà chỉ có 2 suất, nhưng một suất khách đã đặt.","review"],
   ["Cơm gà","Cơm gà còn 2 suất rồi.","confirmed"],
+  ["Cơm gà","Cơm gà có rồi nhưng còn một suất thôi.","review"],
+  ["Cơm gà","Cơm gà có rồi, có người đặt hết rồi.","review"],
+  ["Cơm gà","Cơm gà còn 2 suất, một suất đã bán.","review"],
+  ["Cơm gà","Cơm gà còn hàng, mà chỉ còn một suất.","review"],
+  ["Cơm gà","Món cơm gà có rồi bạn nhé.","confirmed"],
+  ["Cơm gà","Cơm gà có rồi nhưng đang chờ kiểm tra.",undefined],
   ["Tea","Tea is in stock, but only 1 left.","review"],
   ["Tea","If the other customer cancels, Tea is available.",undefined],
   ["Tea","Coffee and tea are available.","confirmed"],

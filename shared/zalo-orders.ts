@@ -365,13 +365,15 @@ function missing(o: Order) {
   return fields;
 }
 
-function quote(b: OrderBook,o: Order,choices?:string[]) {
+const stockHold="Chủ cửa hàng báo thiếu hàng. Cần đối chiếu tồn kho trước khi chốt đơn.";
+function quote(b: OrderBook,o: Order,choices?:string[],disputed?: (item: Item) => boolean) {
   o.hold = "";
   o.fee = o.pickup ? 0 : b.shop.fee;
   const total=o.items.reduce((sum,i)=>sum+lineAmount(i.count,i.price),0)+o.fee;
   if (!Number.isSafeInteger(total)) {o.total=0;return hold(b,o,"Thành tiền lẻ dưới một đồng. Kiểm tra quy cách trước khi báo giá.");}
   o.total=o.items.length && o.items.every(i=>i.count && i.price) ? total : 0;
   const fields=missing(o);
+  if(disputed && o.items.some(disputed))return hold(b,o,stockHold);
   if (o.items.some(i=>!i.price)) return hold(b,o,"Cửa hàng chưa đặt giá. Cần xác nhận giá trước khi báo khách.");
   if (o.items.some(i=>scaled(i.count)+scaled(used(b,i.name))>scaled(b.shop.products.find(p=>p.name===i.name)?.limit ?? 0)))
     return hold(b,o,"Không đủ số lượng còn bán. Hỏi khách trước khi đổi món.");
@@ -452,7 +454,7 @@ function reviseQuantity(b:OrderBook,o:Order,text:string) {
 }
 
 // Receipts here represent simulated handoffs. They never authorize a call to a provider.
-export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
+export function receiveOrder(b: OrderBook, e: OrderEvent, disputed?: (item: Item) => boolean): Order | undefined {
   if (!e.id || !e.sender || !e.text.trim() || e.text.length>2000 || !Number.isSafeInteger(e.at) || e.at<=0) throw Error("invalid-event");
   const key=JSON.stringify([e.sender,e.id]);
   if (b.seen.includes(key)) { b.duplicates++; return; }
@@ -516,6 +518,12 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     return o;
   }
   if (cancel) { o.phase="cancelled";o.question="";if(!o.paymentReview)o.hold="";o.revision++;note(b,o,"customer",cancelledMessage(o));return o; }
+  // Recheck an existing quote before accepting a confirmation or change.
+  // Cancellations, payment claims and committed work retain their own paths above.
+  if(o.phase==="quote" && disputed && o.items.some(disputed)){
+    hold(b,o,stockHold);
+    return o;
+  }
   if (isConfirm) {
     if (o.phase==="quote" && !o.hold && text===normalizeOrderText(confirmation(o))) confirm(b,o);
     else if(o.phase==="quote" && !o.hold &&
@@ -621,7 +629,7 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   if(p.instruction)o.instruction=p.instruction;
   o.choices=o.items.length?undefined:p.choices ?? o.choices;
   o.spelling=o.items.length?undefined:p.choices?p.spelling:o.spelling;
-  quote(b,o,o.choices);
+  quote(b,o,o.choices,disputed);
   return o;
 }
 

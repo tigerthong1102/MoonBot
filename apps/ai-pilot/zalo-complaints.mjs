@@ -85,6 +85,7 @@ export function namesClosedOrder(raw,book,customer,at) {
   const q=normalizeOrderText(markShortfall(raw).replace(/(?<!\p{L})hoãn(?!\p{L})/giu,"postpone")
     .replace(/(?<!\p{L})chở(?!\p{L})/giu,"mang")
     .replace(/(?<!\p{L})đúng(?=\s+đơn(?!\p{L}))/giu,"correct")
+    .replace(/(?<!\p{L})(?:đúng|dùng|đựng)(?=\s+(?:hết|tất cả)(?!\p{L}))/giu,"other")
     .replace(/[\r\n]+/g,"; ")).replace(/\b(?:da|bi) huy\b/g,"cancelled")
     .replace(/\bhom do\b/g,(term,offset,text)=>{
       const days=text.slice(0,offset).match(/\b(?:hom qua|hom kia|hom truoc|lan truoc|hom nay|ngay kia|mai|tuan sau|ngay mai)\b/g);
@@ -132,7 +133,9 @@ export function namesClosedOrder(raw,book,customer,at) {
     if(pastTrip.test(part))return false;
     if(/(?<!\b(?:da|vua|tung|giao|nhan) )\bdung (?:het (?:cac )?|tat ca (?:cac )?|cac )?don\b(?! (?:do|ay|cu|truoc|dh[ -]?\d+)\b)/.test(part) ||
       /\bdung (?:co )?(?:tiep tuc (?:giao|ship|gui|thu)|chuyen hang)\b/.test(part))return true;
-    if(/\b(?:(?:khong|ko|k) lay|(?:dung|khoi) (?:qua|den|toi)) nua\b/.test(part))return true;
+    if(/^\s*(?:(?:shop|vui long|lam on|thoi|hay) )*dung (?:het|tat ca)(?: (?:giup|dum|ho|luon|ngay|di|nhe|nha|a)\b.*)?\s*$/.test(part))return true;
+    if(/\b(?:(?:khong|ko|k) lay|(?:dung|khoi) (?:qua|den|toi)) nua\b/.test(part) ||
+      /(?<!\b(?:da|vua|tung) )\b(?:khong|ko|k) (?:lay|nhan) (?:hang|don|do) nua\b/.test(part))return true;
     if(destinationChange.test(part) || refusal.test(part) || /\btu choi nhan (?:hang|don)\b/.test(part))return true;
     if(!/\bdh[ -]?\d+\b/.test(part) && /\b(?:tu choi|khong|ko|k) nhan hang\b(?! (?:du|thieu|dung))/.test(part))return true;
     if(!travel.test(part))return false;

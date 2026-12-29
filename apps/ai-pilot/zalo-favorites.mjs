@@ -58,7 +58,7 @@ export function favoriteStore(db,key,clock){
     state.recent=[basket(o),...state.recent.filter(b=>b.id!==o.id)].slice(0,12);
     write(row,o.sender,state,state.until??grant.expires);
   }
-  function request(row,customer,text,hello,active,timestamp){
+  function request(row,customer,text,hello,active,timestamp,disputed){
     if(!hello && !again.test(text) && !suggest.test(text) && !remember.test(text))return;
     const grant=permission(row,customer);
     if(!grant)return;
@@ -93,7 +93,7 @@ export function favoriteStore(db,key,clock){
     for(const line of favorite.items){
       const p=book.shop.products.find(p=>p.name===line.name && p.unit===line.unit);
       const amount=p && lineAmount(line.count,p.price);
-      if(!p?.price || !validQuantity(line.count,p.unit) || !Number.isSafeInteger(amount) ||
+      if(!p?.price || disputed?.(line) || !validQuantity(line.count,p.unit) || !Number.isSafeInteger(amount) ||
         scaled(used(book,p.name))+scaled(line.count)>scaled(p.limit))
         return hello?undefined:reply("Đơn cũ có hàng không còn bán đủ hoặc đã đổi quy cách. Bạn nhắn “Bảng giá” để chọn lại nhé.",
           "The previous items are unavailable in those quantities or units. Send “Menu” to choose again.");

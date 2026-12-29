@@ -78,14 +78,16 @@ export function careRequest(input,book,read,active=false){
       "Đã nhớ cho cuộc trò chuyện này, tối đa 7 ngày. Nhắn “Gợi ý theo sở thích” để xem món hoặc “Quên thông tin” để xóa hồ sơ và gợi ý."};
   }
   if(/^(?:goi y(?: mon)? theo so thich|goi y|recommend something|suggest something|my preferences)$/.test(text)){
-    const tastes=read()?.card?.taste?.split(",").map(fold);
+    const current=read();
+    const tastes=current?.card?.taste?.split(",").map(fold);
     if(!tastes && text==="goi y")return;
     const options=(tastes??[]).map(name=>exactItem(name,book.shop.products))
-      .map(item=>item && available(book,item)).filter(Boolean).slice(0,3);
-    if(options.length)return {reply:(english?"Based on your preferences: ":"Theo sở thích của bạn, hiện còn ")+
+      .filter(item=>item && !current.denials?.some(w=>w.name===item.name && w.unit===item.unit))
+      .map(item=>available(book,item)).filter(Boolean).slice(0,3);
+    if(options.length)return {recommendation:true,reply:(english?"Based on your preferences: ":"Theo sở thích của bạn, hiện còn ")+
       options.map(p=>p.name+" "+(english?p.price.toLocaleString("en-US")+" VND":money(p.price))+
         (p.unit?"/"+(english?englishUnit(p.unit):p.unit):"")).join(", ")+(english?". No order placed.":". Chưa đặt hàng.")};
-    if(tastes)return {reply:english?"No exact match in stock. Send “Price list” for other options.":
+    if(tastes)return {recommendation:true,reply:english?"No exact match in stock. Send “Price list” for other options.":
       "Chưa có món sẵn bán khớp sở thích. Nhắn “Thực đơn” để xem món khác."};
     return {reply:english?"Send “Remember my details: Preference: Tea” with your favourite item.":
       "Nhắn tên món bạn thích, ví dụ “Nhớ thông tin: Sở thích: Cơm gà”."};
@@ -131,7 +133,7 @@ function stockClauses(text,item,items,allowUnnamed){
       }
       const head=()=>names.find(n=>words===n || words.startsWith(n+" ") || words.startsWith(n+":"));
       while(!head()){
-        const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the|nhung|but) /,"");
+        const next=words.replace(/^(?:da|vang|yes|ben (?:em|anh|chi|minh)|shop|mon|ca|both|the|nhung|ma|tuy nhien|but) /,"");
         if(next===words)break;
         words=next;
       }
@@ -157,13 +159,13 @@ function stockClauses(text,item,items,allowUnnamed){
       if(!words && subjects.length && !inverted)continue;
       // A limiting clause can override the opening "in stock". Keep it
       // attached only when it starts with a predicate, not another product.
-      const allocated=/^(.{1,32}?) (?:khach )?da (?:co (?:khach|nguoi) )?(?:dat|mua)\b/.exec(words);
+      const allocated=/^(.{1,32}?) (?:khach )?da (?:co (?:khach|nguoi) )?(?:dat|mua|ban)\b/.exec(words);
       const continuation=/^(?:chua du|khong du|khong ban|ngung ban|not enough|chi (?:co|du|con)|con|only|just \d+)\b/.test(words) ||
-        /^(?:(?:(?:co )?khach )?(?:da )?(?:dat het|dat truoc|mua het)|(?:all |already )?(?:reserved|sold out))\b/.test(words) ||
+        /^(?:(?:(?:co )?(?:khach|nguoi) )?(?:da )?(?:dat het|dat truoc|mua het|ban het)|da ban|co (?:khach|nguoi) (?:dat|mua)|(?:all |already )?(?:reserved|sold out))\b/.test(words) ||
         (allocated && quantity(allocated[1],item.unit)>0);
       const applies=subjects.length?subjects.includes(name):unnamed || (previous && continuation);
       previous=applies;
-      if(applies)results.push({named:subjects.length>0,words:(inverted?inverted[0]+words:words).trim()});
+      if(applies)results.push({words:(inverted?inverted[0]+words:words).trim()});
       subjects=[];
     }
   }
@@ -183,7 +185,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
   if(text.trim()===answer)return {status:"confirmed"};
   const review={status:"review"};
   let result;
-  for(const {words,named} of stockClauses(text,item,items,allowUnnamed)){
+  for(const {words} of stockClauses(text,item,items,allowUnnamed)){
     const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"");
     const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock|enough))\b/.exec(predicate);
     if(denial){
@@ -193,14 +195,14 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
       continue;
     }
     if(/\b(?:ngay mai|hom sau|tuan sau|tomorrow|next week)\b/.test(predicate))continue;
-    if(/\b(?:khong du|chua du|khong ban|ngung ban|not enough|da dat|co (?:khach|nguoi) dat|dat truoc|dat het|mua het|reserved|sold out)\b/.test(predicate))return review;
+    if(/\b(?:khong du|chua du|khong ban|ngung ban|not enough|da (?:dat|ban|mua)|co (?:khach|nguoi) (?:dat|mua)|dat truoc|dat het|mua het|ban het|reserved|sold out)\b/.test(predicate))return review;
     if(/\b(?:khong|chua|not|no)\b/.test(predicate))continue;
     // An unnamed reply must start with the predicate. Otherwise a stock
     // count for a different, untracked product can clear this item's denial.
     const match=/^(?:co (?:lai |hang |du )?roi|co du|ve roi|co san|san hang|con hang|(?:back )?in stock|available)\b/.exec(predicate);
     const rest=match?predicate.slice(match[0].length).trim():predicate;
     // All stock confirmations share one parser for the limiting clause.
-    const limited=/^(?:nhung |but )?(?:chi (?:co|du|con)|con dung|only|just(?= \d)) (.+)$/.exec(rest);
+    const limited=/^(?:nhung |ma |tuy nhien |but )?(?:chi (?:co|du|con)|con(?: dung)?|only|just(?= \d)) (.+)$/.exec(rest);
     const amount=words=>quantity(words.replace(/ (?:roi|thoi|left)\b.*$/,""),item.unit);
     if(limited){
       const count=amount(limited[1]);
@@ -221,8 +223,7 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
     if(count>0){
       if(count<item.count)return review;
       result={status:"confirmed",count};
-    }else if(match[0]!=="co du" && !/\d/.test(rest) &&
-        (named || !rest.replace(/\b(?:ban|nhe|nha|a|roi|now)\b/g,"").trim())){
+    }else if(match[0]!=="co du" && !rest.replace(/\b(?:ban|em|anh|chi|nhe|nha|a|roi|now)\b/g,"").trim()){
       result??={status:"confirmed"};
     }
   }

@@ -1,6 +1,6 @@
 import {serviceAnswer} from "../../shared/zalo-orders.ts";
 import { paymentPhoto } from "./zalo-payment.mjs";
-import {available,stockAmount} from "./zalo-care.mjs";
+import {available,careRequest,stockAmount} from "./zalo-care.mjs";
 import { Fault } from "./fault.mjs";
 import {answerFor,autoTopic} from "./zalo-knowledge.mjs";
 import {automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
@@ -75,7 +75,8 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
       if(batch.length && (!independent || peers.has(recipient) || (order && orders.has(order))))break;
       const stock=replyScope?.stockAlert;
       const query=replyScope?.stockQuery;
-      const row=independent && !stock && !query?meta:(full??=store.load(owner));
+      const recommendation=replyScope?.recommendation;
+      const row=independent && !stock && !query && !recommendation?meta:(full??=store.load(owner));
       if(stock?.fallbackFor && db.prepare("SELECT 1 FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND contact=? "+
         "AND status IN ('sent','resolved')").get(item.endpoint,stock.fallbackFor,item.contact)){
         if(batch.length)break;
@@ -108,6 +109,17 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
           if(!recoverAnswer(row,query,item.position))store.touch(row);
           return {cancelled:true};
         }
+      }
+      if(recommendation){
+        const state=store.inbox.care.read(row,recommendation.customer);
+        const fresh=state?.card?.taste && careRequest(recommendation.question,row.data.book,()=>state);
+        if(!fresh?.recommendation){
+          if(batch.length)break;
+          store.cancelPending(row,item.orderId,p=>!!p.replyScope?.recommendation);
+          store.touch(row);
+          return {cancelled:true};
+        }
+        text=fresh.reply+automaticLabel;
       }
       if(stock?.items?.some(w=>w.ready!==!!available(row.data.book,w) ||
         (w.reported!==undefined && w.reported!==stockAmount(row.data.book,w)))){

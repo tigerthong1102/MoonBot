@@ -2,6 +2,10 @@ import CompanionCore
 import SwiftUI
 
 extension Session {
+    var homeCompanyIdentity: AccountWorkspaceIdentity? {
+        state.planOnly ? nil : accountWorkspaceIdentity
+    }
+
     var homeCompanyScope: AccountWorkspaceScope? {
         state.planOnly ? nil : accountWorkspaceScope
     }
@@ -41,6 +45,39 @@ extension Session {
 }
 
 struct CompanyWorkspaceView: View {
+    let identity: AccountWorkspaceIdentity
+    @EnvironmentObject private var session: Session
+    @EnvironmentObject private var home: ProviderHome
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = CompanyCreationDraft()
+    @State private var editorID = UUID()
+
+    var body: some View {
+        workspace
+            .modifier(PairingLinkConfirmation(editorID: editorID))
+            .onChange(of: draft.needsDiscardConfirmation, initial: true) { _, dirty in
+                home.setEditorDirty(dirty, editorID: editorID)
+            }
+            .onDisappear { home.setEditorDirty(false, editorID: editorID) }
+    }
+
+    @ViewBuilder private var workspace: some View {
+        if let scope = session.homeCompanyScope, scope.identity == identity {
+            LiveCompanyWorkspace(scope: scope, draft: $draft).id(scope)
+        } else {
+            NavigationStack {
+                Text("Not connected").foregroundStyle(.secondary)
+                    .navigationTitle("Business profiles")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    }
+            }
+        }
+    }
+}
+
+private struct LiveCompanyWorkspace: View {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var phase
     @Environment(\.locale) private var locale
@@ -53,8 +90,8 @@ struct CompanyWorkspaceView: View {
     @State private var companyQuery = ""
     @State private var selection: AgentDirectory.NamedRow<CompanyIndex.Entry>?
     @State private var record: CompanyRecord?
-    @State private var setup = CompanySetup()
-    @State private var companyLanguage: AppLanguage = .system
+    @Binding var draft: CompanyCreationDraft
+    private var setup: CompanySetup { draft.setup }
     @State private var editing = false
     @State private var preview = false
     @State private var failed = false
@@ -103,7 +140,8 @@ struct CompanyWorkspaceView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     if editing {
                         SheetBackButton {
-                            if preview { preview = false } else { editing = false }
+                            if preview { preview = false }
+                            else { editing = false; draft.resumeEditing = false }
                         }.disabled(busy)
                     } else if record != nil {
                         SheetBackButton { run(nil) }.disabled(busy)
@@ -121,7 +159,6 @@ struct CompanyWorkspaceView: View {
             Button("OK", role: .cancel) { }
         }
         .interactiveDismissDisabled(busy && account != nil)
-        .onChange(of: current, initial: true) { _, valid in if !valid { close() } }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
                 if current && !editing && !failed && !unavailable { run(nil) }
@@ -157,7 +194,7 @@ struct CompanyWorkspaceView: View {
             Text("Ken is temporarily unavailable. Check your allowance or try again later.")
         } else {
             Button {
-                if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
+                draft.begin(in: locale)
                 editing = true
             } label: {
                 Label("Create", systemImage: "plus")
@@ -184,7 +221,7 @@ struct CompanyWorkspaceView: View {
         if preview {
             Section {
                 LabeledContent("Company name", value: setup.name)
-                LabeledContent("Language") { Text(companyLanguage.label) }
+                LabeledContent("Language") { Text(draft.language.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
                 LabeledContent("Business type", value: businessName(setup.template, setup.businessLabel, locale))
                 KenReference(title: "Goal", value: setup.goal)
@@ -193,27 +230,29 @@ struct CompanyWorkspaceView: View {
                 KenReference(title: "Source", value: setup.source)
             }
             Button("Save") {
-                run(.create(setup, version: index.version, language: companyLanguage.companyCode))
+                draft.resumeEditing = false
+                run(.create(setup, version: index.version, language: draft.language.companyCode))
             }
         } else {
             Section {
-                TextField("Company name", text: $setup.name)
-                Picker("Language", selection: $companyLanguage) {
+                TextField("Company name", text: $draft.setup.name)
+                    .accessibilityIdentifier("company-name")
+                Picker("Language", selection: $draft.language) {
                     ForEach(AppLanguage.companyChoices) { language in
                         Text(language.label).tag(language)
                     }
                 }
                 .accessibilityIdentifier("company-language")
-                Picker("Business stage", selection: $setup.stage) {
+                Picker("Business stage", selection: $draft.setup.stage) {
                     Text(verbatim: "—").tag("")
                     Text("Testing an idea").tag("new")
                     Text("Operating").tag("existing")
                 }
-                BusinessTypePicker(selection: $setup.template, custom: $setup.businessLabel)
-                TextField("Goal", text: $setup.goal, axis: .vertical)
-                TextField("Product or service", text: $setup.product, axis: .vertical)
-                TextField("Target customers", text: $setup.audience, axis: .vertical)
-                TextField("Source", text: $setup.source, axis: .vertical)
+                BusinessTypePicker(selection: $draft.setup.template, custom: $draft.setup.businessLabel)
+                TextField("Goal", text: $draft.setup.goal, axis: .vertical)
+                TextField("Product or service", text: $draft.setup.product, axis: .vertical)
+                TextField("Target customers", text: $draft.setup.audience, axis: .vertical)
+                TextField("Source", text: $draft.setup.source, axis: .vertical)
             }
             .autocorrectionDisabled()
             if !setup.complete { Text("Complete all fields. Use one line per field.").foregroundStyle(.secondary) }
@@ -374,8 +413,7 @@ struct CompanyWorkspaceView: View {
                     }
                     guard presented(), current else { return }
                     if case .create = action {
-                        setup = CompanySetup()
-                        companyLanguage = .system
+                        draft = CompanyCreationDraft()
                     }
                     record = next
                     if case .kenPlan = action { preparedID = next.tasks.first(where: { $0.ken == true })?.id }
@@ -389,7 +427,7 @@ struct CompanyWorkspaceView: View {
                     else if let verified = try await session.verifiedCompanyAccount(in: scope, whilePresented: presented) {
                         owner = verified
                     } else {
-                        if presented(), current { unavailable = true }
+                        if presented(), current { draft = CompanyCreationDraft(); unavailable = true }
                         return
                     }
                     guard presented(), current else { return }
@@ -399,9 +437,13 @@ struct CompanyWorkspaceView: View {
                     guard presented(), current else { return }
                     account = owner
                     reviewOnly = next.reviewOnly == true
+                    draft.bind(to: scope, owner: owner, canCreate: !reviewOnly)
                     index = next
                     selection = nil
                     record = nil
+                    editing = draft.resumeEditing
+                    preview = false
+                    return
                 }
             } catch {
                 guard presented(), current else { return }

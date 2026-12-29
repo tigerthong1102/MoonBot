@@ -20,6 +20,8 @@ final class ProviderHome: ObservableObject {
     @Published private(set) var opening: UUID?
     @Published private var draftText = ""
     @Published private var hasLocalChanges = false
+    private var dirtyEditor: UUID?
+    @Published private(set) var pairingPrompt: PairingPrompt?
     private let preference = "startupbot.localProviderHome"
     private let defaults: UserDefaults
 
@@ -65,6 +67,7 @@ final class ProviderHome: ObservableObject {
     }
 
     func update(_ scope: Scope?, restore: Bool = false) {
+        if pairingPrompt?.scope != scope { pairingPrompt = nil }
         if routerRefresh?.scope != scope { routerRefresh = nil }
         if routerScope != nil, routerScope != scope { routerScope = nil }
         let next = scope.flatMap { binding in
@@ -121,7 +124,41 @@ final class ProviderHome: ObservableObject {
         return hasLocalChanges
     }
 
+    struct PairingPrompt {
+        let id = UUID()
+        var invite: PairingInvite
+        let scope: Scope
+        let source: Source?
+        let editorID: UUID?
+    }
+
+    func setEditorDirty(_ dirty: Bool, editorID: UUID) {
+        if dirty { dirtyEditor = editorID }
+        else if dirtyEditor == editorID {
+            dirtyEditor = nil
+            if pairingPrompt?.editorID == editorID { pairingPrompt = nil }
+        }
+    }
+
+    func deferPairing(_ invite: PairingInvite, in scope: Scope?) -> Bool {
+        guard let scope, dirtyEditor != nil || pairingWouldDiscardChanges(in: scope) else { return false }
+        if let pending = pairingPrompt, pending.scope == scope, pending.source == active, pending.editorID == dirtyEditor {
+            pairingPrompt?.invite = invite
+        } else {
+            pairingPrompt = PairingPrompt(invite: invite, scope: scope, source: active, editorID: dirtyEditor)
+        }
+        return true
+    }
+
+    func resolvePairing(_ prompt: PairingPrompt, discard: Bool, in scope: Scope?) -> PairingInvite? {
+        guard let pending = pairingPrompt, pending.id == prompt.id else { return nil }
+        pairingPrompt = nil
+        guard discard, scope == prompt.scope, active == prompt.source, dirtyEditor == prompt.editorID else { return nil }
+        return pending.invite
+    }
+
     private func resetComposer() {
+        pairingPrompt = nil
         draftText = ""
         hasLocalChanges = false
     }
@@ -132,6 +169,28 @@ final class ProviderHome: ObservableObject {
             defaults.removeObject(forKey: active.scope.connectionID == nil ? preference : preferenceKey(active.scope))
         }
         active = nil
+    }
+}
+
+struct PairingLinkConfirmation: ViewModifier {
+    @EnvironmentObject private var home: ProviderHome
+    @EnvironmentObject private var session: Session
+    let editorID: UUID?
+
+    func body(content: Content) -> some View {
+        let prompt = home.pairingPrompt.flatMap { $0.editorID == editorID ? $0 : nil }
+        return content.alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+                             isPresented: Binding(get: { prompt != nil }, set: { _ in }),
+                             presenting: prompt) { request in
+            Button(role: .destructive) {
+                if let invite = home.resolvePairing(request, discard: true, in: session.providerHomeScope) {
+                    session.acceptPairingInvite(invite)
+                }
+            } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+            Button("Cancel", role: .cancel) {
+                _ = home.resolvePairing(request, discard: false, in: session.providerHomeScope)
+            }
+        }
     }
 }
 

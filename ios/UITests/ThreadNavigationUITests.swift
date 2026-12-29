@@ -1161,6 +1161,14 @@ final class ThreadNavigationUITests: XCTestCase {
             let search = app.textFields["company-search"]
             XCTAssertEqual(search.exists, count > 1)
             recordScreenshot("Company directory with \(count) entries", in: app)
+            if count == 0 {
+                create.tap()
+                let name = app.textFields["company-name"]
+                XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                enterDraft("Orchard Studio", into: name, in: app)
+                try await waitForDraft("Orchard Studio", in: name)
+                recordScreenshot("New business profile with an unsaved name", in: app)
+            }
             if count > 1 {
                 enterDraft("River", into: search, in: app)
                 XCTAssertTrue(app.buttons["Maple Studio"].waitForNonExistence(timeout: 5))

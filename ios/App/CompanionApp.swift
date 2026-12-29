@@ -51,10 +51,6 @@ struct CompanionApp: App {
                     liveActivities.attach(to: session)
                     inboxRecovery.start()
                 }
-                .onOpenURL { url in
-                    if let destination = InboxDestination(link: url) { inboxDelivery.destination = destination }
-                    else { session.receivePairingURL(url) }
-                }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL, let route = InboxDestination(link: url) { inboxDelivery.destination = route }
                 }
@@ -209,6 +205,11 @@ struct RootView: View {
             hasSeenWelcome = true
             session.beginPairing()
         }
+        .onOpenURL { url in
+            if let destination = InboxDestination(link: url) { InboxDelivery.shared.destination = destination }
+            else { session.receivePairingURL(url, home: providerHome) }
+        }
+        .modifier(PairingLinkConfirmation(editorID: nil))
         .environmentObject(providerHome)
         .onChange(of: owner) { _, active in
             if input.owner != active { input = HomeInput() }

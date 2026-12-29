@@ -427,6 +427,64 @@ final class AccountWorkspaceSessionTests: XCTestCase {
         return try await session.decideGroupConsent(snapshot, accepted: true, scope: scope, groupID: AccountWorkspaceFixture.group)
     }
 
+    func testPairingLinkCannotReplaceAnUnsavedProviderSetupBeforeConfirmation() throws {
+        let (_, transport, client) = try newClient()
+        defer { transport.invalidateAndCancel() }
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture_synthetic")
+        let home = ProviderHome()
+        let editorID = UUID()
+        home.setEditorDirty(true, editorID: editorID)
+        let url = try XCTUnwrap(URL(string: "startupbot://pair?address=mac.local&code=123456"))
+        session.receivePairingURL(url, home: home)
+        let prompt = try XCTUnwrap(home.pairingPrompt)
+        XCTAssertEqual(prompt.editorID, editorID)
+        XCTAssertFalse(session.pairingRequested)
+        XCTAssertNil(session.pairingInvite)
+        session.replaceFixtureClient(client, restartRuntime: false)
+        XCTAssertNil(home.resolvePairing(prompt, discard: true, in: session.providerHomeScope))
+        XCTAssertFalse(session.pairingRequested)
+        home.setEditorDirty(false, editorID: editorID)
+        session.receivePairingURL(url, home: home)
+        XCTAssertTrue(session.pairingRequested)
+        XCTAssertNotNil(session.pairingInvite)
+    }
+
+    func testCompanyDraftSurvivesReconnectOnlyForSameVerifiedOwnerAndHistory() throws {
+        let identity = AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: UUID())
+        let first = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        var draft = CompanyCreationDraft()
+        draft.bind(to: first, owner: "owner", canCreate: true)
+        draft.begin(in: Locale(identifier: "en-US"))
+        draft.resumeEditing = false
+        XCTAssertFalse(draft.needsDiscardConfirmation)
+        draft.setup.name = "Studio"
+        XCTAssertTrue(draft.needsDiscardConfirmation)
+        draft.begin(in: Locale(identifier: "en-US"))
+        let reconnected = AccountWorkspaceScope(identity: identity, liveRevision: UUID())
+        draft.bind(to: reconnected, owner: "owner", canCreate: true)
+        XCTAssertEqual(draft.setup.name, "Studio")
+        XCTAssertTrue(draft.resumeEditing)
+        for changed in [
+            AccountWorkspaceIdentity(connectionID: "two", clientRevision: identity.clientRevision, historyRevision: identity.historyRevision),
+            AccountWorkspaceIdentity(connectionID: "one", clientRevision: UUID(), historyRevision: identity.historyRevision),
+            AccountWorkspaceIdentity(connectionID: "one", clientRevision: identity.clientRevision, historyRevision: UUID())
+        ] {
+            var replacement = draft
+            replacement.bind(to: .init(identity: changed, liveRevision: UUID()), owner: "owner", canCreate: true)
+            XCTAssertTrue(replacement.setup.name.isEmpty)
+            XCTAssertFalse(replacement.resumeEditing)
+        }
+        var restricted = draft
+        restricted.bind(to: first, owner: "owner", canCreate: false)
+        XCTAssertFalse(restricted.needsDiscardConfirmation)
+        XCTAssertTrue(restricted.setup.name.isEmpty)
+        XCTAssertFalse(restricted.resumeEditing)
+        draft.bind(to: reconnected, owner: "another", canCreate: true)
+        XCTAssertFalse(draft.needsDiscardConfirmation)
+        XCTAssertTrue(draft.setup.name.isEmpty)
+        XCTAssertFalse(draft.resumeEditing)
+    }
+
     func testHomeCompanyScopeRejectsStaleAndUnsupportedSessions() async throws {
         AccountWorkspaceFixture.reset()
         let (connection, transport, client) = try newClient()
@@ -458,8 +516,10 @@ final class AccountWorkspaceSessionTests: XCTestCase {
             XCTFail("A replaced session must not authorize an old route")
         } catch is CancellationError {}
         XCTAssertEqual(AccountWorkspaceFixture.captures().count, priorRequests)
+        let identity = try XCTUnwrap(session.homeCompanyIdentity)
         session.disconnect()
         XCTAssertNil(session.homeCompanyScope)
+        XCTAssertEqual(session.homeCompanyIdentity, identity)
         let plan = try JSONDecoder().decode(Fleet.self, from: Data(#"{"bots":[],"groups":[],"planOnly":true}"#.utf8))
         let planSession = Session(fixtureClient: client, fleet: plan, fixtureToken: "sb_mobile_fixture_synthetic")
         XCTAssertNil(planSession.homeCompanyScope)

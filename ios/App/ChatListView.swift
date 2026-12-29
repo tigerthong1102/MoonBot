@@ -263,8 +263,8 @@ struct ChatListView: View {
                 accountDirectory.updateIdentity(identity)
                 accountAgentSheet = nil; accountGroupSheet = nil
             }
-            .onChange(of: session.homeCompanyScope) { _, scope in
-                if companyWorkspace != scope { companyWorkspace = nil }
+            .onChange(of: session.homeCompanyIdentity) { _, identity in
+                if companyWorkspace?.identity != identity { companyWorkspace = nil }
             }
             .onChange(of: directoryAvailable) { _, available in
                 if !available { directoryRevision = nil }
@@ -599,8 +599,8 @@ struct ChatListView: View {
                             draftContext: $homeDraftContext, connectApps: { tab = .connect }) { path.append($0) }
         }
         .sheet(item: $companyWorkspace) { scope in
-            if scope == session.homeCompanyScope {
-                CompanyWorkspaceView(scope: scope).id(scope)
+            if scope.identity == session.homeCompanyIdentity {
+                CompanyWorkspaceView(identity: scope.identity)
             }
         }
     }

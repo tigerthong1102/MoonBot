@@ -860,11 +860,16 @@ final class Session: ObservableObject {
         }
     }
 
-    func receivePairingURL(_ url: URL) {
+    func receivePairingURL(_ url: URL, home: ProviderHome) {
         guard let invite = PairingInvite.parse(url) else {
             actionError = AppLanguage.message("That pairing invitation is not valid. Start pairing again on your computer.")
             return
         }
+        guard !home.deferPairing(invite, in: providerHomeScope) else { return }
+        acceptPairingInvite(invite)
+    }
+
+    func acceptPairingInvite(_ invite: PairingInvite) {
         pairingInvite = CompanionPairingInvitePolicy.nextInvite(
             current: pairingInvite,
             after: .received(invite)

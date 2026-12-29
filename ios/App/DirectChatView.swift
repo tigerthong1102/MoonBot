@@ -80,6 +80,7 @@ struct DirectChatView: View {
     @State private var brokenID: UUID?
     @State private var confirmRemoveInvalid = false
     @State private var confirmClose = false
+    @State private var editorID = UUID()
     @State private var confirmClear = false
     let store: DirectKeychain
     var inHome: ProviderHome.Source? = nil
@@ -178,10 +179,12 @@ struct DirectChatView: View {
             Button(role: .destructive, action: exit) { Text("Discard changes", tableName: "StartupBotMobile") }
             Button("Cancel", role: .cancel) {}
         } message: { storage }
+        .modifier(PairingLinkConfirmation(editorID: editorID))
         .privacySensitive()
         .opacity(phase == .active ? 1 : 0)
         .interactiveDismissDisabled(dirty)
         .onChange(of: localChanges, initial: true) { _, changes in
+            if inHome == nil { home.setEditorDirty(changes, editorID: editorID); return }
             guard let inHome, inHome.scope == session.providerHomeScope else { return }
             home.setLocalChanges(changes, for: inHome)
         }
@@ -231,7 +234,7 @@ struct DirectChatView: View {
             speech.stop()
             cancelRefresh()
             cancelSend()
-            if inHome == nil { resetCatalog(); newKey = "" }
+            if inHome == nil { home.setEditorDirty(false, editorID: editorID); resetCatalog(); newKey = "" }
         }
     }
 

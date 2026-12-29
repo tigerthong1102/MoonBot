@@ -1,4 +1,5 @@
 import XCTest
+import CompanionCore
 import Security
 @testable import StartupBot
 
@@ -310,11 +311,27 @@ final class DirectChatTests: XCTestCase {
         XCTAssertTrue(home.hasUnsavedChanges(in: scope))
         XCTAssertTrue(home.pairingWouldDiscardChanges(in: scope))
         XCTAssertFalse(home.pairingWouldDiscardChanges(in: nil))
+        let url = try XCTUnwrap(URL(string: "startupbot://pair?address=mac.local&code=123456"))
+        let invite = try XCTUnwrap(PairingInvite.parse(url))
+        XCTAssertTrue(home.deferPairing(invite, in: scope))
+        let cancelled = try XCTUnwrap(home.pairingPrompt)
+        XCTAssertNil(home.resolvePairing(cancelled, discard: false, in: scope))
+        XCTAssertNil(home.pairingPrompt)
+        XCTAssertTrue(home.hasUnsavedChanges(in: scope))
+        XCTAssertTrue(home.deferPairing(invite, in: scope))
+        let accepted = try XCTUnwrap(home.pairingPrompt)
+        XCTAssertNil(home.resolvePairing(cancelled, discard: true, in: scope))
+        let otherURL = try XCTUnwrap(URL(string: "startupbot://pair?address=other.local&code=654321"))
+        let newer = try XCTUnwrap(PairingInvite.parse(otherURL))
+        XCTAssertTrue(home.deferPairing(newer, in: scope))
+        XCTAssertEqual(home.resolvePairing(accepted, discard: true, in: scope), newer)
+        XCTAssertNil(home.resolvePairing(accepted, discard: true, in: scope))
         home.setDraft("Discard", for: source)
         home.leave()
         home.enter(source)
         XCTAssertFalse(home.hasUnsavedChanges(in: scope))
         XCTAssertFalse(home.pairingWouldDiscardChanges(in: scope))
+        XCTAssertFalse(home.deferPairing(invite, in: scope))
         for changed in [
             ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: scope.historyRevision),
             ProviderHome.Scope(connectionID: id, revision: scope.revision, historyRevision: UUID())

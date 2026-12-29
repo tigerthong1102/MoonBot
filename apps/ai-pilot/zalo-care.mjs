@@ -28,6 +28,10 @@ function profile(input){
 }
 const label=(item,en)=>item.count.toLocaleString(en?"en-US":"vi-VN")+" "+
   (item.unit?(en?englishUnit(item.unit,item.count):item.unit)+" ":"")+item.name;
+export function stockAmount(book,item){
+  const p=book.shop.products.find(p=>p.name===item.name && p.unit===item.unit);
+  return p?(scaled(p.limit)-scaled(used(book,p.name)))/1000:null;
+}
 export function available(book,item){
   const p=book.shop.products.find(p=>p.name===item.name && p.unit===item.unit);
   return p?.price && scaled(p.limit)-scaled(used(book,p.name))>=scaled(item.count)?p:undefined;
@@ -119,7 +123,10 @@ function stockClauses(text,item,items,allowUnnamed){
       if(!words || /^(?:da|vang|yes|okay|ok)$/.test(words))continue;
       const unnamed=allowUnnamed && intro;
       intro=false;
-      if(/[?？]|\b(?:thi bao|hay khong|hoac|neu|if|whether|khi nao)\b/.test(words)){
+      // A condition also governs its consequence after the comma. Stop
+      // there, keeping any independent stock report earlier in the sentence.
+      if(/\b(?:neu|if|whether|khi nao)\b/.test(words))break;
+      if(/[?？]|\b(?:thi bao|hay khong|hoac)\b/.test(words)){
         subjects=[];previous=false;continue;
       }
       const head=()=>names.find(n=>words===n || words.startsWith(n+" ") || words.startsWith(n+":"));
@@ -149,7 +156,7 @@ function stockClauses(text,item,items,allowUnnamed){
       }
       if(!words && subjects.length && !inverted)continue;
       const applies=subjects.length?subjects.includes(name):unnamed || (previous && /^(?:nhung )?(?:chua du|khong du|not enough)\b/.test(words));
-      previous=subjects.includes(name);
+      previous=applies;
       if(applies)results.push({named:subjects.length>0,words:(inverted?inverted[0]+words:words).trim()});
       subjects=[];
     }
@@ -188,8 +195,9 @@ export function careHint(state,book){
   function render(en){
     const hints=[];
     for(const w of state.denials??[])if(available(book,w)){
-      hints.push(en?"You reported "+w.name+" sold out, but stock is recorded. Please check the count.":
-        "Bạn đã báo hết "+w.name+" nhưng sổ vẫn còn. Hãy kiểm tra lại tồn kho.");
+      const amount=w.count.toLocaleString(en?"en-US":"vi-VN")+(w.unit?" "+(en?englishUnit(w.unit,w.count):w.unit):"");
+      hints.push(en?w.name+" · Requested quantity: "+amount+". You reported a shortage, but inventory shows enough. Please check the count.":
+        w.name+" · Khách cần "+amount+". Bạn báo không đủ nhưng sổ kho ghi đủ. Hãy kiểm tra lại.");
     }
     for(const w of state.watches.filter(w=>w.notified)){
       if(state.denials?.some(d=>d.name===w.name && d.unit===w.unit))continue;

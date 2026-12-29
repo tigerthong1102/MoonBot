@@ -200,8 +200,9 @@ export function shopEvents(store,clock,desk=false) {
       // A stock denial from the shop overrides the recorded quantity. Let
       // the owner reconcile the discrepancy before Ken promises availability.
       if(saved==="review" || coverage?.review){
-        captureTicket(store,row,customer,e,admitted,clock(),false,{unclearStock:true});
-        return true;
+        const id=care.reviewStock(row,customer,e,request.satisfied,true);
+        if(typeof id==="string")store.publish(row,id,"Cần đối chiếu tồn kho trước khi trả lời.");
+        store.save(row);return true;
       }
       if(coverage?.covered){store.save(row);return true;}
       if(request.satisfied && desk && store.atLimit(row)){
@@ -281,10 +282,12 @@ export function shopEvents(store,clock,desk=false) {
     const info=book.shop.automatic && (englishHello ? "Hello! "+serviceAnswer(book,"price list",latest)
       : hello ? welcome+serviceAnswer(book,"menu",latest) : serviceAnswer(book,e.text,latest,(p,count)=>{
         if(!active && p.price && shortages.length<5)shortages.push({name:p.name,unit:p.unit,count});
-      },(p,count)=>{availability={name:p.name,unit:p.unit,count};}));
+      },(p,count,exact)=>{availability={name:p.name,unit:p.unit,count,exact};}));
     if (info) {
-      if(availability && care.checkStock(row,customer,e,availability)){
-        captureTicket(store,row,customer,e,admitted,clock(),false,{unclearStock:true});return true;
+      const review=availability && care.reviewStock(row,customer,e,availability,false);
+      if(review){
+        if(typeof review==="string")store.publish(row,review,"Cần đối chiếu tồn kho trước khi trả lời.");
+        store.save(row);return true;
       }
       if(shortages.length)care.remember(row,customer,e,undefined,shortages);
       if(info.length+automaticLabel.length>2000){

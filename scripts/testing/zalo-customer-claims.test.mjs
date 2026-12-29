@@ -3,12 +3,14 @@ import {shopFixture} from "./zalo-shop-fixture.mjs";
 import {complaint,namesClosedOrder,ownerCheck} from "../../apps/ai-pilot/zalo-complaints.mjs";
 import {mobileZaloConnection} from "../../apps/ai-pilot/mobile-zalo-connection.mjs";
 
-let fixture;
+let fixture,consentTime;
 beforeEach(async()=>{
+  consentTime=undefined;
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT","1");
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT","1");
   fixture=await shopFixture();
   fixture.f.settings.zaloInboxDesk=true;
+  fixture.f.settings.zaloShop.clock=()=>consentTime??Date.now();
   await fixture.f.reopen();
   await fixture.activate();
 });
@@ -16,6 +18,7 @@ afterEach(async()=>{try {await fixture?.f.close();} finally {fixture=undefined;v
 
 async function chat(user,text,first=false) {
   const msg=(first?fixture.event:fixture.rawEvent)(user,text);
+  if(consentTime!==undefined){consentTime+=1000;msg.message.date=consentTime;}
   const res=await fixture.hook(msg);
   await res.arrayBuffer();
   expect(res.status).toBe(200);
@@ -148,6 +151,9 @@ it.each(["Em chuyển 60000 rồi nhé","Em chuyển 60000 cho shop rồi","Chuy
   "Shop ơi, mình vừa chuyển 60k cho đơn sắp đặt","Em chuyển rồi, đừng thu tiền nữa","Mình đã cọc 30.000 nhé"])(
   "requires verification before handling a purchase after a separate payment claim: %s",async text=>{
     if(text.includes("\n")){
+      // The customer's consent must follow the receipt of the privacy notice,
+      // even on machines that process both webhooks within one millisecond.
+      consentTime=Date.now();
       await chat("Mai","Xin chào");
       await chat("Mai","Đồng ý");
       expect(replies("Mai").at(-1)).toContain("Đã ghi nhận");
@@ -161,6 +167,18 @@ it.each(["Em chuyển 60000 rồi nhé","Em chuyển 60000 cho shop rồi","Chuy
     expect((await fixture.command("attention")).kind).toBe("payment");
     expect(replies("Mai").join(" ")).not.toMatch(/Chốt DH|Đã nhận đơn/);
   });
+
+it("does not treat consent tied with the notice receipt as a later response",async()=>{
+  consentTime=Date.now()+1000;
+  for(const text of ["Xin chào","Đồng ý"]){
+    const response=await fixture.hook(fixture.rawEvent("Mai",text,{date:consentTime}));
+    await response.arrayBuffer();
+    expect(response.status).toBe(200);
+  }
+  expect(replies("Mai")).toHaveLength(2);
+  expect(replies("Mai").at(-1)).toContain("Đồng ý");
+  expect(replies("Mai").join(" ")).not.toContain("Đã ghi nhận");
+});
 
 it.each(["Để tiện giao hàng em đã chuyển 2 thùng cho tài xế rồi.","Cho tiện ship em đã chuyển 2 phần cơm về cùng một địa chỉ.",
   "Em đã gửi 1000 phần cơm cho tài xế rồi","Em đã chuyển 2 bộ hồ sơ cho tài xế rồi","Em đã chuyển 1000 tờ cho tài xế rồi","Em đã chuyển 1000 tem cho tài xế rồi",

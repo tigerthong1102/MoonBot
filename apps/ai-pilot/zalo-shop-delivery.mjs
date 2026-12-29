@@ -1,5 +1,5 @@
 import { paymentPhoto } from "./zalo-payment.mjs";
-import {available} from "./zalo-care.mjs";
+import {available,stockAmount} from "./zalo-care.mjs";
 import { Fault } from "./fault.mjs";
 import {answerFor,autoTopic} from "./zalo-knowledge.mjs";
 import {automaticLabel,contactDeadline} from "./zalo-shop-consent.mjs";
@@ -84,7 +84,8 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
           store.touch(row);
         return {cancelled:true};
       }
-      if(stock?.items?.some(w=>w.ready!==!!available(row.data.book,w))){
+      if(stock?.items?.some(w=>w.ready!==!!available(row.data.book,w) ||
+        (w.reported!==undefined && w.reported!==stockAmount(row.data.book,w)))){
         if(batch.length)break;
         db.prepare("UPDATE zalo_shop_outbox SET status='cancelled',content=x'',receipt=NULL,contact=NULL,expires=NULL WHERE id=? AND status='pending'")
           .run(item.id);

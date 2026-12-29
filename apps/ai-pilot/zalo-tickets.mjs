@@ -1,6 +1,6 @@
 import {englishRequest,contactDeadline,automaticLabel} from "./zalo-shop-consent.mjs";
 import {randomBytes} from "node:crypto";
-import {available} from "./zalo-care.mjs";
+import {available,stockAmount} from "./zalo-care.mjs";
 import {digest} from "./ledger-digest.mjs";
 import {Fault} from "./fault.mjs";
 import {catalogPurchase,hasOrderDetails,mentionsPayment,paymentEvidence} from "../../shared/zalo-orders.ts";
@@ -310,9 +310,10 @@ export function updateTicket(store,row,b,now){
     const chat=JSON.parse(item.customer)[1];
     const question=item.messages.findLast(m=>m.from==="customer");
     const scope=replyScope(question?.text,text,question?.order);
-    const reminders=profile && care.noteReply(row,profile,text,question);
+    const reminders=profile && care.noteReply(row,profile,text,question,item.messages.at(-1)?.from==="owner");
     if(reminders?.length)scope.stockAlert={customer:item.customer,version:item.version+1,mixed:profile.ownAlert!==item.version,
-      items:reminders.map(w=>({...w,ready:!!available(row.data.book,w)}))};
+      items:reminders.map(w=>({...w,ready:!!available(row.data.book,w),
+        reported:w.exact?stockAmount(row.data.book,w):undefined}))};
     if(scope.stockAlert && !scope.stockAlert.mixed)item.stockReplyVersion=scope.stockAlert.version;
     store.enqueue(row,item.id,"customer",chat,text,undefined,grant.expires,true,scope);
     item.messages.push({from:"owner",text,at:now});

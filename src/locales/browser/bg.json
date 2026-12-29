@@ -15,6 +15,7 @@
   "model.guide.economy": "Евтина обработка на текст",
   "brand.slogan": "Създайте свой екип от ИИ агенти",
   "native.accountChat.deviceLogin": "Регистрация или вход",
+  "browser.preparationFailed": "Запазените данни за вход не могат да се използват. Затворете този браузър и опитайте отново.",
   "native.accountChat.browserOpen": "Отваряне в браузъра",
   "native.accountChat.deviceMatch": "Въведете този код в браузъра, след което се върнете тук, за да влезете в профила си.",
   "native.accountChat.deviceExpired": "Този код за устройството вече не е валиден. Започнете отново процедурата за вход.",

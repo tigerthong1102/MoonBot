@@ -13,13 +13,19 @@ vi.mock("./github/GithubAppCard", () => ({ GITHUB_CARD_SEARCH: "github git", GIT
 vi.mock("@/lib/github-sign-in", () => ({ useGithubConnected: () => null, useGithubShown: () => true }));
 vi.mock("./XCard", () => ({ X_CARD_SEARCH: "x", XCard: () => null }));
 
+const catalog = await import("@/lib/app-catalog-cache");
 const { PluginsPanel } = await import("./PluginsPanel");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;
 let root: Root;
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
-afterEach(() => { act(() => root.unmount()); host.remove(); });
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "forbidden" }, { status: 403 })));
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 it("tells a session without the admin scope why, and stops loading, instead of blaming this Mac's credential store", async () => {
   await act(async () => root.render(createElement(PluginsPanel)));
@@ -29,4 +35,17 @@ it("tells a session without the admin scope why, and stops loading, instead of b
   expect(text).not.toContain("credential store");
   expect(text).not.toContain("Loading catalog");
   expect(text).not.toContain("lacks the admin scope");
+  const refresh = host.querySelector<HTMLButtonElement>('[aria-label="Refresh connection status"]')!;
+  expect(refresh.disabled).toBe(false);
+  const delayed = Promise.withResolvers<never>();
+  const load = vi.spyOn(catalog, "loadAppCatalog").mockReturnValueOnce(delayed.promise);
+  try {
+    await act(async () => refresh.click());
+    expect(load).toHaveBeenCalled();
+    await act(async () => delayed.reject(refused));
+  } finally {
+    load.mockRestore();
+  }
+  expect(host.textContent).toContain("Only an admin of this installation can connect apps here.");
+  expect(host.textContent).not.toContain("lacks the admin scope");
 });

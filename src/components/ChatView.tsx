@@ -138,7 +138,7 @@ import { pendingApprovals } from "./PendingApproval";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { BOT_BUBBLE_FINISH, isBotTextRow, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, USER_COLLAPSE_CHARS, USER_COLLAPSE_LINES, type BubbleJoin } from "./chat-bubble";
-import { workBotCopyText, WorkBotRoutingStatus } from "./WorkBotRoutingStatus";
+import { useAssignedCopies, workBotCopyText, WorkBotRoutingStatus } from "./WorkBotRoutingStatus";
 import { ThreadGoals } from "./ThreadGoals";
 
 export function ErrorRow({
@@ -560,11 +560,7 @@ const MessagesList = memo(function MessagesList({
   engine,
   unreadDividerId,
   unreadDividerFading,
-  onStartEdit,
-  onCancelEdit,
-  onSubmitEdit,
-  onRegenerate,
-  onReply,
+  onStartEdit, onCancelEdit, onSubmitEdit, onRegenerate, onReply,
 }: {
   messages: Message[];
   /** The oldest row this commit draws; the rows above it keep their places for the next. */
@@ -603,6 +599,7 @@ const MessagesList = memo(function MessagesList({
   let dividerPlaced = false;
   const layout = useMemo(() => simple ? simpleRowLayout(items, { botId, showToolCalls, unreadIds }) : null, [simple, items, unreadIds, showToolCalls, botId]);
   const durations = useMemo(() => simple ? turnDurations(messages) : null, [messages, simple]);
+  const renderTranscript = useAssignedCopies(items, drawnFrom, simple, threadId, focus?.messageId, pinnedMessageId, editingId, unreadDividerId);
   const stepChip = useCallback((step: Message) => <div key={step.id} className="contents" data-mid={step.id}><ActivityChip message={step} place={place} subagents={subagentsFor(step)} /></div>, [place, subagentsFor]);
   const dividerAbove = (rows: readonly Message[]) => {
     if (!unreadIds || dividerPlaced || !rows.some((row) => unreadIds.has(row.id))) return null;
@@ -611,7 +608,7 @@ const MessagesList = memo(function MessagesList({
   };
   return (
     <PeerMessagesContext value={transcript}>
-      {items.map((item, i) => {
+      {renderTranscript((item, i, summary) => {
         const previous = items[i - 1];
         const prev = previous && (previous.kind === "message" ? previous.message : previous.messages.at(-1));
         const first = item.kind === "message" ? item.message : item.messages[0];
@@ -633,6 +630,7 @@ const MessagesList = memo(function MessagesList({
         }
         const m = item.message;
         const row = (() => {
+          if (summary && !summary.open) return null;
           if (isCancelledTranscriptRow(m)) {
             return (
               <CancelledTurnRow
@@ -709,13 +707,13 @@ const MessagesList = memo(function MessagesList({
             }
           }
         })();
-        if (!row) return divider && <div key={rowKeys.get(m.id) ?? m.id} className="contents">{divider}</div>;
+        if (!row && !summary) return divider && <div key={rowKeys.get(m.id) ?? m.id} className="contents">{divider}</div>;
         return (
-          <div key={rowKeys.get(m.id) ?? m.id} className="contents" data-mid={m.id} data-tuck={layout?.tucks[i] ? "" : undefined}>
+          <div key={rowKeys.get(m.id) ?? m.id} className="contents" data-mid={summary?.open ? undefined : m.id} data-tuck={layout?.tucks[i] ? "" : undefined}>
             {newDay && <DaySeparator at={m.at} today={today} simple={simple} />}
             {divider}
             {m.automation && !(m.kind === "widget" && m.automation.copyOf && prev?.automation?.runId === m.automation.runId) && <AutomationCaption message={m} line={m.automation} botId={botId} />}{m.inbox && <InboxCaption message={m} />}
-            <StreamingReplyContext value={isLiveReply(m)}>{row}</StreamingReplyContext>{m.role === "bot" && m.kind === "text" && <PublishedSiteCards message={m} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} />}{m.savedSteps && <SavedStepsChip botId={botId} message={m} />}
+            <StreamingReplyContext value={isLiveReply(m)}>{summary ? summary.wrap(row) : row}</StreamingReplyContext>{m.role === "bot" && m.kind === "text" && <PublishedSiteCards message={m} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} />}{m.savedSteps && <SavedStepsChip botId={botId} message={m} />}
           </div>
         );
       })}
@@ -1003,8 +1001,9 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
           )}
           <ThreadContextWarning bot={bot} messages={messages} />
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          {/* Simple mode keeps the model here and moves only ⋯ into the bot panel; On wider screens Advanced moves it under the field. The single-row phone composer has no tools row. */}
-          {(!phone || (webApp && bot.id !== "welcome")) && (!advanced || canWrite === false || (webApp && phone)) && (isPlaceId(bot.id) ? <PlacedModelPill bot={bot} /> : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} compact={webApp && phone} folded={phone || state.settingsOpen || state.computerOpen} />)}
+          {(!phone || (webApp && bot.id !== "welcome")) && (isPlaceId(bot.id)
+            ? <PlacedModelPill bot={bot} chatHeader />
+            : <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} chatHeader compact={webApp && phone} folded={phone || state.settingsOpen || state.computerOpen} />)}
           <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, store.state(), showThreads)} />
           {!webApp && !phoneMenu && <WatchScreenButton botId={bot.id} messages={messages} liveTools={liveTools} place={place} />}
           <PinnedMessagesMenu

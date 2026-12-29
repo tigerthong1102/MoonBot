@@ -511,6 +511,7 @@ public struct BotTask: Codable, Hashable, Sendable {
     public var updatedAt: Double?
     public var threadId: String
     public var title: String
+    public var titleMode: String?
     public var createdAt: Double
     public var modelSelection: ModelSelection?
     public var busy: Bool?

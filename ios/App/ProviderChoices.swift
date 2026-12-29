@@ -257,7 +257,7 @@ struct HomeAIChoices: View {
             keyButton
             if showsHint {
                 Group {
-                    if session.connections.contains(where: { $0.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true }) {
+                    if session.hasSavedComputer {
                         Button { homeSpeech.stop(); showingComputers = true } label: { subscriptionHint }
                     } else {
                         Button { homeSpeech.stop(); session.beginPairing() } label: { subscriptionHint }
@@ -308,6 +308,7 @@ struct AIConnections: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var home: ProviderHome
     @State private var query = ""
+    @State private var searchPresented = false
     @State private var selection: Provider?
     @State private var paired: [Instance] = []
     @State private var expanded = false
@@ -315,6 +316,14 @@ struct AIConnections: View {
     private let catalog = AIProviderCatalog.current
 
     var body: some View {
+        if #available(iOS 17.1, *) {
+            directory.searchPresentationToolbarBehavior(.avoidHidingContent)
+        } else {
+            directory
+        }
+    }
+
+    private var directory: some View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let providers = catalog.providers.filter { $0.matches(term) }
         let aliases = Set(providers.compactMap(\.api))
@@ -322,7 +331,7 @@ struct AIConnections: View {
         let subscriptions = providers.filter { $0.access == "subscription" }
         let other = providers.filter { $0.access != "subscription" && $0.api == nil }
         let ready = paired.filter { term.isEmpty || ($0.displayName ?? $0.instanceId).localizedStandardContains(term) }
-        List {
+        return List {
             if !ready.isEmpty {
                 Section("Current computer") {
                     ForEach(ready) { engine in
@@ -382,7 +391,8 @@ struct AIConnections: View {
         }
         .navigationTitle(Text("Connect AI", tableName: "DirectChat"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
+        .searchable(text: $query, isPresented: $searchPresented,
+                    placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search"))
         .sheet(item: $selection) { provider in
             ProviderSetup(provider: provider, onConnect: onConnect, signIn: signIn, computerChoice: computerChoice)
         }
@@ -406,6 +416,7 @@ struct AIConnections: View {
 
     private func providerRow(_ provider: Provider, computer: Bool) -> some View {
         Button {
+            searchPresented = false
             computerChoice = computer
             selection = provider
         } label: {

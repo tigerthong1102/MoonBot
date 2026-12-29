@@ -9,7 +9,7 @@ import { saveTrialTurn, trialAnswer } from "./zalo-trial.mjs";
 import { requireDraft } from "./commercial/draft-contract.mjs";
 import { currentTurn } from "./account-reply.mjs";
 import { historyQuery } from "../../shared/account-transcript.mjs";
-import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
+import { MOBILE_ASSISTANT, MOBILE_TITLE, createPromptThread } from "./mobile-identity.mjs";
 import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
 import {planDelivery} from "./opc-delivery.mjs";
@@ -1122,7 +1122,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         admitHistory(() => db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner, thread));
       } else {
         if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 100) throw new Fault(400, "invalid_title");
-        admitHistory(() => db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(body.title.trim(), owner, thread));
+        admitHistory(() => native.renameTask(owner,thread,body.title));
       }
       native.changed(owner);
       return json(200, { ok: true });
@@ -1182,7 +1182,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
             throw new Fault(409,"history_changed");
           const now = Date.now();
           if (!existing) {
-            db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread,body.prompt.trim().slice(0,80),now);
+            createPromptThread(db,owner,thread,body.prompt,now);
             if (body.provider === "openrouter") {
               const key = personalAI.keyHash(session);
               if (!key) throw new Fault(409,"provider_disconnected");
@@ -1191,6 +1191,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           }
           if (db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner,thread).n >= 80)
             throw unadmitted("thread_full");
+          native.preserveFirstTurnName(owner,thread,body.prompt);
           db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'computer_needed',?)").run(owner,thread,body.id,body.prompt,notice,now);
           if (body.model !== undefined) {
             const policy = quoted ?? models.resolve(config,body.model);
@@ -1281,6 +1282,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const answer = admitTurn(() => {
         checkPayer();
         if (threadProvider.get(owner,thread)) throw new Fault(409,"provider_conflict");
+        native.preserveFirstTurnName(owner,thread,body.prompt);
         return saveTrialTurn(db,owner,body,trial,{shopLink,models,config});
       });
       native.changed(owner);
@@ -1318,7 +1320,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         }
       }
       if (!existingThread) {
-        db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner, thread, body.prompt.trim().slice(0, 80), Date.now());
+        createPromptThread(db,owner,thread,body.prompt,Date.now());
         if (ownKey) pinOpenRouter.run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
@@ -1349,6 +1351,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (ownKey) ledger.assertPersonalRetry(owner,body.id,provider,expectedKeyHash,fingerprint);
       else if (db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint<>?").get(owner,body.id,fingerprint))
         throw new Fault(409,"request_conflict");
+      native.preserveFirstTurnName(owner,thread,body.prompt);
       db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner, thread, body.id, body.prompt, Date.now());
       const groupSender = groupRun ? native.recordGroupTurn(owner,thread,body.id,body.prompt,groupRun) : undefined;
       models.record.run(owner,body.id,policy.model,models.signature(policy));

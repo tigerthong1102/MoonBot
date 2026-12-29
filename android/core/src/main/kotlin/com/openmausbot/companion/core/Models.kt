@@ -510,6 +510,7 @@ data class BotTask(
     val unreadThroughId: String? = null,
     @SerialName("private") val privateConversation: Boolean? = null,
     val unreadThroughAt: Long? = null,
+    val titleMode: String? = null,
 )
 
 /** The time the thread list sorts and stamps by. */

@@ -43,7 +43,7 @@ import { SimpleModelMenu, type SimpleThinking } from "./SimpleModelMenu";
 type Where = NonNullable<ReturnType<typeof placeOfBot>>;
 const FULL_WIDTH = 420, FULL_HEIGHT = 600, COMPACT_MODEL_COUNT = 5;
 
-export function PlacedModelPill({ bot, quiet = false }: { bot: Bot; quiet?: boolean }) {
+export function PlacedModelPill({ bot, quiet = false, chatHeader = false }: { bot: Bot; quiet?: boolean; chatHeader?: boolean }) {
   const where = placeOfBot(bot.id, ownServerName(bot.id));
   const engines = usePlaceModels(where?.key ?? null, bot.threadId, Boolean(bot.busy));
   const current = currentTaskBot(bot);
@@ -53,16 +53,16 @@ export function PlacedModelPill({ bot, quiet = false }: { bot: Bot; quiet?: bool
   const mode = approvalModeFor(current);
   const own = engines?.find((engine) => engine.instanceId === `${where.key}:${current.modelSelection.instanceId}`);
   const offered = engines?.filter((engine) => engine === own || !modelSwitchNeedsAsk(mode, own?.driverKind, engine.driverKind)) ?? [];
-  if (offered.length > 0) return <PlacedModelPicker bot={current} where={where} engines={offered} quiet={quiet} />;
+  if (offered.length > 0) return <PlacedModelPicker bot={current} where={where} engines={offered} quiet={quiet} chatHeader={chatHeader} />;
   const said = t("together.inPlace.modelThere", { place: where.title });
-  return <button type="button" disabled data-placed-model="" title={said} aria-label={`${model}. ${said}`}
+  return <button type="button" disabled data-placed-model="" data-chat-model={chatHeader || undefined} title={said} aria-label={`${model}. ${said}`}
     className={cn("flex h-9 min-w-0 max-w-[16rem] items-center gap-1.5 rounded-full px-3 text-[13px] text-ink-secondary disabled:cursor-default", !quiet && ELEVATED_FLOAT)}>
     <PlaceIcon place={where} size={14} className="text-ink-tertiary" />
     <span className="min-w-0 truncate">{model}</span>
   </button>;
 }
 
-function PlacedModelPicker({ bot, where, engines, quiet }: { bot: Bot; where: Where; engines: readonly InstanceInfo[]; quiet: boolean }) {
+function PlacedModelPicker({ bot, where, engines, quiet, chatHeader }: { bot: Bot; where: Where; engines: readonly InstanceInfo[]; quiet: boolean; chatHeader: boolean }) {
   const dispatch = useStoreDispatch(), advanced = useAdvancedMode();
   const profile = useStoreSelector((state) => state.bots.find((candidate) => candidate.id === bot.id)) ?? bot;
   const folded = useStoreSelector((state) => state.settingsOpen || state.computerOpen);
@@ -154,7 +154,7 @@ function PlacedModelPicker({ bot, where, engines, quiet }: { bot: Bot; where: Wh
     title: `${summary}\n${whose}${busy ? `\n${t("model.threadBusy")}` : ""}`,
   };
   const badge = <PlaceIcon place={where} size={12} className="ms-1.5 text-ink-tertiary" />;
-  const trigger = advanced ? (
+  const trigger = advanced && !chatHeader ? (
     <button {...triggerProps} className={cn("group flex items-center gap-1.5 rounded-full pl-2 pr-2.5 text-[13px] text-ink disabled:cursor-not-allowed", quiet ? "py-1" : "h-9",
       quiet ? "hover:bg-ink/[0.06] aria-expanded:bg-ink/[0.08] disabled:opacity-50 disabled:hover:bg-transparent" : cn(ELEVATED_FLOAT, ELEVATED_HOVER, "disabled:text-ink-tertiary disabled:hover:bg-composer"))}>
       {active && <InstanceProviderMark instance={active} size={14} subtle />}
@@ -165,7 +165,7 @@ function PlacedModelPicker({ bot, where, engines, quiet }: { bot: Bot; where: Wh
       <PlaceIcon place={where} size={12} className="text-ink-tertiary" />
       <ChevronDown size={12} className={cn("text-ink-tertiary transition-transform", shown && "rotate-180")} />
     </button>
-  ) : <SimpleModelTrigger {...triggerProps} active={active} selection={selection} attention={undefined} contained={false} size="md" folded={folded} summary={summary} badge={badge} />;
+  ) : <SimpleModelTrigger {...triggerProps} modelOnly={chatHeader} active={active} selection={selection} attention={undefined} contained={false} size="md" folded={folded} summary={summary} badge={badge} />;
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing || event.defaultPrevented || !(event.target instanceof HTMLElement)) return;

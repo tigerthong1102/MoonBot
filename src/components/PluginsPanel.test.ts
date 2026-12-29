@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import {
@@ -267,28 +268,13 @@ describe("connected apps setup notice", () => {
   const base = { configured: false, stale: false, remoteClient: false };
 
   it("tells a fresh install what to do instead of reporting an outage", () => {
-    expect(connectorSetupNotice({ ...base, setup: "needs-setup" })).toEqual({
-      key: "connectors.setupNeeded",
-      tone: "info",
-    });
-    expect(connectorSetupNotice({ ...base, setup: "needs-setup", remoteClient: true })).toEqual({
-      key: "connectors.setupNeededRemote",
-      tone: "info",
-    });
+    expect(connectorSetupNotice({ ...base, setup: "needs-setup" })).toBe("connectors.setupNeeded");
+    expect(connectorSetupNotice({ ...base, setup: "needs-setup", remoteClient: true })).toBe("connectors.setupNeededRemote");
   });
 
-  it("still warns when the managed service really is unavailable", () => {
-    expect(connectorSetupNotice({ ...base, setup: "service-unavailable" })).toEqual({
-      key: "connectors.notConfigured",
-      tone: "warning",
-    });
-  });
-
-  it("keeps the warning for an older host that does not say why", () => {
-    expect(connectorSetupNotice({ ...base, setup: undefined })).toEqual({
-      key: "connectors.notConfigured",
-      tone: "warning",
-    });
+  it.each([false, true])("omits the catalog outage banner for remoteClient=%s", (remoteClient) => {
+    expect(connectorSetupNotice({ ...base, setup: "service-unavailable", remoteClient })).toBeNull();
+    expect(connectorSetupNotice({ ...base, setup: undefined, remoteClient })).toBeNull();
   });
 
   it("says nothing when apps work or the stale banner already explains", () => {

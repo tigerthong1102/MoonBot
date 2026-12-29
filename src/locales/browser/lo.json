@@ -15,6 +15,7 @@
   "model.guide.economy": "ປະມວນຜົນຂໍ້ຄວາມລາຄາຖືກ",
   "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
   "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
+  "browser.preparationFailed": "ບໍ່ສາມາດໃຊ້ຂໍ້ມູນການເຂົ້າລະບົບທີ່ບັນທຶກໄວ້ໄດ້. ກະລຸນາປິດບຣາວເຊີນີ້ແລ້ວລອງອີກຄັ້ງ.",
   "native.accountChat.browserOpen": "ເປີດໃນບຣາວເຊີ",
   "native.accountChat.deviceMatch": "ປ້ອນລະຫັດນີ້ໃນບຣາວເຊີ ແລ້ວກັບມາທີ່ນີ້ເພື່ອເຂົ້າສູ່ລະບົບ.",
   "native.accountChat.deviceExpired": "ລະຫັດອຸປະກອນນີ້ໃຊ້ບໍ່ໄດ້ແລ້ວ. ເລີ່ມເຂົ້າສູ່ລະບົບໃໝ່.",

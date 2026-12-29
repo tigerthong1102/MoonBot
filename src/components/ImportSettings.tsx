@@ -257,8 +257,9 @@ export function ImportSettings({ client = setupImportApi, children }: { client?:
   const local = localSetupImport(cloudHome);
   const bot = useStoreSelector(s => s.bots?.find(item => item.id === s.selectedId));
   const twinEnabled = useStoreSelector(s => s.config?.features?.aiTwin === true);
-  const zalo = local && <><ZaloAccessNotice /><ZaloOfficialSetup /><ZaloOaPilot /><ZaloSandbox initialChannel="bot" /><ZaloPersonalLogin /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={twinEnabled} /></>;
-  if (useContext(SettingsLook)) {
+  const inSettings = useContext(SettingsLook);
+  const zalo = local && <>{inSettings ? <div className="px-4 pt-3"><ZaloAccessNotice /></div> : <ZaloAccessNotice />}<ZaloOfficialSetup /><ZaloOaPilot /><ZaloSandbox initialChannel="bot" /><ZaloPersonalLogin /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={twinEnabled} /></>;
+  if (inSettings) {
     return (
       <SettingsRows>
         <GrokImportSection />

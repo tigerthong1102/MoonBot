@@ -15,6 +15,7 @@
   "model.guide.economy": "Rubutu da ƙaramin kuɗi",
   "brand.slogan": "Ku kafa tawagarku ta basirar wucin gadi (AI)",
   "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
+  "browser.preparationFailed": "Ba a iya amfani da bayanan shiga da aka adana ba. A rufe wannan burauzar sannan a sake gwadawa.",
   "native.accountChat.browserOpen": "A buɗe a burauza",
   "native.accountChat.deviceMatch": "Ku shigar da wannan lamba a burauzarku, sa’an nan ku dawo nan don shiga.",
   "native.accountChat.deviceExpired": "Wannan lambar na’ura ba ta da inganci kuma. Ku sake fara shiga.",

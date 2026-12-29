@@ -31,6 +31,19 @@ describe("connected app refresh failures", () => {
     expect(fixture.write).not.toHaveBeenCalled();
   });
 
+  it("accepts a per-app check only for a live configured desktop broker, never from storage", async () => {
+    const { preloadConnectedApps } = await import("./connected-apps");
+    const listing = { configured: true, credentialStore: "ok", inventoryComplete: false, verifyFirstConnection: true, services: current };
+    fixture.api.mockResolvedValue(listing);
+    expect(await preloadConnectedApps(true)).toEqual({ services: current, authoritative: false, verifyFirstConnection: true });
+    expect(await preloadConnectedApps(true, false, true)).not.toHaveProperty("verifyFirstConnection");
+    fixture.api.mockResolvedValue({ ...listing, credentialStore: "unavailable" });
+    expect(await preloadConnectedApps(true)).not.toHaveProperty("verifyFirstConnection");
+    fixture.api.mockRejectedValue(new Error("offline"));
+    expect(await preloadConnectedApps(true)).not.toHaveProperty("verifyFirstConnection");
+    expect(fixture.write).not.toHaveBeenCalled();
+  });
+
   it("uses saved inventory when the page has not read any live state", async () => {
     const { preloadConnectedApps } = await import("./connected-apps");
     fixture.api.mockRejectedValue(new Error("offline"));

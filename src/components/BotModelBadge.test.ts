@@ -141,3 +141,11 @@ describe("sidebar bot row", () => {
     expect(render(bot("gone", "opus"), "comfortable")).not.toContain('data-testid="model-badge"');
   });
 });
+
+it("shows a duplicate role only once in the header and the sidebar tooltip", async () => {
+  const { ChatHeadRole } = await import("./BotRole");
+  const entry = { ...bot("gateway", "example"), name: "Đơn hàng", title: "  ĐƠN HÀNG  ".normalize("NFD") };
+  expect(ChatHeadRole({ bot: entry })).toBeNull();
+  expect(botTooltip(entry, [])).toBe("Đơn hàng");
+  expect(ChatHeadRole({ bot: { ...entry, title: "Lead" } })).not.toBeNull();
+});

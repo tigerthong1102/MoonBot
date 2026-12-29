@@ -39,6 +39,7 @@ import { roomAdvisorText } from "@/lib/room-advisors";
 import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
 import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
+import { submitDecision, updateWorkDecision, type WorkDecision, type WorkDecisionUpdate } from "./work-decisions";
 import { openCreatedWorkBot } from "./open-created-work-bot";
 import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
 import { hydratedSelectedId, keepBotNavigation, keepGroupNavigation, navigatedSince, switchBotBranch, visibleMessages } from "./snapshot-navigation";
@@ -133,7 +134,7 @@ export type SecretRequestCardData = Omit<import("../../shared/wire").SecretReque
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
+export interface Message extends Pick<import("../../shared/wire").WireMessage, "kenDecision" | "widget" | "app" | "automated" | "waitId" | "fromApp" | "pointed" | "routedBy" | "quickModel" | "automation" | "publishedPage" | "template" | "media" | "sender" | "setupSuggestion" | "settingsCard" | "emailDraft" | "draftBlock" | "helperIntro" | "kenWelcome" | "helperFollowup" | "setupOffer" | "savedSteps" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "relay" | "inbox" | "reach" | "handoffRefused" | "sentDirectly" | "doneWhen" | "checkBack" | "checkRound" | "handoff" | "bugReport" | "engineCompaction" | "itemId" | "stoppedBy" | "askedBy" | "spawn" | "subagent" | "workBotRouting" | "workBotExecutionUncertain" | "workBotReviewHold" | "workBotCopy"> {
   webDocuments?: WebFileParts; webPhoto?: boolean; webGallery?: {names: string[]; auto: boolean};
   id: string;
   role: "bot" | "user";
@@ -442,6 +443,7 @@ export interface ModelVariantSession {
 }
 
 export interface AppState {
+  workDecisions?: ReadonlyMap<string, WorkDecision>;
   bots: Bot[];
   groups: Group[];
   sections?: string[]; departmentMeta: DepartmentMetaSnapshot;
@@ -525,6 +527,7 @@ export interface AppState {
 export type BotAnnouncement = Omit<Bot, "messages"> & { messages?: Message[] };
 
 export type Action =
+  | WorkDecisionUpdate
   | {
       type: "hydrate";
       bots: Bot[];
@@ -1041,6 +1044,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     }
     case "dismissCard":
       return patchThreadCard(state, action, { dismissed: true });
+    case "workDecision": return updateWorkDecision(state, action);
     case "decideRequest":
       return state;
     case "botAdded":
@@ -2352,47 +2356,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "decideRequest": {
           const navigationAtDecision = selectionRevision.current;
-          const respond = () => api(`/api/threads/${action.threadId}/respond`, {
-              method: "POST",
-              body: JSON.stringify({
-                requestId: action.requestId,
-                behavior: action.behavior,
-                message: action.message,
-                reviewedSha256: action.reviewedSha256,
-                ...skillDecisionFields(action),
-                always: action.always,
-                rememberCommand: action.rememberCommand,
-              }),
-            });
-          void waitForExecutionSettings(executionBotsBeforeAction, action.threadId)
-            .then(async () => {
+          void submitDecision(action, {
+            current: store.getState, dispatch: rawDispatch, showError,
+            openCreated: id => openCreatedWorkBot(id, navigationAtDecision, { revision: () => selectionRevision.current, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites }),
+            prepare: async () => {
+              await waitForExecutionSettings(executionBotsBeforeAction, action.threadId);
               if (action.alwaysAllow) {
                 const bot = stateRef.current.bots.find((candidate) => candidate.id === action.alwaysAllow?.botId);
                 const owner = bot?.tasks?.some((task) => task.threadId === action.threadId);
                 const next = [...new Set([...(bot ? currentTaskBot(bot, action.threadId).alwaysAllow ?? [] : []), action.alwaysAllow.key])];
-                // Save the grant BEFORE releasing the bot: it may ask again within milliseconds. A grant that was not
-                // saved leaves the request waiting (the catch below), never allowed as if it had been remembered.
                 await api(owner ? `/api/bots/${action.alwaysAllow.botId}/always-allow` : `/api/bots/${action.alwaysAllow.botId}`, {
                   method: owner ? "POST" : "PATCH",
                   body: JSON.stringify(owner ? { threadId: action.threadId, allowKey: action.alwaysAllow.key } : { alwaysAllow: next }),
                 });
               }
-              const response = await respond();
-              if (response?.outcome === "unavailable") return action.onError?.(t("approval.status.expired"));
-              if (response?.settlementPending && typeof response.message === "string") {
-                showError(new Error(response.message));
-              }
-              if (action.openCreatedBot && !response?.settlementPending && response?.routingState === "interrupted") showError(new Error(t("workBotRouting.interrupted")));
-              if (action.openCreatedBot && action.behavior === "allow" && response?.result?.state === "applied" && (response?.routingState === "dispatched" || response?.routingState === "held_for_review")) {
-                const created = response.result.bots?.find((bot: { id?: unknown; action?: unknown }) => bot.action === "created" && typeof bot.id === "string");
-                if (created) await openCreatedWorkBot(created.id, navigationAtDecision, { revision: () => selectionRevision.current, state: () => stateRef.current, current: store.getState, dispatch: rawDispatch, withTaskWrites });
-              }
-            })
-            .catch((error) => {
-              // A failed settings flush or grant save stops the response so work never resumes under a stale approval level.
-              showError(error);
-              action.onError?.(error instanceof Error ? error.message : String(error));
-            });
+            },
+          });
           break;
         }
         case "answerCard": {

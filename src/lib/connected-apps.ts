@@ -24,6 +24,7 @@ export interface ConnectorInventory {
   authoritative: boolean;
   /** This session may not see the connected apps: its role, not the credential store. */
   refused?: true;
+  verifyFirstConnection?: true;
 }
 
 const REFUSED_INVENTORY: ConnectorInventory = { services: {}, authoritative: true, refused: true };
@@ -42,12 +43,23 @@ export function preloadConnectedApps(force = false, background = false, isolated
   }
   if (!isolated && connectorStatusRequest) return connectorStatusRequest;
   force ||= isolated;
-  type ConnectedAnswer = { services?: Record<string, ConnectorStatus>; credentialStore?: string; inventoryComplete?: boolean; ownApps?: boolean };
+  type ConnectedAnswer = {
+    configured?: boolean;
+    verifyFirstConnection?: boolean;
+    services?: Record<string, ConnectorStatus>;
+    credentialStore?: string;
+    inventoryComplete?: boolean;
+    ownApps?: boolean;
+  };
   const request: Promise<ConnectorInventory> = unlessRefused<ConnectedAnswer | null>("/api/connectors/connected", () => api("/api/connectors/connected", force || background ? { ...(force ? { headers: { "cache-control": "no-cache" } } : {}), ...(background ? { background: true } : {}) } : undefined), null)
     .then((response): ConnectorInventory => {
       if (!response) return REFUSED_INVENTORY;
       const services: Record<string, ConnectorStatus> = response.services ?? {};
       if (response.credentialStore === "unavailable" || response.inventoryComplete === false) {
+        if (!isolated && response.configured === true && response.credentialStore === "ok" && response.verifyFirstConnection === true) {
+          cachedConnectorStatusAuthoritative = false;
+          return { services, authoritative: false, verifyFirstConnection: true };
+        }
         return isolated ? { services: {}, authoritative: false } : unavailableInventory(services);
       }
       if (isolated) return { services, authoritative: true };

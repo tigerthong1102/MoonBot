@@ -11,6 +11,8 @@ import languageRegistry from "../../shared/localization/registry.json" with {typ
 import { searchFile, searchPolicy } from "./search.mjs";
 import { WorkerEntrypoint, DurableObject } from "cloudflare:workers";
 import { webVoice } from "./voice.mjs";
+import { accountEntry } from "./referral-entry.mjs";
+import { referralGateway } from "./referral-gateway.mjs";
 import { authorize, fail, readBody, json, invitationRedirect } from "./auth.mjs";
 import { answer, availableCatalog, firstChatEffort, provider, remaining } from "./providers.mjs";
 import {createGuidancePriceStore,isGuidanceRoute} from "../../shared/model-guidance-refresh.ts";
@@ -173,6 +175,21 @@ const publicPriceGuide=createGuidancePriceStore();
 const trackerPriceGuide=createTrackerPriceStore({publicKey:TRACKER_PRODUCTION_KEY});
 async function route(request,env,ctx) {
   const url = new URL(request.url), path = url.pathname;
+  if (path==="/referrals" || path==="/referrals/" || path==="/admin/ref" || path.startsWith("/admin/ref/") ||
+      path==="/admin/referrals" || path.startsWith("/admin/referrals/")) {
+    if (["/admin/ref","/referrals"].includes(path) && ["start","finish"].includes(url.searchParams.get("connect")) &&
+        request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
+        request.headers.get("accept")?.includes("text/html") && !request.headers.has("authorization") && !request.headers.has("upgrade"))
+      return accountEntry(request,true);
+    const result=await referralGateway(request,env);
+    if (result?.status===404 && request.method==="GET" && url.origin==="https://app.startupbot.ai" &&
+        ["/admin/ref","/admin/ref/","/admin/referrals","/admin/referrals/"].includes(path) && request.headers.get("accept")?.includes("text/html") &&
+        !request.headers.has("authorization") && !request.headers.has("upgrade")) return accountEntry(request);
+    if (result) return result;
+    if ((path!=="/referrals" && path!=="/referrals/") || !["GET","HEAD"].includes(request.method))
+      return fail(404,"Not found");
+    return appShell(request,env,new URL("/",url.origin));
+  }
   if (path === "/api/web/guest-mascot" && request.method==="GET") {
     const asset=await guestArtwork(request.headers.get("cf-connecting-ip"),url.searchParams.get("lang")?.slice(0,24),env.WEB_SECRET);
     const response=await env.ASSETS.fetch(new Request(new URL(asset,url.origin)));
@@ -312,6 +329,7 @@ async function route(request,env,ctx) {
   }
   if (!["GET","HEAD"].includes(request.method)) return fail(405,"Method not allowed");
   if (path===callback) return callbackPage();
+
   if (path.startsWith("/invite/") || /^\/[A-Z][A-Z0-9]{8}[0-9]\/?$/.test(path)) return invitationRedirect(path);
   if (previousPaths.has(path.replace(/\/$/, ""))) {
     url.pathname = "/";
@@ -320,6 +338,9 @@ async function route(request,env,ctx) {
   const discovery = searchFile(request, path);
   if (discovery) return discovery;
   if (["/pair","/connect","/sign-in","/home"].includes(path)) url.pathname="/";
+  return appShell(request,env,url);
+}
+async function appShell(request,env,url) {
   const source = await env.ASSETS.fetch(new Request(url,{method:request.method}));
   const res = new Response(source.body,source);
   res.headers.set("x-content-type-options","nosniff");

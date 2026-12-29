@@ -15,6 +15,7 @@
   "model.guide.economy": "Sərfəli mətn emalı",
   "brand.slogan": "Öz AI komandanızı yaradın",
   "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
+  "browser.preparationFailed": "Yadda saxlanmış giriş məlumatlarından istifadə etmək mümkün olmadı. Bu brauzeri bağlayıb yenidən cəhd edin.",
   "native.accountChat.browserOpen": "Brauzerdə aç",
   "native.accountChat.deviceMatch": "Bu kodu brauzerinizə daxil edin. Sonra hesabınıza daxil olmaq üçün bura qayıdın.",
   "native.accountChat.deviceExpired": "Bu cihaz kodu artıq etibarlı deyil. Giriş prosesinə yenidən başlayın.",

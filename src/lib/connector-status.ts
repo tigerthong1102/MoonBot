@@ -1,4 +1,16 @@
 import { t } from "@/lib/i18n";
+import type { LocaleKey } from "@/locales";
+import type { ConnectorSetup } from "./app-catalog-cache";
+
+export function connectorSetupNotice(state: {
+  configured: boolean;
+  stale: boolean;
+  setup: ConnectorSetup | undefined;
+  remoteClient: boolean;
+}): LocaleKey | null {
+  if (state.configured || state.stale || state.setup !== "needs-setup") return null;
+  return state.remoteClient ? "connectors.setupNeededRemote" : "connectors.setupNeeded";
+}
 
 export interface ConnectorStatus {
   connected: boolean;

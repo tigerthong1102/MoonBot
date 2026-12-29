@@ -15,6 +15,7 @@
   "model.guide.economy": "कमी खर्चात मजकूर प्रक्रिया",
   "brand.slogan": "तुमची AI टीम तयार करा",
   "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
+  "browser.preparationFailed": "जतन केलेली लॉगिन माहिती वापरता आली नाही. हा ब्राउझर बंद करून पुन्हा प्रयत्न करा.",
   "native.accountChat.browserOpen": "ब्राउझरमध्ये उघडा",
   "native.accountChat.deviceMatch": "तुमच्या ब्राउझरमध्ये हा कोड टाका. त्यानंतर साइन इन करण्यासाठी इथे परत या.",
   "native.accountChat.deviceExpired": "या डिव्हाइसचा कोड आता वैध नाही. साइन इन करण्याची प्रक्रिया पुन्हा सुरू करा.",

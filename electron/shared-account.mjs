@@ -29,9 +29,10 @@ export function sharedAccount(issuer, partition) {
     });
   }
 
-  async function readSession(identity = false) {
+  async function readSession(identity = false, signal) {
     if (!(await partition().cookies.get({ url: origin })).length) return null;
-    const response = await request("get-session");
+    signal?.throwIfAborted();
+    const response = await request("get-session", undefined, undefined, signal);
     if (response.status === 401) return null;
     if (!response.ok) throw Error("Account unavailable");
     const data = await response.json();
@@ -44,8 +45,8 @@ export function sharedAccount(issuer, partition) {
     return { email, username: null, usernameRequired: false };
   }
 
-  async function profile() {
-    const session = await readSession();
+  async function profile(signal) {
+    const session = await readSession(false, signal);
     if (pending?.issued && session?.email !== pending.email) return null;
     return session;
   }
@@ -166,8 +167,13 @@ export function sharedAccount(issuer, partition) {
     }
   }
   async function discovery(body) {
-    if (!body || typeof body !== "object" || JSON.stringify(body).length > 2048 || !await profile()) return null;
-    const response = await request("/v1/discovery", body);
+    if (!body || typeof body !== "object" || JSON.stringify(body).length > 2048) return null;
+    const writing = ["save", "later", "clear", "disable"].includes(body.action);
+    const deadline = Date.now() + 14000;
+    const signal = writing ? AbortSignal.timeout(14000) : undefined;
+    if (!await profile(signal)) return null;
+    if (writing && (signal.aborted || Date.now() >= deadline)) throw Error("Refresh updates");
+    const response = await request("/v1/discovery", body, undefined, signal);
     if (!response.ok) throw Error("Refresh updates");
     return response.json();
   }
@@ -222,5 +228,5 @@ export function sharedAccount(issuer, partition) {
     begin: (email, signal) => device(email, undefined, true, signal),
     exchange: (email, code, signal) => device(email, code, true, signal),
   });
-  return { localOwner, direct, profile, auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop, business };
+  return { localOwner, direct, profile: () => profile(), auth, signOut, device: (email, code) => device(email, code), browserURL, discovery, inviteFriend, friendCode, zaloShop, business };
 }

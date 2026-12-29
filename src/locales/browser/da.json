@@ -15,6 +15,7 @@
   "model.guide.economy": "Billig tekstbehandling",
   "brand.slogan": "Sammensæt dit eget AI-team",
   "native.accountChat.deviceLogin": "Opret en konto eller log ind",
+  "browser.preparationFailed": "De gemte loginoplysninger kunne ikke bruges. Luk denne browser, og prøv igen.",
   "native.accountChat.browserOpen": "Åbn i browseren",
   "native.accountChat.deviceMatch": "Indtast denne kode i browseren, og vend så tilbage hertil for at logge ind.",
   "native.accountChat.deviceExpired": "Denne enhedskode er ikke længere gyldig. Start forfra med at logge ind.",

@@ -29,7 +29,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testVietnameseZaloOpensInAppBeforeOtherProviders() {
         let app = launch(standalone: true, language: "vi", locale: "vi_VN")
-        let tab = app.tabBars.buttons["Kết nối"]
+        let tab = app.primaryTab("Kết nối")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let add = app.buttons["hub-add-app"]
@@ -87,7 +87,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testZaloTokenEntryReturnsAfterSwitchingApps() {
         let app = launch(standalone: true, language: "vi", locale: "vi_VN")
-        let tab = app.tabBars.buttons["Kết nối"]
+        let tab = app.primaryTab("Kết nối")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let add = app.buttons["hub-add-app"]
@@ -109,7 +109,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testVietnamesePrinterSearchDoesNotRequireComputerPairingToOpenSetup() {
         let app = launch(standalone: true, language: "vi", locale: "vi_VN")
-        let tab = app.tabBars.buttons["Kết nối"]
+        let tab = app.primaryTab("Kết nối")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let add = app.buttons["hub-add-app"]
@@ -148,10 +148,10 @@ final class UtilityHubUITests: XCTestCase {
 
     func testPhoneAccountAppPathAndSearchReturnToTheHub() {
         let app = launch(standalone: true)
-        let tabs = app.tabBars.firstMatch
-        XCTAssertTrue(tabs.buttons["AI Agents"].waitForExistence(timeout: 8))
-        XCTAssertFalse(tabs.buttons["Search"].exists)
-        tabs.buttons["Connect"].tap()
+        let tabs = app.primaryTabs
+        XCTAssertTrue(tabs.buttons.matching(identifier: "AI Agents").firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(tabs.buttons.matching(identifier: "Search").firstMatch.exists)
+        tabs.buttons.matching(identifier: "Connect").firstMatch.tap()
         let add = app.buttons["hub-add-app"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(add.frame.width, 44)
@@ -202,7 +202,7 @@ final class UtilityHubUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertFalse(catalog.exists)
-        XCTAssertTrue(tabs.buttons["Connect"].isSelected)
+        XCTAssertTrue(tabs.buttons.matching(identifier: "Connect").firstMatch.isSelected)
         XCTAssertFalse(field.exists)
     }
 
@@ -218,7 +218,7 @@ final class UtilityHubUITests: XCTestCase {
     private func checkAccountingPreview(vietnam: Bool) {
         let app = launch(standalone: true, locale: vietnam ? "en_VN" : "en_US",
                          arguments: vietnam ? ["--startupbot-test-accounting-success"] : [])
-        let tab = app.rosterTab("Connect")
+        let tab = app.primaryTab("Connect")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 8))
         tab.tap()
@@ -271,7 +271,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testAddAppOpensMaskedAccountingFieldsWithoutSubmittingOrSaving() {
         let app = launch(standalone: true)
-        let tab = app.rosterTab("Connect")
+        let tab = app.primaryTab("Connect")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let add = app.buttons["hub-add-app"]
@@ -303,7 +303,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testPairedAdminOpensNativeAppCatalogWithoutPairingAgain() {
         let app = launch(standalone: false)
-        let tab = app.rosterTab("Connect")
+        let tab = app.primaryTab("Connect")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let add = app.buttons["hub-add-app"]
@@ -349,7 +349,7 @@ final class UtilityHubUITests: XCTestCase {
         standalone.buttons["account-group-new"].tap()
         XCTAssertTrue(standalone.alerts["New group"].waitForExistence(timeout: 5))
         standalone.alerts.buttons["Cancel"].tap()
-        standalone.tabBars.buttons["AI Agents"].tap()
+        standalone.primaryTab("AI Agents").tap()
         let add = standalone.buttons["agents-create-menu"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(add.frame.width, 44)
@@ -384,7 +384,7 @@ final class UtilityHubUITests: XCTestCase {
         self.add(homeActions)
         paired.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.55)).tap()
         XCTAssertTrue(homeGroup.waitForNonExistence(timeout: 5))
-        paired.tabBars.buttons["AI Agents"].tap()
+        paired.primaryTab("AI Agents").tap()
         let pairedAdd = paired.buttons["agents-create-menu"]
         XCTAssertTrue(pairedAdd.waitForExistence(timeout: 5))
         XCTAssertEqual(pairedAdd.frame.midX, homeX, accuracy: 1)
@@ -408,7 +408,7 @@ final class UtilityHubUITests: XCTestCase {
 
     func testAIConnectionsUseDesktopShortcutsAndCorrectAPIForm() {
         let app = launch(standalone: true)
-        let tab = app.tabBars.buttons["Connect"]
+        let tab = app.primaryTab("Connect")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         XCTAssertTrue(app.buttons["hub-utilities"].waitForExistence(timeout: 5))
@@ -455,9 +455,27 @@ final class UtilityHubUITests: XCTestCase {
         capture("Claude model selection", app)
     }
 
-    func testPhoneUtilitiesOpenTheRealDestinationsWithoutChangingTheAccount() {
+    func testFirstComputerOpensPairingFromConnectSettings() {
         let app = launch(standalone: true)
-        let tab = app.rosterTab("Connect")
+        defer { app.terminate() }
+        let tab = app.primaryTab("Connect")
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        app.buttons["hub-utilities"].tap()
+        let connect = app.buttons["hub-computers"]
+        XCTAssertTrue(connect.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(connect.label, "Connect Computer")
+        connect.tap()
+        let cancel = app.buttons["Not now"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Computers"].exists)
+        cancel.tap()
+        XCTAssertTrue(app.primaryTab("Home").waitForExistence(timeout: 8))
+    }
+
+    func testPhoneUtilitiesOpenTheRealDestinationsWithoutChangingTheAccount() {
+        let app = launch(standalone: true, arguments: ["-computer-switcher-preview"])
+        let tab = app.primaryTab("Connect")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         app.buttons["hub-utilities"].tap()
@@ -513,7 +531,7 @@ final class UtilityHubUITests: XCTestCase {
         let app = launch(standalone: true)
 
         func choose(_ mode: String) {
-            let tab = app.rosterTab("Connect")
+            let tab = app.primaryTab("Connect")
             XCTAssertTrue(tab.waitForExistence(timeout: 8)); tab.tap()
             app.buttons["hub-utilities"].tap()
             let settings = app.buttons["hub-settings"]
@@ -539,7 +557,7 @@ final class UtilityHubUITests: XCTestCase {
 
         func relaunchAndMeasureHome() throws -> Double {
             app.terminate(); app.launch()
-            XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.primaryTab("Home").waitForExistence(timeout: 8))
             let image = try XCTUnwrap(app.screenshot().image.cgImage)
             var pixels = [UInt8](repeating: 0, count: 16 * 16 * 4)
             return try pixels.withUnsafeMutableBytes { storage in
@@ -566,12 +584,12 @@ final class UtilityHubUITests: XCTestCase {
 
     func testAIAgentsNameIsStableInVietnamese() {
         let app = launch(standalone: true, language: "vi")
-        let tab = app.rosterTab("AI Agents")
+        let tab = app.primaryTab("AI Agents")
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         XCTAssertTrue(app.buttons["agents-workspace-switch"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["agents-workspace-switch"].label, "AI Agents")
-        app.tabBars.buttons["Kết nối"].tap()
+        app.primaryTab("Kết nối").tap()
         let add = app.buttons["hub-add-app"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(add.frame.width, 44)

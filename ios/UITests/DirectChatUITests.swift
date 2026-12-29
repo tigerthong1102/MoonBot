@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class DirectChatUITests: XCTestCase {
@@ -43,7 +44,7 @@ final class DirectChatUITests: XCTestCase {
         draft.typeText(text)
         app.buttons["Hide keyboard"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        app.tabBars.buttons["AI Agents"].tap()
+        app.primaryTab("AI Agents").tap()
         let workspace = app.buttons["agents-workspace-switch"]
         XCTAssertTrue(workspace.waitForExistence(timeout: 5))
         workspace.tap()
@@ -56,7 +57,7 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
         XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["Close"].firstMatch.tap()
-        app.tabBars.buttons["Home"].tap()
+        app.primaryTab("Home").tap()
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         XCTAssertEqual(draft.value as? String, text)
         app.buttons["Settings"].tap()
@@ -124,7 +125,7 @@ final class DirectChatUITests: XCTestCase {
     }
 
     @MainActor
-    func testSavedKeyOpensHomeAndUnchangedModelKeepsDraft() throws {
+    func testSavedKeyOpensHomeAndUnchangedModelKeepsDraft() async throws {
         let app = XCUIApplication()
         app.launchArguments = ["-startupbot.ga4.optIn", "NO", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-companion.prefs.language", "en", "--startupbot-test-fresh-welcome", "--isolated-api-home-test"]
@@ -139,7 +140,28 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["No StartupBot account or computer needed."].exists)
         key.tap()
         key.typeText("fixture-local-only")
-        app.buttons["direct-chat-save"].tap()
+        let save = app.buttons["direct-chat-save"]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            key.typeText("\n")
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            var bounds = save.frame
+            var settled = false
+            while ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(250))
+                let current = save.frame
+                if current == bounds && !current.isEmpty && save.isHittable && save.isEnabled {
+                    settled = true
+                    break
+                }
+                bounds = current
+            }
+            guard settled else { return XCTFail("Save button did not settle after editing the key") }
+        }
+        XCTAssertTrue(save.isEnabled && save.isHittable)
+        save.tap()
+        guard key.waitForNonExistence(timeout: 8) else {
+            return XCTFail("Save did not close the provider form")
+        }
         let draft = app.textFields["direct-chat-draft"]
         XCTAssertTrue(draft.waitForExistence(timeout: 8))
         XCTAssertTrue(app.navigationBars["Home"].exists)
@@ -164,10 +186,15 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         key.tap()
         key.typeText("sk-ant-local-fixture")
+        key.typeText("\n")
+        guard app.keyboards.firstMatch.waitForNonExistence(timeout: 5) else {
+            return XCTFail("The replacement key keyboard did not dismiss after Done")
+        }
         let replacement = app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@",
                                                            "direct-chat-model-picker", "claude-opus-5-6")).firstMatch
-        XCTAssertTrue(replacement.waitForExistence(timeout: 5))
-        if app.buttons["Hide keyboard"].isHittable { app.buttons["Hide keyboard"].tap() }
+        guard replacement.waitForExistence(timeout: 5) else {
+            return XCTFail("Replacing the key did not select the expected Claude model")
+        }
         let cancel = app.buttons["Cancel"].firstMatch
         if !cancel.isHittable { app.swipeUp() }
         cancel.tap()
@@ -178,7 +205,9 @@ final class DirectChatUITests: XCTestCase {
         XCTAssertTrue(editModel.waitForExistence(timeout: 5))
         editModel.tap()
         let select = app.buttons["direct-chat-model-picker"]
-        XCTAssertTrue(select.waitForExistence(timeout: 6))
+        guard select.waitForExistence(timeout: 6) else {
+            return XCTFail("Reopening the saved model picker did not show the selection")
+        }
         XCTAssertEqual(select.value as? String, "qa-new-chat-model")
         select.tap()
         XCTAssertTrue(app.buttons["qa-new-chat-model"].waitForExistence(timeout: 6))
@@ -374,9 +403,17 @@ final class DirectChatUITests: XCTestCase {
         key.typeText("short")
         XCTAssertFalse(save.isEnabled)
         XCTAssertTrue(app.descendants(matching: .any)["direct-chat-provider-destination"].waitForExistence(timeout: 5))
-        XCTAssertTrue(model.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        key.typeText("\n")
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForNonExistence(timeout: 5),
+              model.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            return XCTFail("The model field was not ready after leaving the key field")
+        }
         model.tap()
-        model.typeText("claude-haiku-4-5")
+        guard model.hasFocus || keyboard.waitForExistence(timeout: 5) || model.hasFocus else {
+            return XCTFail("Model ID did not receive keyboard focus")
+        }
+        app.typeText("claude-haiku-4-5")
         XCTAssertEqual(model.value as? String, "claude-haiku-4-5")
         XCTAssertTrue(save.isEnabled)
         save.tap()

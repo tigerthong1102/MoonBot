@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { setLocale, t } from "@/lib/i18n";
 import { bindBrowserSession, enterGuestMode } from "@/lib/relay-server";
-import * as invitations from "../../shared/friend-invite";
+import { takeGuestDraft } from "@/lib/browser-guest";
 import { GuestChat } from "./GuestChat";
 
 vi.mock("@/lib/account-human-check", () => ({ checkHuman: async () => "test-proof" }));
@@ -28,6 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
   localStorage.clear();
+  sessionStorage.clear();
   history.replaceState(null, "", "/");
 });
 
@@ -36,9 +37,6 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   setLocale("en");
   enterGuestMode();
   history.replaceState(null, "", "/sign-in");
-  const english = invitations.inviteEdition("en");
-  const strings = { ...english.strings, refLabel: "Invitation code (optional)", refNotice: "Your inviter can see your masked email." };
-  vi.spyOn(invitations, "inviteEdition").mockReturnValue({ ...english, strings });
   const started = vi.fn();
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (url === "/api/web/featured-model") return Response.json({});
@@ -80,7 +78,7 @@ it("discloses invitation sharing, clears it on address change and keeps the emai
   expect(host.textContent).not.toContain("masked email");
 });
 
-async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in") {
+async function startSignIn(read: () => Response | Promise<Response>, firstPending = false, receipt: object = {ok:true, sessionId: session.id}, lost = false, expectedId?: string, path = "/sign-in", pendingDraft?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const paths: string[] = [];
   vi.stubGlobal("fetch", async (path: string) => {
@@ -103,10 +101,14 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   });
   setLocale("en");
   enterGuestMode();
-  history.replaceState(null, "", path);
+  history.replaceState(null, "", pendingDraft ? "/" : path);
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   await act(async () => root.render(createElement(GuestChat)));
+  if (pendingDraft) {
+    typeDraft(host, pendingDraft);
+    await navigateToHash(path.split("#")[1]);
+  }
   const input = host.querySelector<HTMLInputElement>('input[type="email"]')!;
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, address.toUpperCase());
@@ -122,16 +124,58 @@ async function startSignIn(read: () => Response | Promise<Response>, firstPendin
   return { host, signIn, paths };
 }
 
-it("keeps only the chosen app through verified email sign-in", async () => {
+function typeDraft(host: HTMLElement, text: string) {
+  const field = host.querySelector("textarea")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function navigateToHash(hash: string) {
+  await act(async () => {
+    const changed = new Promise(resolve => window.addEventListener("hashchange", resolve, { once: true }));
+    location.hash = hash;
+    await changed;
+  });
+}
+
+it("keeps an unsent draft across a signed-in shop link without sending it", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => Response.json({}));
   const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
-  const {host, signIn, paths} = await startSignIn(() => Response.json({...session,email:address}), false,
-    {ok:true,sessionId:session.id}, false, session.id, "/#connect-googlesheets");
+  localStorage.setItem("startupbot.web.session", session.id);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  const renderGuest = (key: string) => act(async () => root.render(createElement(GuestChat, { account: session, key })));
+  await renderGuest("before");
+  typeDraft(host, "Pending shop question");
+  await navigateToHash("counter-pos");
+  expect(reload).toHaveBeenCalledOnce();
+  history.replaceState(null, "", "/");
+  await renderGuest("returned");
+  expect(host.querySelector("textarea")!.value).toBe("Pending shop question");
+  await renderGuest("second");
+  expect(host.querySelector("textarea")!.value).toBe("");
+});
+
+it.each([false, true])("keeps the draft and chosen app across sign-in with webConnected=%s", async webConnected => {
+  const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+  const {host, signIn, paths} = await startSignIn(() => Response.json({...session,email:address,webConnected}), false,
+    {ok:true,sessionId:session.id}, false, session.id, "/#connect-googlesheets", "A draft for later");
   expect(host.querySelector("dialog")?.textContent).toContain("Google Sheets");
   expect(host.querySelector("dialog [data-provider-grid]")).toBeNull();
   await signIn();
   expect(paths).toEqual([start,approve,poll,probe]);
   expect(reload).toHaveBeenCalledOnce();
   expect(location.hash).toBe("#connect-googlesheets");
+  if (webConnected) {
+    expect(takeGuestDraft()).toBe("A draft for later");
+    expect(takeGuestDraft()).toBeUndefined();
+    return;
+  }
+  await act(async () => root.render(createElement(GuestChat, { account: session, key: "linked" })));
+  expect(host.querySelector("textarea")!.value).toBe("A draft for later");
 });
 
 it("continues to the selected web app after adding the required AI and clears the link on cancel", async () => {
@@ -322,13 +366,7 @@ it("switches an open provider form to sign-in when a shop link arrives in the sa
 
 it("opens Ken after login and preserves the unsent message until the user requests AI", async () => {
   const { host, signIn } = await startSignIn(() => Response.json({ ...session, email: address, webConnected: false }));
-  const type = (text: string) => {
-    const field = host.querySelector("textarea")!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  };
+  const type = (value: string) => typeDraft(host, value);
   type("Unsent text");
   await signIn();
   expect(host.querySelector("dialog")).toBeNull();

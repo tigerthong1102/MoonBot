@@ -25,7 +25,12 @@ export function invitationRedirect(path) {
 
 function cookie(res, name, value = "", seconds = 0) {
   res.headers.append("set-cookie", name + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" + seconds);
+  if (name === session && !value) return disconnectReferrals(res);
   return res;
+}
+
+export function disconnectReferrals(response) {
+  return cookie(response,"__Host-sb-referrals","off",30*86400);
 }
 // Separate cookies avoid overflowing a single cookie when a session has several
 // providers. Only the primary cookie may list additional session-bound keys.
@@ -48,11 +53,13 @@ export function vault(env, request) {
   const key = crypto.subtle.importKey("raw", toBytes(env.WEB_SECRET), "AES-GCM", false, ["encrypt","decrypt"]);
   const tokens = (request.headers.get("cookie") || "").split(/;\s*/);
   return {
-    async set(response, name, data, seconds, exp = Date.now() + seconds * 1000) {
+    async set(response, name, data, seconds, exp = Date.now() + seconds * 1000, {renewal=false} = {}) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const payload = encoder.encode(JSON.stringify({ ...data, exp }));
       const sealed = await crypto.subtle.encrypt({name:"AES-GCM", iv, additionalData:encoder.encode(name)}, await key, payload);
-      return cookie(response, name, btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))), seconds);
+      cookie(response, name, btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))), seconds);
+      if (name === session && !renewal && !data.temporary && data.token && data.userId) cookie(response, "__Host-sb-referrals");
+      return response;
     },
     async get(name) {
       const token = tokens.find(part => part.startsWith(name + "="))?.slice(name.length + 1);
@@ -273,7 +280,7 @@ export async function authorize(request, env, dispatch) {
       expiresAt,environmentId:owner});
     if (!renew) return response;
     if (!await browserBinding(env,auth,auth.id,expiresAt)) return ended();
-    await vaultForRequest.set(response,session,auth,browserSeconds,expiresAt);
+    await vaultForRequest.set(response,session,auth,browserSeconds,expiresAt,{renewal:true});
     if (connection) {
       for (const item of connections) {
         const name=item===connection ? provider : extraName(item.id);

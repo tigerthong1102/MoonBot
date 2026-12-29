@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import printerMark from "@/assets/retail/printer.png";
 import posMark from "@/assets/retail/pos.png";
 import kiotvietMark from "@/assets/retail/kiotviet.png";
@@ -66,16 +67,16 @@ export function useBusinessApps({web,enabled,search,category,connected,initial}:
   const close=useCallback(()=>{setOpen(undefined);setVersion(n=>n+1);},[]);
   return {count:available?keys.filter(linked).length:0,visible:shown.length>0,
     cards:available && <>
-      {shown.length>0 && <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{shown.map(key=>{
+      {shown.length>0 && <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17.25rem),1fr))] gap-2">{shown.map(key=>{
         return <button key={key} type="button" data-native-card={key} aria-haspopup="dialog" onClick={()=>setOpen(key)}
-          className="flex min-h-[64px] w-full min-w-0 flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
-          <span className="flex min-w-0 grow basis-[10rem] items-center gap-2">
-            <img src={marks[key]} alt="" className="size-[40px] shrink-0 object-contain" />
+          className="@container/business flex min-h-[64px] w-full min-w-0 flex-wrap items-center gap-2 rounded-xl px-2 py-2 text-start text-ink hover:bg-raised/40">
+          <span className="flex min-w-0 grow basis-32 items-center gap-2 @max-[14.5rem]/business:basis-[7.5rem]">
+            <img src={marks[key]} alt="" className="size-[40px] shrink-0 object-contain @max-[14.5rem]/business:size-8" />
             <span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold">{title(key)}</span>
               <span className="block text-ink-secondary">{t("business.beta")}</span></span>
           </span>
-          <span className="ms-auto flex min-h-12 max-w-full items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere]">
-            {!linked(key) && <Plus className="shrink-0" size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
+          <span className="ms-auto flex min-h-12 max-w-full items-center gap-1 rounded-full bg-control px-3 py-2 font-medium [overflow-wrap:anywhere] @max-[18rem]/business:px-2">
+            {!linked(key) && <Plus className="shrink-0 @max-[14.5rem]/business:hidden" size={16} aria-hidden="true" />}{linked(key)?t("apps.mcp.manage"):t("connectors.action.connect")}</span>
         </button>;
       })}</div>}
       {open && <BusinessDialog web={web} initial={open} close={close}/>}

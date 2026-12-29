@@ -10,23 +10,24 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 vi.mock("../../state/api", () => ({ api: vi.fn(async () => null) }));
 
 let root: Root;
-const dispatch = vi.fn();
+const dispatch = vi.fn(), onOpen = vi.fn();
 const row = (id: string, approval = false): InboxRow => ({
   id, kind: "ask", tab: "needs-you", unread: true, at: Date.now(), from: { name: id, botId: id },
   origin: { botId: id, threadId: "thread-" + id, title: id, messageId: id }, text: "Review " + id,
   card: { title: "Review", subtitle: "Review " + id, options: ["One", "Two"], requestId: "request-" + id,
     ...(approval ? { requestType: "permission", tool: "Read" } : { requestType: "question" }) },
 });
-const render = async (rows: InboxRow[]) => act(async () => {
+const render = async (rows: InboxRow[], now = Date.now()) => act(async () => {
   root.render(createElement(StoreContext.Provider,
     { value: { state: initialState, dispatch, flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() } as never },
-    createElement(TodayRequests, { waiting: rows, view: { botId: null, threadId: null, rows, anchor: null }, now: Date.now(), needs: [], onOpen: vi.fn() })));
+    createElement(TodayRequests, { waiting: rows, view: { botId: null, threadId: null, rows, anchor: null }, now, needs: [], onOpen })));
 });
 const click = (selector: string) => act(async () => { document.querySelector<HTMLElement>(selector)!.click(); });
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   dispatch.mockClear();
+  onOpen.mockClear();
 });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
@@ -82,4 +83,63 @@ it("reveals all requests offline, keeps approvals above seven questions and reti
   expect(visible()).toBe(5);
   await render([{ ...approval, card: { ...approval.card!, expired: true } }]);
   expect(document.querySelector("[data-today-answer]")).toBeNull();
+});
+
+it("jumps to the oldest live approval without opening, granting or reordering anything", async () => {
+  const now = Date.now();
+  const approvals = Array.from({ length: 6 }, (_, i) => ({ ...row("agent-" + i, true), at: now - (i + 1) * 60000 }));
+  const ignored = { ...row("closed", true), at: now - 900000, card: { ...row("closed", true).card!, expired: true } };
+  const question = { ...row("question"), at: now - 950000 };
+  const jump = "[data-oldest-approval]";
+  await render([question, ...approvals.slice(0, 3)]);
+  expect(document.querySelector(jump)).toBeNull();
+  await render([ignored, question, ...approvals]);
+  const foot = () => document.querySelector(jump)?.textContent;
+  expect(foot()).toContain("agent-5");
+  expect(foot()).toContain("6");
+  const first = document.querySelector("[data-inbox-row]");
+  const scroll = vi.fn();
+  const target = document.querySelector<HTMLElement>('[data-inbox-row="agent-5"]')!.closest<HTMLElement>('[role="listitem"]')!;
+  target.scrollIntoView = scroll;
+  await click(jump);
+  expect(scroll).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(target);
+  expect(document.querySelector("[data-inbox-row]")).toBe(first);
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(onOpen).not.toHaveBeenCalled();
+  await render([{ ...approvals[0], at: now }, ...approvals.slice(1, 5)], now - 29000);
+  expect(foot()).toContain("5");
+  expect(foot()).toContain("agent-4");
+  await render(approvals.slice(0, -1));
+  expect(foot()).toContain("agent-4");
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  try {
+    await act(async () => { window.dispatchEvent(new Event("offline")); });
+    expect(document.querySelector(jump)).toBeNull();
+  } finally { online.mockRestore(); }
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  await render([...approvals].reverse());
+  expect(document.querySelector(jump)).toBeNull();
+});
+
+it("does not grant an approval on a second mouse click at the jump location", async () => {
+  const now = Date.now();
+  await render(Array.from({ length: 5 }, (_, i) => ({ ...row(String(i), true), at: now - (i + 1) * 60000 })), now);
+  const target = document.querySelector<HTMLElement>('[data-inbox-row="4"]')!.closest<HTMLElement>('[role="listitem"]')!;
+  target.scrollIntoView = vi.fn();
+  const allow = '[data-today-answer="2"] [data-inbox-action="allow"]';
+  const pointer = (selector: string, type = "click", x = 38) => document.querySelector(selector)!.dispatchEvent(
+    new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 52, detail: 1 }));
+  await act(async () => {
+    pointer("[data-oldest-approval]");
+    expect(pointer(allow, "mousedown")).toBe(false);
+    expect(pointer(allow)).toBe(false);
+    expect(document.activeElement).toBe(target);
+    expect(pointer(allow, "mousedown", 80)).toBe(true);
+  });
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(onOpen).not.toHaveBeenCalled();
+  await click(allow);
+  expect(dispatch.mock.calls.map(([a]) => a).filter(a => a.type === "decideRequest"))
+    .toMatchObject([{ requestId: "request-2", behavior: "allow" }]);
 });

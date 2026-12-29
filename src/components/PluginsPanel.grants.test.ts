@@ -36,9 +36,9 @@ vi.mock("@/lib/connected-apps", () => ({
   ownAppsPossible: () => false,
 }));
 vi.mock("@/lib/connected-apps-cache", () => ({ readCachedInventory: () => null, writeCachedInventory: () => {} }));
-vi.mock("@/lib/connector-oauth", () => ({
+vi.mock("@/lib/connector-oauth", async (original) => ({
+  ...await original<typeof import("@/lib/connector-oauth")>(),
   reserveConnectionPage: () => ({ open: async () => true, cancel: () => {} }),
-  reusableConnectionUrl: (page?: { url: string } | null) => page?.url ?? null,
 }));
 vi.mock("@/lib/product-events", () => ({ connectorConnect: vi.fn() }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: () => null }));
@@ -54,6 +54,7 @@ vi.mock("./EmailCard", () => ({
 }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 
+import { api } from "@/state/store";
 import { AppGrantNotice, connectAppFromBot, showAppGrantNotice } from "./AppGrantPrompt";
 const { PluginsPanel } = await import("./PluginsPanel");
 
@@ -83,11 +84,12 @@ const type = async (input: HTMLInputElement, value: string) => {
   });
 };
 /** Presses Connect, names the account, and lets one poll read the answer. */
-const connectApp = async (slug: string) => {
+const connectApp = async (slug: string, resume = false) => {
   await click(tile(slug).querySelector("button")!);
   await type(tile(slug).querySelector("form input") as HTMLInputElement, "work");
   await act(async () => { tile(slug).querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   await flush();
+  if (resume) await click(button(tile(slug), "Continue"));
   await settlePoll();
 };
 const connectApollo = () => connectApp("apollo");
@@ -104,6 +106,7 @@ beforeEach(() => {
   root = createRoot(host);
   fixture.state = { pluginsSurface: "apps", bots: [], instances: [claude], config: null };
   fixture.dispatch.mockReset();
+  vi.mocked(api).mockClear();
   fixture.admin = true;
   fixture.services = {};
   fixture.after = active;
@@ -118,6 +121,28 @@ afterEach(async () => {
 });
 
 describe("after connecting an app", () => {
+  it("cannot grant bot access from a poll that completes during removal", async () => {
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    fixture.after = { connected: false, pending: true, accounts: [{ id: "ca_new", alias: "work", status: "INITIATED" }] };
+    await open();
+    await connectApollo();
+    const status = Promise.withResolvers<{ services: { apollo: typeof active } }>();
+    const deletion = Promise.withResolvers<object>();
+    vi.mocked(api).mockReturnValueOnce(status.promise);
+    await settlePoll();
+    await click(button(tile(), "Disconnect work from Apollo"));
+    vi.mocked(api).mockReturnValueOnce(deletion.promise);
+    await click(button(document.body.querySelector("[role=alertdialog]")!, "Disconnect"));
+    await act(async () => status.resolve({ services: { apollo: active } }));
+    const during = writes();
+    fixture.after = { connected: false, status: "not_connected" };
+    await act(async () => deletion.resolve({}));
+    expect(during).toEqual([]);
+    expect(writes()).toEqual([]);
+    expect(toast()).toBeNull();
+    expect(tile().querySelector('[aria-label="Connected"]')).toBeNull();
+  });
+
   it("is already on for untouched bots, so it writes nothing and says so without asking", async () => {
     fixture.state.bots = [bot("scout"), bot("ada")];
     await open();
@@ -142,12 +167,13 @@ describe("after connecting an app", () => {
     expect(toast()?.textContent).toContain("Your bots can now use Apollo.");
   });
 
-  it("leaves a bot whose apps are off alone, except the bot it was started from", async () => {
+  it.each([false, true])("retains the initiating bot through first sign-in (resume=%s)", async resume => {
     fixture.state.bots = [bot("scout", { composio: false }), bot("ada", { composio: false }), bot("free")];
     connectAppFromBot(fixture.dispatch, "ada");
     fixture.dispatch.mockClear();
     await open();
-    await connectApollo();
+    await connectApp("apollo", resume);
+    expect(vi.mocked(api).mock.calls.filter(([path]) => path.endsWith("/authorize"))).toHaveLength(1);
     expect(writes()).toEqual([{ type: "updateBot", botId: "ada", patch: { composio: true, connectorScopes: { apps: { apollo: "write" } } } }]);
     expect(toast()?.textContent).toContain("Your bots can now use Apollo.");
   });
@@ -265,6 +291,30 @@ describe("after connecting an app", () => {
     await click(button(tile(), "Reconnect"));
     await flush();
     await settlePoll();
+    expect(writes()).toEqual([]);
+    expect(toast()).toBeNull();
+  });
+
+  it("continues tracking a second account after the first is disconnected without granting access", async () => {
+    fixture.state.bots = [bot("scout", { connectorScopes: { apps: {} } })];
+    const first = { id: "ca_old", alias: "first", status: "ACTIVE" };
+    const second = { id: "ca_new", alias: "second", status: "INITIATED" };
+    fixture.services = { apollo: { connected: true, accounts: [first] } };
+    fixture.after = { connected: true, pending: true, accounts: [first, second] };
+    await open();
+    await click(button(tile(), "Add account"));
+    await type(tile().querySelector("form input") as HTMLInputElement, "second");
+    await act(async () => { tile().querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await flush();
+    await settlePoll();
+    await click(button(tile(), "Disconnect first from Apollo"));
+    fixture.after = { connected: false, pending: true, accounts: [second] };
+    await click(button(document.body.querySelector("[role=alertdialog]")!, "Disconnect"));
+    await flush();
+    fixture.after = { connected: true, accounts: [{ ...second, status: "ACTIVE" }] };
+    await settlePoll();
+    expect(tile().querySelector('[aria-label="Connected"]')).not.toBeNull();
+    expect(vi.mocked(api).mock.calls.filter(([path]) => path.endsWith("/authorize"))).toHaveLength(1);
     expect(writes()).toEqual([]);
     expect(toast()).toBeNull();
   });

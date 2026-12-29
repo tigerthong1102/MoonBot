@@ -1823,7 +1823,7 @@ describe("Store", () => {
     const chief = store.bots[0]!;
     expect(chief).toMatchObject({ name: "Ken", color: "chrome", chiefOfStaff: true, defaultBot: {} });
     expect(store.messagesFor(chief.threadId).map((message) => [message.kind, message.helperIntro, message.card?.options.length])).toEqual([["options", true, 4]]);
-    expect(store.messagesFor(chief.threadId)[0]!.text).toContain("Hey! I'm Ken. I'm new here. I'm your AI CEO.");
+    expect(store.messagesFor(chief.threadId)[0]!.text).toContain("Hi, I’m Ken, your AI CEO at StartupBot. What’s your top priority today?");
     const later = Array.from({ length: 25 }, () => store.createBot());
     expect(later.map((bot) => bot.color)).not.toContain("silver");
     expect(later.map((bot) => bot.color)).not.toContain("chrome");

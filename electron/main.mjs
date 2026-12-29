@@ -1076,7 +1076,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     // Fail-closed until this process sends the private connection; never a descriptor inherited from the shell.
     OMB_DESKTOP_PARENT: "1",
     OMB_DISABLE_MODEL_MANIFEST_FETCH: "1",
-    OMB_DISABLE_ANNOUNCEMENTS: "1",
+    OMB_DISABLE_ANNOUNCEMENTS: "1", STARTUPBOT_KEN_WELCOME: process.env.OMB_SMOKE_TEST === "1" || process.env.CI || process.env.OMB_DISABLE_ANNOUNCEMENTS === "1" || process.env.STARTUPBOT_KEN_WELCOME === "0" ? "0" : "1",
     OMB_EXTENSION_IDS: extensionIds(process.env, app.isPackaged),
     OMB_DESKTOP_LAUNCH_ID: desktopLaunchId, ...(nativeText.prefs.analytics() === false ? { OMB_USAGE_DATA_OPTED_OUT: "1" } : {}),
     OMB_STATIC_DIR: path.join(process.resourcesPath, "ui"),

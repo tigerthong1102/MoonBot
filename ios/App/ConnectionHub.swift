@@ -69,7 +69,9 @@ private struct ConnectionUtilityHub: View {
                             link(Text("AI Twin"), "sparkles", "workspace-twin") { AiTwinView() }
                         }
                     }
-                    link(Text("Computers"), "laptopcomputer", "computers", last: true) { ConnectedComputersView() }
+                    ComputerConnectionActions(identifier: "hub-computers") { title, icon, last in
+                        ConnectionRouteRow(title: title, icon: icon, last: last)
+                    }
                 }
 
                 ConnectionGroup(title: Text("More")) {

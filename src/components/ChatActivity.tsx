@@ -54,7 +54,7 @@ export function ChatActivityControls({ activity, botId, style, compact = false }
   const dispatch = useStoreDispatch();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
-  usePopoverDismiss(compact && open, root, () => setOpen(false));
+  usePopoverDismiss(open, root, () => setOpen(false));
   return (
     <section ref={root} aria-label={t("chat.automation.activity")} className={compact ? "shrink-0" : "flex min-w-0 flex-wrap items-center gap-1.5"} style={style}>
       <button
@@ -63,8 +63,9 @@ export function ChatActivityControls({ activity, botId, style, compact = false }
         onClick={() => setOpen((was) => !was)}
         className={compact ? "grid size-10 place-items-center rounded-full text-ink-secondary hover:bg-raised aria-expanded:bg-raised" : "ui-pill shrink-0"}
         aria-label={t("chat.automation.activity")}
-        title={compact ? t("chat.automation.activity") : undefined}
-      ><List size={compact ? 18 : 14} aria-hidden="true" />{!compact && t("chat.automation.activity")}</button>
+        data-chat-activity=""
+        title={t("chat.automation.activity")}
+      ><List size={compact ? 18 : 14} aria-hidden="true" />{!compact && <span className="@max-4xl/chathead:hidden">{t("chat.automation.activity")}</span>}</button>
       {open && (
         <section className={compact ? "absolute inset-x-3 top-full z-30 flex max-h-[65dvh] flex-col gap-1 overflow-auto rounded-2xl border border-hairline bg-card p-2 shadow-lg [&>*]:min-h-11 [&>*]:justify-between [&>*]:whitespace-normal" : "chat-run-log-actions flex min-w-0 flex-wrap items-center gap-1.5"}>
           <label className="ui-pill shrink-0">
@@ -75,7 +76,7 @@ export function ChatActivityControls({ activity, botId, style, compact = false }
             {t("chat.automation.showTools")}
             <Switch compact aria-label={t("chat.automation.showTools")} checked={activity.tools} onClick={activity.toggleTools} />
           </label>
-          <button type="button" className="ui-pill" onClick={() => { if (compact) setOpen(false); dispatch({ type: "showRoutines", section: "logs", botId }); }}>
+          <button type="button" className="ui-pill" onClick={() => { setOpen(false); dispatch({ type: "showRoutines", section: "logs", botId }); }}>
             {t("chat.automation.openLogs")}
           </button>
         </section>

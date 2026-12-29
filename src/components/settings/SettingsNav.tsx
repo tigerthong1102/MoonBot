@@ -74,8 +74,8 @@ export function usePlaceSubLine(place: SettingsPlace): string {
 export function useAppSubLine(desktop: boolean): string {
   const update = useUpdaterState();
   if (!desktop) return t("settings.scope.browser");
-  if (update?.status === "downloaded") return t("settings.app.updateReadyLine", { version: desktopAppVersion() });
-  return t("settings.app.upToDateLine", { version: desktopAppVersion() });
+  if (update?.status === "downloaded" && !update.disabled) return t("settings.app.updateReadyLine", { version: desktopAppVersion() });
+  return desktopAppVersion();
 }
 
 export function ownerLabel(owner: SettingsOwner, place: SettingsPlace, desktop: boolean): string {

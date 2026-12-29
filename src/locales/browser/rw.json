@@ -15,6 +15,7 @@
   "model.guide.economy": "Gutunganya inyandiko ku giciro gito",
   "brand.slogan": "Shyiraho itsinda ryawe ry’ubwenge buhangano (AI)",
   "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
+  "browser.preparationFailed": "Ntibyashobotse gukoresha amakuru yo kwinjira yabitswe. Funga iyi mushakisha wongere ugerageze.",
   "native.accountChat.browserOpen": "Fungura muri mushakisha",
   "native.accountChat.deviceMatch": "Andika iyi kode muri mushakisha yawe, hanyuma ugaruke hano kugira ngo winjire.",
   "native.accountChat.deviceExpired": "Iyi kode y’igikoresho ntigikora. Ongera utangire kwinjira.",

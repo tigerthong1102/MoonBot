@@ -119,6 +119,26 @@ it("a click overtaken by the person choosing something else lands nowhere", asyn
   expect(bots()).toEqual(["ledger", "git"]);
 });
 
+it("streams the new remote bot's reply after its first work snapshot", async () => {
+  const original = fetch;
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    if (!path.endsWith("/respond")) return original(path, init);
+    const result = { state: "applied", bots: [{ id: "scout", action: "created", name: "Scout" }] };
+    return new Response(JSON.stringify({ result, routingState: "dispatched" }), { headers: { "content-type": "application/json" } });
+  });
+  await act(async () => store.dispatch({ type: "decideRequest", threadId: "cloud:origin", requestId: "handoff", behavior: "allow", openCreatedBot: true }));
+  await settle();
+  expect(store.state.selectedId).toBe("cloud:scout");
+  expect(placed()?.url).toContain("bot=cloud%3Ascout");
+  const runtime = (event: Record<string, unknown>) => placed().say({ kind: "runtime", event: { eventId: event.type, provider: "claudeAgent", threadId: "cloud:t1", createdAt: "2026-11-27T10:00:00.000Z", turnId: "turn-1", ...event } });
+  await act(async () => { runtime({ type: "turn.started" }); runtime({ type: "content.delta", streamKind: "assistant_text", delta: "A new reply" }); });
+  expect(liveReplies("cloud:t1").map(item => item.text)).toEqual(["A new reply"]);
+  expect(liveReplies("t1")).toEqual([]);
+  await act(async () => store.dispatch({ type: "select", id: "ledger" }));
+  await settle();
+  expect(placed().closed).toBe(true);
+});
+
 it("a turn streams in place: each delta of the reply shows live under the conversation's place id, as this page's own do", async () => {
   await act(async () => { await openPlaceBot("scout", store.dispatch); });
   await settle();

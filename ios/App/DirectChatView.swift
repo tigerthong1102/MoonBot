@@ -321,6 +321,8 @@ struct DirectChatView: View {
             }
             .accessibilityIdentifier("direct-chat-key")
             .focused($setupInput, equals: .key)
+            .submitLabel(.done)
+            .onSubmit { setupInput = nil }
             .privacySensitive()
         }
     }

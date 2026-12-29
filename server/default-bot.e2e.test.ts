@@ -47,7 +47,7 @@ it("makes StartupBot a new install's first bot, never deleted, hidden by its swi
     const [maus] = await bots();
     // The fixture renames its starter; it is still the new install's MausBot.
     expect(maus).toMatchObject({ name: "Fixture Starter", title: "CEO", color: "chrome", chiefOfStaff: true, defaultBot: {} });
-    expect(maus.messages[0].text).toContain("I'm Ken. I'm new here. I'm your AI CEO.");
+    expect(maus.messages[0].text).toContain("Hi, I’m Ken, your AI CEO at StartupBot. What’s your top priority today?");
     expect(maus.messages.map((message: any) => [message.kind, message.helperIntro])).toEqual([["options", true]]);
 
     const refused = await api("DELETE", `/api/bots/${maus.id}`);

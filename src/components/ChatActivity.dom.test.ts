@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
-import { type ChatActivity, useChatActivity } from "./ChatActivity";
+import { expect, it, vi } from "vitest";
+import { type ChatActivity, ChatActivityControls, useChatActivity } from "./ChatActivity";
+
+const dispatch = vi.hoisted(() => vi.fn());
+vi.mock("@/state/store-select", () => ({ useStoreDispatch: () => dispatch }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,5 +42,34 @@ it("keeps chat activity stable across parent renders and preserves the other swi
     await act(async () => root.unmount());
     localStorage.removeItem(routinesKey);
     localStorage.removeItem(toolsKey);
+  }
+});
+
+it.each([false, true])("dismisses chat activity on Escape, outside press and opening logs (compact=%s)", async (compact) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const activity = { tools: true, routines: true, toggleTools: vi.fn(), toggleRoutines: vi.fn() };
+  try {
+    await act(async () => root.render(createElement(ChatActivityControls, { activity, botId: "ken", compact })));
+    const trigger = host.querySelector<HTMLButtonElement>("[data-chat-activity]")!;
+    const open = async () => {
+      await act(async () => trigger.click());
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    };
+    await open();
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await open();
+    await act(async () => { document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await open();
+    await act(async () => host.querySelector<HTMLButtonElement>("section section > button")!.click());
+    expect(dispatch).toHaveBeenCalledWith({ type: "showRoutines", section: "logs", botId: "ken" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    dispatch.mockClear();
   }
 });

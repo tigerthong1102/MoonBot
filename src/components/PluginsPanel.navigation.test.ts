@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Children, createElement, isValidElement, type DependencyList, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,12 +73,16 @@ import { MASCOT_BODIES } from "../../shared/mascot-bodies";
 const CARDS = 0;
 const CONFIGURED = 3;
 const STATUS = 6;
+const TRUST = 7;
+const ALIAS_SLUG = 9;
+const ALIAS_DRAFT = 10;
 const PHASE = 13;
 const X_CONNECTED = 21;
 const CATEGORY = 20;
 const POSTIZ_CONNECTED = 22;
 const EMAIL_CONNECTED = 23;
 const MODE = 4;
+const SETUP = 5;
 const SEARCH = 15;
 const HOSTED_CONNECTED = 18;
 const TAB = 16;
@@ -172,8 +177,26 @@ describe("Apps pop-up", () => {
     expect(html).toContain('data-hosted-app="whop"');
     expect(html).toContain('data-hosted-app="agentcard"');
   });
+  it.each(["service-unavailable", undefined])("offers recovery on unavailable apps without a warning for setup=%s", (setup) => {
+    fixture.overrides.set(CONFIGURED, false);
+    fixture.overrides.set(SETUP, setup);
+    const { html, nodes: tree } = render();
+    const gmail = tree.find((node) => node.props["data-app-tile"] === "gmail")!;
+    const unavailable = nodes(gmail.props.children).find((node) => node.type === "button" && node.props.children === "Unavailable");
+    expect(unavailable?.props.disabled).toBe(true);
+    expect(html).not.toContain("Connected apps are temporarily unavailable");
+    const settings = tree.filter(node => node.type === "button" && node.props.children === "Open settings");
+    expect(settings).toHaveLength(1);
+    expect(html.indexOf("Open settings")).toBeGreaterThan(html.indexOf("</header>"));
+    settings[0]!.props.onClick!();
+    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: "togglePlugins", open: false },
+      { type: "toggleAppSettings", open: true, section: "connections" },
+    ]);
+  });
   it("names the connected hosted apps in the setup notice", () => {
     fixture.overrides.set(CONFIGURED, false);
+    fixture.overrides.set(SETUP, "needs-setup");
     fixture.overrides.set(HOSTED_CONNECTED, Object.fromEntries(HOSTED_MCP_APPS.map((app) => [app.id, true])));
     const html = render().html;
     expect(html).toContain(`Connected: ${new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(HOSTED_MCP_APPS.map((app) => app.label))}.`);
@@ -464,6 +487,37 @@ describe("Apps pop-up", () => {
     expect(html).not.toContain('aria-label="Reconnect personal to Gmail"');
   });
 
+  it.each(["service-unavailable", "loading", "error", "stale"] as const)("protects an existing account and an open alias form during %s", (failure) => {
+    if (failure === "service-unavailable") {
+      fixture.overrides.set(CONFIGURED, false);
+      fixture.overrides.set(SETUP, failure);
+    } else if (failure === "stale") {
+      fixture.overrides.set(TRUST, "stale");
+    } else {
+      fixture.overrides.set(PHASE, failure);
+    }
+    fixture.overrides.set(STATUS, { gmail: { connected: true, status: "ACTIVE", accounts: [
+      { id: "ca_personal", alias: "personal", status: "ACTIVE" },
+      { id: "ca_work", alias: "work", status: "EXPIRED" },
+    ] } });
+    fixture.overrides.set(ALIAS_SLUG, "gmail");
+    fixture.overrides.set(ALIAS_DRAFT, "new account");
+    vi.mocked(api).mockClear();
+    const open = vi.fn();
+    vi.stubGlobal("window", { open });
+    const tree = render().nodes;
+    const tile = nodes(tree.find((node) => node.props["data-app-tile"] === "gmail"));
+    const reconnect = tile.find((node) => node.props["aria-label"] === "Reconnect work to Gmail")!;
+    const form = tile.find((node) => node.type === "form")!;
+    expect(reconnect.props.disabled).toBe(true);
+    expect(nodes(form).find((node) => node.props.type === "submit")?.props.disabled).toBe(true);
+    expect(tile.some((node) => node.type === "button" && node.props.children === "Disconnect" && !node.props.disabled)).toBe(true);
+    reconnect.props.onClick!();
+    (form.props.onSubmit as (event: { preventDefault(): void }) => void)({ preventDefault() {} });
+    expect(open).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
+  });
+
   it("shows the required alias form for mixed active and unfinished accounts", async () => {
     fixture.overrides.set(STATUS, { gmail: { connected: true, pending: true, status: "ACTIVE", accounts: [
       { id: "ca_active", alias: "work", status: "ACTIVE" },
@@ -548,6 +602,36 @@ describe("Apps pop-up", () => {
     expect(html).toContain("MCP inventory");
     expect(html).toContain('data-embedded="true"');
     expect(html).not.toContain('role="tab"');
+  });
+
+  it("keeps narrow header controls reachable and refreshes both connection status and the catalog", async () => {
+    const header = render().nodes.find(node => node.type === "header")!;
+    const controls = nodes(header.props.children);
+    const scroller = controls.find(node => String(node.props.className).includes("overflow-y-auto"))!;
+    expect(nodes(scroller.props.children).some(node => node.type === "input")).toBe(true);
+    expect(nodes(scroller.props.children).some(node => node.props["data-tour"] === "apps-close")).toBe(false);
+    expect(controls.find(node => node.props.id === "plugins-title")?.props.title).toBe("Apps");
+    const connected = chip(controls, "connected");
+    expect(connected.props.title).toBe("1 connected");
+    expect(connected.props.className).toContain("basis-full");
+    expect(controls.find(node => node.props.role === "group")?.props.className).toContain("overflow-x-auto");
+    const refresh = controls.find(node => node.props["aria-label"] === "Refresh connection status")!;
+    const close = controls.find(node => node.props["data-tour"] === "apps-close")!;
+    expect(refresh.props.disabled).toBe(false);
+    const inventory = vi.spyOn(await import("@/lib/connected-apps"), "preloadConnectedApps").mockResolvedValue({ services: {}, authoritative: true });
+    const catalog = vi.spyOn(await import("@/lib/app-catalog-cache"), "loadAppCatalog").mockResolvedValue({
+      cards: [], configured: true, setup: "ready", mode: "self-hosted", source: "api", pagination: null,
+    });
+    try {
+      refresh.props.onClick!();
+      expect(inventory).toHaveBeenCalledExactlyOnceWith(true);
+      expect(catalog).toHaveBeenCalledOnce();
+      close.props.onClick!();
+      expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "togglePlugins", open: false });
+    } finally {
+      inventory.mockRestore();
+      catalog.mockRestore();
+    }
   });
 
   it("filters with chips, keeping the MCP chip on the store's surface", () => {
@@ -716,6 +800,52 @@ describe("Apps pop-up", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: true, surface: "mcp" });
   });
 
+  it.each([
+    { configured: false, stale: false, focused: true },
+    { configured: false, stale: true, focused: false },
+    { configured: true, stale: true, focused: true },
+  ])("keeps recovery available for unverified empty connections %o", async ({ configured, stale, focused }) => {
+    fixture.overrides.set(STATUS, {});
+    fixture.overrides.set(TAB, "connected");
+    fixture.overrides.set(CONFIGURED, configured);
+    fixture.overrides.set(TRUST, stale ? "stale" : "current");
+    fixture.overrides.set(SETUP, configured ? "ready" : "service-unavailable");
+    fixture.overrides.set(PHASE, "ready");
+    fixture.overrides.set(X_CONNECTED, false);
+    fixture.overrides.set(POSTIZ_CONNECTED, false);
+    fixture.overrides.set(EMAIL_CONNECTED, false);
+    fixture.overrides.set(HOSTED_CONNECTED, Object.fromEntries(HOSTED_MCP_APPS.map((app) => [app.id, false])));
+    const { html, nodes: tree } = render();
+    expect(html).not.toContain(connectedInventoryCopy("ready").title);
+    expect(html).toContain(connectedInventoryCopy("error").title);
+    const after = tree.find(node => node.props.id === "apps-grid-title")?.props.after as ReactNode;
+    const retry = nodes(after).find(node => node.type === "button" && Children.toArray(node.props.children).includes("Retry"));
+    expect(html).not.toContain("Showing what was connected last time");
+    expect(html).not.toContain("Connect an app or your own MCP server once");
+    expect(html.split(">Open settings</button>").length - 1).toBe(Number(!configured && !stale));
+    expect(nodes(after).some(node => node.props.role === "status")).toBe(true);
+    expect(tree.find(node => node.props.id === "apps-grid-title")?.props.hideTitle).toBe(true);
+    expect(retry?.props["aria-describedby"]).toBe(nodes(after).find(node => node.props.id === "apps-empty-description")?.props.id);
+    expect(html.indexOf(">Retry</button>")).toBeLessThan(html.indexOf('id="apps-empty-description"'));
+    const focus = vi.fn();
+    (chip(tree, "connected").props.ref as { current: unknown }).current = { focus };
+    (retry!.props.ref as { current: unknown }).current = { matches: (selector: string) => focused && selector === ":focus" };
+    const inventory = vi.spyOn(await import("@/lib/connected-apps"), "preloadConnectedApps").mockResolvedValue({ services: {}, authoritative: true });
+    const catalog = vi.spyOn(await import("@/lib/app-catalog-cache"), "loadAppCatalog").mockResolvedValue({
+      cards: [], configured: true, setup: "ready", mode: "self-hosted", source: "api", pagination: null,
+    });
+    try {
+      expect(retry?.props.disabled).toBe(false);
+      retry!.props.onClick!();
+      expect(focus).toHaveBeenCalledTimes(Number(focused));
+      expect(inventory).toHaveBeenCalledExactlyOnceWith(true);
+      expect(catalog).toHaveBeenCalledOnce();
+    } finally {
+      inventory.mockRestore();
+      catalog.mockRestore();
+    }
+  });
+
   it("doesn't call the Connected view empty while an MCP server is listed there", () => {
     fixture.overrides.set(STATUS, {});
     fixture.overrides.set(TAB, "connected");
@@ -748,10 +878,10 @@ describe("Apps pop-up", () => {
   it("keeps the stale notice reachable and no longer sends people to a settings page for per-bot access", () => {
     fixture.instances = [claude];
     fixture.bots = [bot("scout", { composio: false })];
-    fixture.overrides.set(7, true);
+    fixture.overrides.set(TRUST, "stale");
     let { html } = render();
     expect(html).toContain("Showing what was connected last time");
-    fixture.overrides.set(7, false);
+    fixture.overrides.set(TRUST, "current");
     ({ html } = render());
     expect(html).not.toContain("Settings → Access");
   });

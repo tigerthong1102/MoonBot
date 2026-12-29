@@ -292,8 +292,8 @@ internal fun SettingsScreen(
                 }
             }
 
-            SettingsSection(stringResource(R.string.ui_computer)) {
-                val bound = connection?.takeUnless { it.isMobileAccount }
+            val bound = connection?.takeUnless { it.isMobileAccount }
+            SettingsSection(if (bound != null) stringResource(R.string.ui_computer) else null) {
                 if (bound != null) {
                     val address = SettingsPolicy.addressText(bound)
                     SettingsRow(stringResource(R.string.ui_name), bound.name)

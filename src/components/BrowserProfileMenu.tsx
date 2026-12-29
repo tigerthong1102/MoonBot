@@ -26,7 +26,7 @@ export default function BrowserProfileMenu({ email, openAccount, beforeInvite }:
         { key:"invite-friends", label:strings.menu, icon:<FriendSpark size={16}/>, separatorBefore:true, wrap:true,
           onSelect:() => { beforeInvite(); setInviting(true); } },
         { key:"referrals", label:strings.dashboard, icon:<ChartNoAxesColumn size={16}/>, wrap:true,
-          onSelect:() => window.open("https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account#referrals=" + id,
+          onSelect:() => window.open("/referrals?lang=" + encodeURIComponent(id),
             "_blank","noopener,noreferrer") },
       ]}
     />

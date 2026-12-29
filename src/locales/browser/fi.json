@@ -15,6 +15,7 @@
   "model.guide.economy": "Edullinen tekstinkäsittely",
   "brand.slogan": "Kokoa oma tekoälytiimisi",
   "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
+  "browser.preparationFailed": "Tallennettuja kirjautumistietoja ei voitu käyttää. Sulje tämä selain ja yritä uudelleen.",
   "native.accountChat.browserOpen": "Avaa selaimessa",
   "native.accountChat.deviceMatch": "Syötä tämä koodi selaimessa ja palaa sitten tänne kirjautumaan sisään.",
   "native.accountChat.deviceExpired": "Tämä laitekoodi ei ole enää voimassa. Aloita kirjautuminen alusta.",

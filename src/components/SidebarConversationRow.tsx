@@ -1,4 +1,5 @@
 import { useRef, type ComponentProps } from "react";
+import { useWelcomePreviews } from "@/lib/ken-welcome";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useOnScreen } from "@/lib/on-screen";
 import { currentTaskBot, visibleMessages, type Bot, type InstanceInfo } from "@/state/store";
@@ -20,6 +21,7 @@ function PreviewedThreadRow({ bot, instances, generation, ...props }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(ref);
   const messages = useSidebarRecentMessages(bot, props.task, onScreen, generation);
+  useWelcomePreviews();
   const preview = messages ? lastLine(currentTaskBot(bot, props.task.threadId), messages, instances, false) : undefined;
   return <div ref={ref}><SidebarThreadRow {...props} preview={preview} subagentMessages={messages} /></div>;
 }

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { BrowserPreparationError } from "../shared/browser-preparation.ts";
 import { browserProfileProcessTrees } from "./browser-processes.ts";
 import { credentialStoreFlags } from "./browser/egress/gate.ts";
 import { browserRoot } from "./browser/chrome/profile.ts";
@@ -630,12 +631,25 @@ describe("restoring exactly one browser profile", () => {
     expect(existsSync(join(directory, `${browserRestoreKey("work")}-work.json.enc`))).toBe(false);
   });
 
+  it("keeps a concurrent permission change distinct from preparation failure", async () => {
+    const { options } = fixture();
+    let current = true;
+    vi.mocked(spawn).mockImplementation(runningDaemons(new Set(["work"]), { code: 1, onClose: () => { current = false; } }));
+    const first = prepareBrowserSessionState("fixture-browser", "work", options);
+    const second = prepareBrowserSessionState("fixture-browser", "work", { ...options, isCurrent: () => current });
+    await Promise.all([
+      expect(first).rejects.toThrow(BrowserPreparationError),
+      expect(second).rejects.toThrow(/access changed/),
+    ]);
+    expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
   it("does not migrate after a failed native close and allows a later retry", async () => {
     const { directory, options } = fixture();
     writeFileSync(join(directory, "work-work.json.enc"), "saved login");
     const running = new Set(["work"]);
     vi.mocked(spawn).mockImplementation(runningDaemons(running, { code: 1 }));
-    await expect(prepareBrowserSessionState("fixture-browser", "work", options)).rejects.toThrow(/safely prepare/);
+    await expect(prepareBrowserSessionState("fixture-browser", "work", options)).rejects.toThrow(BrowserPreparationError);
     expect(existsSync(join(directory, `${browserRestoreKey("work")}-work.json.enc`))).toBe(false);
     vi.mocked(spawn).mockImplementation(runningDaemons(running));
     await prepareBrowserSessionState("fixture-browser", "work", options);

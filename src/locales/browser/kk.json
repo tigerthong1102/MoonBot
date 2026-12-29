@@ -15,6 +15,7 @@
   "model.guide.economy": "Үнемді мәтін өңдеу",
   "brand.slogan": "Жасанды интеллект командаңызды құрыңыз",
   "native.accountChat.deviceLogin": "Тіркелу немесе кіру",
+  "browser.preparationFailed": "Сақталған кіру деректерін пайдалану мүмкін болмады. Осы браузерді жауып, қайталап көріңіз.",
   "native.accountChat.browserOpen": "Браузерде ашу",
   "native.accountChat.deviceMatch": "Осы кодты браузерге енгізіңіз. Содан кейін жүйеге кіру үшін осында оралыңыз.",
   "native.accountChat.deviceExpired": "Бұл құрылғы коды енді жарамсыз. Кіруді қайта бастаңыз.",

@@ -1,4 +1,4 @@
-import { MOBILE_ASSISTANT, mobileBotName } from "./mobile-identity.mjs";
+import { MOBILE_ASSISTANT, mobileHistoryChief, mobileThreadLabel, selectedMobileTask } from "./mobile-identity.mjs";
 import { createHash } from "node:crypto";
 import { Fault } from "./fault.mjs";
 
@@ -94,10 +94,16 @@ export function nativeHistory(db,look = () => ({color:"cyan"})) {
     if (term.length > 256) throw new Fault(400,"invalid_search");
     const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu");
     const threads = new Map();
+    const chief = mobileHistoryChief(db,owner);
     for (const [botId,tasks] of groups) {
-      const name = profileSender?.get(owner,tasks[0].id)?.name ?? mobileBotName((tasks.find(t => t.id === botId) ?? tasks[0]).title);
-      for (const task of tasks) threads.set(task.id,{botId,name,task:task.title,
-        previewSafe:!task.shopReadOnly && !task.preferences?.private && task.preferences?.routineRunId == null});
+      const root = tasks.find(t=>t.id===botId) ?? selectedMobileTask(db,owner,botId,tasks);
+      const sender = profileSender?.get(owner,tasks[0].id)?.name ?? (chief?.id===botId ? chief.name : root?.title);
+      for (const task of tasks) {
+        const label = mobileThreadLabel(task,chief);
+        const name = sender ?? label;
+        threads.set(task.id,{botId,name,task:!sender || (task.id===botId && label===name) ? "" : label,
+          previewSafe:!task.shopReadOnly && !task.preferences?.private && task.preferences?.routineRunId == null});
+      }
     }
     const hits = [];
     let at = Number.MAX_SAFE_INTEGER, id = "", reply = 1;

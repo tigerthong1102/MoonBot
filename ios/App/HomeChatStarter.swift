@@ -95,6 +95,8 @@ struct HomeChatLaunch: Hashable {
     }
 
     static func displayThreadTitle(_ title: String, threadID: String, bot: Bot, mobile: Bool) -> String {
+        if mobile, threadID == bot.id, title == "StartupBot",
+           bot.tasks?.first(where: { $0.threadId == threadID })?.titleMode == "manual" { return title }
         if mobile, bot.chiefOfStaff == true, threadID == bot.id, !bot.name.isEmpty,
            title == AppLanguage.message("Untitled thread"),
            (bot.tasks?.first { $0.threadId == threadID }?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -464,20 +466,6 @@ struct HomeChiefWelcome: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-            } else if !compact {
-                VStack(spacing: CompanionSpacing.row) {
-                    if session.status == .connecting {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "bubble.left")
-                            .font(.system(size: 38))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                    Text("Chief")
-                        .font(.title2.weight(.semibold))
-                }
-                .frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, CompanionLayout.listInset)

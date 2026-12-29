@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-29T00:00:00.000Z",
+  "languages": {
+    "en": {
+      "greeting": "Hi, I’m {name}, your AI CEO at StartupBot.",
+      "question": "What’s your top priority today? I’ll turn it into a plan and coordinate your AI team."
+    },
+    "vi": {
+      "greeting": "Chào bạn, mình là {name}, CEO AI của bạn trên StartupBot.",
+      "question": "Hôm nay bạn muốn ưu tiên việc gì? Mình sẽ lên kế hoạch và điều phối đội ngũ AI của bạn."
+    },
+    "de": {
+      "greeting": "Hallo, ich bin {name}, dein KI-CEO bei StartupBot.",
+      "question": "Was hat heute für dich Priorität? Ich erstelle einen Plan und koordiniere dein KI-Team."
+    },
+    "es": {
+      "greeting": "Hola, soy {name}, tu CEO de IA en StartupBot.",
+      "question": "¿Cuál es tu prioridad hoy? Prepararé un plan y coordinaré a tu equipo de IA."
+    },
+    "fr": {
+      "greeting": "Bonjour, je suis {name}, votre CEO IA chez StartupBot.",
+      "question": "Quelle est votre priorité aujourd’hui ? Je préparerai un plan et coordonnerai votre équipe d’IA."
+    },
+    "hi": {
+      "greeting": "नमस्ते, मैं {name} हूँ, StartupBot में आपका AI CEO।",
+      "question": "आज आपके लिए सबसे ज़रूरी काम क्या है? मैं उसके लिए योजना बनाऊँगा और आपकी AI टीम के काम में तालमेल रखूँगा।"
+    },
+    "ja": {
+      "greeting": "こんにちは。StartupBot であなたの AI CEO を務める {name} です。",
+      "question": "今日、最も優先したいことは何ですか？計画を立てて、AI チームを取りまとめます。"
+    },
+    "pt-br": {
+      "greeting": "Olá, sou {name}, seu CEO de IA no StartupBot.",
+      "question": "Qual é a sua prioridade hoje? Vou criar um plano e coordenar sua equipe de IA."
+    },
+    "zh": {
+      "greeting": "你好，我是 {name}，你在 StartupBot 的 AI CEO。",
+      "question": "今天你最想优先做什么？我会制定计划，协调你的 AI 团队。"
+    },
+    "zh-tw": {
+      "greeting": "你好，我是 {name}，你在 StartupBot 的 AI 執行長。",
+      "question": "今天你最想優先處理什麼？我會擬定計畫，協調你的 AI 團隊。"
+    },
+    "uk": {
+      "greeting": "Вітаю, я {name}, ваш ШІ-гендиректор у StartupBot.",
+      "question": "Що для вас сьогодні найважливіше? Я складу план і скоординую роботу вашої команди ШІ."
+    },
+    "tr": {
+      "greeting": "Merhaba, ben {name}, StartupBot’taki yapay zekâ CEO’nuz.",
+      "question": "Bugün önceliğiniz ne? Bir plan hazırlayıp yapay zekâ ekibinizi koordine edeceğim."
+    },
+    "pl": {
+      "greeting": "Cześć, tu {name}, Twój CEO AI w StartupBot.",
+      "question": "Co jest dziś dla Ciebie najważniejsze? Przygotuję plan i skoordynuję pracę Twojego zespołu AI."
+    },
+    "ru": {
+      "greeting": "Здравствуйте, я {name}, ваш ИИ-гендиректор в StartupBot.",
+      "question": "Что для вас сегодня важнее всего? Я составлю план и скоординирую работу вашей команды ИИ."
+    },
+    "it": {
+      "greeting": "Ciao, sono {name}, il tuo CEO AI su StartupBot.",
+      "question": "Qual è la tua priorità oggi? Preparerò un piano e coordinerò il tuo team di agenti AI."
+    },
+    "ko": {
+      "greeting": "안녕하세요. StartupBot에서 AI CEO를 맡고 있는 {name}입니다.",
+      "question": "오늘 가장 먼저 처리하고 싶은 일은 무엇인가요? 계획을 세우고 AI 팀의 업무를 조율할게요."
+    },
+    "id": {
+      "greeting": "Halo, saya {name}, CEO AI Anda di StartupBot.",
+      "question": "Apa prioritas utama Anda hari ini? Saya akan menyusun rencana dan mengoordinasikan tim AI Anda."
+    },
+    "th": {
+      "greeting": "สวัสดีครับ ผมชื่อ {name} เป็น CEO AI ของคุณที่ StartupBot",
+      "question": "วันนี้คุณอยากให้ความสำคัญกับเรื่องไหนที่สุดครับ? ผมจะวางแผนและประสานงานกับทีม AI ของคุณ"
+    },
+    "fa": {
+      "greeting": "سلام، من {name} هستم، مدیرعامل هوش مصنوعی شما در StartupBot.",
+      "question": "امروز چه کاری برایتان از همه مهم‌تر است؟ برایش برنامه می‌ریزم و تیم هوش مصنوعی شما را هماهنگ می‌کنم."
+    }
+  }
+}

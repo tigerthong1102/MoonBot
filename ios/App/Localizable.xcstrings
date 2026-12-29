@@ -7696,7 +7696,7 @@
         "fa": {"stringUnit": {"state": "translated", "value": "اتصال"}}
       }},
     "Connect a computer": {"localizations": {
-        "en": {"stringUnit": {"state": "translated", "value": "Connect a computer"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Connect Computer"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conectar um computador"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Kết nối máy tính"}},
         "de": {"stringUnit": {"state": "translated", "value": "Computer verbinden"}},

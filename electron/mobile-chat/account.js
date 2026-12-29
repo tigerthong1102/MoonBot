@@ -1,6 +1,6 @@
 import { accountSignIn } from "./sign-in.js";
 import { showAccountUsage } from "../../apps/ai-pilot/usage-view.js";
-import { installAccountTools } from "./tools.js";
+import { installAccountTools, threadLabel } from "./tools.js";
 const { zaloIcon } = await import(import.meta.url.includes("/app.asar/")
   ? "../../../ui/zalo/zalo-mark.mjs" : "../../shared/zalo-mark.mjs");
 let closeTools, tools;
@@ -181,7 +181,7 @@ async function read(threadId, before) {
       ...data.messages.map((m) => {
         const node = document.createElement("article");
         node.className = m.role === "user" ? "user" : "bot";
-        node.textContent = m.text ?? t("opening");
+        node.textContent = (m.name ? m.name + " · " : "") + (m.text ?? t("opening"));
         node.dir = "auto";
         return node;
       }),
@@ -204,7 +204,7 @@ async function read(threadId, before) {
   $("threads").replaceChildren(
     ...data.threads.toSorted((a,b) => rank(a) - rank(b)).map(row => {
       const prefix = row.archived ? tools.archived + " · " : row.pinned ? "📌 " : "";
-      return new Option(prefix + row.title,row.id,false,row.id === data.id);
+      return new Option(prefix + threadLabel(row),row.id,false,row.id === data.id);
     }),
   );
   if (eraseUnconfirmed) { $("status").textContent = tools.unknownErase; return; }

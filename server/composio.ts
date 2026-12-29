@@ -449,6 +449,7 @@ async function readConnectedInventory(cfg: AppConfig, as?: BrokerAccess): Promis
       ),
       // A broker that predates this field sends none, so only an explicit false means its account read came up short.
       complete: body.complete !== false,
+      ...(body.complete === undefined ? { legacyBroker: true as const } : {}),
       accountProof: body.complete === true && completeBrokerRows(body.services, canonicalToolkitSlug),
     };
   }

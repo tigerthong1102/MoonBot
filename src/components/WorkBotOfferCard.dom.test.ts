@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { OptionCardData } from "@/state/store";
+import { WorkBotOfferCard } from "./WorkBotOfferCard";
 import { setLocale } from "@/lib/i18n";
 
 const dispatched = vi.hoisted(() => vi.fn());
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots: [] }, dispatch: dispatched }) }));
+const workDecisions = vi.hoisted(() => new Map<string, { phase: string; error?: string; navigationError?: string; result?: object; receipt?: object; routing?: object; verification?: string; checking?: boolean }>());
+const bots = vi.hoisted(() => [] as { id: string; hidden?: boolean; threadId?: string; messages?: object[] }[]);
+beforeEach(() => { bots.length = 0; dispatched.mockClear(); workDecisions.clear(); });
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: { bots, workDecisions }, dispatch: dispatched }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/cloud-guest", () => ({ useCloudGuest: () => false }));
 
@@ -15,7 +19,6 @@ it("shows a clear keyboard-operable continue-here choice when files cannot be tr
   setLocale("vi");
   const container = document.createElement("div"); document.body.append(container);
   const root = createRoot(container);
-  const { WorkBotOfferCard } = await import("./WorkBotOfferCard");
   const card = { title: "Tạo bot?", options: ["Tạo bot và giao việc", "Cancel"], requestId: "request", teamSetupRequest: { workBotOffer: { icon: "box", topic: "Việc thử", contextBlock: "files" } } } as OptionCardData;
   try {
     await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "thread" })));
@@ -27,4 +30,227 @@ it("shows a clear keyboard-operable continue-here choice when files cannot be tr
     await act(async () => button.click());
     expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "decideRequest", threadId: "thread", requestId: "request", behavior: "deny", openCreatedBot: false });
   } finally { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals(); }
+});
+
+it("keeps a failed handoff on its own card, excludes concurrent choices and allows a retry", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const card = { title: "New agent", options: ["Create", "Cancel"], requestId: "first" } as OptionCardData;
+  const render = (threadId: string, answered?: string) => act(async () =>
+    root.render(createElement(WorkBotOfferCard, { card: { ...card, answered }, threadId, key: threadId })));
+  const key = JSON.stringify(["alpha", "first"]);
+  try {
+    workDecisions.set(key, { phase: "pending" });
+    await render("alpha");
+    const [create, decline] = Array.from(container.querySelectorAll("button"));
+    expect(create.disabled && decline.disabled).toBe(true);
+    await render("beta");
+    setLocale("vi");
+    for (const [error, message] of [["Failed to fetch", "Không thể kết nối"], ["503 Service Unavailable", "Dịch vụ hiện đang bận"]]) {
+      workDecisions.set(key, { phase: "failed", error });
+      await render("alpha");
+      expect(container.querySelector("[role=alert]")?.textContent).toContain(message);
+      expect(container.textContent).not.toContain(error);
+    }
+    workDecisions.set(key, { phase: "uncertain", error: "Check this handoff" });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Check this handoff");
+    expect(Array.from(container.querySelectorAll("button")).map(button => button.textContent)).toEqual(["Làm mới"]);
+    workDecisions.set(key, { phase: "failed", error: "Transfer failed" });
+    await render("beta");
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    await render("alpha");
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("Transfer failed");
+    await act(async () => container.querySelector("button")!.click());
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith({ type: "decideRequest", threadId: "alpha", requestId: "first", behavior: "allow", openCreatedBot: true });
+    await render("alpha", "approved");
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(dispatched).toHaveBeenLastCalledWith({ type: "workDecision", key, expected: workDecisions.get(key) });
+    workDecisions.set(key, { phase: "applied", result: { state: "applied", bots: [{ action: "created", name: "Mango" }] } });
+    await render("alpha");
+    expect(container.textContent).toContain("Mango");
+    expect(container.querySelector("button")).toBeNull();
+    workDecisions.set(key, { phase: "applied", error: "Still processing" });
+    await render("alpha", "approved");
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("Still processing");
+    expect(container.querySelector("button")).toBeNull();
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
+});
+
+it("removes a stale navigation warning when the created bot arrives and preserves settlement warnings", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const result = { state: "applied", bots: [{ id: "new", action: "created", name: "Mango" }] };
+  const card = { answered: "approved", requestId: "first", teamSetupRequest: { result } } as OptionCardData;
+  const render = () => act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha" })));
+  const key = JSON.stringify(["alpha", "first"]);
+  try {
+    workDecisions.set(key, { phase: "applied", result, navigationError: "Unavailable" });
+    bots.push({ id: "other" }, { id: "new", hidden: true });
+    await render();
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("Unavailable");
+    expect(dispatched).not.toHaveBeenCalled();
+    bots[1].hidden = false;
+    await render();
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(dispatched).toHaveBeenCalledWith({ type: "workDecision", key, expected: workDecisions.get(key) });
+    await act(async () => container.querySelector("button")!.click());
+    expect(dispatched).toHaveBeenLastCalledWith({ type: "select", id: "new" });
+    workDecisions.set(key, { phase: "applied", result, error: "Still processing" });
+    await render();
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("Still processing");
+  } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
+});
+
+it.each(["pending", "applied", "moved"])("preserves keyboard position when checking a handoff (%s)", async mode => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("vi");
+  const container = document.body.appendChild(document.createElement("div"));
+  const outside = document.body.appendChild(document.createElement("button"));
+  const root = createRoot(container);
+  const key = JSON.stringify(["alpha", "first"]);
+  const card = { title: "New agent", options: ["Create", "Cancel"], requestId: "first" } as OptionCardData;
+  const render = () => act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+  try {
+    workDecisions.set(key, { phase: "uncertain", error: "Check" });
+    await render();
+    const refresh = container.querySelector("button")!;
+    refresh.focus();
+    if (mode === "moved") outside.focus();
+    if (mode === "applied") {
+      const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Mango" }] };
+      bots.push({ id: "created" });
+      workDecisions.set(key, { phase: "applied", result, verification: "unknown" });
+      await render();
+      expect(container.querySelectorAll("button")).toHaveLength(2);
+      expect(document.activeElement).toBe(refresh);
+      workDecisions.set(key, { phase: "applied", result });
+    } else workDecisions.delete(key);
+    await render();
+    expect(document.activeElement).toBe(mode === "moved" ? outside : container.querySelector("button"));
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    outside.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps a confirmed Continue here offer recoverable without showing Cancelled", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const key = JSON.stringify(["alpha", "first"]);
+  const card: OptionCardData = {
+    answered: "deny", title: "Work", subtitle: "Details", options: ["Create", "Cancel"], requestId: "first",
+    teamSetupRequest: {
+      version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
+      requesterRevision: "r1", operations: [], newTeams: [],
+      workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+      result: { state: "denied", bots: [], newTeams: [] },
+    },
+  };
+  try {
+    workDecisions.set(key, { phase: "uncertain", error: "Offline" });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(container.textContent).toContain("Refresh");
+    expect(container.textContent).not.toMatch(/cancelled/i);
+    expect(dispatched).not.toHaveBeenCalled();
+    workDecisions.set(key, { phase: "applied", receipt: card, routing: { requestId: "first", targetBotId: "host", state: "dispatched" } });
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+    expect(container.querySelector("[role=status]")?.textContent).toContain("Continue here");
+    expect(dispatched).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([true, false])("recovers a paginated Continue here source after a successful response (reopened=%s)", async reopened => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const key = JSON.stringify(["alpha", "first"]);
+  const result = { state: "denied" as const, bots: [], newTeams: [] };
+  const card: OptionCardData = {
+    title: "Create Mango?", subtitle: "Details", options: ["Create", "Cancel"], requestId: "first",
+    teamSetupRequest: {
+      version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
+      requesterRevision: "r1", operations: [], newTeams: [],
+      workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+      ...(reopened && { result }),
+    },
+  };
+  if (!reopened) workDecisions.set(key, { phase: "applied", result });
+  const render = () => act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+  try {
+    await render();
+    expect(dispatched).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      type: "workDecision", key, expected: workDecisions.get(key),
+      decision: expect.objectContaining({ phase: "applied", verification: "unknown", result,
+        receipt: expect.objectContaining({ teamSetupRequest: expect.objectContaining({ result }) }) }),
+    }));
+    workDecisions.set(key, dispatched.mock.calls[0]![0].decision);
+    await render();
+    expect(container.querySelector("button")?.textContent).toBe("Refresh");
+    expect(dispatched).toHaveBeenCalledTimes(1);
+    bots.push({ id: "host", threadId: "alpha", messages: [{ id: "source", workBotRouting: {
+      requestId: "first", targetBotId: "host", state: "dispatched",
+    } }] });
+    await render();
+    expect(container.textContent).toContain("Continue here");
+    expect(container.querySelector("button")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["denied", "applied"])("settles %s from the correct live source before or after a delayed refresh", async state => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  setLocale("en");
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const key = JSON.stringify(["alpha", "first"]);
+  const original = state === "denied";
+  const setup = {
+    version: 1, requestId: "first", botId: "host", threadId: "alpha", reason: "Work", createdAt: 1,
+    requesterRevision: "r1", operations: [], newTeams: [],
+    workBotOffer: { icon: "box", topic: "Work", sourceMessageId: "source" },
+  };
+  const card = { title: "Create Mango?", options: ["Create", "Cancel"], requestId: "first", teamSetupRequest: setup } as OptionCardData;
+  const result = { state, bots: original ? [] : [{ action: "created", id: "new", name: "Mango" }], newTeams: [] };
+  const receipt = { ...card, teamSetupRequest: { ...setup, result } };
+  const route = {
+    requestId: "first", sourceBotId: "host", targetBotId: original ? "host" : "new",
+    state: original ? "dispatched" : "held_for_review", targetThreadId: original ? "alpha" : "other",
+  };
+  const render = async (values: object, checking = false) => {
+    workDecisions.set(key, { phase: "applied", verification: "dispatching", checking, receipt, result });
+    bots[0] = { id: "host", threadId: "alpha", messages: [{ id: "source", workBotRouting: { ...route, ...values } }] };
+    await act(async () => root.render(createElement(WorkBotOfferCard, { card, threadId: "alpha", messageId: "item" })));
+  };
+  try {
+    for (const wrong of [{ targetBotId: "else" }, { requestId: "another" }, { sourceBotId: "other" }, { state: "dispatching" }]) {
+      await render(wrong);
+      expect(container.textContent).toContain("Refresh");
+    }
+    for (const checking of [true, false]) {
+      await render({}, checking);
+      expect(container.textContent).not.toMatch(/Refresh|Sending the work|Create Mango\?/);
+      expect(container.textContent).toContain(original ? "Continue here" : "Created");
+    }
+    await render({ state: "interrupted" });
+    expect(container.querySelector("[role=alert]")?.textContent).toMatch(/interrupted/);
+    expect(dispatched).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });

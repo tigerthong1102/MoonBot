@@ -2,6 +2,7 @@
 import { isDefaultCeo } from "../../shared/default-bot";
 import { useEffect, useRef, useState } from "react";
 
+import { useWelcomeLines } from "@/lib/ken-welcome";
 import { cn } from "@/lib/cn";
 import { DEFAULT_BOT_NAME, introChips, introStaged, stageIntro, useWelcomingBot } from "@/lib/default-bot";
 import { offersNotificationChip, useNotificationStatus } from "@/lib/notification-status";
@@ -126,7 +127,8 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const team = bot?.defaultBot?.person ? state.config?.team?.name : undefined;
   const person = greetingName(state.config?.profile?.name) || undefined;
-  const lines = introLines({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), ceo: isDefaultCeo(bot), person, team });
+  const welcome = useWelcomeLines(message.kenWelcome && isDefaultCeo(bot) ? message.id : undefined, bot?.name ?? DEFAULT_BOT_NAME, answered);
+  const lines = welcome ?? introLines({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), ceo: isDefaultCeo(bot), person, team });
   const look = useLookAround(!answered);
   const ai = thinksWith(bot, state.instances);
   const connects = whoConnectsAi(useTeamPeople());
@@ -148,25 +150,26 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const [unsaved, setUnsaved] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
-    if (!first || !look.settled || followup || asked.current) return;
+    if (message.kenWelcome || !first || !look.settled || followup || asked.current) return;
     asked.current = true;
     void api<{ message?: Message }>(`/api/bots/${encodeURIComponent(botId)}/helper-followup`, {
       method: "POST",
       body: JSON.stringify({ threadId, ai, apps: look.apps ?? [] }),
     }).then((answer) => (answer.message?.helperFollowup ? setPosted(answer.message.helperFollowup) : setUnsaved(true)), () => setUnsaved(true));
-  }, [first, look.settled, look.apps, followup, botId, threadId, ai]);
+  }, [message.kenWelcome, first, look.settled, look.apps, followup, botId, threadId, ai]);
 
   // An intro from before follow-ups were written says what it sees, without saving it.
-  const local: HelperFollowupFacts | null = look.settled && (unsaved || !(first || due))
+  const local: HelperFollowupFacts | null = look.settled && (message.kenWelcome || unsaved || !(first || due))
     ? { ai, apps: look.apps ?? [], bots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length, routines: 0 }
     : null;
   const said = followup?.helperFollowup ?? posted ?? local;
   const facts = said && connects !== undefined ? { connects, ...said } : said;
-  const { shown, staged } = useArrival((first || due) && !seen.current, ai !== "none", facts !== null);
+  const { shown, staged } = useArrival(!message.kenWelcome && (first || due) && !seen.current, ai !== "none", facts !== null);
   const notifications = useNotificationStatus().status;
-  if (hidden) return null;
+  if (hidden || welcome === null) return null;
 
-  const bubbles = [...lines.slice(0, Math.min(shown, 3)), ...(shown >= 5 && facts ? [followupLine(facts)] : [])];
+  const report = shown >= 5 && facts && (!welcome || (!answered && facts.ai !== "own"));
+  const bubbles = [...lines.slice(0, Math.min(shown, 3)), ...(report && facts ? [followupLine(facts)] : [])];
   const chips = answered || shown < ALL || !facts ? [] : introChips({
     aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
@@ -186,7 +189,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
           key={index}
           data-chat-bubble="simple"
           data-helper-line={index}
-          {...(index === 3 ? { "data-helper-followup": "" } : {})}
+          {...(index === lines.length ? { "data-helper-followup": "" } : {})}
           className={cn("w-fit", SIMPLE_BUBBLE_MAX, SIMPLE_BOT_BUBBLE, joinedCorners("start", { above: index > 0, below: index < bubbles.length - 1 }),
             staged && "animate-msg-in")}
         >

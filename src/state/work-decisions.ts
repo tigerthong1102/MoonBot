@@ -1,0 +1,264 @@
+import { placeId, placeKeyOf } from "../../shared/place-ids";
+import type { TeamSetupResult } from "../../shared/team-setup";
+import type { Action, AppState, Message, OptionCardData } from "./store";
+import { t } from "@/lib/i18n";
+import { skillDecisionFields } from "@/lib/card-answer";
+import { api, ApiError } from "./api";
+import { sameJson } from "./same-json";
+
+export type WorkDecision =
+  | { phase: "pending" }
+  | { phase: "failed"; error: string }
+  | { phase: "uncertain"; error: string; checking?: boolean }
+  | { phase: "applied"; receipt?: OptionCardData; routing?: Route; checking?: boolean; verification?: "unknown" | "dispatching"; error?: string; navigationError?: string; result?: TeamSetupResult };
+export type WorkDecisionUpdate = { type: "workDecision"; key: string; snapshot?: WorkSourceSnapshot; expected?: WorkDecision; decision?: WorkDecision };
+export const workDecisionKey = (threadId: string, requestId: string) => JSON.stringify([threadId, requestId]);
+
+export function updateWorkDecision(state: AppState, { key, decision, expected, snapshot }: WorkDecisionUpdate): AppState {
+  if (expected && state.workDecisions?.get(key) !== expected) return state;
+  const workDecisions = new Map(state.workDecisions);
+  if (decision) workDecisions.set(key, decision);
+  else workDecisions.delete(key);
+  if (snapshot && decision?.phase === "applied" && decision.routing && decision.receipt) {
+    state = reconcileSource(state, key, snapshot, decision.receipt, decision.routing);
+  }
+  return { ...state, workDecisions };
+}
+
+export async function boundedWorkDecision<T>(start: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(t("error.plain.timeout")));
+      controller.abort();
+    }, 15_000);
+  });
+  try {
+    return await Promise.race([start(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer!);
+  }
+}
+
+type Route = Message["workBotRouting"];
+type WorkSourceSnapshot = { threadId?: string; source?: Route; fork?: Route; cleared?: number; deleted?: number };
+
+export function workIdInThread(threadId: string | undefined, id: string | undefined) {
+  if (!threadId || !id) return id;
+  const place = placeKeyOf(threadId);
+  const prefix = placeKeyOf(id);
+  if (prefix && prefix !== place) return;
+  return place ? placeId(id, place) : id;
+}
+
+export function workSourceSnapshot(state: AppState, offer: OptionCardData, threadId = offer.teamSetupRequest?.threadId): WorkSourceSnapshot {
+  const setup = offer.teamSetupRequest;
+  const id = setup?.workBotOffer?.sourceMessageId;
+  const botId = workIdInThread(threadId, setup?.botId);
+  if (!setup || !id || !threadId || !botId || workIdInThread(threadId, setup.threadId) !== threadId) return {};
+  const bot = state.bots?.find(row => row.id === botId && row.threadId === threadId);
+  const panel = state.forkPanel;
+  const fork = panel?.kind === "bot" && panel.ownerId === botId && panel.threadId === threadId ? panel : undefined;
+  return {
+    threadId,
+    source: bot?.messages.find(row => row.id === id)?.workBotRouting,
+    fork: fork?.messages.find(row => row.id === id)?.workBotRouting,
+    cleared: state.clearRevisions?.[threadId] ?? 0,
+    deleted: state.botDeletionRevision?.[botId] ?? 0,
+  };
+}
+
+function reconcileSource(state: AppState, key: string, snapshot: WorkSourceSnapshot, card: OptionCardData, route: NonNullable<Route>) {
+  const setup = card.teamSetupRequest;
+  const id = setup?.workBotOffer?.sourceMessageId;
+  if (!setup || !id || !route.requestId || route.requestId !== card.requestId) return state;
+  const { threadId } = snapshot;
+  const botId = workIdInThread(threadId, setup.botId);
+  if (!threadId || !botId || workIdInThread(threadId, setup.threadId) !== threadId) return state;
+  if (key !== workDecisionKey(threadId, route.requestId) || (state.clearRevisions?.[threadId] ?? 0) !== snapshot.cleared ||
+      (state.botDeletionRevision?.[botId] ?? 0) !== snapshot.deleted) return state;
+  function patch(messages: Message[], previous: Route) {
+    if (!previous || previous.requestId !== route.requestId || previous.recoveryBlocked ||
+        (previous.state !== "waiting_choice" && previous.state !== "dispatching")) return messages;
+    const source = messages.find(row => row.id === id);
+    const current = source?.workBotRouting;
+    if (!current || !sameJson(current, previous)) return messages;
+    if (previous.targetBotId && route.targetBotId && workIdInThread(threadId, previous.targetBotId) !== workIdInThread(threadId, route.targetBotId)) return messages;
+    return messages.map(row => row === source ? { ...row, workBotRouting: { ...previous, ...route } } : row);
+  }
+  const bot = state.bots?.find(row => row.id === botId && row.threadId === threadId);
+  if (bot) {
+    const messages = patch(bot.messages, snapshot.source);
+    if (messages !== bot.messages) state = { ...state, bots: state.bots.map(row => row === bot ? { ...bot, messages } : row) };
+  }
+  const panel = state.forkPanel;
+  if (panel?.kind === "bot" && panel.ownerId === botId && panel.threadId === threadId) {
+    const messages = patch(panel.messages, snapshot.fork);
+    if (messages !== panel.messages) state = { ...state, forkPanel: { ...panel, messages } };
+  }
+  return state;
+}
+
+function validResult(result?: TeamSetupResult): result is TeamSetupResult {
+  return !!result && ["applied", "denied", "cancelled", "failed"].includes(result.state) && Array.isArray(result.bots);
+}
+
+async function readMessage(threadId: string, id: string) {
+  const path = `/api/threads/${encodeURIComponent(threadId)}/messages?limit=1&around=${encodeURIComponent(id)}`;
+  const page = await boundedWorkDecision(signal => api<{ messages: Message[] }>(path, { method: "GET", cache: "no-store", signal }));
+  return page.messages.find(item => item.id === id);
+}
+
+async function verifyRouting(threadId: string, source: string, card: OptionCardData): Promise<WorkDecision> {
+  const message = await readMessage(threadId, source).catch(() => undefined);
+  return routingOutcome(threadId, card, message?.workBotRouting);
+}
+
+function routingOutcome(threadId: string, card: OptionCardData, routing: Route, result = card.teamSetupRequest?.result): Extract<WorkDecision, { phase: "applied" }> {
+  const applied = { phase: "applied", receipt: card, result } as const;
+  const original = result?.state === "denied";
+  const owner = workIdInThread(threadId, card.teamSetupRequest?.botId);
+  const target = original ? owner : workIdInThread(threadId, result?.bots.find(bot => bot.action === "created")?.id);
+  const routedTo = workIdInThread(threadId, routing?.targetBotId);
+  const destination = workIdInThread(threadId, routing?.targetThreadId);
+  if (routing && card.requestId && routing.requestId === card.requestId && owner && target &&
+      (!routing.sourceBotId || workIdInThread(threadId, routing.sourceBotId) === owner) &&
+      (!routing.targetBotId || routedTo === target) &&
+      (!routing.targetThreadId || (destination && (!original || destination === threadId)))) {
+    const verified = { ...applied, routing };
+    if (routing.recoveryBlocked) return { ...verified, error: t("server.workBot.restartToRecover") };
+    if (routing.state === "interrupted") return { ...verified, error: t("workBotRouting.interrupted") };
+    if (routing.state === "cancelled") return { ...verified, error: t("workBotRouting.cancelled") };
+    if (routedTo === target) {
+      if (routing.state === "dispatched" || routing.state === "held_for_review") return verified;
+      if (routing.state === "dispatching") return { ...verified, verification: "dispatching" };
+    }
+  }
+  return { ...applied, verification: "unknown" };
+}
+
+export function liveWorkOutcome(threadId: string | undefined, card: OptionCardData, result: TeamSetupResult | undefined, snapshot: WorkSourceSnapshot) {
+  const setup = card.teamSetupRequest;
+  if (!threadId || !setup?.workBotOffer?.sourceMessageId || workIdInThread(threadId, setup.threadId) !== threadId ||
+      setup.requestId !== card.requestId || (result?.state !== "applied" && result?.state !== "denied")) return;
+  for (const route of [snapshot.source, snapshot.fork]) {
+    if (!route) continue;
+    const outcome = routingOutcome(threadId, card, route, result);
+    if (!outcome.verification) return outcome;
+  }
+}
+
+export async function refreshWorkDecision(threadId: string, messageId: string, offer: OptionCardData,
+  current: WorkDecision | undefined, dispatch: (update: WorkDecisionUpdate) => void, snapshot?: WorkSourceSnapshot) {
+  const setup = offer.teamSetupRequest;
+  if (current?.phase !== "uncertain" && !(current?.phase === "applied" && current.verification)) return;
+  const owner = workIdInThread(threadId, setup?.botId);
+  if (current.checking || !setup?.workBotOffer || !offer.requestId || !owner ||
+      workIdInThread(threadId, setup.threadId) !== threadId) return;
+  const key = workDecisionKey(threadId, offer.requestId);
+  const checking: WorkDecision = { ...current, checking: true };
+  dispatch({ type: "workDecision", key, expected: current, decision: checking });
+  let decision: WorkDecision | undefined = current;
+  try {
+    const card = current.phase === "applied" ? current.receipt : (await readMessage(threadId, messageId))?.card;
+    const request = card?.teamSetupRequest;
+    const source = setup.workBotOffer.sourceMessageId;
+    if (!card || card.requestId !== offer.requestId || !request?.workBotOffer ||
+        request.requestId !== offer.requestId || workIdInThread(threadId, request.threadId) !== threadId ||
+        workIdInThread(threadId, request.botId) !== owner || request.workBotOffer.sourceMessageId !== source) return;
+    if (request.result && !validResult(request.result)) return;
+    if (request.result || card.answered || card.dismissed || card.expired) {
+      decision = source && (request.result?.state === "applied" || request.result?.state === "denied")
+        ? await verifyRouting(threadId, source, card)
+        : { phase: "applied", receipt: card, result: request.result };
+    } else if (!card.held && request.workBotOffer.contextBlock === setup.workBotOffer.contextBlock) {
+      decision = undefined;
+    }
+  } catch {
+    if (current.phase === "uncertain") decision = { phase: "uncertain", error: t("error.plain.connection") };
+  } finally {
+    dispatch({ type: "workDecision", key, expected: checking, decision, snapshot });
+  }
+}
+
+export async function submitDecision(action: Extract<Action, { type: "decideRequest" }>, deps: {
+  current(): AppState;
+  dispatch(update: WorkDecisionUpdate): void;
+  prepare(): Promise<void>;
+  openCreated(id: string): Promise<void>;
+  showError(error: unknown): void;
+}) {
+  const { threadId, requestId, openCreatedBot } = action;
+  const key = openCreatedBot === undefined ? null : workDecisionKey(threadId, requestId);
+  const pending: WorkDecision = { phase: "pending" };
+  if (key) {
+    const existing = deps.current().workDecisions?.get(key);
+    if (existing && existing.phase !== "failed") return;
+    deps.dispatch({ type: "workDecision", key, decision: pending });
+  }
+  let sent = false;
+  let applied = false, result: TeamSetupResult | undefined;
+  let decision: WorkDecision | undefined;
+  const report = (error: unknown, expired = false) => {
+    const text = error instanceof Error ? error.message : String(error);
+    if (key) decision = applied ? { phase: "applied", error: text, result } : { phase: "failed", error: text };
+    else if (!expired) deps.showError(error);
+    action.onError?.(text);
+  };
+  try {
+    if (key) await boundedWorkDecision(() => deps.prepare());
+    else await deps.prepare();
+    const respond = (signal?: AbortSignal) => api(`/api/threads/${threadId}/respond`, {
+      method: "POST", signal,
+      body: JSON.stringify({
+        requestId, behavior: action.behavior, message: action.message,
+        reviewedSha256: action.reviewedSha256, ...skillDecisionFields(action),
+        always: action.always, rememberCommand: action.rememberCommand,
+      }),
+    });
+    if (key && deps.current().workDecisions?.get(key) !== pending) return;
+    sent = true;
+    const response = key ? await boundedWorkDecision(respond) : await respond();
+    if (response?.outcome === "unavailable") return report(t("approval.status.expired"), true);
+    if (key && !validResult(response?.result) && !response?.settlementPending && response?.routingState !== "interrupted") {
+      decision = { phase: "uncertain", error: t("cloudWork.notSent") };
+      return;
+    }
+    applied = true;
+    if (key && Array.isArray(response?.result?.bots)) {
+      result = response.result;
+      decision = { phase: "applied", result };
+    }
+    if (response?.settlementPending && typeof response.message === "string") {
+      if (key) report(new Error(response.message));
+      else deps.showError(new Error(response.message));
+    }
+    if (key && !response?.settlementPending && response?.routingState === "interrupted") {
+      report(new Error(t("workBotRouting.interrupted")));
+    }
+    if (openCreatedBot && action.behavior === "allow" && response?.result?.state === "applied"
+      && (response.routingState === "dispatched" || response.routingState === "held_for_review")) {
+      const created = response.result.bots?.find((bot: { id?: unknown; action?: unknown }) => bot.action === "created" && typeof bot.id === "string");
+      const createdId = workIdInThread(threadId, created?.id);
+      if (createdId) {
+        try {
+          await deps.openCreated(createdId);
+        } catch (error) {
+          const navigationError = error instanceof Error ? error.message : String(error);
+          const warning = decision?.phase === "applied" ? decision.error : undefined;
+          decision = { phase: "applied", result, error: warning, navigationError };
+          action.onError?.(navigationError);
+        }
+      }
+    }
+  } catch (error) {
+    const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+    if (key && sent && !applied && !refused) {
+      decision = { phase: "uncertain", error: t("cloudWork.notSent") };
+      action.onError?.(decision.error);
+    } else report(error);
+  } finally {
+    if (key) deps.dispatch({ type: "workDecision", key, expected: pending, decision });
+  }
+}

@@ -3,6 +3,8 @@ import { openExternalLink, safeHttpUrl } from "./app-links";
 export interface PendingAuthorization {
   url: string;
   createdAt: number;
+  verifiedFirst?: boolean;
+  firstConnection?: boolean;
 }
 
 /** Composio authorization links expire after ten minutes; reopening the page must not renew the clock. */

@@ -15,6 +15,8 @@ it("keeps the invitation pack aligned with all editions, including the unshipped
     expect(row.apps.length).toBeGreaterThan(0);
     expect(row.strings).not.toHaveProperty("disclosure");
     expect(row.strings.lookupFailed).not.toBe(row.strings.failed);
+    expect(row.strings.refLabel.trim(), id).toBeTruthy();
+    expect(row.strings.refNotice.trim(), id).toBeTruthy();
     expect(friendDownloadUrl(id)).toBe(`https://startupbot.ai/${id === "zh" ? "zh-cn" : id}/download/`);
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
       const text = row.strings[key];

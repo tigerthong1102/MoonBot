@@ -3,6 +3,11 @@ import { chiefRole } from "@/lib/chief-role";
 import { Crown } from "lucide-react";
 import type { Bot } from "@/state/store";
 
+export function distinctRole(bot: Pick<Bot, "title" | "name">): string {
+  const title = bot.title.trim();
+  return title.normalize().toLowerCase() === bot.name.trim().normalize().toLowerCase() ? "" : title;
+}
+
 export function SidebarBotRole({ role }: { role: string }) {
   return (
     <span data-testid="bot-role" className="@container -ms-1.5 min-w-0 grow">
@@ -13,8 +18,8 @@ export function SidebarBotRole({ role }: { role: string }) {
   );
 }
 
-export function ChatHeadRole({ bot }: { bot: Pick<Bot, "title" | "chiefOfStaff"> }) {
-  const role = bot.title.trim();
+export function ChatHeadRole({ bot }: { bot: Pick<Bot, "title" | "name" | "chiefOfStaff"> }) {
+  const role = distinctRole(bot);
   const repeatsChiefBadge = bot.chiefOfStaff && role.toLocaleLowerCase() === chiefRole(bot).toLocaleLowerCase();
   if (!role || repeatsChiefBadge) return null;
   return (

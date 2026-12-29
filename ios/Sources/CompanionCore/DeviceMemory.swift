@@ -916,8 +916,9 @@ extension PhoneTwinChat {
             } else if recent.count == 2 && bothPlans(value) {
                 selected = recent.contains(where:requested.contains)
             }
-            let salePattern = depth > 0 ? #"(?i)(?:^#{1,6}\s+|\bgiá\s+)bán\b"# : #"(?i)\bbán\b"#
-            let sale = value.range(of:salePattern,options:.regularExpression) != nil
+            let sale = value.range(of:#"(?i)^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])"#,options:.regularExpression) != nil ||
+                (value.range(of:#"(?i)(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})"#,options:.regularExpression) != nil &&
+                 (priceEvidence(value) || (!plans.isEmpty && heading)))
             if saleList && !plans.isEmpty && depth > 0 { parents.removeAll() }
             if !value.isEmpty { saleList = depth == 0 && sale && !priceEvidence(value) }
             if depth > 0 {

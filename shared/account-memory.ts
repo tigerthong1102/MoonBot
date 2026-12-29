@@ -99,7 +99,8 @@ export function withoutPurchaseCosts(text:string) {
     const value=line.normalize("NFC").trim();
     const depth=/^(#{1,6})\s/u.exec(value)?.[1].length ?? 0;
     const named=labels(fold(value)).length>0;
-    const selling=depth ? /(?:^#{1,6}\s+|(?<!\p{L})giá\s+)bán(?!\p{L})/iu.test(value) : /(?<!\p{L})bán(?!\p{L})/iu.test(value);
+    const selling=/^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])/iu.test(value) ||
+      (/(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})/iu.test(value) && (priceEvidence(value) || (named && /[:：]$/u.test(value))));
     if (saleList && named && depth) parents.length=0;
     if (value) saleList=!depth && selling && priceHeading(value);
     if (depth) {

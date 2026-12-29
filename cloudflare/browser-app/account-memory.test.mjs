@@ -189,6 +189,16 @@ test("preserve retail terms when filtering internal costs and buyer quotations",
     assert.equal(retail("## Giá mua:\n### Gói A\n12 USD\n## Tài liệu\nHỗ trợ qua email.","goi a"),"## Tài liệu\nHỗ trợ qua email.");
     assert.equal(retail(purchase.replace("A:","A"),"goi a"),"Gói A\nGiá bán:\n29 USD");
     assert.equal(retail(purchase.replace("29 USD","Gói B: 29 USD"),"goi a"),undefined);
+    for (const detail of ["Người bán: Acme","Bộ phận bán hàng","Bán hàng:","Kiểm tra giá bán.","### Người bán:"]) {
+      const internal="Giá mua:\nGói A:\n"+detail+"\n12 USD";
+      assert.equal(retail(internal,"goi a"),undefined);
+      assert.equal(retail(internal+"\nGiá bán:\n29 USD","goi a"),"Gói A:\nGiá bán:\n29 USD");
+    }
+    for (const declaration of ["Giá bán gói A\n29 USD","## Giá bán gói A\n29 USD","Giá bán lẻ:\n29 USD","Giá bán cho Acme:\n29 USD","Bán: 29 USD","Gói A bán 29 USD"]) {
+      const kept=retail("Giá mua:\nGói A:\n12 USD\n"+declaration,"goi a");
+      assert.match(kept,/29 USD/u);
+      assert.doesNotMatch(kept,/12 USD/u);
+    }
     const plainAfterMarkdown="## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD";
     assert.equal(retail(plainAfterMarkdown,"goi a"),undefined);
     assert.equal(retail(plainAfterMarkdown+"\n## Giá bán:\n29 USD","goi a"),"## Gói A\n## Giá bán:\n29 USD");

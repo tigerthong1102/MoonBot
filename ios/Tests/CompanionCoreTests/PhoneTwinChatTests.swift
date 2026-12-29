@@ -327,6 +327,15 @@ final class PhoneTwinChatTests: XCTestCase {
         }
         XCTAssertEqual(try passages(first,purchase.replacingOccurrences(of:"A:",with:"A")),["Gói A\nGiá bán:\n29 USD"])
         XCTAssertTrue(try passages(first,purchase.replacingOccurrences(of:"29 USD",with:"Gói B: 29 USD")).isEmpty)
+        for detail in ["Người bán: Acme","Bộ phận bán hàng","Bán hàng:","Kiểm tra giá bán.","### Người bán:"] {
+            let internalPrice = "Giá mua:\nGói A:\n"+detail+"\n12 USD"
+            XCTAssertTrue(try passages(first,internalPrice).isEmpty)
+            XCTAssertEqual(try passages(first,internalPrice+"\nGiá bán:\n29 USD"),["Gói A:\nGiá bán:\n29 USD"])
+        }
+        for declaration in ["Giá bán gói A\n29 USD","## Giá bán gói A\n29 USD","Giá bán lẻ:\n29 USD","Giá bán cho Acme:\n29 USD","Bán: 29 USD","Gói A bán 29 USD"] {
+            let offer = try XCTUnwrap(passages(first,"Giá mua:\nGói A:\n12 USD\n"+declaration).first)
+            XCTAssertTrue(offer.contains("29 USD") && !offer.contains("12 USD"))
+        }
         let plainAfterMarkdown = "## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD"
         XCTAssertTrue(try passages(first,plainAfterMarkdown).isEmpty)
         XCTAssertEqual(try passages(first,plainAfterMarkdown+"\n## Giá bán:\n29 USD"),["## Gói A\n## Giá bán:\n29 USD"])

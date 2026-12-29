@@ -22,6 +22,8 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
         private val planEnd = Regex("""(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)$""",RegexOption.IGNORE_CASE)
         private val planStart = Regex("""^(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+)\b""",RegexOption.IGNORE_CASE)
         private val noteTime = Regex("""\p{N}{1,2}[:.]\p{N}{2}[:.]\p{N}{2}(?!.*\.\p{L}[\p{L}\p{N}]*$)""")
+        private val saleTitle = Regex("""^(?:#{1,6}\s*)?(?:(?:bảng\s+)?giá\s+bán(?!\p{L})|bán\s*[:：])""")
+        private val planSale = Regex("""(?<!\p{L})(?:giá|(?:gói|goi|plan|tier|model|series|sku)\s+(?:[a-z]|\d+))\s+bán(?!\p{L})""")
         private val saleVerb = Regex("""(?<![\p{L}\p{N}])bán(?![\p{L}\p{N}])""")
         private val priceRecipient = Regex("""(?:^|\s+)cho\s+khách(?![\p{L}\p{N}]).*$""")
         private val recipientIntro = Regex("""^\s*cho\s+khách(?:\s+hàng)?(?:\s+[\p{L}\p{N}_.-]+)?(?:\s+biết)?\s*""")
@@ -893,7 +895,9 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                 if (clause.isBlank()) continue
                 val depth = markdownHeading.find(clause)?.value?.length ?: 0
                 val labels = queryTerms(clause).filter { ' ' in it }
-                val selling = sellingPrice.containsMatchIn(clause)
+                val selling = saleTitle.containsMatchIn(clause) ||
+                    (planSale.containsMatchIn(clause) && (priceEvidence(clause) ||
+                        (labels.isNotEmpty() && (clause.endsWith(":") || clause.endsWith("：")))))
                 if (saleList && labels.isNotEmpty() && depth > 0) parents.clear()
                 saleList = depth == 0 && selling && priceHeading.matches(clause)
                 if (depth > 0) {
@@ -923,7 +927,7 @@ internal class DeviceMemory(private val db: SQLiteDatabase, migration: Cancellat
                     applies = ids.isEmpty() || recent.any { it in ids }
                 }
                 val heading = sectionHeading.containsMatchIn(clause)
-                val purchasing = purchasePrice.containsMatchIn(clause) && !saleVerb.containsMatchIn(clause)
+                val purchasing = purchasePrice.containsMatchIn(clause) && !selling
                 if (selling || purchasing) {
                     purchaseOnly = !buying && purchasing
                     inlineHeading = if (applies) null else priceHeading.find(part.trimStart())?.value

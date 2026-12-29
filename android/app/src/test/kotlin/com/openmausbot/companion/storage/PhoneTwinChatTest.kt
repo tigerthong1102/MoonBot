@@ -1157,6 +1157,30 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun sellerAttributionDoesNotDeclareASalePrice() {
+        PhoneTwinChat(File(temp.root,"seller.db")).use { chat ->
+            val memory = chat.memory
+            val descriptions = listOf("Người bán: Acme","Bộ phận bán hàng","Bán hàng:","Kiểm tra giá bán.","### Người bán:")
+            for ((i,description) in descriptions.withIndex()) {
+                memory.addDocument("Cost-$i","Giá mua:\nGói A:\n$description\n12 USD")
+            }
+            assertTrue(memory.draftPassages("Giá bán gói A?").isEmpty())
+            memory.addDocument("Rates","Giá mua:\nGói A:\nNgười bán: Acme\n12 USD\nGiá bán:\n29 USD")
+            assertEquals(setOf("Gói A:\nGiá bán:\n29 USD"),memory.draftPassages("Giá bán gói A?"))
+        }
+    }
+
+    @Test fun keepRetailDeclarationsAfterPurchaseSections() {
+        val declarations = listOf("Giá bán gói A\n29 USD","## Giá bán gói A\n29 USD","Giá bán lẻ:\n29 USD","Giá bán cho Acme:\n29 USD","Bán: 29 USD","Gói A bán 29 USD")
+        for ((i,declaration) in declarations.withIndex()) {
+            PhoneTwinChat(File(temp.root,"declared-$i.db")).use { chat ->
+                chat.memory.addDocument("Rates","Giá mua:\nGói A:\n12 USD\n$declaration")
+                val offer = chat.memory.draftPassages("Giá bán gói A?").single()
+                assertTrue("29 USD" in offer && "12 USD" !in offer)
+            }
+        }
+    }
+
     @Test fun nestedMarkdownPlansDoNotTurnPurchaseAmountsIntoSales() {
         PhoneTwinChat(File(temp.root,"plain-after-markdown.db")).use { chat ->
             val mixed = "## Gói B\n45 USD\nGiá mua:\n## Gói A\n12 USD"

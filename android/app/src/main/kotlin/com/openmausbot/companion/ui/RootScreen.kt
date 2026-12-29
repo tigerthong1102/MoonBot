@@ -133,6 +133,7 @@ fun CompanionRoot(
     val resolution by tapCoordinator.resolution.collectAsState()
     var bondGeneration by rememberSaveable { mutableIntStateOf(0) }
     val homeDrafts: HomeDraftModel = viewModel()
+    val phoneDrafts: PhoneDraftModel = viewModel()
 
     LaunchedEffect(status) {
         if (NotificationTapCoordinator.leavesBond(status)) {
@@ -181,7 +182,10 @@ fun CompanionRoot(
                 onDismissRequest = { onPendingTargetConsumed(pendingNotification) },
                 title = { Text(stringResource(R.string.notification_other_computer)) },
                 confirmButton = {
-                    TextButton(onClick = { if (homeDrafts.hasUnsentContent()) discarding = true else switch() }) {
+                    TextButton(onClick = {
+                        val direct = phoneDrafts.active(session, session.connection.value?.id, epoch)
+                        if (homeDrafts.hasUnsentContent() || direct?.needsDiscardConfirmation == true) discarding = true else switch()
+                    }) {
                         Text(workspaceLabels(connections)[otherComputer.id] ?: otherComputer.name)
                     }
                 },

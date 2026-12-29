@@ -3,7 +3,7 @@ import XCTest
 final class DirectChatUITests: XCTestCase {
     #if MOBILE_CHAT_FIXTURE
     @MainActor
-    func testReturningAccountOpensSavedAIWithoutReenteringKey() {
+    private func launchAccountProvider(withComputers: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
@@ -13,8 +13,8 @@ final class DirectChatUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES", "-companion.onboarding.notificationsSeen", "YES",
             "--isolated-api-home-test", "-consent-preview", "--fresh-account-provider-fixture"
         ]
+        if withComputers { app.launchArguments.append("-computer-switcher-preview") }
         app.launch()
-        defer { app.terminate() }
         let draft = app.textFields["direct-chat-draft"]
         let key = app.secureTextFields["direct-chat-key"]
         let intro = app.buttons["home-api-key"]
@@ -30,6 +30,64 @@ final class DirectChatUITests: XCTestCase {
         app.buttons["direct-chat-save"].tap()
         XCTAssertTrue(draft.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["home-api-recipient"].exists)
+        return app
+    }
+
+    @MainActor
+    func testProviderDraftSurvivesCancelledWorkspaceSwitchAndPairing() {
+        let app = launchAccountProvider(withComputers: true)
+        defer { app.terminate() }
+        let draft = app.textFields["direct-chat-draft"]
+        let text = "Keep this provider draft"
+        draft.tap()
+        draft.typeText(text)
+        app.buttons["Hide keyboard"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        app.tabBars.buttons["AI Agents"].tap()
+        let workspace = app.buttons["agents-workspace-switch"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 5))
+        workspace.tap()
+        let other = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "MacBook Air")).firstMatch
+        XCTAssertTrue(other.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        other.tap()
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        app.buttons["Close"].firstMatch.tap()
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, text)
+        app.buttons["Settings"].tap()
+        let computers = app.descendants(matching: .any).matching(identifier: "settings-computers").firstMatch
+        XCTAssertTrue(computers.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        computers.tap()
+        let another = app.buttons["Connect another computer"]
+        XCTAssertTrue(another.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        another.tap()
+        let cancel = app.buttons["Not now"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, text)
+        app.buttons["home-account-source"].tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        let standardDraft = app.textFields["home-chat-input"]
+        XCTAssertTrue(standardDraft.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(standardDraft.value as? String, text)
+        app.buttons["home-api-source"].tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(draft.value as? String, text)
+    }
+
+    @MainActor
+    func testReturningAccountOpensSavedAIWithoutReenteringKey() {
+        let app = launchAccountProvider()
+        defer { app.terminate() }
+        let draft = app.textFields["direct-chat-draft"]
+        let key = app.secureTextFields["direct-chat-key"]
+        let intro = app.buttons["home-api-key"]
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         app.launchArguments.removeAll { $0 == "--fresh-account-provider-fixture" }

@@ -91,6 +91,9 @@ internal class PhoneDraftModel : ViewModel() {
     class Draft(val session: Any, val account: String?, val epoch: Long) {
         val text = mutableStateOf("")
         val transcript = mutableStateOf(PhoneTranscript())
+        var hasKeyInput = false
+        val needsDiscardConfirmation: Boolean
+            get() = text.value.isNotEmpty() || transcript.value.visible.isNotEmpty() || hasKeyInput
         val requiresBatchConfirmation: Boolean
             get() = account != null && AgentBatchCommand.attempted(text.value)
         var sending = false
@@ -195,6 +198,7 @@ private fun PhoneHome(requested: PhoneProvider?, account: String?, epoch: Long, 
     var refreshing by remember { mutableStateOf(false) }
     val holder: PhoneDraftModel = viewModel()
     val conversation = remember(session, account, epoch) { holder.open(session, account, epoch) }
+    SideEffect { conversation.hasKeyInput = typed.isNotEmpty() }
     val mic = remember(environment.dictation, conversation) {
         PhoneDraftDictation(environment.dictation, conversation.text, environment.permissions::recordAudioGranted)
     }

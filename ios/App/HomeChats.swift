@@ -168,7 +168,8 @@ struct HomeChats: View {
         .task(id: routerWorkspace) {
             guard let workspace = routerWorkspace else { return }
             let id = workspace.identity.connectionID
-            let scope = ProviderHome.Scope(connectionID: id, revision: workspace.identity.clientRevision)
+            let scope = ProviderHome.Scope(connectionID: id, revision: workspace.identity.clientRevision,
+                                           historyRevision: workspace.identity.historyRevision)
             await home.refreshRouterIfNeeded(for: scope, isCurrent: {
                 session.accountWorkspaceScope == workspace && session.providerHomeScope == scope && !session.state.planOnly
             }, account: {

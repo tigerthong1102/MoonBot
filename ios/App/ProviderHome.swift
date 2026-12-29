@@ -3,12 +3,13 @@ import SwiftUI
 
 @MainActor
 final class ProviderHome: ObservableObject {
-    struct Scope: Equatable {
+    struct Scope: Hashable {
         let connectionID: String?
         let revision: UUID
+        let historyRevision: UUID
     }
 
-    struct Source: Equatable {
+    struct Source: Hashable {
         let scope: Scope
         let provider: DirectProvider
         let credentialID: UUID
@@ -17,7 +18,8 @@ final class ProviderHome: ObservableObject {
     @Published private(set) var available: Source?
     @Published private(set) var active: Source?
     @Published private(set) var opening: UUID?
-    private var pendingDraft: (Source, String)?
+    @Published private var draftText = ""
+    @Published private var hasLocalChanges = false
     private let preference = "startupbot.localProviderHome"
     private let defaults: UserDefaults
 
@@ -70,8 +72,11 @@ final class ProviderHome: ObservableObject {
                 Source(scope: binding, provider: $0.provider, credentialID: $0.id)
             }
         }
-        if next != available { available = next; pendingDraft = nil }
-        if active != next { active = nil }
+        if next != available { available = next }
+        if active != nil, active != next {
+            resetComposer()
+            active = nil
+        }
         if restore, let next {
             let remembered = defaults.string(forKey: preferenceKey(next.scope))
             if next.scope.connectionID == nil ? defaults.bool(forKey: preference) : remembered == next.credentialID.uuidString {
@@ -84,19 +89,45 @@ final class ProviderHome: ObservableObject {
         guard available == source else { return }
         if source.scope.connectionID == nil { defaults.set(true, forKey: preference) }
         else { defaults.set(source.credentialID.uuidString, forKey: preferenceKey(source.scope)) }
-        pendingDraft = draft.isEmpty ? nil : (source, draft)
+        if active != source {
+            resetComposer()
+            draftText = draft
+        }
         active = source
         opening = UUID()
     }
 
-    func takeDraft(for source: Source) -> String {
-        guard source == active, let (target, draft) = pendingDraft, target == source else { return "" }
-        pendingDraft = nil
-        return draft
+    func draft(for source: Source) -> String {
+        source == active ? draftText : ""
+    }
+
+    func setDraft(_ text: String, for source: Source) {
+        guard source == active else { return }
+        draftText = text
+    }
+
+    func setLocalChanges(_ changes: Bool, for source: Source) {
+        guard source == active, changes != hasLocalChanges else { return }
+        hasLocalChanges = changes
+    }
+
+    func hasUnsavedChanges(in scope: Scope?) -> Bool {
+        guard let active, active.scope == scope else { return false }
+        return !draftText.isEmpty || hasLocalChanges
+    }
+
+    func pairingWouldDiscardChanges(in scope: Scope?) -> Bool {
+        guard let active, active.scope == scope else { return false }
+        return hasLocalChanges
+    }
+
+    private func resetComposer() {
+        draftText = ""
+        hasLocalChanges = false
     }
 
     func leave() {
-        pendingDraft = nil
+        resetComposer()
         if let active {
             defaults.removeObject(forKey: active.scope.connectionID == nil ? preference : preferenceKey(active.scope))
         }
@@ -107,7 +138,34 @@ final class ProviderHome: ObservableObject {
 extension Session {
     var providerHomeScope: ProviderHome.Scope? {
         guard status != .unauthorized, connection == nil || status != .unpaired else { return nil }
-        return .init(connectionID: connection?.id, revision: clientRevision)
+        return .init(connectionID: connection?.id, revision: clientRevision, historyRevision: accountWorkspaceHistoryRevision)
+    }
+}
+
+struct ProviderPairingButton<Label: View>: View {
+    @EnvironmentObject private var home: ProviderHome
+    @EnvironmentObject private var session: Session
+    @State private var pending: ProviderHome.Source?
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button {
+            if home.pairingWouldDiscardChanges(in: session.providerHomeScope) {
+                pending = home.active
+            } else {
+                action()
+            }
+        } label: { label() }
+        .confirmationDialog(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { source in
+            Button(role: .destructive) {
+                guard source == home.active, source.scope == session.providerHomeScope else { return }
+                action()
+            } label: { Text("Discard changes", tableName: "StartupBotMobile") }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 }
 
@@ -119,7 +177,7 @@ struct ProviderHomeContent: View {
     var body: some View {
         DirectChatView(store: DirectKeychain(connectionID: source.scope.connectionID), inHome: source,
                        speech: speech, canDictate: canDictate)
-            .id(source.credentialID)
+            .id(source)
     }
 }
 

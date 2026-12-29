@@ -464,7 +464,7 @@ struct ConnectedComputersView: View {
             }
 
             Section {
-                Button {
+                ProviderPairingButton {
                     Haptics.selection()
                     session.beginPairing()
                 } label: {

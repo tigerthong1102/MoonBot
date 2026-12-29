@@ -110,6 +110,9 @@ struct RootView: View {
         var context: HomeChatLaunch.Context?
     }
     @State private var input = HomeInput()
+    private var hasUnsavedHomeChanges: Bool {
+        !draft.wrappedValue.text.isEmpty || providerHome.hasUnsavedChanges(in: session.providerHomeScope)
+    }
     private var owner: DraftOwner? {
         guard session.status != .unauthorized, session.status != .unpaired,
               let id = session.connection?.id else { return nil }
@@ -233,13 +236,13 @@ struct RootView: View {
         ), presenting: session.notificationComputer) { target in
             if let id = target.connectionID, let computer = session.connections.first(where: { $0.id == id }) {
                 Button(AgentDirectory.workspaceName(computer, among: session.connections),
-                       role: draft.wrappedValue.text.isEmpty ? nil : .destructive) {
+                       role: hasUnsavedHomeChanges ? .destructive : nil) {
                     Task { await session.confirmNotificationComputer(target) }
                 }
             }
             Button("Cancel", role: .cancel) { }
         } message: { _ in
-            if !draft.wrappedValue.text.isEmpty { Text("Discard unsaved changes?", tableName: "StartupBotMobile") }
+            if hasUnsavedHomeChanges { Text("Discard unsaved changes?", tableName: "StartupBotMobile") }
         }
         .alert(
             "Something went wrong",

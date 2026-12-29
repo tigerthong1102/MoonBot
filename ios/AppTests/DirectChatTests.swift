@@ -237,8 +237,8 @@ final class DirectChatTests: XCTestCase {
     func testProviderHomeRestoresOnlyTheChosenCredentialForEachAccount() throws {
         let suite = "test.ai." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        let one = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID())
-        let two = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID())
+        let one = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let two = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
         let first = DirectKeychain(connectionID: one.connectionID)
         let second = DirectKeychain(connectionID: two.connectionID)
         defer {
@@ -252,15 +252,19 @@ final class DirectChatTests: XCTestCase {
         try second.save(claude)
         let picker = ProviderHome(defaults: defaults)
         picker.update(one)
-        picker.enter(try XCTUnwrap(picker.available), draft: "Not for another account")
+        let original = try XCTUnwrap(picker.available)
+        picker.enter(original, draft: "Not for another account")
         picker.update(two, restore: true)
         XCTAssertNil(picker.active)
         picker.enter(try XCTUnwrap(picker.available))
+        picker.setDraft("Late edit", for: original)
+        XCTAssertFalse(picker.hasUnsavedChanges(in: two))
+        XCTAssertEqual(picker.draft(for: original), "")
         let reopened = ProviderHome(defaults: defaults)
-        reopened.update(.init(connectionID: one.connectionID, revision: UUID()), restore: true)
+        reopened.update(.init(connectionID: one.connectionID, revision: UUID(), historyRevision: UUID()), restore: true)
         let restored = try XCTUnwrap(reopened.active)
         XCTAssertEqual(restored.credentialID, openAI.id)
-        XCTAssertEqual(reopened.takeDraft(for: restored), "")
+        XCTAssertEqual(reopened.draft(for: restored), "")
         reopened.update(nil)
         XCTAssertNil(reopened.available)
         XCTAssertNil(reopened.active)
@@ -275,6 +279,66 @@ final class DirectChatTests: XCTestCase {
         try first.delete()
         reopened.update(one, restore: true)
         XCTAssertNil(reopened.available)
+    }
+
+    @MainActor
+    func testProviderDraftSurvivesReopeningOnlyForTheActiveSource() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let id = UUID().uuidString
+        let scope = ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: UUID())
+        let store = DirectKeychain(connectionID: id)
+        defer {
+            try? store.delete()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        try store.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key))
+        let home = ProviderHome(defaults: defaults)
+        home.update(scope)
+        let source = try XCTUnwrap(home.available)
+        home.enter(source)
+        home.setDraft("Unsent", for: source)
+        XCTAssertTrue(home.hasUnsavedChanges(in: scope))
+        XCTAssertFalse(home.pairingWouldDiscardChanges(in: scope))
+        XCTAssertEqual(home.draft(for: source), "Unsent")
+        home.update(scope)
+        home.enter(source)
+        XCTAssertEqual(home.draft(for: source), "Unsent")
+        home.setDraft("", for: source)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
+        home.setLocalChanges(true, for: source)
+        XCTAssertTrue(home.hasUnsavedChanges(in: scope))
+        XCTAssertTrue(home.pairingWouldDiscardChanges(in: scope))
+        XCTAssertFalse(home.pairingWouldDiscardChanges(in: nil))
+        home.setDraft("Discard", for: source)
+        home.leave()
+        home.enter(source)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
+        XCTAssertFalse(home.pairingWouldDiscardChanges(in: scope))
+        for changed in [
+            ProviderHome.Scope(connectionID: id, revision: UUID(), historyRevision: scope.historyRevision),
+            ProviderHome.Scope(connectionID: id, revision: scope.revision, historyRevision: UUID())
+        ] {
+            home.setDraft("Private", for: source)
+            XCTAssertFalse(home.hasUnsavedChanges(in: changed))
+            home.update(changed, restore: true)
+            let current = try XCTUnwrap(home.active)
+            home.setDraft("Late edit", for: source)
+            XCTAssertEqual(home.draft(for: current), "")
+            XCTAssertFalse(home.hasUnsavedChanges(in: changed))
+            home.update(scope, restore: true)
+            XCTAssertEqual(home.draft(for: source), "")
+        }
+        home.setDraft("Private", for: source)
+        home.update(nil)
+        home.update(scope, restore: true)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
+        home.setDraft("Old key", for: source)
+        try store.save(DirectCredential(provider: .openAI, model: DirectProvider.openAI.example, key: key + "2"))
+        home.update(scope)
+        home.enter(try XCTUnwrap(home.available))
+        home.setDraft("Old key", for: source)
+        XCTAssertFalse(home.hasUnsavedChanges(in: scope))
     }
 
     func testKeychainReplaceAndDelete() throws {
@@ -481,9 +545,9 @@ extension DirectChatTests {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let previous = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID())
-        let login = ProviderHome.Scope(connectionID: previous.connectionID, revision: UUID())
-        let other = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID())
+        let previous = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
+        let login = ProviderHome.Scope(connectionID: previous.connectionID, revision: UUID(), historyRevision: previous.historyRevision)
+        let other = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
         let home = ProviderHome(defaults: defaults)
         home.setRouterConnected(true, for: previous)
         XCTAssertTrue(home.routerConnected(for: previous))
@@ -515,7 +579,7 @@ extension DirectChatTests {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let login = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID())
+        let login = ProviderHome.Scope(connectionID: UUID().uuidString, revision: UUID(), historyRevision: UUID())
         let home = ProviderHome(defaults: defaults)
         home.setRouterConnected(true, for: login)
         home.update(nil)

@@ -315,8 +315,12 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText(office.name).performScrollTo().performClick()
         val use = compose.onNodeWithText(compose.activity.getString(R.string.ui_use, office.name))
         use.performClick()
-        compose.onNodeWithText("Discard unsaved changes?").assertIsDisplayed()
-        compose.onNode(hasText("Cancel") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
+        val title = compose.activity.getString(R.string.ui_discard_changes)
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.onNodeWithTag("discard-edits-cancel").assertTextEquals(compose.activity.getString(R.string.ui_cancel))
+            .assertIsDisplayed().performClick()
+        compose.onNodeWithText(title).assertDoesNotExist()
+        use.assertIsDisplayed()
         assertTrue(holder.hasUnsentContent())
         assertEquals("thread-fixture", scene.session.connection.value?.id)
         use.performClick()
@@ -836,6 +840,28 @@ class AndroidThreadNavigationTest {
         assertEquals(other, holder.active(session, "b", 1))
         holder.close(other)
         assertNull(holder.active(session, "b", 1))
+    }
+
+    @Test
+    fun notificationSwitchOnlyConfirmsTheCurrentPhoneConversation() {
+        val holder = PhoneDraftModel()
+        val session = Any()
+        val draft = holder.open(session, "a", 1)
+        assertFalse(draft.needsDiscardConfirmation)
+        draft.text.value = "keep this draft"
+        assertTrue(holder.active(session, "a", 1)?.needsDiscardConfirmation == true)
+        assertNull(holder.active(session, "b", 1))
+        assertNull(holder.active(session, "a", 2))
+        assertNull(holder.active(Any(), "a", 1))
+        draft.text.value = ""
+        draft.hasKeyInput = true
+        assertTrue(draft.needsDiscardConfirmation)
+        draft.hasKeyInput = false
+        assertFalse(draft.needsDiscardConfirmation)
+        draft.transcript.value = draft.transcript.value.accept("question", "answer", false)
+        assertTrue(draft.needsDiscardConfirmation)
+        holder.close(draft)
+        assertNull(holder.active(session, "a", 1))
     }
 
     @Test
@@ -2749,7 +2775,7 @@ class AndroidThreadNavigationTest {
         val destination = Destination.Chat(ChatTarget.Bot(bot.id, "second"))
         val arrived = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val retry = androidx.compose.runtime.mutableStateOf(false)
+        val retry = kotlinx.coroutines.CompletableDeferred<Unit>()
         val failures = AtomicInteger()
         fun reads() = requests.filter { it.path == "/api/bots/${bot.id}/read" }
         answerAction = { json("""{"ok":true}""") }
@@ -2766,10 +2792,14 @@ class AndroidThreadNavigationTest {
             val epoch by scene.session.clientEpoch.collectAsState()
             val status by scene.session.status.collectAsState()
             val chat = (ThreadResolution.resolve(state, destination) as ThreadResolution.Result.Open).chat
-            androidx.compose.runtime.LaunchedEffect(retry.value, status) {
+            androidx.compose.runtime.LaunchedEffect(status) {
                 if (status != Session.Status.Live) return@LaunchedEffect
                 scene.session.loadThreadIfNeeded(chat.threadId)
-                if (!scene.session.state.value.hasLoadedPage(chat.threadId)) failures.incrementAndGet()
+                if (!scene.session.state.value.hasLoadedPage(chat.threadId)) {
+                    failures.incrementAndGet()
+                    retry.await()
+                    scene.session.loadThreadIfNeeded(chat.threadId)
+                }
             }
             CompositionLocalProvider(LocalLifecycleOwner provides owner, androidx.compose.ui.platform.LocalWindowInfo provides window) {
                 val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -2786,12 +2816,13 @@ class AndroidThreadNavigationTest {
             compose.waitUntil(5_000) { arrived.count == 0L }
             compose.runOnIdle { assertTrue(reads().isEmpty()) }
         } finally { release.countDown() }
-        compose.waitUntil(5_000) { failures.get() == 1 && scene.httpIdle }
+        compose.waitUntil(5_000) { compose.waitForIdle(); failures.get() == 1 && scene.httpIdle }
         compose.runOnIdle {
             assertTrue(reads().isEmpty())
-            retry.value = true
+            retry.complete(Unit)
         }
-        compose.waitUntil(5_000) { scene.session.state.value.hasLoadedPage("second") }
+        compose.waitUntil(5_000) { compose.waitForIdle(); scene.session.state.value.hasLoadedPage("second") }
+        assertEquals(2, requests.count { it.path?.startsWith("/api/threads/second/messages") == true })
         compose.runOnIdle { assertTrue(reads().isEmpty()) }
         compose.onNodeWithTag("paired-page").performScrollToIndex(1)
         compose.onNodeWithText("Visible reply").assertIsDisplayed()
@@ -2811,7 +2842,7 @@ class AndroidThreadNavigationTest {
         }
         val group = room().copy(threadId = "a", tasks = listOf(
             BotTask("a", "Active", 1.0), BotTask("b", "History", 2.0, unread = true)))
-        val page = androidx.compose.runtime.mutableStateOf(false)
+        val page = kotlinx.coroutines.CompletableDeferred<Unit>()
         val nav = CompanionNavigator()
         nav.openRecent(Chat.RoomChat(group.copy(threadId = "b")))
         fun reads() = requests.filter { it.path == "/api/groups/${group.id}/read" }
@@ -2821,8 +2852,9 @@ class AndroidThreadNavigationTest {
         mount(rooms = listOf(group)) {
             val state by scene.session.state.collectAsState()
             val epoch by scene.session.clientEpoch.collectAsState()
-            androidx.compose.runtime.LaunchedEffect(page.value) {
-                if (page.value) scene.session.loadThreadIfNeeded("b")
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                page.await()
+                scene.session.loadThreadIfNeeded("b")
             }
             val result = ThreadResolution.resolve(state, nav.current as Destination.Chat)
             val chat = (result as ThreadResolution.Result.Open).chat
@@ -2840,9 +2872,10 @@ class AndroidThreadNavigationTest {
         }
         compose.runOnIdle {
             assertTrue(reads().isEmpty())
-            page.value = true
+            page.complete(Unit)
         }
-        compose.waitUntil(5_000) { scene.session.state.value.hasLoadedPage("b") }
+        compose.waitUntil(5_000) { compose.waitForIdle(); scene.session.state.value.hasLoadedPage("b") }
+        assertEquals(1, requests.count { it.path?.startsWith("/api/threads/b/messages") == true })
         compose.runOnIdle { assertTrue(reads().isEmpty()) }
         compose.onNodeWithTag("group-page").performScrollToIndex(1)
         compose.onNodeWithText("Reply in B").assertIsDisplayed()

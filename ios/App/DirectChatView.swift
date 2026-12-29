@@ -68,7 +68,6 @@ struct DirectChatView: View {
     @State private var editing = true
     @State private var modelOnly = false
     @State private var choosingModel = false
-    @State private var draft = ""
     @State private var transcript = DirectTranscript()
     private var messages: [DirectMessage] { transcript.visible }
     @State private var operation: Task<Void, Never>?
@@ -119,7 +118,18 @@ struct DirectChatView: View {
     @Environment(\.colorScheme) private var scheme
     private var sharingAllowed: Bool { session.connection == nil || session.allowsAI }
 
-    private var dirty: Bool { !draft.isEmpty || !messages.isEmpty || !newKey.isEmpty }
+    private var draft: String {
+        get {
+            guard let inHome, inHome.scope == session.providerHomeScope else { return "" }
+            return home.draft(for: inHome)
+        }
+        nonmutating set {
+            guard let inHome, inHome.scope == session.providerHomeScope else { return }
+            home.setDraft(newValue, for: inHome)
+        }
+    }
+    private var localChanges: Bool { !messages.isEmpty || !newKey.isEmpty }
+    private var dirty: Bool { !draft.isEmpty || localChanges }
     private var disclosure: Text {
         let terms = Text("Your provider receives this conversation and may charge you. No StartupBot credits are used.", tableName: "DirectChat")
         guard provider == .openRouter else { return terms }
@@ -171,6 +181,10 @@ struct DirectChatView: View {
         .privacySensitive()
         .opacity(phase == .active ? 1 : 0)
         .interactiveDismissDisabled(dirty)
+        .onChange(of: localChanges, initial: true) { _, changes in
+            guard let inHome, inHome.scope == session.providerHomeScope else { return }
+            home.setLocalChanges(changes, for: inHome)
+        }
         .onAppear {
             if savedID == nil && newKey.isEmpty { load() }
             else { updateSavedModels() }
@@ -517,7 +531,8 @@ struct DirectChatView: View {
                     }
                     .accessibilityLabel(Text("Hide keyboard", tableName: "ChiefAvatar"))
                 }
-                TextField("Message", text: $draft, prompt: Text("Message").foregroundStyle(Color.primary.opacity(0.72)), axis: .vertical)
+                TextField("Message", text: Binding(get: { draft }, set: { draft = $0 }),
+                          prompt: Text("Message").foregroundStyle(Color.primary.opacity(0.72)), axis: .vertical)
                 .lineLimit(1...5).font(.body)
                 .frame(minHeight: CompanionSpacing.tapTarget)
                 .disabled(operation != nil || capturing)
@@ -771,7 +786,6 @@ struct DirectChatView: View {
             if savedID != credential?.id {
                 savedCatalog = DirectModelCatalog()
                 transcript = DirectTranscript()
-                draft = inHome.map { home.takeDraft(for: $0) } ?? ""
             }
             if let credential, inHome == nil, initialProvider == nil || initialProvider == credential.provider {
                 openHome(credential)

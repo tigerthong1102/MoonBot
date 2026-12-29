@@ -468,7 +468,7 @@ struct ProviderSetup: View {
                         }
                     }
                     Section {
-                        Button {
+                        ProviderPairingButton {
                             dismiss()
                             if let onConnect { onConnect() } else { session.beginPairing() }
                         } label: { Label("Connect computer", systemImage: "laptopcomputer") }

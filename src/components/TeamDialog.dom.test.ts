@@ -50,6 +50,32 @@ afterEach(() => {
 });
 
 describe("a department's dialogs", () => {
+  it.each([true, false])("allows undo after two hidden agents return above the batch limit (initial members: %s)", async (members) => {
+    const bots = Array.from({ length: 102 }, (_, i) => bot(`agent-${i}`, `Agent ${i}`, members ? { section: "Marketing" } : {}));
+    const renderRoster = (hideTwo: boolean) => {
+      fixture.state = { ...acme(), bots: bots.map((b, i) => ({ ...b, hidden: hideTwo && i < 2 })) };
+      draw(createElement(TeamDialog, { section: "Marketing", onClose: vi.fn() }));
+      return [...document.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+    };
+    const all = renderRoster(false);
+    act(() => { for (const box of all.slice(0, 100)) box.click(); });
+    const visible = renderRoster(true);
+    act(() => { for (const box of visible.slice(-2)) box.click(); });
+    const restored = renderRoster(false);
+    const save = document.querySelector<HTMLButtonElement>("button.ui-button-primary")!;
+    expect(save.disabled).toBe(true);
+    act(() => restored[0]!.click());
+    expect(restored[0]!.getAttribute("aria-checked")).toBe(String(members));
+    expect(save.disabled).toBe(true);
+    act(() => restored[1]!.click());
+    expect(save.disabled).toBe(false);
+    await act(async () => { save.click(); });
+    const ids = bots.slice(2).map(b => b.id);
+    expect(fixture.calls).toEqual([["/api/sidebar-sections?section=Marketing", {
+      addBotIds: members ? [] : ids, removeBotIds: members ? ids : [],
+    }]]);
+  });
+
   it("preserves an untouched member while it is briefly hidden during another selection", async () => {
     const member = bot("a", "Ada", { section: "Marketing" });
     const other = bot("b", "Blake");

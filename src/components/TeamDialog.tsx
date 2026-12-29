@@ -15,7 +15,11 @@ const MAX_SECTION_BOT_IDS = 100;
 function memberChanges(initial: Set<string>, selected: Set<string>) {
   const addBotIds = [...selected].filter(id => !initial.has(id));
   const removeBotIds = [...initial].filter(id => !selected.has(id));
-  return { addBotIds, removeBotIds, tooMany: Math.max(addBotIds.length, removeBotIds.length) > MAX_SECTION_BOT_IDS };
+  const isToggleDisabled = (id: string) => {
+    const member = initial.has(id);
+    return member === selected.has(id) && (member ? removeBotIds : addBotIds).length >= MAX_SECTION_BOT_IDS;
+  };
+  return { addBotIds, removeBotIds, isToggleDisabled, tooMany: Math.max(addBotIds.length, removeBotIds.length) > MAX_SECTION_BOT_IDS };
 }
 
 export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
@@ -50,11 +54,7 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   const available = (ids: Set<string>) => new Set([...ids].filter(id => eligible.has(id)));
   const picked = available(selection);
   const initial = available(initialMembers.current);
-  const { addBotIds, removeBotIds, tooMany } = memberChanges(initial, picked);
-  const isToggleDisabled = (id: string) => {
-    const member = initialMembers.current.has(id);
-    return member === picked.has(id) && (member ? removeBotIds : addBotIds).length >= MAX_SECTION_BOT_IDS;
-  };
+  const { addBotIds, removeBotIds, tooMany, isToggleDisabled } = memberChanges(initial, picked);
   const unchanged = managing ? !addBotIds.length && !removeBotIds.length : moving && !picked.size;
   /** Saves the dialog's changes and closes it; `then` runs once they are saved. */
   const save = async (then?: () => void) => {
@@ -133,9 +133,10 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
               </span>}
             </legend>
             <BotPickerList bots={candidates} allBots={state.bots} picked={picked} isToggleDisabled={isToggleDisabled} emptyHint={t("team.noBots")} onToggle={(id) => setPicked((previous) => {
+              if (!eligible.has(id) || memberChanges(initial, available(previous)).isToggleDisabled(id)) return previous;
               const next = new Set(previous);
               if (next.has(id)) next.delete(id); else next.add(id);
-              return memberChanges(initial, available(next)).tooMany ? previous : next;
+              return next;
             })} />
           </fieldset>
         </>}

@@ -155,7 +155,8 @@ struct ChatListView: View {
         NavigationStack(path: $path) {
             presentedRoster
         }
-        .environment(\.hasHomeDraft, !homeDraft.isEmpty || homeImport != nil)
+        .environment(\.hasHomeDraft, !homeDraft.isEmpty || homeImport != nil ||
+            providerHome.hasUnsavedChanges(in: session.providerHomeScope))
         .environmentObject(homeSpeech)
         .onChange(of: query) { _, _ in cancelOpeningSearch() }
         .onChange(of: path.count) { _, _ in cancelOpeningSearch() }

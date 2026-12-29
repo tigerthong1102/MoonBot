@@ -539,6 +539,24 @@ it.each(["owner","automatic","mixed","stopped"])("restores only live requests wh
   expect(test.f.generations).toHaveLength(0);
 });
 
+it.each(["Hủy nhắc hàng","Stop stock alerts","Quên món","Quên thông tin"])(
+  "closes just the cancelled stock-only ticket before the queue drains · %s",async action=>{
+    await say("Khi nào có cơm gà báo em nhé");
+    const ready=await stock(1),ticket=ready.tickets[0];
+    await blockDelivery();
+    const reply="Cơm gà đã có lại.";
+    await test.command("ticketReply",{id:ticket.id,authority:ready.authority,ticketVersion:ticket.version,
+      text:reply,consent:true},ready);
+    const stopped=await say(action);
+    expect(stopped.ticketOpen).toBe(0);
+    expect(stopped.tickets[0]).toMatchObject({id:ticket.id,state:"closed",delivery:"cancelled"});
+    const row=await releaseDelivery();
+    expect(row.ticketOpen).toBe(0);
+    expect((await alerts()).count).toBe(0);
+    expect(test.bot.sent.map(m=>m.text)).not.toContain(reply);
+    expect(test.f.generations).toHaveLength(0);
+  });
+
 it("does not restore stopped reminders when queued availability becomes stale",async()=>{
   await stock(2);
   await blockDelivery();

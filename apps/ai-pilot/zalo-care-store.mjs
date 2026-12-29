@@ -113,12 +113,7 @@ export function careStore(db,key,clock,put,find){
     const remaining=cancelled.items.filter(w=>!matches(w));
     if(cancelled.mixed || remaining.length){
       recoverStock(row,{...cancelled,items:remaining},ticket.id);
-    }else if(ticket.state==="waiting" && ticket.version===cancelled.version){
-      ticket.state="closed";
-      ticket.updated=clock();
-      ticket.version++;
-      put(row,ticket);
-    }
+    }else settleCancelledReminder(row,ticket,cancelled);
   }
   function clear(row,customer,all=false,fulfilled){
     const grant=permission(row,peerOf(row,customer));
@@ -202,9 +197,9 @@ export function careStore(db,key,clock,put,find){
     delete state.ownAlert;
     write(row,state);
   }
-  function reopenMixed(row,ticket){
-    if(ticket.state!=="waiting")return false;
-    ticket.state="open";
+  function settleCancelledReminder(row,ticket,alert){
+    if(ticket.state!=="waiting" || (!alert.mixed && ticket.version!==alert.version))return false;
+    ticket.state=alert.mixed?"open":"closed";
     ticket.updated=clock();
     ticket.version++;
     put(row,ticket);
@@ -216,7 +211,7 @@ export function careStore(db,key,clock,put,find){
     const state=read(row,customer)??{customer,watches:[]};
     const ticket=find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[],state:"closed"};
     if(alert.mixed){
-      if(ticket.id===id)reopenMixed(row,ticket);
+      if(ticket.id===id)settleCancelledReminder(row,ticket,alert);
       return;
     }
     const owned=alert.version===ticket.version && ticket.id===id;
@@ -241,7 +236,7 @@ export function careStore(db,key,clock,put,find){
     put(row,ticket);
     write(row,state);
   }
-  return {read,remember,clear,fulfill,stop,cancelled,restock,remove,handled,taking,version,recoverStock,reopenMixed,
+  return {read,remember,clear,fulfill,stop,cancelled,restock,remove,handled,taking,version,recoverStock,settleCancelledReminder,
     hint:(row,state)=>careHint(state,row.data.book),
     prune:row=>db.prepare("DELETE FROM zalo_care WHERE endpoint=? AND expires<=?").run(row.endpoint,clock()).changes};
 }

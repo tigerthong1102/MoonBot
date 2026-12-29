@@ -283,8 +283,6 @@ export function historyRemoved(previous,next){
     const kept=new Set((after??[]).map(m=>JSON.stringify(m)));
     return before?.some(m=>!kept.has(JSON.stringify(m)));
   };
-  // A withdrawn or corrected customer card can leave the messages unchanged.
-  // Refresh it immediately even while the owner is editing another reply.
   return !!previous.tickets?.some(t=>{
     const fresh=tickets.get(t.id);
     return !fresh || removed(t.messages,fresh.messages) ||
@@ -619,8 +617,6 @@ export function installZaloShop({el,api,owner,openOa,printerGuide,cancelIntent})
       }
       if (next.slot!==state?.slot || next.phase==="overview") {conversations=showInbox===true;search="";filter="work";limit=20;}
       if (background && next.phase==="overview" && (editing() || JSON.stringify(next)===JSON.stringify(state))) return;
-      // A foreground change to orders or inventory also redraws the hidden
-      // inbox. Use the same desk and version guards as a background sync.
       const restore=!background && sameDeskAccess(state,next) && retainInboxEdits(content,state,next,action,extra);
       apply(next,background && action==="sync");
       if(restore)restore();

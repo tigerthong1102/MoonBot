@@ -117,8 +117,6 @@ export function needsOwnerReply(store,row,customer,text,active){
      && !newOrderClause(text,row.data.book.shop.products) && !mentionsPayment(text))return true;
   if(row.data.book.shop.products.some(p=>text.includes(normalizeOrderText(p.name))))return false;
   const item=store.inbox.find(row,customer);
-  // A preceding general message must not swallow an explicit new cart.
-  // Only hand back parser-validated choices, never a free-form follow-up.
   if(item?.state==="open" && item.topic==="message" && /^\d/.test(text) &&
     hasOrderDetails(text,row.data.book.shop.products,true))return false;
   return !!item && item.state!=="closed" && !/^(?:ok|cam on|da|vang|thanks|thank you)[.! ]*$/.test(text);
@@ -134,8 +132,6 @@ function bookingReply(text,en){
 }
 
 function priceReply(text,en,raw){
-  // “How much ... when ...” still asks for a quote. Only treat the
-  // publication date itself as the question in a standalone request.
   const question=text.trim().replace(/[.?!？]+$/u,"").trim();
   const timing=/^(?:(?:shop oi|cho (?:em|minh|toi) hoi) )?(?:khi nao|bao gio|luc nao) (?:(?:shop|cua hang|ben minh|quan|se|moi) ){0,3}(?:co|cap nhat|doi|ap dung) (?:bang )?gia moi\b/;
   const when=question.replace(/^(?:please )?(?:let me know|notify me|tell me|could you tell me) /,"");
@@ -171,7 +167,6 @@ function acknowledgement(category,raw,en,unclearStock){
   if(unclearStock)return en
     ?"Do you want a restock reminder? Send “Notify me when [quantity] [item] is back in stock”. No reminder or order has been created."
     :"Bạn muốn được báo khi có hàng phải không? Bạn gửi lại tên hàng và số lượng theo mẫu “Khi nào có [số lượng] [tên hàng] báo em nhé”. Mình chưa tạo đơn hay lưu lời nhắc.";
-  // For unclear text do not invent a translation, an intent or an order.
   const content=raw.replace(/\bpick[ -]?up(?:,? please)?\b/gi,"");
   const unreadable=!/\p{Script=Latin}/u.test(content) && (/\p{L}/u.test(content) || !/\d/.test(raw));
   if(unreadable || /^[b-df-hj-np-tv-z]{4,}[?!.]*$/i.test(raw.trim()) ||
@@ -241,8 +236,6 @@ export function syncOrderTicket(store,row,order,notes,now){
     if(!applies(scope) || (!scope.financial && !changed))return;
   }
   if(item.state==="closed")return;
-  // A reminder is not an unresolved support case. A quote must not convert
-  // it to one or break ownership before the matching order is confirmed.
   if(!cancelled && item.messages.every(m=>m.resolved) &&
       store.inbox.care.read(row,item.customer)?.ownAlert===item.version)return;
   for(const message of notes){
@@ -259,12 +252,9 @@ export function syncOrderTicket(store,row,order,notes,now){
 export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=false,issue,recovered=false,unclearStock=false}={}){
   const item=store.inbox.find(row,customer)??{id:"YC-"+randomBytes(8).toString("hex"),customer,version:0,messages:[]};
   const detected=overflow?"capacity":issue?"support":topic(text),previous=item.updated;
-  // “Book” and “giá đỗ” may be item names in a restock request.
   const category=unclearStock && (detected==="booking" || detected==="price")?"message":detected;
   const english=englishRequest(text)||/\bpick[ -]?up(?:,? please)?[.!?]*$/i.test(text.trim())||/^(?:what|sorry|i mean)\b/i.test(text.trim())||/^(?:order dh[ -]?\d+|quote|quotation|pricing|book a|schedule a|you|your|only|wrong|missing|not delivered|never|terrible|change my|move my|reschedule|extend)\b/i.test(text.trim());
   const followup=automatic && !unclearStock && continuation(item,text,category,now,e.timestamp);
-  // A new request can reuse the same conversation. Preserve the transcript
-  // while separating resolved turns, even with equal provider timestamps.
   if(item.state==="closed")for(const message of item.messages)message.resolved=true;
   const incoming={from:"customer",text,at:e.timestamp};
   // The provider can deliver a routine question after a payment or dispute
@@ -272,13 +262,9 @@ export function captureTicket(store,row,customer,e,text,now,automatic,{overflow=
   const last=item.messages.findLast(m=>m.from==="customer");
   const behind=!recovered && item.state==="open" && last && incoming.at<=last.at &&
     (item.topic==="payment" && category!=="payment" || item.topic==="support" && !["payment","support"].includes(category));
-  // Restore in outbox order across separate cancellations. A live message
-  // (especially a payment warning) takes precedence at the same timestamp.
   if(recovered){
     incoming.recoveredAtPosition=recovered;
     item.messages.push(incoming);
-    // Resolved history belongs to a previous case, even if a delayed
-    // question predates it. Keep the active case visible and untruncated.
     item.messages.sort((a,b)=>Number(!!b.resolved)-Number(!!a.resolved) || a.at-b.at ||
       (a.recoveredAtPosition??Number.MAX_SAFE_INTEGER)-(b.recoveredAtPosition??Number.MAX_SAFE_INTEGER));
   }else if(behind){

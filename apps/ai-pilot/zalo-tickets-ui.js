@@ -109,8 +109,6 @@ export function inboxDesk(main,right,s,request,{group,node,button},target,reveal
     if(t.state==="open")change("working",tr("Nhận xử lý","Take request"));
     change("closed",tr("Đánh dấu xong","Mark as done"));
     if(["pending","sending","unknown","deferred"].includes(t.delivery))return;
-    // A reply in another conversation may consume the last send slot.
-    // Keep the editor available for drafts without queuing an automatic send.
     const sendBlocked=!!s.held || (!s.providerPlan && s.used>=s.limit);
     const form=group(card,tr("Trả lời khách","Reply to customer"));
     if(t.suggestions?.length)node(form,"small",tr("Chọn để điền nháp. Kiểm tra rồi bấm Gửi.","Select a draft. Review it before sending."),"quiet");

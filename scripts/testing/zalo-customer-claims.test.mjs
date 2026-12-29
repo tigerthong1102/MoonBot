@@ -148,8 +148,6 @@ it.each(["Em chuyển 60000 rồi nhé","Em chuyển 60000 cho shop rồi","Chuy
   "Shop ơi, mình vừa chuyển 60k cho đơn sắp đặt","Em chuyển rồi, đừng thu tiền nữa","Mình đã cọc 30.000 nhé"])(
   "requires verification before handling a purchase after a separate payment claim: %s",async text=>{
     if(text.includes("\n")){
-      // The explicit consent shortcut covers one line only. Obtain a
-      // grant before the customer sends a multi-line payment message.
       await chat("Mai","Xin chào");
       await chat("Mai","Đồng ý");
       expect(replies("Mai").at(-1)).toContain("Đã ghi nhận");

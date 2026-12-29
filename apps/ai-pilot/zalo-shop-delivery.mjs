@@ -25,8 +25,6 @@ export function shopDelivery({store,ledger,slot,provider,clock,enabled,allowed,l
     captureTicket(target,row,request.customer,{timestamp:request.at},request.question,clock(),false,{recovered:position});
     return true;
   }
-  // The webhook was already acknowledged. Hand unanswered questions to the
-  // owner before cancellation. The enclosing change saves the shop once.
   function withdrawAnswers(row,next) {
     const batch={...store,save(){}};
     store.cancelPending(row,"answers",(payload,position)=>{

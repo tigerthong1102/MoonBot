@@ -89,8 +89,6 @@ function closeSpelling(typed:string,key:string){
   let i=0;
   while(i<Math.min(x.length,y.length) && x[i]===y[i])i++;
   if(x.length===y.length && x[i]===y[i+1] && x[i+1]===y[i] && x.slice(i+2)===y.slice(i+2))return true;
-  // A doubled key is common on phones ("gàa"). Short substitutions
-  // like ga/ca still must not turn into an inferred item.
   if(Math.max(x.length,y.length)<4)
     return x.length===y.length+1 && [...x].some((letter,j)=>j>0 && letter===x[j-1] && x.slice(0,j)+x.slice(j+1)===y);
   return x.slice(i+Number(x.length>=y.length))===y.slice(i+Number(y.length>=x.length));

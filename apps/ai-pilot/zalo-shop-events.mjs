@@ -22,14 +22,10 @@ export function shopEvents(store,clock,desk=false) {
   function emit(row,o,start,prompt,step,retry=false) {
     const {book,roles}=row.data;
     if(book.driverRetries && (o.phase!=="shipping" || step==="dispatch"))delete book.driverRetries[o.id];
-    // Defer an unsent ticket intact. Only stop a kitchen that could
-    // already have received the assignment for this order.
     if(o.hold && o.phase==="kitchen" && !o.kitchenPaused && roles.kitchen &&
       store.kitchenStarted(row,o.id,roles.kitchen.chat))pauseKitchen(book,o);
     // A status snapshot may include the old address and confirmation code.
     store.cancelPending(row,"status-"+o.id,o.paymentReview?payload=>!payload.replyScope?.paymentNotice:undefined);
-    // Retire obsolete customer challenges before deferring or releasing the
-    // rest of the ticket. Older encrypted rows predate addressRevision.
     if(o.phase==="kitchen")store.cancelPending(row,o.id,({replyScope,text})=>{
       if(replyScope?.addressRevision!==undefined)
         return !o.proposedAddress || replyScope.addressRevision!==o.revision;
@@ -165,8 +161,6 @@ export function shopEvents(store,clock,desk=false) {
     const active=latest && !["done","cancelled"].includes(latest.phase);
     const care=store.inbox.care;
     const request=careRequest(admitted,book,()=>care.read(row,customer),active);
-    // An unparsed reminder can be just one clause of a cancellation,
-    // correction or payment claim. The active order must see the whole turn.
     if(request?.privateConflict){
       if(active){
         holdPrivateChange(book,latest,request.financial);
@@ -213,8 +207,6 @@ export function shopEvents(store,clock,desk=false) {
       }
       store.save(row);return true;
     }
-    // An acknowledgement can repeat the quantity and SKU verbatim. Only
-    // consume an isolated receipt for the matching fulfilled item.
     const excess=/(?<!\p{L})dư(?!\p{L})/iu.test(admitted.normalize("NFC"));
     if(!excess && latest?.phase==="done" && latest.items.length===1){
       const item=latest.items[0];
@@ -299,8 +291,6 @@ export function shopEvents(store,clock,desk=false) {
       captureTicket(store,row,customer,e,admitted,clock(),desk===true);
       return true;
     }
-    // A price enquiry quotes a total without opening an order. Never silently
-    // discard a follow-up confirmation, or reopen a customer's closed order.
     const confirmation=!active && /^(?:chot|confirm) (dh\d+)-\d+$/.exec(text);
     if(confirmation && !book.orders.some(o=>o.sender===customer && o.id.toLowerCase()===confirmation[1])){
       captureTicket(store,row,customer,e,admitted,clock(),desk===true && !store.atLimit(row));
@@ -314,8 +304,6 @@ export function shopEvents(store,clock,desk=false) {
     if(active && autoTopic(admitted) && tryGuide())return true;
     const ticket=!active && store.inbox.find(row,customer);
     // A full ticket can have older instructions outside its retained history.
-    // Customers often send one instruction in several short messages.
-    // Read only this customer's unresolved messages, never staff suggestions.
     const pending=ticket && ticket.state!=="closed"?ticket:undefined;
     const unresolved=pending?.messages.filter(m=>!m.resolved)??[];
     const turns=unresolved.filter(m=>m.from==="customer");

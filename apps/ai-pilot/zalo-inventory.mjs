@@ -103,8 +103,6 @@ export function inventoryStore(db,key,clock){
     log(row,"sale",o.items.map(({name,unit,count})=>({name,unit,count:-count})),o.id);
   }
   function writeOff(row,o) {
-    // Cancel releases the reservation. Remove that same quantity from
-    // capacity in this transaction, without recording a sale or a refund.
     if(o.phase!=="cancelled" || o.writtenOff || !o.items.length)invalid();
     const rows=stockRows(row.data);
     const lines=o.items.map(i=>{

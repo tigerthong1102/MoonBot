@@ -151,7 +151,6 @@ export function businessBooks({ledger,settings,clock=Date.now}) {
     if(legacy) item.estimated=true;
     if(o.sender) item.party="KH-"+createHmac("sha256",key).update(token(a,["party",o.sender])).digest("hex").slice(0,12).toUpperCase();
     apply(a,item,previous,at,closed,legacy?undefined:paymentCodeFor(row,o));
-    // Live slips must use only the reference recorded for this receivable.
     if(item.paymentCode)o.paymentCode=item.paymentCode;
     else delete o.paymentCode;
   }

@@ -55,17 +55,11 @@ export function careRequest(input,book,read,active=false){
     // Field values can contain commands too, even without punctuation.
     // Do not preserve any part of a mixed profile or present it as an address.
     const card=input.includes(":") && profile(input.slice(input.indexOf(":")+1).trim());
-    // Distinguish the accented name Thanh Toàn from a payment. Delivery
-    // by itself is also a legitimate preference, not a dispatch instruction.
     const signals=input.normalize("NFC").replace(/thanh\s+toàn(?!\p{L})/giu,"name")
       .replace(/(\bpreference\s*:\s*)(?:home\s+)?delivery\.?(?=[ \t]*(?:;|\n|$))/gi,"$1choice");
     const financial=mentionsPayment(signals) || /\b(?:chuyen khoan|thanh toan|tien coc|da ck|refund|payment|paid|deposit)\b/.test(fold(signals));
     if(financial || /\b(?:huy don|huy giao|dung giao|dung ship|khoan giao|khong (?:giao|lay|nhan)|tam dung|doi dia chi|doi don|quay (?:ve|dau)|tai xe|di ung|cancel|hold|stop|delivery|deliver|allergic|allergy|change my|do not|don['’]t)\b/.test(fold(signals)))
       return {privateConflict:true,financial,english};
-    // During a live sale permit numeric fields, standalone names, and
-    // explicit choices. Addresses and unstructured notes can change fulfilment.
-    // Accent folding merges names such as Tiến with tiền (money). Keep
-    // those syllables distinct when looking for a verb and its object.
     const nameWords=card?.name && fold(card.name.replace(/(?:^| )(?:Nhân|Trà|Hoàn|Nhàn|Tiến|Tiên)(?= |$)/gu," name"));
     const nameOnly=card?.name && /^(?:\p{Lu}\p{Ll}+\s*){1,5}$/u.test(card.name) &&
       !/(?:^| )(?:Hủy|Huỷ|Dừng|Đừng)(?: |$)/u.test(card.name) &&

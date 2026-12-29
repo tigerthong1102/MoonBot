@@ -155,7 +155,6 @@ export function orderTransfer(data,cmd,now,hasReceipt){
       typeof dst.name!=="string" || !dst.name.trim() || dst.name.length>100)return;
     const id=randomUUID();
     o.sale={id,destination:cmd.provider==="sapo"?{store:dst.store}:{store:dst.store,branch:dst.branch,name:dst.name},provider:cmd.provider,state:"claimed",at:now,snapshot:snapshot(o)};
-    // Freeze the same reference as salePlan. Earlier claims used just the order ID.
     if(cmd.thread)o.sale.shopCode=shopCode(cmd.thread);
     return {id,...sale(o)};
   }

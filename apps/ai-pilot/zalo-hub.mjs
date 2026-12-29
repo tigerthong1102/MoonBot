@@ -60,7 +60,6 @@ export function createShop(options) {
       if(channel?.enabled(owner))items.push(await channel.execute(owner,session,b,authorize));
     }
     const count=items.reduce((n,item)=>n+(item.count??0),0);
-    // A paused bot must not hide a conversation the owner can answer now.
     const active=new Set(rows.filter(row=>row.phase==="active").map(row=>row.thread));
     const first=items.find(item=>item.kind==="payment") ?? items.find(item=>item.kind==="refund") ??
       items.find(item=>item.kind==="order") ?? items.find(item=>item.kind==="question" && active.has(item.thread)) ??

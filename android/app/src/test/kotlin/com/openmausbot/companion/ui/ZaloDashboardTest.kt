@@ -131,7 +131,6 @@ class ZaloDashboardTest {
     }
 
     @Test fun historyIgnoresSearchAndStaysOutOfSharedSlipsWhileQuotaRefreshes() {
-        // Background reads must not consume the quota or expire a customer's history.
         val response = AtomicReference(snapshot(atQuota = true))
         val available = snapshot()
         val expired = snapshot(historyExpired = true)

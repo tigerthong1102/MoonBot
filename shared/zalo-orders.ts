@@ -76,8 +76,6 @@ export function holdPrivateChange(b:OrderBook,o:Order,financial:boolean) {
   const reason=financial?"Khách nhắc thanh toán khi gửi thông tin riêng. Đối chiếu tiền và hỏi lại khách.":
     "Có thông tin riêng trong lúc xử lý đơn. Hỏi lại khách trước khi tiếp tục.";
   if(o.hold && o.deliveryReview){
-    // Preserve the failed-delivery decision. For a pending address, use
-    // hold() below to retire both the old proposal and its confirmation.
     o.revision++;
     note(b,o,"owner",reason);
     return;
@@ -145,8 +143,6 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
     const chat=chatLine(rawPart,sorted,allowBare && parts.length===1,parts.length===1);
     if(chat?.choices && parts.length===1){
       choices=chat.choices;spelling=chat.spelling;
-      // "Pickup" can belong to the product name. With two plausible readings
-      // ask for the exact item first and leave fulfillment undecided.
       if(englishPickup){
         const full=normalizeOrderText(text).replace(/(?:,? please)?[.!]*$/,"");
         const other=chatLine(full,sorted,false,true);
@@ -194,8 +190,6 @@ function parse(text: string, products: Product[], pending?: Item, pickupReply=fa
     const draft=Number.isNaN(n)?quantity(part.slice(0,part.indexOf(" "+hit.key+" ")),p.unit):n;
     items.push({name:p.name,price:p.price,count:draft || 0,...(p.unit?{unit:p.unit}:{})});
   }
-  // Preserve noun accents within exact menu names before accent folding.
-  // “bò trứng” and “bỏ trứng” must never have the same interpretation.
   let preparationInput=raw.toLowerCase();
   for(const item of items){
     const name=item.name.normalize("NFC").toLowerCase();
@@ -222,18 +216,13 @@ export function catalogPurchase(text:string,products:Product[],mode:"exact"|"rev
     draft.items.every(i=>i.count>0 && normalized.includes(normalizeOrderText(i.name)));
 }
 
-// Before reserving an order number, require evidence from the same parser that
-// builds the quote. Unrecognised work belongs in the inbox, not in the ledger.
 export function hasOrderDetails(raw:string,products:Product[],choiceOnly=false) {
   const text=normalizeOrderText(raw);
   const draft=parse(raw,products);
   if(choiceOnly)return !!(draft.choices?.length && draft.loose && !draft.conflict && !draft.instruction);
   if(draft.items.length || draft.choices?.length || draft.clarify)return true;
-  // Only a stand-alone fulfilment choice starts a draft before a product.
   if(!draft.conflict && (draft.pickup && /^(?:(?:minh|mik|em|e|toi|anh|chi) )?(?:tu lay|den lay|toi lay|ghe lay|qua lay|lay tai (?:quan|tiem)|pickup|pick up|mang ve)(?: nhe| nha| a| please)?[.!]*$/.test(text) ||
     draft.address && /^(?:giao|ship|dia chi|dc|gui toi)\b/.test(text) && validAddress(draft.address)))return true;
-  // An ambiguous bundle intentionally has no parsed lines. Keep it under
-  // review instead of dropping a known catalog selection or a deposit dispute.
   if(draft.conflict && products.some(p=>(" "+text.replace(/[.,!?;]/g," ")+" ").includes(" "+normalizeOrderText(p.name)+" ")))return true;
   if(/\b(?:huy|cancel)\b/.test(text) && mentionsPayment(raw))return true;
   return !!(draft.loose && (!draft.conflict || draft.measure || draft.pickup ||
@@ -242,8 +231,6 @@ export function hasOrderDetails(raw:string,products:Product[],choiceOnly=false) 
 
 const deliveryRecipient=/\bchuyen cho (?:bao ve|le tan)(?: nhe| nha| a)?(?=[.,;!?]|$)/;
 export function hasPreparation(text:string,original?:string) {
-  // Keep accented instructions such as “bỏ” distinct from catalog words
-  // such as “bò”, even when a customer sends the instruction separately.
   if(original){
     const raw=original.normalize("NFC");
     if(explicitRestriction.test(raw) || /(?:^|[,;]\s*)(?:ít|để riêng|tách riêng|đừng cho|dị ứng)\s/iu.test(raw))return true;
@@ -290,11 +277,7 @@ const tendered=new RegExp("\\b(?:da|vua|moi) "+tender+" "+cashValue+"\\b");
 const completedCash=new RegExp("\\b(?:"+collectionActor+" "+collect+"|"+tender+") "+cashValue+
   "(?: ?(?:d|dong|vnd|₫))?(?: (?:cho |qua )?(?:"+collectionActor+"|shop|quan|momo|zalopay)| cua (?:em|minh|toi|anh|chi|khach))? (?:roi|xong)\\b");
 
-// Ticket labels, prior messages and live orders must see the same payment
-// evidence. Classify physical units before accent folding, never afterwards.
 export function paymentText(raw:string) {
-  // Join the verb and amount in receipts such as "chuyển: 60.000đ".
-  // Keep numeric separators and the original (accented) item units.
   const source=raw.normalize("NFC").toLowerCase()
     .replace(/(\p{L})\s*[:：,–—-]+\s*(?=\d)/gu,"$1 ")
     .replace(/\s+/g," ");
@@ -309,8 +292,6 @@ export function paymentText(raw:string) {
       const subject=normalizeOrderText(source.slice(Math.max(0,offset-72),offset)
         .replace(/(?<!\p{L})tiện(?!\p{L})/gu,"convenient"));
       if(/\b(?:tien(?: (?:hang|coc|ship|giao hang|com|don hang|an|nha|phi|dich vu|xe|do an|mon|nuoc))?|khoan nay)(?: (?:em|minh|anh|chi|toi|khach|shop|tai xe|shipper|da|moi|vua|thi)){0,4}$/.test(subject))return match;
-      // A counter such as "phần" may describe a share of a payment. An
-      // explicit balance or payment channel outweighs a possible item unit.
       if(normalizeOrderText(unit)==="phan"){
         const after=normalizeOrderText(source.slice(offset+match.length,offset+match.length+100)).replace(/^[\s,.;:!?]+/,"");
         if(remainingPayment.test(after))return match;
@@ -323,8 +304,6 @@ export function paymentText(raw:string) {
       }
       return "items";
     });
-  // Only join amounts across sentence breaks after classifying goods.
-  // Otherwise "Tiền em đã chuyển. 2 phần..." becomes a handoff of food.
   const receipts=text.replace(/(\p{L})\s*[;.!?…]+\s*(?=\d)/gu,"$1 ");
   return normalizeOrderText(receipts.replace(/(?<![\p{L}\p{N}])cốc(?![\p{L}\p{N}])/gu,"cup"));
 }
@@ -529,8 +508,6 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     return o;
   }
   if (committed(o)) {
-    // A pure request to try again still needs owner confirmation. Do not
-    // authorize a retry from a message with payment, address or item changes.
     if(o.deliveryReview && o.driverPaused && o.deliveryFailed &&
         /^(?:(?:em|minh|toi) (?:nghe may roi|(?:dang )?o nha roi)[,.]? )?(?:(?:shop|nho shop|nho shipper|please) )?(?:giao lai|ship lai|quay lai|try again|retry delivery|redeliver)(?: (?:giup|cho) (?:em|minh|toi))?(?: di)?(?: shop)?(?: nhe| a| please)?[.!]*$/.test(text)){
       o.revision++;
@@ -578,8 +555,6 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
   }
   const correction=guessing && agrees ? o.choices?.[0] : undefined;
   if(guessing && /^(?:không(?: phải)?|khong(?: phai)?|ko|no|nope)[.!]?$/iu.test(reply)){
-    // The customer rejected the interpretation. Do not silently reuse its
-    // amount or delivery choice, or let a late "yes" confirm the old guess.
     o.spelling=undefined;o.choices=undefined;o.loose=undefined;
     o.address="";o.pickup=false;o.fee=0;o.total=0;o.revision++;
     o.question=o.replyLanguage==="en" || /^no/i.test(reply)
@@ -610,8 +585,6 @@ export function receiveOrder(b: OrderBook, e: OrderEvent): Order | undefined {
     if(!validQuantity(count,item.unit) || (item.count && item.count!==count))p.conflict=true;
     else item.count=count;
   }else if(o.measure && (p.items.length || p.loose))p.conflict=true;
-  // Accept one exact alternative only as a fresh draft. Never carry an old
-  // destination or quantity across a different product or an explicit “no”.
   if(guessing && !correction && !p.conflict && !p.choices && p.items.length===1 && !p.instruction &&
       (replacement || p.items[0].name!==o.choices?.[0] || (p.items[0].count && p.items[0].count!==o.loose)) &&
       (" "+normalizeOrderText(replacement || reply).replace(/[,，](?= |$)/g,"").replace(/[.!]+$/,"")+" ").includes(" "+normalizeOrderText(p.items[0].name)+" ")){
@@ -722,7 +695,6 @@ export function stepOrder(b: OrderBook,id: string,revision: number,action: Order
     if(o.driverPaused && o.phase==="shipping" && !o.pickup) {
       delete o.driverPaused;
       // Without dispatch confirmation the driver can still be holding the goods.
-      // Keep the return check required until dispatch or delivery is confirmed.
       if(o.dispatched)delete o.deliveryFailed;
       delete o.deliveryReview;
       note(b,o,"driver","Tiếp tục "+o.id+" · "+o.address+" · "+collection(o));
@@ -824,15 +796,12 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
     .replace(/^(?:cho (?:minh|em|toi)|minh|em|toi) xin gia /,"gia ")
     .replace(/^(?:(?:khach|minh|em|toi|cho minh|cho em|cho toi) )?(?:chi )?hoi gia /,"gia ")
     .replace(/^((?:bao gia|xin gia|gia) .+?)(?:, ?| )(?:chua|khong) (?:dat|mua)(?: hang)?(?: dau| nhe| a)?$/,"$1");
-  // A catalog name takes precedence over a possible conversation suffix.
   const question=priceQuery.replace(/^((?:bao gia|xin gia|gia) .+?) (?:hom nay|thoi|nhe|please)$/,
     (full:string,short:string)=>b.shop.products.some(p=>full.endsWith(" "+normalizeOrderText(p.name)))?full:short);
   const service=servicePriceQuestion(question,b.shop.products);
   const intent=service ?? question.replace(/ la bao nhieu\b/," bao nhieu").replace(/ het bao nhieu$/," bao nhieu");
   if (/^(?:gia |bao gia |xin gia )| (?:gia )?(?:bao nhieu|may tien|nhieu tien)(?: tien)?(?: vay| a| nhe)?$/.test(intent)) {
     const words=intent.replace(/^(?:gia |bao gia |xin gia )/,"").replace(/ (?:gia )?(?:bao nhieu|may tien|nhieu tien)(?: tien)?(?: vay| a| nhe)?$/,"");
-    // Match price phrasing without accents, then parse the customer's own
-    // spelling of the item. "Miến tôm" and "miễn tôm" fold to the same text.
     const source=withoutCourtesy(input).trim().replace(/\s+/g," ");
     const folded=normalizeOrderText(source);
     const ask=(text:string)=>{
@@ -841,7 +810,6 @@ export function serviceAnswer(b:OrderBook,input:string,order?:Order,onShortage?:
       return parse(normalizeOrderText(original)===text?original:text,b.shop.products,undefined,false,true);
     };
     let detail=ask(words);
-    // A measured price enquiry may name several alternatives, never an order.
     const weight=detail.conflict && !detail.items.length && !detail.address &&
       /^((?:\d{1,5}(?:[.,]\d{1,2})?|mot)\s*(?:kg|ky|ki|kilo|g|gram|gam)) (.+)$/.exec(words);
     if(weight){

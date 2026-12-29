@@ -65,9 +65,6 @@ export function shopStore(ledger,key,clock,slot,books) {
     if (!row) return;
     return {...row,data:JSON.parse(open(key,scope(row,"data"),row.data))};
   }
-  // A queued retry can be cancelled by a new instruction, role change,
-  // privacy withdrawal, expiry or pause. Check the exact outbox row before
-  // sealing the book. Never infer a failed delivery from an ordinary stop.
   function reconcileRetries(row,book) {
     const status=db.prepare("SELECT status FROM zalo_shop_outbox WHERE endpoint=? AND id=? AND role='driver' AND orderId=?");
     for(const [orderId,id] of Object.entries(book.driverRetries)){
@@ -232,8 +229,6 @@ export function shopStore(ledger,key,clock,slot,books) {
     if(paused && item?.expiredDriverStop===1 && item.status==="cancelled"){
       item=latest.get(row.endpoint,role,orderId,1);
     }else if(paused && item?.content.byteLength) {
-      // A stop notice cannot acknowledge the assignment it suspends. Never
-      // skip a newer assignment merely because it is still in the queue.
       const notice=JSON.parse(open(key,scope(row,item.id),item.content));
       if(notice.recipient!==chat)return false;
       if(notice.text.startsWith("Tạm dừng "+orderId+"."))item=latest.get(row.endpoint,role,orderId,1);

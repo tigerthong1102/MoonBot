@@ -1,5 +1,5 @@
 import {normalizeOrderText as fold,money,used,mentionsPayment} from "../../shared/zalo-orders.ts";
-import {quantity,scaled,englishUnit} from "../../shared/zalo-units.ts";
+import {quantity,scaled,englishUnit,handoffUnit} from "../../shared/zalo-units.ts";
 
 // Only an explicit instruction can populate the customer card. Do not mine
 // delivery notes, guess a person's identity, or insert these fields in orders.
@@ -190,7 +190,8 @@ export function stockStatement(text,answer,item,items,allowUnnamed){
   for(const {words} of stockClauses(text,item,items,allowUnnamed)){
     if(/^da (?:ban|dat|mua)\b/.test(words))return review;
     const predicate=words.replace(/^(?:is |are |deu |da |vua |hien |nhung )+(?:both )?/,"")
-      .replace(/(?:^| and )sold (?:by (?:the )?[a-z]+|individually|separately)$/,"");
+      .replace(/(?:^| and )sold (?:by (?:the )?([a-z]+)|individually|separately)$/,
+        (phrase,unit)=>!unit || handoffUnit(unit,true) || /^(?:weight|volume|length|unit|kilogram|kilo|pound|gram|litre|meter|metre|dozen)$/.test(unit)?"":phrase);
     const denial=/^(?:het|chua (?:co|du)|khong (?:co|con|du)|sold out|out of stock|unavailable|not (?:available|in stock|enough))\b/.exec(predicate);
     if(denial){
       const rest=predicate.slice(denial[0].length).trim();

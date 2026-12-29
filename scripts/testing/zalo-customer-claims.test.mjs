@@ -603,6 +603,7 @@ it.each([
   "DH001 giao thiếu, em không lấy hàng nữa","DH001 giao thiếu, dừng tất cả giúp em",
   "Hôm qua DH001 giao thiếu. Chiều nay em đi vắng, lúc đó đừng qua nữa nhé.",
   "Hôm qua DH001 giao thiếu, nay em đã nói với tài xế là em không nhận hàng nữa.",
+  "Hôm qua DH001 giao thiếu, mai nhà em đi vắng nên em đã báo tài xế là em không nhận hàng nữa.",
   "DH001 giao thiếu, em không nhận đồ nữa","DH001 giao thiếu, dừng hết đi",
   "DH001 giao thiếu, hôm nay gửi tới 25 Lê Lợi giúp em.",
   "Hôm qua, đơn hàng em vừa đặt có mã là DH001 giao thiếu, còn đơn của em đang trên đường thì em vừa bảo tài xế quay về.",

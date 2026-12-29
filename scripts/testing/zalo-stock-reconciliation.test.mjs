@@ -513,6 +513,8 @@ it.each([
   ["Cơm gà","Cơm gà còn 2 suất, nhưng đã bán một suất.","review"],
   ["Coffee","Coffee is in stock, sold by the cup.","confirmed"],
   ["Coffee","Coffee is in stock, sold by weight.","confirmed"],
+  ["Coffee","Coffee is in stock, but sold by mistake.","review"],
+  ["Coffee","Coffee is in stock, but one already sold by the cup.","review"],
   ["Coffee","Coffee is in stock, but one already sold by phone.","review"],
   ["Coffee","Coffee is in stock, but one already sold separately.","review"],
   ["Coffee","Coffee is available and sold individually.","confirmed"],

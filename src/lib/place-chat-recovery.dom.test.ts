@@ -8,10 +8,12 @@ import { resetPlaceChatForTest } from "./place-chat";
 
 class Source {
   static opened: Source[] = [];
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
   onmessage: ((event: { data: string; lastEventId: string }) => void) | null = null;
   constructor(readonly url: string) { Source.opened.push(this); }
   close() {}
-  send(frame: object) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: "" }); }
+  send(frame: object, lastEventId = "") { this.onmessage?.({ data: JSON.stringify(frame), lastEventId }); }
 }
 
 const id = "cloud:scout", threadId = "cloud:t1";
@@ -29,6 +31,7 @@ const shown = () => store.state.bots.find(b => b.id === id)!;
 const visible = () => visibleMessages(shown()).map(item => item.id);
 const stream = () => Source.opened.filter(item => item.url.startsWith("/api/places/cloud/events")).at(-1)!;
 let pending: ReturnType<typeof Promise.withResolvers<Response>>;
+let backgroundReads = 0;
 const reread = async () => act(async () => stream().send({ kind: "hello", resumed: false }));
 const flush = async () => act(async () => store.dispatch({ type: "error", message: null }));
 const answer = async (value: ReturnType<typeof bot>) => {
@@ -41,13 +44,16 @@ const openBot = async () => act(async () => {
 });
 
 beforeEach(async () => {
+  backgroundReads = 0;
   pending = Promise.withResolvers<Response>();
   Source.opened = [];
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("EventSource", Source);
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/bots/cloud%3Ascout?")) {
-      return new Headers(init?.headers).get("x-omb-background") ? pending.promise : Response.json({ bot: bot() });
+      if (!new Headers(init?.headers).get("x-omb-background")) return Response.json({ bot: bot() });
+      backgroundReads++;
+      return pending.promise;
     }
     if (path.startsWith("/api/bots?") || path === "/api/bots") return Response.json({ bots: [], groups: [], sections: [], botQueuedMessages: {}, computerControl: {} });
     if (path === "/api/instances") return Response.json({ instances: [] });
@@ -64,6 +70,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   resetPlaceChatForTest();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -73,7 +80,86 @@ it("shows a work reply sent between the first snapshot and the non-resumed strea
   expect(visible()).toEqual(["m1", "m2"]);
 });
 
+async function resumeStream() {
+  const previous = stream();
+  await act(async () => {
+    previous.onerror?.();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(stream()).not.toBe(previous);
+    stream().onopen?.();
+    stream().send({ kind: "hello", resumed: true });
+  });
+}
+
+it("repairs a missed reply after resuming at a newer bot frame while the first read was in flight", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  stream().onopen?.();
+  await reread();
+  expect(backgroundReads).toBe(1);
+  const stale = pending;
+  pending = Promise.withResolvers<Response>();
+  await act(async () => stream().send({ kind: "bot", bot: bot() }, "s:3"));
+  await resumeStream();
+  expect(stream().url).toContain("since=s%3A3");
+  await act(async () => stale.resolve(Response.json({ bot: bot([row("m8")]) })));
+  await flush();
+  expect(visible()).toEqual(["m1"]);
+  expect(backgroundReads).toBe(2);
+  await answer(bot([first, missed]));
+  expect(visible()).toEqual(["m1", "m2"]);
+  await resumeStream();
+  expect(backgroundReads).toBe(2);
+});
+
+it.each(["transient", "persistent"])("limits background recovery after a %s read failure", async cause => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  stream().onopen?.();
+  await reread();
+  await act(async () => pending.reject(new TypeError("offline")));
+  pending = Promise.withResolvers<Response>();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  expect(backgroundReads).toBe(2);
+  if (cause === "transient") await answer(bot([first, missed]));
+  else await act(async () => pending.reject(new TypeError("offline")));
+  await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+  expect(backgroundReads).toBe(2);
+  if (cause === "persistent") {
+    pending = Promise.withResolvers<Response>();
+    await resumeStream();
+    expect(backgroundReads).toBe(3);
+    await answer(bot([first, missed]));
+  }
+  expect(visible()).toEqual(["m1", "m2"]);
+  await resumeStream();
+  expect(backgroundReads).toBe(cause === "transient" ? 2 : 3);
+});
+
+it("does not count a mismatched transcript as recovered on the next resume", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  stream().onopen?.();
+  await reread();
+  await answer(bot([row("m4")], "cloud:t2"));
+  expect(visible()).toEqual(["m1"]);
+  pending = Promise.withResolvers<Response>();
+  await resumeStream();
+  expect(backgroundReads).toBe(2);
+  await answer(bot([first, missed]));
+  expect(visible()).toEqual(["m1", "m2"]);
+});
+
+it("cancels the delayed retry when the same bot is reopened", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await reread();
+  await act(async () => pending.resolve(Response.json({}, { status: 503 })));
+  await openBot();
+  await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+  expect(backgroundReads).toBe(1);
+  expect(visible()).toEqual(["m1"]);
+});
+
 it("links a newer streamed reply to its missed parent and keeps live patches", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  stream().onopen?.();
   await reread();
   stream().send({ kind: "message.patch", threadId, message: { ...first, text: "updated" } });
   stream().send({ kind: "message", threadId, message: row("m3", missed.id) });
@@ -81,6 +167,8 @@ it("links a newer streamed reply to its missed parent and keeps live patches", a
   expect(visible()).toEqual(["m1", "m2", "m3"]);
   expect(shown().messages[0].text).toBe("updated");
   expect(shown().activeLeafId).toBe("m3");
+  await resumeStream();
+  expect(backgroundReads).toBe(1);
 });
 
 it("does not repeat the streamed reply or move the leaf back on a duplicate snapshot", async () => {

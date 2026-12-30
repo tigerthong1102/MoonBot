@@ -13,10 +13,10 @@ export type WorkDecision =
   | { phase: "applied"; receipt?: OptionCardData; routing?: Route; routingState?: "dispatched" | "held_for_review"; checking?: boolean;
       verification?: "unknown" | "dispatching"; legacyDecline?: true; error?: string; navigationError?: string; result?: TeamSetupResult };
 type AppliedDecision = Extract<WorkDecision, { phase: "applied" }>;
-export type WorkDecisionUpdate = { type: "workDecision"; key: string; snapshot?: WorkSourceSnapshot; expected?: WorkDecision; decision?: WorkDecision };
+export type WorkDecisionUpdate = { type: "workDecision"; key: string; snapshot?: WorkSourceSnapshot; reconcile?: boolean; expected?: WorkDecision; decision?: WorkDecision };
 export const workDecisionKey = (threadId: string, requestId: string) => JSON.stringify([threadId, requestId]);
 
-export function updateWorkDecision(state: AppState, { key, decision, expected, snapshot }: WorkDecisionUpdate): AppState {
+export function updateWorkDecision(state: AppState, { key, decision, expected, snapshot, reconcile }: WorkDecisionUpdate): AppState {
   if (expected && state.workDecisions?.get(key) !== expected) return state;
   if (snapshot?.threadId && decision?.phase === "applied" && decision.receipt) {
     const live = workSourceSnapshot(state, decision.receipt, snapshot.threadId);
@@ -24,7 +24,7 @@ export function updateWorkDecision(state: AppState, { key, decision, expected, s
     const prior = liveWorkOutcome(snapshot.threadId, decision.receipt, decision.result, snapshot, true, previous)?.routing ?? previous;
     const pinned = liveWorkOutcome(snapshot.threadId, decision.receipt, decision.result, live, true, prior)?.routing ?? prior;
     const checked = checkLiveRouting(snapshot.threadId, decision, live, pinned);
-    if (checked === decision && decision.routing) state = reconcileSource(state, key, snapshot, decision.receipt, decision.routing);
+    if (reconcile && checked === decision && decision.routing) state = reconcileSource(state, key, snapshot, decision.receipt, decision.routing);
     decision = retainRoutingIdentity(checked, pinned);
   }
   const workDecisions = new Map(state.workDecisions);
@@ -240,7 +240,7 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
   const checking: WorkDecision = { ...current, checking: true };
   dispatch({ type: "workDecision", key, expected: current, decision: checking });
   let decision: WorkDecision | undefined = current;
-  let verifiedSnapshot: WorkSourceSnapshot | undefined;
+  let reconcile = false;
   try {
     const card = current.phase === "uncertain" ? (await readMessage(threadId, messageId))?.card
       : current.receipt ?? (current.result && { ...offer, teamSetupRequest: { ...setup, result: current.result } });
@@ -261,7 +261,7 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
         return;
       }
       decision = retainRoutingIdentity(verified, pinned);
-      if (verified === fetched) verifiedSnapshot = snapshot;
+      reconcile = verified === fetched;
     } else if (request.result || card.answered || card.dismissed || card.expired) {
       decision = { phase: "applied", receipt: card, result: request.result };
     } else if (!card.held && request.workBotOffer.contextBlock === setup.workBotOffer.contextBlock) {
@@ -270,7 +270,7 @@ export async function refreshWorkDecision(threadId: string, messageId: string, o
   } catch {
     if (current.phase === "uncertain") decision = { phase: "uncertain", error: t("error.plain.connection") };
   } finally {
-    dispatch({ type: "workDecision", key, expected: checking, decision, snapshot: verifiedSnapshot });
+    dispatch({ type: "workDecision", key, expected: checking, decision, snapshot, reconcile });
   }
 }
 

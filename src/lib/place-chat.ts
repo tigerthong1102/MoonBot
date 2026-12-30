@@ -160,15 +160,28 @@ export function closePlaceBot(key: string): void {
 
 /** Reads the bot again (the stream started over, or resumed from too far back): as background work, which My Cloud
  * never counts as the person using it. */
-async function reread(key: string, current: () => boolean): Promise<void> {
-  try {
-    const reconcile = beginPlaceRead(key);
-    const { bot } = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(key)}?messages=${OPEN_MESSAGES}`, { background: true, cache: "no-store" });
-    if (!current() || bot?.id !== key || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== placeKeyOf(key)) return;
-    if (reconcile?.(bot)) placeFrame({ kind: "bot", bot: placeBot(bot) } as unknown as ServerFrame);
-  } catch {
-    // The stream's own retry reads again.
-  }
+function reread(key: string, current: () => boolean, applied: () => void): () => void {
+  const reconcile = beginPlaceRead(key);
+  const controller = new AbortController();
+  const { signal } = controller;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const read = async (retry: boolean) => {
+    if (signal.aborted || !current()) return;
+    try {
+      const { bot } = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(key)}?messages=${OPEN_MESSAGES}`, { background: true, cache: "no-store", signal });
+      if (signal.aborted || !current() || bot?.id !== key || !Array.isArray(bot.messages) || placeKeyOf(bot.threadId) !== placeKeyOf(key)) return;
+      const update = reconcile?.(bot);
+      if (update === undefined) return;
+      if (update) placeFrame({ kind: "bot", bot: placeBot(bot) } as unknown as ServerFrame);
+      applied();
+    } catch (error) {
+      if (!retry || signal.aborted || !current()) return;
+      if (error instanceof ApiError && (error.status < 500 || error.body?.code === "place_asleep" || error.body?.error === "asleep")) return;
+      timer = setTimeout(() => { void read(false); }, RETRY_MS[0]);
+    }
+  };
+  void read(true);
+  return () => { clearTimeout(timer); controller.abort(); };
 }
 
 interface Platform {
@@ -205,9 +218,14 @@ export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, 
   live?.stop();
   let source: ReturnType<Platform["createEventSource"]> | null = null, since: string | null = null, tries = 0, opened = false, stopped = false;
   let fallback: "available" | "opening" | "retry" = "available";
+  let needsSnapshot = false, cancelRead: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | null = null, again: ReturnType<typeof setTimeout> | null = null, looking = false, lookedAt = -Infinity;
   const place = placeKeyOf(key) ?? CLOUD_PLACE, ownServer = place !== CLOUD_PLACE;
-  const close = () => { if (source) { source.onopen = source.onerror = source.onmessage = null; source.close(); source = null; } };
+  const close = () => {
+    cancelRead?.();
+    cancelRead = undefined;
+    if (source) { source.onopen = source.onerror = source.onmessage = null; source.close(); source = null; }
+  };
   const active = () => !stopped && live?.stop === stop && !choosing && chosen.inChat && (chosen.id === null || chosen.id === key) && platform.visible();
   const needsFallback = () => !opened && fallback === "available" && tries >= FIRST_TRIES;
   const paused = () => stopped || !platform.visible() || fallback === "opening" || needsFallback() || (fallback === "retry" && !active());
@@ -251,7 +269,14 @@ export function keepLive(key: string, cannot: () => boolean | Promise<boolean>, 
       try { frame = JSON.parse(event.data); } catch { return; }
       if (frame.kind === "ping") return;
       if (frame.kind === "hello") {
-        if (frame.resumed !== true) void reread(key, () => source === current && live?.stop === stop && !stopped);
+        if (frame.resumed !== true || (needsSnapshot && !cancelRead)) {
+          cancelRead?.();
+          needsSnapshot = true;
+          cancelRead = reread(key, () => source === current && live?.stop === stop && !stopped, () => {
+            needsSnapshot = false;
+            cancelRead = undefined;
+          });
+        }
         return;
       }
       if (frame.kind === "power") {

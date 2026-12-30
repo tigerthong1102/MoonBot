@@ -43,13 +43,13 @@ export function beginPlaceRead(id: string) {
   const generation = start.transcriptGeneration[threadId];
   const deletion = start.botDeletionRevision[id];
   return (snapshot: Bot) => {
-    if (read !== latest || store !== attached || snapshot.id !== id || snapshot.threadId !== threadId || snapshot.hidden) return false;
+    if (read !== latest || store !== attached || snapshot.id !== id || snapshot.threadId !== threadId || snapshot.hidden) return;
     store.flushFrames();
     const state = store.getState();
     const current = state.bots.find(row => row.id === id);
     if (state.selectedId !== id || !current || current.hidden || current.threadId !== threadId ||
         current.switchingTo || current.awaitingThreadSnapshot || generation !== state.transcriptGeneration[threadId] ||
-        deletion !== state.botDeletionRevision[id]) return false;
+        deletion !== state.botDeletionRevision[id]) return;
     store.dispatch({ type: "placeTranscript", id, threadId, transcript: mergeTranscript(before, current, snapshot) });
     return current === before;
   };

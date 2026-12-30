@@ -333,7 +333,8 @@ it.each(["", "cloud:", "s0123abcd:"])("acknowledges only the creation thread in 
   expect(status(prefix + "planned")).toBe("dispatched");
 });
 
-it.each([["owner", "before"], ["", "before"], ["owner", "during"], ["", "during"]])("pins the loaded route and owner %j arriving %s a partial read", async (ownerKey, timing) => {
+it.each([["owner", "before"], ["", "before"], ["owner", "during"], ["", "during"], ["owner", "failed"], ["", "failed-partial"]])(
+  "pins the loaded route and owner %j for a %s read", async (ownerKey, timing) => {
   const { deps, send, read, refresh } = setup();
   const result = { state: "applied", bots: [{ id: "created", action: "created", name: "Jade" }] };
   const progress = { requestId: "request", targetBotId: "created", state: "dispatching" };
@@ -342,13 +343,15 @@ it.each([["owner", "before"], ["", "before"], ["owner", "during"], ["", "during"
   const loadSource = () => Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", ...page(route) }] });
   vi.mocked(api).mockResolvedValueOnce({ result, routingState: "dispatching" })
     .mockImplementationOnce(async () => {
-      if (timing === "during") loadSource();
+      if (timing !== "before") loadSource();
+      if (timing.startsWith("failed")) throw new Error("offline");
       return page(progress);
     })
     .mockResolvedValueOnce(page({ ...route, ownerKey: "other", state: "dispatched" }))
     .mockResolvedValueOnce(page({ ...route, modelSelection: { instanceId: "local", model: "other" }, state: "dispatched" }));
   await send();
   if (timing === "before") loadSource();
+  if (timing === "failed-partial") Object.assign(deps.current(), { bots: [{ id: "host", threadId: "origin", ...page(progress) }] });
   await refreshWorkDecision("origin", "item", offer, read(), deps.dispatch, workSourceSnapshot(deps.current(), offer));
   expect(read()).toMatchObject({ verification: "dispatching", routing: route });
   Object.assign(deps.current(), { bots: [] });

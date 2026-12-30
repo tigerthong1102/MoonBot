@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">Резервный API</string>
+    <string name="plus_api_fallback_hint">Только для этого чата. Когда лимит исчерпан, перед отправкой откроется новый чат через API. Данные не пересылаются. За API может взиматься плата.</string>
+    <string name="plus_image_model">Выберите модель с поддержкой изображений.</string>
+    <string name="plus_image_limit">Вложения превышают лимит. Удалите файл или используйте фотографии меньшего размера.</string>
     <string name="phone_provider_incomplete">Неполный ответ</string>
     <string name="phone_provider_too_long">Сообщение слишком длинное. Сократите его или очистите чат.</string>
     <string name="phone_provider_key">Ключ API</string>

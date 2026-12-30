@@ -214,6 +214,14 @@ const __APP_VERSION__: string;
       onPageReviewInvalidated?(callback:()=>void):()=>void;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
+      /** Desktop only: paid StartupBot AI requests use the saved StartupBot Accounts session in Electron main. */
+      paidPlanChat?: {
+        status(): Promise<{ ready: boolean; canPrepare?: boolean; requiresSignIn?: boolean; plan?: "starter" | "plus" | "pro" | "super" | "max" | "ultra"; autoRenew?: boolean; settling?: boolean; reconciling?: boolean; receiptReview?: boolean; exhausted?: boolean; accountId?: string; sessionScope?: string; email?: string; remaining?: number; ends?: number | null; next?: number | null; models?: string[]; defaultModel?: string; attachments?: boolean; images?: boolean; imageModels?: string[] }>;
+        prepare(model: string): Promise<{ prepared: boolean }>;
+        start(input: { id: string; streamId: string; accountId: string; sessionScope?: string; plan?: string; ends?: number | null; threadId: string; model: string; text: string; history?: Array<{ question: string; answer: string }>; attachments?: { documents: string[]; images: string[] } }): Promise<{ streamId: string; accountId: string }>;
+        cancel(streamId: string): Promise<boolean>;
+        onStream(callback: (frame: { historyTruncated?: boolean; truncated?: boolean; streamId: string; threadId: string; accountId: string; seq: number; type: "delta" | "done" | "error"; delta?: string; model?: string; reason?: string; message?: string }) => void): () => void;
+      };
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
       accountSheet?: import("../../electron/cloud-account.mjs").AccountSheetBridge;
       /** Either page in this app: the one-time move's line (on its way, what arrived, coming home). */

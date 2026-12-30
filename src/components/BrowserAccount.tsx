@@ -69,9 +69,10 @@ function ProviderOptions({ select }: { select(p: Provider): void }) {
   </div>;
 }
 
-export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, emailOnly = false, connector }: {
+export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, confirmConnect, confirmSignIn, emailOnly = false, connector }: {
   offline: boolean; emailOnly?: boolean; account?: WebAccount; connector?: ReturnType<typeof connectorLinkTarget>;
-  onSignedIn(account: WebAccount): void; beforeOpen(id: string): void;
+  onSignedIn(account: WebAccount): void; beforeOpen(id: string): void; confirmConnect?(): boolean;
+  confirmSignIn?(): boolean;
 }) {
   const [choice,setChoice] = useState<Provider>();
 
@@ -82,10 +83,10 @@ export function BrowserAccount({ offline, account, onSignedIn, beforeOpen, email
       <p className="mt-1 text-[17px] font-semibold leading-6">{connector ? t("onboarding.meet.connectNamed", {name:connector.label}) : t("brand.slogan")}</p>
     </header>
     {choice && !emailOnly ? <ConnectModel key={choice.id} choice={choice} account={account}
-      beforeOpen={beforeOpen} cancel={()=>setChoice(undefined)} connector={connector} /> : <>
+      beforeOpen={beforeOpen} confirmConnect={confirmConnect} cancel={()=>setChoice(undefined)} connector={connector} /> : <>
     {!account ? <div className="w-full min-w-0 text-start">
     {offline && <p role="alert" className="mb-4 text-sm text-danger">{t("settings.account.connectionFailed")}</p>}
-    <BrowserEmail onSignedIn={onSignedIn} />
+    <BrowserEmail onSignedIn={onSignedIn} confirmSignIn={confirmSignIn} />
       {!emailOnly && <p className="mt-3 text-center text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>}
     </div> : <>
       {account.email && !connector && <AccountAppearance />}
@@ -121,8 +122,9 @@ function AccountActions() {
   </div>;
 }
 
-export function ConnectModel({ choice, account, beforeOpen, cancel, manage, connector }: {
+export function ConnectModel({ choice, account, beforeOpen, confirmConnect, cancel, manage, connector }: {
   manage?: "add" | "replace" | "another";
+  confirmConnect?(): boolean;
   connector?: ReturnType<typeof connectorLinkTarget>;
   choice: Provider; account?: {id:string;email?:string}; beforeOpen(id:string): void; cancel(): void;
 }) {
@@ -136,12 +138,16 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage, conn
   const [popupLink,setPopupLink] = useState("");
   const [waiting,setWaiting] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(()=>()=>pending.current?.abort(), []);
   const router = choice.id === "openrouter";
   async function connect(credential: {key:string} | {oauth:{state:string;code:string}}) {
+    if (confirmConnect?.() === false) return;
     const response = await post(account || manage ? "/api/web/provider" : "/api/web/temporary", {...credential,provider:choice.id,...(model ? {model} : {autoModel:true}),manage});
     if (response.ok) {
       const result = await response.json();
+      // Settings writes rotate the browser session even after the sheet closes.
+      if (!manage && !form.current) return;
       if (!result.connected || !result.id) throw Error();
       if (manage) return beforeOpen(result.id);
       if (!account || account.id !== result.id) watchSession(result.id);
@@ -197,7 +203,7 @@ export function ConnectModel({ choice, account, beforeOpen, cancel, manage, conn
       data-api-choice="" onClick={() => setUseKey(true)}>{t("postiz.useKey")}</button>
     <button className={LINK + " min-h-11"} type="button" onClick={cancel}>{t("common.cancel")}</button>
   </div>;
-  return <form className="grid w-full max-w-[420px] gap-3 text-start text-sm" onSubmit={async event => {
+  return <form ref={form} className="grid w-full max-w-[420px] gap-3 text-start text-sm" onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
     const key = String(new FormData(event.currentTarget).get("apiKey") || "").trim();

@@ -24,6 +24,23 @@ private func decodeAttachmentThumbnail(_ data: Data, maximumPixelSize: Int) -> S
     )
 }
 
+/// Normalize the displayed orientation and discard metadata before the plan upload.
+nonisolated func plusPhoto(_ data: Data, name: String) async throws -> PendingMessageAttachment {
+    guard data.count <= AttachmentPolicy.maximumImageBytes else {
+        throw AttachmentImportError.tooLarge(name, AttachmentPolicy.maximumImageBytes)
+    }
+    guard let image = decodeAttachmentThumbnail(data, maximumPixelSize: PlusAttachments.maximumPixels).value,
+          max(image.width, image.height) <= PlusAttachments.maximumPixels else { throw AttachmentImportError.unreadable(name) }
+    for quality: CGFloat in [0.88, 0.75, 0.60, 0.45, 0.30] {
+        try Task.checkCancellation()
+        if let encoded = UIImage(cgImage: image).jpegData(compressionQuality: quality),
+           encoded.count <= PlusAttachments.maximumImageBytes {
+            return PendingMessageAttachment(data: encoded, name: name, mime: "image/jpeg", kind: .image)
+        }
+    }
+    throw AttachmentImportError.tooLarge(name, PlusAttachments.maximumImageBytes)
+}
+
 enum AttachmentImportError: LocalizedError {
     case unreadable(String)
     case unsupported(String)

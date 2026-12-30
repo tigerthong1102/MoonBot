@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">予備の API</string>
+    <string name="plus_api_fallback_hint">このチャットのみ有効です。プランの上限に達すると、送信前に新しい API チャットが開きます。内容は転送されません。API の利用料がかかる場合があります。</string>
+    <string name="plus_image_model">画像に対応したモデルを選択してください。</string>
+    <string name="plus_image_limit">添付ファイルが上限を超えています。ファイルを削除するか、小さい写真を使用してください。</string>
     <string name="phone_provider_incomplete">応答が途中で途切れました</string>
     <string name="phone_provider_too_long">メッセージが長すぎます。短くするか、チャットを消去してください。</string>
     <string name="phone_provider_key">APIキー</string>

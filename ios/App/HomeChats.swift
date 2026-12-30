@@ -7,6 +7,12 @@ struct HomeChats: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date.now
     @State private var linked: LinkedAIComputer?
+    @State private var managedPlan: ManagedPlanCheck?
+    @State private var plus: MobilePlusEntry?
+    @State private var openedPlan: MobilePlusEntry?
+    @State private var failedPlan: AccountWorkspaceScope?
+    @State private var refreshPlan = UUID()
+    @Binding var checkedPlan: AccountWorkspaceScope?
     @State private var openingComputer: UUID?
     @State private var enteringKey = false
     @State private var showingComputers = false
@@ -18,6 +24,8 @@ struct HomeChats: View {
         canSwitch() && !enteringKey && !showingComputers && scenePhase == .active
     }
 
+    private var allowsComputerSwitch: Bool { allowsSwitch && session.mobilePlusDraft == nil }
+
     private struct Lookup: Hashable {
         let owner: PhoneTwinScope
         let revision: UUID
@@ -27,6 +35,28 @@ struct HomeChats: View {
     private var lookup: Lookup? {
         guard scenePhase == .active, let scope = session.liveAIAccount else { return nil }
         return Lookup(owner: scope, revision: session.workspaceLiveRevision, connections: session.connections)
+    }
+
+    @ViewBuilder private var planRow: some View {
+        if let failedPlan, failedPlan == session.accountWorkspaceScope {
+            MobilePlusRetry {
+                guard session.accountWorkspaceScope == failedPlan else { return }
+                self.failedPlan = nil
+                managedPlan = nil
+                checkedPlan = nil
+                refreshPlan = UUID()
+            }
+        } else if let plus, session.accountWorkspaceScope == plus.scope, !session.state.planOnly {
+            PlanChatLink(connectionID: plus.scope.identity.connectionID, plus: plus)
+                .buttonStyle(.borderedProminent)
+                .disabled(!allowsSwitch || openingComputer != nil)
+                .padding(.horizontal, CompanionLayout.listInset)
+        } else if let managedPlan, let name = managedPlan.name, session.accountWorkspaceScope == managedPlan.scope, !session.state.planOnly {
+            PlanChatLink(connectionID: managedPlan.scope.identity.connectionID, plan: name)
+                .buttonStyle(.bordered)
+                .disabled(!allowsSwitch || openingComputer != nil)
+                .padding(.horizontal, CompanionLayout.listInset)
+        }
     }
 
     @ViewBuilder private var companyRow: some View {
@@ -59,7 +89,7 @@ struct HomeChats: View {
 
     @ViewBuilder private func pairedSource(_ match: LinkedAIComputer) -> some View {
         Button {
-            guard allowsSwitch, openingComputer == nil else { return }
+            guard allowsComputerSwitch, openingComputer == nil else { return }
             openingComputer = UUID()
         } label: {
             HStack(spacing: CompanionSpacing.small) {
@@ -82,14 +112,14 @@ struct HomeChats: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home-linked-computer")
-        .disabled(!allowsSwitch || openingComputer != nil)
+        .disabled(!allowsComputerSwitch || openingComputer != nil)
         .padding(.horizontal, CompanionLayout.listInset)
         .task(id: openingComputer) {
             guard let attempt = openingComputer else { return }
             let fresh = await session.linkedAIComputer(for: match.scope)
             guard openingComputer == attempt, !Task.isCancelled else { return }
             openingComputer = nil
-            guard allowsSwitch, linked == match else { return }
+            guard allowsComputerSwitch, linked == match else { return }
             guard fresh == match else { linked = nil; return }
             session.switchComputer(to: match.computer.id, verified: match)
         }
@@ -112,19 +142,24 @@ struct HomeChats: View {
         let current = linked.flatMap { saved in
             saved.isCurrent(account: lookup?.owner, revision: session.workspaceLiveRevision, computers: session.connections) ? saved : nil
         }
-        let routerWorkspace = scenePhase == .active && !session.state.planOnly ? session.accountWorkspaceScope : nil
+        let workspace = scenePhase == .active ? session.accountWorkspaceScope : nil
+        let routerWorkspace = session.state.planOnly ? nil : workspace
         GeometryReader { geometry in
             ScrollView {
                 if entries.isEmpty {
-                    let needsAI = session.isMobileAccount && session.status == .live && !session.state.planOnly
+                    let paid = routerWorkspace.map { plus?.scope == $0 } ?? false
+                    let offerPersonalKey = scenePhase == .active && session.isMobileAccount && session.status == .live && !session.state.planOnly
+                        && !paid && (workspace == nil || checkedPlan == workspace)
                         && session.homeChief != nil && home.available == nil && !home.routerConnected(for: session.providerHomeScope)
                         && !(session.homeChief?.tasks ?? []).contains { $0.modelSelection?.instanceId == "openai-direct" }
+                    let needsAI = offerPersonalKey && ManagedPlanCheck.suggestSetup(in: workspace, after: managedPlan)
                     VStack(spacing: CompanionSpacing.row) {
                         HomeChiefWelcome(needsAI: needsAI)
                             .disabled(openingComputer != nil)
+                        planRow
                         companyRow
-                        if needsAI {
-                            HomeAIChoices(enteringKey: $enteringKey, showingComputers: $showingComputers, showsHint: current == nil)
+                        if offerPersonalKey {
+                            HomeAIChoices(enteringKey: $enteringKey, showingComputers: $showingComputers, showsHint: current == nil && needsAI)
                         }
                         if let current { pairedSource(current) }
                     }
@@ -134,6 +169,7 @@ struct HomeChats: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         HomeChiefWelcome(compact: true)
                             .disabled(openingComputer != nil)
+                        planRow
                         companyRow
                             .padding(.bottom, CompanionSpacing.small)
                         if let current { pairedSource(current) }
@@ -159,12 +195,67 @@ struct HomeChats: View {
                 .id(session.clientRevision)
         }
         .navigationDestination(isPresented: $showingComputers) { ConnectedComputersView() }
+        .navigationDestination(isPresented: Binding(get: { openedPlan != nil }, set: { if !$0 { openedPlan = nil } })) {
+            if let openedPlan, openedPlan.scope.identity == session.accountWorkspaceIdentity {
+                MobilePlusChat(entry: openedPlan)
+            }
+        }
+        .onChange(of: session.accountWorkspaceIdentity) { _, identity in
+            if openedPlan?.scope.identity != identity { openedPlan = nil }
+        }
         .onChange(of: session.clientRevision) { _, _ in
             enteringKey = false
             showingComputers = false
         }
-        .onChange(of: allowsSwitch) { _, allowed in if !allowed { openingComputer = nil } }
+        .onChange(of: allowsComputerSwitch) { _, allowed in if !allowed { openingComputer = nil } }
         .onDisappear { openingComputer = nil }
+        .task(id: openedPlan == nil ? workspace.map { PlusPoll(scope: $0, refresh: refreshPlan) } : nil) {
+            guard let scope = workspace, openedPlan == nil else { return }
+            var checkedUsage = false
+            await PlanActivation.observe(while: {
+                scenePhase == .active && openedPlan == nil && scope == session.accountWorkspaceScope
+            }, read: { await session.checkMobilePlus(scope) }, needsRetry: { result in
+                checkedPlan = scope
+                plus = nil
+                switch result {
+                case .unavailable:
+                    managedPlan = nil
+                    failedPlan = scope
+                    checkedUsage = false
+                    return true
+                case .active(let entry):
+                    failedPlan = nil
+                    plus = entry
+                    managedPlan = nil
+                    if home.shouldOpenPaidChat(entry, in: session, idle: allowsSwitch && openingComputer == nil) {
+                        openedPlan = entry
+                    }
+                    return false
+                case .inactive: break
+                }
+                guard !session.state.planOnly else {
+                    failedPlan = nil
+                    managedPlan = nil
+                    checkedUsage = false
+                    return true
+                }
+                guard !checkedUsage else { return true }
+                managedPlan = nil
+                let identity = scope.identity
+                let usage = try? await session.accountUsage(connectionID: identity.connectionID, revision: identity.clientRevision)
+                guard !Task.isCancelled, scope == session.accountWorkspaceScope else { return false }
+                guard let usage else {
+                    failedPlan = scope
+                    return true
+                }
+                // Only cache a successful lookup. Transient failures share the bounded plan retry schedule.
+                checkedUsage = true
+                failedPlan = nil
+                let name = usage.usage.commercial.flatMap { $0.active ? $0.displayName : nil }
+                managedPlan = ManagedPlanCheck(scope: scope, name: name)
+                return true
+            })
+        }
         .task(id: routerWorkspace) {
             guard let workspace = routerWorkspace else { return }
             let id = workspace.identity.connectionID

@@ -2,7 +2,7 @@ import {reviewTransaction} from "./workspace-review.mjs";
 import {guestArtwork} from "./ken.mjs";
 import {catalogEfforts} from "./routes.mjs";
 import { connectorRoute, readApps } from "./connections.mjs";
-import { exchangeBinding } from "./browser-session.mjs";
+import { exchangeBinding, sessionReply } from "./browser-session.mjs";
 import { featuredModel } from "./featured-model.mjs";
 import { whatsNew } from "./whats-new.mjs";
 import {media} from "./media.mjs";
@@ -64,6 +64,9 @@ export class Workspace extends DurableObject {
   webSocketClose(ws,code,reason) { ws.close(code,reason); }
   async exchange(expected, next, expiry) {
     return exchangeBinding(this.ctx.storage, expected, next, expiry);
+  }
+  planReply(expected, expiry, response) {
+    return sessionReply(this.ctx.storage,expected,expiry,response);
   }
   async alarm() {
     const binding = await this.ctx.storage.get("binding");
@@ -348,7 +351,7 @@ async function appShell(request,env,url) {
   res.headers.set("referrer-policy","no-referrer");
   if (isHtmlResponse(res)) {
     res.headers.set("cache-control","private, no-store");
-    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
+    res.headers.set("content-security-policy","default-src 'self'; script-src 'self'; connect-src 'self' wss://app.startupbot.ai https://startupbot.ai/billing/plan/; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; frame-src https://startupbot-accounts.startupbot-pilot-038904.workers.dev/account/web-check; base-uri 'none'; form-action 'self'; object-src 'none'");
   }
   return res;
 }

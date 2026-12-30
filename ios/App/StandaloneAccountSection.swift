@@ -4,7 +4,7 @@ import SwiftUI
 
 struct AIPlanLink {
     enum Section: String {
-        case plans, billing
+        case plans, billing, credits
     }
 
     private let origin: String
@@ -39,6 +39,7 @@ struct StandaloneAccountSection<Profile: View>: View {
     @State private var plan: PlanStatus = .loading
     @State private var opening: Task<Void, Never>?
     @State private var failed = false
+    @State private var billingFrom: String?
 
     private enum PlanStatus {
         case loading, available(String?), unavailable
@@ -68,28 +69,33 @@ struct StandaloneAccountSection<Profile: View>: View {
                 }
             if current && eligible {
                 planRow
-                    .task { await refreshPlan() }
+                    .task(id: session.accountWorkspaceScope) { await refreshPlan() }
                     .onDisappear {
                         opening?.cancel()
                         opening = nil
                         failed = false
                         plan = .loading
                     }
-                Button { open(.billing) } label: {
-                    HStack {
-                        Text("Billing", tableName: "StartupBotMobile")
-                        Spacer()
-                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("account-ai-billing")
-                .disabled(opening != nil)
+                accountLink(.billing, label: "Billing")
+                accountLink(.credits, label: "Add AI credits")
             }
         } header: {
             Text("Standalone account", tableName: "StartupBotMobile")
         }
+    }
+
+    private func accountLink(_ section: AIPlanLink.Section, label: LocalizedStringKey) -> some View {
+        Button { open(section) } label: {
+            HStack {
+                Text(label, tableName: "StartupBotMobile")
+                Spacer()
+                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("account-ai-" + section.rawValue)
+        .disabled(opening != nil)
     }
 
     private var planRow: some View {
@@ -102,7 +108,7 @@ struct StandaloneAccountSection<Profile: View>: View {
                     if case let .available(name?) = plan {
                         Text(verbatim: name)
                     } else {
-                        Text(verbatim: "StartupBot AI")
+                        Text(verbatim: "Startup AI Plan")
                     }
                 }
                 .font(.body.weight(.medium))
@@ -123,7 +129,7 @@ struct StandaloneAccountSection<Profile: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button(action: { open(.plans) }) {
-                Text("See AI plans", tableName: "StartupBotMobile")
+                Text("See Startup AI Plan", tableName: "StartupBotMobile")
                     .font(.subheadline.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -143,21 +149,36 @@ struct StandaloneAccountSection<Profile: View>: View {
 
     private func refreshPlan() async {
         plan = .loading
-        do {
-            let name = try await activePlan()
-            guard current, !Task.isCancelled else { return }
-            plan = .available(name)
-        } catch {
-            guard current, !Task.isCancelled else { return }
-            plan = .unavailable
-        }
+        let owner = session.accountWorkspaceScope
+        var checkUsage = true
+        await PlanActivation.observe(while: {
+            current && eligible && owner == session.accountWorkspaceScope
+        }, read: { () -> PlanStatus in
+            do { return .available(try await activePlan(checkUsage: checkUsage)) }
+            catch { return .unavailable }
+        }, needsRetry: { result in
+            plan = result
+            if case let .available(name) = result {
+                if let name { return name == billingFrom }
+                checkUsage = false
+            }
+            return true
+        })
+        if !Task.isCancelled { billingFrom = nil }
     }
 
-    private func activePlan() async throws -> String? {
+    private func activePlan(checkUsage: Bool) async throws -> String? {
         #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
         guard let preview = AIPlanPreview.current else { throw CancellationError() }
         return try await preview.activePlan()
         #else
+        if let scope = session.accountWorkspaceScope, scope.identity.connectionID == connectionID,
+           scope.identity.clientRevision == revision {
+            if !checkUsage { return try await session.mobilePlus(scope)?.plan.displayName }
+            if let entry = try? await session.mobilePlus(scope) { return entry.plan.displayName }
+        }
+        try Task.checkCancellation()
+        guard current else { throw CancellationError() }
         let snapshot = try await session.accountUsage(connectionID: connectionID, revision: revision)
         guard let commercial = snapshot.usage.commercial, commercial.active else { return nil }
         return commercial.name
@@ -186,8 +207,12 @@ struct StandaloneAccountSection<Profile: View>: View {
             let url = await destination(link, section: section, onTap: true)
             guard !Task.isCancelled, current, eligible else { return }
             guard let url else { eligible = false; return }
+            if case let .available(name) = plan { billingFrom = name }
             let opened = await UIApplication.shared.open(url)
-            if !Task.isCancelled { failed = !opened }
+            if !Task.isCancelled {
+                failed = !opened
+                if !opened { billingFrom = nil }
+            }
         }
     }
 }

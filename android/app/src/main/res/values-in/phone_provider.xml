@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">API cadangan</string>
+    <string name="plus_api_fallback_hint">Hanya untuk obrolan ini. Saat kuota habis, obrolan API baru dibuka sebelum pengiriman. Tidak ada konten yang diteruskan. Biaya API mungkin berlaku.</string>
+    <string name="plus_image_model">Pilih model yang mendukung gambar.</string>
+    <string name="plus_image_limit">Lampiran melebihi batas. Hapus satu berkas atau gunakan foto yang lebih kecil.</string>
     <string name="phone_provider_incomplete">Balasan tidak lengkap</string>
     <string name="phone_provider_too_long">Pesan terlalu panjang. Persingkat pesan atau kosongkan obrolan.</string>
     <string name="phone_provider_key">Kunci API</string>

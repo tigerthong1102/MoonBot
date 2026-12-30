@@ -139,10 +139,30 @@ test("checkout pins one USD item and the original email on Dodo's test host", as
     feature_flags: {
       allow_customer_editing_email: false,
       allow_currency_selection: false,
+      allow_tax_id: true,
+      require_tax_id: false,
       allow_discount_code: false,
       allow_editing_addons: false,
     },
   });
+});
+
+test("Dodo 429 carries a bounded retry date and never repeats an API or PDF request", async t => {
+  const instant = Date.UTC(2026, 11, 30, 0, 0, 0);
+  t.mock.method(Date, "now", () => instant);
+  for (const [value, delay] of [
+    ["120", 120000], [new Date(instant + 90000).toUTCString(), 90000],
+    [null, 60000], ["invalid", 60000], ["-1", 60000], ["9999999999999999", 60000],
+  ]) {
+    for (const [method, argument] of [["payment", "pay_A"], ["checkout", order], ["invoice", "pay_A"]]) {
+      const headers = value === null ? {} : { "Retry-After": value };
+      const { api, calls } = fixture(new Response(null, { status: 429, headers }));
+      await assert.rejects(api[method](argument), {
+        status: 429, retryAt: instant + delay, message: method === "invoice" ? "invoice_unavailable" : "dodo_unavailable",
+      });
+      assert.equal(calls.length, 1);
+    }
+  }
 });
 
 test("checkout rejects missing, live, lookalike or mismatched hosted URLs", async () => {

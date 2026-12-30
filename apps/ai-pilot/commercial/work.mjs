@@ -290,6 +290,7 @@ export function workEngine(s, master, generate, readCapacity) {
           validate();
         },
         {
+          chat: kind === "chat",
           stage: adaptive ? (_id, _reply, ok) => { complete = ok; } : hooks?.stage,
           kenHandoff: adaptive && (role === "specialist" || role === "audit"),
           kenOutput: route?.output ?? hooks?.kenOutput,
@@ -388,6 +389,7 @@ export function workEngine(s, master, generate, readCapacity) {
     });
     return {
       ...usage(owner, task),
+      ...(result.truncated ? { truncated: true } : {}),
       reply,
       role,
       ...(adaptive ? { total: accepted.total, department: accepted.department, model, stopped, canCorrect: !done } : {}),

@@ -151,3 +151,9 @@ async function verifyLiveTier(t, tier, cents, budget) {
   assert.equal(keys.length, 1);
   assert.equal(keys[0].limit, budget);
 }
+
+test("webhook coverage includes later Dodo disputes even when opening delivery is missed", () => {
+  for (const type of ["opened","expired","accepted","cancelled","challenged","won","lost"])
+    assert.ok(dodoEvents.includes("dispute." + type), type);
+  assert.ok(dodoEvents.includes("refund.succeeded"));
+});

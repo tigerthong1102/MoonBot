@@ -57,8 +57,18 @@ function setup() {
   }
   const window = { webkit: { messageHandlers: { result: { postMessage: data => messages.push(JSON.parse(JSON.stringify(data))) } } } };
   vm.runInNewContext(source, { window, Worker, btoa });
+  assert.deepEqual(messages.splice(0), [{ hostReady: true }]);
+  assert.equal(workers.length, 0);
+  assert.deepEqual(sent, []);
   return { window, sent, messages, workers };
 }
+
+test('the host is ready without a navigation finish event and can be discarded before starting any worker', () => {
+  const {window, workers, messages, sent} = setup();
+  window.stop();
+  assert.throws(() => window.prepare());
+  assert.deepEqual([workers, messages, sent], [[], [], []]);
+});
 
 test('trusted worker startup sends no PDF until Swift starts the processing phase', () => {
   const { window, sent, messages, workers } = setup();

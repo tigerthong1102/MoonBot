@@ -26,7 +26,11 @@ import com.openmausbot.companion.pdf.PdfPreviewClient
 
 @TargetApi(26)
 @Composable
-internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -> Unit): () -> Unit {
+internal fun rememberPdfImport(
+    guard: () -> (() -> Boolean)?,
+    append: (String) -> Unit,
+    onPicked: (android.net.Uri?) -> Unit = {},
+): () -> Unit {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentAppend by rememberUpdatedState(append)
@@ -38,6 +42,7 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
     var tile by remember { mutableIntStateOf(0) }
     var problem by remember { mutableIntStateOf(0) }
     fun clear() {
+        if (client != null) onPicked(null)
         client?.close()
         client = null
         preview = null
@@ -58,6 +63,7 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
         picker = null
         if (uri != null && captured?.invoke() == true) {
             clear()
+            onPicked(uri)
             valid = captured
             lateinit var work: PdfPreviewClient
             work = PdfPreviewClient(context,uri) { result ->
@@ -68,7 +74,7 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
             }
             client = work
             work.start()
-        }
+        } else onPicked(null)
     }
     if (client != null || problem != 0) {
         val page = preview
@@ -123,8 +129,10 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
     return {
         if (picker==null && client==null) {
             picker = guard()
-            if (picker!=null) try { launcher.launch(arrayOf("application/pdf")) }
-            catch (_: ActivityNotFoundException) { picker=null;problem=R.string.pdf_failed }
+            if (picker != null) {
+                try { launcher.launch(arrayOf("application/pdf")) }
+                catch (_: ActivityNotFoundException) { picker=null;onPicked(null);problem=R.string.pdf_failed }
+            } else onPicked(null)
         }
     }
 }

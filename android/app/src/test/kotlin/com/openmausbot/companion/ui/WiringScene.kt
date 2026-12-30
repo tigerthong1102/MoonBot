@@ -44,12 +44,12 @@ internal class WiringScene(
     additionalConnections: Map<Connection, String> = emptyMap(),
     beforeConnectionSave: suspend () -> Unit = {},
     dictation: SpeechDictation? = null,
+    private val http: OkHttpClient = OkHttpClient(),
     private val events: (Int) -> Flow<StreamFrame> = { flow { awaitCancellation() } },
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val http = OkHttpClient()
     val httpIdle: Boolean get() = http.dispatcher.run { runningCallsCount() == 0 && queuedCallsCount() == 0 }
 
     val streamStarts = AtomicInteger(0)

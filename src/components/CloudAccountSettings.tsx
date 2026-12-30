@@ -185,9 +185,10 @@ export function TeamPeopleCard({ team, admin, owner = false }: { team: { id: str
 
 /** One MausBot account, shown as two pages: `account` (who is signed in, sign in and out) and `plan` (the plan, its Cloud
  * and cancelling it). */
-export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamHome, onAddCloud, onSignIn, part = "plan", advanced = true, usage = null, upgrade, extra, avatar }: {
+export function CloudAccountSettings({ hasAIPlan = false, linkRequest = 0, cloudHome = false, teamHome, onAddCloud, onSignIn, part = "plan", advanced = true, usage = null, upgrade, extra, avatar }: {
   /** the person's picture, for the account card's leading slot */
   avatar?: ReactNode;
+  hasAIPlan?: boolean;
   linkRequest?: number; cloudHome?: boolean; teamHome?: { name: string; cloudPage?: string }; onAddCloud?: () => void; onSignIn?: () => void;
   part?: "account" | "plan" | "sign-out"; advanced?: boolean;
   /** Plan & billing's This week, from the plan bridge */
@@ -328,6 +329,7 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
       : cancelled && renewal ? <KeepPlanButton actions={renewal} onChanged={() => void perform(() => bridge.state())} />
       : signed && <button type="button" disabled={busy} className="ui-button ui-button-primary" data-plan-manage="" onClick={() => void perform(() => bridge.openDashboard())}>{view.kind === "free" ? t("cloudAccount.dashboard") : dashboardLabel(account, view)}</button>;
   const title = !account || view.kind === "unknown" ? t("cloudAccount.loading")
+    : hasAIPlan && (view.kind === "free" || signedOut) ? "StartupBot Cloud"
     : view.kind === "signed-out" ? t("cloudAccount.free")
     : view.kind === "paid" && account.status === "connected" ? planTitle(view.label, account.renewal, trialRunning(account.trial))
     : line ?? t("settings.simple.billing.plan");
@@ -339,7 +341,7 @@ export function CloudAccountSettings({ linkRequest = 0, cloudHome = false, teamH
       message: signed && (account.staging || (account.status === "connected" && trialLines(account.trial, account.credit)))
         ? <>{account.staging && <StagingMark className="mb-1" />}{account.status === "connected" ? trialLines(account.trial, account.credit) : null}</> : undefined,
       links: <>
-        {signedOut && <SettingsLinkRow title={t("settings.plan.haveOne")} onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())} />}
+        {signedOut && <SettingsLinkRow title={t(hasAIPlan ? "cloudAccount.signIn" : "settings.plan.haveOne")} onClick={() => onSignIn ? onSignIn() : void perform(() => bridge.begin())} />}
         {machine && (onTeamPlan
           ? cloudHomeCard({ machine, busy, failed: homeFailed, onConnect: () => { if (team) openTeam(team.id); }, team: { name: team?.name ?? null } })
           : cloudHomeCard({ machine, busy, failed: homeFailed, onConnect: connectHome, trial: Boolean(account?.trial), waking: account?.waking === true, moving }))}

@@ -508,7 +508,11 @@
     <string name="twin_profile_review">ذخیره برای بازبینی</string>
     <string name="phone_twin_sensitive">پیش از ذخیره، اطلاعات احراز هویت یا پرداخت را حذف کنید. محتوای مسدودشده ذخیره نشد.</string>
     <string name="usage_account">حساب کاربری</string>
+    <string name="usage_add_ai_credits">افزودن اعتبار هوش مصنوعی</string>
     <string name="usage_billing">صورت‌حساب</string>
+    <string name="usage_plan_period_end">پایان دورهٔ جاری</string>
+    <string name="usage_plan_auto_renew">تمدید خودکار</string>
+    <string name="usage_plan_no_renewal">انقضا بدون تمدید</string>
     <string name="usage_see_plans">مشاهدهٔ طرح‌های هوش مصنوعی</string>
     <string name="usage_plans_account">در مرورگر با همان حساب StartupBot وارد شوید.</string>
     <string name="usage_title">موجودی و مصرف</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">نزدیک‌ترین تاریخ انقضای اعتبار</string>
     <string name="usage_byok">مصرف امروز با کلید ⁦API⁩ شخصی شما (UTC)</string>
     <string name="usage_settled">مصرف تسویه‌شده</string>
+    <string name="usage_receipt_review">میزان مصرف در حال بررسی است.</string>
     <string name="usage_pending">مبلغ رزروشده در انتظار تسویه</string>
     <string name="usage_failed">اطلاعات موجودی و مصرف در دسترس نیست. صفحه را تازه‌سازی کنید.</string>
     <string name="usage_refresh">تازه‌سازی موجودی و مصرف</string>

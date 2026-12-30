@@ -41,7 +41,7 @@ final class AIPlanUITests: XCTestCase {
     private func openPlans(_ app: XCUIApplication, server: PlanServer, language: String) {
         let button = app.buttons["account-ai-plans"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        XCTAssertEqual(button.label, language == "vi" ? "Xem các gói AI" : "See AI plans")
+        XCTAssertEqual(button.label, language == "vi" ? "Xem Startup AI Plan" : "See Startup AI Plan")
         XCTAssertTrue(button.isHittable)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX)
@@ -78,12 +78,14 @@ final class AIPlanUITests: XCTestCase {
     func testBillingOpensInSafariAndDoesNotChangeThePlan() throws {
         let signedOut = openSettings("signedOut", port: 1, language: "vi")
         XCTAssertFalse(signedOut.buttons["account-ai-billing"].exists)
+        XCTAssertFalse(signedOut.buttons["account-ai-credits"].exists)
         XCTAssertFalse(signedOut.buttons["account-ai-plans"].exists)
         signedOut.terminate()
 
         let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .billing)
         defer { server.listener.cancel() }
         let app = openSettings("allowed", port: try server.start(), language: "vi")
+        assertName("Starter", in: app)
         let button = app.buttons["account-ai-billing"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         XCTAssertEqual(button.label, "Thanh toán")
@@ -94,6 +96,26 @@ final class AIPlanUITests: XCTestCase {
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
         XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
         app.activate()
+        XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
+        assertName("Starter", in: app)
+    }
+
+    func testCreditsOpenTheLocalizedTopUpPage() throws {
+        let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .credits)
+        defer { server.listener.cancel() }
+        let app = openSettings("allowed", port: try server.start(), language: "vi")
+        assertName("Starter", in: app)
+        let button = app.buttons["account-ai-credits"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertEqual(button.label, "Nạp thêm tín dụng AI")
+        if !button.isHittable { app.swipeUp() }
+        XCTAssertTrue(button.isHittable)
+        button.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        app.activate()
+        XCTAssertEqual(XCTWaiter.wait(for: [server.refreshed], timeout: 12), .completed)
         assertName("Starter", in: app)
     }
 
@@ -113,6 +135,7 @@ final class AIPlanUITests: XCTestCase {
             let app = openSettings(scenario, port: 1)
             XCTAssertFalse(app.buttons["account-ai-plans"].waitForExistence(timeout: 2), scenario)
             XCTAssertFalse(app.buttons["account-ai-billing"].exists)
+            XCTAssertFalse(app.buttons["account-ai-credits"].exists)
             app.terminate()
         }
     }
@@ -126,14 +149,16 @@ final class AIPlanUITests: XCTestCase {
 }
 
 private final class PlanServer {
-    enum Section: String { case plans, billing }
+    enum Section: String { case plans, billing, credits }
     private let section: Section
     let listener: NWListener
     let visited = XCTestExpectation(description: "Safari loaded the expected account section")
     private let queue = DispatchQueue(label: "ai-plans.local-test")
     private let language: String
     private let updatedPlan: String?
+    let refreshed = XCTestExpectation(description: "Account status requested again after Safari")
     private var didVisit = false
+    private var didRefresh = false
 
     init(language: String, updatedPlan: String?, section: Section = .plans) throws {
         self.section = section
@@ -167,10 +192,11 @@ private final class PlanServer {
         switch path {
         case "/status":
             if !didVisit { return ("200 OK", "Starter") }
+            if !didRefresh { didRefresh = true; refreshed.fulfill() }
             if let updatedPlan { return ("200 OK", updatedPlan) }
             return ("503 Unavailable", "")
         case "/?lang=\(language)":
-            let title = language == "vi" ? "Trang thử nghiệm gói AI" : "AI plans test page"
+            let title = language == "vi" ? "Trang thử nghiệm Startup AI Plan" : "Startup AI Plan test page"
             return ("200 OK", """
                 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
                 <h1 id="plans">\(title)</h1>

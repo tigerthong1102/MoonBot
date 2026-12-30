@@ -678,13 +678,13 @@ class AndroidThreadNavigationTest {
         compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         mount(mobile = true) {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                AccountUsageButton(scene.session, "thread-fixture", "Chat")
+                AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true)
             }
         }
         setPlanSharing(true)
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
-        compose.onNodeWithText("mini").performScrollTo().performClick()
+        awaitUsage("Model · —")
+        choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("First question")
         compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()
         awaitUsage("New thread")
@@ -725,10 +725,10 @@ class AndroidThreadNavigationTest {
     @Test
     fun planRequiresConsentAndRevocationKeepsDraftWithoutSending() {
         answerAction = { planUsage("period") }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
-        compose.onNodeWithText("mini").performScrollTo().performClick()
+        awaitUsage("Model · —")
+        choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Local draft")
         val chat = compose.onNodeWithText("Chat · Plus", substring = true)
         val draft = compose.onNodeWithText("Draft a reply using plan allowance")
@@ -754,22 +754,123 @@ class AndroidThreadNavigationTest {
         compose.onAllNodesWithText(label, substring = substring).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun choosePlanModel(id: String) {
+        compose.onNodeWithText("Model · —").performScrollTo().performClick()
+        compose.onNodeWithText(id).performClick()
+        awaitUsage("Model · $id")
+    }
+
+    @Test
+    fun accountUsageIsReadOnlyEvenWithAnActivePlan() {
+        answerAction = { planUsage("period") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        setPlanSharing(true)
+        compose.onNodeWithText("Balance and usage").performClick()
+        awaitUsage("Available for AI")
+        compose.onNodeWithText("Model · ", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Message").assertDoesNotExist()
+        compose.onNodeWithText("Chat · Plus", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Draft a reply using plan allowance").assertDoesNotExist()
+        compose.onNodeWithText("Ken chooses the team and models", substring = true).assertDoesNotExist()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
+    fun paidChatDefaultsToSmartAutoAndKeepsTheDraftIfManualChoiceDisappears() {
+        val removed = AtomicBoolean(false)
+        answerAction = {
+            val rows = if (removed.get()) """["openrouter/auto"]""" else """["a/model","openrouter/auto","z/model-499"]"""
+            val grant = plan("period").replace("""["mini"]""", rows)
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                "byokTodayUTC":{"settled":0,"pending":0},"commercial":$grant}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
+        setPlanSharing(true)
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("Model · Smart Auto")
+        compose.onNodeWithText("OpenRouter Auto Router").assertExists()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep my draft")
+        val send = compose.onNodeWithText("Chat · Plus", substring = true)
+        send.assertIsEnabled()
+        compose.onNodeWithText("Model · Smart Auto").performScrollTo().performClick()
+        compose.onNodeWithText("OpenRouter Auto Router").assertExists()
+        compose.onNodeWithText("Search · 2").performTextInput("Z/ 499")
+        compose.onNodeWithText("z").assertExists()
+        compose.onNodeWithText("z/model-499").performClick()
+        awaitUsage("Model · z/model-499")
+        send.assertIsEnabled()
+        removed.set(true)
+        refreshUsage()
+        awaitUsage("Model · —")
+        send.assertIsNotEnabled()
+        compose.onNodeWithText("Keep my draft").assertExists()
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
+    fun paidChatHonorsManualChoicesAndStartsANewThreadWithOfferedAuto() {
+        val grant = plan("period").replace("""["mini"]""", """["a/model","openrouter/auto"]""")
+        answerAction = { request ->
+            if (request.path == "/api/account-usage") {
+                json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                    "byokTodayUTC":{"settled":0,"pending":0},"commercial":$grant}""")
+            } else {
+                val body = org.json.JSONObject(request.body.clone().readUtf8())
+                val step = body.getInt("step") + 1
+                json("""{"account":"alice","task":"${body.getString("task")}","steps":$step,"done":false,
+                    "continuation":"opaque","reply":"Answer $step","commercial":$grant}""")
+            }
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
+        setPlanSharing(true)
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("Model · Smart Auto")
+        fun send(question: String, answer: String) {
+            compose.onNodeWithText("Message").performScrollTo().performTextInput(question)
+            compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()
+            awaitUsage(answer, substring = true)
+        }
+        compose.onNodeWithText("Model · Smart Auto").performScrollTo().performClick()
+        compose.onNodeWithText("Search · 1").performTextInput("SMART au")
+        compose.onNodeWithText("OpenRouter Auto Router").assertExists()
+        compose.onNodeWithText("Smart Auto").performClick()
+        awaitUsage("Model · Smart Auto")
+        compose.onNodeWithText("Model · Smart Auto").performScrollTo().performClick()
+        compose.onNodeWithText("Ken chooses the team and models").performClick()
+        awaitUsage("Choose a model for this thread")
+        compose.onNodeWithText("Model · —").performScrollTo().performClick()
+        compose.onNodeWithText("Smart Auto").performClick()
+        awaitUsage("Model · Smart Auto")
+        send("First", "Answer 1")
+        compose.onNodeWithText("Model · Smart Auto").performScrollTo().performClick()
+        compose.onNodeWithText("Search · 1").performTextInput("A/ MODEL")
+        compose.onNodeWithText("a/model").performClick()
+        awaitUsage("Model · a/model")
+        send("Second", "Answer 2")
+        compose.onNodeWithText("New thread").performScrollTo().performClick()
+        awaitUsage("Model · Smart Auto")
+        val turns = requests.filter { it.path == "/api/commercial-work" }
+            .map { org.json.JSONObject(it.body.clone().readUtf8()) }
+        assertEquals(listOf("openrouter/auto", "a/model"), turns.map { it.getString("model") })
+        assertEquals(1, turns.map { it.getString("task") }.distinct().size)
+    }
+
     private fun refreshUsage() = compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
 
     @Test
     fun planChatCannotReuseDraftAcrossOwnerHistoryPeriodOrSessionChanges() {
         val period = AtomicInteger(1)
         answerAction = { planUsage(period.get().toString()) }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
+        awaitUsage("Model · —")
         fun change(label: String, update: () -> Unit) {
             compose.onNodeWithText("Message").performScrollTo().performTextInput(label)
             compose.onNodeWithText(label).assertExists()
             update()
             refreshUsage()
             compose.waitUntil(10_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty() }
-            awaitUsage("mini")
+            awaitUsage("Model · —")
         }
         change("Old period") { period.incrementAndGet() }
         change("Erased history") { historyGeneration++ }
@@ -778,7 +879,7 @@ class AndroidThreadNavigationTest {
         compose.runOnIdle { assertTrue(scene.session.updateAddress(requireNotNull(scene.session.connection.value?.baseUrl).toString())) }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Old session").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
+        awaitUsage("Model · —")
         compose.onNodeWithText("Old session").assertDoesNotExist()
         assertTrue(requests.none { it.method == "POST" })
     }
@@ -790,9 +891,9 @@ class AndroidThreadNavigationTest {
             if (eraseDuringUsage.getAndSet(false)) historyGeneration++
             planUsage("period")
         }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
+        awaitUsage("Model · —")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Before erase")
         compose.onNodeWithText("Before erase").assertExists()
         eraseDuringUsage.set(true)
@@ -800,7 +901,7 @@ class AndroidThreadNavigationTest {
         awaitUsage("Balance and usage are unavailable.", substring = true)
         compose.onNodeWithText("Before erase").assertDoesNotExist()
         refreshUsage()
-        awaitUsage("mini")
+        awaitUsage("Model · —")
         compose.onNodeWithText("Before erase").assertDoesNotExist()
         assertTrue(requests.none { it.method == "POST" })
     }
@@ -808,11 +909,11 @@ class AndroidThreadNavigationTest {
     @Test
     fun planChatRefusesDispatchIfTheAccountChangesWhileEditing() {
         answerAction = { planUsage("period") }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         setPlanSharing(true)
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
-        compose.onNodeWithText("mini").performScrollTo().performClick()
+        awaitUsage("Model · —")
+        choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Private question")
         historyAccount = "bob"
         compose.onNodeWithText("Chat · Plus", substring = true).performScrollTo().performClick()
@@ -924,13 +1025,13 @@ class AndroidThreadNavigationTest {
         compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         mount(mobile = true) {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                AccountUsageButton(scene.session, "thread-fixture", "Chat")
+                AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true)
             }
         }
         setPlanSharing(true)
         compose.onNodeWithText("Chat").performClick()
-        awaitUsage("mini")
-        compose.onNodeWithText("mini").performScrollTo().performClick()
+        awaitUsage("Model · —")
+        choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Review a launch")
         try {
             compose.onNodeWithText("Start team review", substring = true).performScrollTo().performClick()
@@ -956,7 +1057,7 @@ class AndroidThreadNavigationTest {
         assertEquals(1, calls.map { it.getString("task") }.distinct().size)
         historyGeneration++
         refreshUsage()
-        awaitUsage("mini")
+        awaitUsage("Model · —")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Check status").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Review a launch").assertDoesNotExist()
     }
@@ -980,14 +1081,14 @@ class AndroidThreadNavigationTest {
                     "pending":0,"commercial":${plan(10000)},$result}""")
             }
         }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         fun awaitText(label: String) = compose.waitUntil(10_000) {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
         setPlanSharing(true)
-        compose.onNodeWithText("Balance and usage").performClick()
-        awaitText("mini")
-        compose.onNodeWithText("mini").performScrollTo().performClick()
+        compose.onNodeWithText("Chat").performClick()
+        awaitText("Model · —")
+        choosePlanModel("mini")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
         compose.onNodeWithText("Start team review", substring = true).performScrollTo().performClick()
         awaitText("Test strategy")
@@ -1021,13 +1122,13 @@ class AndroidThreadNavigationTest {
                     "pending":0,"commercial":${plan(10000)},$result}""")
             }
         }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         fun awaitText(label: String) = compose.waitUntil(10_000) {
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
         setPlanSharing(true)
-        compose.onNodeWithText("Balance and usage").performClick()
-        awaitText("mini")
+        compose.onNodeWithText("Chat").performClick()
+        awaitText("Model · —")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
         val start = compose.onNodeWithText("Ken chooses the team and models", substring = true)
         start.assertIsEnabled()
@@ -1064,22 +1165,23 @@ class AndroidThreadNavigationTest {
             val models = if (reads.getAndIncrement() == 0) """["mini","nano"]""" else """["mini"]"""
             json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":$models}}""")
         }
-        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture", "Chat", fromChat = true) }
         setPlanSharing(true)
-        compose.onNodeWithText("Balance and usage").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("nano").performScrollTo().performClick()
+        compose.onNodeWithText("Chat").performClick()
+        awaitUsage("Model · —")
+        choosePlanModel("nano")
         compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this draft")
         val draft = compose.onNodeWithText("Draft a reply using plan allowance")
         val chat = compose.onNodeWithText("Chat · Plus", substring = true)
         draft.assertIsEnabled()
         chat.assertIsEnabled()
         compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isEmpty() }
+        awaitUsage("Model · —")
+        compose.onNodeWithText("Model · nano").assertDoesNotExist()
         draft.assertIsNotEnabled()
         chat.assertIsNotEnabled()
         compose.onNodeWithText("Keep this draft").assertExists()
-        compose.onNodeWithText("mini").performScrollTo().performClick()
+        choosePlanModel("mini")
         draft.assertIsEnabled()
         chat.assertIsEnabled()
         assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
@@ -1101,6 +1203,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("168 h · USD 2 / USD 2.5").assertExists()
         assertEquals(2, compose.onAllNodesWithText("Next partial reset", substring = true).fetchSemanticsNodes().size)
         compose.onNodeWithText("small").assertDoesNotExist()
+        compose.onNodeWithText("Model · ", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Draft a reply using plan allowance").assertDoesNotExist()
         assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
     }

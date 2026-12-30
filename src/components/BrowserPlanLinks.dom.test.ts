@@ -1,0 +1,117 @@
+// @vitest-environment happy-dom
+// @vitest-environment-options {"url":"https://app.startupbot.ai/"}
+import { act, createElement, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { browserPlanItems, type BrowserPlanEntry } from "./BrowserPlanLinks";
+import BrowserProfileMenu from "./BrowserProfileMenu";
+import { StartupBotPlan } from "./StartupBotPlan";
+import { serverFetch } from "@/lib/relay-server";
+import { loadLocale, t } from "@/lib/i18n";
+
+vi.mock("@/lib/relay-server", () => ({ serverFetch:vi.fn() }));
+
+let root: ReturnType<typeof createRoot> | undefined;
+afterEach(async () => {
+  if (root) await act(async () => root?.unmount());
+  root = undefined;
+  document.body.replaceChildren();
+  localStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+const expected = (lang:string) => ["plans", "billing", "credits"].map(
+  anchor => "https://billing.startupbot.ai/?lang=" + lang + "&entry=web#" + anchor);
+
+it.each(["vi", "en"] as const)("opens the three %s menu links with no customer identifiers", async lang => {
+  await loadLocale(lang);
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  const items = browserPlanItems();
+  expect(items.map(i => i.label)).toEqual(lang === "vi"
+    ? ["Startup AI Plan", "Thanh toán và hóa đơn", "Credit StartupBot"]
+    : ["Startup AI Plan", "Billing and invoices", "StartupBot credits"]);
+  items.forEach(i => i.onSelect());
+  expect(open.mock.calls).toEqual(expected(lang).map(url => [url, "_blank", "noopener,noreferrer"]));
+});
+
+it.each(["purchase", "app"])("shows the prepaid Pro name and portal links via %s", async via => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  await loadLocale("en");
+  localStorage.setItem("sb.plan.refresh.v1", String(Date.now()));
+  const plan = {ready:true, via, plan:"pro", autoRenew:false, email:"buyer@example.org",
+    remaining:100, ends:Date.now()+3600000, models:["openrouter/auto"]};
+  vi.mocked(serverFetch).mockImplementation(async url => Response.json(
+    via === "purchase" && url === "/api/web/startupbot-plan" ? {via} : plan));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StartupBotPlan)));
+  const button = document.querySelector<HTMLButtonElement>('[data-startupbot-plan="pro"]')!;
+  expect(button.textContent).toBe("Pro");
+  await act(async () => button.click());
+  const dialog = document.querySelector("dialog")!;
+  expect(dialog.textContent).toContain("Startup AI Pro");
+  expect(dialog.textContent).toContain(t("settings.plan.noRenewal"));
+  expect(dialog.textContent).not.toContain("Plus");
+  const links = [...dialog.querySelectorAll("a")];
+  expect(links.map(a => a.href)).toEqual([...expected("en"), "https://app.startupbot.ai/?chat=startupbot"]);
+  expect(links.every(a => a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
+  const urls = vi.mocked(serverFetch).mock.calls.map(([url]) => url);
+  expect(urls.includes("https://startupbot.ai/billing/plan/status")).toBe(via === "purchase");
+});
+
+it("uses a single account row for the active plan and restores the catalog on expiry", async () => {
+  await loadLocale("en");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let current: BrowserPlanEntry | undefined;
+  let ready = true;
+  const compare = vi.fn();
+  const ends = Date.now()+3600000;
+  vi.mocked(serverFetch).mockImplementation(async () => Response.json(ready
+    ? {ready, via:"app", plan:"pro", remaining:72, ends, models:["openrouter/auto"]}
+    : {ready}));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StartupBotPlan, {onMenuPlan: entry => {current = entry}})));
+  const items = browserPlanItems(current, compare);
+  expect(items.map(i => i.label)).toEqual(["Startup AI Pro", "Billing and invoices", "StartupBot credits"]);
+  expect(document.querySelector("[data-startupbot-plan]")).toBeNull();
+  await act(async () => items[0]!.onSelect());
+  expect(document.querySelectorAll("dialog")).toHaveLength(1);
+  expect(document.querySelector("dialog progress")?.getAttribute("value")).toBe("72");
+  expect(compare).not.toHaveBeenCalled();
+  ready = false;
+  await act(async () => {window.dispatchEvent(new Event("focus"))});
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(current).toBeUndefined();
+  browserPlanItems(current, compare)[0]!.onSelect();
+  expect(compare).toHaveBeenCalledOnce();
+});
+
+it("keeps the plan dialog accessible from the guest profile without a web login", async () => {
+  await loadLocale("vi");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  localStorage.setItem("sb.plan.refresh.v1", String(Date.now()));
+  const plan = {ready:true, via:"purchase", plan:"plus", autoRenew:false, email:"qa@example.org",
+    remaining:80, ends:Date.now()+3600000, models:["example/test"]};
+  vi.mocked(serverFetch).mockImplementation(async url => Response.json(
+    url === "/api/web/startupbot-plan" ? {via:"purchase"} : plan));
+  const closeDrawer = vi.fn();
+  function Guest() {
+    const [entry, setEntry] = useState<BrowserPlanEntry>();
+    return [
+      createElement(BrowserProfileMenu, {key:"profile", plan:entry, openAccount:vi.fn(), closeDrawerForMenu:closeDrawer}),
+      createElement(StartupBotPlan, {key:"home", home:true, onMenuPlan:setEntry}),
+    ];
+  }
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(Guest)));
+  expect(document.querySelector("header [data-startupbot-plan]")).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+  const rows = document.querySelectorAll<HTMLButtonElement>('[data-menu-key="browser-plans"]');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.textContent).toContain("Startup AI Plus");
+  expect(document.querySelector('[data-menu-key="invite-friends"]')).toBeNull();
+  await act(async () => rows[0]!.click());
+  expect(closeDrawer).toHaveBeenCalledOnce();
+  expect(document.querySelector("dialog progress")?.getAttribute("value")).toBe("80");
+});

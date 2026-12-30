@@ -16,7 +16,7 @@ import { isPlaceId, placedWords } from "@/lib/place-chat";
 import { useComposerFork } from "./ComposerFork";
 import { useComposerSideQuestion } from "./SideQuestionDrawer";
 import { isNewChatThread, newChatThreadId } from "@/state/new-chat";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GuestComposer, takeGuestDraft } from "@/lib/browser-guest";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useStoreRef } from "@/state/store-ref";
@@ -70,9 +70,11 @@ import { useSlashLibraryActivation } from "./use-slash-library-activation";
 import { randomUuid } from "@/lib/random-uuid";
 import { conversationCommands, useComposerThreadCommand } from "./use-composer-thread-command";
 import { supportsAgents, type ComposerDraftSnapshot, type ComposerProps } from "./composer-types";
+import { usePaidPlanChat } from "./PaidPlanChat";
 
 export function useComposerController({
   bot: profile,
+  paidTranscript,
   group,
   members,
   onEditLast,
@@ -84,7 +86,7 @@ export function useComposerController({
 }: ComposerProps) {
   const bot = profile ? currentTaskBot(profile) : undefined;
   const locked = Boolean(bot?.awaitingThreadSnapshot);
-  const state = useStoreSelector((s) => ({ instances: s.instances, config: s.config, departmentMeta: s.departmentMeta, queued: s.pendingQueued[group?.threadId ?? bot?.threadId ?? ""] }), sameFields), dispatch = useStoreDispatch(), store = useStoreRef(), bots = useStoreSelector((s) => s.bots, sameDrawnBots);
+  const state = useStoreSelector((s) => ({ instances: s.instances, instancesLoaded: s.instancesLoaded, config: s.config, departmentMeta: s.departmentMeta, queued: s.pendingQueued[group?.threadId ?? bot?.threadId ?? ""] }), sameFields), dispatch = useStoreDispatch(), store = useStoreRef(), bots = useStoreSelector((s) => s.bots, sameDrawnBots);
   const { threads, currentBotId } = useThreadRefs();
   const advanced = useAdvancedMode();
   // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field, the mic and the voice button.
@@ -123,15 +125,39 @@ export function useComposerController({
   const draftId = group
     ? `group:${group.id}:${group.threadId}`
     : `bot:${bot?.id ?? ""}:${bot?.threadId ?? ""}`;
-  const [draftText, setText, attachments, setAttachments] = useComposerDraft(
+  const [ordinaryText, setOrdinaryText, ordinaryAttachments, setAttachments] = useComposerDraft(
     draftId,
     !group && bot && !state.config?.team ? `bot:${bot.id}` : undefined,
   );
-  const forkOwnerId = composerForkOwner({ phone: singleRow, group, botId: bot?.id, threadId: threadId && !isNewChatThread(threadId) ? threadId : undefined, startsThread: Boolean(onSendGroup) });
-  const attachmentPending = useDraftAttachmentPending(draftId);
+  // The local helper is seeded with a greeting before anyone chooses an AI.
+  const greetingOnly = bot?.defaultBot && !bot.defaultBot.person && !bot.hasMore && bot.messages[0]?.helperIntro &&
+    bot.messages.every(message => message.role === "bot" && (message.helperIntro || message.helperFollowup));
+  const ordinaryPending = useDraftAttachmentPending(draftId);
+  const ordinaryHistory = Boolean(bot?.messages.length && !greetingOnly);
+  const followsDefault = Boolean(greetingOnly || composerTask?.followsBotModel);
+  const inheritedSource = followsDefault && state.instances.some(engine =>
+    engine.instanceId === bot?.modelSelection.instanceId && engine.snapshot?.authenticated && !engine.snapshot.freeFallback);
+  const keepOrdinary = ordinaryText || ordinaryAttachments.length || ordinaryPending || replyTo || busy || state.queued?.length ||
+    composerTask?.followsBotModel === false || inheritedSource || ordinaryHistory;
+  const paidPlan = usePaidPlanChat(threadId, !!paidTranscript && !group, paidTranscript?.scope,
+    Boolean(keepOrdinary), paidTranscript?.plan, locked || (followsDefault && !state.instancesLoaded));
+  const paidOnly = paidPlan.enabled;
+  const setPaidMode = paidTranscript?.setPaidMode;
+  useLayoutEffect(() => {
+    setPaidMode?.(paidOnly);
+    // A read-only destination reuses ChatView without mounting another composer.
+    return () => setPaidMode?.(false);
+  }, [setPaidMode, paidOnly]);
+  const paidDraft = paidOnly ? paidPlan.draft : undefined;
+  const attachments: Attachment[] = paidDraft?.files.documents ?? ordinaryAttachments;
+  const draftText = paidDraft?.text ?? ordinaryText;
+  const setText = paidDraft?.setText ?? setOrdinaryText;
+  const forkOwnerId = paidOnly ? undefined : composerForkOwner({ phone: singleRow, group, botId: bot?.id, threadId: threadId && !isNewChatThread(threadId) ? threadId : undefined, startsThread: Boolean(onSendGroup) });
+  const attachmentPending = paidOnly ? paidPlan.files.pending : ordinaryPending;
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { editText: editDraft, editAttachments } = useComposerDraftActions(draftId, setText, setAttachments);
+  const { editText: editOrdinary, editAttachments } = useComposerDraftActions(draftId, setOrdinaryText, setAttachments);
+  const editDraft = paidDraft?.setText ?? editOrdinary;
   const commandPrefix = group?.kenBoardState && channelMode === "chat" ? advisoryPrefix(draftText) : "";
   const guest = useContext(GuestComposer);
   const text = guest?.text ?? draftText.slice(commandPrefix.length);
@@ -215,7 +241,7 @@ export function useComposerController({
     },
     [text, editText, editAttachments],
   );
-  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation, startBrowser } = useComposerDictation({ draftId, text, onText: editText });
+  const composerLayout = useComposerLayout(), { recording, ready: micReady, speechError, dismissSpeechError, toggle: toggleMic, stop: stopDictation, startBrowser } = useComposerDictation({ draftId:paidDraft?.key ?? draftId, text, onText: editText });
   const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
     branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
   const side = useComposerSideQuestion({ target: !group && bot && forkOwnerId && threadId ? { botId: bot.id, threadId } : undefined, text, editText, stopDictation, focusComposer: () => inputRef.current?.focus() });
@@ -332,10 +358,10 @@ export function useComposerController({
   };
   const typedGoalText = !group?.dm && !commandPrefix ? goalTextFromComposer(text) : null;
   const effectiveText = guest?.text ?? typedGoalText ?? (text.trim() ? draftText : text);
-  const threadCommandAvailable = !group && Boolean(composerTask);
+  const threadCommandAvailable = !paidOnly && !group && Boolean(composerTask);
   const startedThread = Boolean(bot && threadCommandAvailable && !isNewChatThread(threadId) && visibleMessages(bot).length > 0);
   const { command: threadCommand, freshPrompt, run: runThreadCommand, dialog: threadCommandDialog, contextMenu } = useComposerThreadCommand({
-    text, bot: !group ? bot : undefined, threadId, mainThreadId: profile?.mainThreadId, threads: profile?.tasks, threadActions: threadCommandAvailable, started: startedThread,
+    text:paidOnly ? "" : text, bot: !group && !paidOnly ? bot : undefined, threadId, mainThreadId: profile?.mainThreadId, threads: profile?.tasks, threadActions: threadCommandAvailable, started: startedThread,
     title: composerTask?.title, busy, dispatch, returnFocusRef: inputRef,
     clearText: () => { stopDictation(); editText(""); picks.clear(); setCaret(0); },
     onCleared: () => { editText(""); setAttachments([]); picks.clear(); setCaret(0); setDismissedSlashAt(null); onConsumeReply?.(); setChannelMode("chat"); },
@@ -343,7 +369,7 @@ export function useComposerController({
   const effectiveChannelMode = typedGoalText !== null ? "goal" : channelMode;
   const engineSupportsImages = imageTargetsSupport(effectiveText, effectiveChannelMode);
 
-  const slash = composerSlashTrigger(text, caret);
+  const slash = paidOnly ? null : composerSlashTrigger(text, caret);
   const locale = activeLocale();
   const ownerOrAdmin = useOwnerOrAdmin();
   const allowLibrary = skillsLibraryEnabled(state.config) && !window.ogb?.remoteClient?.active && (!state.config?.team || ownerOrAdmin === true);
@@ -365,7 +391,7 @@ export function useComposerController({
   }, [slash, dismissedSlashAt, group, bot, threadCommandAvailable, startedThread, canLearn, state.instances, locale, slashSkills, forkOwnerId, side.available, canRefine]);
   const commandPickerOpen = commandCandidates.length > 0;
 
-  const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail(); const appChoices = useMentionApps(bot, Boolean(bot && !group && !isPlaceId(bot.id)), text, bots, teammates.people);
+  const mention = paidOnly ? null : mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail(); const appChoices = useMentionApps(bot, Boolean(!paidOnly && bot && !group && !isPlaceId(bot.id)), paidOnly ? "" : text, bots, teammates.people);
   const candidates = useMemo(() => {
     if (!mention || mention.start === dismissedAt || isPlaceId(bot?.id)) return []; // a My Cloud bot's chat names none of this computer's
     const pool: MentionChoice[] = group
@@ -571,6 +597,10 @@ export function useComposerController({
     }
   };
   const pickFiles = async (picked: FileList | readonly File[] | null, keep?: (attachment: Attachment) => boolean): Promise<Attachment[]> => {
+    if (paidOnly) {
+      if (!keep && !locked && !paidPlan.isBusy()) paidPlan.files.pick(picked);
+      return [];
+    }
     if (!picked?.length) return []; if (placed) { filesThere(); return []; }
     if(web)return readWebFiles(Array.from(picked));
     const escapesBefore = escapeBlurs.current;
@@ -590,16 +620,16 @@ export function useComposerController({
   };
 
   usePickPictureIntake(draftId, threadId, pickFiles);
-  const hasContent = Boolean(pendingImage || effectiveText.trim()) || attachments.length > 0;
+  const hasContent = paidOnly ? Boolean(text.trim() || paidPlan.files.payload) : Boolean(pendingImage || effectiveText.trim()) || attachments.length > 0;
   const commentsQueued = useFileComments(threadId).some((comment) => comment.status === "queued") && !group && effectiveChannelMode !== "goal";
-  const sendable = hasContent || commentsQueued;
-  const historyAtEnd = !!state.config && !state.config.team && !group && !guest && !web && !remoteClient &&
+  const sendable = hasContent || (!paidOnly && commentsQueued);
+  const historyAtEnd = !paidOnly && !!state.config && !state.config.team && !group && !guest && !web && !remoteClient &&
     ownerOrAdmin === true && channelMode === "chat" && !commandPickerOpen && !mentionPickerOpen && !unmatched &&
     !commentsQueued && !attachmentPending && caret === text.length && !bot?.awaitingThreadSnapshot;
-  const suggestion = useSuggestedReply({ historyAtEnd, localSendId:web ? browserSendId.current : undefined, botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
+  const suggestion = useSuggestedReply({ historyAtEnd, localSendId:web ? browserSendId.current : undefined, botId: group || paidOnly ? undefined : bot?.id, threadId, messages: !paidOnly && !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: paidOnly || locked || blocking || pendingCount > 0 || Boolean(replyTo) || recording, draft: paidOnly ? "" : text, attached: !!pendingImage || attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
   const onCall = useOnCall();
   const media = useLiveMedia();
-  const allowVoiceMessage = !web && !guest && !placed && !remoteClient && !attachmentPending &&
+  const allowVoiceMessage = !paidOnly && !web && !guest && !placed && !remoteClient && !attachmentPending &&
     onCall === null && !isLiveCallRunning(media.phase) && Boolean(voiceMessageFormat());
   const micShown = !locked && !busy && (micReady || allowVoiceMessage || (web && !guest));
   const callTarget = group?.id ?? bot?.id;
@@ -660,7 +690,7 @@ export function useComposerController({
   } : undefined;
   const send = async (followUp: FollowUp | undefined = followUpFor(false), fromCiteCard = false) => {
     if (guest) { guest.requireAccount(); return; }
-    if (locked || isDraftAttachmentPending(draftId) || activation.pending || sources.busy.current) return;
+    if (paidOnly || locked || isDraftAttachmentPending(draftId) || activation.pending || sources.busy.current) return;
     if (zalo.open && !fromCiteCard && !attachments.length && !commentsQueued && !replyTo && !placed &&
         channelMode === "chat" && zalo.command(text)) {
       stopDictation(); editText(""); picks.clear(); setCaret(0);
@@ -802,11 +832,19 @@ export function useComposerController({
   };
 
   useBrowserBatchSend(draftId, threadId, draftText, attachments,
-    !web && !group && !guest && !locked && !attachmentPending && !busy && !calling && !placed &&
+    !paidOnly && !web && !group && !guest && !locked && !attachmentPending && !busy && !calling && !placed &&
     !recording && !replyTo && !commentsQueued && !freshPrompt && !pendingImage && effectiveChannelMode === "chat",
     () => void send());
-  useSendOnRequest(draftId, () => send(followUpFor(false), true), !locked && !attachmentPending);
+  useSendOnRequest(draftId, () => send(followUpFor(false), true), !paidOnly && !locked && !attachmentPending);
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (paidOnly) {
+      const files = Array.from(e.clipboardData.files ?? []);
+      if (files.length || clipboardHasImages(e.clipboardData)) {
+        e.preventDefault();
+        void pickFiles(files.length ? files : clipboardImageFiles(e.clipboardData));
+      }
+      return;
+    }
     const pastedFiles = clipboardFilesToAttach(e.clipboardData); if (placed && (pastedFiles.length || clipboardHasImages(e.clipboardData))) { e.preventDefault(); filesThere(); return; }
     if (pastedFiles.length > 0) {
       e.preventDefault();
@@ -904,7 +942,10 @@ export function useComposerController({
   const goal = import.meta.env.VITE_STARTUPBOT_BROWSER_APP !== "1" && !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return {
-    simpleDock, canSearch, searchCommand, text, viFollow, editText,
+    paidPlan, simpleDock, canSearch, searchCommand, text, viFollow, editText,
+    ordinaryEmpty: !ordinaryText && !ordinaryAttachments.length && !ordinaryPending && !replyTo && !commentsQueued &&
+      !failedSends.length && !pendingCount && !approvals.length && !calling && !ordinaryHistory &&
+      !bot?.switchingTo && !bot?.waitingForTeammates && channelMode === "chat" && !placed,
     web, canLearn, webLesson, draftId, group, bot,
     reading, cancelReading:()=>readController.current?.abort(), photoOwners:batch?.owners, extractText:()=>{
       if(!text.includes(ocrPrompt)) editText(text.trim()?ocrPrompt+"\n"+text:ocrPrompt);

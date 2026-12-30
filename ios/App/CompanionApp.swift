@@ -107,7 +107,7 @@ struct RootView: View {
     }
     @State private var input = HomeInput()
     private var hasUnsavedHomeChanges: Bool {
-        !draft.wrappedValue.text.isEmpty || providerHome.hasUnsavedChanges(in: session.providerHomeScope)
+        session.hasUnsavedHomeChanges(text: draft.wrappedValue.text, provider: providerHome)
     }
     private var owner: DraftOwner? {
         guard session.status != .unauthorized, session.status != .unpaired,

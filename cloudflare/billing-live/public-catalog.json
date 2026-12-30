@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Super",
+    "cents": 10000,
+    "relative": 10
+  },
+  {
+    "name": "Max",
+    "cents": 20000,
+    "relative": 20
+  },
+  {
+    "name": "Ultra",
+    "cents": 50000,
+    "relative": 50
+  },
+  {
+    "name": "Starter",
+    "cents": 1000,
+    "relative": 1
+  },
+  {
+    "name": "Plus",
+    "cents": 2000,
+    "relative": 2
+  },
+  {
+    "name": "Pro",
+    "cents": 5000,
+    "relative": 5
+  }
+]

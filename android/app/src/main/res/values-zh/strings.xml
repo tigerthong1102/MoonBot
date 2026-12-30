@@ -508,7 +508,11 @@
     <string name="twin_profile_review">保存以供审核</string>
     <string name="phone_twin_sensitive">保存前请移除登录凭据或付款信息。被拦截的内容未保存。</string>
     <string name="usage_account">账号</string>
+    <string name="usage_add_ai_credits">充值 AI 点数</string>
     <string name="usage_billing">账单</string>
+    <string name="usage_plan_period_end">当前周期结束日期</string>
+    <string name="usage_plan_auto_renew">自动续订日期</string>
+    <string name="usage_plan_no_renewal">到期后不续订，截止日期</string>
     <string name="usage_see_plans">查看 AI 套餐</string>
     <string name="usage_plans_account">请在浏览器中登录同一个 StartupBot 账号。</string>
     <string name="usage_title">余额与用量</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">下次额度到期时间</string>
     <string name="usage_byok">今日自有 API 密钥用量（UTC）</string>
     <string name="usage_settled">已结算用量</string>
+    <string name="usage_receipt_review">正在核查用量。</string>
     <string name="usage_pending">待结算预留金额</string>
     <string name="usage_failed">无法获取余额和用量，请尝试刷新。</string>
     <string name="usage_refresh">刷新余额和用量</string>

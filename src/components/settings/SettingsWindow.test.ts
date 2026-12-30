@@ -72,6 +72,7 @@ describe("AI plan access in Account settings", () => {
         expect(html).toContain(block);
         expect(html).toContain('data-plan-browser=""');
         expect(html).toContain('data-billing-browser=""');
+        expect(html).not.toContain('data-credits-browser=""');
         expect(html.match(/title="Open in browser · billing-test\.startupbot\.ai"/g)).toHaveLength(2);
         expect(html).toContain('href="' + origin + '/?lang=en#billing" target="_blank" rel="noopener noreferrer"');
         expect(html).toContain("Compare plans");
@@ -80,6 +81,18 @@ describe("AI plan access in Account settings", () => {
         expect(html).not.toContain("127.0.0.1:8537");
       }
     }
+  });
+
+  it("offers credit top-up in local Plan & billing without Cloud pairing", () => {
+    vi.stubEnv(flag, origin);
+    vi.stubGlobal("window", desktopHere({ paidPlanChat: { status: vi.fn() } }));
+    const html = render("plan");
+    expect(html).toContain('data-settings-page-open="plan"');
+    expect(html.match(/data-credits-browser=""/g)).toHaveLength(1);
+    expect(html).toContain("Add AI credits");
+    expect(render("account")).not.toContain('data-credits-browser=""');
+    fixture.admin = false;
+    expect(render("plan")).not.toContain('data-credits-browser=""');
   });
 
   it("hides an absent, untrusted or noncanonical portal without falling back to the test wallet", () => {

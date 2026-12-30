@@ -1,3 +1,5 @@
+import { StartupBotPlan } from "./StartupBotPlan";
+import type { BrowserPlanEntry } from "./BrowserPlanLinks";
 import { AccountIconsProvider, useAccountIcons } from "@/lib/account-icons";
 import { animalArt, isAnimalBody } from "../../shared/bot-body";
 import { WebCeo } from "./WebCeo";
@@ -50,11 +52,12 @@ function linkedApp() {
   return connectorLinkTarget(hash) || shopLinkTarget(hash) ? hash : "";
 }
 
-export function GuestChat({ account, offline = false }: { account?: {id: string; email?: string}; offline?: boolean }) {
+export function GuestChat({ account, offline = false }: { account?: WebAccount; offline?: boolean }) {
   const language = useLanguageChoice();
   usePageLanguage(language ?? "");
   const avatar = "/api/web/guest-mascot?lang=" + encodeURIComponent(language || navigator.language);
   const [target, setTarget] = useState(() => account && shopLinkTarget(location.hash) ? "" : linkedApp());
+  const confirmPlanExit = useRef<() => boolean>(null);
   const connector = connectorLinkTarget(target);
   const [model, setModel] = useState(initialModel);
   useEffect(() => {
@@ -91,6 +94,10 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     const navigate = () => {
       const next = linkedApp();
       if (next && user && shopLinkTarget(next)) {
+        if (confirmPlanExit.current?.() === false) {
+          history.replaceState(history.state, "", location.pathname + location.search);
+          return;
+        }
         keepGuestDraft(user.id, text);
         location.reload();
         return;
@@ -102,7 +109,9 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
     return () => window.removeEventListener("hashchange", navigate);
   }, [user, text]);
   const [drawer,setDrawer] = useState(false);
+  const [menuPlan, setMenuPlan] = useState<BrowserPlanEntry>();
   const prompted = useRef(false);
+  const consumeDraft = useCallback((accepted: string) => setText(current => current === accepted ? "" : current), []);
   const requireAccount = useCallback(() => { prompted.current = true; setDrawer(false); setDialog(true); }, []);
   const edit = useCallback((next: string,composing: boolean) => {
     setText(next);
@@ -185,9 +194,9 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
         </button>
         <div className="mt-auto"><BrowserDownloads /></div>
         <div className="flex min-h-[68px] items-center justify-between gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
-          {user?.email ? <Suspense fallback={profileButton}>
-            <BrowserProfileMenu key={user.id} email={user.email} openAccount={requireAccount}
-              beforeInvite={() => { if (drawer) closeDrawer(); }} />
+          {user?.email || menuPlan ? <Suspense fallback={profileButton}>
+            <BrowserProfileMenu key={user?.id ?? "guest"} email={user?.email} plan={menuPlan} openAccount={requireAccount}
+              closeDrawerForMenu={() => { if (drawer) closeDrawer(); }} />
           </Suspense> : profileButton}
           <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-hairline bg-app px-4 text-sm" onClick={requireAccount}>
             <span className="truncate">{t("sidebar.connectApps")}</span><Mail size={13} className="shrink-0 text-ink-tertiary"/>
@@ -196,6 +205,9 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
         </div>
       </aside>
       <main data-window-card="" data-look="chat" inert={drawer} className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-app md:rounded-ss-xl md:rounded-se-xl md:rounded-es-xl">
+        <StartupBotPlan key={user?.id ?? "guest"} home onMenuPlan={setMenuPlan} draft={text} onDraftTaken={consumeDraft} confirmExit={confirmPlanExit}
+          verifyOnSignIn={!!user?.email && user.webConnected === false && !target && location.pathname !== "/connect"}
+          languagePicker={<BrowserLanguage compact />} agent={<><GuestKen size={28} fallback={avatar} /><span>{DEFAULT_BOT_NAME}</span><WebCeo /></>}>
         <div className="relative flex min-h-[60px] items-center justify-end gap-2 px-3 md:px-5">
           <div className="absolute start-14 md:start-4"><BrowserLanguage compact /></div>
           <button type="button" aria-label={t("chat.openProfileAria",{name:DEFAULT_BOT_NAME})} onClick={requireAccount}
@@ -235,10 +247,17 @@ export function GuestChat({ account, offline = false }: { account?: {id: string;
               : action(t("contextMenu.title"),<Gauge size={16}/>,"size-8 bg-ink/[0.06] md:size-7")}
           </div>
         </div>
+        </StartupBotPlan>
       </main>
     </div>
     {dialog && <AccountDialog dismiss={dismiss}>
       <BrowserAccount key={target} emailOnly={Boolean(target && !user)} connector={connector}
+        confirmConnect={() => confirmPlanExit.current?.() !== false}
+        confirmSignIn={() => {
+          if (confirmPlanExit.current?.() !== false) return true;
+          dismiss();
+          return false;
+        }}
         account={user} offline={offline} onSignedIn={complete} beforeOpen={id=>keepGuestDraft(id,text)} />
     </AccountDialog>}
   </AccountIconsProvider>;

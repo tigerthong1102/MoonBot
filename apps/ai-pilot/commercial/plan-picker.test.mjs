@@ -476,3 +476,27 @@ test("the labeled close control only dismisses its own idle review", async t => 
   current.click();
   assert.ok(!f.modal.open);
 });
+
+test("mobile changes visual and keyboard order without losing the order under review", async t => {
+  const {hub,modal,select,go,actions} = setup(t);
+  const win = hub.ownerDocument.defaultView;
+  const prices = () => Array.from(hub.querySelectorAll(".plan-grid [data-cents]"), p => Number(p.dataset.cents));
+  const mobile = [1000,2000,5000,10000,20000,50000];
+  const desktop = [10000,20000,50000,1000,2000,5000];
+  const detailPrices = () => Array.from(hub.querySelectorAll("[data-plan-details] [data-cents]"), p => Number(p.dataset.cents));
+  assert.deepEqual(prices(),desktop);
+  assert.deepEqual(detailPrices(),desktop);
+  hub.querySelector("details").open = true;
+  win.happyDOM.setWindowSize({width:390,height:844});
+  assert.deepEqual(prices(),mobile);
+  assert.deepEqual(detailPrices(),mobile);
+  select("Choose Plus");
+  win.happyDOM.setWindowSize({width:1280,height:720});
+  assert.deepEqual(prices(),desktop);
+  assert.deepEqual(detailPrices(),desktop);
+  assert.equal(modal.open,true);
+  go().click();
+  await new Promise(resolve => setTimeout(resolve,0));
+  assert.equal(actions.length,1);
+  assert.match(JSON.stringify(actions[0]),/plus/);
+});

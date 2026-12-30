@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">Yedek API</string>
+    <string name="plus_api_fallback_hint">Yalnızca bu sohbet için. Kota bittiğinde göndermeden önce yeni bir API sohbeti açılır. Hiçbir içerik aktarılmaz. API kullanımı ücretli olabilir.</string>
+    <string name="plus_image_model">Görselleri destekleyen bir model seçin.</string>
+    <string name="plus_image_limit">Ekler sınırı aşıyor. Bir dosyayı kaldırın veya daha küçük fotoğraflar kullanın.</string>
     <string name="phone_provider_incomplete">Yanıt eksik</string>
     <string name="phone_provider_too_long">Mesaj çok uzun. Mesajı kısaltın veya sohbeti temizleyin.</string>
     <string name="phone_provider_key">API anahtarı</string>

@@ -12,7 +12,7 @@ type Approval = {
   controller: AbortController; expectedId?: string; polling?: boolean; approved?: boolean; receipt?: { sessionId?: string };
 };
 
-export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): void }) {
+export function BrowserEmail({ onSignedIn, confirmSignIn }: { onSignedIn(account: WebAccount): void; confirmSignIn?(): boolean }) {
   const [referral, setReferral] = useState("");
   const labels: Record<string, string | undefined> = inviteEdition(activeLocale()).strings;
   const invitation = labels.refLabel && labels.refNotice
@@ -57,6 +57,7 @@ export function BrowserEmail({ onSignedIn }: { onSignedIn(account: WebAccount): 
     }
     const { code, email } = flow;
     if (!flow.polling) {
+      if (action === "confirm" && !input.factor && confirmSignIn?.() === false) return "cancelled";
       const method = action === "email" ? "send-code" : flow.method;
       const proof = method === "confirm" ? undefined : await checkHuman(widget.current!, signal, t("native.accountChat.sign"));
       signal.throwIfAborted();

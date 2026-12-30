@@ -37,10 +37,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.BuildConfig
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.PlanModels
 
 private val billingOrigin = Regex("""https://(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai""")
 
-internal enum class AiAccountSection(val anchor: String) { Plans("plans"), Billing("billing") }
+internal enum class AiAccountSection(val anchor: String) { Plans("plans"), Billing("billing"), Credits("credits") }
 
 internal fun aiPlansIntent(
     buildType: String,
@@ -72,7 +73,7 @@ private fun Context.permitsDirectPlans(): Boolean = try {
 }
 
 @Composable
-internal fun AiPlansButton() {
+internal fun AiPlansButton(activePlan: @Composable () -> String? = { null }) {
     val language = LocalConfiguration.current.locales[0].language
     val intent = remember(language) {
         aiPlansIntent(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN, language)
@@ -80,8 +81,12 @@ internal fun AiPlansButton() {
     val billing = remember(language) {
         aiPlansIntent(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN, language, AiAccountSection.Billing)
     } ?: return
+    val credits = remember(language) {
+        aiPlansIntent(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN, language, AiAccountSection.Credits)
+    } ?: return
     val context = LocalContext.current
     if (!remember(context) { context.permitsDirectPlans() }) return
+    val title = activePlan() ?: PlanModels.TOP
     var address by remember(intent) { mutableStateOf<String?>(null) }
     fun open(target: Intent) {
         if (!context.permitsDirectPlans()) return
@@ -99,13 +104,13 @@ internal fun AiPlansButton() {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth < 300.dp || LocalDensity.current.fontScale > 1.2f) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlansContext()
+                    PlansContext(title)
                     PlansAction(openPlans)
                 }
             } else {
                 val actionWidth = maxWidth / 2
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PlansContext(Modifier.weight(1f))
+                    PlansContext(title, Modifier.weight(1f))
                     PlansAction(openPlans, Modifier.widthIn(max = actionWidth))
                 }
             }
@@ -116,14 +121,20 @@ internal fun AiPlansButton() {
         ) {
             Text(stringResource(R.string.usage_billing))
         }
+        TextButton(
+            onClick = { open(credits) },
+            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET),
+        ) {
+            Text(stringResource(R.string.usage_add_ai_credits))
+        }
         address?.let { SelectionContainer { Text(it) } }
     }
 }
 
 @Composable
-private fun PlansContext(modifier: Modifier = Modifier) {
+private fun PlansContext(title: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("StartupBot AI", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.usage_plans_account), style = MaterialTheme.typography.bodySmall, color = secondaryTint)
     }
 }

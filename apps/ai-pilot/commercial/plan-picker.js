@@ -28,10 +28,36 @@ export function changeOption(a, p) {
   return p.amount > present.amount ? "upgrade" : "downgrade";
 }
 
-export function displayPlans(plans) {
+export function displayPlans(plans, compact = false) {
+  if (compact) return [...plans].sort((a, b) => a.amount - b.amount);
   const order = ["super", "max", "ultra", "starter", "plus", "pro"];
   const rank = p => order.includes(p.id) ? order.indexOf(p.id) : order.length;
   return [...plans].sort((a, b) => rank(a) - rank(b));
+}
+
+// Keep DOM, keyboard and visual order together. Reordering retains the existing
+// product-bound buttons instead of rebuilding the pending checkout.
+const layouts = new WeakMap();
+function gridLayout(doc) {
+  if (layouts.has(doc)) return layouts.get(doc);
+  const queries = ["(max-width: 850px)", "(max-width: 960px) and (pointer: coarse)"]
+    .map(query => doc.defaultView?.matchMedia?.(query));
+  const media = { get matches() { return queries.some(q => q?.matches); } };
+  function arrange() {
+    for (const grid of doc.querySelectorAll(".plan-grid, [data-plan-details]")) {
+      const focus = doc.activeElement;
+      const cards = [...grid.children].filter(c => c.dataset.planId).map(card => ({
+        card, id: card.dataset.planId, amount: Number(card.dataset.cents),
+      }));
+      for (const [index, { card }] of displayPlans(cards, media.matches).entries()) {
+        if (grid.children[index] !== card) grid.insertBefore(card, grid.children[index]);
+      }
+      if (grid.contains(focus) && focus !== doc.activeElement) focus.focus({ preventScroll: true });
+    }
+  }
+  for (const query of queries) query?.addEventListener("change", arrange);
+  layouts.set(doc, media);
+  return media;
 }
 
 export function planPicker({ node, t, price, modal, api, checkout, navigate, refresh, notify, invalid }) {
@@ -354,8 +380,10 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
   function cards(root, choices, a, current) {
     root.replaceChildren();
     const state = a ? purchaseState(a) : "guest";
-    for (const p of displayPlans(choices)) {
+    for (const p of displayPlans(choices, gridLayout(root.ownerDocument)?.matches)) {
       const card = node(root, "section", "");
+      card.dataset.planId = p.id;
+      card.dataset.cents = p.amount;
       const selected = a?.period?.plan === p.id;
       const name = p.name.replace(/^StartupBot /, "");
       const heading = node(card, "h3", name);
@@ -408,7 +436,7 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
   function show(root, a, current, returned) {
     root.replaceChildren();
     const state = purchaseState(a);
-    const heading = node(root, "h1", state === "choose" ? t("Nâng cấp gói AI", "Upgrade your plan") : t("Gói AI của bạn", "Your AI plan"));
+    const heading = node(root, "h1", state === "choose" ? t("Nâng cấp Startup AI Plan", "Upgrade Startup AI Plan") : t("Startup AI Plan của bạn", "Your Startup AI Plan"));
     heading.tabIndex = -1;
     const row = node(root, "div", "");
     row.className = "row";
@@ -458,13 +486,18 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
     const grid = node(root, "div", "");
     grid.className = "cards plan-grid";
     cards(grid, planChoices(a.plans), returned && state === "choose" ? { ...a, accepting: false } : a, current);
-    const visible = displayPlans(a.plans).filter(plan => plan.available || plan.id === a.period?.plan);
+    const visible = displayPlans(a.plans, gridLayout(root.ownerDocument)?.matches).filter(plan => plan.available || plan.id === a.period?.plan);
     if (visible.length) {
       const info = node(root, "details", "");
       node(info, "summary", t("Mô hình và số yêu cầu đồng thời theo gói", "Models and simultaneous requests by plan"));
+      const list = node(info, "div", "");
+      list.dataset.planDetails = "";
       for (const plan of visible) {
-        node(info, "strong", plan.name + " · " + plan.concurrency + t(" yêu cầu cùng lúc", plan.concurrency === 1 ? " request at a time" : " simultaneous requests"));
-        node(info, "p", plan.models.join(", ") || t("Chưa có mô hình khả dụng.", "No models available."));
+        const row = node(list, "div", "");
+        row.dataset.planId = plan.id;
+        row.dataset.cents = plan.amount;
+        node(row, "strong", plan.name + " · " + plan.concurrency + t(" yêu cầu cùng lúc", plan.concurrency === 1 ? " request at a time" : " simultaneous requests"));
+        node(row, "p", plan.models.join(", ") || t("Chưa có mô hình khả dụng.", "No models available."));
       }
     }
     node(root, "p", t(

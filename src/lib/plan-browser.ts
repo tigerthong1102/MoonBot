@@ -4,6 +4,8 @@ import { pageIsThisComputer } from "./companion-bridge";
 import { activeLocale, t } from "./i18n";
 import { openBillingTab, webApp } from "./web-billing";
 
+export const planBrowserOpened = "startupbot-plan-browser-opened";
+
 export function planBrowser(
   config: Pick<ConfigStatus, "cloudHome" | "team"> | null | undefined,
   owner: boolean,
@@ -26,11 +28,15 @@ export function planBrowser(
     url.searchParams.set("entry", "web");
   }
   const billingUrl = new URL("#billing", url);
+  const creditsUrl = new URL("#credits", url);
   const open = (target: URL) => {
     const fail = () => onFailure(t("notice.openFailed"));
     if (hosted && webSession) {
       try { openBillingTab(target, webSession); } catch { fail(); }
-    } else void openExternalLink(target.href).catch(fail);
+    } else void openExternalLink(target.href).then(() => {
+      if (window.ogb?.paidPlanChat) window.dispatchEvent(new Event(planBrowserOpened));
+    }).catch(fail);
   };
-  return { hosted, url, open: () => open(url), billingUrl, openBilling: () => open(billingUrl) };
+  return { hosted, url, open: () => open(url), billingUrl, openBilling: () => open(billingUrl),
+    creditsUrl, openCredits: () => open(creditsUrl) };
 }

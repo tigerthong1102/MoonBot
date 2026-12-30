@@ -12,6 +12,8 @@ import { useState } from "react";
 import { InertRow, useSwitchToComputer } from "../inert";
 import { PlaceBadge, YouAvatar } from "../SettingsNav";
 import { SignOutConfirm } from "../SignOutConfirm";
+import { StartupBotPlanStatus, useStartupBotPlan } from "../../StartupBotPlanStatus";
+import { planNames } from "../../paid-models";
 import { CloudAccountSettings } from "../../CloudAccountSettings";
 import { AccountAppearance } from "../../AccountAppearance";
 import { BrowserTwin } from "../../BrowserTwin";
@@ -45,6 +47,8 @@ export function AccountPage() {
   const billing = planBrowser(config, ctx.admin, setBillingError,
     session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
   const webPlan = useWebPlan(billing?.hosted === true, session);
+  const { snapshot } = useStartupBotPlan(!!billing && ctx.desktop && !ctx.client && !ctx.cloud && place.kind === "computer");
+  const planLabel = snapshot?.plan ? `Startup AI ${planNames[snapshot.plan]}` : webPlan;
   const browserTitle = billing && `${t("native.accountChat.browserOpen")} · ${billing.url.hostname}`;
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
@@ -60,7 +64,7 @@ export function AccountPage() {
     </SettingsGroup>
     {billing && (
       <SettingsGroup block="ai-billing"><SettingsRows>
-        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{webPlan ?? billing.url.hostname}</bdi>}
+        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{planLabel ?? billing.url.hostname}</bdi>}
           message={billingError && <span role="alert" className="text-danger">{billingError}</span>}>
           <div className="flex max-w-full flex-wrap justify-end gap-2">
             <a className="ui-button ui-button-pill" data-billing-browser=""
@@ -164,9 +168,14 @@ export function AccountPage() {
 }
 
 export function PlanPage() {
-  const { ctx, place } = useSettingsShell();
+  const { ctx, place, go } = useSettingsShell();
   const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), teamHome = useStoreSelector((state) => state.config?.team), allPlaces = useStoreSelector((state) => allPlacesEnabled(state.config)), linking = useStoreSelector((state) => placesWorkTogetherEnabled(state.config)), dispatch = useStoreDispatch();
   const { usage, upgrade, dialog } = useCloudUsageSettings();
+  const local = ctx.desktop && !ctx.client && !ctx.cloud && place.kind === "computer";
+  const aiPlan = useStartupBotPlan(local);
+  const config = useStoreSelector(state => state.config);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const billing = local ? planBrowser(config, ctx.admin, setBillingError) : undefined;
   if (!ctx.desktop) {
     return (
       <SettingsGroup block="plan">
@@ -177,7 +186,18 @@ export function PlanPage() {
     );
   }
   return <>
-    <CloudAccountSettings part="plan" advanced={ctx.advanced} cloudHome={ctx.cloud} teamHome={teamHome} linkRequest={linkRequest}
+    <StartupBotPlanStatus state={aiPlan} openAccount={() => go("account", "mausbot-account")} />
+    {billing && <SettingsGroup block="ai-billing"
+      footnote={billingError && <span role="alert" className="text-danger">{billingError}</span>}>
+      <SettingsRows>
+        <SettingsLinkRow title={t("settings.plan.addCredits")} value={<bdi dir="ltr">{billing.creditsUrl.hostname}</bdi>}
+          external data={{ "data-credits-browser": "" }} onClick={() => {
+            setBillingError(null);
+            billing.openCredits();
+          }} />
+      </SettingsRows>
+    </SettingsGroup>}
+    <CloudAccountSettings hasAIPlan={!!aiPlan.snapshot || aiPlan.requiresSignIn || aiPlan.failed || aiPlan.busy} part="plan" advanced={ctx.advanced} cloudHome={ctx.cloud} teamHome={teamHome} linkRequest={linkRequest}
       usage={usage} upgrade={upgrade}
       // A Cloud's own cost stays off its paid plan's card (§1.3: it must never read as a second bill).
       extra={!ctx.advanced && !ctx.client && !(ctx.team && !ctx.admin) && (place.kind === "computer" || place.kind === "server") ? <SpentRow place={place.name} /> : undefined}

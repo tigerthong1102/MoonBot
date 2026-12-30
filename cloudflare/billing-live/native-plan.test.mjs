@@ -1,0 +1,45 @@
+import {nativePlan} from './native-plan.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+test('native bearer verified by issuer, never trusts a posted account',async()=>{
+ const req=(extra={})=>new Request('https://billing.startupbot.ai/v1/plan/status',{method:'POST',body:'{"id":"another"}',headers:{'content-type':'application/json','authorization':'Bearer fixture12345',...extra}});
+ const env={ACCOUNTS:{fetch:async(url,init)=>{assert.equal(init.redirect,'manual');return Response.json({user:{id:'bound',emailVerified:true,email:'fixture@example.org'}})}}};
+ const stub={request:async(a,u)=>{assert.equal(u.id,'bound');return {ready:true,paid:true,kind:'pass50',models:['test/model'],ends:Date.now()+9000}}};
+ for(const h of [{authorization:''},{cookie:'a=b'},{origin:'https://outside.test'}])assert.equal((await nativePlan(req(h),env,stub,'status')).status,401);
+ assert.equal((await (await nativePlan(req(),env,stub,'status')).json()).ready,true);
+ for(const state of [{pending:true},{paid:true},{review:true}]){
+   const request=async()=>({ready:false,kind:'subscription',...state});
+   const res=await nativePlan(req(),env,{request},'status');
+   assert.equal(res.status,503);
+   assert.equal((await res.json()).ready,false);
+ }
+ assert.equal((await nativePlan(req(),env,{request:async()=>({ready:false})},'status')).status,200);
+});
+test('native draft bounds actual UTF-8 bytes, preserves older pairs and authenticates the plan owner',async()=>{
+ const url='https://billing.startupbot.ai/v1/plan/draft';
+ const user={id:'verified',emailVerified:true,email:'fixture@example.org'};
+ let proofs=0,dispatches=0;
+ const env={ACCOUNTS:{fetch:async()=>{proofs++;return Response.json({user})}}};
+ const input={id:'a',model:'openrouter/auto',text:'hi',stream:true,history:Array.from({length:20},()=>({question:'Q',answer:'🌍'.repeat(500)}))};
+ input.history[0].answer+='x'.repeat(65536-Buffer.byteLength(JSON.stringify(input)));
+ const req=(suffix='',headers={})=>new Request(url,{method:'POST',body:JSON.stringify(input)+suffix,headers:{
+  'content-type':'application/json','authorization':'Bearer fixture12345',...headers}});
+ const stub={streamReply:(owner,body)=>{assert.deepEqual(owner,user);assert.deepEqual(body.history,input.history);dispatches++;return new Response('ok')}};
+ for (const request of [req(' '),req(' ',{'content-length':'8'}),req('',{'content-length':'65537'})])
+  assert.equal((await nativePlan(request,env,stub,'draft')).status,413);
+ assert.equal((await nativePlan(req(),env,stub,'status')).status,413);
+ assert.equal((await nativePlan(req(),env,stub,'draft')).status,200);
+ assert.equal(proofs,1);assert.equal(dispatches,1);
+});
+test('native lookup distinguishes issuer trouble, eligibility and temporary account failures',async()=>{
+ const req=()=>new Request('https://billing.startupbot.ai/v1/plan/status',{method:'POST',body:'{}',headers:{'content-type':'application/json','authorization':'Bearer fixture12345'}});
+ const env={ACCOUNTS:{fetch:async()=>Response.json({user:{id:'bound',emailVerified:true,email:'fixture@example.org'}})}};
+ for(const [reason,status] of [['identity',403],['catalog',503],['service',503]]){
+   const stub={request:async()=>{throw Error(reason)}};
+   assert.equal((await nativePlan(req(),env,stub,'status')).status,status);
+ }
+ for(const [issuer,status] of [[401,401],[503,503],[429,503]]) {
+   const down={ACCOUNTS:{fetch:async()=>new Response(null,{status:issuer})}};
+   assert.equal((await nativePlan(req(),down,{},'status')).status,status);
+ }
+});

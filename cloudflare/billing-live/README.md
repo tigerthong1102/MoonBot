@@ -1,0 +1,29 @@
+# Startup AI Plan billing
+
+The public website forwards the /billing routes to entry.mjs. It uses a private BILLING binding for verified account and payment operations and SITE for unrelated pages. production.mjs exports the AccountPlans private service and the Acceptance and Monthly SQLite Durable Objects. The browser app verifies the issuer before calling AccountPlans. Native clients send the issuer login to /v1/plan/status and /v1/plan/draft. Only the billing service handles provider keys.
+
+## Deployment boundaries
+
+Build each Worker separately. Use the existing operator configuration outside this repository. For the billing service, enable Node compatibility, bundle node:sqlite against sql.mjs and use the existing ACCEPT namespace. Introduce MONTHLY with a new SQLite migration, preserving old namespaces and migration tags. Bind ACCOUNTS to the same issuer as the applications. Keep SEAL, PRIVATE_CONFIG, DODO_RUNTIME, DODO_SIGNING, OR_MANAGER and OR_READ in Workers Secrets. Move disabled legacy workspace entries to router.archivedKeys in the private config before migration. Each entry needs its exact name, SHA-256 digest of the provider key hash, limit and latest allowed expiry. Unknown entries fail closed. Configure CUSTOMER_PORTAL on both Workers with the merchant's public Dodo login URL. The portal button is omitted if none is configured.
+
+Use a distinct MONTHLY_CONFIG, MONTHLY_BUSINESS_ID, MONTHLY_SEAL, MONTHLY_OR_MANAGER and MONTHLY_OR_READ for monthly service. The private config holds the merchant catalog, permitted owners, the separate OpenRouter workspace and verified capacity. An explicit managedModels list remains restrictive. A workspace without that list uses reviewed model and price bounds, with Smart Auto available only under a compatible provider policy.
+
+Keep MONTHLY_ENROLL in servicing mode while validating existing customer access. The open value enables new orders subject to the independent merchant, consent, owner, payment and funding checks. Close new enrollment by restoring servicing. Keep the webhook and alarms running for outstanding payments, invoices, reversals and renewals. Never reset an existing ledger or regenerate the sealing key during rollback.
+
+Plan changes are disabled unless MONTHLY_PLAN_CHANGES is set to enabled. Verify Live subscription management permissions, pricing, discounts, tax previews and available funds before activation. A buyer confirms a fresh quote for immediate upgrades. Grant the new period only after reconciling the exact payment and disabling the prior key. Downgrades and cancellation keep paid access through the current period. Reconcile uncertain provider writes without replaying them. Keep enrollment closed during maintenance and verify that existing customers can still manage their subscriptions.
+
+## Mobile gateway
+
+Deploy the matching `apps/ai-pilot` gateway before mobile enrollment. The iOS and Android apps call `/api/mobile-plan/status` and `/api/mobile-plan/draft` through the gateway. The gateway forwards a verified issuer session to the billing Worker. Keep `STARTUPBOT_PILOT_ACCOUNT_ORIGIN` equal to `accountIssuer` in `electron/account-sign-in.mjs`. Check the intended mobile deployment has `STARTUPBOT_MOBILE_PLUS=1` and is separate from review accounts and Zalo Live. The route defaults to off. A disabled or incompatible gateway returns HTTP 404, which both apps treat as no available plan.
+
+With new enrollment closed, verify the same authorized test account through each app and the gateway. Confirm the paid tier, current period, weekly balance and reset time. Check sign-out, switching accounts and relaunch. Use a simulated provider for a streamed reply and check that the period binding survives the gateway. Keep the enrollment, funding and plan-change controls independent of the mobile route.
+
+## Verification
+
+Use Node 24 and the locked project dependencies. Run from the repository root.
+
+    MONTHLY_TEST_WRANGLER="$PWD/node_modules/wrangler/package.json" node --test --test-concurrency=2 cloudflare/billing-live/*.test.mjs apps/ai-pilot/commercial/*.test.mjs
+
+These tests substitute provider responses. Before enabling sales, verify the matching live products, monthly renewals, funding including outstanding obligations, signed callbacks, return to the app, customer portal and invoice readback. A redirect alone cannot activate a plan. Do not retry a checkout or key creation with an unknown outcome. Reconcile against provider records first.
+
+Legacy one-time passes can still use paid benefits and receipts. Their public order endpoints are retired. Extra credit accounting is isolated and unavailable for live purchase. Keep it closed until separately funded and connected end to end.

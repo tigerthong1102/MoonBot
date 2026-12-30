@@ -1,0 +1,158 @@
+import test from 'node:test';
+import {strict as assert} from 'node:assert';
+import {randomUUID,createHmac} from 'node:crypto';
+import {creditLedger} from './credit-ledger.mjs';
+import {creditPolicy,expiresAt,quote} from './credit-policy.mjs';
+import {Ledger} from '../../apps/ai-pilot/ledger.mjs';
+import {createDodoApi} from '../../apps/ai-pilot/commercial/dodo-api.mjs';
+const user={id:'tester',email:'tester@example.org',emailVerified:true};
+const opts={request:'qa-credit-00000001',amount:500,revision:'extra-v1',user,consent:true};
+const hour=3600000;
+function fixture(t){
+ const db=new Ledger(':memory:');t.after(()=>db.db.close());
+ const epoch=Date.now()-48*hour;let clock=epoch;
+ const receipts=[],products={500:'pdt_small',1000:'pdt_medium',2000:'pdt_large'};
+ const key=Buffer.alloc(32,55);
+ const api=createDodoApi({environment:'sandbox',apiKey:'dodo_test_fixture',businessId:'bus_fixture',webhookSecret:key.toString('base64'),fetchImpl:async(u,init)=>{
+   const path=new URL(u).pathname;
+   if(path.startsWith('/products/')){
+     const product_id=path.slice(10),price=Number(Object.keys(products).find(n=>products[n]===product_id));
+     return Response.json({business_id:'bus_fixture',product_id,is_recurring:false,metadata:{kind:'extra',version:'extra-v1'},price:{currency:'USD',type:'one_time_price',price,tax_inclusive:false}});
+   }
+   if(path==='/checkouts'){
+     const data=JSON.parse(init.body);assert.equal(data.return_url,'https://startupbot.ai/billing/credits/test-return');
+     const session_id='cks_'+receipts.length;
+     const {metadata,product_cart,customer}=data;
+     const amount=Number(Object.keys(products).find(n=>products[n]===product_cart[0].product_id));
+     receipts.push({status:'succeeded',business_id:'bus_fixture',payment_id:'pay_'+receipts.length,checkout_session_id:session_id,metadata,product_cart,customer,total_amount:amount+50,tax:50,currency:'USD',refunds:[],disputes:[]});
+     return Response.json({session_id,checkout_url:'https://test.checkout.dodopayments.com/session/'+session_id});
+   }
+   const entry=receipts[+path.split('_').pop()];
+   if(path.startsWith('/checkouts/'))return Response.json({id:entry.checkout_session_id,created_at:entry.created_at??new Date(epoch).toISOString(),payment_status:entry.lag ? null : entry.status,payment_id:entry.lag ? null : entry.payment_id});
+   if(path.startsWith('/payments/'))return Response.json(entry);
+   throw Error('unknown');
+ }});
+ const ledger=creditLedger(db,{api,products,now:()=>clock});
+ const signed=(type='payment.succeeded')=>{
+   const timestamp=Math.floor(Date.now()/1000),id='msg_test';
+   const raw=JSON.stringify({business_id:'bus_fixture',timestamp:new Date().toISOString(),type,data:{payment_id:'pay_0'}});
+   const signature=createHmac('sha256',key).update(id+'.'+timestamp+'.'+raw).digest('base64');
+   return [raw,{'webhook-id':id,'webhook-timestamp':String(timestamp),'webhook-signature':'v1,'+signature}];
+ };
+ return {ledger,receipts,signed,step:()=>clock+=hour,db,api,products};
+}
+test('12 calendar months, leap years, different AI shares and monthly rounding',()=>{
+ assert.equal(new Date(expiresAt(Date.parse('2028-02-29T12:00:00Z'))).toISOString(),'2029-02-28T12:00:00.000Z');
+ assert.equal(new Date(expiresAt(Date.parse('2026-03-01T12:00:00Z'))).toISOString(),'2027-03-01T12:00:00.000Z');
+ assert.deepEqual(creditPolicy.amounts.map(n=>quote(n,Date.now()).credits),[4000000,8000000,16000000]);
+ assert.equal(quote(500,Date.now(),{...creditPolicy,aiShareBps:7500}).credits,3750000);
+ assert.throws(()=>quote(1,Date.now()));
+});
+test('Only confirmed unused expired sessions unblock a distinct purchase',async t=>{
+ const {ledger,receipts,step,db}=fixture(t);
+ const first=await ledger.checkout(opts),next={...opts,request:'qa-credit-00000002'};
+ const row=receipts[0];
+ row.status=null;row.payment_id=null;
+ for(let i=0;i<24;i++)step();
+ assert.deepEqual(await ledger.reconcile(first.id),{paid:false});
+ await assert.rejects(ledger.checkout(next),/pending/);
+ step();
+ row.created_at=new Date().toISOString();
+ await assert.rejects(ledger.checkout(next),/pending/);
+ delete row.created_at;
+ row.payment_id='pay_0';
+ for(const status of ['processing','failed']){
+  row.status=status;
+  await assert.rejects(ledger.checkout(next),/pending/);
+ }
+ assert.equal(receipts.length,1);
+ row.status=null;row.payment_id=null;
+ const second=await ledger.checkout(next);
+ assert.notEqual(first.id,second.id);
+ assert.equal(db.db.prepare("SELECT state FROM orders WHERE id=?").get(first.id).state,'expired');
+ await assert.rejects(ledger.checkout(opts),/order_conflict/);
+ assert.equal(receipts.length,2);
+ assert.equal(ledger.balance(user.id).available,0);
+ assert.equal((await ledger.reconcile(second.id)).paid,true);
+ assert.equal(ledger.balance(user.id).available,4000000);
+});
+test('Reconciliation retires an unused checkout but a delayed paid receipt stays bound to the original order',async t=>{
+ const {ledger,receipts,step}=fixture(t);
+ const first=await ledger.checkout(opts);
+ Object.assign(receipts[0],{status:null,payment_id:null});
+ for(let i=0;i<26;i++)step();
+ assert.deepEqual(await ledger.reconcile(first.id),{paid:false,expired:true});
+ const second=await ledger.checkout({...opts,request:'qa-credit-00000002',amount:1000});
+ Object.assign(receipts[0],{status:'succeeded',payment_id:'pay_0'});
+ await ledger.reconcile(first.id);
+ await ledger.reconcile(first.id);
+ assert.equal(ledger.balance(user.id).available,4000000);
+ assert.equal((await ledger.reconcile(second.id)).paid,true);
+ assert.equal(ledger.balance(user.id).available,12000000);
+});
+test('A successful webhook prevents expiring a stale empty checkout across restart',async t=>{
+ const {ledger,receipts,signed,step,api,db,products}=fixture(t);
+ const first=await ledger.checkout(opts);
+ receipts[0].lag=true;
+ assert.deepEqual(await ledger.accept(...signed()),{paid:false});
+ await assert.rejects(ledger.checkout(opts),/pending/);
+ for(let i=0;i<26;i++)step();
+ const restarted=creditLedger(db,{api,products});
+ assert.deepEqual(await restarted.reconcile(first.id),{paid:false});
+ await assert.rejects(restarted.checkout({...opts,request:'qa-credit-00000002'}),/pending/);
+ assert.equal(receipts.length,1);
+ assert.equal(restarted.balance(user.id).available,0);
+ receipts[0].lag=false;
+ assert.equal((await restarted.reconcile(first.id)).paid,true);
+ await restarted.reconcile(first.id);
+ assert.equal(restarted.balance(user.id).available,4000000);
+});
+test('No credit on pending, failed or unsigned notification. Concurrent valid deliveries create one lot',async t=>{
+ const {ledger,receipts,signed,step}=fixture(t);
+ const o=await ledger.checkout(opts);
+ assert.equal((await ledger.checkout(opts)).url,o.url);assert.equal(receipts.length,1);
+ for(const status of ['processing','failed']){
+  receipts[0].status=status;assert.equal((await ledger.reconcile(o.id)).paid,false);
+ }
+ receipts[0].status='succeeded';const [raw,h]=signed();
+ await assert.rejects(ledger.accept(raw+' ',h));assert.equal(ledger.balance(user.id).available,0);
+ const proof=await Promise.all([ledger.accept(raw,h),ledger.accept(raw,h),ledger.reconcile(o.id)]);
+ step();assert.equal((await ledger.accept(raw,h)).expiresAt,proof[0].expiresAt);
+ assert.equal(ledger.balance(user.id).available,4000000);assert.equal(ledger.balance('somebody').available,0);
+});
+test('Usage consumes the plan first and then the earliest expiring lot. No extension on repeat purchase',async t=>{
+ const {ledger,step}=fixture(t);
+ const a=await ledger.reconcile((await ledger.checkout(opts)).id);step();
+ const b=await ledger.reconcile((await ledger.checkout({...opts,amount:1000,request:'qa-credit-00000002'})).id);
+ assert.equal(b.expiresAt-a.expiresAt,hour);
+ const hold={owner:user.id,id:randomUUID(),fingerprint:'fixture',model:'demo',hold:4400000};
+ const usage=(remaining,extras=true)=>()=>({active:true,remaining,extras});
+ assert.equal(ledger.reserve({...hold,usage:usage(1)}),'plan');
+ assert.throws(()=>ledger.reserve({...hold,usage:usage(0,false)}),/opt_in/);
+ assert.equal(ledger.reserve({...hold,usage:usage(0)}),'extra');
+ assert.throws(()=>ledger.reserve({...hold,usage:usage(0)}));
+ assert.equal(ledger.balance(user.id).available,7600000);
+ ledger.settle(user.id,hold.id,'generation-demo',3000000);
+ assert.deepEqual(ledger.balance(user.id).lots.map(l=>l.available),[1000000,8000000]);
+ assert.equal(ledger.balance(user.id,a.expiresAt-1).available,9000000);
+ assert.equal(ledger.balance(user.id,a.expiresAt).available,8000000);
+ assert.equal(ledger.balance(user.id,b.expiresAt).available,0);
+});
+for(const type of ['refund.pending','refund.succeeded','dispute.opened','dispute.lost'])test(type+' blocks use immediately and a late paid delivery cannot restore it',async t=>{
+ const {ledger,signed}=fixture(t);await ledger.checkout(opts);await ledger.accept(...signed());
+ await ledger.accept(...signed(type));
+ assert.equal(ledger.balance(user.id).available,0);
+ await assert.rejects(ledger.accept(...signed()),/suspended/);
+});
+test('Closed for Live, invalid price, customer mismatch and unexpected subscription',async t=>{
+ const {ledger,receipts,db,api,products}=fixture(t);
+ assert.throws(()=>creditLedger(db,{api:{...api,environment:'live'},products}),/test_only/);
+ await assert.rejects(ledger.checkout({...opts,amount:9}));
+ await assert.rejects(ledger.checkout({...opts,consent:false}));
+ const o=await ledger.checkout(opts);
+ for(const patch of [{customer:{email:'different@example.org'}},{total_amount:549},{currency:'VND'},{subscription_id:'sub_wrong'},{product_cart:[]}]){
+   const original=receipts[0];receipts[0]={...original,...patch};
+   await assert.rejects(ledger.reconcile(o.id),/receipt_mismatch/);receipts[0]=original;
+ }
+ assert.equal(ledger.balance(user.id).available,0);
+});

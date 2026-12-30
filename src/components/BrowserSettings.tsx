@@ -1,3 +1,4 @@
+import { StartupBotPlan } from "./StartupBotPlan";
 import { BrowserBusinessReports } from "./automations/BrowserBusinessReports";
 import { Select } from "./Select";
 import { DesktopInstallers } from "./BrowserDownloads";
@@ -66,7 +67,7 @@ export function BrowserUsage({botId}:{botId?:string}) {
     const a=document.createElement("a");a.href=url;a.download="startupbot-usage.csv";a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  return <>{!botId && <ConnectedUsage/>}<SettingsGroup block="summary" label={copy("Chat history","Lịch sử trò chuyện")} actions={rows.length>0 &&
+  return <>{!botId && <><StartupBotPlan detail/><ConnectedUsage/></>}<SettingsGroup block="summary" label={copy("Chat history","Lịch sử trò chuyện")} actions={rows.length>0 &&
     <button type="button" data-usage-export="" className="settings-quiet" onClick={csv}>{t("attach.download")+" CSV"}</button>}>
     <p className="mb-3 text-sm leading-5 text-ink-secondary">{vi() ?
       "Tính theo phản hồi còn trong lịch sử. Chỉ đếm token khi nhà cung cấp trả số liệu. Xem hóa đơn của nhà cung cấp để biết chi phí thực." :

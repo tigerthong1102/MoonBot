@@ -53,3 +53,4 @@ window.stop = () => {
   phase = 'stopped';
   if (worker) { worker.terminate(); worker = null; }
 };
+post({ hostReady: true });

@@ -16,7 +16,9 @@ export function providerFor(config) {
 }
 
 export const dodoEvents = [
-  "payment.succeeded", "refund.succeeded", "dispute.opened", "subscription.updated",
+  "payment.succeeded", "refund.succeeded",
+  "dispute.opened", "dispute.expired", "dispute.accepted", "dispute.cancelled",
+  "dispute.challenged", "dispute.won", "dispute.lost", "subscription.updated",
   "subscription.cancelled", "subscription.expired", "subscription.on_hold", "subscription.failed",
   "subscription.active", "subscription.renewed", "subscription.plan_changed",
   "subscription.paused", "subscription.unpaused", "subscription.past_due",

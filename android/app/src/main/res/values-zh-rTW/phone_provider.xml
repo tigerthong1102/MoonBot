@@ -1,4 +1,8 @@
 <resources>
+    <string name="plus_api_fallback">備用 API</string>
+    <string name="plus_api_fallback_hint">僅對本次聊天有效。方案額度用盡時，傳送前會開啟新的 API 聊天。不會轉傳任何內容。使用 API 可能產生費用。</string>
+    <string name="plus_image_model">請選擇支援圖片的模型。</string>
+    <string name="plus_image_limit">附件超出限制。請移除一個檔案或使用尺寸較小的照片。</string>
     <string name="phone_provider_incomplete">回覆不完整</string>
     <string name="phone_provider_too_long">訊息過長。請縮短訊息或清除聊天。</string>
     <string name="phone_provider_key">API 金鑰</string>

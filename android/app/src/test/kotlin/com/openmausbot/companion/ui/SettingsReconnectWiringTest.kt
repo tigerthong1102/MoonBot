@@ -139,8 +139,9 @@ class SettingsReconnectWiringTest {
         showAccount("com.android.packageinstaller")
         compose.onNodeWithText("TÀI KHOẢN").assertIsDisplayed()
         val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
-        val plans = compose.onNodeWithText("Xem các gói AI")
+        val plans = compose.onNodeWithText("Xem Startup AI Plan")
         val billing = compose.onNodeWithText("Thanh toán")
+        val credits = compose.onNodeWithText("Nạp thêm tín dụng AI")
         val guidance = compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account))
         if (BuildConfig.BUILD_TYPE == "direct") {
             guidance.assertIsDisplayed()
@@ -158,6 +159,11 @@ class SettingsReconnectWiringTest {
             assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#billing", opened.dataString)
             assertEquals(null, opened.extras)
             assertEquals(null, opened.clipData)
+            credits.assertIsEnabled().performScrollTo().performClick()
+            val topUp = shadowOf(compose.activity).nextStartedActivity
+            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#credits", topUp.dataString)
+            assertEquals(null, topUp.extras)
+            assertEquals(null, topUp.clipData)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
             assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
@@ -165,6 +171,7 @@ class SettingsReconnectWiringTest {
             plans.assertDoesNotExist()
             guidance.assertDoesNotExist()
             billing.assertDoesNotExist()
+            credits.assertDoesNotExist()
         }
         usage.performScrollTo().performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close)).performScrollTo().performClick()
@@ -174,8 +181,9 @@ class SettingsReconnectWiringTest {
     fun `Google Play installs never show an external purchase link`() {
         showAccount("com.android.vending")
         compose.onNodeWithText("Billing").assertDoesNotExist()
+        compose.onNodeWithText("Add AI credits").assertDoesNotExist()
         compose.onNodeWithText("Balance and usage").assertExists()
-        compose.onNodeWithText("View AI plans").assertDoesNotExist()
+        compose.onNodeWithText("View Startup AI Plan").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
     }
 
@@ -285,7 +293,7 @@ class SettingsReconnectWiringTest {
             }
         }
         compose.waitUntil(5_000) { scene.session.connection.value?.id == mac.id }
-        compose.onNodeWithText("View AI plans").assertDoesNotExist()
+        compose.onNodeWithText("View Startup AI Plan").assertDoesNotExist()
         compose.onNodeWithText("Remove this computer").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").assertExists()
         compose.runOnIdle { scene.session.switchComputer(mobile.id) }

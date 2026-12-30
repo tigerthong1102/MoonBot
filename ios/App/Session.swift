@@ -74,7 +74,55 @@ final class Session: ObservableObject {
         pendingConnectorAuthorization = nil
     }
 
-    @Published private(set) var accountWorkspaceHistoryRevision = UUID()
+    @Published private(set) var accountWorkspaceHistoryRevision = UUID() {
+        didSet { clearPaidDrafts() }
+    }
+    @Published var mobilePlusDraft: MobilePlusDraft?
+
+    // Track presence only. Text and attachments belong to the live editor until it closes.
+    @Published private var paidEditors: [UUID: AccountWorkspaceIdentity] = [:]
+
+    func setPaidEditor(_ id: UUID, owner: AccountWorkspaceIdentity, dirty: Bool) {
+        if dirty {
+            guard owner == accountWorkspaceIdentity, paidEditors[id] != owner else { return }
+            paidEditors[id] = owner
+        } else if paidEditors[id] == owner {
+            paidEditors.removeValue(forKey: id)
+        }
+    }
+
+    // Navigation to Privacy hides the view but keeps its editor alive. Never retain
+    // its contents in the session or depend on the timing of SwiftUI change events.
+    private struct PlanEditor {
+        weak var verification: PlanVerification?
+        let owner: AccountWorkspaceIdentity
+    }
+    private var planEditors: [PlanEditor] = []
+
+    func trackPlanEditor(_ verification: PlanVerification, owner: AccountWorkspaceIdentity) {
+        guard owner == accountWorkspaceIdentity else { return }
+        planEditors.removeAll { $0.verification == nil || $0.verification === verification }
+        planEditors.append(PlanEditor(verification: verification, owner: owner))
+    }
+
+    private func clearPaidDrafts() {
+        planEditors.removeAll()
+        if mobilePlusDraft != nil { mobilePlusDraft = nil }
+        if !paidEditors.isEmpty { paidEditors.removeAll() }
+    }
+
+    var hasUnsavedPaidChanges: Bool {
+        if mobilePlusDraft != nil { return true }
+        guard let owner = accountWorkspaceIdentity else { return false }
+        return paidEditors.values.contains(owner) || planEditors.contains {
+            $0.owner == owner && $0.verification?.editor.hasWork == true
+        }
+    }
+
+    func hasUnsavedHomeChanges(text: String, provider: ProviderHome) -> Bool {
+        !text.isEmpty || hasUnsavedPaidChanges || provider.hasUnsavedChanges(in: providerHomeScope)
+    }
+
     private var rosterGeneration: (client: UUID, generation: Int)?
 
     func verifyRosterGeneration(_ generation: Int?, scope: AccountWorkspaceScope) throws {
@@ -107,6 +155,7 @@ final class Session: ObservableObject {
 
     @Published private(set) var status: Status = .unpaired {
         didSet {
+            if status == .unauthorized || status == .unpaired { clearPaidDrafts() }
             if status != .live { pairedRecipients.removeAll() }
             if status != oldValue { workspaceLiveRevision = UUID() }
             if status != .live && !workspaceAccessSuspended { workspaceAccessSuspended = true }
@@ -187,7 +236,7 @@ final class Session: ObservableObject {
 
     private struct SharingRevokedBeforeDispatch: Error {}
 
-    private func chatAuthorization(for client: CompanionClient, approvedLiveRevision: UUID? = nil) -> @MainActor @Sendable () -> Bool {
+    func chatAuthorization(for client: CompanionClient, approvedLiveRevision: UUID? = nil) -> @MainActor @Sendable () -> Bool {
         let revision = clientRevision, permission = sharingRevision, generation = runtimeGeneration
         return { [weak self] in
             guard let self else { return false }
@@ -210,6 +259,7 @@ final class Session: ObservableObject {
     var questionSelections = QuestionSelections()
     private var client: CompanionClient? {
         didSet {
+            clearPaidDrafts()
             workspaceAccessSuspended = true
             pairedReadStreamLive = false
             pageReviewRequests = .init()
@@ -868,7 +918,7 @@ final class Session: ObservableObject {
             actionError = AppLanguage.message("That pairing invitation is not valid. Start pairing again on your computer.")
             return
         }
-        guard !home.deferPairing(invite, in: providerHomeScope) else { return }
+        guard !home.deferPairing(invite, in: providerHomeScope, paidChanges: hasUnsavedPaidChanges) else { return }
         acceptPairingInvite(invite)
     }
 
@@ -1063,6 +1113,15 @@ final class Session: ObservableObject {
 
     func connectOnActivation() {
         guard status != .unauthorized else { return }
+#if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
+        // A browser round trip backgrounds this preview without a real event stream to restart.
+        if AIPlanPreview.current?.scenario == "allowed", client == nil,
+           connection?.id == "preview-current", connection?.host == "mobile.example.invalid",
+           !ProcessInfo.processInfo.arguments.contains("-offline-computer-preview") {
+            status = .live
+            return
+        }
+#endif
         connect()
     }
 
@@ -1207,20 +1266,33 @@ final class Session: ObservableObject {
     }
 
     func prepareMobileHistoryErasure(language: String) async -> (() async -> Void)? {
-        guard isMobileAccount, let client else { return nil }
+        guard let owner = accountWorkspaceIdentity, let client else { return nil }
         let generation = runtimeGeneration
-        let revision = clientRevision
         do {
             let scope = try await client.mobileHistoryScope()
             try requireCurrent(client, generation: generation)
-            guard revision == clientRevision else { return nil }
+            guard owner == accountWorkspaceIdentity, (0..<Int.max).contains(scope.historyGeneration) else { return nil }
             return { [weak self] in
-                guard let self, revision == self.clientRevision, self.isCurrent(client, generation: generation) else { return }
+                guard let self, owner == self.accountWorkspaceIdentity, self.isCurrent(client, generation: generation) else { return }
+                if let roster = self.rosterGeneration, roster.client == owner.clientRevision {
+                    guard roster.generation <= scope.historyGeneration else { return }
+                } else {
+                    // Track the first roster change even when erasure precedes the first roster fetch.
+                    self.rosterGeneration = (owner.clientRevision, scope.historyGeneration)
+                }
                 await self.perform { active in
                     try await active.eraseMobileHistory(scope, language: language)
                     try self.requireCurrent(client, generation: generation)
-                    guard revision == self.clientRevision else { return }
+                    guard let current = self.accountWorkspaceIdentity,
+                          current.connectionID == owner.connectionID, current.clientRevision == owner.clientRevision else { return }
+                    // A roster refresh can observe the new generation before the erase reply.
+                    // Always remove the erased generation, but never reset newer work twice.
                     self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
+                    if let roster = self.rosterGeneration, roster.client == current.clientRevision,
+                       roster.generation > scope.historyGeneration { return }
+                    // A successful erase guarantees at least N + 1. Reject stale reads of N
+                    // and avoid a second reset when the matching roster reaches this phone.
+                    self.rosterGeneration = (current.clientRevision, scope.historyGeneration + 1)
                     self.accountWorkspaceHistoryRevision = UUID()
                     await self.refresh()
                 }

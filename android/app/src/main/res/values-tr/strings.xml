@@ -508,7 +508,11 @@
     <string name="twin_profile_review">İnceleme için kaydet</string>
     <string name="phone_twin_sensitive">Kaydetmeden önce oturum açma veya ödeme bilgilerini kaldırın. Engellenen içerik kaydedilmedi.</string>
     <string name="usage_account">Hesap</string>
+    <string name="usage_add_ai_credits">Yapay zekâ kredisi ekle</string>
     <string name="usage_billing">Faturalandırma</string>
+    <string name="usage_plan_period_end">Geçerli dönemin bitişi</string>
+    <string name="usage_plan_auto_renew">Otomatik yenileme</string>
+    <string name="usage_plan_no_renewal">Yenilenmeden sona erme</string>
     <string name="usage_see_plans">Yapay zekâ planlarını görüntüle</string>
     <string name="usage_plans_account">Tarayıcınızda aynı StartupBot hesabıyla oturum açın.</string>
     <string name="usage_title">Bakiye ve kullanım</string>
@@ -516,6 +520,7 @@
     <string name="usage_expiry">En erken sona erecek kredinin bitiş tarihi</string>
     <string name="usage_byok">Kendi API anahtarınızla bugünkü kullanım (UTC)</string>
     <string name="usage_settled">Kesinleşen kullanım ücreti</string>
+    <string name="usage_receipt_review">Kullanım inceleniyor.</string>
     <string name="usage_pending">Ayrılan tutar (beklemede)</string>
     <string name="usage_failed">Bakiye ve kullanım bilgileri alınamadı. Yenilemeyi deneyin.</string>
     <string name="usage_refresh">Bakiyeyi ve kullanımı yenile</string>

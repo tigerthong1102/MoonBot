@@ -41,7 +41,8 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof Mo
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");
-const { noteLiveReplyEvent, noteLiveReplyMessage, resetLiveReplies } = await import("@/state/live-reply");
+const { t } = await import("@/lib/i18n");
+const { liveReplies, noteLiveReplyEvent, noteLiveReplyMessage, resetLiveReplies } = await import("@/state/live-reply");
 const { resetTurnLive } = await import("@/state/turn-status");
 
 const THREAD = "selected";
@@ -222,4 +223,124 @@ describe("a conversation that streamed while nobody had it open", () => {
     expect(liveRows()).toHaveLength(0);
     expect(occurrences("Background reply")).toBe(0);
   });
+});
+
+it("hides completed and pending paid replies whenever their account is unverified", async () => {
+  type Frame = { streamId:string; threadId:string; accountId:string; seq:number; type:string; delta?:string };
+  let deliver!: (frame: Frame) => void;
+  let changed!: () => void;
+  let owner = "buyer-A";
+  const original = {plan:"plus", ends:Date.now()+86400000, sessionScope:"session-A"};
+  let period = original;
+  const member = () => ({ready:true, accountId:owner, ...period, remaining:80, models:["openrouter/auto"]});
+  const status = vi.fn(async () => member());
+  const start = vi.fn(async (input: {streamId:string; accountId:string; threadId:string; history?:unknown[]}) => input);
+  const cancel = vi.fn(async () => true);
+  vi.stubGlobal("ogb", {
+    personalAccount:{onChange:(callback:()=>void) => {changed = callback; return ()=>{};}},
+    paidPlanChat:{status, start, cancel, prepare:async()=>({prepared:true}), onStream:(f:typeof deliver) => {deliver = f; return ()=>{};}},
+  });
+  const shown = bot([],false);
+  await act(async () => root.render(createElement(ChatView, {bot:shown})));
+  expect(status).toHaveBeenCalledTimes(1);
+  const type = async (question:string) => {
+    const field = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(field, question);
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    return field;
+  };
+  const send = async (question:string) => {
+    const field = await type(question);
+    await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true})); });
+    return start.mock.calls.at(-1)![0];
+  };
+  const first = await send("private question A");
+  await act(async () => { deliver({...first,type:"delta",seq:1,delta:"private answer A "}); });
+  expect(liveReplies(THREAD)).toHaveLength(0);
+  expect(occurrences("private answer A")).toBe(1);
+  expect(log().querySelector(`button[aria-label="${t("chat.replyToMessage")}"]`)).toBeNull();
+  const done = {...first,type:"done",seq:2,model:"test/answer-model"};
+  await act(async () => { deliver(done); });
+  expect(occurrences("private answer A")).toBe(1);
+  expect(log().textContent).not.toContain("answer-model");
+  expect(log().querySelector(`button[aria-label="${t("chat.replyToMessage")}"]`)).toBeNull();
+  engine({ type:"turn.started" });
+  say("ordinary stream ");
+  expect(occurrences("ordinary stream")).toBe(0);
+  const toggle = async () => { await act(async () => { host.querySelector<HTMLButtonElement>("[data-paid-plan-picker] button")!.click(); }); };
+  await toggle();
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-paid-use-own]")!.click(); });
+  expect(occurrences("private answer A")).toBe(0);
+  expect(occurrences("ordinary stream")).toBe(1);
+  await toggle();
+  await act(async () => { host.querySelector<HTMLButtonElement>('[data-paid-plan-picker] [aria-pressed="false"]')!.click(); });
+  expect(occurrences("ordinary stream")).toBe(0);
+  expect(occurrences("private answer A")).toBe(1);
+  engine({ type:"turn.completed", ok:false } as Partial<RuntimeEvent>);
+  await act(async () => root.render(createElement(ChatView, {bot:{...shown,threadId:"unrelated"}})));
+  expect(occurrences("private answer A")).toBe(0);
+  await act(async () => root.render(createElement(ChatView, {bot:shown})));
+  expect(occurrences("private answer A")).toBe(1);
+  await type("draft A");
+  const focus = async () => { await act(async () => { window.dispatchEvent(new Event("focus")); }); };
+  for (const difference of [{plan:"max"}, {ends:original.ends + 86400000}, {sessionScope:"new-session"}]) {
+    period = {...original, ...difference};
+    await focus();
+    expect(log().textContent).not.toContain("private");
+    expect(host.querySelector("textarea")!.value).toBe("");
+    period = original;
+    await focus();
+    expect(occurrences("private answer A")).toBe(1);
+    expect(host.querySelector("textarea")!.value).toBe("draft A");
+  }
+  const next = await send("private follow-up");
+  expect(next.history).toHaveLength(1);
+  await act(async () => { deliver({...next,type:"delta",seq:1,delta:"live secret "}); });
+  expect(occurrences("live secret")).toBe(1);
+  let complete!: () => void;
+  const wait = new Promise<void>(resolve => { complete = resolve; });
+  status.mockImplementationOnce(async () => { await wait; throw Error("offline"); });
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(log().textContent).not.toMatch(/private|secret/);
+  await act(async () => { complete(); });
+  expect(log().textContent).not.toMatch(/private|secret/);
+  await act(async () => { deliver({...next,type:"delta",seq:2,delta:"another token "}); });
+  expect(log().textContent).not.toMatch(/private|secret|another token/);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(occurrences("private answer A")).toBe(1);
+  expect(occurrences("live secret another token")).toBe(1);
+  expect(cancel).not.toHaveBeenCalled();
+  owner = "buyer-B";
+  status.mockRejectedValueOnce(new Error("no connection"));
+  await act(async () => { changed(); });
+  expect(cancel).toHaveBeenCalledExactlyOnceWith(next.streamId);
+  await act(async () => { deliver({...next,type:"done",seq:3}); });
+  expect(log().textContent).not.toMatch(/private|secret|another token/);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(log().textContent).not.toMatch(/private|secret|another token/);
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-paid-plan-picker] button")!.click(); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('[data-paid-plan-picker] [aria-pressed="false"]')!.click(); });
+  const replacement = await send("question B");
+  expect(replacement.accountId).toBe("buyer-B");
+  expect(replacement.history).toBeUndefined();
+  await act(async () => { deliver({...replacement,type:"delta",seq:1,delta:"private B "}); });
+  expect(occurrences("private B")).toBe(1);
+  owner = "buyer-A";
+  period = {...original, plan:"max", ends:original.ends + 86400000};
+  await focus();
+  expect(cancel).toHaveBeenCalledWith(replacement.streamId);
+  expect(log().textContent).not.toMatch(/private|secret|another token/);
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-paid-plan-picker] button")!.click(); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('[data-paid-plan-picker] [aria-pressed="false"]')!.click(); });
+  const renewed = await send("new period A");
+  expect(renewed).toMatchObject({...period,accountId:owner});
+  expect(renewed.history).toBeUndefined();
+  await act(async () => { deliver({...renewed,type:"delta",seq:1,delta:"private renewed A "}); });
+  expect(occurrences("private renewed A")).toBe(1);
+  status.mockRejectedValueOnce(new Error("not verified"));
+  await act(async () => root.render(createElement(ChatView, {key:"new", bot:shown})));
+  expect(log().textContent).not.toMatch(/private|secret|another token/);
+  expect(liveReplies(THREAD)).toHaveLength(0);
 });

@@ -53,6 +53,21 @@ describe("the personal AI plan shortcut", () => {
     expect(link.url.href).toBe(origin + "/?lang=en#plans");
   });
 
+  it("opens the pinned credit page in the account language without exposing any account identifiers", async () => {
+    const openExternal = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("window", { ogb: { companion: {}, openExternal } });
+    vi.stubEnv("VITE_STARTUPBOT_AI_BILLING_ORIGIN", "https://billing.startupbot.ai");
+    for (const [locale, language] of [["vi-VN", "vi"], ["en", "en"], ["fr", "en"]] as const) {
+      await loadLocale(locale);
+      const portal = planBrowser({}, true, onFailure, "private-session")!;
+      portal.openCredits();
+      expect(openExternal).toHaveBeenCalledExactlyOnceWith("https://billing.startupbot.ai/?lang=" + language + "#credits");
+      expect(portal.billingUrl.hash).toBe("#billing");
+      expect(portal.url.hash).toBe("#plans");
+      openExternal.mockClear();
+    }
+  });
+
   it("waits for a personal workspace, local desktop and owner access", () => {
     vi.stubGlobal("window", {});
     expect(planBrowser(null, true, onFailure)).toBeUndefined();
@@ -66,7 +81,7 @@ describe("the personal AI plan shortcut", () => {
   });
 });
 
-it("keeps hosted app work in place and reuses its isolated billing tab", () => {
+it("keeps hosted app work in place and reuses its isolated billing tab", async () => {
   const anchor = { click: vi.fn(), href: "", target: "", referrerPolicy: "", rel: "" };
   const tab = {
     closed: false, focus: vi.fn(), postMessage: vi.fn(), close: vi.fn(), opener: {},
@@ -85,7 +100,33 @@ it("keeps hosted app work in place and reuses its isolated billing tab", () => {
   link.openBilling();
   expect(open).toHaveBeenCalledTimes(1);
   expect(tab.focus).toHaveBeenCalledTimes(1);
-  expect(tab.postMessage).toHaveBeenCalledWith({ type: "startupbot-billing-section", section: "#billing" }, origin);
+  expect(tab.postMessage).toHaveBeenCalledWith({ type: "startupbot-billing-section", section: "#billing", lang: "en" }, origin);
+  await loadLocale("vi-VN");
+  const vietnamese = planBrowser({}, true, onFailure, "private-session")!;
+  vietnamese.open();
+  vietnamese.openBilling();
+  await loadLocale("fa");
+  planBrowser({}, true, onFailure, "private-session")!.openBilling();
+  setLocale("en");
+  planBrowser({}, true, onFailure, "private-session")!.open();
+  expect(tab.postMessage.mock.calls).toEqual([
+    [{ type: "startupbot-billing-section", section: "#billing", lang: "en" }, origin],
+    [{ type: "startupbot-billing-section", section: "#plans", lang: "vi" }, origin],
+    [{ type: "startupbot-billing-section", section: "#billing", lang: "vi" }, origin],
+    [{ type: "startupbot-billing-section", section: "#billing", lang: "en" }, origin],
+    [{ type: "startupbot-billing-section", section: "#plans", lang: "en" }, origin],
+  ]);
+  expect(open).toHaveBeenCalledOnce();
+  expect(anchor.click).toHaveBeenCalledOnce();
+  const other = { ...tab, opener: {}, postMessage: vi.fn() };
+  open.mockReturnValueOnce(other);
+  planBrowser({}, true, onFailure, "next-session")!.openBilling();
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(tab.postMessage).toHaveBeenCalledTimes(5);
+  expect(other.postMessage).not.toHaveBeenCalled();
+  expect(other.opener).toBeNull();
+  expect(anchor.href).toBe(origin + "/?lang=en&entry=web#billing");
+  other.closed = true;
   tab.closed = true;
   vi.stubEnv("VITE_STARTUPBOT_AI_BILLING_ORIGIN", "https://app.startupbot.ai");
   expect(planBrowser({}, true, onFailure, "private-session")).toBeUndefined();

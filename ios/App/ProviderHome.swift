@@ -25,7 +25,10 @@ final class ProviderHome: ObservableObject {
     private let preference = "startupbot.localProviderHome"
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    private let transient: Bool
+
+    init(defaults: UserDefaults = .standard, transient: Bool = false) {
+        self.transient = transient
         self.defaults = defaults
     }
 
@@ -35,6 +38,16 @@ final class ProviderHome: ObservableObject {
 
     @Published private var routerScope: Scope?
     private var routerRefresh: (scope: Scope, id: UUID)?
+    private var paidHome = MobilePlusHomeChoice()
+
+    func shouldOpenPaidChat(_ entry: MobilePlusEntry, in session: Session, idle: Bool) -> Bool {
+        guard entry.scope == session.accountWorkspaceScope, let scope = session.providerHomeScope else { return false }
+        let source = session.homeChief?.currentTaskModelSelection.instanceId
+        let personal = available?.scope == scope || routerConnected(for: scope) ||
+            defaults.bool(forKey: preferenceKey(scope) + ".router") || (source != nil && source != "startupbot-text")
+        return paidHome.shouldOpen(entry.plan, idle: idle && active == nil && session.homeChief?.currentTaskBusy != true,
+                                   personalSource: personal)
+    }
 
     func routerConnected(for scope: Scope?) -> Bool {
         guard let scope, scope.connectionID != nil else { return false }
@@ -90,8 +103,10 @@ final class ProviderHome: ObservableObject {
 
     func enter(_ source: Source, draft: String = "") {
         guard available == source else { return }
-        if source.scope.connectionID == nil { defaults.set(true, forKey: preference) }
-        else { defaults.set(source.credentialID.uuidString, forKey: preferenceKey(source.scope)) }
+        if !transient {
+            if source.scope.connectionID == nil { defaults.set(true, forKey: preference) }
+            else { defaults.set(source.credentialID.uuidString, forKey: preferenceKey(source.scope)) }
+        }
         if active != source {
             resetComposer()
             draftText = draft
@@ -114,14 +129,44 @@ final class ProviderHome: ObservableObject {
         hasLocalChanges = changes
     }
 
+    // The API fallback is a transient sheet with its own composer but shares the account key.
+    private weak var fallback: ProviderHome?
+    private var fallbackScope: Scope?
+
+    func presentFallback(_ home: ProviderHome, in scope: Scope?) {
+        guard !transient, home.transient, let scope, home.active?.scope == scope else { return }
+        fallback = home
+        fallbackScope = scope
+    }
+
+    func dismissFallback(_ home: ProviderHome, in scope: Scope?) {
+        guard fallback === home else { return }
+        fallback = nil
+        defer { fallbackScope = nil }
+        if let scope, fallbackScope == scope { update(scope) }
+    }
+
     func hasUnsavedChanges(in scope: Scope?) -> Bool {
+        if fallback?.hasUnsavedChanges(in: scope) == true { return true }
         guard let active, active.scope == scope else { return false }
         return !draftText.isEmpty || hasLocalChanges
     }
 
-    func pairingWouldDiscardChanges(in scope: Scope?) -> Bool {
+    func pairingWouldDiscardChanges(in scope: Scope?, paidChanges: Bool = false) -> Bool {
+        if paidChanges, scope != nil { return true }
         guard let active, active.scope == scope else { return false }
-        return hasLocalChanges
+        return hasLocalChanges || (transient && !draftText.isEmpty)
+    }
+
+    struct PairingWarning: Equatable {
+        let scope: Scope
+        let source: Source?
+    }
+
+    func pairingWarning(for session: Session) -> PairingWarning? {
+        guard let scope = session.providerHomeScope,
+              pairingWouldDiscardChanges(in: scope, paidChanges: session.hasUnsavedPaidChanges) else { return nil }
+        return PairingWarning(scope: scope, source: active)
     }
 
     struct PairingPrompt {
@@ -140,8 +185,10 @@ final class ProviderHome: ObservableObject {
         }
     }
 
-    func deferPairing(_ invite: PairingInvite, in scope: Scope?) -> Bool {
-        guard let scope, dirtyEditor != nil || pairingWouldDiscardChanges(in: scope) else { return false }
+    func deferPairing(_ invite: PairingInvite, in scope: Scope?, paidChanges: Bool = false) -> Bool {
+        if let scope, fallbackScope == scope, fallback?.active?.scope == scope,
+           fallback?.deferPairing(invite, in: scope, paidChanges: paidChanges) == true { return true }
+        guard let scope, dirtyEditor != nil || pairingWouldDiscardChanges(in: scope, paidChanges: paidChanges) else { return false }
         if let pending = pairingPrompt, pending.scope == scope, pending.source == active, pending.editorID == dirtyEditor {
             pairingPrompt?.invite = invite
         } else {
@@ -165,7 +212,7 @@ final class ProviderHome: ObservableObject {
 
     func leave() {
         resetComposer()
-        if let active {
+        if let active, !transient {
             defaults.removeObject(forKey: active.scope.connectionID == nil ? preference : preferenceKey(active.scope))
         }
         active = nil
@@ -204,23 +251,23 @@ extension Session {
 struct ProviderPairingButton<Label: View>: View {
     @EnvironmentObject private var home: ProviderHome
     @EnvironmentObject private var session: Session
-    @State private var pending: ProviderHome.Source?
+    @State private var pending: ProviderHome.PairingWarning?
     let action: () -> Void
     @ViewBuilder let label: () -> Label
 
     var body: some View {
         Button {
-            if home.pairingWouldDiscardChanges(in: session.providerHomeScope) {
-                pending = home.active
+            if let warning = home.pairingWarning(for: session) {
+                pending = warning
             } else {
                 action()
             }
         } label: { label() }
         .alert(Text("Discard unsaved changes?", tableName: "StartupBotMobile"),
                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-               presenting: pending) { source in
+               presenting: pending) { warning in
             Button(role: .destructive) {
-                guard source == home.active, source.scope == session.providerHomeScope else { return }
+                guard warning == home.pairingWarning(for: session) else { return }
                 action()
             } label: { Text("Discard changes", tableName: "StartupBotMobile") }
             Button("Cancel", role: .cancel) {}

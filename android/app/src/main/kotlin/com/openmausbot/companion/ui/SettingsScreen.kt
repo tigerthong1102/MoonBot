@@ -273,7 +273,9 @@ internal fun SettingsScreen(
                 key(account.id) {
                     SettingsSection(stringResource(R.string.usage_account)) {
                         if (accountKey != null) ConnectAIRow { showingProvider = true }
-                        if (status != Session.Status.Unauthorized) AiPlansButton()
+                        if (status != Session.Status.Unauthorized) {
+                            AiPlansButton { rememberPlusHome(session, account.id).plan?.name }
+                        }
                         if (retainedPlan != null) AccountUsageButton(session, account.id, retained = retainedPlan)
                         MobileSecurityButton(account)
                     }

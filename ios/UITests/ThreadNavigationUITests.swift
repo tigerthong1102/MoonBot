@@ -633,7 +633,8 @@ final class ThreadNavigationUITests: XCTestCase {
         recordScreenshot("Optional computer choices", in: app)
         copy.tap()
         XCTAssertEqual(copy.label, "Copied")
-        let input = app.descendants(matching: .any)["message-input"]
+        XCTAssertTrue(copy.wait(for: \.label, toEqual: "Copy link", timeout: 5))
+        let input = app.textFields.matching(identifier: "message-input").firstMatch
         enterDraft("Explain the formula instead", into: input, in: app)
         try await waitForDraft("Explain the formula instead", in: input)
         app.terminate()

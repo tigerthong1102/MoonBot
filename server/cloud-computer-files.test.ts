@@ -102,7 +102,6 @@ async function sandbox(req: IncomingMessage, res: ServerResponse, url: URL) {
     for await (const part of req) {
       const chunk = part as Buffer;
       if (chunks++ === 0) onFirstUploadChunk?.();
-      // Sample the edges without copying every byte of the upload into temporary buffers.
       if (head.length < 64) head = Buffer.concat([head, chunk.subarray(0, 64 - head.length)]);
       tail = Buffer.concat([tail, chunk.subarray(-64)]).subarray(-64);
       bytes += chunk.length;
@@ -117,7 +116,6 @@ async function sandbox(req: IncomingMessage, res: ServerResponse, url: URL) {
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "omb-computer-files-data-"));
   vi.stubEnv("OMB_DATA_DIR", dataDir);
-  // Allow a bounded burst of loopback data while the test runner is busy.
   server = createServer({ highWaterMark: MiB }, async (req, res) => {
     const url = new URL(req.url ?? "/", base);
     if (url.pathname.startsWith("/sandbox/")) {

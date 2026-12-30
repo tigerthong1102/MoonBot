@@ -293,7 +293,6 @@ describe("control-omb ui drives the real renderer", () => {
     // The picker sets this chat's model only; the bot's own model stays for its other chats.
     const threadModel = async () => (await savedBot()).tasks.find((task: any) => task.threadId === originalBot.threadId).modelSelection.model;
     const headerModel = "document.querySelector('button[data-chat-model]')";
-    // The fixture can be ready before the lazy chat panel paints its model picker.
     let triggerLabel = "";
     await expect.poll(async () => {
       triggerLabel = (await ui("eval", info.ui, "--js", headerModel + "?.getAttribute('aria-label')")).result;

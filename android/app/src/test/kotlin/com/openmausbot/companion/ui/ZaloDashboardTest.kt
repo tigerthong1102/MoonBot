@@ -133,7 +133,6 @@ class ZaloDashboardTest {
     private val quota = "Đã hết lượt gửi."
 
     private fun waitForInitialQuota() {
-        // Avoid querying the Compose tree during session restore, before the first desk request.
         compose.waitUntil(8_000) {
             requests.isNotEmpty() && compose.onAllNodesWithText(quota, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()

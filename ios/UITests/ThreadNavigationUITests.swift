@@ -1290,7 +1290,6 @@ final class ThreadNavigationUITests: XCTestCase {
         let bots = app.primaryTab("AI Agents")
         XCTAssertTrue(bots.waitForExistence(timeout: 10))
         if !home {
-            // The tab bar can appear before the initial Home selection is ready.
             XCTAssertTrue(app.primaryTab("Home").wait(for: \.isSelected, toEqual: true, timeout: 5))
             XCTAssertTrue(bots.wait(for: \.isHittable, toEqual: true, timeout: 5))
             bots.tap()

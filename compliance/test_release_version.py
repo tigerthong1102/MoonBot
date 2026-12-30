@@ -47,11 +47,73 @@ class VersionOnly(unittest.TestCase):
     def test_successive_versions_and_no_import_exception(self):
         first = self.commit(self.after)
         self.assertEqual([], self.guard.post(self.repo, self.base, first))
-        later = version_plan(self.after, b'1.0.4', b'28', b'1.0.3', self.guard.policy)
+        later = version_plan(self.after, b'1.1.8', b'28', b'1.0.2', self.guard.policy)
+        self.assertEqual(json.loads(self.after[FORMAT_RECORD])['published'],
+                         json.loads(later[FORMAT_RECORD])['published'])
         last = self.commit(later)
         self.assertEqual([], self.guard.post(self.repo, first, last))
         self.assertTrue(self.guard.scan(self.repo, tree(self.repo, last), {}, pre=True, source_reviews={}))
         self.assertTrue(self.guard.post(self.repo, self.base, last))
+        next_release = version_plan(later, b'1.1.9', b'29', b'1.1.8', self.guard.policy)
+        self.assertEqual([], self.guard.post(self.repo, last, self.commit(next_release)))
+        with self.assertRaisesRegex(ValueError, 'Unexpected previous version'):
+            version_plan(later, b'1.1.9', b'29', b'1.0.2', self.guard.policy)
+
+    def test_unpublished_candidate_cannot_replace_or_roll_back_public_history(self):
+        for version, build, published in [
+            (b'1.0.3', b'28', b'1.0.2'), (b'1.0.2', b'28', b'1.0.2'),
+            (b'1.1.8', b'27', b'1.0.2'), (b'1.1.8', b'28', b'1.0.1'),
+            (b'1.1.8', b'28', b'1.0.3'),
+        ]:
+            with self.subTest(version=version, build=build, published=published), self.assertRaises(ValueError):
+                version_plan(self.after, version, build, published, self.guard.policy)
+        record = json.loads(self.after[FORMAT_RECORD])
+        for baseline in [None, dict(record['published'], reads=1), dict(record['published'], version='1.0.1')]:
+            changed = dict(record, published=baseline)
+            if baseline is None:
+                del changed['published']
+            with self.subTest(baseline=baseline), self.assertRaises(ValueError):
+                version_plan({**self.after, FORMAT_RECORD: json.dumps(changed).encode()},
+                             b'1.1.8', b'28', b'1.0.2', self.guard.policy)
+        with self.assertRaisesRegex(ValueError, 'unpublished'):
+            version_plan({**self.after, IOS_PROJECT: self.after[IOS_PROJECT].replace(b'"27"', b'"28"')},
+                         b'1.1.8', b'29', b'1.0.2', self.guard.policy)
+
+    def test_unpublished_candidate_requires_exact_storage_levels(self):
+        for key, value in [('reads', 3), ('writes', 2), ('writes', True), ('reads', 2.0)]:
+            for rows in [('current',), ('published',), ('current', 'published')]:
+                record = json.loads(self.after[FORMAT_RECORD])
+                for row in rows:
+                    (record if row == 'current' else record['published'])[key] = value
+                with self.subTest(key=key, value=value, rows=rows), self.assertRaisesRegex(ValueError, 'unpublished'):
+                    version_plan({**self.after, FORMAT_RECORD: json.dumps(record).encode()},
+                                 b'1.1.8', b'28', b'1.0.2', self.guard.policy)
+
+    def test_planner_checks_published_source_after_unreleased_candidate(self):
+        published = self.commit({
+            FORMAT_RECORD: b'{"version":"1.0.2","writes":1,"reads":2}',
+            IOS_PROJECT: b'    MARKETING_VERSION: "1.0.2"\n    CURRENT_PROJECT_VERSION: "26"\n',
+        })
+        substitute = self.commit({'unrelated.txt': b'other source'})
+        other_build = self.commit({IOS_PROJECT: git(self.repo, 'show', published + ':' + IOS_PROJECT)
+                                   .replace(b'"26"', b'"25"')})
+        candidate = self.commit(self.after)
+        git(self.repo, 'update-ref', 'refs/remotes/origin/main', candidate)
+        git(self.repo, 'switch', '-qc', 'release/fixture')
+        git(self.repo, 'tag', 'release-102', published)
+        with patch.object(prepare_version, 'ROOT', self.repo), patch.object(
+                prepare_version, 'Guard', return_value=self.guard), patch('builtins.print'):
+            with self.assertRaisesRegex(ValueError, 'published 1.0.2'):
+                prepare_version.prepare('1.1.8', '28', published, True)
+            with patch.object(prepare_version, 'PUBLISHED_102', published):
+                with self.assertRaisesRegex(ValueError, 'published 1.0.2'):
+                    prepare_version.prepare('1.1.8', '28', substitute, True)
+                prepare_version.prepare('1.1.8', '28', 'release-102', False)
+                self.assertFalse(git(self.repo, 'status', '--porcelain'))
+            with patch.object(prepare_version, 'PUBLISHED_102', other_build), self.assertRaisesRegex(
+                    ValueError, 'published 1.0.2'):
+                prepare_version.prepare('1.1.8', '28', other_build, True)
+            self.assertFalse(git(self.repo, 'status', '--porcelain'))
 
     def test_reject_mixed_edits_and_modes(self):
         previous = tree(self.repo, self.base)

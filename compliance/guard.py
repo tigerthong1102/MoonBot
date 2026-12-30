@@ -103,11 +103,9 @@ def version_plan(before, new, build, published, policy):
         return tuple(map(int, value.split(b'.')))
 
     old = field(before['package.json'], PRODUCT_MANIFESTS['package.json'], VERSION)
-    # Published 1.0.2 (iOS build 26) precedes its version on main.
-    # Never reuse that release even if an older publication ref is supplied.
-    expected_published = b'1.0.2' if old == b'1.0.1' else old
+    expected_published = b'1.0.2' if old in (b'1.0.1', b'1.0.3') else old
     require(published == expected_published, 'Unexpected previous version')
-    require(number(published) < number(new), 'Expected a newer release')
+    require(max(number(old), number(published)) < number(new), 'Expected a newer release')
     result = {}
     for path, template in PRODUCT_MANIFESTS.items():
         original = before[path]
@@ -136,6 +134,12 @@ def version_plan(before, new, build, published, policy):
         require(set(record['published']) == {'version', 'writes', 'reads'}, 'Unexpected publication fields')
     require(record['version'] == old.decode(), 'Data format version differs')
     current = {key: record[key] for key in ('version', 'writes', 'reads')}
+    if old == b'1.0.3':
+        levels = {'writes': 1, 'reads': 2}
+        require(prior_build == b'27' and record.get('published') == dict(levels, version='1.0.2')
+                and all(type(row[key]) is int and row[key] == value
+                        for row in (current, record['published']) for key, value in levels.items()),
+                'Review the unpublished 1.0.3 baseline separately')
     expected = dict(current, version=new.decode(), published=dict(current, version=published.decode()))
     result[FORMAT_RECORD] = (json.dumps(expected, indent=2) + '\n').encode()
     return result

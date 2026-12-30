@@ -517,7 +517,7 @@ it.each(["budget", "interrupted", "review"])("requires separate consent for the 
     const click = (label: string) => flushSync(() => [...node.querySelectorAll("button")].find(b => b.textContent === label)!.click());
     const posts = () => save.mock.calls.filter(call => call[1]?.method === "POST");
     await vi.waitFor(() => expect(node.textContent).toContain("Retry review"));
-    if (failure === "review") expect(node.textContent).toContain("incomplete or contains unsupported claims");
+    if (failure === "review") expect(node.textContent).toContain("Answer · Rejected · Needs fact checking");
     if (failure === "budget") expect(node.textContent).toContain("Usage cap reached");
     for (const label of ["Delete · New statement", "Delete · Scheduled reviews"]) {
       click(label);

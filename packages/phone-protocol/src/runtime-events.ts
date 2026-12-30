@@ -76,6 +76,8 @@ export type RuntimeEvent = RuntimeEventBase &
         cost?: number | null;
         /** Decimal subtotal when numeric rounding would lose receipt precision. */
         costUsdExact?: string;
+        /** At least one round omitted token counts. Known counts are a subtotal. */
+        usageIncomplete?: true;
         /** For mixed receipts, cost stays null. Only the rounds without a provider charge need pricing. */
         partialCost?: {
           reported: { cost: number; costUsdExact?: string };

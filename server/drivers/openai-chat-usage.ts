@@ -5,15 +5,17 @@ import { UsdTotal } from "../prices.ts";
 // A partially reported cost must not stand in for the entire turn.
 export function turnCharges() {
   let reported: UsdTotal | undefined;
+  let incomplete = false;
   let unpriced: { input: number; output: number; cachedInput: number } | null | undefined;
   return {
     record(usage: Usage | null | undefined) {
+      const input = reportedCount(usage?.input), output = reportedCount(usage?.output);
+      if (input === undefined || output === undefined) incomplete = true;
       const cost = reportedCount(usage?.costUsd);
       if (cost !== undefined) {
         (reported ??= new UsdTotal()).add(cost);
         return;
       }
-      const input = reportedCount(usage?.input), output = reportedCount(usage?.output);
       if (input === undefined || output === undefined || unpriced === null) {
         unpriced = null;
         return;
@@ -23,10 +25,11 @@ export function turnCharges() {
       unpriced.output += output;
       unpriced.cachedInput += Math.min(input, reportedCount(usage?.cachedInput) ?? 0);
     },
-    receipt(): Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "cost" | "costUsdExact" | "partialCost"> {
-      if (!reported) return { cost: null };
-      if (unpriced === undefined) return reported.receipt();
-      return { cost: null, partialCost: { reported: reported.receipt(), unpriced } };
+    receipt(): Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "cost" | "costUsdExact" | "partialCost" | "usageIncomplete"> {
+      const coverage = incomplete ? { usageIncomplete: true as const } : {};
+      if (!reported) return { ...coverage, cost: null };
+      if (unpriced === undefined) return { ...coverage, ...reported.receipt() };
+      return { ...coverage, cost: null, partialCost: { reported: reported.receipt(), unpriced } };
     },
   };
 }

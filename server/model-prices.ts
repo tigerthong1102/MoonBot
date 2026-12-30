@@ -45,13 +45,14 @@ export function estimatePriceFor(turn: Pick<PricedTurn, "driverKind" | "model">,
     listPriceFor(model, at) ?? operatorPrices?.default ?? null;
 }
 
-export type TurnPricing = Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "partialCost">;
+export type TurnPricing = Pick<Extract<RuntimeEvent, { type: "turn.completed" }>, "partialCost" | "usageIncomplete">;
 type MeteredTurn = PricedTurn & { costUsd: number | null | undefined } & TurnPricing;
 
 function chargeFor(turn: MeteredTurn, operatorPrices: PriceList | null, at?: Date) {
   if (typeof turn.costUsd === "number" && Number.isFinite(turn.costUsd) && turn.costUsd >= 0) {
     return { amount: turn.costUsd, source: "reported" } as const;
   }
+  if (turn.usageIncomplete && !turn.partialCost) return { amount: null, source: "estimated" } as const;
   const unit = estimatePriceFor(turn, operatorPrices, at);
   if (turn.partialCost) {
     const { reported, unpriced } = turn.partialCost;

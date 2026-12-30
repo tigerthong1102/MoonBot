@@ -36,7 +36,23 @@ it("keeps an incomplete provider charge separate when an estimate is unavailable
   }
 });
 
+it("can reconcile all charges even if a priced round has no token counts", () => {
+  for (const costUsd of [undefined, 0.02]) {
+    const charges = turnCharges();
+    charges.record({ costUsd: 0.15 });
+    charges.record({ input: 1_000, output: 100, costUsd });
+    const receipt = charges.receipt();
+    expect(receipt.usageIncomplete).toBe(true);
+    const turn = { driverKind: "openai-compat", model: MODEL, input: 1_000, output: 100, ...receipt, costUsd: receipt.cost };
+    expect(ledgerCost(turn, prices)).toEqual(costUsd === undefined
+      ? { costUsd: 0.162, costSource: "estimated" }
+      : { costUsd: 0.17, costSource: "reported" });
+  }
+});
+
 const cases = [
+  { name: "missing final usage without any charges", stream: false, cached: [800, undefined], omit: 1, expected: 800, cost: null, tokens: 300 },
+  { name: "missing initial usage without any charges", stream: true, cached: [undefined, 800], omit: 0, expected: 800, cost: null, tokens: 300 },
   { name: "a subtotal beyond display precision", stream: false, cached: [800, 400], expected: 1_200, cost: 0.2655, tokens: 1_000, reported: [0.12600000000000003, 0.1395] },
   { name: "three reported charges", stream: true, cached: [800, 400, 0], expected: 1_200, cost: 0.45, tokens: 2_100, reported: [0.15, 0.15, 0.15] },
   { name: "unpriced second round", stream: false, cached: [800, 400], expected: 1_200, cost: 0.1584, tokens: 1_000, reported: [0.15, undefined] },
@@ -54,7 +70,7 @@ const cases = [
   { name: "excess cache cannot offset fresh input in the next round", stream: true, cached: [1_200, 0], expected: 1_000, cost: 0.015, tokens: 1_200 },
 ];
 
-it.each(cases)("books $name through runtime events into the ledger and caps", async ({ stream, cached, expected, cost, tokens, reported }) => {
+it.each(cases)("books $name through runtime events into the ledger and caps", async ({ stream, cached, expected, cost, tokens, reported, omit }) => {
   const dataDir = mkdtempSync(join(tmpdir(), "omb-chat-cached-input-"));
   cleanups.push(async () => { await flushSpans(dataDir); await removeTempDir(dataDir); });
   const remote = await startFakeHttpMcp({ tools: [{ name: "read_notes", inputSchema: { type: "object", properties: {} } }] });
@@ -69,7 +85,7 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
     if (request.url !== "/v1/chat/completions" || request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const _part of request) {}
     const round = rounds++, last = round === cached.length - 1;
-    const usage = { cost: reported?.[round], prompt_tokens: 1_000, completion_tokens: 100,
+    const usage = round === omit ? undefined : { cost: reported?.[round], prompt_tokens: 1_000, completion_tokens: 100,
       ...(cached[round] === undefined ? {} : { prompt_tokens_details: { cached_tokens: cached[round] } }) };
     const message = last ? { role: "assistant", content: "The notes are ready." } : {
       role: "assistant", content: null,
@@ -95,12 +111,13 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
   cleanups.push(() => { events.stop(); unobserve(); trace.settle(threadId); });
   const live = new UsdTotal();
   let liveTokens = 0;
+  let missing = 0;
   await instance.adapter.sendTurn({ threadId, model: MODEL, text: "Read my notes.", approvalMode: "full",
     requestBudget: {
       before() {}, finish() {},
       record(model, usage) {
         const spend = measuredSpend(model, "openai-compat", usage, prices);
-        if (spend.usd === null || spend.tokens === null) throw new Error("missing fixture usage");
+        if (spend.usd === null || spend.tokens === null) { missing++; return; }
         live.add(spend.usd);
         liveTokens += spend.tokens;
       },
@@ -118,7 +135,19 @@ it.each(cases)("books $name through runtime events into the ledger and caps", as
   const row = { at: now.toISOString(), botId: "bot", botName: "Bot", threadId, instanceId: instance.instanceId,
     driverKind: "openai-compat", model: MODEL, ...completed.usage, costUsd: completed.cost,
     costUsdExact: completed.costUsdExact, trigger: { kind: "owner" as const } };
-  const priced = { ...row, ...ledgerCost({ ...row, partialCost: completed.partialCost }, prices), ...trace.settle(threadId) };
+  const priced = { ...row, ...ledgerCost({ ...row, partialCost: completed.partialCost, usageIncomplete: completed.usageIncomplete }, prices), ...trace.settle(threadId) };
+  if (cost === null) {
+    expect(missing).toBe(1);
+    expect(completed.usageIncomplete).toBe(true);
+    expect(await appendUsage(dataDir, priced)).toBe(true);
+    const rows = readUsage(dataDir, { from: new Date(now.getTime() - 1), to: new Date(now.getTime() + 1) });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ input: 1_000, output: 100, cachedInput: expected, usageStatus: "partial", costUsd: null });
+    expect(rows[0]).not.toHaveProperty("costSource");
+    expect(usageTotals(dataDir, now).server.day).toEqual({ usd: 0, tokens });
+    return;
+  }
+  expect(missing).toBe(0);
   expect(priced.costSource).toBe(fullyReported ? "reported" : "estimated");
   if (reported && !fullyReported) expect(completed.partialCost).toBeDefined();
   expect(priced.costUsd).toBe(live.value);

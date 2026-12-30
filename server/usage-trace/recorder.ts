@@ -188,10 +188,11 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     const itemId = event.itemId ?? event.eventId;
     const id = `${turn.threadId}:${turn.turnId}:${itemId}`;
     if (turn.tools.has(id) || turn.byItem.has(itemId)) return;
-    const startedAt = at(event);
+    const startedAt = turn.lastEventAt;
     const name = event.title ?? "tool";
     closeStep(turn, startedAt);
-    const receipt = turn.receipts.find((tool) => !tool.itemId && bare(tool.name) === bare(name) && Math.abs(tool.startedAt - startedAt) <= RECEIPT_SLACK_MS);
+    const receipt = turn.receipts.length ? turn.receipts.find((tool) => !tool.itemId &&
+      Math.abs(tool.startedAt - startedAt) <= RECEIPT_SLACK_MS && bare(tool.name) === bare(name)) : undefined;
     if (receipt) {
       receipt.itemId = itemId;
       turn.byItem.set(itemId, receipt);
@@ -207,7 +208,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
 
   function toolCompleted(turn: Turn, event: Extract<RuntimeEvent, { type: "item.completed"; itemType: "tool" }>): void {
     const itemId = event.itemId ?? event.eventId;
-    const endedAt = at(event);
+    const endedAt = turn.lastEventAt;
     let tool = turn.byItem.get(itemId);
     if (!tool) {
       closeStep(turn, endedAt);
@@ -239,7 +240,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       if (callId && PER_CALL.has(turn.provider)) {
         const owner = [...turn.stepByCall.entries()].find(([, value]) => value === step)?.[0];
         if (owner && owner !== callId) {
-          const time = at(event);
+          const time = turn.lastEventAt;
           closeStep(turn, time);
           step = openStep(turn, Math.max(step.endedAt ?? time, step.startedAt));
         }
@@ -292,8 +293,8 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
 
   function complete(turn: Turn, event: Extract<RuntimeEvent, { type: "turn.completed" }>): void {
     if (!event.ok) turn.reason = turn.lastError ?? (event.stopReason ? errorLine(event.stopReason.replace(/_/g, " ")) : undefined);
-    if (event.usage) turn.usage = typeof event.usage.cachedInput === "number" ? { cachedInput: event.usage.cachedInput } : {};
-    close(turn, at(event), event.ok ? "ok" : STOPPED.test(`${event.stopReason ?? ""} ${turn.lastError ?? ""}`) ? "interrupted" : "error");
+    if (event.usage) turn.usage = !event.usageIncomplete && typeof event.usage.cachedInput === "number" ? { cachedInput: event.usage.cachedInput } : {};
+    close(turn, turn.lastEventAt, event.ok ? "ok" : STOPPED.test(`${event.stopReason ?? ""} ${turn.lastError ?? ""}`) ? "interrupted" : "error");
     const previous = ended.get(turn.threadId);
     if (previous) clearTimeout(previous.timer);
     const timer = setTimeout(() => { if (ended.get(turn.threadId)?.turn === turn) ended.delete(turn.threadId); }, ENDED_GRACE_MS);

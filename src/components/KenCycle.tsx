@@ -1,5 +1,5 @@
 import { KenFigures } from "./KenFigures";
-import { ChevronDown, Upload } from "lucide-react";
+import { CalendarClock, ChevronDown, Upload } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
@@ -337,7 +337,7 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             {s.state === "waiting" && <> · {!s.pending && s.due <= Date.now() ? t("room.review.ledger") : t("mobileChat.aiState_planned") + " · " + new Date(s.due).toLocaleString(intlLocale())}</>}
           </p>}
           {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">
-            {s.invalidDecision ? t("kenGoal.invalidAnswer") : blockedReason(s.failure)}
+            {s.invalidDecision ? [t("kenGoal.answer"), t("kenGoal.rejected"), t("kenGoal.review")].join(" · ") : blockedReason(s.failure)}
           </p>}
           {!archived && s.pendingStatement && <p id={pendingId} className="text-sm [overflow-wrap:anywhere]">
             {t("room.review.ledger")} · <bdi>{s.pendingStatement.source}</bdi> · <bdi>{new Date(s.pendingStatement.asOf).toLocaleString(intlLocale())}</bdi>
@@ -347,7 +347,10 @@ function TaskCycle({ group, threadId, closed }: CycleProps) {
             <Report data={s}/>
           </details> : <Report data={s}/>)}
           {!archived && !s.pending && s.state !== "running" && s.statementOpensAt !== undefined &&
-            <p className="text-sm text-ink-secondary">{t("room.review.ledger")} · {t("routines.editor.starts")} <bdi>{new Date(s.statementOpensAt).toLocaleString(intlLocale())}</bdi></p>}
+            <p className="flex items-start gap-2 text-sm text-ink-secondary">
+              <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0"/>
+              <span>{t("room.review.ledger")} · <bdi>{new Date(s.statementOpensAt).toLocaleString(intlLocale())}</bdi></span>
+            </p>}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "correct", "close"] as const).map(kind =>
             (kind === "close" && (s.pending || !s.last)) || (kind === "correct" && !correct) ||
             (kind === "statement" && s.statementOpensAt !== undefined) ? null : <label className="block w-fit max-w-full" key={kind}>

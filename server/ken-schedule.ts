@@ -38,7 +38,6 @@ export function records(s: Schedule): Review[] {
 export function recordClose(s: Schedule, input: unknown, now: number) {
   if (s.state === "running" || s.latest || !s.results.length) throw new Error("Decision pending");
   const b = books.parse(input);
-  // A close records outcomes only. Do not consume a source that still needs a decision.
   if (b.offers.length || b.risks.length) throw new Error("Invalid close");
   const { headroom, variance } = reconcile(b);
   const prior = records(s);
@@ -125,7 +124,6 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     s.followUp = false;
     s.reassign = false;
     const period = s.config.everyDays * DAY;
-    // An early follow-up can sit in the queue across the regular due time.
     if (!before.followUp && now >= s.due) s.due += (Math.floor((now - s.due) / period) + 1) * period;
     s.state = result.decision.pick === null ? "paused" : "waiting";
     s.failure = undefined;

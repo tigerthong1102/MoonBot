@@ -47,13 +47,9 @@ function useRoomMoreItems(group: Group) {
   const threads = showThreads ? [] : orderedThreadList(group.tasks ?? []);
   const usage = groupUsageSummary(group.usage);
   const feed = useRoomFeed(group);
-  // A feed post creates a sibling without activating it. The empty current
-  // task still has no row, so keep its review accessible from the room.
   const reviewTask = feed && group.kenReviewsAvailable === true
     ? group.tasks?.find(task => task.threadId === group.threadId && task.archivedAt === undefined) : undefined;
   const { openStatus, statusDialog } = useConversationStatus(group, !feed || !!reviewTask, () => closeRoomPanel());
-  // Mirror the feed's conversation-line filter. An activity notice or
-  // an intermediate bot response alone cannot supply the missing row.
   const showStatus = !feed || (reviewTask && (hasMessages || !group.hasMore) && !messages.some(message =>
     message.kind === "text" && movesThreadToTop(message) &&
       (message.role === "bot" || !("aside" in message) || message.aside == null)));

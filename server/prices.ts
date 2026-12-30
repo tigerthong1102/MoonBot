@@ -26,8 +26,6 @@ export function priceFor(turn: Pick<PricedTurn, "driverKind" | "model">, prices:
 
 const clean = (value: number | undefined): number => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0);
 
-// Keep rates and amounts in decimal form through multiplication and addition.
-// Convert back to the ledger's number format only at the receipt boundary.
 function decimal(value: number) {
   const [mantissa, exponent = "0"] = String(value).split("e");
   const [whole, fraction = ""] = mantissa.split(".");
@@ -42,9 +40,7 @@ function combine(terms: Decimal[]) {
   return { units, power };
 }
 
-// Keep integer nanodollars on the common path. A rounded running balance
-// can move a cap by one ULP, so preserve all digits until display, even
-// when accumulated subtotals from different workers are combined.
+// Budget limits apply to the full precision of every receipt.
 export class UsdTotal {
   #nano = 0;
   #exact?: Decimal;
@@ -78,8 +74,6 @@ export class UsdTotal {
     return this.#exact ? Number(`${this.#exact.units}e${this.#exact.power}`) : this.#nano / 1e9;
   }
 
-  // Most totals survive a JSON number round-trip. Only carry extra digits
-  // when dropping them could change a later budget comparison.
   receipt(): { cost: number; costUsdExact?: string } {
     const cost = this.value;
     if (!Number.isFinite(cost) || (!this.#exact && cost <= 1e6)) return { cost };
@@ -131,12 +125,10 @@ export function billableAmount(turn: PricedTurn, prices: PriceList): number | Us
       rates.every(rate => rate <= 1e6 && Math.round(rate * 1e6) / 1e6 === rate)) {
     const units = fresh * Math.round(price.inputPerMillion * 1e6) + cached * Math.round(cachedRate * 1e6) +
       output * Math.round(price.outputPerMillion * 1e6);
-    // Up to 15 decimal digits survive the number -> string round trip.
     if (units < 1e15) return units / 1e12;
     if (Number.isSafeInteger(units)) return UsdTotal.fromEstimate(BigInt(units), -12);
   }
   const { units, power } = combine([
-    // Subtract the cached portion in decimal too, before applying its rate.
     charge(input, price.inputPerMillion),
     charge(-cached, price.inputPerMillion),
     charge(cached, cachedRate),

@@ -83,7 +83,6 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   const single = conditional.filter(row => row.ids.length === 1);
   const checks = a.risks.flatMap(r => horizons.map((days, i) => {
     const avoidable = r.exposure[i]! * (r.avoidedBps / 10000);
-    // A later sale can change which job best fits a mitigation at this horizon.
     let protect = -1;
     for (const [k, p] of a.options.entries()) {
       if (p.cover === r.id && (protect < 0 || p.expected[i]! > a.options[protect]!.expected[i]!)) protect = k;

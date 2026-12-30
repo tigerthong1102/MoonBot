@@ -55,8 +55,6 @@ export function fundingGap(b: Books, plan: Plan) {
   return Math.max(0, b.floor - cashWithoutFunding(b, plan));
 }
 
-// Costs are committed now. Only credit revenue earned within this horizon.
-// An advance affects liquidity independently of the recognition date.
 export function marginAt(b: Books, plan: Pick<Plan, "jobs" | "margin">, days: number) {
   return b.offers.reduce((margin, offer) => (offer.revenueAfterDays ?? 0) > days && plan.jobs.includes(offer.id)
     ? margin - offer.revenue : margin, plan.margin);
@@ -66,8 +64,12 @@ export function opportunities(b: Books, warning?: number, goal = "") {
   return reviewOpportunities(b, warning, goal).analysis;
 }
 
-// Rank once. Staff may see only the stable prefix derived from the shared
-// mandate and books. Owner-only references must never displace those rows.
+function standaloneOrBestBundle(ranked: Plan[], job: string) {
+  return ranked.find(p => !p.cover && p.jobs.length === 1 && p.jobs[0] === job)
+    ?? ranked.find(p => p.jobs.includes(job));
+}
+
+// Owner-only hints must never displace the options visible to staff.
 export function reviewOpportunities(b: Books, warning?: number, goal = "", ownerHints = "") {
   const { available, variance, headroom } = reconcile(b);
   if (variance || b.restricted > b.statement || headroom < 0) throw new Error("Reconciliation required");
@@ -83,7 +85,7 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
   const prepaid = ordered.some(o => o.eligible && (o.advance || o.credit));
   const funding = new Map<string[], number>();
   const interventions = [null, ...risks];
-  function visit(start: number, jobs: string[], left: number[], cash: number, margin: number, advances: number) {
+  function enumerateFeasiblePlans(start: number, jobs: string[], left: number[], cash: number, margin: number, advances: number) {
     if (prepaid) funding.set(jobs, advances);
     const earned = horizons.map(days => timed ? marginAt(b, { jobs, margin }, days) : margin);
     for (const cover of interventions) {
@@ -98,54 +100,44 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
       if (!o.eligible) continue;
       const remaining = left.map((n, k) => n - o.requires[k]!);
       if (remaining.some(n => n < 0)) continue;
-      visit(i + 1, [...jobs, o.id], remaining, cash + o.advance - o.cost + o.credit,
+      enumerateFeasiblePlans(i + 1, [...jobs, o.id], remaining, cash + o.advance - o.cost + o.credit,
         margin + o.revenue - o.cost, advances + o.advance + o.credit);
     }
   }
-  visit(0, [], b.capacity, available, 0, 0);
+  enumerateFeasiblePlans(0, [], b.capacity, available, 0, 0);
   const ranked = choices.sort((a, b) => b.expected[2]! - a.expected[2]! || b.expected[1]! - a.expected[1]! ||
     b.expected[0]! - a.expected[0]! || b.cash - a.cash);
   const idle = ranked.find(p => p.jobs.length === 0 && !p.cover)!;
   // A short-term winner or a cash-preserving fallback can disappear from the annual top six.
   const cash = (plan: Plan) => plan.cash;
   const delayed = (plan: Plan) => plan.cash - funding.get(plan.jobs)!;
-  const winners = (plans: Plan[], available = cash) => plans.length ? horizons.map((_, i) =>
+  const horizonWinners = (plans: Plan[], available = cash) => plans.length ? horizons.map((_, i) =>
     plans.reduce((x, y) => y.expected[i]! > x.expected[i]! ||
       (y.expected[i] === x.expected[i] && available(y) > available(x)) ? y : x)) : [];
-  const best = winners(ranked);
+  const best = horizonWinners(ranked);
   const reserve = ranked.reduce((x, y) => y.cash > x.cash ? y : x);
   const covers = [null, ...risks.map(r => r.id)];
   const shortlist = new Set([ranked[0]!, idle, ...best, reserve, ...covers
     .map(id => ranked.find(p => p.cover === id)).filter((x): x is Plan => !!x), ...ranked.slice(0, 6)]);
-  // Retain the strongest portfolio in each funding scenario for every horizon.
-  // Local risk assumptions can change the preferred cover, not the jobs' margin.
   for (const cover of covers) {
     const plans = ranked.filter(p => p.cover === cover);
-    if (timed) for (const p of winners(plans)) shortlist.add(p);
+    if (timed) for (const p of horizonWinners(plans)) shortlist.add(p);
     if (warning !== undefined) {
-      for (const p of winners(plans.filter(p => p.cash - b.floor > warning))) shortlist.add(p);
+      for (const p of horizonWinners(plans.filter(p => p.cash - b.floor > warning))) shortlist.add(p);
     }
     if (!prepaid) continue;
     const funded = plans.filter(p => delayed(p) >= b.floor);
-    for (const p of winners(funded, delayed)) shortlist.add(p);
+    for (const p of horizonWinners(funded, delayed)) shortlist.add(p);
     if (warning !== undefined) {
-      for (const p of winners(funded.filter(p => delayed(p) - b.floor > warning), delayed)) shortlist.add(p);
+      for (const p of horizonWinners(funded.filter(p => delayed(p) - b.floor > warning), delayed)) shortlist.add(p);
     }
   }
-  // A nonfinancial goal may depend on a low-margin job. Expose each feasible
-  // standalone option, or its best feasible bundle if it cannot stand alone.
   for (const offer of ordered) {
-    const single = ranked.find(p => !p.cover && p.jobs.length === 1 && p.jobs[0] === offer.id);
-    const representative = single ?? ranked.find(p => p.jobs.includes(offer.id));
+    const representative = standaloneOrBestBundle(ranked, offer.id);
     if (representative) shortlist.add(representative);
   }
-  // Preserve combinations the owner refers to, even when no individual
-  // offer ranks highly. Only index already feasible plans. Never infer
-  // consent, eligibility or an obligation from a mention.
   const references = (text: string) => text.match(/\b[A-Z][A-Z0-9_]{0,11}\b/gu) ?? [];
-  function includeNamed(refs: string[], text: string, privateRefs?: Set<string>) {
-    // Preserve repetitions across the goal and later evidence. An earlier
-    // mention of X must not erase a later X + Y combination.
+  function includeReferencedPlans(refs: string[], text: string, privateRefs?: Set<string>) {
     const jobs = refs.filter(id => ordered.some(o => o.id === id));
     if (!jobs.length) return;
     const named = new Set(jobs);
@@ -158,19 +150,14 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
         groups.add(group.sort().join(","));
       }
     }
-    // Bound the extra prompt even when a note lists the whole catalogue.
     const extra = ranked.filter(p => !shortlist.has(p) && p.jobs.length && p.jobs.every(id => named.has(id)) &&
       (!p.cover || namedCovers.has(p.cover)) &&
       (!privateRefs || p.jobs.some(id => privateRefs.has(id)) || (p.cover && privateRefs.has(p.cover))));
     if (extra.length <= 32) {
       for (const plan of extra) shortlist.add(plan);
     } else {
-      // A catalogue in the ledger can generate hundreds of adjacent groups.
-      // Explicitly joined bundles take precedence over inferred neighbours.
       const explicit = new Set<string>();
       const protectedGroups = new Set<string>();
-      // Goals and approved owner notes are separate from the catalogue.
-      // A named control need not sit next to a job ID in natural language.
       const focus = new Set(privateRefs ?? references(goal));
       const requestedJobs = [...focus].filter(id => named.has(id));
       if (requestedJobs.length && requestedJobs.length <= b.limit) {
@@ -203,14 +190,13 @@ export function reviewOpportunities(b: Books, warning?: number, goal = "", owner
   if (ranked.length <= 32) {
     for (const plan of ranked) shortlist.add(plan);
   } else {
-    // Keep every affordable no-order intervention (at most five) selectable.
     for (const plan of ranked) if (!plan.jobs.length) shortlist.add(plan);
-    includeNamed(shared, text);
+    includeReferencedPlans(shared, text);
   }
   const publicCount = shortlist.size;
   if (ownerHints && publicCount < ranked.length) {
     const extra = references(ownerHints);
-    if (extra.length) includeNamed([...shared, ...extra], ownerHints, new Set(extra));
+    if (extra.length) includeReferencedPlans([...shared, ...extra], ownerHints, new Set(extra));
   }
   const analysis = { baseline, costsOfInaction: idle.expected.map((v, i) => Number((best[i]!.expected[i]! - v).toFixed(6))),
     risks, options: [...shortlist], feasible: ranked.length };

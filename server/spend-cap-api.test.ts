@@ -18,7 +18,6 @@ describe("spend cap and prices through real turns", () => {
   let layerDir: string;
   let launching: Promise<VerificationServer> | undefined;
 
-  // Launch exactly one isolated server with the case's final provider settings.
   async function start(overrides: NodeJS.ProcessEnv = {}) {
     if (launching) throw new Error("Verification server already started");
     launching = launchVerificationServer({ ...process.env, ...overrides },
@@ -36,7 +35,6 @@ describe("spend cap and prices through real turns", () => {
 
   afterEach(async () => {
     try {
-      // A failed launch cleans up its own child and surfaces at start().
       const current = await launching?.catch(() => undefined);
       if (current) {
         console.info(JSON.stringify(current.info));

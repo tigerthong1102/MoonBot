@@ -14,8 +14,6 @@ describe("usage ledger through real turns", () => {
   }, 60_000);
 
   afterEach(async () => {
-    // A rejected launch already released its resources. Preserve its error
-    // and still clean up a late success if the setup hook timed out.
     const current = await launching.catch(() => undefined);
     if (current) {
       console.info(JSON.stringify(current.info));

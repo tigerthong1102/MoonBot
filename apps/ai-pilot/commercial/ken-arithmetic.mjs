@@ -2,9 +2,6 @@ const metric = /^(?:\p{L}[\p{L}\p{M}\d]{0,15}(?: *\+ *\p{L}[\p{L}\p{M}\d]{0,15})
 
 const currencies = new Set([...Intl.supportedValuesOf("currency"), "USDT", "USDC"]);
 
-// Preserve explicit ISO codes. Infer a lowercase unit only at a metric
-// boundary or immediately before a reporting period. A product description
-// can otherwise contain ordinary words that happen to be currency codes.
 const ambiguousWords = new Set(["ALL", "TOP", "TRY", "CUP", "PEN", "COP", "GEL", "MAD", "BOB"]);
 function labelUnits(label) {
   const units = new Set();
@@ -25,7 +22,6 @@ function amounts(raw, label) {
   let text = raw.replaceAll("−", "-").replaceAll("×", "*");
   const units = labelUnits(label);
   if (units.size > 1) return;
-  // Only compare like amounts. Keep conversions and scale factors out.
   if (/[a-z\p{Sc}]/iu.test(text)) {
     text = text.replace(/\p{Sc}|(?<!\p{L})[a-z]{3,4}(?!\p{L})/giu, token => {
       const code = token.toUpperCase();
@@ -82,12 +78,8 @@ export function recheckHandoffs(handoffs) {
   return [...first, ...more].slice(0, limit).sort((a, b) => a.step - b.step);
 }
 
-// Broad handoff hints can compare different metrics. Block a final answer
-// only for bad arithmetic or an unambiguous headline and its own calculation.
 export function inconsistentConclusion(answer) {
   const plain = answer.trim().normalize("NFC").replaceAll("−", "-").replace(/(\*\*|__)(.+?)\1/gu, "$2");
-  // Scheduled fields are single-line prose. Isolate complete equations
-  // without breaking decimal amounts or removing quote attribution.
   const cells = plain.replace(/(?:[;；。!?！？]|(?<!\d)[.,]|[.,](?!\d))(?=\s|$)/gu, "\n");
   if (recheckHandoffs([{ answer: cells }]).length) return true;
   const [first, second, ...rest] = cells.split(/\r?\n/u).map(line => line.trim().replace(/[.。]$/u, "")).filter(Boolean);

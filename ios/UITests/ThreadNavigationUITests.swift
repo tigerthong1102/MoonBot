@@ -1555,8 +1555,11 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(item.wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["memory-done"].tap()
         XCTAssertTrue(memory.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        let notice = app.descendants(matching: .any).matching(identifier: "ken-memory-notice").firstMatch
+        let notices = app.descendants(matching: .any).matching(identifier: "ken-memory-notice")
+        let notice = notices.firstMatch
         reveal(notice)
+        XCTAssertEqual(notices.count, 1)
+        XCTAssertTrue(notice.label.contains("ghi chú và địa điểm công ty"))
         let ask = app.buttons["ken-plan"]
         reveal(ask)
         ask.tap()

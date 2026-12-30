@@ -1065,6 +1065,9 @@ private struct KenPlanSection: View {
     private var memoryNotice: some View {
         Label { Text(verbatim: memoryDisclosure) } icon: { Image(systemName: "books.vertical") }
             .font(.footnote)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: memoryDisclosure))
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityIdentifier("ken-memory-notice")
     }
 }

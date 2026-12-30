@@ -25,8 +25,12 @@ function hasHeldFundingSource(s, g) {
        JOIN ai_periods p ON p.grantId=prior.id
        WHERE q.orderId=? AND q.state='paid' AND q.credit>0 AND prior.owner=? AND p.frozen=1
      )
-     SELECT 1 FROM sources JOIN ai_adjustment_holds USING(payment) LIMIT 1`,
-    g.id, g.payment, g.orderId, g.owner,
+     SELECT 1 FROM sources JOIN ai_adjustment_holds USING(payment)
+     WHERE NOT EXISTS (
+       SELECT 1 FROM ai_history h JOIN sources s ON s.payment=h.subject
+       WHERE h.action='hold' AND coalesce(h.detail,'') NOT IN (?,?)
+     ) LIMIT 1`,
+    g.id, g.payment, g.orderId, g.owner, JSON.stringify("provider_adjustment"), JSON.stringify("prior_adjustment"),
   );
 }
 

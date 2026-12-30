@@ -138,6 +138,34 @@ test(`a late source dispute follows transferred credit, funded=${funded}, transf
   assert.deepEqual(active, []);
 });
 
+for (const manualFirst of [true, false])
+test(`an unrelated hold stays effective alongside a provider dispute, manualFirst=${manualFirst}`, async t => {
+  const f = fixture(t, { funded: false });
+  const first = await f.quote(campaign.code);
+  assert.ok(first.credit > 0);
+  await f.confirm(first);
+  f.paid();
+  assert.equal(await f.status(), false);
+  f.s.run("UPDATE grants SET spent=credits");
+  t.mock.timers.setTime(now + 60000);
+  const next = await f.billing.upgradeQuote("buyer", "ultra", authorize, 1);
+  assert.equal(next.credit, 0);
+  await f.billing.manage("buyer", "upgrade", "ultra", authorize, 1, {quote: next.request, total: next.total});
+  f.paid("pay_ultra");
+  const active = [];
+  f.billing.watchPayments({queued() {}, active: id => active.push(id)});
+  const manual = () => f.s.freeze("dodo:pay_upgrade", "manual_review");
+  f.adapter.delivery = () => ({ id: "evt_hold", kind: "hold", resource: "pay_original" });
+  if (manualFirst) manual();
+  f.billing.accept("evt_hold");
+  if (!manualFirst) manual();
+  await assert.rejects(f.status(), /upgrade_review/);
+  assert.equal(f.s.get("SELECT state FROM hosted_upgrades WHERE request=?", next.request).state, "pending");
+  assert.equal(f.s.current("buyer").plan, "max");
+  assert.equal(f.s.current("buyer").frozen, 1);
+  assert.deepEqual(active, []);
+});
+
 test("cached quotes separate campaign identity, terms and full price even across authorization changes", async t => {
   const f = fixture(t);
   const another = { ...campaign, code: "OTHER-E12CD7A48B95F032BDA1" };

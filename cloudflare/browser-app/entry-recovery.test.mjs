@@ -6,11 +6,18 @@ import {runInNewContext} from "node:vm";
 const source=readFileSync(new URL("./entry-recovery.js",import.meta.url),"utf8");
 function fixture({blocked=false,offline=false,mount=false}={}) {
   let onError, onClick;
+  const help={hidden:false};
   const link={
+    hidden:true,
     set href(value){assert.fail("Reload must not write the URL into the link");},
-    addEventListener(type,handler){assert.equal(type,"click");onClick=handler;},
+    addEventListener(type,handler){
+      assert.equal(type,"click");
+      assert.equal(link.hidden,true);
+      onClick=handler;
+    },
   };
   const opening={isConnected:true,querySelector(selector){
+    if(selector==="[data-reload-help]")return help;
     assert.equal(selector,"a");return link;
   }};
   const seen=new Map();
@@ -37,7 +44,7 @@ function fixture({blocked=false,offline=false,mount=false}={}) {
       return new Response(null,{status:state.requests===1?404:200,headers:{"content-type":"text/javascript"}});
     }
   });
-  return {state,onError,onClick,opening};
+  return {state,onError,onClick,opening,link,help};
 }
 test("an entry error probes the asset and retries once per tab during rollout",async()=>{
   const {state,onError}=fixture();
@@ -54,7 +61,9 @@ test("entry recovery never disrupts a mounted app or loops without storage or ne
   }
 });
 test("manual recovery reloads the current URL without copying its fragment into the link",()=>{
-  const {state,onClick,opening}=fixture({blocked:true});
+  const {state,onClick,opening,link,help}=fixture({blocked:true});
+  assert.equal(link.hidden,false);
+  assert.equal(help.hidden,true);
   let prevented=0;
   const click={button:0,preventDefault(){prevented++;}};
   for (const extra of [{button:1},{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{defaultPrevented:true}]) {

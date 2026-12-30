@@ -3,13 +3,19 @@
   const opening = document.getElementById("web-opening");
   if (!opening) return;
 
-  opening.querySelector("a")?.addEventListener("click", event => {
-    if (!opening.isConnected || event.defaultPrevented || event.button !== 0 ||
-        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    // Keep the current fragment in the browser without exposing it in the link.
-    event.preventDefault();
-    location.reload();
-  });
+  const reload = opening.querySelector("a");
+  if (reload) {
+    reload.addEventListener("click", event => {
+      if (!opening.isConnected || event.defaultPrevented || event.button !== 0 ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      // Keep the current fragment in the browser without exposing it in the link.
+      event.preventDefault();
+      location.reload();
+    });
+    const help = opening.querySelector("[data-reload-help]");
+    if (help) help.hidden = true;
+    reload.hidden = false;
+  }
   if (!entry) return;
 
   entry.addEventListener("error", async () => {
